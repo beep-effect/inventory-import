@@ -2,7 +2,6 @@
 type: Plan
 title: "documents-graph, plan"
 description: The eight steps of the documents-graph goal, a pull request each, and their status.
-from: explorations/knowledge-format
 ---
 
 # Plan

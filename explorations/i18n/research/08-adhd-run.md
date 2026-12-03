@@ -2,7 +2,6 @@
 type: Research
 title: "An ADHD run on internationalization: thirty ideas under five frames, scored and three deepened"
 description: "Thirty ideas for making the app and repository speak more than English, produced in isolated branches under five frames, clustered and scored, with a shortlist, the traps and three deepened branches."
-from: explorations/i18n
 ---
 
 # An ADHD run on internationalization

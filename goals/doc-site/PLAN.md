@@ -2,7 +2,6 @@
 type: Plan
 title: "doc-site, plan"
 description: The steps of the doc-site goal and their status.
-from: explorations/documentation
 ---
 
 # Plan

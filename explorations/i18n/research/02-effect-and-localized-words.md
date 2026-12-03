@@ -2,7 +2,6 @@
 type: Research
 title: "Effect v4 and localized words: Schema issues, annotations, OpenAPI and where a locale travels"
 description: "A reading of Effect 4.2.0's SchemaIssue formatter hooks, message and documentation annotations, JSON Schema and OpenAPI generators, HttpApi middleware, effect/cli output and Context references, set against how this repository words failures, schemas, OpenAPI and the ontology today, with three candidate shapes for localized words and the choices they leave for Benjamin."
-from: explorations/i18n
 ---
 
 # Effect v4 and localized words

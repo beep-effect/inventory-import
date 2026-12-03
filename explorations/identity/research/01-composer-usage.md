@@ -2,7 +2,6 @@
 type: Research
 title: "How the identity composer is used today"
 description: "A measured census of every place this repository roots, derives and calls an @beep/identity composer, which members and modules have callers, how names repeat at each call site, and what that means for the redesign."
-from: explorations/identity
 ---
 
 # How the identity composer is used today

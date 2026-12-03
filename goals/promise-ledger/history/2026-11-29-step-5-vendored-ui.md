@@ -2,7 +2,6 @@
 type: History
 title: "Promise ledger, step 5: vendored UI"
 description: "The vendored UI Promise ledger fell from 69 places to zero. Browser observations and the grid callback test."
-from: goals/promise-ledger
 ---
 
 # Step 5 · Vendored UI

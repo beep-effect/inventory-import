@@ -2,7 +2,6 @@
 type: History
 title: "Step 12, packages/catalog/web: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/catalog/web went in each pull request of step 12, how many importers each move rewrote, each catalog ledger line before and after, what was proven by breaking the code, the build's chunk lists, what was not checked, and what differs from the plan.
-from: goals/ui-grammar
 ---
 
 # packages/catalog/web, 2026-12-03

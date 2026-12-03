@@ -2,7 +2,6 @@
 type: Research
 title: "General Translation read from its documentation"
 description: "What General Translation's documentation, source repository, npm packages and pricing say about authoring, translating, storing and serving translations, and which of this repository's surfaces it covers."
-from: explorations/i18n
 ---
 
 # General Translation read from its documentation

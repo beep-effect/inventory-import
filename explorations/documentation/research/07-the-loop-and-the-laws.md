@@ -2,7 +2,6 @@
 type: Research
 title: "The loop and the laws: how a documentation standard is held and kept up"
 description: "What already holds and reviews code here (the law machinery, the package quality loop, traits, the review skills, CI's scheduled jobs, the merge gate), Benjamin's documentation wishes split into what a syntax-tree law can decide, what needs a model and what generation removes, and four shapes for an out-of-band documentation loop, with a staleness score tried on 423 exports."
-from: explorations/documentation
 ---
 
 # The loop and the laws

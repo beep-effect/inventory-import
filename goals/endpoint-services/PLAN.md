@@ -2,7 +2,6 @@
 type: Plan
 title: Endpoint services, plan
 description: The order of the endpoint-services work, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

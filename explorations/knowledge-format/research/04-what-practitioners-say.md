@@ -2,7 +2,6 @@
 type: Research
 title: "What practitioners say on x.com, June to December 2026"
 description: "Posts on Vault-LD, YAML-LD, Open Knowledge Format, DOT-LD, lat.md, IWE and typed Markdown found by Grok 4.7's X search on 2026-12-03, each with its address: who uses what, the criticisms of OKF and of the linked-data route, and what was looked for and not found."
-from: explorations/knowledge-format
 ---
 
 # What practitioners say on x.com

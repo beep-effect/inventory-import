@@ -2,7 +2,6 @@
 type: Plan
 title: Shape rules, plan
 description: The order of the shape-rules work, from the standards and the laws to a sweep by package, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

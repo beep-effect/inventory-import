@@ -2,7 +2,6 @@
 type: History
 title: "Step 9: the lock-held bodies, before and after, for one approval"
 description: The bodies of Catalog.lock.json that read a sentinel the census found, grouped in eight families, each with its rewrite and every body's text before and a drafted after; for Benjamin's one round.
-from: goals/schema-and-unions
 ---
 
 # Step 9, 2026-12-01

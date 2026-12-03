@@ -2,7 +2,6 @@
 type: History
 title: "Step 11: the kept lines, as far as they stand"
 description: The census lines kept so far, grouped by reason, for the closing note and for Benjamin to see; what the close still waits for.
-from: goals/schema-and-unions
 ---
 
 # Step 11, 2026-12-01

@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 3: the CLI reads a tool's answer through its codecs"
 description: The first part of the CLI's places, cluster C01's plain splits and trims, moved onto the readers of Text.schema.ts, and what it left for part 4.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 3, 2026-12-01

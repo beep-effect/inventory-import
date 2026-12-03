@@ -2,7 +2,6 @@
 type: History
 title: "Step 3, confirming a delegated decision"
 description: "The confirmation check, outstanding choices, and the older decisions whose prose records delegation."
-from: goals/decisions-frozen
 ---
 
 # Confirming a delegated choice

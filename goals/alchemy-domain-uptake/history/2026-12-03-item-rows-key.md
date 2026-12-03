@@ -2,7 +2,6 @@
 type: History
 title: "ItemRows keyed by the organization, 2026-12-03"
 description: What changed when ItemRows was keyed by the organization with batches of 100, and the import and take-back times measured before and after on the local stack.
-from: goals/alchemy-domain-uptake
 ---
 
 # ItemRows keyed by the organization, 2026-12-03

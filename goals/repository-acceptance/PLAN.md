@@ -2,7 +2,6 @@
 type: Plan
 title: Repository acceptance plan
 description: Owners, sequencing and evidence for the five measures in the inventory importer review.
-from: explorations/repository-acceptance
 ---
 
 # Repository acceptance plan

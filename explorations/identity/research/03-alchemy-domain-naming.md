@@ -2,7 +2,6 @@
 type: Research
 title: "Names and annotations in @alchemy.run/domain"
 description: "What each block of @alchemy.run/domain takes as its name and its annotations, which names are stored, what the prover reads, and a census of every block declared in this repository."
-from: explorations/identity
 ---
 
 # Names and annotations in @alchemy.run/domain

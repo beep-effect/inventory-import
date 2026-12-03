@@ -2,7 +2,6 @@
 type: Plan
 title: Focus and friction, plan
 description: The steps that put the import in front of a person who did not build it, make a failing or small check cheap to read and run, let a merge finish on its own, and clear the worktrees, each with what it starts from and what is Benjamin's to decide.
-from: explorations/ideal-architecture
 ---
 
 # Plan

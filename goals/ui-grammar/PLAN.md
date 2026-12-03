@@ -2,7 +2,6 @@
 type: Plan
 title: UI grammar plan
 description: The steps that bring the UI and client packages to one grammar, a pilot, then the laws, then each package in its turn, with what each must show.
-from: explorations/module-taxonomy
 ---
 
 # UI grammar plan

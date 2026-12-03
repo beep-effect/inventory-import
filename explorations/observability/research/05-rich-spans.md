@@ -2,7 +2,6 @@
 type: Research
 title: "Rich spans: Effect.fn's trailing transforms, withSpan and the combinators beside them"
 description: "What Effect 4 offers for putting ids, counts and outcomes on spans, checked in the source and by probes, and the spans in this repository where it pays most."
-from: explorations/observability
 ---
 
 # Rich spans

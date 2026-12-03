@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 2: the CLI's unions and the parser's nodes"
 description: What part 2 of the CLI's lane landed (the specifier and dependency unions, the node value reader), which census lines it settled, and which internal clusters wait for their places.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 2, 2026-12-01

@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, the acceptance read from real runs"
 description: What the runs after Benjamin's deploy of 2026-12-03 showed of the shared cache, line by line against the SPEC's acceptance, with the run numbers and what does not hold yet.
-from: goals/ci-cache
 ---
 
 # Step 6, the acceptance read from real runs

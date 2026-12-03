@@ -2,7 +2,6 @@
 type: History
 title: "Step 4, the pilot's page header: the parts, the one markup change, and what was seen on screen"
 description: What step 4's status cell would say beyond its word, the kit's PageHeader as a flat compound with its skeleton beside it, Views in a file of its own, the six callers, what two reviewers found, what was typed and measured on screen, and the loading defects met on the way that are not this step's.
-from: goals/ui-grammar
 ---
 
 # The pilot's page header, 2026-11-30

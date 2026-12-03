@@ -2,7 +2,6 @@
 type: History
 title: "Step 4: the driver, designed and probed"
 description: The design of step 4 of goals/drizzle (the Drizzle service in @beep/d1, the bridge into D1.batch, the date and bigint column types, the refused check as a named defect, the D1Test Drizzle layer, the tests), what four throwaway probes outside the tree showed on 2026-12-03 before any code was written, and what was then built, and the die built after Benjamin's answer.
-from: goals/drizzle
 ---
 
 # Step 4, 2026-12-03: design and probes

@@ -2,7 +2,6 @@
 type: Research
 title: "TestConsole: an inventory of places to use it"
 description: "17 places to use effect/testing/TestConsole: 2 tests that capture output by hand (A), 10 places where output is printed through Console or Effect.log and nothing asserts it (B), and 5 that need a code change first (C). Of the 76 effect/cli commands with a handler, 4 have a test that reads what they print."
-from: explorations/effect-test-services
 ---
 
 # TestConsole: an inventory

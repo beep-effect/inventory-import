@@ -2,7 +2,6 @@
 type: Plan
 title: "terms, plan"
 description: The four steps of the terms goal, a pull request each, and their status.
-from: explorations/knowledge-format
 ---
 
 # Plan

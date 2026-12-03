@@ -2,7 +2,6 @@
 type: History
 title: "Step 9, the local production preview and the cache check"
 description: An independent reader signed in to the production preview, loaded the clean sample through Review and checked the root commands, their help and their cache behavior.
-from: goals/root-scripts
 ---
 
 # What the reader saw

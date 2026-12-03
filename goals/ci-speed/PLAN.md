@@ -2,7 +2,6 @@
 type: Plan
 title: "ci-speed, plan"
 description: The steps of the ci-speed goal in order, what each waits on, what Benjamin does by hand for the cache Worker, and the baseline measured before any change.
-from: explorations/ideal-architecture
 ---
 
 # Plan
