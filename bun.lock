@@ -151,6 +151,23 @@
         "wrangler": "catalog:",
       },
     },
+    "apps/taxonomy": {
+      "name": "@inventory/taxonomy",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity-next": "workspace:*",
+        "@beep/vocabulary": "workspace:*",
+        "@inventory/ui": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@tailwindcss/vite": "^4.3.5",
+        "@types/node": "catalog:",
+        "vite": "^8.4.1",
+        "vitest": "catalog:",
+      },
+    },
     "packages/access/contract": {
       "name": "@inventory/access-contract",
       "version": "0.0.0",
@@ -1453,6 +1470,8 @@
     "@inventory/patches": ["@inventory/patches@workspace:packages/patches"],
 
     "@inventory/review": ["@inventory/review@workspace:packages/review"],
+
+    "@inventory/taxonomy": ["@inventory/taxonomy@workspace:apps/taxonomy"],
 
     "@inventory/ui": ["@inventory/ui@workspace:packages/foundation/ui-system/ui"],
 

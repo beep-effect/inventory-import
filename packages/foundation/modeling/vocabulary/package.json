@@ -9,6 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./Model": "./src/Model.schema.ts",
+    "./Taxonomy": "./src/Taxonomy.schema.ts",
     "./Rdf": "./src/Rdf.vocab.ts",
     "./Rules": "./src/Rules.rules.ts",
     "./Pointer": "./src/Pointer.ts"
