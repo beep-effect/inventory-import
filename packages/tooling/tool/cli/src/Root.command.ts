@@ -20,7 +20,7 @@ import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
-import { appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
+import { agentsCommand, appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
@@ -51,6 +51,7 @@ export const rootCommand = Command.make("beep").pipe(
     { words: "laws boundaries", does: "Runs one law by hand" }
   ]),
   Command.withSubcommands([
+    agentsCommand,
     appCommand,
     checkCommand,
     ciCommand,

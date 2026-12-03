@@ -245,7 +245,19 @@ describe("ruleOf and the SQL it writes", () => {
       S.Int,
       `typeof("raw") IN ('integer', 'real') AND "raw" = CAST("raw" AS INTEGER)`
     ],
-    ["an integer on a NUMERIC column, which stores it whole", t.amount, S.Int, `typeof("amount") = 'integer'`]
+    ["an integer on a NUMERIC column, which stores it whole", t.amount, S.Int, `typeof("amount") = 'integer'`],
+    [
+      "a whole literal at 2^63 or beyond: a real, which no 64-bit integer holds",
+      t.count,
+      LiteralKit([1e21, -(2 ** 63), 2 ** 62, 2]),
+      `(typeof("count") = 'real' AND "count" IN (1e+21, -9223372036854776000)) OR (typeof("count") = 'integer' AND "count" IN (4611686018427387904, 2))`
+    ],
+    [
+      "an end beyond the safe integers, written with every digit",
+      t.count,
+      S.Finite.check(S.isGreaterThanOrEqualTo(2 ** 62)),
+      `typeof("count") IN ('integer', 'real') AND "count" >= 4611686018427387904`
+    ]
   ] as const)("%s", (_name, column, schema, expected) => {
     expect(on(column)(schema)).toEqual(O.some(expected))
   })

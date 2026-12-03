@@ -470,6 +470,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/identity-next": {
+      "name": "@beep/identity-next",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/unsafe-assert": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/schema": {
       "name": "@beep/schema",
       "version": "0.1.2",
@@ -788,6 +801,27 @@
         "react-dom": "catalog:",
       },
     },
+    "packages/tooling/tool/agent-record": {
+      "name": "@beep/agent-record",
+      "version": "0.0.0",
+      "bin": {
+        "agent-record": "./src/bin.main.ts",
+      },
+      "dependencies": {
+        "@beep/agent-record-model": "workspace:*",
+        "@beep/cli-help": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/tooling/tool/cli": {
       "name": "@beep/repo-cli",
       "version": "0.0.0",
@@ -843,6 +877,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/identity-next": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -974,6 +1009,8 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
+    "@beep/agent-record": ["@beep/agent-record@workspace:packages/tooling/tool/agent-record"],
+
     "@beep/agent-record-model": ["@beep/agent-record-model@workspace:packages/foundation/modeling/agent-record-model"],
 
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
@@ -987,6 +1024,8 @@
     "@beep/d1": ["@beep/d1@workspace:packages/drivers/d1"],
 
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
+
+    "@beep/identity-next": ["@beep/identity-next@workspace:packages/foundation/modeling/identity-next"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
 

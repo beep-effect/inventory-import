@@ -1,5 +1,5 @@
 ---
-type: Component Guide
+type: Guide
 title: The import kit
 description: The components ready for an import screen and a list of records, when to use each, and what was changed after installing them.
 tags: [ui, components, import]
