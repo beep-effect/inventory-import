@@ -15,15 +15,18 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
+import type { Line } from "../../Report.schema.ts"
 import { emit, out } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
@@ -45,6 +48,7 @@ import { lawRows } from "./Map.rules.ts"
 import type { LawRow } from "./Map.schema.ts"
 import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
+import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
@@ -166,7 +170,9 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             )
           })
         )
-        const types = yield* typesCheck(inherited)
+        const inverses = yield* packetInverseCheck()
+        const inverseReport = yield* Effect.result(emit(identity<Line>)(inverses.findings))
+        const types = yield* typesCheck({ origins: inherited, goalLists: inverses.inherited })
         const unread = [
           ...A.filter(choiceFindings, ChoiceFinding.guards.Unread),
           ...A.map(A.filter(decisionFindings, DecisionsFinding.guards.ConfirmationRefused), ({ file }) => ({
@@ -182,6 +188,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
               !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
           )
         )
+        yield* Effect.fromResult(inverseReport)
         yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
       })
@@ -262,6 +269,44 @@ const docsGraphCommand = Command.make("graph", {}, () =>
     "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents."
   ),
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
+)
+
+/** Print goals derived from the exploration identifier. */
+const linksCommand = Command.make(
+  "links",
+  {
+    identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration identifier"))
+  },
+  ({ identifier }) => withCorpus(Effect.flatMap(docsPacketLinks(identifier), emit(identity)))
+).pipe(
+  Command.withShortDescription("List an exploration’s goals and their current status"),
+  Command.withDescription(
+    "Read the goals that name the exploration and print their paths and current status in path order."
+  ),
+  example({
+    words: "explorations/ideal-architecture",
+    does: "Lists the goals opened from the architecture exploration"
+  })
+)
+
+const migratePacketGoalsCommand = Command.make(
+  "migrate-packet-goals",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Move the opening records and replace the packet lists"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ write }) => withCorpus(Effect.flatMap(docsMigratePacketGoals(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Move exploration goal lists and opening records"),
+  Command.withDescription(
+    "Preview the packet and goal changes. With --write, move the opening facts onto their owning goals before replacing the inverse lists."
+  ),
+  examples([
+    { does: "Preview the packet and specification edits" },
+    { words: "--write", does: "Write the checked migration" }
+  ])
 )
 
 /** Preview or apply the frontmatter origin migration. */
@@ -383,7 +428,9 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsGraphCommand,
       docsMapCommand(root),
+      linksCommand,
       migrateOriginsCommand,
+      migratePacketGoalsCommand,
       docsModelCommand,
       docsRetypeCommand
     ])

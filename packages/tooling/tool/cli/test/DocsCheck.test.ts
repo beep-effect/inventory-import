@@ -103,7 +103,9 @@ const passing: Tree = {
  * passed and what it printed.
  */
 const runCommandOn =
-  (initial: Tree) => (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+  (initial: Tree) =>
+  (command: string | ReadonlyArray<string>) =>
+  (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
     inTree(
       { ...passing, ...initial },
       Effect.gen(function* () {
@@ -143,7 +145,7 @@ const runCommandOn =
           { concurrency: 1, discard: true }
         )
         const mark = yield* consoleMark
-        const passed = yield* Effect.isSuccess(cli(["docs", command]))
+        const passed = yield* Effect.isSuccess(cli(["docs", ...(typeof command === "string" ? [command] : command)]))
         const [outs, errs] = yield* linesSince(mark)
         return { passed, out: A.map(outs, String), err: A.map(errs, String) }
       })
@@ -181,13 +183,12 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 10)).toEqual([
+      expect(A.takeRight(out, 9)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
-        "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
         "field links  confirms: 0 values, 0 resolved",
@@ -197,10 +198,33 @@ describe("docs check, whole", () => {
   )
 
   it.effect(
+    "lists packet goals with current status and refuses hand-written inverse fields and tables",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const listed = yield* runCommand(["links", "explorations/e"])({})
+      expect(listed.passed).toBe(true)
+      expect(listed.out).toEqual(["goals/g/SPEC.md  active"])
+      const incomplete = yield* runCommand(["links", "explorations/e"])({ "docs/broken.md": "---\ntype: [\n---\n" })
+      expect(incomplete.passed).toBe(false)
+      expect(A.join(incomplete.err, "\n")).toContain("docs/broken.md:")
+      const missing = yield* runCommand(["links", "explorations/missing"])({})
+      expect(missing.passed).toBe(false)
+      const field = yield* run({
+        "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals: [g]")
+      })
+      expect(field.passed).toBe(false)
+      expect(A.join(field.err, "\n")).toContain("the key `goals`")
+      const table = yield* run({
+        "explorations/e/README.md": (page) => page + "\n## Goals\n\nGoal | Status\n--- | ---\ng | active\n"
+      })
+      expect(table.passed).toBe(false)
+      expect(A.join(table.err, "\n")).toContain("hand-written goals table")
+    })
+  )
+
+  it.effect(
     "reports each written list entry through both document commands",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const fixture = {
-        "explorations/e/README.md": Str.replace("next: Ask it.", "next: Ask it.\ngoals:\n  - g\n  - nowhere\n  - 42"),
         "decisions/2026-12-03-a.md": Str.replace(
           "state: answered",
           "state: answered\nsupersedes:\n  - decisions/2026-12-03-b#one clause\n  - decisions/gone\nsuperseded_by:\n  - decisions/absent\nconfirms:\n  - 'decisions/2026-12-03-b'\n  - 'decisions/absent'\n  - 'decisions/2026-12-03-b#one'"
@@ -213,7 +237,6 @@ describe("docs check, whole", () => {
         const { passed, out, err } = yield* runCommand(command)(fixture)
         expect(passed).toBe(command === "graph")
         for (const count of [
-          "goals: 3 values, 1 resolved",
           "supersedes: 3 values, 1 resolved",
           "superseded_by: 1 value, 0 resolved",
           "confirms: 3 values, 1 resolved"
@@ -224,8 +247,6 @@ describe("docs check, whole", () => {
         )
         const findings = command === "graph" ? out : err
         for (const finding of [
-          "explorations/e/README.md:10  goals: nowhere — no such goal at goals/nowhere/SPEC.md; takes Goal",
-          "explorations/e/README.md:11  goals: 42 — expected a text identifier; takes Goal",
           "decisions/2026-12-03-a.md:8  supersedes: decisions/gone — no such decision at decisions/gone.md; takes Decision",
           "decisions/2026-12-03-a.md:10  superseded_by: decisions/absent — no such decision at decisions/absent.md; takes Decision",
           ...(command === "graph"

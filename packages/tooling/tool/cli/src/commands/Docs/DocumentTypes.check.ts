@@ -472,6 +472,7 @@ export const wordsNamed = (input: { readonly readme: string; readonly key: Readm
 export const typeFindings = (input: {
   readonly graph: DocumentGraph
   readonly readmes: HashMap.HashMap<ReadmeFolder, string>
+  readonly goalLists?: HashSet.HashSet<string>
   readonly inherited?: HashSet.HashSet<string>
 }): ReadonlyArray<TypeFinding> => {
   const held = A.getSomes(
@@ -487,7 +488,11 @@ export const typeFindings = (input: {
   const refused = A.filter(
     A.flatMap(held, documentFindings),
     (finding) =>
-      !(TypeFinding.guards.UndeclaredKey(finding) && finding.key === "from" && HashSet.has(inherited, finding.file))
+      !TypeFinding.guards.UndeclaredKey(finding) ||
+      !(
+        (finding.key === "from" && HashSet.has(inherited, finding.file)) ||
+        (finding.key === "goals" && input.goalLists !== undefined && HashSet.has(input.goalLists, finding.file))
+      )
   )
   const readme = A.filterMap(readmeKeys, ({ folder, key, type, declared }) =>
     O.match(HashMap.get(input.readmes, folder), {
@@ -525,9 +530,10 @@ export const typeFindings = (input: {
  *
  * @category rules
  */
-export const typesCheck = Effect.fn("DocumentTypes.check")(function* (
-  inherited = HashSet.empty<string>()
-): Effect.fn.Return<ReadonlyArray<TypeFinding>, RepoError, Corpus | Repo> {
+export const typesCheck = Effect.fn("DocumentTypes.check")(function* (exceptions?: {
+  readonly origins: HashSet.HashSet<string>
+  readonly goalLists: HashSet.HashSet<string>
+}): Effect.fn.Return<ReadonlyArray<TypeFinding>, RepoError, Corpus | Repo> {
   const corpus = yield* Corpus
   const repo = yield* Repo
   const graph = yield* corpus.graph
@@ -540,5 +546,10 @@ export const typesCheck = Effect.fn("DocumentTypes.check")(function* (
       ),
     { concurrency: 2 }
   )
-  return typeFindings({ graph, readmes: HashMap.fromIterable(readmes), inherited })
+  return typeFindings({
+    graph,
+    readmes: HashMap.fromIterable(readmes),
+    inherited: exceptions?.origins ?? HashSet.empty<string>(),
+    goalLists: exceptions?.goalLists ?? HashSet.empty<string>()
+  })
 })

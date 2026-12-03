@@ -43,7 +43,6 @@ import {
   PageStatus,
   Tags,
   TextOrList,
-  WordList,
   choicesSaid,
   closedFields
 } from "./FrontmatterValue.schema.ts"
@@ -192,14 +191,6 @@ export const linkFields = [
     targets: ["Goal"],
     inverse: "continued by",
     property: O.some("prov:wasDerivedFrom")
-  },
-  {
-    name: "goals",
-    schema: WordList,
-    kind: "goals",
-    targets: ["Goal"],
-    inverse: "opened-from",
-    property: O.none<string>()
   },
   {
     name: "supersedes",
@@ -472,12 +463,7 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
     stage: ExplorationStage.pipe(
       S.annotateKey({ description: "How far its question is shaped: capture, research, shape or graduated" })
     ),
-    next: DocumentText.pipe(S.annotateKey({ description: "What comes next, in a sentence" })),
-    goals: WordList.pipe(
-      S.annotateKey({ description: "The goals it graduated to, until they are printed from the goals" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    next: DocumentText.pipe(S.annotateKey({ description: "What comes next, in a sentence" }))
   }).pipe(
     closedFields,
     $I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
@@ -493,7 +479,6 @@ export declare namespace ExplorationFrontmatter {
     readonly status: ExplorationStatus.Encoded
     readonly stage: ExplorationStage.Encoded
     readonly next: string
-    readonly goals?: ReadonlyArray<string>
   }
 }
 

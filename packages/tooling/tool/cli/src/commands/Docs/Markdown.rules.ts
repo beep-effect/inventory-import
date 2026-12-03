@@ -669,18 +669,22 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
               : setextOf(block.lines)
       })
 
-/** Physical lines that can form a plan table, leaving gaps for examples and other blocks. */
-export const tableLines = (text: string): ReadonlyArray<string> => {
+/** Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers. */
+export const visibleLines = (text: string): ReadonlyArray<string> => {
   const lines = A.map(Str.split(/\r?\n/)(text), (value, number) => ({ number, text: value }))
   const visible = A.map(lines, () => "")
   for (const block of proseBlocks(lines)) {
     for (const line of block.lines) {
       const original = lines[line.number]?.text ?? ""
-      if (/^[ \t]*\|/.test(original)) visible[line.number] = original
+      if (!/^ {0,3}>/.test(original)) visible[line.number] = original
     }
   }
   return visible
 }
+
+/** Leading-pipe rows outside code and quotations. */
+export const tableLines = (text: string): ReadonlyArray<string> =>
+  A.map(visibleLines(text), (line) => (/^[ \t]*\|/.test(line) ? line : ""))
 
 /**
  * Every link and every heading a body writes, outside code, in the order written: a link with the line of the file
