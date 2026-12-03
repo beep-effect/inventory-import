@@ -61,7 +61,7 @@ const proofLimit = Flag.Int("proof-limit").pipe(
 
 const said = (finding: MutantsFinding) => {
   const line = mutantsSentence(finding)
-  return line.to === "out" ? Console.log(line.text) : Console.error(line.text)
+  return line.to === "Out" ? Console.log(line.text) : Console.error(line.text)
 }
 
 /** `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants. */

@@ -27,12 +27,12 @@ import { err, out } from "./Report.schema.ts"
 const $I = $RepoCliId.create("Sync.schema")
 
 /**
- * What a sync command does with a place that differs: `check` names it and fails, `write` rewrites it, `dry-run`
- * says what `write` would do and changes nothing.
+ * What a sync command does with a place that differs: `Check` names it and fails, `Write` rewrites it, `DryRun`
+ * says what `Write` would do and changes nothing.
  *
  * @category schemas
  */
-export const Mode = LiteralKit(["check", "write", "dry-run"]).pipe(
+export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
   $I.annoteSchema("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
 )
 
@@ -45,7 +45,7 @@ export type Mode = typeof Mode.Type
 
 /** The encoded value of `Mode`, written out. */
 export declare namespace Mode {
-  export type Encoded = "check" | "write" | "dry-run"
+  export type Encoded = "Check" | "Write" | "DryRun"
 }
 
 /**
@@ -54,7 +54,7 @@ export declare namespace Mode {
  * @category rules
  */
 export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolean }): Mode =>
-  flags.dryRun ? "dry-run" : flags.write ? "write" : "check"
+  flags.dryRun ? "DryRun" : flags.write ? "Write" : "Check"
 
 // One segment of a path: any name but `.` and `..`, with no `/` and no NUL. Written without a lookahead, which the
 // schema's generator cannot read.
@@ -438,8 +438,8 @@ export const repaired =
     )
 
 /**
- * Carries a plan out in its mode and says what happened: `check` names each place and fails, `write` rewrites each
- * file once, `dry-run` lists what `write` would do. A problem is said and fails the command in every mode, since no
+ * Carries a plan out in its mode and says what happened: `Check` names each place and fails, `Write` rewrites each
+ * file once, `DryRun` lists what `Write` would do. A problem is said and fails the command in every mode, since no
  * mode repairs it.
  *
  * @category rules
@@ -468,7 +468,7 @@ export const settle: {
     )
     const refusal = SyncFinding.cases.Refused.make({
       command: options.command,
-      places: Mode.is.check(options.mode) ? drifts.length : 0,
+      places: Mode.is.Check(options.mode) ? drifts.length : 0,
       problems: unrepaired.length,
       repair: options.repair
     })
@@ -499,7 +499,7 @@ export const settle: {
     const counted = { command: options.command, places: drifts.length, files: files.length }
 
     return yield* Mode.match(options.mode, {
-      check: () =>
+      Check: () =>
         Effect.succeed(
           agrees
             ? A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
@@ -509,7 +509,7 @@ export const settle: {
                 unrepaired
               ])
         ),
-      write: () =>
+      Write: () =>
         Effect.as(
           Effect.forEach(
             files,
@@ -525,7 +525,7 @@ export const settle: {
             place: (drift) => SyncFinding.cases.Written.make(at(drift))
           })
         ),
-      "dry-run": () =>
+      DryRun: () =>
         Effect.succeed(
           outcome({
             summary: SyncFinding.cases.WouldWrite.make(counted),

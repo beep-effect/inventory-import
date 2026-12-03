@@ -60,7 +60,7 @@ import {
   EFFECT_MODULE_TABLES
 } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexFile, idiomIndexDriftWords } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
 const STUB_EXPORTS = {
   ".": "./dist/index.js",
@@ -171,7 +171,7 @@ const moduleView = (module: EffectInstalledModule): string =>
 const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
   Effect.map(Effect.flip(effect), (error) => error.message)
 
-const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${drift.change}`
+const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${idiomIndexDriftWords(drift.change)}`
 
 const VERSION = SemVer.make({ major: 4, minor: 1, patch: 7 })
 

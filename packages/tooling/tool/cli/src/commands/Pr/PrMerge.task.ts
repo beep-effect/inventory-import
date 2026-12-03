@@ -60,25 +60,25 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
       MergeInput.make({ number: target.number, head: target.head, mends, run, main, mainNow })
     )
     yield* Console.log(`pr merge: ${verdict.sentence}`)
-    if (MergeVerdict.guards.refuse(verdict)) return yield* refused(verdict.sentence)
-    if (MergeVerdict.guards.wait(verdict)) {
+    if (MergeVerdict.guards.Refuse(verdict)) return yield* refused(verdict.sentence)
+    if (MergeVerdict.guards.Wait(verdict)) {
       if (!request.wait || waits >= WAITS) return yield* refused(verdict.sentence)
       waits += 1
       yield* github.watch(verdict.runId)
       continue
     }
-    if (MergeVerdict.guards.recheck(verdict)) {
+    if (MergeVerdict.guards.Recheck(verdict)) {
       const outcome = yield* check.recheck({
         number: target.number,
         head: target.head,
         from: verdict.from,
         to: verdict.to
       })
-      if (RecheckOutcome.guards.conflict(outcome))
+      if (RecheckOutcome.guards.Conflict(outcome))
         return yield* refused(
           `#${target.number} does not merge with main (${Str.slice(0, 8)(verdict.to)}): ${A.join(outcome.files, ", ")}. Merge main into the branch, push, and run this again.`
         )
-      if (RecheckOutcome.guards.red(outcome))
+      if (RecheckOutcome.guards.Red(outcome))
         return yield* refused(
           `#${target.number} merged with main (${Str.slice(0, 8)(verdict.to)}) fails the check here (exit ${outcome.code}); the output above names the task. Merge main into the branch, fix it, push, and run this again.`
         )

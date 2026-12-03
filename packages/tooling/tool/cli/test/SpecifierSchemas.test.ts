@@ -71,11 +71,11 @@ describe("a module specifier", () => {
   it("is a union read with its own match", () => {
     new TestSchema.Asserts(ModuleSpecifierParts).arbitrary().verifyGeneration()
     const installs = ModuleSpecifierParts.match({
-      relative: () => false,
-      builtin: () => false,
-      alias: () => false,
-      package: ({ name }) => Str.isNonEmpty(name),
-      absolute: () => false
+      Relative: () => false,
+      Builtin: () => false,
+      Alias: () => false,
+      Package: ({ name }) => Str.isNonEmpty(name),
+      Absolute: () => false
     })
     expect(
       A.map(

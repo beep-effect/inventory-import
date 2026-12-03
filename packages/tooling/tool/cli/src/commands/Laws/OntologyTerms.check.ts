@@ -500,12 +500,12 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     A.flatMap(
       O.toArray(readModuleSpecifier(written)),
       ModuleSpecifierParts.match({
-        relative: ({ path }) => candidates(fromRoot(folderOf(file), path)),
-        alias: ({ path }) => namedIn(file, path),
-        package: ({ name, subpath }) =>
+        Relative: ({ path }) => candidates(fromRoot(folderOf(file), path)),
+        Alias: ({ path }) => namedIn(file, path),
+        Package: ({ name, subpath }) =>
           namedIn(file, O.match(subpath, { onNone: () => name, onSome: (inside) => `${name}/${inside}` })),
-        builtin: ({ scheme, name }) => namedIn(file, `${scheme}:${name}`),
-        absolute: ({ path }) => namedIn(file, path)
+        Builtin: ({ scheme, name }) => namedIn(file, `${scheme}:${name}`),
+        Absolute: ({ path }) => namedIn(file, path)
       })
     )
   )

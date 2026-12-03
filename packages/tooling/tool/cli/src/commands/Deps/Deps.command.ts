@@ -22,7 +22,7 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 /** `deps update [--dry-run]`: moves every dependency that is not held to the registry's newest version. */
 export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
-  Effect.flatMap(depsUpdate(flags.dryRun ? "dry-run" : "write", bun), emit(depsSentence))
+  Effect.flatMap(depsUpdate(flags.dryRun ? "DryRun" : "Write", bun), emit(depsSentence))
 ).pipe(
   Command.withShortDescription(
     "Move every dependency of every package to its newest version, except the ones .syncpackrc.json holds back"

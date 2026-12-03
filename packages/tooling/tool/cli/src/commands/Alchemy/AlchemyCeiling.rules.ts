@@ -355,18 +355,18 @@ export const gapsIn = ({
     Filter.fromPredicateOption(({ block, target }) => {
       if (O.isNone(O.flatMap(alchemyModule(block.module), ({ name }) => R.get(manifests, name)))) return O.none()
       const opened = O.flatMap(target, moduleOf)
-      if (O.isNone(opened)) return gap({ block, missing: "no-module", at: block.module })
+      if (O.isNone(opened)) return gap({ block, missing: "NoModule", at: block.module })
       const [first, second] = [A.get(block.path, 0), A.get(block.path, 1)]
       if (O.isNone(first)) return O.none()
       const named = R.get(exportsOf(opened.value), first.value)
-      if (O.isNone(named)) return gap({ block, missing: "no-name", at: first.value })
+      if (O.isNone(named)) return gap({ block, missing: "NoName", at: first.value })
       if (O.isNone(second)) return O.none()
       return O.match(asModule(named.value), {
         onNone: () => O.none(),
         onSome: (inner) =>
           R.has(exportsOf(inner), second.value)
             ? O.none()
-            : gap({ block, missing: "no-name", at: `${first.value}.${second.value}` })
+            : gap({ block, missing: "NoName", at: `${first.value}.${second.value}` })
       })
     })
   )
@@ -379,7 +379,7 @@ export const gapLine = (gap: CeilingGap): string => {
     onSome: (first) =>
       gap.block.files.length > 1 ? ` (${first} and ${gap.block.files.length - 1} more)` : ` (${first})`
   })
-  const why = gap.missing === "no-module" ? `its exports open no ${gap.at}` : `it has no ${gap.at}`
+  const why = gap.missing === "NoModule" ? `its exports open no ${gap.at}` : `it has no ${gap.at}`
   return `  not held: ${blockWords(gap.block)}: ${why}${where}`
 }
 

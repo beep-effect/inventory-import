@@ -65,6 +65,7 @@ export const okfVersion = "0.3"
  *
  * @category schemas
  */
+// literal-case: the file names OKF reserves
 export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
   $I.annoteSchema("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
 )
@@ -83,6 +84,7 @@ export declare namespace ReservedName {
  *
  * @category schemas
  */
+// literal-case: OKF's frontmatter keys for a concept
 export const ConceptKey = LiteralKit([
   "type",
   "resource",
@@ -129,6 +131,7 @@ export declare namespace ConceptKey {
  *
  * @category schemas
  */
+// literal-case: OKF's keys of a bundle's index
 export const BundleTextKey = LiteralKit(["title", "description", "license"]).pipe(
   $I.annoteSchema("BundleTextKey", { description: "A key of a bundle's root index.md whose value is text" })
 )
@@ -147,7 +150,7 @@ export declare namespace BundleTextKey {
  *
  * @category schemas
  */
-export const TypeFault = LiteralKit(["absent", "empty", "notText"]).pipe(
+export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
   $I.annoteSchema("TypeFault", { description: "Why a document's frontmatter names no type" })
 )
 
@@ -156,7 +159,7 @@ export type TypeFault = typeof TypeFault.Type
 
 /** The encoded value of `TypeFault`, written out. */
 export declare namespace TypeFault {
-  export type Encoded = "absent" | "empty" | "notText"
+  export type Encoded = "Absent" | "Empty" | "NotText"
 }
 
 /**
@@ -422,9 +425,9 @@ const choices = (names: A.NonEmptyReadonlyArray<string>): string =>
 
 /** Why a document names no type, said. */
 const typeFaultSaid: (fault: TypeFault) => string = TypeFault.match({
-  absent: () => "has no `type`",
-  empty: () => "has a `type` with nothing in it",
-  notText: () => "has a `type` that is not text"
+  Absent: () => "has no `type`",
+  Empty: () => "has a `type` with nothing in it",
+  NotText: () => "has a `type` that is not text"
 })
 
 /**
@@ -547,8 +550,8 @@ const typeFindings = (document: Document): ReadonlyArray<OkfFinding> => {
               file,
               line: lineOfKey({ keys, key: "type" }),
               fault: O.match(R.get(fields, "type"), {
-                onNone: (): TypeFault => "absent",
-                onSome: (given): TypeFault => (P.isString(given) || P.isNullish(given) ? "empty" : "notText")
+                onNone: (): TypeFault => "Absent",
+                onSome: (given): TypeFault => (P.isString(given) || P.isNullish(given) ? "Empty" : "NotText")
               })
             })
           ],

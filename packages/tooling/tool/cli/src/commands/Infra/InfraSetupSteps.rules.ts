@@ -27,7 +27,7 @@ import {
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
-import { previewChosen, previewSubdomain, toolCall } from "./InfraSetup.schema.ts"
+import { previewChosen, previewSubdomain, roleWords, toolCall } from "./InfraSetup.schema.ts"
 import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
@@ -45,8 +45,8 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
   const preview = test || staging
   const prod = staging || production
   const roles: ReadonlyArray<Role> = [
-    ...(preview ? ["preview" as const] : []),
-    ...(prod ? ["production" as const] : [])
+    ...(preview ? ["Preview" as const] : []),
+    ...(prod ? ["Production" as const] : [])
   ]
   return [
     ...(staging ? [Step.cases.PreviewPassword.make({})] : []),
@@ -54,26 +54,26 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
     ...(preview
       ? [
           // A preview or staging stage run by hand from this profile asks 1Password for the previews' password.
-          Step.cases.Profile.make({ role: "preview", github: false, onePassword: staging }),
-          Step.cases.StateStore.make({ role: "preview" })
+          Step.cases.Profile.make({ role: "Preview", github: false, onePassword: staging }),
+          Step.cases.StateStore.make({ role: "Preview" })
         ]
       : []),
-    ...(test ? [Step.cases.Deploy.make({ target: "test-stage" })] : []),
+    ...(test ? [Step.cases.Deploy.make({ target: "TestStage" })] : []),
     ...(prod
       ? [
-          Step.cases.Profile.make({ role: "production", github: staging, onePassword: true }),
-          Step.cases.StateStore.make({ role: "production" })
+          Step.cases.Profile.make({ role: "Production", github: staging, onePassword: true }),
+          Step.cases.StateStore.make({ role: "Production" })
         ]
       : []),
-    ...(staging ? [Step.cases.GitHubLogin.make({}), Step.cases.Deploy.make({ target: "repository" })] : []),
-    ...(production ? [Step.cases.Deploy.make({ target: "production" })] : [])
+    ...(staging ? [Step.cases.GitHubLogin.make({}), Step.cases.Deploy.make({ target: "Repository" })] : []),
+    ...(production ? [Step.cases.Deploy.make({ target: "Production" })] : [])
   ]
 }
 
 /** Whose an account is, in the words of a step's title. */
 const whoseAccount: (role: Role) => string = Role.match({
-  preview: () => "the previews'",
-  production: () => "production's"
+  Preview: () => "the previews'",
+  Production: () => "production's"
 })
 
 /**
@@ -81,22 +81,22 @@ const whoseAccount: (role: Role) => string = Role.match({
  * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
  *
  * @example
- * stepTitle(Step.cases.StateStore.make({ role: "preview" })) // "Alchemy's record of what is deployed, in the previews' account"
+ * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // "Alchemy's record of what is deployed, in the previews' account"
  */
 export const stepTitle: (step: Step) => string = Step.match({
   PreviewPassword: () => "the previews' password, in 1Password",
   Cloudflare: (step) =>
     step.roles.length === 2
       ? "which Cloudflare account is the previews' and which is production's"
-      : `which Cloudflare account is ${A.contains(step.roles, "preview") ? "the previews'" : "production's"}`,
+      : `which Cloudflare account is ${A.contains(step.roles, "Preview") ? "the previews'" : "production's"}`,
   Profile: (step) => `the Alchemy profile for ${whoseAccount(step.role)} account`,
   StateStore: (step) => `Alchemy's record of what is deployed, in ${whoseAccount(step.role)} account`,
   GitHubLogin: () => "who approves a production deploy, on GitHub",
   Deploy: (step) =>
     Target.match(step.target, {
-      "test-stage": () => "deploy your test stage, in the previews' account",
-      repository: () => "deploy the repository's stack: GitHub's environments, their secrets and rules",
-      production: () => "deploy production, in production's account"
+      TestStage: () => "deploy your test stage, in the previews' account",
+      Repository: () => "deploy the repository's stack: GitHub's environments, their secrets and rules",
+      Production: () => "deploy production, in production's account"
     })
 })
 
@@ -133,7 +133,7 @@ export const profileOf: {
   (role: Role): (options: SetupOptions) => string
   (options: SetupOptions, role: Role): string
 } = dual(2, (options: SetupOptions, role: Role) =>
-  Role.match(role, { preview: () => options.previewProfile, production: () => options.productionProfile })
+  Role.match(role, { Preview: () => options.previewProfile, Production: () => options.productionProfile })
 )
 
 /** The stage a deploy step names. */
@@ -142,9 +142,9 @@ export const stageOf: {
   (options: SetupOptions, target: Target): string
 } = dual(2, (options: SetupOptions, target: Target) =>
   Target.match(target, {
-    "test-stage": () => `test_${options.user}`,
-    repository: () => "prod",
-    production: () => "prod"
+    TestStage: () => `test_${options.user}`,
+    Repository: () => "prod",
+    Production: () => "prod"
   })
 )
 
@@ -153,15 +153,16 @@ export const stageOf: {
  * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
  * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
  */
+// literal-case: the Alchemy CLI's subcommands plan and deploy
 export const deployCall: {
   (target: Target, verb: "plan" | "deploy"): (options: SetupOptions) => Call
   (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call
 } = dual(3, (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call => {
   const yes = verb === "deploy" ? ["--yes"] : []
   return Target.match(target, {
-    "test-stage": () => alchemy(verb, "--stage", stageOf(options, target), "--profile", options.previewProfile, ...yes),
-    repository: () => alchemy(verb, repositoryStack, "--stage", "prod", "--profile", options.productionProfile, ...yes),
-    production: () => alchemy(verb, "--stage", "prod", "--profile", options.productionProfile, ...yes)
+    TestStage: () => alchemy(verb, "--stage", stageOf(options, target), "--profile", options.previewProfile, ...yes),
+    Repository: () => alchemy(verb, repositoryStack, "--stage", "prod", "--profile", options.productionProfile, ...yes),
+    Production: () => alchemy(verb, "--stage", "prod", "--profile", options.productionProfile, ...yes)
   })
 })
 
@@ -177,7 +178,7 @@ export const accountOf: {
   (role: Role): (found: Found) => O.Option<Account>
   (found: Found, role: Role): O.Option<Account>
 } = dual(2, (found: Found, role: Role) =>
-  Role.match(role, { preview: () => previewChosen(found.preview), production: () => found.production })
+  Role.match(role, { Preview: () => previewChosen(found.preview), Production: () => found.production })
 )
 
 /**
@@ -186,16 +187,16 @@ export const accountOf: {
  * question that makes something says this, so a yes is always about an account he can tell from his others.
  *
  * @example
- * accountSaid(found, "preview") // "the previews' account (elpresidank.workers.dev, 29979135c6a99c5286187fac6a73f005)"
+ * accountSaid(found, "Preview") // "the previews' account (elpresidank.workers.dev, 29979135c6a99c5286187fac6a73f005)"
  */
 export const accountSaid: {
   (role: Role): (found: Found) => string
   (found: Found, role: Role): string
 } = dual(2, (found: Found, role: Role): string => {
-  const id = Role.match(role, { preview: () => found.held.preview, production: () => found.held.production })
+  const id = Role.match(role, { Preview: () => found.held.preview, Production: () => found.held.production })
   const named = O.map(accountOf(found, role), (account) => `"${account.name}"`)
-  const name = Role.is.preview(role) ? O.orElse(named, () => previewSubdomain(found.preview)) : named
-  const which = Role.is.preview(role) ? "the previews' account" : "production's account"
+  const name = Role.is.Preview(role) ? O.orElse(named, () => previewSubdomain(found.preview)) : named
+  const which = Role.is.Preview(role) ? "the previews' account" : "production's account"
   const marks = A.getSomes([name, id])
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
 })
@@ -207,11 +208,11 @@ export const givenFor = (input: {
   readonly options: SetupOptions
   readonly modelKey: ReferenceState
 }): Given => {
-  const withoutKey: Given = ReferenceState.is.reference(input.modelKey) ? {} : { DEPLOY_WITHOUT_MODEL_KEY: "true" }
+  const withoutKey: Given = ReferenceState.is.Reference(input.modelKey) ? {} : { DEPLOY_WITHOUT_MODEL_KEY: "true" }
   return Target.match(input.target, {
     // A terminal is not proof of a person, so this command's deploy asks the stack to leave the minted password out.
-    "test-stage": (): Given => ({ HIDE_TEST_ACCOUNT_PASSWORD: "true" }),
-    repository: (): Given => ({
+    TestStage: (): Given => ({ HIDE_TEST_ACCOUNT_PASSWORD: "true" }),
+    Repository: (): Given => ({
       ...O.match(input.found.production, {
         onNone: () => ({}),
         onSome: (account) => ({ PRODUCTION_CLOUDFLARE_ACCOUNT_ID: account.id })
@@ -223,14 +224,14 @@ export const givenFor = (input: {
       ...O.match(input.found.approver, { onNone: () => ({}), onSome: (login) => ({ PRODUCTION_APPROVER: login }) }),
       ...withoutKey
     }),
-    production: (): Given => withoutKey
+    Production: (): Given => withoutKey
   })
 }
 
 const givenNames: Readonly<Record<Target, ReadonlyArray<string>>> = {
-  "test-stage": [],
-  repository: ["PRODUCTION_CLOUDFLARE_ACCOUNT_ID", "PREVIEW_CLOUDFLARE_ACCOUNT_ID", "PRODUCTION_APPROVER"],
-  production: []
+  TestStage: [],
+  Repository: ["PRODUCTION_CLOUDFLARE_ACCOUNT_ID", "PREVIEW_CLOUDFLARE_ACCOUNT_ID", "PRODUCTION_APPROVER"],
+  Production: []
 }
 
 /**
@@ -256,7 +257,7 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
     Profile: (step) => {
       const name = profileOf(options, step.role)
       return [
-        `Alchemy profile "${name}" (${step.role} account), connected to Cloudflare${step.github ? ", GitHub" : ""}${step.onePassword ? " and 1Password" : ""}. One that is there and connected is left alone.`,
+        `Alchemy profile "${name}" (${roleWords(step.role)} account), connected to Cloudflare${step.github ? ", GitHub" : ""}${step.onePassword ? " and 1Password" : ""}. One that is there and connected is left alone.`,
         "  bunx alchemy profile list",
         `  bunx alchemy profile show --profile ${name}   (which account it deploys into, compared with the one named before anything is made)`,
         `  bunx alchemy profile create ${name}   (only when there is none)`,
@@ -264,7 +265,7 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
       ]
     },
     StateStore: (step) => [
-      `The state store in the ${step.role} account: asks first, then makes it or adopts the one that is there.`,
+      `The state store in the ${roleWords(step.role)} account: asks first, then makes it or adopts the one that is there.`,
       `  bunx alchemy state bootstrap --profile ${profileOf(options, step.role)}   (an account with no workers.dev subdomain yet fails here; the stop says so)`
     ],
     GitHubLogin: () => [
@@ -276,19 +277,19 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
       const names = givenNames[step.target]
       const given = A.isReadonlyArrayNonEmpty(names)
         ? [
-            `  given: ${A.join(names, ", ")}${step.target === "test-stage" ? "" : ", and DEPLOY_WITHOUT_MODEL_KEY=true when op.env names no model key"}`
+            `  given: ${A.join(names, ", ")}${step.target === "TestStage" ? "" : ", and DEPLOY_WITHOUT_MODEL_KEY=true when op.env names no model key"}`
           ]
         : []
       return [
         `Deploy ${Target.match(step.target, {
-          "test-stage": () => `your test stage, ${stageOf(options, step.target)}`,
-          repository: () => "the repository's stack (GitHub's environments, their secrets, the rules)",
-          production: () => "production"
+          TestStage: () => `your test stage, ${stageOf(options, step.target)}`,
+          Repository: () => "the repository's stack (GitHub's environments, their secrets, the rules)",
+          Production: () => "production"
         })}: the plan is shown, you are asked, and only a yes deploys.`,
         `  ${shown(deployCall(options, step.target, "plan"))}`,
         `  ${shown(deployCall(options, step.target, "deploy"))}   (only after your yes)`,
         ...given,
-        ...(step.target === "repository"
+        ...(step.target === "Repository"
           ? [
               `  the stack asks 1Password itself for the previews' password, the model key, ${previewAccessName} (who may open a preview), ${signUpName} (production's sign-up list), and your own token and account id for the previews' account (${localEnvFile}); it writes the two lists to GitHub as secrets, writes that token for previews and staging, and makes none there`
             ]

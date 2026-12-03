@@ -313,7 +313,7 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        expect(A.map(findings, checkSentence)).toEqual([{ to: "out", text: "0 of 12 tasks failed" }])
+        expect(A.map(findings, checkSentence)).toEqual([{ to: "Out", text: "0 of 12 tasks failed" }])
       })
     )
   )

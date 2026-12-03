@@ -16,6 +16,7 @@ const $I = $RepoCliId.create("commands/Hook/Hook.schema")
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idiom"]).pipe(
   $I.annoteSchema("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
 )
@@ -33,6 +34,7 @@ export declare namespace EditHook {
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const LawHook = LiteralKit(["defaults", "shapes", "idioms"]).pipe(
   $I.annoteSchema("LawHook", { description: "A hook after an edit that runs laws on the file and refuses" })
 )

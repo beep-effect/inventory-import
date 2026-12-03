@@ -330,6 +330,7 @@ const schemaAliases = (program: Program): ReadonlyArray<string> =>
 type ConstDefinition = readonly [name: string, init: Expression]
 
 /** A declaration's kind that is `const`, the one the hints read. */
+// literal-case: ESTree's VariableDeclaration kind
 const isConstKind = S.is(S.Literal("const"))
 
 const declaredConsts = (statement: Statement): ReadonlyArray<ConstDefinition> => {

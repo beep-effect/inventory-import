@@ -73,7 +73,7 @@ export interface SourceReading {
  * @category constants
  */
 export const unresolvedLink: DocLink.Encoded["resolution"] = DocLinkResolution.cases.Unresolved.make({
-  reason: "not-found",
+  reason: "NotFound",
   candidates: []
 })
 
@@ -486,7 +486,7 @@ const recordOf =
   (context: SourceContext) =>
   (input: RecordInput): DocApi.Encoded => {
     const apiFqn = `${context.moduleName}.${input.apiName}`
-    const importable = input.scope === "root-declaration" && context.exported
+    const importable = input.scope === "RootDeclaration" && context.exported
     const parts = O.match(input.block, {
       onNone: () => emptyBlock,
       onSome: (block) => ({
@@ -515,16 +515,16 @@ const recordOf =
       source: { file: context.file, path: input.sourcePath, range: input.range },
       ...parts,
       importGuidance:
-        importable && input.bucket === "value" && /^[$A-Z_a-z][$\w]*$/.test(input.apiName)
+        importable && input.bucket === "Value" && /^[$A-Z_a-z][$\w]*$/.test(input.apiName)
           ? {
-              style: "named-module",
+              style: "NamedModule",
               importDeclaration: `import { ${input.apiName} } from "${context.moduleName}"`,
               usage: input.apiName
             }
           : null,
       kind: null,
       form: null,
-      category: category !== null && isCategory(category) ? { role: category, from: "written" } : null,
+      category: category !== null && isCategory(category) ? { role: category, from: "Written" } : null,
       overloads: [],
       twins: [],
       annotations: null
@@ -548,7 +548,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
         ts.isIdentifier(declaration.name)
           ? O.some({
               name: declaration.name.text,
-              bucket: "value",
+              bucket: "Value",
               nameNode: declaration.name,
               docHost: declaration,
               rangeNode: declaration,
@@ -562,7 +562,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
     return [
       {
         name: statement.name.text,
-        bucket: "value",
+        bucket: "Value",
         nameNode: statement.name,
         docHost: statement,
         rangeNode: statement,
@@ -574,7 +574,7 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
     return [
       {
         name: statement.name.text,
-        bucket: "type",
+        bucket: "Type",
         nameNode: statement.name,
         docHost: statement,
         rangeNode: statement,
@@ -619,7 +619,7 @@ export const readSource = (input: {
       apis = A.append(
         apis,
         make({
-          scope: "member",
+          scope: "Member",
           bucket: null,
           apiName: `${owner.parentApiName}.${A.join(memberPath, ".")}`,
           localName: member.name,
@@ -646,7 +646,7 @@ export const readSource = (input: {
     apis = A.append(
       apis,
       make({
-        scope: "namespace",
+        scope: "Namespace",
         bucket: null,
         apiName,
         localName: namespace.node.name.text,
@@ -681,8 +681,8 @@ export const readSource = (input: {
       apis = A.append(
         apis,
         make({
-          scope: "namespace-declaration",
-          bucket: "type",
+          scope: "NamespaceDeclaration",
+          bucket: "Type",
           apiName: declarationApi,
           localName: statement.name.text,
           signature: null,
@@ -712,7 +712,7 @@ export const readSource = (input: {
     apis = A.append(
       apis,
       make({
-        scope: "root-declaration",
+        scope: "RootDeclaration",
         bucket: root.bucket,
         apiName: root.name,
         localName: root.name,
@@ -743,7 +743,7 @@ export const readSource = (input: {
         apis = A.append(
           apis,
           make({
-            scope: "namespace",
+            scope: "Namespace",
             bucket: null,
             apiName: clause.name.text,
             localName: clause.name.text,
@@ -772,7 +772,7 @@ export const readSource = (input: {
         const name = specifier.name.getText()
         addRoot({
           name,
-          bucket: typeOnly ? "type" : "value",
+          bucket: typeOnly ? "Type" : "Value",
           nameNode: specifier.name,
           docHost: specifier,
           rangeNode: specifier,
@@ -802,7 +802,7 @@ export const readSource = (input: {
       addRoot({
         ...root,
         statementBlock: O.none(),
-        signature: root.bucket === "value" ? signature({ name: root.name, node: root.nameNode }) : null
+        signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null
       })
     )
   })

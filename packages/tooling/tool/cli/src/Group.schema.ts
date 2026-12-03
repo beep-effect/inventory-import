@@ -15,6 +15,7 @@ const $I = $RepoCliId.create("Group.schema")
  *
  * @category schemas
  */
+// literal-case: typed on the command line: the first word of `bun run beep <group>`
 export const Group = LiteralKit([
   "app",
   "check",

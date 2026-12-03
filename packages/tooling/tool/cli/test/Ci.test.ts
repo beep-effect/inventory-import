@@ -76,6 +76,7 @@ interface Ran {
   readonly output: string
   readonly env: string
   readonly summary: string
+  // literal-case: a test's own words for how a run ended, beside a failure's message text
   readonly ended: "ok" | "stopped" | string
   readonly writes: ReadonlyArray<string>
 }

@@ -62,6 +62,7 @@ export declare namespace LintFixPlan {
 }
 
 /** The endings oxlint reads; oxfmt is given every file and leaves alone the ones it does not format. */
+// literal-case: file endings
 const lintedEndings = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"] as const
 
 /** Files per run, so a `--full` run stays far below the system's limit on one command's arguments. */

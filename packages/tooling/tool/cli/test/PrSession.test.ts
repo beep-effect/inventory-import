@@ -132,7 +132,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       assertSome(found.facts.sessionName, "quality-5")
       assertSome(found.facts.sessionId, "claude-1")
       expect(A.filter(found.asked, Str.startsWith("t3 "))).toEqual(["t3 child-thread", "t3 root-thread"])
-      expect(found.facts.harness).toBe("claude-code")
+      expect(found.facts.harness).toBe("ClaudeCode")
       assertSome(found.facts.entrypoint, "t3-code")
       assertSome(found.facts.model, "claude-opus-5-5")
       expect(found.notes).toEqual([])
@@ -145,7 +145,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       const found = yield* detecting(T3, { t3: { "child-thread": { fails: "exit 1: database is locked" } } })
       assertSome(found.facts.threadId, "child-thread")
       assertNone(found.facts.threadTitle)
-      expect(found.facts.harness).toBe("unknown")
+      expect(found.facts.harness).toBe("Unknown")
       expect(found.notes).toEqual([
         "provenance: the T3 thread's title was not read: t3 thread show failed (exit 1: database is locked)",
         'provenance: no title was found for this session: its line reads "untitled" until a later stamp finds one'
@@ -245,7 +245,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       const rows = yield* decodeRows(ROW_JSON)
       const root = O.map(A.head(rows), (row) => CodexThreadRow.make({ ...row, name: O.some("refactor the reader") }))
       const found = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: root } })
-      expect(found.facts.harness).toBe("codex")
+      expect(found.facts.harness).toBe("Codex")
       assertSome(found.facts.sessionId, "codex-root")
       assertSome(found.facts.sessionName, "refactor the reader")
       assertSome(found.facts.entrypoint, "codex-exec")
@@ -278,7 +278,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
         { ...CLAUDE, ...T3, CODEX_THREAD_ID: "codex-child" },
         { t3: { "child-thread": { ok: thread({ threadId: "child-thread", title: "Owning thread" }) } } }
       )
-      expect(found.facts.harness).toBe("codex")
+      expect(found.facts.harness).toBe("Codex")
       assertSome(found.facts.sessionId, "codex-child")
       assertSome(found.facts.entrypoint, "t3-code")
       expect(A.contains(found.asked, "claudeIndex")).toBe(false)
@@ -289,7 +289,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     "no variable at all: unknown, untitled, nothing asked but the titles setting",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting({}, {})
-      expect(found.facts.harness).toBe("unknown")
+      expect(found.facts.harness).toBe("Unknown")
       assertNone(found.facts.entrypoint)
       assertNone(found.facts.model)
       assertNone(found.facts.threadId)
@@ -302,7 +302,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     "a malformed variable is left out, not trusted",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting({ CLAUDE_CODE_SESSION_ID: "bad id; rm -rf /", CLAUDE_PID: "x" }, {})
-      expect(found.facts.harness).toBe("unknown")
+      expect(found.facts.harness).toBe("Unknown")
     })
   )
 })

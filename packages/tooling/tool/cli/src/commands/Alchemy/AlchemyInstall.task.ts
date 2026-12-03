@@ -32,7 +32,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import type { Pin } from "./Alchemy.schema.ts"
-import { InstalledManifest, ProxyAsked } from "./Alchemy.schema.ts"
+import { InstalledManifest, ProxyAsked, proxyVerdictWords } from "./Alchemy.schema.ts"
 import { lockEntry, registryHost } from "./AlchemyPin.rules.ts"
 import { RefusingProxy } from "./RefusingProxy.service.ts"
 
@@ -163,7 +163,7 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
     counted,
     (one) => {
       const count = A.length(A.filter(asked, (other) => sameAsked(one, other)))
-      return Console.error(`  ${one.verdict}: ${one.host} (${count})`)
+      return Console.error(`  ${proxyVerdictWords(one.verdict)}: ${one.host} (${count})`)
     },
     { concurrency: 1, discard: true }
   )
@@ -186,8 +186,8 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
   )
   const wrong = [
     ...(code === 0 ? [] : [`bun install --frozen-lockfile ended with ${code}`]),
-    ...(A.some(asked, (one) => one.verdict === "refused") ? [`the install asked for ${registryHost}`] : []),
-    ...(A.some(asked, (one) => one.verdict === "reached")
+    ...(A.some(asked, (one) => one.verdict === "Refused") ? [`the install asked for ${registryHost}`] : []),
+    ...(A.some(asked, (one) => one.verdict === "Reached")
       ? []
       : ["the install went through the proxy for nothing, so the proxy proved nothing"]),
     ...(copiedLock === lock ? [] : ["the install changed bun.lock"]),

@@ -117,7 +117,7 @@ const resolved = (api: DocApi.Encoded): DocLinkResolution.Encoded =>
   DocLinkResolution.cases.Resolved.make({ apiId: api.id, apiFqn: api.apiFqn })
 
 const notFound: DocLinkResolution.Encoded = DocLinkResolution.cases.Unresolved.make({
-  reason: "not-found",
+  reason: "NotFound",
   candidates: []
 })
 
@@ -127,7 +127,7 @@ const fromCandidates = (candidates: ReadonlyArray<DocApi.Encoded>): O.Option<Doc
   if (A.isReadonlyArrayEmpty(unique)) return O.none()
   if (unique.length === 1) return O.map(A.head(unique), resolved)
   return O.some(
-    DocLinkResolution.cases.Unresolved.make({ reason: "ambiguous", candidates: A.map(unique, (api) => api.id) })
+    DocLinkResolution.cases.Unresolved.make({ reason: "Ambiguous", candidates: A.map(unique, (api) => api.id) })
   )
 }
 

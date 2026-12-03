@@ -86,20 +86,20 @@ export const diffIdiomIndexDirectory: {
       files,
       Effect.fnUntraced(function* (file): Effect.fn.Return<O.Option<IdiomIndexDrift>, RepoError> {
         if (!A.contains(committed, file.file)) {
-          return O.some(IdiomIndexDrift.make({ file: file.file, change: "missing" }))
+          return O.some(IdiomIndexDrift.make({ file: file.file, change: "Missing" }))
         }
         const text = yield* fs
           .readFileString(path.join(absolute, file.file))
           .pipe(mapFileError(`could not read ${file.file}`))
         return text === file.content
           ? O.none<IdiomIndexDrift>()
-          : O.some(IdiomIndexDrift.make({ file: file.file, change: "changed" }))
+          : O.some(IdiomIndexDrift.make({ file: file.file, change: "Changed" }))
       }),
       { concurrency: 1 }
     )
     const extra = A.map(
       A.filter(committed, (name) => !HashSet.has(generatedNames, name)),
-      (name) => IdiomIndexDrift.make({ file: name, change: "extra" })
+      (name) => IdiomIndexDrift.make({ file: name, change: "Extra" })
     )
     return A.sort(A.appendAll(A.getSomes(generatedDrift), extra), byFile)
   })
@@ -137,7 +137,7 @@ export const writeIdiomIndexDirectory: {
     const { fs, path, absolute } = yield* openIndexFolder(self)
     const drift = yield* diffIdiomIndexDirectory(self, files)
     yield* fs.makeDirectory(absolute, { recursive: true }).pipe(mapFileError(`could not create ${self.directory}`))
-    const isExtra = (entry: IdiomIndexDrift): boolean => IdiomIndexDriftChange.is.extra(entry.change)
+    const isExtra = (entry: IdiomIndexDrift): boolean => IdiomIndexDriftChange.is.Extra(entry.change)
     const extra = A.filter(drift, isExtra)
     const staleNames = HashSet.fromIterable(
       A.map(

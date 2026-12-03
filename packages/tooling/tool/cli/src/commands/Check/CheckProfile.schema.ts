@@ -21,13 +21,13 @@ import { globFits } from "../Laws/ModelInputs.check.ts"
 const $I = $RepoCliId.create("commands/Check/CheckProfile.schema")
 
 /**
- * Why a path is on the always-run list: `install` is what every workspace is built or installed from, so turbo's
- * own selection of packages cannot be trusted after it changes; `rules` is what decides a skip, so a pull request
+ * Why a path is on the always-run list: `Install` is what every workspace is built or installed from, so turbo's
+ * own selection of packages cannot be trusted after it changes; `Rules` is what decides a skip, so a pull request
  * that changes it is never judged by its own change.
  *
  * @category schemas
  */
-export const AlwaysRunKind = LiteralKit(["install", "rules"]).pipe(
+export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
   $I.annoteSchema("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
 )
 
@@ -40,7 +40,7 @@ export type AlwaysRunKind = typeof AlwaysRunKind.Type
 
 /** The encoded value of `AlwaysRunKind`, written out. */
 export declare namespace AlwaysRunKind {
-  export type Encoded = "install" | "rules"
+  export type Encoded = "Install" | "Rules"
 }
 
 const kind = AlwaysRunKind.pipe(S.annotateKey({ description: "Why a change to it runs everything" }))
@@ -116,24 +116,24 @@ const folder: {
 )
 
 /**
- * The always-run list, the only one. `install`: the root manifest and lockfile, the shared compiler and turbo
+ * The always-run list, the only one. `Install`: the root manifest and lockfile, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
- * the Alchemy packages kept as files. `rules`: every workspace's manifest (the dependency graph a skip is read
+ * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
  * from), the workflows that ask for a profile, and the commands that answer.
  */
 export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
-  file("package.json", "install"),
-  file("bun.lock", "install"),
-  file("tsconfig.base.json", "install"),
-  file("turbo.json", "install"),
-  file(".bun-version", "install"),
-  file(".tool-versions", "install"),
-  file("bunfig.toml", "install"),
-  folder("vendor/", "install"),
-  folder("packages/patches/", "install"),
-  AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "rules" }),
-  folder(".github/workflows/", "rules"),
-  folder("packages/tooling/tool/cli/src/commands/Check/", "rules")
+  file("package.json", "Install"),
+  file("bun.lock", "Install"),
+  file("tsconfig.base.json", "Install"),
+  file("turbo.json", "Install"),
+  file(".bun-version", "Install"),
+  file(".tool-versions", "Install"),
+  file("bunfig.toml", "Install"),
+  folder("vendor/", "Install"),
+  folder("packages/patches/", "Install"),
+  AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "Rules" }),
+  folder(".github/workflows/", "Rules"),
+  folder("packages/tooling/tool/cli/src/commands/Check/", "Rules")
 ]
 
 /** The last part of a path. */
@@ -156,8 +156,8 @@ export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.ma
 /** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
-    install: () => `every install reads ${alwaysRunLabel(entry)}`,
-    rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
+    Install: () => `every install reads ${alwaysRunLabel(entry)}`,
+    Rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
   })
 
 /** The first entry of the always-run list that holds a path. */
@@ -166,7 +166,7 @@ export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findF
 /** True when some changed file is what every install reads: turbo's own selection of packages is then not enough. */
 export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
   A.some(changedFiles, (path) =>
-    A.some(alwaysRun, (entry) => AlwaysRunKind.is.install(entry.kind) && holds(path)(entry))
+    A.some(alwaysRun, (entry) => AlwaysRunKind.is.Install(entry.kind) && holds(path)(entry))
   )
 
 /**
@@ -219,6 +219,7 @@ export const isDocument: (path: string) => boolean = isDocumentIn(documents)
  *
  * @category schemas
  */
+// literal-case: typed on the command line (`beep check profile <job>`, by the CI workflows)
 export const ProfileJob = LiteralKit([
   "rest",
   "web",

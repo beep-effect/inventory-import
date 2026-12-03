@@ -19,7 +19,7 @@ const $I = $RepoCliId.create("commands/Conflicts/Conflicts.schema")
  *
  * @category schemas
  */
-export const ConflictKind = LiteralKit(["log", "status", "generated", "registry", "source"]).pipe(
+export const ConflictKind = LiteralKit(["Log", "Status", "Generated", "Registry", "Source"]).pipe(
   $I.annoteSchema("ConflictKind", {
     description: "A conflicted file's kind: a log, a status document, a generated file, a root registry or source"
   })
@@ -38,7 +38,7 @@ export type ConflictKind = typeof ConflictKind.Type
  * @category models
  */
 export declare namespace ConflictKind {
-  export type Encoded = "log" | "status" | "generated" | "registry" | "source"
+  export type Encoded = "Log" | "Status" | "Generated" | "Registry" | "Source"
 }
 
 /**
@@ -47,11 +47,11 @@ export declare namespace ConflictKind {
  * @category models
  */
 export const kindWords: (kind: ConflictKind) => string = ConflictKind.match({
-  log: () => "Append-only logs",
-  status: () => "Status and standing documents",
-  generated: () => "Generated files",
-  registry: () => "Root registries",
-  source: () => "Source and tests"
+  Log: () => "Append-only logs",
+  Status: () => "Status and standing documents",
+  Generated: () => "Generated files",
+  Registry: () => "Root registries",
+  Source: () => "Source and tests"
 })
 
 /**

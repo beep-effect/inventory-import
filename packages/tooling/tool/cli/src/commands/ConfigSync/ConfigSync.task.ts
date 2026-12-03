@@ -1019,7 +1019,7 @@ export const configSync: {
     // the lockfile is brought along at once, as `deps:update` does: committed without it, the change can make CI's
     // frozen install refuse the lockfile.
     const manifests = A.some(plan.drifts, (drift) => Str.endsWith("package.json")(drift.file))
-    if (mode !== "write" || !manifests) return said
+    if (mode !== "Write" || !manifests) return said
     const installed = yield* install
     return A.append<SyncFinding, SyncFinding>(
       said,

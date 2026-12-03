@@ -36,6 +36,7 @@ const words = ["todo", "doing", "done", "dropped"] as const
  *
  * @category schemas
  */
+// literal-case: the status words people write in a plan's table
 export const PlanStatus = LiteralKit(words).pipe(
   $I.annoteSchema("PlanStatus", { description: "Not started, under way, finished, or given up or moved elsewhere" })
 )
