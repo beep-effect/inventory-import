@@ -143,7 +143,13 @@ the row schema that stays its source, with every invariant a check can hold. dri
 migrations after those fourteen, Alchemy still applies them, and the
 stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
 stored name or row changes. The rules, each with the step that builds its check, are in
-[the tables standard](standards/tables.md). So far the versions are pinned in the root catalog and the migrations are re-housed; nothing else is built.
+[the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
+holds them exact and paired), the migrations are re-housed, and the laws wait for the first table: the kinds `table` and `relations`, a host's
+alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
+two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
+`apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
+`apps/model/`), importing no host and only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers
+(`bun run beep laws boundaries`). No table file exists yet.
 
 ## 2. One row through the import
 
@@ -416,7 +422,11 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And @beep/observability
                         (primitive/observability): the registry of span attribute keys and metric labels, the three
-                        span helpers, and the logging and reporting layer both Workers install. `@beep/unsafe-assert` (typing/) holds
+                        span helpers, and the logging and reporting layer both Workers install. And @beep/cli-help
+                        (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command
+                        through effect's `CommandSpec`, the unlisted `help-tree` command that prints it, and the
+                        examples bound to a CLI's door; `beep docs check` reads the app's and the ontology's help
+                        through it. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
@@ -510,7 +520,7 @@ local file, imported from `@beep/schema/Wire` and listed under `local` in that p
 No law checks this test. A review holds it until a law does.
 
 **The kind of a file.** A file's ending names its kind: `Import.aggregate.ts` is an aggregate, `Uom.value.ts` a
-value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 62 kinds, says
+value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 65 kinds, says
 which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the
 `beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
 driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
@@ -526,7 +536,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
+| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `relations`, `singleton`, `table`, `toolkit` |
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |

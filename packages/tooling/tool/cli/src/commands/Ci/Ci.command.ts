@@ -8,8 +8,9 @@
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
  * - `ci shared-cache` (ci.yml, five jobs): turbo's shared cache for the job, or a sentence when there is none.
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
- * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
- *   deploy only while the commit CI checked is still the head.
+ * - `ci staging-turn <commit>` (deploy.yml, `staging`): deploy unless a newer commit of main passed CI already.
+ * - `ci release-head <branch> <tag> <commit>` (`production`): deploy only while the commit CI checked is still the
+ *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
  *   to the commit it checked (docs/reference.md).
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
@@ -24,16 +25,17 @@ import * as Layer from "effect/Layer"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
+import { example } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   ledgerBaseStep,
-  mainHeadStep,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
   robotPinStep,
   securityStep,
   sharedCacheStep,
+  stagingTurnStep,
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
@@ -46,6 +48,7 @@ export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerB
   Command.withDescription(
     "On a push: the last passing push of the branch (on main, then the push's BEFORE) that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
+  example({ does: "Writes the step's ledger_base: the last passing push that holds every ledger" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -60,6 +63,7 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
   Command.withDescription(
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
   ),
+  example({ does: "Sets turbo's shared cache for the job's later steps, or none when a setting is missing" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -74,6 +78,7 @@ export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinSte
   Command.withDescription(
     "The reasoner's pin (packages/ontology/robot.lock.json): XDG_CACHE_HOME for the job, and java, sha256 and folder as the step's outputs"
   ),
+  example({ does: "Reads the reasoner's pin and sets its cache folder, java, sha256 and folder for the job" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -88,6 +93,7 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
   Command.withDescription(
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
   ),
+  example({ does: "Writes the step's main: the main this pull request's run merged its head with" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -97,16 +103,22 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
   ])
 )
 
-/** `ci main-head <commit>`. */
-export const ciMainHeadCommand = Command.make("main-head", { commit }, (args) => mainHeadStep(args.commit)).pipe(
+/** `ci staging-turn <commit>`. */
+export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (args) =>
+  stagingTurnStep(args.commit)
+).pipe(
   Command.withDescription(
-    "Staging's guard: `deploy=true` while main is at the commit, `deploy=false` when it has moved on; exit 1 when git cannot say"
+    "Staging's guard: `deploy=true` unless a newer commit of main passed CI already, `deploy=false` when one has; exit 1 when GitHub or git cannot say"
   ),
+  example({
+    words: '"$GITHUB_SHA"',
+    does: "Says deploy=true unless a newer commit of main passed CI already, deploy=false when one has"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
-      command: "`bun run beep ci main-head <commit>`",
-      does: "`deploy.yml`, job `staging`: `deploy=true` while main on origin is at the commit, `deploy=false` with a sentence when it has moved on, exit 1 when git cannot say where main is. Only the `ls-remote` line whose name is exactly `refs/heads/main` is read"
+      command: "`bun run beep ci staging-turn <commit>`",
+      does: "`deploy.yml`, job `staging`: `deploy=true` when the commit is the head of main's last passing push run (`gh run list`, `GH_TOKEN`) or newer than it, `deploy=false` with a sentence when that head is a newer commit, whose own run deploys it. Main is fetched by name to compare the two. Exit 1 when GitHub lists no passing run, when `gh` or the fetch fails, or when neither commit's history holds the other"
     })
   ])
 )
@@ -124,6 +136,10 @@ export const ciReleaseHeadCommand = Command.make(
   Command.withDescription(
     "Production's guard after the approval: exit 1 unless the commit is still the head of its branch and still carries its tag"
   ),
+  example({
+    words: 'release/1.2 v1.2.0 "$GITHUB_SHA"',
+    does: "Exits 1 unless the commit is still the head of release/1.2 and still carries v1.2.0"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -138,6 +154,10 @@ export const ciReferenceCommand = Command.make("reference", { commit }, (args) =
   Command.withDescription(
     "After a passing push run of main: the reference point (branch `reference`) moves forward to the commit, never back and never forced; exit 1 when main's history does not hold the commit or git refuses"
   ),
+  example({
+    words: '"$GITHUB_SHA"',
+    does: "Moves the reference branch forward to the commit main's passing run checked"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -162,6 +182,10 @@ export const ciSecurityCommand = Command.make(
   Command.withDescription(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
   ),
+  example({
+    words: "origin/main 812",
+    does: "Writes the security candidates on the lines changed since origin/main to the summary and pull request 812's comment"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -184,6 +208,10 @@ export const ciNightlyFailedCommand = Command.make(
   Command.withDescription(
     'A nightly job failed: comment on the open issue labelled proofs-nightly, or open "The nightly proofs failed"'
   ),
+  example({
+    words: '"The nightly run of the model\'s proofs and search failed"',
+    does: "Comments on the open proofs-nightly issue with this sentence, or opens the issue"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -199,7 +227,7 @@ export const ciSteps = A.make(
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,
-  ciMainHeadCommand,
+  ciStagingTurnCommand,
   ciReleaseHeadCommand,
   ciReferenceCommand,
   ciSecurityCommand,
@@ -209,6 +237,7 @@ export const ciSteps = A.make(
 /** The `ci` group, with the runner's files and GitHub through `gh`. */
 export const ciCommand = Command.make("ci").pipe(
   Command.withDescription("The workflows' steps that were inline shell or script, as commands"),
+  example({ words: "--help", does: "Lists the workflow steps that are commands" }),
   Command.withSubcommands(ciSteps),
   Command.provide(Layer.mergeAll(RunnerLive, CiGitHubLive)),
   Command.annotate(CommandsRows, [

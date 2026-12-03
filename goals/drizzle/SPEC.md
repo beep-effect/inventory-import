@@ -76,7 +76,7 @@ a file sees nothing change, and no stored row is changed or lost.
 
 ## Acceptance
 
-- [ ] `drizzle-orm` and `drizzle-kit` are exact `1.0.0-rc.6` in the root catalog, one syncpack group
+- [x] `drizzle-orm` and `drizzle-kit` are exact `1.0.0-rc.6` in the root catalog, one syncpack group
       (`bun run check`). `docs/standards/tables.md` holds the rules below, each with its check, listed in
       `docs/index.md`; the Drizzle skill is back and points to it; no Drizzle MCP is configured.
 - [ ] `apps/inventory/migrations` holds one folder a migration. A slow test in the app applies the flat folder at
@@ -106,7 +106,7 @@ a file sees nothing change, and no stored row is changed or lost.
 - [ ] `bun run db:migrate`, `bun run db:make-migrations` and `bun run db:studio` exist at the root and in the app,
       each with a row in `docs/commands.md`. Studio opens the `bun run dev` database on 127.0.0.1 and shows the
       `item` table, seen on screen.
-- [ ] `bun run check` refuses `drizzle-orm` in a contract, domain, kernel or web package (test).
+- [x] `bun run check` refuses `drizzle-orm` in a contract, domain, kernel or web package (test).
 - [ ] The messy sample through Confirm on a fresh database stores 155 items, a take-back removes them, and a second
       import adds nothing, seen on screen at close.
 

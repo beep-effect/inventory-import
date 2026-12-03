@@ -25,6 +25,7 @@ import * as Flag from "effect/cli/Flag"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { CheckFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
@@ -131,6 +132,7 @@ export const infraSetupCommand = Command.make(
   Command.withDescription(
     "Set up what a deploy needs, on the owner's workstation: 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy he approves. Never run by CI, and by an agent only with --dry-run"
   ),
+  example({ words: "--dry-run", does: "Prints the setup's steps and the commands it would start, and starts nothing" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -150,7 +152,8 @@ export const infraPlanCheckCommand = Command.make("plan-check", { file: planFile
 ).pipe(
   Command.withDescription(
     "Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused"
-  )
+  ),
+  example({ words: "plan.txt", does: "Refuses the plan in plan.txt when it deletes or replaces the database" })
 )
 
 /**
@@ -191,6 +194,10 @@ export const infraExportCommand = Command.make(
   Command.withDescription(
     "A dump of one stage's database, on the owner's workstation, into ~/inventory-dumps readable by him alone. Never run by CI, and by an agent only with --dry-run"
   ),
+  example({
+    words: "--stage staging --dry-run",
+    does: "Prints the steps that would dump staging's database, and starts nothing"
+  }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -205,6 +212,7 @@ export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infra
   Command.withDescription(
     "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), empty on every start; it reaches no account"
   ),
+  example({ does: "Runs the app's Dev stack on Alchemy's local providers, empty, reaching no account" }),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -219,5 +227,6 @@ export const infraCommand = Command.make("infra").pipe(
   Command.withDescription(
     "What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally"
   ),
+  example({ words: "--help", does: "Lists the deploy commands" }),
   Command.withSubcommands([infraSetupCommand, infraPlanCheckCommand, infraExportCommand, infraDevCommand])
 )

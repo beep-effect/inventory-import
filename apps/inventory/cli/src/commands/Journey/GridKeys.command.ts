@@ -30,6 +30,7 @@ import type { Browser, Page } from "playwright-core"
 
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import type { Typed } from "./GridKeys.rules.ts"
 import {
   commitKey,
@@ -215,5 +216,8 @@ export const gridKeys = Effect.fn("journey.gridKeys")(function* (): Effect.fn.Re
  * @category commands
  */
 export const gridKeysCommand = Command.make("grid-keys", {}, () => gridKeys()).pipe(
-  Command.withDescription("Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH)")
+  Command.withDescription(
+    "Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH)"
+  ),
+  example({ does: "Types on every data grid editor in Chromium and reads back what it stored" })
 )

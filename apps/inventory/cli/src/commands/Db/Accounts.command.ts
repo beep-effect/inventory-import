@@ -22,6 +22,7 @@ import { hashPassword } from "better-auth/crypto"
 import { decodedSeededAccounts, testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import { accountsSql } from "./Accounts.rules.ts"
 
 /**
@@ -49,5 +50,6 @@ export const accounts = Effect.fn("db.accounts")(function* (): Effect.fn.Return<
  * @category commands
  */
 export const accountsCommand = Command.make("accounts", {}, () => accounts()).pipe(
-  Command.withDescription("Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development")
+  Command.withDescription("Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development"),
+  example({ does: "Prints the sign-in accounts for the seeded people, for local development" })
 )

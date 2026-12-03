@@ -11,19 +11,20 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { ledgerBase } from "../src/commands/Ci/Ci.rules.ts"
+import { ledgerBase, stagingTurn, stagingTurnOutput } from "../src/commands/Ci/Ci.rules.ts"
 import {
   BaseCandidate,
   CacheSettings,
   IssueComment,
   LedgerBase,
-  MainHead,
   OpenIssue,
   ReleaseHead,
   RobotPin,
   RunnerLine,
   SecurityFinding,
-  SecurityReport
+  SecurityReport,
+  StagingFacts,
+  StagingTurn
 } from "../src/commands/Ci/Ci.schema.ts"
 
 const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
@@ -38,7 +39,8 @@ generates({ name: "CacheSettings", schema: CacheSettings })
 generates({ name: "RobotPin", schema: RobotPin })
 generates({ name: "SecurityFinding", schema: SecurityFinding })
 generates({ name: "SecurityReport", schema: SecurityReport })
-generates({ name: "MainHead", schema: MainHead })
+generates({ name: "StagingFacts", schema: StagingFacts })
+generates({ name: "StagingTurn", schema: StagingTurn })
 generates({ name: "ReleaseHead", schema: ReleaseHead })
 generates({ name: "OpenIssue", schema: OpenIssue })
 generates({ name: "IssueComment", schema: IssueComment })
@@ -65,5 +67,16 @@ prop(
         expect(A.some(A.filter(candidates, BaseCandidate.guards.Apart), (one) => O.isSome(one.joined))).toBe(false)
       }
     })
+  }
+)
+
+prop(
+  "staging deploys exactly when the checked commit holds the last one that passed, and never when a newer one passed",
+  [Arbitrary.schema(StagingFacts)],
+  ([facts]) => {
+    const turn = stagingTurn(facts)
+    const deploys = A.some(stagingTurnOutput(turn), (line) => line.name === "deploy" && line.value === "true")
+    expect(deploys).toBe(O.isSome(facts.passed) && facts.behind)
+    expect(StagingTurn.guards.Passed(turn)).toBe(O.isSome(facts.passed) && !facts.behind && facts.ahead)
   }
 )
