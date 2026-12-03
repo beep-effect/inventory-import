@@ -18,7 +18,7 @@ import { StagedFileName } from "../values/StagedFileName.value.ts"
 /**
  * A file was staged for review, with its name, row count and columns matched by heading.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -57,7 +57,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

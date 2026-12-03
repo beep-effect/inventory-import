@@ -31,13 +31,21 @@ const replyWithChange = <State, Event>(
     change: A.reduce(events, 0, (change, event) => (isCounted(event) ? event.change : change))
   }))
 
-/** Read the change the import counted for a row act. Zero means it recorded nothing. */
+/**
+ * Read the change the import counted for a row act. Zero means it recorded nothing.
+ *
+ * @category getters
+ */
 export const replyToRow = replyWithChange<
   { readonly life: ImportState.State; readonly row: RowState.State },
   RowDecided.Event | StepUndone.Event | ActCounted.Event
 >(S.is(ActCounted.Event))
 
-/** Read the change the import counted for a group act. Zero means it recorded nothing. */
+/**
+ * Read the change the import counted for a group act. Zero means it recorded nothing.
+ *
+ * @category getters
+ */
 export const replyToGroup = replyWithChange<
   { readonly life: ImportState.State; readonly group: GroupState.State },
   GroupDecided.Event | GroupUndone.Event | GroupCounted.Event

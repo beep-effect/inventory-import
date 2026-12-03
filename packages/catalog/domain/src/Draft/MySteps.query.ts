@@ -23,7 +23,11 @@ import { DecisionStep, latestChange } from "./values/DecisionStep.value.ts"
 
 const importId = ImportKey.annotateKey({ description: "The import whose review is being read" })
 
-/** The signed-in member's decisions on an import, ordered by their latest decision or undo. */
+/**
+ * The signed-in member's decisions on an import, ordered by their latest decision or undo.
+ *
+ * @category models
+ */
 export class MySteps extends Domain.Query(
   "MySteps",
   {
@@ -44,6 +48,8 @@ const stepCursorOf = S.decodeUnknownOption(StepCursor)
 /**
  * Read a page of the current member's history. A cursor this query never handed out reads as past the end: an empty
  * last page.
+ *
+ * @category layers
  */
 export const MyStepsLive = MySteps.toLayer(
   Effect.map(accessToDraft, ({ store, memberOf }) =>

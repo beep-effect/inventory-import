@@ -7,7 +7,7 @@
 /**
  * The words recorded in Activity when the upload becomes a draft.
  *
- * @category behavior
+ * @category formatting
  * @since 0.0.0
  */
 export const uploadedLine = (input: { readonly fileName: string; readonly rowCount: number }) => ({

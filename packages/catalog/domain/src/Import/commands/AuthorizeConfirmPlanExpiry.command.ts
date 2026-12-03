@@ -21,18 +21,24 @@ import * as ImportState from "../Import.state.ts"
 import * as ConfirmPlanFenced from "../events/ConfirmPlanFenced.event.ts"
 import { containsPlanBoundary, planToken, unrecordedPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
 
-/** The only two affirmative answers the sweep accepts. */
+/**
+ * The only two affirmative answers the sweep accepts.
+ *
+ * @category models
+ */
 export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).annotate({
   description: "Keep a plan with an accepted reference, or remove the unused plan fenced by the import"
 })
-/** The authorization outcome. */
 export type Outcome = typeof Outcome.Type
-/** The authorization outcome on the wire. */
 export declare namespace Outcome {
   export type Encoded = { readonly _tag: "KeepAccepted" } | { readonly _tag: "FencedUnused" }
 }
 
-/** Internal command to fence an unused confirm id or keep a referenced plan. */
+/**
+ * Internal command to fence an unused confirm id or keep a referenced plan.
+ *
+ * @category models
+ */
 export class Command extends Domain.Command(
   "AuthorizeConfirmPlanExpiry",
   {
@@ -45,7 +51,6 @@ export class Command extends Domain.Command(
   { description: "Authorize deletion only if this import never accepted the plan" }
 ) {}
 
-/** The expiry request on the wire. */
 export declare namespace Command {
   export interface Encoded {
     readonly _tag: "AuthorizeConfirmPlanExpiry"
@@ -56,7 +61,11 @@ export declare namespace Command {
 
 type Decision = Effect.Effect<ReadonlyArray<ConfirmPlanFenced.Event>, ImportNotFound | NotPermitted, CurrentActor>
 
-/** Check the committed state in the same serialized path as ConfirmImport. */
+/**
+ * Check the committed state in the same serialized path as ConfirmImport.
+ *
+ * @category combinators
+ */
 export const decide: {
   (command: Command): (state: ImportState.State) => Decision
   (state: ImportState.State, command: Command): Decision
@@ -77,7 +86,11 @@ export const decide: {
   })
 )
 
-/** A new or replayed fence authorization has a fence event in its receipt. */
+/**
+ * A new or replayed fence authorization has a fence event in its receipt.
+ *
+ * @category getters
+ */
 export const reply: {
   (events: ReadonlyArray<unknown>): (state: ImportState.State) => { readonly outcome: Outcome }
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }

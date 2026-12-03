@@ -16,13 +16,15 @@ import { Note } from "../Reading/values/Note.value.ts"
 import { Row } from "../Reading/values/Row.value.ts"
 import { WorkbookFormat } from "../Reading/values/WorkbookFormat.value.ts"
 
-/** The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`). */
+/**
+ * The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`).
+ *
+ * @category models
+ */
 export const FileKind = LiteralKit(["csv", "xlsx"]).annotate({
   description: "The file's format, from its contents rather than its name: csv or xlsx."
 })
-/** One of the two `FileKind` names. */
 export type FileKind = typeof FileKind.Type
-/** `FileKind` on the wire. */
 export declare namespace FileKind {
   export type Encoded = "csv" | "xlsx"
 }
@@ -30,6 +32,8 @@ export declare namespace FileKind {
 /**
  * An uploaded file read into one table: the shape the rest of the app imports from, whatever the format.
  * `rows.length` plus the blank rows, title rows and second-table rows named in `notes` accounts for every row.
+ *
+ * @category models
  */
 export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,7 +62,6 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     )
     .annotate({ description: "An uploaded file read into one table, whatever its format: columns, rows and notes." })
 ) {}
-/** `SpreadsheetTable` on the wire. */
 export declare namespace SpreadsheetTable {
   export interface Encoded {
     readonly fileName: string

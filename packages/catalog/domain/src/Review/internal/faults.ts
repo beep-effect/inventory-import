@@ -36,6 +36,7 @@ import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
+/** @category models */
 export type Wrong = {
   readonly kind: ProblemKindId
   readonly message: string
@@ -46,7 +47,11 @@ export type Wrong = {
 
 const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
 
-/** What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it. */
+/**
+ * What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it.
+ *
+ * @category getters
+ */
 export const fault: {
   (field: Field, values: Readonly<Record<Field, string>>): (ctx: Context) => O.Option<Wrong>
   (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong>

@@ -42,6 +42,8 @@ const notListed = (left: number): string => `${plural(left, "more problem is", "
 /**
  * The most characters of one sentence a reason keeps whole when its sentences do not all fit. Far under `maxReason`,
  * so the first sentence is always said, whole or by its start.
+ *
+ * @category constants
  */
 export const maxSentence = 600
 
@@ -53,6 +55,7 @@ export const maxSentence = 600
  * "…" (the start of the sentence, not of a value, so no length is given), and a sentence that would then still pass the
  * bound is left off, with every one after it, and the reason ends by saying how many.
  *
+ * @category formatting
  * @example fitted(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
  * // 'Name is empty. Category "Misc" is not one of the 5 categories.'
  */
@@ -82,7 +85,11 @@ export const fitted = (reasons: ReadonlyArray<string>): string =>
 const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>
   O.match(row.leftOutFor, { onNone: () => row.id, onSome: (kept) => kept })
 
-/** The rows of a plan that write an item: the new ones and the replacements. */
+/**
+ * The rows of a plan that write an item: the new ones and the replacements.
+ *
+ * @category getters
+ */
 export const plannedItems = (
   plan: ConfirmPlan
 ): ReadonlyArray<Extract<PlannedRow, { readonly status: "ready" | "update" }>> =>
@@ -94,6 +101,8 @@ export const plannedItems = (
  * decided each row; a row left out because another was kept names who decided the kept row), and a row still waiting says nobody settled it. A decision nobody is recorded for, or whose
  * stored name is too long or empty to show, names no one: the person who confirms is never named in their place
  * (Benjamin, 2026-11-26).
+ *
+ * @category getters
  */
 export const confirmPlan = (input: {
   readonly draft: ImportId

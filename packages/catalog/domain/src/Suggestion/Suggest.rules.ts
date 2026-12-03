@@ -38,10 +38,18 @@ import type { Review, ReviewedRow } from "../Review/Review.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
-/** The most rows of one kind a single request asks about; the rest wait for the next press. */
+/**
+ * The most rows of one kind a single request asks about; the rest wait for the next press.
+ *
+ * @category constants
+ */
 export const suggestCap = 20
 
-/** The import as the suggestions see it: the staged file, its review as it stands, and what was suggested before. */
+/**
+ * The import as the suggestions see it: the staged file, its review as it stands, and what was suggested before.
+ *
+ * @category models
+ */
 export type SuggestSource = {
   readonly table: StagedTable
   readonly review: Review
@@ -68,7 +76,11 @@ const open: {
   )
 )
 
-/** The questions and allowed categories sent to the suggestion model. */
+/**
+ * The questions and allowed categories sent to the suggestion model.
+ *
+ * @category models
+ */
 export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: unique symbol }>()(
   S.Struct({
     rowsWithoutName: S.Array(S.Struct({ rowNumber: S.Int, sku: S.String, description: S.String, category: S.String })),
@@ -81,7 +93,6 @@ export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: uni
   }).annotate({ identifier: "SuggestDigest", description: "Open questions about one import, sent to the model." })
 ) {}
 
-/** The digest sent in the model prompt. */
 export declare namespace SuggestDigest {
   export interface Encoded {
     readonly rowsWithoutName: ReadonlyArray<{
@@ -111,6 +122,8 @@ export declare namespace SuggestDigest {
  * the answer, the list a category must come from, and the fields and headings left without a match. Rows that
  * already have a suggestion, are left out or are settled are not in it, so asking twice asks nothing twice. A row
  * with no name and no description is not in it either: there is nothing to suggest a name from.
+ *
+ * @category getters
  */
 export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
@@ -155,7 +168,11 @@ export const digest = (source: SuggestSource): SuggestDigest => {
   })
 }
 
-/** How many questions a digest holds: with none, nobody is asked. */
+/**
+ * How many questions a digest holds: with none, nobody is asked.
+ *
+ * @category getters
+ */
 export const questions = (input: SuggestDigest): number =>
   input.rowsWithoutName.length
   + input.rowsWithoutCategory.length
@@ -164,6 +181,8 @@ export const questions = (input: SuggestDigest): number =>
 /**
  * The fixed rules' own answer, for when no model can be asked: a name from each description, and nothing else. A
  * rule does not guess a category or a column.
+ *
+ * @category getters
  */
 export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
   SuggestAnswer.make(
@@ -179,14 +198,17 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
     { disableChecks: true }
   )
 
-/** One answer the guard turned down, and why, in a sentence. */
+/**
+ * One answer the guard turned down, and why, in a sentence.
+ *
+ * @category models
+ */
 export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   S.Struct({ what: S.String, why: S.String }).annotate({
     identifier: "Refused",
     description: "A model suggestion the guard turned down, and why."
   })
 ) {}
-/** A refusal on the wire. */
 export declare namespace Refused {
   export interface Encoded {
     readonly what: string
@@ -215,16 +237,18 @@ class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique s
   })
 ) {}
 
-/** A checked suggestion before it receives its storage identity. */
+/**
+ * A checked suggestion before it receives its storage identity.
+ *
+ * @category models
+ */
 export const ProposedSuggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(ProposedName, ProposedCategory, ProposedColumn)
 ).pipe(
   S.annotate({ identifier: "ProposedSuggestion", description: "A checked suggestion before storage." }),
   S.toTaggedUnion("kind")
 )
-/** A checked suggestion before storage, by kind. */
 export type ProposedSuggestion = typeof ProposedSuggestion.Type
-/** A checked suggestion encoded without a storage identity. */
 export declare namespace ProposedSuggestion {
   export type Encoded =
     | Omit<Suggestion.Name.Encoded, "id">
@@ -240,6 +264,7 @@ const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMa
  * nothing reads, for a field that has none. The confidence is set here from the file's rows and is never above
  * medium: a model's own rating is not asked for and would not be used. The basis is counted here too.
  *
+ * @category getters
  * @example
  * guard({ source, answer: { names: [], categories: [{ rowNumber: 40, category: "widgets" }], columns: [] }, by: suggestedByModel("m") })
  * // { suggestions: [], refused: [{ what: 'Category "widgets" for row 40', why: "It is not one of the 5 categories." }] }
@@ -380,6 +405,7 @@ export const guard = (input: {
  * What a request for suggestions did, in past-tense lines with real counts, for the person: what was suggested,
  * what the guard turned down, and what the rules left for them.
  *
+ * @category formatting
  * @example suggestLines({ made, refused: 0, asked, by: "model" }) // ["Suggested 2 names", "Suggested 2 categories"]
  */
 export const suggestLines = (input: {
@@ -416,6 +442,7 @@ export const suggestLines = (input: {
  * matched no field while a field still has no column (the one thing a suggestion can do about a heading). A file
  * whose every field has a column is not offered it for a column nobody reads: there would be nothing to suggest.
  *
+ * @category predicates
  * @example offersSuggestions({ cannot: 0, mapping, unusedColumns: [{ index: 1, letter: "B", label: "Min level", filled: 16 }] })
  * // true when `mapping` has a field with no column
  */

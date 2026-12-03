@@ -20,19 +20,7 @@ import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).annotate({
   description: "An item's instance: its organization's id and its SKU's key, with a `/` between"
 })
-/**
- * The decoded value of `ItemInstance`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemInstance = typeof ItemInstance.Type
-/**
- * The encoded side of `ItemInstance`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemInstance {
   export type Encoded = string
 }
@@ -52,19 +40,7 @@ export const ItemInstanceId = S.TemplateLiteralParser([
   identifier: "ItemInstanceId",
   description: "An item's instance read into its organization's id and its SKU's key"
 })
-/**
- * The decoded value of `ItemInstanceId`: the organization's id, the `/` and the SKU's key.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemInstanceId = typeof ItemInstanceId.Type
-/**
- * `ItemInstanceId` on the wire: the instance's text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemInstanceId {
   export type Encoded = `${string}/${string}`
 }
@@ -75,7 +51,7 @@ export declare namespace ItemInstanceId {
  * total, so `ItemRows` routes every event to a key: an instance with no `/` names itself, and the store, which checks
  * that a write's item is the organization's, dies on it with nothing written.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty(Str.split(item, "/"))

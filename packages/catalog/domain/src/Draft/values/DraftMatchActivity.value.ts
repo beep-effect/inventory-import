@@ -40,12 +40,6 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
   }).annotate({ description: "The Activity line for a match of a column to a field" })
 ) {}
 
-/**
- * The encoded side of `DraftMatchActivity`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftMatchActivity {
   export interface Encoded {
     readonly kind: "match"

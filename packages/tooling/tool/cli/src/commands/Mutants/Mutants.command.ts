@@ -14,7 +14,6 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
 import { mutants, mutantsSentence } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
@@ -71,8 +70,11 @@ export const mutantsCommand = Command.make(
   { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },
   (flags) => Effect.flatMap(mutants(flags, said), emit(mutantsSentence))
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"
+  ),
+  Command.withDescription(
+    "Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works)"
   ),
   examples([
     {
@@ -81,12 +83,5 @@ export const mutantsCommand = Command.make(
     },
     { words: "packages/catalog/domain --list", does: "Lists the catalog domain's mutants, and runs nothing" }
   ]),
-  Command.withSubcommands([patchMutantsCommand]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep mutants <package>`",
-      does: "A domain package's mutants, from its `mutants/mutants.json`: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`; `--help` lists the rest. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works)"
-    })
-  ])
+  Command.withSubcommands([patchMutantsCommand])
 )

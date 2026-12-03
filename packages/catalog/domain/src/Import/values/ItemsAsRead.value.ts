@@ -10,7 +10,11 @@ import * as S from "effect/Schema"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
-/** One stored item the review compared with, at the revision it read. */
+/**
+ * One stored item the review compared with, at the revision it read.
+ *
+ * @category models
+ */
 export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ItemId.annotateKey({ description: "The stored item's id" }),
@@ -20,7 +24,6 @@ export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique sy
     description: "One stored item the review compared with, at the revision it read"
   })
 ) {}
-/** `ItemAsRead` on the wire. */
 export declare namespace ItemAsRead {
   export interface Encoded {
     readonly id: string
@@ -28,7 +31,11 @@ export declare namespace ItemAsRead {
   }
 }
 
-/** One row of the file an earlier confirm of this import created an item from, as the review read it. */
+/**
+ * One row of the file an earlier confirm of this import created an item from, as the review read it.
+ *
+ * @category models
+ */
 export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: unique symbol }>()(
   S.Struct({
     rowNumber: S.Int.annotateKey({
@@ -40,7 +47,6 @@ export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: uni
     description: "One row of the file an earlier confirm of this import created an item from, as the review read it"
   })
 ) {}
-/** `CreatedAsRead` on the wire. */
 export declare namespace CreatedAsRead {
   export interface Encoded {
     readonly rowNumber: number
@@ -86,6 +92,7 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
  * What a judgement read from the file's review for a match, save or confirm. The store checks a performed
  * comparison against current stock, earlier confirms and suggestions before writing the judgement.
  *
+ * @category models
  * @example ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })
  */
 export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(
@@ -95,9 +102,7 @@ export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pip
   }),
   S.toTaggedUnion("kind")
 )
-/** A skipped or performed comparison. */
 export type ItemsAsRead = typeof ItemsAsRead.Type
-/** `ItemsAsRead` on the wire. */
 export declare namespace ItemsAsRead {
   interface Skipped {
     readonly kind: "skipped"
@@ -120,7 +125,11 @@ export declare namespace ItemsAsRead {
   export type Encoded = Skipped | Performed
 }
 
-/** A judgement that did not ask the file's review: it read nothing, so nothing can overtake it. */
+/**
+ * A judgement that did not ask the file's review: it read nothing, so nothing can overtake it.
+ *
+ * @category constructors
+ */
 export const noItemsRead: ItemsAsRead = ItemsAsRead.cases.skipped.make({
   keys: [],
   items: [],

@@ -31,7 +31,7 @@ import { DraftStore } from "./DraftStore.port.ts"
 /**
  * The acts of one import, appended by `DraftRows`.
  *
- * @category streams
+ * @category models
  * @since 0.0.0
  */
 export class ImportActs extends Domain.Stream(

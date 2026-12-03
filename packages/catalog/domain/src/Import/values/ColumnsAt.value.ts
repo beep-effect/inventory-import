@@ -34,12 +34,6 @@ export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand:
     columns: FieldColumns.pipe(S.annotateKey({ description: "What filled each field from this matching on" }))
   }).annotate({ description: "What filled each field from one matching of an import on" })
 ) {}
-/**
- * The encoded side of `MatchingColumns`: the same fields, the columns encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace MatchingColumns {
   export interface Encoded {
     readonly matching: number
@@ -59,19 +53,7 @@ export declare namespace MatchingColumns {
 export const ColumnsAt = S.Array(MatchingColumns).annotate({
   description: "What filled each field at every matching of one import, oldest first"
 })
-/**
- * The decoded value of `ColumnsAt`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ColumnsAt = typeof ColumnsAt.Type
-/**
- * The encoded side of `ColumnsAt`: each matching, encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ColumnsAt {
   export type Encoded = ReadonlyArray<MatchingColumns.Encoded>
 }
@@ -81,8 +63,8 @@ export declare namespace ColumnsAt {
  * before it, since columns change only at a match. None when the list has no such matching, as for a field that reads
  * no column.
  *
+ * @category getters
  * @example readAt(columnsAt, { matching: 1, columnCount: 12 })("sku") // O.some(2)
- * @category rules
  * @since 0.0.0
  */
 export const readAt: {

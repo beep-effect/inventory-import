@@ -456,7 +456,7 @@ export const crashedSentence = (file: string) => file
 
 layer(here)("laws words, on the pilot as it is", (it) => {
   it.effect(
-    "passes the Notices folder but noticeWords, which is listed by ruling, and the kit's PageHeader and Views",
+    "passes the Notices folder, noticeSentence (renamed from noticeWords by ruling) included, and the kit's PageHeader and Views",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const notices = "packages/catalog/web/src/Notices"
@@ -474,7 +474,7 @@ layer(here)("laws words, on the pilot as it is", (it) => {
           ),
         { concurrency: 1 }
       )
-      expect(A.flatten(found)).toEqual([`${notices}/Notices.rules.ts noticeWords function-words`])
+      expect(A.flatten(found)).toEqual([])
     })
   )
 

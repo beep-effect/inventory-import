@@ -13,7 +13,11 @@ import { Change } from "../../values/Change.value.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { StagedReplacement } from "./StagedReplacement.value.ts"
 
-/** The immutable first plan for a press. The import id is held in `plan.draft`. */
+/**
+ * The immutable first plan for a press. The import id is held in `plan.draft`.
+ *
+ * @category models
+ */
 export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: ConfirmId,
@@ -28,7 +32,6 @@ export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly br
   })
 ) {}
 
-/** The staged plan in the batch store's wire format. */
 export declare namespace StagedConfirmPlan {
   export interface Encoded {
     readonly commandId: string

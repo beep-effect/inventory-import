@@ -6,14 +6,17 @@
 
 import * as S from "effect/Schema"
 
-/** Changed items of the confirms still in force. */
+/**
+ * Changed items of the confirms still in force.
+ *
+ * @category models
+ */
 export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: unique symbol }>()(
   S.Struct({
     kept: S.Natural.annotateKey({ description: "Items those confirms created that changed since" }),
     keptReplaced: S.Natural.annotateKey({ description: "Stored items those confirms replaced that changed since" })
   }).annotate({ identifier: "TakeBackCounts", description: "What a take-back would keep" })
 ) {}
-/** The encoded counts. */
 export declare namespace TakeBackCounts {
   export interface Encoded {
     readonly kept: number

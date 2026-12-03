@@ -11,7 +11,6 @@ import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
 import { strict, strictSentence } from "./Strict.check.ts"
 
@@ -20,14 +19,7 @@ export const ceilingsCommand = Command.make("ceilings", {}, () =>
   Effect.flatMap(ceilings(), emit(ceilingsSentence))
 ).pipe(
   Command.withDescription("The stage C ceilings of the packages with screens add up to at most the cap"),
-  example({ does: "Checks that the screen packages' stage C ceilings add up to at most the cap" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`ceilings:check`",
-      does: "The stage C ceilings of the packages with screens add up to at most the cap"
-    })
-  ])
+  example({ does: "Checks that the screen packages' stage C ceilings add up to at most the cap" })
 )
 
 const ceilingFile = Argument.String("ceiling-file").pipe(

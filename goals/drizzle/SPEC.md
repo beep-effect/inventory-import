@@ -99,8 +99,9 @@ a file sees nothing change, and no stored row is changed or lost.
       bundle (`better-auth/minimal`); `diffSchema` of our tables against Better Auth's expected schema is empty
       (test); joins are on and the query-plan test shows the session lookup and the earliest-membership lookup each
       use an index. Sign-in, sign-up by invitation and sign-out are seen on screen on a fresh database.
-- [ ] `@beep/d1/Drizzle` exists; a slow test proves a Drizzle-built write and a hand-written statement commit
-      together in one batch and fail together. A refused check dies as a named Invariant (test).
+- [x] `@beep/d1/Drizzle` exists; a slow test proves a Drizzle-built write and a hand-written statement commit
+      together in one batch and fail together. A refused check dies as the driver's named defect, `D1CheckRefused`
+      (test).
 - [ ] Every store of `catalog-host` and `access-host` reads through Drizzle, and writes through Drizzle where
       Drizzle can express the statement; what stays raw is listed with its reason in `docs/standards/tables.md`.
 - [ ] `bun run db:migrate`, `bun run db:make-migrations` and `bun run db:studio` exist at the root and in the app,
@@ -120,7 +121,8 @@ All in [explorations/ideal-architecture/decisions](../../explorations/ideal-arch
 - Runtime: [reads direct, writes in Effect's batch](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-writes-run-in-effects-sql-batch.md),
   [the service is @beep/d1/Drizzle](../../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-service-is-beep-d1-drizzle.md),
   [core builders only](../../explorations/ideal-architecture/decisions/2026-12-03-our-queries-use-drizzles-core-builders-only.md),
-  [a refused check is a named defect](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md).
+  [a refused check is a named defect](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md),
+  [it dies as the driver's D1CheckRefused](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-dies-as-the-drivers-d1checkrefused.md).
 - Layout and names: [tables in each context's host](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md),
   [a table is its own kind](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-is-its-own-kind.md),
   [stored names stay, folders are named](../../explorations/ideal-architecture/decisions/2026-12-03-stored-names-stay-and-migration-folders-are-named.md),

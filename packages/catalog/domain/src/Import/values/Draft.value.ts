@@ -43,19 +43,16 @@ export const DraftHead = S.Union([
     })
   )
 ]).annotate({ identifier: "DraftHead", description: "A draft's staged head, or none when it was staged with none" })
-/**
- * The decoded value of `DraftHead`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftHead = typeof DraftHead.Type
-/** `DraftHead` as stored: its `headJson` text. */
 export declare namespace DraftHead {
   export type Encoded = string
 }
 
-/** An import as stored, without its rows. */
+/**
+ * An import as stored, without its rows.
+ *
+ * @category models
+ */
 export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ImportId,
@@ -97,7 +94,6 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
       onSome: Effect.succeed
     })
 }
-/** `Draft` on the wire: an import as stored, without its rows. */
 export declare namespace Draft {
   export interface Encoded {
     readonly id: string

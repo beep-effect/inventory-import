@@ -87,12 +87,6 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
     rows: S.Natural.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
   }).annotate({ description: "How far the review is: rows that needed the person at first, and now" })
 ) {}
-/**
- * The encoded side of `ReviewProgress`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ReviewProgress {
   export interface Encoded {
     readonly needsAtStart: number
@@ -182,12 +176,6 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     )
   }).annotate({ description: "One import's review as it is stored, up to its place" })
 ) {}
-/**
- * The encoded side of `ImportReviewRead`: the same fields, each encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ImportReviewRead {
   export interface Encoded {
     readonly place: DraftPlace.Encoded
@@ -240,7 +228,7 @@ export declare namespace ImportReviewRead {
  * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
  * on this read, if Benjamin makes one, changes no client's contract.
  *
- * @category queries
+ * @category models
  * @since 0.0.0
  */
 export class ImportReview extends Domain.Query(

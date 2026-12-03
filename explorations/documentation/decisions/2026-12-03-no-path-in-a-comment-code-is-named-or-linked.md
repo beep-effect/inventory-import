@@ -3,6 +3,8 @@ type: Decision
 title: "no repository path in a comment: code is named in backticks or linked with @see"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts
 ---
 
 Raised by research [11](../research/11-a-judged-sample-of-comments.md), under

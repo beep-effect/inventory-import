@@ -12,13 +12,13 @@ import * as S from "effect/Schema"
  * and with a comma: 950,001), which is every row of the largest file staged when each holds one item. A group over
  * more than that is no valid command and gets no named refusal: its screen has to send it as more than one act. No
  * rule reads inside it: a group names the same rows as another when its text is the same.
+ *
+ * @category models
  */
 export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).annotate({
   description: "The rows one act on a group names, as one text"
 })
-/** The decoded value of `Rows`. */
 export type Rows = typeof Rows.Type
-/** `Rows` on the wire. */
 export declare namespace Rows {
   export type Encoded = string
 }

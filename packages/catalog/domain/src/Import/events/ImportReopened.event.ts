@@ -15,7 +15,7 @@ import * as ImportState from "../Import.state.ts"
 /**
  * A closed import was opened again, to fix rows it did not import.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -54,7 +54,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

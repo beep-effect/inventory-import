@@ -41,7 +41,11 @@ import { ConfirmStillSaving } from "./ConfirmStillSaving.rejection.ts"
 import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 import { StagedReplacement } from "./values/StagedReplacement.value.ts"
 
-/** Wait for the stored draft place to cover the last committed change, for up to 10 seconds by default. */
+/**
+ * Wait for the stored draft place to cover the last committed change, for up to 10 seconds by default.
+ *
+ * @category programs
+ */
 export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* <E, R, PlaceE = never>(input: {
   readonly readLastChange: Effect.Effect<Change, E, R>
   readonly readPlace: Effect.Effect<Change, PlaceE>
@@ -99,6 +103,8 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
 /**
  * What a press of the import names now: the last change `DraftRows` has written of it, and the digest of what a
  * confirm would do (`readPicture`). The server answers it with the import's view; the screen sends it back.
+ *
+ * @category programs
  */
 export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
   readonly importId: ImportKey
@@ -115,6 +121,8 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
  * once here and never again, so the batch replaces an item only on the version the person reviewed against.
  * Send the returned input using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import.
+ *
+ * @category programs
  */
 export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(input: {
   readonly importId: ImportKey

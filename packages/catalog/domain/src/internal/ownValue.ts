@@ -16,6 +16,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
  * Dies with `Invariant` when the Schema refuses the value, as a `SchemaError` (a decode or an encode) or as the bare
  * `SchemaIssue` a class's `makeEffect` fails with; the message says which value.
  *
+ * @category combinators
  * @example S.encodeEffect(StringList)(patterns).pipe(ownValue("ItemStore.page: the search patterns did not encode"))
  */
 export const ownValue =

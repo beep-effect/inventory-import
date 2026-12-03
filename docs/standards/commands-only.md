@@ -38,14 +38,16 @@ package exports, never its `internal/` or `test/` folder by a relative path.
 A `package.json` line names a command and nothing more: `bun <path>/bin.main.ts <command>`, another line
 (`bun run <name>`), or a tool's own binary (`vite build`, `turbo run check`). Lines are joined with `&&` at most.
 
-A command's row on [the Commands page](../commands.md) is written beside it, never on the page: the command carries
-it as an annotation, `Command.annotate(CommandsRows, [CommandsRow.make({ table, command, does })])`, and a law adds
-its row to the table of the laws of `bun run check` (`table: "check"`) the same way. A `package.json` line that runs
-a tool and no command of `@beep/repo-cli`, and a command of the app's or a package's own CLI, which `@beep/repo-cli`
-does not import, has its row in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`. Then
-`bun run beep docs commands --write` writes the page; `bun run docs:check` refuses a page that is out of date and a
-law with no row (Benjamin, 2026-12-01:
-[the page is generated](../../explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md)).
+[The Commands page](../commands.md) is written from the three CLIs' own help and the `package.json` lines, never by
+hand: a command's row is its line from the CLI's door with its `--help` description, a `package.json` line's row says
+what the command it runs does, and a law's row says what the command its line runs holds. A command's words change
+beside the command (`Command.withDescription`, `Command.withShortDescription` for the listing's one line, and an
+example from the CLI's `Door.data.ts`); what a line that runs a tool does, and the page's own prose, are in
+`packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`. Then `bun run beep docs commands --write` writes
+the page; `bun run docs:check` refuses a page that is out of date, a law whose line runs no command of a CLI, and a
+command, flag or argument with no description or a command with no example (Benjamin, 2026-12-01:
+[the page is generated](../../explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md); 2026-12-03:
+[from the help](../../explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md)).
 
 A module that other code imports is not a command: what `vite.config.ts` or a test reads is an ordinary `.ts`
 module in `src/`, with its role in its filename.

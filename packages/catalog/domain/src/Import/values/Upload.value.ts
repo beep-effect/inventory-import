@@ -8,7 +8,11 @@ import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-/** An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow. */
+/**
+ * An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow.
+ *
+ * @category models
+ */
 export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ImportId,
@@ -18,7 +22,6 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
     chunkCount: S.Int
   }).annotate({ description: "An unfinished upload, without its pieces" })
 ) {}
-/** `Upload` on the wire: an upload that has not finished. */
 export declare namespace Upload {
   export interface Encoded {
     readonly id: string

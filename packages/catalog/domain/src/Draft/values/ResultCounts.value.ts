@@ -25,19 +25,7 @@ export const ResultCountsKind = LiteralKit(["notConfirmed", "writing", "written"
   identifier: "ResultCountsKind",
   description: "No confirm is recorded yet, the confirm's items are being written, or they are written and counted"
 })
-/**
- * The decoded value of `ResultCountsKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ResultCountsKind = typeof ResultCountsKind.Type
-/**
- * `ResultCountsKind` on the wire.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ResultCountsKind {
   export type Encoded = "notConfirmed" | "writing" | "written"
 }
@@ -108,19 +96,7 @@ export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConf
   }),
   S.toTaggedUnion("kind")
 )
-/**
- * The decoded value of `ResultCounts`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ResultCounts = typeof ResultCounts.Type
-/**
- * `ResultCounts` on the wire.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ResultCounts {
   export type Encoded =
     | { readonly kind: "notConfirmed" }

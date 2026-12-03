@@ -15,7 +15,11 @@ import { mayRead } from "../Import/ImportReader.rules.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 
-/** Resolve the store and check the current member against the staged import. */
+/**
+ * Resolve the store and check the current member against the staged import.
+ *
+ * @category programs
+ */
 export const accessToDraft = Effect.gen(function* () {
   const store = yield* DraftStore
   const sessions = yield* SessionLookup

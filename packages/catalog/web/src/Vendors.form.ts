@@ -21,7 +21,7 @@ import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.
 import type { Across } from "@inventory/form/Form.rules"
 import { across } from "@inventory/form/Form.rules"
 
-import { catalogForms } from "./Forms.runtime.ts"
+import { catalogForms } from "./Catalog/CatalogForms.runtime.ts"
 import { VendorDraft, emptyVendor, vendorsCell } from "./internal/cellDrafts.ts"
 
 /** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */

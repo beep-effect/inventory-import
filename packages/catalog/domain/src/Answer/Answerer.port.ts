@@ -26,10 +26,18 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { ModelQuestion } from "./values/ModelQuestion.value.ts"
 
-/** A schema a model answers with: an object on the wire, decoded with no services. */
+/**
+ * A schema a model answers with: an object on the wire, decoded with no services.
+ *
+ * @category models
+ */
 export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
 
-/** A structured answer, and which model gave it (the screen says which one answered). */
+/**
+ * A structured answer, and which model gave it (the screen says which one answered).
+ *
+ * @category models
+ */
 export interface ModelAnswered<A> {
   readonly value: A
   readonly answeredBy: AnsweredBy.Model
@@ -55,21 +63,27 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
   }).annotate({ identifier: "ScriptedTrouble", description: "The trouble reported by the model twin." })
 ) {}
 
-/** What a twin answers one question with: a value (decoded through the question's schema), or a trouble. */
+/**
+ * What a twin answers one question with: a value (decoded through the question's schema), or a trouble.
+ *
+ * @category models
+ */
 export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(ScriptedValue, ScriptedTrouble)).pipe(
   S.annotate({ identifier: "ScriptedAnswer", description: "An answer or a model trouble supplied to the model twin." }),
   S.toTaggedUnion("kind")
 )
-/** The decoded scripted answer. */
 export type ScriptedAnswer = typeof ScriptedAnswer.Type
-/** The scripted answer on the wire. */
 export declare namespace ScriptedAnswer {
   export type Encoded =
     | { readonly kind: "answer"; readonly value: unknown }
     | { readonly kind: "trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
 }
 
-/** What the catalog's model service does: whether a model can be asked, and one structured answer. */
+/**
+ * What the catalog's model service does: whether a model can be asked, and one structured answer.
+ *
+ * @category services
+ */
 export interface AnswererShape {
   /** Whether a model can be asked now. */
   readonly status: ModelAvailability
@@ -82,7 +96,11 @@ export interface AnswererShape {
   }
 }
 
-/** The model service of the catalog. */
+/**
+ * The model service of the catalog.
+ *
+ * @category services
+ */
 export class Answerer extends Context.Service<Answerer, AnswererShape>()(
   "@inventory/catalog-domain/Answer/Answerer.port/Answerer"
 ) {
@@ -145,6 +163,8 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
 /**
  * The last step of every feature: when no model could answer, the caller's non-AI result, marked as the rules' answer
  * with the reason, so the screen can say which one answered.
+ *
+ * @category combinators
  */
 export const answeredByRules =
   <B>(rules: (error: AiUnavailable) => B) =>

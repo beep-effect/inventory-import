@@ -7,14 +7,16 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** Which write died on our side: a confirm or a take-back. */
+/**
+ * Which write died on our side: a confirm or a take-back.
+ *
+ * @category models
+ */
 export const FailedKind = LiteralKit(["confirm", "takeBack"]).annotate({
   identifier: "FailedKind",
   description: "The write that died on our side: a confirm or a take-back"
 })
-/** The decoded value of `FailedKind`. */
 export type FailedKind = typeof FailedKind.Type
-/** `FailedKind` on the wire. */
 export declare namespace FailedKind {
   export type Encoded = "confirm" | "takeBack"
 }
@@ -23,6 +25,8 @@ export declare namespace FailedKind {
  * The action of a failed attempt's audit line, in Benjamin's words (decision "failed-activity-words" of the
  * observability packet): what was tried, and that the stored data is as it was. No count: it would be the only number
  * in Activity not read back from what is stored.
+ *
+ * @category constants
  */
 export const failedAction: { readonly [Kind in FailedKind]: string } = {
   confirm: "Import failed, nothing was written",

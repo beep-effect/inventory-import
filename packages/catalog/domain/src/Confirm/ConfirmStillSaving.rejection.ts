@@ -6,7 +6,11 @@
 
 import * as Domain from "@alchemy.run/domain"
 
-/** The press must be answered as still saving. There is no confirm to send. */
+/**
+ * The press must be answered as still saving. There is no confirm to send.
+ *
+ * @category errors
+ */
 export class ConfirmStillSaving extends Domain.Rejection(
   "ConfirmStillSaving",
   {},

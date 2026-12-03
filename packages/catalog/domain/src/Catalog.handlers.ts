@@ -12,7 +12,11 @@ import { importsEndpoints } from "./Import/Imports.handler.ts"
 import { itemsEndpoints } from "./Item/Items.handler.ts"
 import { propose, suggest } from "./Suggestion/Suggestions.handler.ts"
 
-/** The catalog context's handlers, by name. */
+/**
+ * The catalog context's handlers, by name.
+ *
+ * @category programs
+ */
 export const catalogHandlers = handlersOf({
   importsEndpoints,
   itemsEndpoints,

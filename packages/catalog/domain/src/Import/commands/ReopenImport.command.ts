@@ -33,7 +33,7 @@ import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
  *
  * An import that was never staged, or was removed, gets it too, though it is not open.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotClosed extends Domain.Rejection("NotClosed", {}, { description: "The import is still open" }) {}
@@ -44,7 +44,7 @@ export class NotClosed extends Domain.Rejection("NotClosed", {}, { description: 
  * `seen` is the last change the sender's screen received. The import opens again to fix rows its confirm did not
  * import; what is in force and what stands carry over.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -68,7 +68,7 @@ export class Command extends Domain.Command(
  * confirmed nor taken back; `StillBeingTakenBack` while the items of its last take-back are not all back;
  * `ReviewMovedOn` when `seen` is not the last change; `ItemsStillBeingWritten` while the last confirm is writing its items.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

@@ -17,7 +17,7 @@ import * as Domain from "@alchemy.run/domain"
  * accepted and answers `Kept`. Both are answered alike, and before any state is told, so nothing stored is told to whoever names a
  * key that is not theirs. Only the server sends an item's commands, so no person reads it and it carries no sentence.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ItemNotFound extends Domain.Rejection(

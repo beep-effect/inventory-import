@@ -19,7 +19,7 @@ import * as ImportState from "../Import.state.ts"
  * group: how many rows it is of, and who acted. `top` is the last act on a group still in force after this one: itself
  * when it decides a group, the one that was under it when it takes one back (0 for none).
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -39,7 +39,6 @@ export class Event extends Domain.Event(
   }
 ) {}
 
-/** The encoded GroupCounted event, including the optional Redo marker. */
 export declare namespace Event {
   export interface Encoded {
     readonly _tag: "GroupCounted"
@@ -80,7 +79,7 @@ export declare namespace Event {
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {
