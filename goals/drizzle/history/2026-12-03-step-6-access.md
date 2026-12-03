@@ -154,6 +154,12 @@ access-host fast (78 tests, 11 files) and slow (22 tests, 3 files); `@beep/d1` f
 tests, 3 files); both type-checks (`tsrs`, both profiles); `bun run docs:check`; `bun run check:changed`. The lockfile
 and root `package.json` changed (the catalog entry), so the root configuration checks ran within `check:changed`.
 
+After main was merged again and the `@better-auth/core` pair added to `config-sync:check`: the full `bun run check`
+passed 221 of 222 tasks, `@beep/repo-cli`'s tests failing on one that ran out of its 30 s under a load average above
+100; that package's tests alone then ran out of time on five (2,337 of 2,342 passed), and the five files passed alone
+(168 tests); `bun run docs:check`; access-host fast (81 tests, 11 files) and slow (22 tests, 3
+files); `@beep/d1` fast (130 tests, 9 files) and slow (37 tests, 3 files).
+
 ## Not checked
 
 - drizzle-kit itself on these files: no workspace installs it until step 8, so what its snapshot or `--check` makes of
