@@ -8,9 +8,7 @@ import * as S from "effect/Schema"
 
 import type { ModelTrouble } from "./OpenRouter.schema.ts"
 import { Trouble } from "./OpenRouter.schema.ts"
-import { $OpenrouterId } from "./internal/identity.ts"
-
-const $I = $OpenrouterId.create("OpenRouterError")
+import { $I } from "./internal/identity.ts"
 
 /**
  * No model could answer. `trouble` says which kind; `retryable` whether trying again later may help. The provider's
@@ -19,12 +17,8 @@ const $I = $OpenrouterId.create("OpenRouterError")
  * @category errors
  */
 export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly brand: unique symbol }>(
-  $I`ModelUnavailable`
-)(
-  "ModelUnavailable",
-  Trouble.fields,
-  $I.annoteError<ModelUnavailable>("ModelUnavailable", { description: "No model could answer" })
-) {}
+  $I.id("ModelUnavailable")
+)("ModelUnavailable", Trouble.fields, { description: "No model could answer" }) {}
 
 /**
  * `ModelUnavailable` on the wire.
