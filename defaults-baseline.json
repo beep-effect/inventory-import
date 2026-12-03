@@ -87,6 +87,22 @@
     "packages/catalog/host/src/SuggestionStore.adapter.ts": [1, 0, 0, 0],
     "packages/catalog/host/src/internal/importColumns.ts": [1, 0, 0, 0],
     "packages/catalog/host/src/internal/importRows.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Activity/ImportDecisions.atoms.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
+    },
+    "packages/catalog/web/src/Activity/ImportDecisions.rules.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
+    },
+    "packages/catalog/web/src/Activity/ImportDecisionsTable.data.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ImportDecisions.screen.tsx"]
+    },
+    "packages/catalog/web/src/Activity/PastImports.atoms.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/PastImports.screen.tsx"]
+    },
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Conversation.state.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/Draft.runtime.ts": [1, 0, 0, 0],
@@ -102,7 +118,6 @@
     "packages/catalog/web/src/Draft/LeftOver.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/ImportDecisions.screen.tsx": [3, 0, 0, 0],
     "packages/catalog/web/src/ImportReview.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Imports.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ItemsPage.screen.tsx": [5, 0, 0, 0],
@@ -110,7 +125,6 @@
     "packages/catalog/web/src/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/MatchStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Notices/Notices.rules.ts": [3, 0, 0, 0],
-    "packages/catalog/web/src/PastImports.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Reading/Reader.browser.ts": {
       "held": [2, 0, 0, 0],
       "from": ["packages/catalog/web/src/Upload.atoms.ts"]

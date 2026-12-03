@@ -931,3 +931,134 @@ the headless browser at 1440 px on a dev server of this branch (port 5177, plain
 Not seen on screen: the Match step (both sample files go straight to Review), the Items sort and filter menus as
 chunks of their own, the Reload button pressed, phone width, a build. Whether Items kept a typed search across pages
 on `main` was not compared; the search is an atom's, and the page was a different component before this change too.
+
+## Pull request C: `Activity/` and `Assistant/`
+
+On `ui-grammar/step-12-c-activity-assistant`, cut at `db565eec` (pull request A's head, with `main` merged in, while
+A waited on its checks). Built in parts by several sessions. This first part is C1: the Activity page's two lists into
+the `Activity/` module. C2 (the table view's values and rules, `AnsweredBy.rules`), C3 (`Conversation.state`) and C4
+(`TableAssistant`, `askAssistant`, `useTableView`) are the next sessions'.
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `db565eec`, exit 0: 65 JavaScript chunks. The two this part touches:
+`ActivityPage.screen` 6.50 kB and `PastImports.screen` 2.30 kB (the list's own chunk, shared by the Activity page and
+the import's first screen).
+
+### What was built (C1)
+
+One commit. Each list became a component, the cells it draws as JSX, a table of constants, its atoms and, for the
+decisions, its rules, in the shape step 11 gave `AuditEvents/` in access-web.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/PastImports.screen.tsx` | `src/Activity/PastImports.data.ts` (`pastImportStatusWords`, was `statusWords`; `pastImportColumns`, `pastImportColumnsShort`, `pastImportsCaption`) | rename (`git mv`, then rewritten) |
+| | `src/Activity/PastImportsTable.component.tsx` (`PastImportsTableFile`, `PastImportsTableStatus`, `PastImportsTableWhen`, each with its Props; private `PastImportsTableDate`, was `ConfirmedDate`) | added |
+| | `src/Activity/PastImports.atoms.ts` (`pastImportRows`; `pastImportColumnList`, was the private `pastImportColumnsAtom`; `pastImportShortColumnList`, was `pastImportColumnsShortAtom`) | added |
+| | `src/Activity/PastImports.component.tsx` (`PastImports`, was `PastImportsList`, and `PastImportsProps`) | added |
+| `src/ImportDecisions.screen.tsx` | `src/Activity/ImportDecisionsTable.data.ts` (`importDecisionColumns`) | added (git sees the old file deleted: the header and the cells left it) |
+| | `src/Activity/ImportDecisionsTable.component.tsx` (`ImportDecisionsTableSku`, `...Change`, `...Source`, `...File`, `...When`, each with its Props; private `ImportDecisionsTableDate`, was `DecisionDate`) | added |
+| | `src/Activity/ImportDecisions.data.ts` (`importDecisionSourceWords`, was `sourceWords`; `importDecisionsCaption`) | added |
+| | `src/Activity/ImportDecisions.rules.ts` (`proposedBy`, `decidedBy`, `confidenceOf`, each private before) | added |
+| | `src/Activity/ImportDecisions.atoms.ts` (`importDecisions`; `importDecisionRows`, private before; `importDecisionColumnList`, was the private `importDecisionColumnsAtom`) | added |
+| | `src/Activity/ImportDecisions.component.tsx` (`ImportDecisions`) | added |
+
+Importers rewritten, each once, to its final path:
+
+- `apps/inventory/src/web/pages/ActivityPage.screen.tsx` (the one reader outside the package): six imports from
+  `Activity/*.atoms`, `*.component` and `*.data`, `<PastImportsList>` drawn as `<PastImports>`, and its header's
+  pointer to the decisions list.
+- `src/UploadStep.screen.tsx`: `pastImportRows` and `pastImportShortColumnList` from `./Activity/PastImports.atoms.ts`.
+  Its own local `PastImports` (the first screen's short list) stays for pull request E.
+- No test, document, skill reference (`rg --hidden`), `vi.mock`, `vi.doMock`, dynamic import or vite config named the
+  two files or their keys. `goals/contexts/PLAN.md` and the explorations name the old files as history and were left.
+
+The keys:
+
+- `./PastImports` and `./ImportDecisions` go, in the same commit that rewrote their one reader.
+- `./*.data` is opened: the app's Activity page reads both lists' columns and captions for its skeletons. With it open,
+  `test/Draft/DraftHolds.test.ts` had to read `@inventory/catalog-web/Draft/DraftHolds.data` instead of a relative path
+  (IM-4).
+- `beep.modules` gains `Activity`. `bun run beep laws encoded --write` was run after the keys changed.
+
+New tests, `test/Activity/PastImports.test.ts` and `test/Activity/ImportDecisions.test.ts`: no test read either list
+before. They were written first, against the old files and their old keys, and passed there; then the files were split
+and the tests' imports re-pointed, and they passed unchanged. They pin every column's id, label, width, alignment,
+facet, search and sort, each value, cell (as markup) and title for an import of each status and for a value a rule
+applied, a proposal accepted and a value typed; the status pill's tone; the first screen's four columns; the "N older
+imports are not listed" line; the props each list hands `ListTable`; the decisions' row keys; and the rows read from
+the server (none until the answer comes).
+
+### The ledger lines (C1)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 10 lines, 49 places | 8, 44 |
+| `block-files` | 57 lines, 107 places | 55, 99 |
+| `component-names` | 8 lines, 40 places | 6, 37 |
+| `fast-refresh` | 8 lines, 31 places | 6, 23 |
+| `module-folders` | 51 lines | 49 |
+| `pattern-keys` | 22 lines | 20 |
+| `props-types` | 12 lines, 15 places | 11, 14 |
+| `words` | 10 lines, 17 places | 8, 15 |
+
+- Fell: `PastImports.screen.tsx` (atom-builds 3, block-files 5, component-names 2, fast-refresh 5, module-folders 1,
+  pattern-keys 1, props-types 1, words 1) and `ImportDecisions.screen.tsx` (atom-builds 2, block-files 3,
+  component-names 1, fast-refresh 3, module-folders 1, pattern-keys 1, words 1). The new files break none of these
+  laws.
+- The defaults baseline, carried with `from` (`defaults-baseline.json`), each place where it landed:
+  - `PastImports.screen.tsx` `[1, 0, 0, 0]` (the rows' `O.match` that gives the imports back) went to
+    `Activity/PastImports.atoms.ts`, carried `[1, 0, 0, 0]`. Git sees the screen renamed to `PastImports.data.ts`,
+    which holds none.
+  - `ImportDecisions.screen.tsx` `[3, 0, 0, 0]` went to three files, each carried `[1, 0, 0, 0]`: `decidedBy`'s name
+    or "Not recorded" to `Activity/ImportDecisions.rules.ts`, the basis column's basis or how-words to
+    `Activity/ImportDecisionsTable.data.ts`, and the rows' `O.match` to `Activity/ImportDecisions.atoms.ts`.
+  - No place was respelled: each `O.match` is the line it was.
+
+### What was proven (C1)
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- Taken back's pill given the success tone: "gives the status pill the tone of each status" failed.
+- The first screen's columns without the status: "keeps the first screen's few columns" failed.
+- The older-imports line saying "import is" for 2 instead of 1: the list's props test failed.
+- The past rows always empty, and the decisions' rows always empty: each list's rows test failed.
+- The file link pointing at the review step: the columns test failed.
+- `decidedBy` saying "Person" for a rule's value; `importDecisionSourceWords` saying "AI" for the model; "taken back"
+  respelled; the basis of a typed value left empty: the decisions' columns test failed each time.
+- An empty "was" drawn as "(empty)": the columns test failed once it read the struck-through value whole (its first
+  version only looked for the word "empty", and passed; it was tightened before the commit).
+- A decision's row key without its part: the props test failed.
+
+`bun run check:changed` passed before the commit: catalog-web 624 tests in 73 files, the app 246 in 48.
+`bun run beep check laws` passed (74 tasks) once `DraftHolds.test.ts` read the data key. `bunx fallow architecture
+--cycles` found no cycle. `tsrs` passed for catalog-web (source and tests) and the app.
+
+### The build after (C1)
+
+`bun run build` in `apps/inventory` after C1, exit 0: 65 chunks, the before list but for two lines.
+`PastImports.screen` 2.30 kB is now `PastImports.atoms` 1.87 kB (the list's table, words and atoms, still shared by the
+Activity page and the import's first screen), and `ActivityPage.screen` grew from 6.50 to 7.03 kB, since
+`PastImports.component` is read by the Activity page alone and Rollup put it there. Together 8.80 kB became 8.90 kB.
+No chunk appeared or went, and every other chunk kept its size.
+
+### Not checked (C1)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The first screen's short list of past imports is not drawn by a test; its atoms are the ones the new test reads.
+
+### What differs from the plan (C1)
+
+- The decisions' columns are in `ImportDecisionsTable.data.ts`, not `ImportDecisions.data.ts`. The rules read the
+  source words from the data file, and the columns read the rules, so one data file would have made an import cycle
+  (data, rules, data). `ImportDecisions.data.ts` keeps the words and the caption; the Activity page reads the columns
+  from the table's data file.
+- `PastImportsTableStatus` takes the status's words and tone (`{ words, tone }`), not the row, for the same reason:
+  read from the row it would import the data file that names it.
+- The decisions' row cell ("14 · 2") stays an arrow in the columns: it draws text, not JSX, so it is no component.
+  The plan named `ImportDecisionsTableRow`.
+- `ImportDecisions` takes no props, so it has no `ImportDecisionsProps`; `importDecisionAnswer` stays private, as
+  `pastImportsAnswer` does.
+- The cells' `when` is read from `@inventory/ui/Dates.rules`, which `internal/format.tsx` only handed on.
+- `DraftHolds.test.ts` changed: opening `./*.data` made its relative import one the imports law refuses.

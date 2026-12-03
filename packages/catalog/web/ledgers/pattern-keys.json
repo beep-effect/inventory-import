@@ -1,6 +1,5 @@
 {
   "packages/catalog/web/src/Conversation.state.ts": 1,
-  "packages/catalog/web/src/ImportDecisions.screen.tsx": 1,
   "packages/catalog/web/src/ImportPage.screen.tsx": 1,
   "packages/catalog/web/src/ImportReview.rules.ts": 1,
   "packages/catalog/web/src/Imports.atoms.ts": 1,
@@ -8,7 +7,6 @@
   "packages/catalog/web/src/ItemEditor.screen.tsx": 1,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 1,
   "packages/catalog/web/src/MatchStep.screen.tsx": 1,
-  "packages/catalog/web/src/PastImports.screen.tsx": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 1,
   "packages/catalog/web/src/TableAssistant.screen.tsx": 1,
