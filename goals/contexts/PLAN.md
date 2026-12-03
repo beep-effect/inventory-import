@@ -2,7 +2,6 @@
 type: Plan
 title: "Contexts, plan"
 description: The steps of the contexts goal, their status, the current blocker and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

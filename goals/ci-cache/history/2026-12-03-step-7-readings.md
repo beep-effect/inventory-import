@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, a package's own encoded:write, read from real runs"
 description: What #793 and its fix #817 replay on CI, counted from the runs after them, with the run numbers.
-from: goals/ci-cache
 ---
 
 # Step 7, read from real runs

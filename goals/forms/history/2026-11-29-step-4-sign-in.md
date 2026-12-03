@@ -2,7 +2,6 @@
 type: History
 title: "Step 4: Sign-in and sign-up"
 description: What step 4 of the forms plan did, the names it chose, the parity it holds with the browser's own checks, what the layer gained and what changed for the person.
-from: goals/forms
 ---
 
 # Step 4, 2026-11-29

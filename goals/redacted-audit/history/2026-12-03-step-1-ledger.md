@@ -2,7 +2,6 @@
 type: History
 title: "Step 1, the ledger: 264 verdicts, and what the re-read changed"
 description: Benjamin's go-ahead for step 1, how the ledger was read, the 30 verdicts a second pair of readers re-read with the five they corrected, the two questions he answered, and each reader's notes for the later steps.
-from: goals/redacted-audit
 ---
 
 # Step 1, 2026-12-03

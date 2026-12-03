@@ -2,7 +2,6 @@
 type: Research
 title: "ts-morph on this project: can TypeScript 6 read a TypeScript 7 workspace"
 description: "A probe of ts-morph 28.0.0 (TypeScript 6.0.2) over every own source file of every package under packages/ and apps/, the kit's hashed files left out: all 1,540 files load and are read, with 9,404 exports, their doc blocks, 3,644 call signatures (every one of 435 exported duals has two or more), and 171 links of which 170 are read to their declaration, 5 of them through an import alias; the only errors are 10 TS1470 on 9 files, because ts-morph gives every file no module format."
-from: explorations/documentation
 ---
 
 # ts-morph on this project

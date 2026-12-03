@@ -2,7 +2,6 @@
 type: History
 title: "The xlsx read checked once, whole"
 description: How the xlsx reader went from a checked make at every level (since step 5's #734) to one check of the whole read, and what each costs on a large workbook.
-from: goals/reference-grade
 ---
 
 # The xlsx read checked once, 2026-12-03

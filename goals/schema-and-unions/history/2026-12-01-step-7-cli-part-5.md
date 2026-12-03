@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 5: the CLI's paths read through schemas (C04)"
 description: The CLI's C04 places, the paths the laws and commands read by hand, moved onto checked strings and path codecs; two kept by decision; the seventeen C04 lines left.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 5, 2026-12-01

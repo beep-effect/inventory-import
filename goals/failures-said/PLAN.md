@@ -2,7 +2,6 @@
 type: Plan
 title: "failures-said, plan"
 description: The seven steps of the failures-said goal, a pull request each, and their status.
-from: explorations/observability
 ---
 
 # Plan

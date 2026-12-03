@@ -2,7 +2,6 @@
 type: Research
 title: "Open Knowledge Format, Vault-LD and DOT-LD read from their specifications"
 description: "What OKF 0.3, Vault-LD 0.5.0 and DOT-LD 1.0 each ask of a file and what their tools check, held against the four things the standard must give; twenty-five claims checked three times each against the specifications, the registries and the GitHub API on 2026-12-03."
-from: explorations/knowledge-format
 ---
 
 # Open Knowledge Format, Vault-LD and DOT-LD

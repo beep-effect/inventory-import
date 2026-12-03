@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, access-host's unchecked ledger emptied"
 description: How access-host's four unchecked places, each a query's request, took their checks back in step 5 of reference-grade.
-from: goals/reference-grade
 ---
 
 # Step 5: access/host, 2026-12-03

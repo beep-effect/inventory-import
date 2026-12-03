@@ -2,7 +2,6 @@
 type: Plan
 title: "UI packages, plan"
 description: The steps of the ui-packages goal, their status, the current blocker and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

@@ -2,7 +2,6 @@
 type: Research
 title: "Effect 4 error primitives: Cause, Exit, S.Defect, ErrorReporter, Formatter"
 description: "What each module is for, the calls an application needs, source-checked idioms and the traps, read from the Effect checkout at ddc5b589c6."
-from: explorations/observability
 ---
 
 # Effect v4 error-analysis primitives, read from source

@@ -2,7 +2,6 @@
 type: Plan
 title: Schema and unions, a package lane
 description: What one lane of the schema-and-unions work does to one package, in what order, what it may not change, how it checks its work and what it hands back.
-from: explorations/ideal-architecture
 ---
 
 # A package lane

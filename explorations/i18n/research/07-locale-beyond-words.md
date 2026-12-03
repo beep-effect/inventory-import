@@ -2,7 +2,6 @@
 type: Research
 title: "Locale beyond words: numbers, dates, money, units, plurals, direction, and whose language it is"
 description: "Reads the import's cell readers, proposals, CSV reader and download, stored text columns and Intl call sites, probes Intl in bun 1.4.4, node 22 and workerd 2026-11-29, and reports what locale means beyond string translation for this app, with the choices it leaves Benjamin."
-from: explorations/i18n
 ---
 
 # Locale beyond words

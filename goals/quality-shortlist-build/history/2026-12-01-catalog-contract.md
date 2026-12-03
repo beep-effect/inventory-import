@@ -2,7 +2,6 @@
 type: History
 title: "Part 28, the catalog contract's answers, on 2026-12-01"
 description: The five pull requests that built part 28, one an answer, and what each showed failing on main and on screen.
-from: goals/quality-shortlist-build
 ---
 
 # Part 28 on 2026-12-01

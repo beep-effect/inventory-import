@@ -2,7 +2,6 @@
 type: History
 title: "Step 15: the slow tests on two workers"
 description: Why the slow job gives its tests two workers, and the hosted runs that timed it before it stayed.
-from: goals/ci-speed
 ---
 
 # Step 15, the slow tests on two workers

@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 9: text read by hand (C09)"
 description: Twenty-five of C09's 45 places moved to a codec, a kit or a union, a shared jsoncOf and a new Turbo.schema.ts among them; twenty kept with the orchestrator's reasons.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 9, 2026-12-01

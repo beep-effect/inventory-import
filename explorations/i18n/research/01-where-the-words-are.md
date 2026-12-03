@@ -2,7 +2,6 @@
 type: Research
 title: "Where the words are: every surface of this repository that says something to a person"
 description: "A read-only census of the i18n-exploration worktree at 942b3b18a: where each human-readable string is written or a locale is assumed, with counts, examples, readers, whether D1 freezes the language, and a ranking by how hard each surface is to retrofit."
-from: explorations/i18n
 ---
 
 # Where the words are

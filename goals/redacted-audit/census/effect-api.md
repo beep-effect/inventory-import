@@ -2,7 +2,7 @@
 type: Reference
 title: "What effect/Redacted does, read in the source"
 description: What Redacted and the redacted schemas hide, encode and compare in effect 4.2.0, each claim with the line it was read at, and four ways to hold an email.
-from: goals/redacted-audit
+about: goals/redacted-audit
 ---
 
 # What effect/Redacted does, read in the source

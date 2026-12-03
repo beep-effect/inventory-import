@@ -2,7 +2,6 @@
 type: History
 title: "Step 6: access's tables, as stored today"
 description: What step 6 of goals/drizzle built on 2026-12-03 - the nine tables access owns, one .table.ts each in access-host, declared as the migrations leave them; Auth.relations.ts; the reusable comparison of a table file with the database (@beep/d1/StoredTable, DrizzleShape, D1Test.storedShape); Better Auth's diffSchema test; the Drizzle round trip; what Drizzle rc.6 cannot declare exactly; the checks run and what was not checked.
-from: goals/drizzle
 ---
 
 # Step 6, 2026-12-03: access's tables, as stored today

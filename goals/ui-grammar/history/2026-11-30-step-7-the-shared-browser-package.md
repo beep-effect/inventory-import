@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, the shared browser package: what moved into @beep/browser, what was kept, and what was proven"
 description: How create-package learned the foundation kind browser, how @beep/browser was made with it, which helpers moved in from the three browser.ts copies, the client and the kit, how many importers followed, where the copies differed and which reading was kept, the ledger lines that left, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # The shared browser package, 2026-11-30

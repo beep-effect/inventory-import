@@ -2,7 +2,6 @@
 type: Plan
 title: "Kernel and drivers, plan"
 description: The steps of the kernel-drivers goal, their status, the current blocker and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

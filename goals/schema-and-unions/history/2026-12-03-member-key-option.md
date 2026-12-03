@@ -2,7 +2,6 @@
 type: History
 title: "The page's member key as an Option"
 description: Four census lines moved together (client 2, app-inventory 41 and 42, access-host 2) - the page's member key is an Option of a branded MemberKey in memory, with every stored and sent text unchanged.
-from: goals/schema-and-unions
 ---
 
 # The page's member key as an Option, 2026-12-03

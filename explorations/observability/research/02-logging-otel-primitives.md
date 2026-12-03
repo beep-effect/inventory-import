@@ -2,7 +2,6 @@
 type: Research
 title: "Effect 4 logging, metrics, OTLP export and devtools"
 description: "Logger, LogLevel, Metric, Tracer, effect/observability and effect/devtools as an application uses them, with the flush and teardown facts for a Worker, a browser, a CLI and a test."
-from: explorations/observability
 ---
 
 # 02: Effect v4 logging, metrics, tracing export, devtools: distilled from source

@@ -2,7 +2,6 @@
 type: History
 title: "Step 4: a schema for every document type, the list closed at fifteen"
 description: "What step 4 built (an Effect Schema per document type, the types part of docs check, docs retype, the three root index files), what the check found on the real tree and how it was cleaned, every difference between the accepted table and the files, the trust fields, the tests, and the time of a fresh docs check."
-from: goals/documents-graph
 ---
 
 # Step 4, 2026-12-03

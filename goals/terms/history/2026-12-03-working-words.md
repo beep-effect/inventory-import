@@ -2,7 +2,6 @@
 type: History
 title: The working words as term files
 description: The twenty-six accepted definitions and the broader term of Carried goal.
-from: goals/terms
 ---
 
 The [accepted table](../../../explorations/knowledge-format/decisions/2026-12-03-twenty-six-working-words.md)

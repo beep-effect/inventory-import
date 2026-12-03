@@ -2,7 +2,6 @@
 type: History
 title: "Step 7: the count after step 13's merge"
 description: The census over the 50 merges after eece0638, what it named, each conflict's cause, and why step 7 stays doing.
-from: goals/merge-conflicts
 ---
 
 # The count after `eece0638`, 2026-12-03

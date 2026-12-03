@@ -2,7 +2,6 @@
 type: Plan
 title: Effect.fn everywhere, plan
 description: The order of the wrapped-generator sweep over the tests, a package a lane, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

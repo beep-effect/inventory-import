@@ -3,7 +3,8 @@ type: Goal
 title: "alchemy-off-the-pin"
 description: The Alchemy packages taken from npm's releases instead of the copy pinned in vendor/alchemy, now that the newest release holds every block the code imports, with the repository's patches carried and every check passing again.
 status: active
-from: goals/reference-grade
+from: explorations/ideal-architecture
+carriedFrom: goals/reference-grade
 ---
 
 # `alchemy-off-the-pin`

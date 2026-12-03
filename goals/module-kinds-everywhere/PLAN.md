@@ -2,7 +2,6 @@
 type: Plan
 title: "Module kinds, everywhere, plan"
 description: "The steps of the goal that takes the module kinds to every package, each with what it is built on, what gates it and its status, the steps that are Benjamin's, and the choices made in each step built."
-from: explorations/module-taxonomy
 ---
 
 # Plan

@@ -2,7 +2,6 @@
 type: History
 title: The mutants of access-domain
 description: Step 8's lane for @inventory/access-domain. 45 mutants of who may do what, sign-in, sign-up, members and roles, each held by a story; five survivors, each killed by a new or sharper test; mutants:sample wired for bun run proofs.
-from: goals/reference-grade
 ---
 
 # The mutants of access-domain

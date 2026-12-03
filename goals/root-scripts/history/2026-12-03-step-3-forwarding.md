@@ -2,7 +2,6 @@
 type: History
 title: "Step 3, the forwarding groups: beep app and beep ontology"
 description: What step 3 built so that bun run beep is the one door to the app's and the ontology's CLIs, in design order, what was seen run, and what was not checked.
-from: goals/root-scripts
 ---
 
 # Step 3, 2026-12-03

@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, atom-builds: what the law reads, its first ledger, and what was proven"
 description: The law of where an atom is built and where Atom.family may be called, built as its syntax half in step 6, what it reads in the UI packages' source and what it cannot see, its first run's 145 places in 34 files by package, the tests proven by breaking what each guards, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # atom-builds, 2026-11-30

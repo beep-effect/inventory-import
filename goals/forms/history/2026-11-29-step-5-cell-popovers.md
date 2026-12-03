@@ -2,7 +2,6 @@
 type: History
 title: "Step 5: the Dimensions and Vendors popovers"
 description: What step 5 of the forms plan did, the names it chose, what was deleted and kept, the layer's additions and the checks with their results.
-from: goals/forms
 ---
 
 # Step 5, 2026-11-29
