@@ -74,5 +74,6 @@
   "apps/inventory/test/web/themeInit.test.ts": 1,
   "apps/inventory/test/web/traceContext.test.ts": 2,
   "apps/inventory/vite.config.ts": 11,
-  "apps/inventory/vitest.config.ts": 3
+  "apps/inventory/vitest.config.ts": 3,
+  "apps/inventory/vitest.slow.config.ts": 1
 }

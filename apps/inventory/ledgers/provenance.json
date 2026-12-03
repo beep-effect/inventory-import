@@ -42,5 +42,6 @@
   "apps/inventory/test/server/support/app.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 4,
   "apps/inventory/test/web/refusals.test.ts": 2,
-  "apps/inventory/vite.config.ts": 2
+  "apps/inventory/vite.config.ts": 2,
+  "apps/inventory/vitest.slow.config.ts": 1
 }

@@ -1,4 +1,6 @@
 {
+  "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
+  "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
   "packages/catalog/web/src/Draft/Draft.runtime.ts": 3,
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 1,
   "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 1,
@@ -6,7 +8,6 @@
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 2,
   "packages/catalog/web/src/ImportReview.rules.ts": 3,
   "packages/catalog/web/src/ItemEdit.form.ts": 1,
-  "packages/catalog/web/src/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/LiveReview.atoms.ts": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 1,
   "packages/catalog/web/src/Upload.atoms.ts": 1,

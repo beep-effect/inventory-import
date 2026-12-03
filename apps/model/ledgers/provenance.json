@@ -9,5 +9,6 @@
   "apps/model/src/Session.layer.ts": 1,
   "apps/model/src/SignIn.layer.ts": 1,
   "apps/model/src/Telemetry.layer.ts": 1,
+  "apps/model/test/Database.slow.test.ts": 1,
   "apps/model/test/support/signIn.ts": 2
 }
