@@ -807,7 +807,9 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       taker.open(id)
       yield* settle
       const stored = noticesFromText(R.get(browser.kept, record(gone.id)))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
       const ofDana = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
       // The newest twenty: the one just left, and the nineteen before it. Nothing of another member's is touched.
       expect([
@@ -961,7 +963,9 @@ describe("an import removed", () => {
         []
       ])
       const stored = noticesFromText(R.get(browser.kept, `progress:v1:org_prairie:mem_dana:notices%3A${open.id}`))
-      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => DateTime.toEpochMillis(notice.at)))).toEqual(
+        O.some([now])
+      )
     })
   )
 })

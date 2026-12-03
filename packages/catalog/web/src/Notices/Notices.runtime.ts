@@ -107,7 +107,6 @@ export const leaveTakenUp = (input: {
   if (!A.isReadonlyArrayNonEmpty(rows)) return
   // On the clock of the API's runtime: the wall clock on the page, the test's clock in a test that gives it one.
   const now = apiNow(registry)
-  const at = DateTime.toEpochMillis(now)
   leave({
     registry,
     of,
@@ -118,7 +117,7 @@ export const leaveTakenUp = (input: {
       fileName: from.fileName,
       rows,
       named,
-      at
+      at: now
     })
   })
 }
@@ -134,7 +133,6 @@ export const leaveRemoved = (input: {
   const { from, named, of, registry, tab } = input
   if (R.isEmptyReadonlyRecord(named.rows)) return
   const now = apiNow(registry)
-  const at = DateTime.toEpochMillis(now)
   leave({
     registry,
     of,
@@ -145,7 +143,7 @@ export const leaveRemoved = (input: {
       fileName: from.fileName,
       ...named,
       theirs: named.theirs,
-      at
+      at: now
     })
   })
 }

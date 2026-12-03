@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -323,7 +324,7 @@ describe("what an older page kept", () => {
 
 describe("what a tab is told of its decisions taken up", () => {
   it("names rows that were only to be named as not part of the import, and the others as taken up", () => {
-    const at = 0
+    const at = DateTime.makeUnsafe(0)
     const of = { importId: "imp_1", fileName: O.some("items_messy.csv"), rows: ["row-12"], at }
     expect([
       noticeSentence(Notice.cases.TakenUp.make({ ...of, named: true })).text,

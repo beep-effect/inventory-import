@@ -74,6 +74,12 @@ const serverFailure = new HttpClientError.HttpClientError({
     response: HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))
   })
 })
+const badRequest = new HttpClientError.HttpClientError({
+  reason: new HttpClientError.StatusCodeError({
+    request,
+    response: HttpClientResponse.fromWeb(request, new Response(null, { status: 400 }))
+  })
+})
 const refused = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
 
 const Stage = LiteralKit(["Begin", "Chunk", "Finish"])
@@ -190,6 +196,18 @@ describe("staging an upload", () => {
       yield* settle
       expect(attempts).toEqual({ Begin: 1, Chunk: 1, Finish: 4 })
       expect(discards).toEqual([importId])
+    })
+  )
+
+  it.effect(
+    "a bad request ends the upload at the first response",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { attempts, ended } = yield* upload(() => O.some(badRequest))
+      yield* settle
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "Save" })])
+      yield* TestClock.adjust(2_800)
+      yield* settle
+      expect(attempts).toEqual({ Begin: 1, Chunk: 0, Finish: 0 })
     })
   )
 
