@@ -34,8 +34,7 @@ import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import type { ItemsGuard } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit, ItemsGuard } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"

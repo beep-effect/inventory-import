@@ -13,7 +13,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Instant } from "@inventory/kernel/Text"
 
-import { personName } from "../../internal/Described.ts"
+import { personName } from "../../internal/described.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
 // A count of rows: never negative.

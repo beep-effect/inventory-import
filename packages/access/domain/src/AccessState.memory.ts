@@ -1,6 +1,8 @@
 /**
  * The one in-memory state the twins of the three ports share, so a person added through the people store can sign in
- * through the directory and their audit line reads back from the audit trail, as on D1.
+ * through the directory and their audit line reads back from the audit trail, as on D1. Public because
+ * `Access.memory.ts` and the three ports' memory layers name its types; the one thing not to break is that the three
+ * twins share this one state.
  *
  * @packageDocumentation
  */
@@ -28,9 +30,9 @@ import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { AdminCandidate } from "../People/LastAdmin.rules.ts"
-import { Account } from "../People/values/Account.value.ts"
-import { $AccessDomainId } from "./identity.ts"
+import { AdminCandidate } from "./People/LastAdmin.rules.ts"
+import { Account } from "./People/values/Account.value.ts"
+import { $AccessDomainId } from "./internal/identity.ts"
 
 const $I = $AccessDomainId.create("internal/memory")
 

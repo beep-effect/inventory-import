@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+
 import {
   AbandonedBefore,
   ItemInsert,
@@ -23,7 +24,7 @@ import {
   Part,
   RowNumber,
   UploadInsert
-} from "@inventory/catalog-host/ImportRows"
+} from "../src/internal/importRows.ts"
 
 const runs = { arbitrary: { runs: 50 } }
 

@@ -37,7 +37,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { Scope as ImportScope, ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { Scope as ImportScope, ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
