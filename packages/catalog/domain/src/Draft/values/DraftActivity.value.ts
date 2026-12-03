@@ -25,12 +25,6 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
   }).annotate({ description: "The Activity line for reopening or removing an import" })
 ) {}
 
-/**
- * The encoded side of `DraftActivity`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftActivity {
   export interface Encoded {
     readonly kind: "import"

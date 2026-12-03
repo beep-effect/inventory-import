@@ -1,5 +1,5 @@
 /**
- * The documentation extractor on this repository's `packages/catalog/domain`: its model decodes against the schema,
+ * The documentation extractor on this repository's catalog domain package: its model decodes against the schema,
  * holds a module record for each of its files and a record for each export, and reads back from its JSON the same.
  * Slow: the package is read in its own TypeScript program, which takes some seconds.
  *

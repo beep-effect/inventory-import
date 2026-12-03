@@ -18,7 +18,6 @@ import { conflictsCommand } from "./commands/Conflicts/Conflicts.command.ts"
 import { createPackageCommand } from "./commands/CreatePackage/CreatePackage.command.ts"
 import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
-import { CommandsRow, CommandsRows } from "./commands/Docs/CommandsPage.schema.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
@@ -31,6 +30,7 @@ import { patchesCommand } from "./commands/Patches/Patches.command.ts"
 import { prCommand } from "./commands/Pr/Pr.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
+import { scriptsCommand } from "./commands/RootScripts/RootScripts.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { scratchCommand } from "./commands/Scratch/Scratch.command.ts"
 import { vendorCommand } from "./commands/Vendor/Vendor.command.ts"
@@ -42,7 +42,10 @@ import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.t
  * @category commands
  */
 export const rootCommand = Command.make("beep").pipe(
-  Command.withDescription("The repository's own rules, as commands"),
+  Command.withShortDescription("The repository's own rules, as commands"),
+  Command.withDescription(
+    "The repository's own rules, as commands, each run by hand: `bun run beep laws boundaries`, `bun run beep quality ceilings`, `bun run beep vendor check`; `--help` on any of them lists its flags. `bun run check` runs them all under their root script names (`boundaries:check`, `vendor:check` and the rest)."
+  ),
   examples([
     { words: "--help", does: "Lists every group, the app's and the ontology's among them" },
     { words: "laws boundaries", does: "Runs one law by hand" }
@@ -70,15 +73,9 @@ export const rootCommand = Command.make("beep").pipe(
     schemaIdiomsCommand,
     effectIdiomsCommand,
     scratchCommand,
+    scriptsCommand,
     vendorCommand,
     versionSyncCommand
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep <group> <command>`",
-      does: "One of the repository's own rules by hand: `bun run beep laws boundaries`, `bun run beep quality ceilings`, `bun run beep vendor check`; `--help` on any of them lists its flags. `bun run check` runs them all under their root script names (`boundaries:check`, `vendor:check` and the rest)"
-    })
   ])
 )
 

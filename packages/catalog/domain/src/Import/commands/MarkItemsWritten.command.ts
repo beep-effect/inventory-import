@@ -19,7 +19,11 @@ import * as ImportState from "../Import.state.ts"
 import * as ItemsWritten from "../events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
-/** Report completion for the plan staged under the confirm's command id. */
+/**
+ * Report completion for the plan staged under the confirm's command id.
+ *
+ * @category models
+ */
 export class Command extends Domain.Command(
   "MarkItemsWritten",
   {
@@ -35,7 +39,6 @@ export class Command extends Domain.Command(
   { description: "Record completion of the item writes for the import's confirmed plan" }
 ) {}
 
-/** `MarkItemsWritten` on the wire. */
 export declare namespace Command {
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "MarkItemsWritten"
@@ -46,7 +49,11 @@ export declare namespace Command {
 
 type Decision = Effect.Effect<ReadonlyArray<ItemsWritten.Event>, ImportNotFound | NotPermitted, CurrentActor>
 
-/** A repeated or superseded completion records nothing. */
+/**
+ * A repeated or superseded completion records nothing.
+ *
+ * @category combinators
+ */
 export const decide: {
   (cmd: Command): (state: ImportState.State) => Decision
   (state: ImportState.State, cmd: Command): Decision

@@ -1,7 +1,8 @@
 /**
  * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs (goals/ci-speed, step 12):
  * `check packages` runs the `ci` tier's package tasks and `check laws` every root task of `turbo.json`, which are the
- * two halves `check run --tier ci` runs together (goals/merge-conflicts, step 5), so the split drops none.
+ * two halves `check run --tier ci` runs together (goals/merge-conflicts, step 5), so the split drops none. The longest
+ * laws `check laws` starts in a run of their own are laws too.
  *
  * @packageDocumentation
  */
@@ -20,7 +21,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackage, lawPackageDir, taskNameOf } from "../src/Turbo.schema.ts"
-import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { longestLaws, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
@@ -49,6 +50,13 @@ layer(here)("on this repository", (it) => {
       expect(inPackage).not.toContain(`${lawPackage}#test`)
       expect(A.filter(atRoot, (law) => !R.has(root.scripts, taskNameOf(law)))).toEqual([])
       expect(A.filter(inPackage, (law) => !R.has(own.scripts, taskNameOf(law)))).toEqual([])
+    })
+  )
+  it.effect(
+    "each of the longest laws, which check laws starts in a run of their own, is a law (goals/ci-speed, step 18)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const laws = yield* rootLaws()
+      expect(A.filter(longestLaws, (law) => !A.contains(laws, law))).toEqual([])
     })
   )
 })

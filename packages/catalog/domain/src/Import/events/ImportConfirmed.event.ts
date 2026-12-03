@@ -22,7 +22,7 @@ import {
 /**
  * The import was confirmed: what became of its rows, as the four outcomes that add up to them.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -74,7 +74,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

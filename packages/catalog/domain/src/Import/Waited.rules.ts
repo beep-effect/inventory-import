@@ -34,13 +34,18 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ComparisonChanged } from "./Rematch.rules.ts"
 import { madeOnOf, matchedAfter, sameDecision, withoutStaleDecisions } from "./Rematch.rules.ts"
 
-/** For each row that waited, the decisions the server may hold of it; none for no decision. */
+/**
+ * For each row that waited, the decisions the server may hold of it; none for no decision.
+ *
+ * @category models
+ */
 export type Over = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>>
 
 /**
  * A save's `over` for the rows it sets or clears, and only those: a key that names no row of the save says nothing about
  * any decision, and is not read.
  *
+ * @category getters
  * @example overOfSave({ over: { "row-2": [O.none()], "row-9": [O.none()] }, set: { "row-2": decision }, clear: [] }) // { "row-2": [O.none()] }
  */
 export const overOfSave = (save: {
@@ -361,6 +366,7 @@ const hiddenIn: {
  * and a stored Replace, the match having taken the stored choice of either, read the same: a sender who names the
  * other one is taken at her word. A client that names what its screen held and what it sent never does so.
  *
+ * @category getters
  * @example
  * // Row 12 waits over no decision; Marcus has left it out since. Row 3's Replace went with the SKU's match: nobody's.
  * decidedSince({ choices, moves, madeOn, over: { "row-12": [O.none()], "row-3": [O.some(replace)] }, stored: { "row-12": out, "row-3": nothing }, savedAt, deciders, sender: "mem_dana", takenBack, takenBackFrom: 0, left })

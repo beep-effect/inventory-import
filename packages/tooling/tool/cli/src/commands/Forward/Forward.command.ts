@@ -11,13 +11,21 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
 import { example, examples } from "../../Door.data.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { forwardTargets } from "./Forward.data.ts"
 import type { Forwarded } from "./Forward.schema.ts"
 import { forward } from "./Forward.task.ts"
 
-/** One forwarding group: its words go to the CLI it names, unread. */
-const forwarding = <const Cli extends Forwarded>(cli: Cli) =>
+/**
+ * One forwarding group: its words go to the CLI it names, unread. Its parent's `--help` lists the group's line in
+ * `forwardTargets`; its own `--help` says its `description`.
+ */
+const forwarding = <const Cli extends Forwarded>({
+  cli,
+  description
+}: {
+  readonly cli: Cli
+  readonly description: string
+}) =>
   Command.make(
     cli,
     {
@@ -27,24 +35,21 @@ const forwarding = <const Cli extends Forwarded>(cli: Cli) =>
       )
     },
     ({ args }) => forward({ cli, args })
-  ).pipe(Command.withDescription(forwardTargets[cli].description))
+  ).pipe(Command.withShortDescription(forwardTargets[cli].description), Command.withDescription(description))
 
 /**
  * `beep app <group> <command>`: the app's CLI, from `apps/inventory`.
  *
  * @category commands
  */
-export const appCommand = forwarding("app").pipe(
+export const appCommand = forwarding({
+  cli: "app",
+  description:
+    "The app's own CLI (apps/inventory/cli) from the root: its database, dev server, build, telemetry and journeys; every word after `app` is handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups."
+}).pipe(
   examples([
     { words: "--help", does: "Lists the app's CLI's groups" },
     { words: "db migrate", does: "Hands db migrate to the app's CLI: applies the migrations to the local database" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep app <group> <command>`",
-      does: "The app's own CLI from the root, every word after `app` handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups"
-    })
   ])
 )
 
@@ -53,13 +58,8 @@ export const appCommand = forwarding("app").pipe(
  *
  * @category commands
  */
-export const ontologyCommand = forwarding("ontology").pipe(
-  example({ words: "--help", does: "Lists the ontology's CLI's commands" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep ontology <command>`",
-      does: "The ontology's own CLI from the root, every word after `ontology` handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands"
-    })
-  ])
-)
+export const ontologyCommand = forwarding({
+  cli: "ontology",
+  description:
+    "The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands."
+}).pipe(example({ words: "--help", does: "Lists the ontology's CLI's commands" }))

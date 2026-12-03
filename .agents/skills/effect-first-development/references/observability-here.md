@@ -125,21 +125,29 @@ const bytes = yield* fileBytes(file) // fails FileMoved
 - In the reader worker both cross as their own messages (`Outdated`, `Moved`), never as `Crashed`. A worker script
   that did not load fires `worker.onerror` with no message, and the page reads that as `ChunkNotLoaded` too.
 
-A screen that is its own chunk goes through `lazyScreen` (`@inventory/catalog-web/LazyScreen`, an atom read with
-`useAtomSuspense`), and a chunk fetched ahead through `prefetchChunk`:
+A screen that is its own chunk is declared once at the top of its module as an Effect and drawn through
+`LazyScreen` (`@inventory/catalog-web/Catalog/LazyScreen.component`, which reads `screenOf(screen)`, a kept atom, with
+`useAtomSuspense`), and a chunk fetched ahead goes through `prefetchChunk`:
 
-```ts
+```tsx
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
-import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 
-// Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place.
-const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep)))
+// Declared once, at the top of the module: `screenOf` is keyed by this Effect, so one made on every draw would fetch
+// again on every draw.
+const matchStep = loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep))
 // Fetched ahead: a chunk that does not load is logged at Debug, never an unhandled rejection.
 prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+
+// Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place. Where one
+// slot draws one screen or another, each LazyScreen there takes a `key` of its own, so a switch starts afresh.
+<LazyScreen key="match" screen={matchStep} props={{ view, table, canImport }} />
 ```
 
-- `lazyScreen` logs a chunk that did not load once, at Warn, and keeps the atom: the alert stays until the person
+- `screenOf` logs a chunk that did not load once, at Warn, and keeps the atom: the alert stays until the person
   presses Reload.
+- Never a capitalised constant made at the top of a screen and drawn as JSX (`const MatchStep = …`): a screen
+  declares one component (`component-names`).
 - It lives in `catalog-web`, the package that may import both `@inventory/client` and `@inventory/ui`; the app's
   pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/foundation/ui-system/ui` and the
   review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").

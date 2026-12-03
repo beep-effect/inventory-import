@@ -1,7 +1,7 @@
 ---
 type: Decisions
 title: Decisions
-description: Ideal architecture decisions: open questions in the order they block work, and the answered ones with how to reverse them.
+description: "Ideal architecture decisions: open questions in the order they block work, and the answered ones with how to reverse them."
 ---
 
 # Decisions

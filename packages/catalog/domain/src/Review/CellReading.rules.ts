@@ -30,6 +30,8 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 /**
  * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and
  * what it leaves out reads as empty, as a spreadsheet shows it. It is also the text of a value an item leaves out.
+ *
+ * @category constants
  */
 export const emptyText = ""
 
@@ -56,6 +58,7 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  * never through a float: leading zeros and trailing decimal zeros dropped, so "012.50" and "12.5" are one cost. None
  * for anything else: a "$", a comma, a sign, a word or a fifth decimal is the review's to ask about.
  *
+ * @category converting
  * @example readDecimal("12.50") // O.some("12.5")
  * @example readDecimal("35,82") // O.none()
  */
@@ -66,6 +69,7 @@ const decodeUnitCost = S.decodeOption(UnitCost)
 /**
  * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
  *
+ * @category converting
  * @example readUnitCost("12.50") // O.some(BigDecimal 12.5)
  */
 export const readUnitCost = (text: string): O.Option<UnitCost> =>
@@ -81,6 +85,7 @@ const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
  * A whole number written as plain digits ("120"), or none. A comma or a point is never read here: "1,200" and
  * "12.5" are the review's to ask about.
  *
+ * @category converting
  * @example readCount("120") // O.some(120)
  * @example readCount("12.5") // O.none()
  */
@@ -93,25 +98,46 @@ export const readCount = (text: string): O.Option<number> => {
  * A date written as an ISO date ("2026-03-04"), or none. Any other way of writing a date is read by the review, which
  * proposes the ISO date and, when the text has two readings (03/04/2026), asks which one.
  *
+ * @category converting
  * @example readDate("2026-03-04") // O.some("2026-03-04")
  * @example readDate("03/04/2026") // O.none()
  */
 export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.trim(text))
 
-/** Whether the text is one of the listed categories, exactly as listed. */
+/**
+ * Whether the text is one of the listed categories, exactly as listed.
+ *
+ * @category predicates
+ */
 export const isCategory = S.is(Category)
-/** Whether the text is one of the listed units of measure, exactly as listed. */
+/**
+ * Whether the text is one of the listed units of measure, exactly as listed.
+ *
+ * @category predicates
+ */
 export const isUom = S.is(Uom)
 
-/** A category as people write it, reduced to the list's own form: lower case, hyphens for spaces and underscores. */
+/**
+ * A category as people write it, reduced to the list's own form: lower case, hyphens for spaces and underscores.
+ *
+ * @category converting
+ */
 export const categoryKey = (text: string): string => Str.replace(/[\s_]+/g, "-")(Str.toLowerCase(Str.trim(text)))
-/** A category without its hyphens and its plural s, so "Finished Good" meets "finished-goods". */
+/**
+ * A category without its hyphens and its plural s, so "Finished Good" meets "finished-goods".
+ *
+ * @category converting
+ */
 export const categoryStem = (text: string): string => Str.replace(/s$/, "")(Str.replaceAll("-", "")(categoryKey(text)))
 
 const trueWords: ReadonlyArray<string> = ["true", "yes", "y", "1", "t"]
 const falseWords: ReadonlyArray<string> = ["false", "no", "n", "0", "f"]
 
-/** "true" or "false" for a word that can only mean one of them ("Yes", "Y", "1", "TRUE"), or none. */
+/**
+ * "true" or "false" for a word that can only mean one of them ("Yes", "Y", "1", "TRUE"), or none.
+ *
+ * @category converting
+ */
 export const booleanWord = (text: string): O.Option<"true" | "false"> => {
   const key = Str.toLowerCase(Str.trim(text))
   return A.contains(trueWords, key)
@@ -124,6 +150,7 @@ export const booleanWord = (text: string): O.Option<"true" | "false"> => {
 /**
  * Tags as an item stores them, in one cell: split at "|", trimmed, lower case, each once, empty ones dropped.
  *
+ * @category converting
  * @example canonicalTags("Metal|metal| METAL") // "metal"
  */
 export const canonicalTags = (text: string): string =>
@@ -137,7 +164,11 @@ export const canonicalTags = (text: string): string =>
     "|"
   )
 
-/** The tags a cell lists, split at "|", the empty ones dropped. */
+/**
+ * The tags a cell lists, split at "|", the empty ones dropped.
+ *
+ * @category converting
+ */
 export const tagsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("|")(text), Str.isNonEmpty)
 
 // The dimensions cell as the file writes it: JSON with the brief's own keys. Each measurement may be missing here, an
@@ -170,20 +201,27 @@ const VendorsCell = VendorCell.pipe(S.Array, S.fromJsonString)
 const decodeVendors = S.decodeUnknownOption(VendorsCell)
 const encodeVendors = S.encodeOption(VendorsCell)
 
-/** A value of a cell that holds JSON: read (`ok`), or the sentence that says what is wrong with it (`bad`). */
 export type Read<A> = Data.TaggedEnum<{
   readonly ok: { readonly value: A }
   readonly bad: { readonly message: string }
 }>
 
-/** A value of a cell that holds JSON, read. */
+/**
+ * A value of a cell that holds JSON, read.
+ *
+ * @category models
+ */
 export type ReadOk<A> = Data.TaggedEnum.Value<Read<A>, "ok">
 
 interface ReadOfAny extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: Read<this["A"]>
 }
 
-/** The constructors, guards and matcher of `Read`. */
+/**
+ * The constructors, guards and matcher of `Read`.
+ *
+ * @category models
+ */
 export const Read = Data.taggedEnum<ReadOfAny>()
 
 // Taken out of the enum once: every cell of a file that holds JSON is read through these.
@@ -196,14 +234,23 @@ const bad = <A>(message: string): Read<A> => makeBad({ message })
  * True when a cell was read: its value is there, and no sentence. Read by its case, so the review and the forms tell
  * a reading apart the one way.
  *
+ * @category predicates
  * @example wasRead(readDimensions('{"length":31.2,"width":41.4,"height":2,"unit":"cm"}')) // true
  */
 export const wasRead = <A>(read: Read<A>): read is ReadOk<A> => isOk(read)
 
-/** The most characters of a value a sentence says back. A longer one is cut there, and its length said. */
+/**
+ * The most characters of a value a sentence says back. A longer one is cut there, and its length said.
+ *
+ * @category constants
+ */
 export const maxSaid = 80
 
-/** A count as a sentence says it: "5,000". */
+/**
+ * A count as a sentence says it: "5,000".
+ *
+ * @category constants
+ */
 export const wholeNumber = new Intl.NumberFormat("en-US")
 
 /**
@@ -213,6 +260,7 @@ export const wholeNumber = new Intl.NumberFormat("en-US")
  * counted as a store counts them (UTF-16 units, as `Schema.isMaxLength` does), and the cut never leaves half of a
  * character that takes two.
  *
+ * @category formatting
  * @example saidParts("BLT-0042") // { text: "BLT-0042", length: "" }
  * @example saidParts("x".repeat(5000)) // { text: "xxxx…xxxx…", length: " (5,000 characters)" }
  */
@@ -227,6 +275,7 @@ export const saidParts = (value: string): { readonly text: string; readonly leng
 /**
  * A value in quotes, as a sentence says it back: a long one cut, with its length after the closing quote.
  *
+ * @category formatting
  * @example said("12 boxes") // '"12 boxes"'
  * @example said("x".repeat(5000)) // '"xxxx…xxxx…" (5,000 characters)'
  */
@@ -239,6 +288,7 @@ export const said = (value: string): string => {
  * A value as a comparison of Items and the file says it: in curly quotes, a long one cut with its length after the
  * closing quote, or the word "empty" for an empty value.
  *
+ * @category formatting
  * @example compared("Oak Foam Insert XL") // "“Oak Foam Insert XL”"
  * @example compared("") // "empty"
  */
@@ -248,7 +298,11 @@ export const compared = (value: string): string => {
   return `“${parts.text}”${parts.length}`
 }
 
-/** A value with no quotes around it, as a sentence names a SKU or a vendor: a long one cut, with its length. */
+/**
+ * A value with no quotes around it, as a sentence names a SKU or a vendor: a long one cut, with its length.
+ *
+ * @category formatting
+ */
 export const named = (value: string): string => {
   const parts = saidParts(value)
   return `${parts.text}${parts.length}`
@@ -258,6 +312,7 @@ export const named = (value: string): string => {
  * The dimensions a cell holds: none for an empty cell, the three measurements and their unit, or what is wrong, in a
  * sentence that names the missing measurement.
  *
+ * @category converting
  * @example readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}') // bad: "Dimensions has no height. ..."
  */
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
@@ -289,6 +344,8 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
 /**
  * The vendors a cell holds: none for an empty cell, up to three with a name and a cost each, or what is wrong, in a
  * sentence. More than one preferred vendor is read here and asked about by the review (`preferredCount`).
+ *
+ * @category converting
  */
 export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   if (Str.isEmpty(Str.trim(text))) return ok([])
@@ -333,7 +390,11 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   return Result.match(Result.all(read), { onFailure: (message) => bad<ReadonlyArray<Vendor>>(message), onSuccess: ok })
 }
 
-/** The vendors cell again with only the vendor at `keep` preferred: one reading of a cell that marks several. */
+/**
+ * The vendors cell again with only the vendor at `keep` preferred: one reading of a cell that marks several.
+ *
+ * @category converting
+ */
 export const withPreferred = (input: { readonly text: string; readonly keep: number }): O.Option<string> =>
   O.flatMap(decodeVendors(input.text), (cell) =>
     encodeVendors(
@@ -345,6 +406,7 @@ export const withPreferred = (input: { readonly text: string; readonly keep: num
  * An item's values as the text a file's cells would hold, field by field: what a stored item is compared with a row
  * in, and shown beside it.
  *
+ * @category converting
  * @example itemText(item).tags // "fragile|imported"
  */
 export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => ({
@@ -397,10 +459,6 @@ const monthOf = (word: string): number => {
 
 const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(text) : Number(text))
 
-/**
- * The readings a date written another way than year-month-day may have: none, one (day first, or month first), or
- * both. Made and read in memory only.
- */
 export type DateReadings = Data.TaggedEnum<{
   readonly none: {}
   readonly dayFirst: { readonly date: string }
@@ -408,7 +466,11 @@ export type DateReadings = Data.TaggedEnum<{
   readonly both: { readonly dayFirst: string; readonly monthFirst: string }
 }>
 
-/** The constructors, guards and matcher of `DateReadings`. */
+/**
+ * The constructors, guards and matcher of `DateReadings`.
+ *
+ * @category models
+ */
 export const DateReadings = Data.taggedEnum<DateReadings>()
 
 const readingsOf = (input: {
@@ -433,6 +495,7 @@ const readingsOf = (input: {
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
  * year is read as 20xx.
  *
+ * @category converting
  * @example dateReadings("13/04/2026") // dayFirst({ date: "2026-04-13" })
  * @example dateReadings("03/04/2026") // both({ dayFirst: "2026-04-03", monthFirst: "2026-03-04" })
  */
@@ -474,10 +537,22 @@ export const dateReadings = (text: string): DateReadings => {
   return DateReadings.none()
 }
 
-/** True for a date in numbers whose year has two digits ("13/04/98"): which century it means is a guess. */
+/**
+ * True for a date in numbers whose year has two digits ("13/04/98"): which century it means is a guess.
+ *
+ * @category predicates
+ */
 export const twoDigitYear = (text: string): boolean => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2}$/.test(Str.trim(text))
 
-/** Digits grouped in thousands by commas, with a point for decimals: "1,250" or "12,000.5". */
+/**
+ * Digits grouped in thousands by commas, with a point for decimals: "1,250" or "12,000.5".
+ *
+ * @category constants
+ */
 export const thousandsComma = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
-/** One comma between digits: "35,82" or "2,5". */
+/**
+ * One comma between digits: "35,82" or "2,5".
+ *
+ * @category constants
+ */
 export const decimalComma = /^\d+,\d+$/

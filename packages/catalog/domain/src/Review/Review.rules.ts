@@ -85,6 +85,8 @@ export { RowPart } from "./values/RowPart.value.ts"
  * Whether the rules' form-only fixes (spaces round a SKU or a name, "bx" for BX, a "$" before a cost, yes for true,
  * a date written out, tags in capitals, a category in capitals) wait for the person ("propose") or arrive in force,
  * listed and undoable ("apply"). One line to switch: the review screen and the server both read it.
+ *
+ * @category constants
  */
 export const ruleFixes: RuleFixMode = "apply"
 
@@ -92,6 +94,7 @@ export const ruleFixes: RuleFixMode = "apply"
  * Where an item is, as a sentence names it after "row": the row's number, and the file's word for the item when
  * the row holds several. A row that is one item reads as it always did.
  *
+ * @category formatting
  * @example
  * rowPlace({ rowNumber: 8 }) // "8"
  * rowPlace({ rowNumber: 8, label: "Feb" }) // "8 · Feb"
@@ -111,24 +114,34 @@ const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowP
  * them, the items it holds. A file with a quantity column per month, or a row that lists two lots, returns one
  * item per month or lot (parts 1, 2, ...). A row that holds none returns nothing and is still one entry, part 0,
  * with the reason its values give: never dropped.
+ *
+ * @category models
  */
 export type ItemsOfRow = (input: {
   readonly row: StagedRow
   readonly file: Readonly<Record<Field, string>>
 }) => ReadonlyArray<RowItem>
 
-/** The example's file: each row is one item. */
+/**
+ * The example's file: each row is one item.
+ *
+ * @category getters
+ */
 export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
 
 /**
  * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the
  * server both review with it (the server through `ItemsOfRow` in `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, which defaults to it).
+ *
+ * @category constants
  */
 export const itemsOfRow: ItemsOfRow = oneItemPerRow
 
 /**
  * What a review knows of a file nothing has happened to yet: no row an earlier confirm of it created, each row read
  * as items by `itemsOfRow`, and no stored suggestion. A caller that has none of the three spreads it into `review`.
+ *
+ * @category constants
  */
 export const noHistory: {
   readonly createdIds: ReadonlyArray<string>
@@ -138,7 +151,11 @@ export const noHistory: {
 
 const isItemName = S.is(ItemFields.fields.name)
 
-/** Why a row is not ready, in words for the person. */
+/**
+ * Why a row is not ready, in words for the person.
+ *
+ * @category models
+ */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: ProblemKindId,
@@ -152,7 +169,6 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
   }).annotate({ identifier: "Problem", description: "The review's Problem record." })
 ) {}
-/** The Problem record on the wire. */
 export declare namespace Problem {
   export interface Encoded {
     readonly kind: ProblemKindId.Encoded
@@ -176,16 +192,20 @@ export declare namespace Problem {
 /**
  * The outcome of a row in the brief's words: the contract's `ReviewOutcome` (Ready, Needs a decision, Cannot import,
  * left out by the person, or already there), which the screens read without this package.
+ *
+ * @category models
  */
 export const RowOutcome = ReviewOutcome
-/** The decoded outcome of a reviewed row. */
 export type RowOutcome = ReviewOutcome
-/** A row outcome on the wire. */
 export declare namespace RowOutcome {
   export type Encoded = ReviewOutcome.Encoded
 }
 
-/** One field where the stored item and the file's row say different things, each as the text a cell would hold. */
+/**
+ * One field where the stored item and the file's row say different things, each as the text a cell would hold.
+ *
+ * @category models
+ */
 export class StoredDifference extends S.Opaque<StoredDifference, { readonly brand: unique symbol }>()(
   S.Struct({
     field: Field,
@@ -193,7 +213,6 @@ export class StoredDifference extends S.Opaque<StoredDifference, { readonly bran
     file: S.String
   }).annotate({ identifier: "StoredDifference", description: "The review's StoredDifference record." })
 ) {}
-/** The StoredDifference record on the wire. */
 export declare namespace StoredDifference {
   export interface Encoded {
     readonly field: Field.Encoded
@@ -205,6 +224,7 @@ export declare namespace StoredDifference {
 /**
  * One field where Items and the file differ, in words: the value Items holds beside the file's.
  *
+ * @category formatting
  * @example differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })
  * // "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
  */
@@ -231,6 +251,7 @@ const shownSide = (input: { readonly field: Field; readonly text: string; readon
  * "$9.50" (not the "9.5" the review compares), a quantity "300 BX" in its own side's unit, true and false as Yes and
  * No. Dates, names and the rest read as they are. The review still compares the plain text (`differences`).
  *
+ * @category combinators
  * @example shownDifferences([{ field: "unitCost", stored: "9.5", file: "8.03" }], "EA")
  * // [{ field: "unitCost", stored: "$9.50", file: "$8.03" }]
  */
@@ -323,16 +344,18 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
   }).annotate({ identifier: "ReviewedAlready", description: "A review row with the already outcome." })
 ) {}
 
-/** One item of the file, with the fields allowed by its review outcome. */
+/**
+ * One item of the file, with the fields allowed by its review outcome.
+ *
+ * @category models
+ */
 export const ReviewedRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReviewedReady, ReviewedDecision, ReviewedCannot, ReviewedOut, ReviewedAlready)
 ).pipe(
   S.annotate({ identifier: "ReviewedRow", description: "One item of the file as the review reads it." }),
   S.toTaggedUnion("outcome")
 )
-/** The decoded row, by outcome. */
 export type ReviewedRow = typeof ReviewedRow.Type
-/** The row on the wire. */
 export declare namespace ReviewedRow {
   interface Common {
     /** Excel's number of the row it came from, never offset: two items of one row share it. */
@@ -400,14 +423,17 @@ export declare namespace ReviewedRow {
   export type Encoded = Ready | Decision | Cannot | Out | Already
 }
 
-/** A quantity added up in one unit of measure: totals never add different units. */
+/**
+ * A quantity added up in one unit of measure: totals never add different units.
+ *
+ * @category models
+ */
 export class UnitTotal extends S.Opaque<UnitTotal, { readonly brand: unique symbol }>()(
   S.Struct({
     unit: S.String,
     quantity: S.Finite
   }).annotate({ identifier: "UnitTotal", description: "The review's UnitTotal record." })
 ) {}
-/** The UnitTotal record on the wire. */
 export declare namespace UnitTotal {
   export interface Encoded {
     readonly unit: string
@@ -415,7 +441,11 @@ export declare namespace UnitTotal {
   }
 }
 
-/** The whole review of one file. */
+/**
+ * The whole review of one file.
+ *
+ * @category models
+ */
 export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>()(
   S.Struct({
     mapping: S.Array(ColumnMatch),
@@ -437,7 +467,6 @@ export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>(
     sums: S.Struct({ fileStockValue: S.String, readyStockValue: S.String, readyQuantities: S.Array(UnitTotal) })
   }).annotate({ identifier: "Review", description: "The review's Review record." })
 ) {}
-/** The Review record on the wire. */
 export declare namespace Review {
   export interface Encoded {
     readonly mapping: ReadonlyArray<ColumnMatch.Encoded>
@@ -479,10 +508,18 @@ export declare namespace Review {
   }
 }
 
-/** The most rows a sentence about a repeated SKU names. Past it, it says how many more there are. */
+/**
+ * The most rows a sentence about a repeated SKU names. Past it, it says how many more there are.
+ *
+ * @category constants
+ */
 export const maxRowsNamed = 10
 
-/** What a row says when no rule gave it a sentence: a row that is not imported is still never without a reason. */
+/**
+ * What a row says when no rule gave it a sentence: a row that is not imported is still never without a reason.
+ *
+ * @category constants
+ */
 export const unreadReason = "A value could not be read."
 
 const emptyDecision: RowDecision = nothingDecided
@@ -517,14 +554,14 @@ type Rival = { readonly id: string; readonly place: string; readonly same: boole
  * Where one of the rows that share a SKU stands, from its own decision alone: left out by the person; kept over the
  * others; decided on purpose some other way (a typed value, or an answer on a stored item); or undecided, which is
  * also a row whose only decisions are fixes accepted, by a person or with a group, whenever they were accepted.
+ *
+ * @category models
  */
 export const RivalStanding = LiteralKit(["leftOut", "kept", "decided", "undecided"]).annotate({
   identifier: "RivalStanding",
   description: "Where a row that shares its SKU with others stands, from its own decision alone"
 })
-/** The decoded value of `RivalStanding`. */
 export type RivalStanding = typeof RivalStanding.Type
-/** The encoded side of `RivalStanding`: the same four words. */
 export declare namespace RivalStanding {
   export type Encoded = "leftOut" | "kept" | "decided" | "undecided"
 }
@@ -532,6 +569,7 @@ export declare namespace RivalStanding {
 /**
  * A row's standing among the rows that share its SKU.
  *
+ * @category getters
  * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "undecided": an accepted fix is no decision on the row
  */
 export const standingOf = (decision: RowDecision): RivalStanding =>
@@ -551,6 +589,7 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
  * keep at all every row still in the file waits. `contenders` are the rivals this row still has to be told from; a
  * row with none is settled. A row the person left out is not asked about: the caller counts it out.
  *
+ * @category getters
  * @example amongRivals({ own: "undecided", rivals: [{ standing: "kept", row: 4 }] }).leftOutFor // some({ standing: "kept", row: 4 })
  * @example amongRivals({ own: "kept", rivals: [{ standing: "undecided" }] }).contenders // []
  * @example amongRivals({ own: "kept", rivals: [{ standing: "kept" }] }).contenders.length // 1: two keeps clash
@@ -676,6 +715,7 @@ const problemsOf: {
  * Whether a row's values make an item: only such a row is compared with a stored item with its SKU. A re-match that
  * makes the row stop reading (or start) changes how it compares, whatever its differences said.
  *
+ * @category predicates
  * @example readsAsItem(reviewedRow.values) // false when Unit cost reads "call for price"
  */
 export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean => O.isSome(toItem(values))
@@ -793,6 +833,7 @@ const Standing = Data.taggedEnum<Standing>()
  * Why a row is left out when another row with its SKU was kept: the sentence names the kept row, and the SKU where
  * the two rows say different things (Benjamin, 2026-11-29: "Reason names the kept row").
  *
+ * @category formatting
  * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: true })
  * // "This row is a copy of row 4, which was kept. It is left out."
  * @example leftOutForKept({ sku: "ABC-0001", kept: "4", copy: false })
@@ -818,6 +859,8 @@ export const leftOutForKept = (input: {
  * reads, with another cell that does not, on a row the person acted on"). When a row reads as an item that says
  * something else it waits for the person to keep the stored item or replace it, and nothing stored changes without
  * that.
+ *
+ * @category getters
  */
 export const review = (input: {
   readonly table: StagedTable
@@ -1085,6 +1128,8 @@ export const review = (input: {
  * The first open problem of a row for the values on screen, with its proposal when the value is still the file's.
  * The review screen calls this after the person types a value, so the next thing wrong with the row shows at once.
  * It sees one row: a SKU typed to match another row's is caught by `review` on the next pass and by the commit.
+ *
+ * @category getters
  */
 export const recheckRow = (input: {
   readonly table: StagedTable
@@ -1125,6 +1170,7 @@ export const recheckRow = (input: {
  * The draft a new import starts with. With `ruleFixes` "propose" every lossless rule fix is held back, so nothing
  * from the file is changed until the person takes it; with "apply" the draft is empty and the fixes are in force.
  *
+ * @category getters
  * @example
  * // A file whose row 18 has a form-only rule fix for its unit ("bx"): the fix is held back for the person.
  * firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow }) // { "row-18": decisionOf({ reverted: ["uom"] }) }
@@ -1152,7 +1198,7 @@ export const firstDecisions = (input: {
 /**
  * Counts what needed a decision at staging, before any member's choices or comparisons to stored items.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const needsAtStart = ({
@@ -1175,6 +1221,8 @@ export const needsAtStart = ({
 /**
  * Carries a draft over a change of columns: a lossless fix that did not exist before is held
  * back the same way the first draft holds them, and what the person already decided is kept as it is.
+ *
+ * @category combinators
  */
 export const carryDecisions = (input: {
   readonly table: StagedTable

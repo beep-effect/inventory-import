@@ -12,7 +12,6 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { runTool, runTools } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 
 /** `--fix`: write the repair instead of reporting. */
 const fix = Flag.Boolean("fix").pipe(
@@ -27,14 +26,7 @@ const fix = Flag.Boolean("fix").pipe(
  */
 export const configsCommand = Command.make("configs", {}, () => runTool(tools.configsCheck)).pipe(
   Command.withDescription("The root's own configuration files type-check (tsrs -p tsconfig.config.json)"),
-  example({ does: "Type-checks the root's own configuration files" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`configs:check`",
-      does: "The root's own configuration files type-check"
-    })
-  ])
+  example({ does: "Type-checks the root's own configuration files" })
 )
 
 /**
@@ -44,10 +36,7 @@ export const configsCommand = Command.make("configs", {}, () => runTool(tools.co
  */
 export const formatCommand = Command.make("format", {}, () => runTool(tools.formatCheck)).pipe(
   Command.withDescription("Every file is as oxfmt writes it (oxfmt --check); nothing is written"),
-  example({ does: "Checks that every file is as oxfmt writes it, and writes nothing" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({ table: "check", command: "`format:check`", does: "The format check (oxfmt `--check`)" })
-  ])
+  example({ does: "Checks that every file is as oxfmt writes it, and writes nothing" })
 )
 
 /**
@@ -62,13 +51,6 @@ export const sortImportsCommand = Command.make("sort-imports", { fix }, ({ fix }
   examples([
     { does: "Checks that the names in every import's braces are sorted" },
     { words: "--fix", does: "Sorts the names in every import's braces, then formats" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`sort-imports:check`",
-      does: "The names in an import's braces sorted, case first (`bun run beep laws sort-imports --fix` repairs code)"
-    })
   ])
 )
 
@@ -86,12 +68,5 @@ export const typeImportsCommand = Command.make("type-imports", { fix }, ({ fix }
   examples([
     { does: "Checks that every type-only import is its own import type statement" },
     { words: "--fix", does: "Rewrites every type-only import as its own import type statement, then formats" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`type-imports:check`",
-      does: "Every type-only import its own `import type` statement, never `import { type A }` (`bun run beep laws type-imports --fix` repairs code)"
-    })
   ])
 )

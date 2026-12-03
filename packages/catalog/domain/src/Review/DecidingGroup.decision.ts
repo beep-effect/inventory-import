@@ -43,7 +43,7 @@ import * as DecideGroup from "./commands/DecideGroup.command.ts"
  * It reads the import and the group the command names. The group's instance is keyed by the import's id and the step,
  * as `<importId>/<step>`, so a step names one group.
  *
- * @category decisions
+ * @category models
  * @since 0.0.0
  */
 export class DecidingGroup extends Domain.Decision(

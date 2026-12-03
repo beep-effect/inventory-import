@@ -31,6 +31,7 @@ const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, fo
  * "8 · Feb") and why. Rows whose SKU is already stored are not in it:
  * they are items, counted on screen as "Already there".
  *
+ * @category formatting
  * @example
  * notImportedCsv({ table, rows: [{ rowNumber: 9, label: O.none(), reason: "No name" }] })
  * // "\uFEFFsku,name,Row,Why it was not imported\r\nZZZ-0003,,9,Name is empty.\r\n"

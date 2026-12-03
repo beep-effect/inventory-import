@@ -12,7 +12,6 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { createPackageSentence } from "./CreatePackage.rules.ts"
 import { FamilyName, FoundationKind, LayerName, PackageRequest } from "./CreatePackage.schema.ts"
 import { createPackage, rootFormat, rootInstall } from "./CreatePackage.task.ts"
@@ -62,8 +61,11 @@ export const createPackageCommand = Command.make(
       emit(createPackageSentence)
     )
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Make an empty package of a family, with the files its siblings have, registered in the root's workspaces, fallow's projects and, with screens, the app's two lists; then config-sync and the install"
+  ),
+  Command.withDescription(
+    "Make an empty package of an offered family (context with `--layer contract|domain|host|web`, drivers, foundation with `--kind browser|modeling|primitive|testing|typing`, tooling, ui-system with `--layer review|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the root's workspaces, fallow's projects (`.fallowrc.jsonc`) and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md`"
   ),
   examples([
     {
@@ -74,12 +76,5 @@ export const createPackageCommand = Command.make(
       words: "pricing --family context --layer domain --dry-run",
       does: "Says the files and the root edits it would make, and writes nothing"
     }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep create-package <name> --family <family>`",
-      does: "Makes an empty package of an offered family (context with `--layer contract|domain|host|web`, drivers, foundation with `--kind browser|modeling|primitive|testing|typing`, tooling, ui-system with `--layer review|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the workspaces, `.fallowrc.jsonc` and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md`"
-    })
   ])
 )

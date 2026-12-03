@@ -67,6 +67,8 @@ import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
+import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
@@ -103,7 +105,7 @@ export class Catalog extends Domain.Model(
     projections: [ItemRows, DraftRows, ImportBatches],
     sagas: [CreateItems, TakeBackItems],
     policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
-    queries: [ImportReview, MySteps, MyStepUnder, ImportResultCounts, ImportOutcomes],
+    queries: [ImportReview, MySteps, MyStepUnder, ImportResultCounts, ImportOutcomes, TakeBackPreview],
     relations: {
       ARowBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, row: Row },
@@ -152,10 +154,11 @@ export class Catalog extends Domain.Model(
  * every guarded read and query asks), the draft's rows (`DraftStore`), the item rows (`ItemRowStore`), the staged
  * confirm plans (`ConfirmPlanStore`), what an import's confirms wrote that a take-back reaches (`HeldItems`), and
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
- * queries read (`ImportResultStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
- * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
+ * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
+ * (`TakeBackPreviewStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself.
+ * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogModelPorts =
@@ -166,13 +169,14 @@ export type CatalogModelPorts =
   | HeldItems
   | ImportBatchStore
   | ImportResultStore
+  | TakeBackPreviewStore
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
  * guarded view and stream (`HandledBy`, `node_modules/@alchemy.run/domain/src/Model.ts:481-495`), read from the model
  * itself, so a block added to `Catalog` and not to `CatalogHandlers` is a type error there.
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogHandled =
@@ -183,7 +187,7 @@ export type CatalogHandled =
  * each view, stream, projection and query. The library takes these out of what the model's Layer requires
  * (`node_modules/@alchemy.run/domain/src/Model.ts:277-284`).
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogHosted =
@@ -212,6 +216,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     MyStepUnderLive,
     ImportResultCountsLive,
     ImportOutcomesLive,
+    TakeBackPreviewLive,
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,

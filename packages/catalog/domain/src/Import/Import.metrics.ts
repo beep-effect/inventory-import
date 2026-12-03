@@ -12,7 +12,7 @@ import * as Metric from "effect/Metric"
  * Rows of confirmed imports, by `import.row.outcome`: ready, needs_a_decision, cannot_import, left_out or
  * already_there.
  *
- * @category metrics
+ * @category constants
  */
 export const importRows = Metric.counter("import_rows", {
   description: "Rows of confirmed imports, by the outcome each had at Confirm",

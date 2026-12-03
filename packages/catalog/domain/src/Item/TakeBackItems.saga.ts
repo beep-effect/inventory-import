@@ -77,7 +77,7 @@ const piecePatience = "60 seconds"
  * before it were walked by that take-back, so this one leaves them alone. `by` is the member who took the import back;
  * the walk acts as them.
  *
- * @category sagas
+ * @category models
  * @since 0.0.0
  */
 export class TakeBackItems extends Domain.Saga(

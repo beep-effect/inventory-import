@@ -27,6 +27,8 @@ const IdText = S.String.check(S.isMaxLength(64))
  * A person's own press carries none: the key is left out on the wire and read as `O.none()`. It is a key of this one
  * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
  * of an optional context (research 10).
+ *
+ * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -42,7 +44,6 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "The person a command of the catalog's model acts as" })
 ) {}
-/** `Actor` on the wire. */
 export declare namespace Actor {
   export interface Encoded {
     readonly organizationId: string
@@ -53,7 +54,11 @@ export declare namespace Actor {
   }
 }
 
-/** The person asking, provided around every command by the session, and in a story by `Story.provide`. */
+/**
+ * The person asking, provided around every command by the session, and in a story by `Story.provide`.
+ *
+ * @category services
+ */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
   "@inventory/catalog-domain/Actor/CurrentActor",
   Actor

@@ -26,7 +26,7 @@ import { StagedFileName } from "../values/StagedFileName.value.ts"
  *
  * Every state but `Unstaged` gets it, a removed import included: an id is staged once.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class AlreadyStaged extends Domain.Rejection(
@@ -40,7 +40,7 @@ export class AlreadyStaged extends Domain.Rejection(
  *
  * The command names no organization: the import takes the one the person staging it acts in.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -67,7 +67,7 @@ export class Command extends Domain.Command(
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer;
  * `ImportNotFound` for an id another organization has staged; `AlreadyStaged` for any state but `Unstaged`.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

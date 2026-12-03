@@ -16,7 +16,7 @@
  *
  * Effect's model comes from one program over the whole repository; here each package is its own program, so a name
  * a package imports from another resolves to that package's source declaration only when its project maps the import
- * there. The module record holds the file, its hash and its findings; its block, kind and facets are step 5's.
+ * there. The module record holds the file, its hash and its findings; its block, kind and facets are not read yet.
  *
  * @packageDocumentation
  */

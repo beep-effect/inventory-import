@@ -14,7 +14,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ConfirmPlanExpiryPage, ExpiringConfirmPlan } from "./values/ExpiringConfirmPlan.value.ts"
 import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
-/** What the confirm planner and the batch need from a plan store. */
+/**
+ * What the confirm planner and the batch need from a plan store.
+ *
+ * @category services
+ */
 export interface ConfirmPlanStoreShape {
   /** Atomically keep and return the first plan for this organization and command id, including when attempts race. */
   readonly stage: (input: {
@@ -36,7 +40,11 @@ export interface ConfirmPlanStoreShape {
   readonly removeExpired: (candidate: ExpiringConfirmPlan) => Effect.Effect<void, StorageUnavailable>
 }
 
-/** The confirm plans available to be written once an import has accepted the command. */
+/**
+ * The confirm plans available to be written once an import has accepted the command.
+ *
+ * @category services
+ */
 export class ConfirmPlanStore extends Context.Service<ConfirmPlanStore, ConfirmPlanStoreShape>()(
   "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port/ConfirmPlanStore"
 ) {}

@@ -1,7 +1,7 @@
 /**
- * `docs model`: the documentation model of the workspace, or of one package, written to `.data/docs/` (git-ignored,
- * as Effect writes `.data/jsdocs.json`), with each link that resolves to no record listed by its file and line. A model
- * whose inputs are unchanged is not written again unless `--force` asks.
+ * `docs model`: the documentation model of the workspace, or of one package, written to the documents' folder of the
+ * repository's data, which git ignores (as Effect writes its `jsdocs.json` to its own data folder), with each link
+ * that resolves to no record listed by its file and line. A model whose inputs are unchanged is not written again unless `--force` asks.
  *
  * The one thing not to break: a second run over the same sources writes the same bytes. The records are in the order
  * of the packages' folders and their files, and the time the model was taken is the clock's when its inputs changed,
@@ -114,8 +114,8 @@ export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match
 })
 
 /**
- * Where the model of these packages is written: `.data/docs/model.json` for the workspace, and for one package its
- * folder with each `/` read as `-`.
+ * Where the model of these packages is written, in the documents' folder of the repository's data: `model.json` for
+ * the workspace, and for one package its folder with each slash read as `-`.
  *
  * @category getters
  */

@@ -31,7 +31,7 @@ type ImportOf = { readonly organizationId: string; readonly importId: ImportKey 
  * reads as the organization's id and a SKU's key (`ItemInstanceId`); one whose item is no longer stored is still read, and the item answers its
  * restore `Kept`.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const heldIn: {

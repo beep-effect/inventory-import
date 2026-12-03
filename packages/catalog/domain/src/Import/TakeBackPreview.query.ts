@@ -14,9 +14,8 @@
  * `takeBackState` and `takeBackCounts` run. An edit on today's Items page writes today's `item`, not the `Item`
  * aggregate (`EditItem` is move 4), so "changed" is read from `item`, which keeps the person's answer right. `waitsFor`
  * names the two projections that will write what it reads once they are cut over: `ItemRows` (the items) and
- * `ImportBatches` (the confirms in force). `ImportBatches` is not registered in `Catalog` until that cutover, and the
- * library refuses a model whose query waits for a block it does not hold (`UnknownWait`), so this query is not
- * registered or served yet either: it runs on a model of its own in its tests.
+ * `ImportBatches` (the confirms in force). Both are registered in `Catalog`, which lists this query and serves it on
+ * `CatalogMemberApi`; the Result step does not read it yet.
  *
  * @packageDocumentation
  */
@@ -54,7 +53,7 @@ import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
  * `NotPermitted` is declared and never answered today: every role may read an import, as with `ImportReview`. It is
  * here so that a role rule on this read, if Benjamin makes one, changes no client's contract.
  *
- * @category queries
+ * @category models
  * @since 0.0.0
  */
 export class TakeBackPreview extends Domain.Query(

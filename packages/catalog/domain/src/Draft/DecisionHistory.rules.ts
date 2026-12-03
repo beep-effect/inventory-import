@@ -102,7 +102,11 @@ const inputsOf: {
   return A.sort(HashMap.values(byChange), Order.mapInput(Order.Number, changeOf))
 })
 
-/** Build the row seals and the person's Redo offers from the same ordered acts. */
+/**
+ * Build the row seals and the person's Redo offers from the same ordered acts.
+ *
+ * @category getters
+ */
 export const decisionHistoryOf = ({
   importId,
   organizationId,

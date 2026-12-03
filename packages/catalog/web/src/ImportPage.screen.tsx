@@ -47,26 +47,20 @@ import {
   StepperTrigger
 } from "@inventory/ui/components/stepper"
 
+import { openedOf } from "./Catalog/Drawn.rules.ts"
+import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
-import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
-import { openedOf } from "./internal/result.ts"
 import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
-// A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
-const MatchStep = lazyScreen(
-  loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
-)
-const ReviewStep = lazyScreen(
-  loadChunk(() => import("./ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
-)
-const ResultStep = lazyScreen(
-  loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
-)
+// A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
+const matchStep = loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
+const reviewStep = loadChunk(() => import("./ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
+const resultStep = loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 
 const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string }> = [
   { value: ImportStep.Enum.upload, title: "Upload" },
@@ -288,25 +282,37 @@ export function ImportPage() {
       <StepperContent value="match" className="min-h-0 flex-1">
         {body(() =>
           O.isNone(view.data) || O.isNone(table.data) ? null : (
-            <MatchStep view={view.data.value} table={table.data.value} canImport={canImport} />
+            <LazyScreen
+              key="match"
+              screen={matchStep}
+              props={{ view: view.data.value, table: table.data.value, canImport }}
+            />
           )
         )}
       </StepperContent>
       <StepperContent value="review" className="min-h-0 flex-1">
         {body(() =>
           O.isNone(view.data) || O.isNone(table.data) ? null : (
-            <ReviewStep view={view.data.value} table={table.data.value} canImport={canImport} />
+            <LazyScreen
+              key="review"
+              screen={reviewStep}
+              props={{ view: view.data.value, table: table.data.value, canImport }}
+            />
           )
         )}
       </StepperContent>
       <StepperContent value="result" className="min-h-0 flex-1">
         {body(() =>
           O.isNone(view.data) || O.isNone(view.data.value.result) || O.isNone(table.data) ? null : (
-            <ResultStep
-              view={view.data.value}
-              result={view.data.value.result.value}
-              table={table.data.value}
-              canImport={canImport}
+            <LazyScreen
+              key="result"
+              screen={resultStep}
+              props={{
+                view: view.data.value,
+                result: view.data.value.result.value,
+                table: table.data.value,
+                canImport
+              }}
             />
           )
         )}

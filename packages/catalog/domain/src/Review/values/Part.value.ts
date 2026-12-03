@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 
 import { Patch } from "./Patch.value.ts"
 
-/** Some rows of a group and the one patch each of them got. */
+/**
+ * Some rows of a group and the one patch each of them got.
+ *
+ * @category models
+ */
 export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
   S.Struct({
     patch: Patch.annotateKey({ description: "The patch each of the rows got" }),
@@ -18,7 +22,6 @@ export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
     })
   }).annotate({ description: "Some rows of a group and the one patch each of them got" })
 ) {}
-/** `Part` on the wire. */
 export declare namespace Part {
   export interface Encoded {
     readonly patch: Patch.Encoded

@@ -20,7 +20,7 @@ import { Columns } from "../values/Columns.value.ts"
  * Which column fills each field now, every field a match moved included, the number of the match, and who made it:
  * the mapping, and since which match each field reads its column, can be rebuilt from the import's events alone.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -58,7 +58,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

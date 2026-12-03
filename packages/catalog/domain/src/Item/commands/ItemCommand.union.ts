@@ -23,19 +23,7 @@ import * as RestoreItem from "./RestoreItem.command.ts"
 export const ItemCommand = S.Union([CreateItem.Command, ReplaceItem.Command, RestoreItem.Command, RemoveItem.Command])
   .annotate({ description: "A command the item decides" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * A command the item decides, as `ItemCommand` decodes it.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemCommand = typeof ItemCommand.Type
-/**
- * The encoded side of `ItemCommand`: each case with its `_tag` and its fields as they are written.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemCommand {
   export type Encoded =
     | {

@@ -25,7 +25,7 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  * saga that walks the items sends it, as its last step, and only the server's Api serves it. Named as
  * `MarkItemsWritten` is: the confirm's items marked written, the take-back's items marked taken back.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -43,12 +43,6 @@ export class Command extends Domain.Command(
   { description: "Record what the walk of a take-back's items removed, put back and kept" }
 ) {}
 
-/**
- * `MarkItemsTakenBack` on the wire.
- *
- * @category commands
- * @since 0.0.0
- */
 export declare namespace Command {
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "MarkItemsTakenBack"
@@ -70,7 +64,7 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsTakenBack.Event>, ImportNotFoun
  * repeat, once the last take-back's walk is recorded; and for a walk that says it kept more items than the file has
  * rows, which no walk of this import can.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

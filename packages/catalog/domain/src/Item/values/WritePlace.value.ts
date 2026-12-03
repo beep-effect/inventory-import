@@ -22,12 +22,6 @@ export class WritePlace extends S.Opaque<WritePlace, { readonly brand: unique sy
     )
   }).annotate({ description: "Where an event is in its item's stream: what makes each write happen once" })
 ) {}
-/**
- * The encoded side of `WritePlace`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace WritePlace {
   export interface Encoded {
     readonly stream: string
@@ -56,19 +50,7 @@ export const WriteMark = S.TemplateLiteralParser([
   }),
   S.annotate({ identifier: "WriteMark", description: "The mark a write leaves: its event's stream and number" })
 )
-/**
- * The decoded value of `WriteMark`: the place the mark names.
- *
- * @category models
- * @since 0.0.0
- */
 export type WriteMark = typeof WriteMark.Type
-/**
- * `WriteMark` stored: the mark's text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace WriteMark {
   export type Encoded = `${string}:${string}`
 }

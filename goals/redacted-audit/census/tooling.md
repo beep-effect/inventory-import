@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Sensitive values: tooling and the root"
-description: What the 2026-12-03 census read in tooling and the root: each sensitive value, where it is declared, who needs it clear and where it could leave as text. A reader's report, not yet a verdict.
+description: "What the 2026-12-03 census read in tooling and the root: each sensitive value, where it is declared, who needs it clear and where it could leave as text. A reader's report, not yet a verdict."
 from: goals/redacted-audit
 ---
 

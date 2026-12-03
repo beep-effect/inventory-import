@@ -12,7 +12,6 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { alchemyCommand } from "../Alchemy/Alchemy.command.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { vendorCheck, vendorCheckSentence } from "./VendorCheck.check.ts"
 import { vendorSync, vendorSyncSentence } from "./VendorSync.task.ts"
 
@@ -29,13 +28,6 @@ export const vendorCheckCommand = Command.make("check", { source }, (flags) =>
   examples([
     { does: "Checks every vendored kit file against the hash recorded when it was copied" },
     { words: "--source ../beep-effect", does: "Also compares every recorded source hash with that checkout" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`vendor:check`",
-      does: "The vendored-kit hash check"
-    })
   ])
 )
 

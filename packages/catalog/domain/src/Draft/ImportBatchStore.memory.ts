@@ -59,7 +59,7 @@ export type ImportBatchesState = {
 /**
  * Nothing written.
  *
- * @category models
+ * @category constructors
  * @since 0.0.0
  */
 export const emptyBatches: ImportBatchesState = {
@@ -95,7 +95,7 @@ const once: {
 /**
  * An import staged, made once: its organization and file name, kept for its lines.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const stagedOnce: {
@@ -108,7 +108,7 @@ export const stagedOnce: {
 /**
  * A confirm recorded, made once: its batch, as writing.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const confirmedOnce: {
@@ -161,7 +161,7 @@ type WrittenFrom = { readonly write: BatchWritten; readonly plan: ConfirmPlan }
  * A confirm's items written, made once: every row's outcome, the values changed, the counts and the line, each from
  * what the saga reports it did (`write.done`) against the confirm's plan (`plan`). A batch, or a staging, not recorded writes nothing.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const writtenOnce: {
@@ -216,7 +216,7 @@ export const writtenOnce: {
 /**
  * A take-back recorded, made once: every confirm of the import in force marked taken back, with no count.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const tookBackOnce: {
@@ -257,7 +257,7 @@ export const tookBackOnce: {
  * its key (`skipKeyOf`); a kept row keeps the outcome its confirm wrote, as today, with `keptChangedSince` as its
  * reason. A row created or updated with no reason is taken back. A row an earlier take-back kept keeps its reason.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const walkedOnce: {

@@ -64,7 +64,7 @@ import { InputPlace } from "./values/InputPlace.value.ts"
  * Each confirm of an import, its rows' outcomes, its changed values, its counts and lines, and its take-back, from the
  * import's five events, one import at a time.
  *
- * @category projections
+ * @category models
  * @since 0.0.0
  */
 export class ImportBatches extends Domain.Projection(

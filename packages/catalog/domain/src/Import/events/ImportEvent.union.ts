@@ -74,14 +74,7 @@ export const ImportEvent = S.Union([
 ])
   .annotate({ description: "An event the import folds, its own or one a decision records on it" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * An event the import folds, as `ImportEvent` decodes it.
- *
- * @category models
- * @since 0.0.0
- */
 export type ImportEvent = typeof ImportEvent.Type
-/** `ImportEvent` on the wire. */
 export declare namespace ImportEvent {
   export type Encoded =
     | {

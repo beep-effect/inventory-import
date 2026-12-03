@@ -24,6 +24,8 @@ import { EditOutcome } from "./values/EditOutcome.value.ts"
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the
  * organization is always the actor's, never one named in the request.
+ *
+ * @category programs
  */
 export const itemsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore

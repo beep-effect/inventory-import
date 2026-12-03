@@ -86,7 +86,7 @@ most of it is research.
   [package-quality-loop](../package-quality-loop/SPEC.md)'s. A faster run is [ci-speed](../ci-speed/SPEC.md)'s. This
   goal waits for them and links to their evidence.
 - No move off Alchemy and no change of the pin for this goal's sake. The bet is Benjamin's.
-- No research moved or deleted. `explorations/` and the done goals stay where they are; the map says what they are.
+- No research moved or deleted. `explorations/` and the done goals stay where they are; their own indexes say what they are, and the map links them ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)).
 
 ## Constraints
 
@@ -130,7 +130,7 @@ most of it is research.
 - [ ] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
       decision, or owned by a named goal that is done: the plan's table.
 - [ ] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to
-      copy and the law that holds it, and says which folders are archive; `bun run docs:check` refuses a planted
+      copy and the law that holds it, and links the goals' and explorations' indexes, which say which folders are archive ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)); `bun run docs:check` refuses a planted
       stale line.
 - [ ] **Every rule names its check.** Each rule of `docs/standards/` names the command that holds it or says a
       person judges it; `bun run docs:check` refuses a rule with neither.
