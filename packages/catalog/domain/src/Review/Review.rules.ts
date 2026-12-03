@@ -25,12 +25,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import {
-  Change,
-  acceptedProposal,
-  appliedByRule,
-  typedChange
-} from "@inventory/catalog-contract/Import/values/Change.value"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
@@ -856,14 +851,19 @@ export const review = (input: {
       const text = row.file[field]
       if (O.isSome(typed)) {
         const to = canonical(field, typed.value)
-        return { value: to, change: to === text ? O.none() : O.some(typedChange({ field, from: text, to })) }
+        return {
+          value: to,
+          change: to === text ? O.none() : O.some(Change.cases.typed.make({ field, from: text, to }))
+        }
       }
       if (O.isSome(proposed) && inForce(proposed.value, decision)) {
         const p = proposed.value
         const accepted = A.contains(decision.accepted, field)
         const proposal = { field, from: text, to: p.to, basis: p.basis, confidence: O.some(p.confidence) }
         // In force without an accept only when it is a form-only rule's fix: `inForce` says so.
-        const change = accepted ? acceptedProposal({ ...proposal, source: p.by }) : appliedByRule(proposal)
+        const change = accepted
+          ? Change.cases.acceptedProposal.make({ ...proposal, source: p.by })
+          : Change.cases.appliedByRule.make(proposal)
         return { value: p.to, change: O.some(change) }
       }
       return { value: text, change: O.none() }

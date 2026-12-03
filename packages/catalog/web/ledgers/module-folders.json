@@ -65,7 +65,6 @@
   "packages/catalog/web/test/ReviewActStorage.test.ts": 1,
   "packages/catalog/web/test/ReviewDraft.test.ts": 1,
   "packages/catalog/web/test/ReviewHistory.test.ts": 1,
-  "packages/catalog/web/test/ReviewModelFold.fold.test.ts": 1,
   "packages/catalog/web/test/ReviewPressAct.test.ts": 1,
   "packages/catalog/web/test/ReviewRules.test.ts": 1,
   "packages/catalog/web/test/SessionAsked.test.ts": 1,

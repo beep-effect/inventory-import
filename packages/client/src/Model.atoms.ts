@@ -19,7 +19,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { Member } from "@inventory/kernel/Member"
+import type { Member, MemberKey } from "@inventory/kernel/Member"
 
 import { apiRuntime, makeHolds } from "./Api.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
@@ -43,7 +43,10 @@ export const watchOne = <A, E, R>(
   open: (who: O.Option<Member>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>
 ): Watched<A, E> => {
   // Each member's watch, and what opens it again after a failure that may pass, made with it.
-  const perMember = MutableHashMap.empty<string, { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }>()
+  const perMember = MutableHashMap.empty<
+    O.Option<MemberKey>,
+    { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+  >()
   // How each screen that shows this key now is told that `forgetReads` let go of its watch.
   const showing = MutableHashSet.empty<() => void>()
   // In each registry, whether `forgetReads` let go of the watch a screen showed: until the member changes or the key
@@ -60,11 +63,19 @@ export const watchOne = <A, E, R>(
     members: () => perMember.pipe(MutableHashMap.keys, A.fromIterable)
   })
   const forMember: {
-    (who: O.Option<Member>): (member: string) => { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
-    (member: string, who: O.Option<Member>): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    (
+      who: O.Option<Member>
+    ): (member: O.Option<MemberKey>) => { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    (
+      member: O.Option<MemberKey>,
+      who: O.Option<Member>
+    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
   } = dual(
     2,
-    (member: string, who: O.Option<Member>): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> } =>
+    (
+      member: O.Option<MemberKey>,
+      who: O.Option<Member>
+    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> } =>
       O.match(MutableHashMap.get(perMember, member), {
         onSome: (made) => made,
         onNone: () => {
@@ -81,7 +92,7 @@ export const watchOne = <A, E, R>(
       })
   )
   // The member it last read for, so a refresh of this atom reaches the watch it shows.
-  let shown = { member: "", who: O.none<Member>() }
+  let shown = { member: O.none<MemberKey>(), who: O.none<Member>() }
   return Atom.readable(
     (get) => {
       if (get(forgotten)) {

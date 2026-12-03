@@ -1,6 +1,6 @@
 /**
  * Where a row stands by the person's own word: open, kept over its rivals, or left out. A union and its cases are
- * one value, with its constructors and readers.
+ * one value: a case is made with `RowPlace.cases.<case>.make` and told with `RowPlace.guards`.
  *
  * @packageDocumentation
  */
@@ -56,16 +56,6 @@ export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, Plac
 )
 /** The decoded value of `RowPlace`. */
 export type RowPlace = typeof RowPlace.Type
-
-/** Nothing said about the row's place. */
-export const placeOpen: RowPlace = PlaceOpen.make({})
-/** Kept over its rivals. */
-export const placeKept: RowPlace = PlaceKept.make({})
-/** Left out; `wasKept` remembers a keep made before. */
-export const placeLeftOut = (wasKept: boolean): RowPlace => PlaceLeftOut.make({ wasKept })
-
-/** True when the row is left out. */
-export const isLeftOut = (decision: { readonly place: RowPlace }): boolean => RowPlace.guards.leftOut(decision.place)
 
 // A place as it is stored, told by its case's own encoded schema.
 const isKeptStored = S.is(S.toEncoded(PlaceKept))

@@ -21,3 +21,6 @@ keeps everyone else from pushing. Asked by dialog on 2026-12-01. I chose; the ag
 - Where: `packages/tooling/tool/cli/src/commands/Ci/` (`ci reference`), `.github/workflows/reference.yml`,
   `packages/infra/src/GitHub.stack.ts` (the ruleset; its deploy is mine), `README.md` and `docs/reference.md`.
 - Reverse: delete `reference.yml` and the ruleset, deploy the stack, and delete the branch.
+
+Superseded in part on 2026-12-03: the ruleset refuses only deletion and rewrites, with no bypass ([the reference
+point moves forward only](2026-12-03-the-reference-point-moves-forward-only.md)).

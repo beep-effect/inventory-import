@@ -32,7 +32,6 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -41,7 +40,8 @@ import type * as Reactivity from "effect/reactivity/Reactivity"
 import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { Member } from "@inventory/kernel/Member"
+import type { MemberKey } from "@inventory/kernel/Member"
+import { Member, sameMemberKey } from "@inventory/kernel/Member"
 
 import type { ApiAtoms, Query, QueryOptions } from "./Api.runtime.ts"
 import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms } from "./Api.runtime.ts"
@@ -293,7 +293,7 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
 /** One press's change on the key it is about, until the server settles it. */
 interface Pending<S> {
   readonly commandId: string
-  readonly member: string
+  readonly member: O.Option<MemberKey>
   /** How many events it predicted: the key's version moves on by as many for a press made after it. */
   readonly events: number
   readonly apply: (state: S | null) => S | null
@@ -422,7 +422,7 @@ export const makeModelAtoms: {
                           // Answered for somebody who has left (another organization or account): its receipt is
                           // not kept among the new member's, and the reads on screen, theirs now, are not asked again.
                           O.map(
-                            O.filter(options.reactivityKeys, () => registry.get(memberKey) === pressedAs),
+                            O.filter(options.reactivityKeys, () => sameMemberKey(registry.get(memberKey), pressedAs)),
                             (keys) => {
                               keepReceipt(registry, { keys, answer, at })
                               invalidate(keys)
@@ -522,10 +522,10 @@ export const makeModelAtoms: {
                 yield* refusedForWantOfAMember(refused)
                 const registry = yield* Effect.serviceOption(AtomRegistry.AtomRegistry)
                 const openedFor = keyOfMember(who)
-                if (O.isNone(registry) || Str.isEmpty(openedFor)) return Stream.fail(refused)
+                if (O.isNone(registry) || O.isNone(openedFor)) return Stream.fail(refused)
                 yield* Effect.yieldNow
                 yield* onceSignedInKnown(registry.value)
-                return registry.value.get(memberKey) === openedFor ? reading : Stream.fail(refused)
+                return O.contains(registry.value.get(memberKey), openedFor.value) ? reading : Stream.fail(refused)
               })
             )
           )
@@ -583,7 +583,7 @@ export const makeModelAtoms: {
         const settled = (change: Pending<S>): boolean =>
           O.exists(change.eventSeq, (seq) => O.exists(snapshot, (shown) => shown.cursor >= seq)) ||
           O.exists(position, (at) => A.some(change.committed, (commit) => Commit.coveredBy(commit, at)))
-        const mine = A.filter(get(changes(key)), (change) => change.member === member)
+        const mine = A.filter(get(changes(key)), (change) => sameMemberKey(change.member, member))
         const [done, pending] = A.partition(mine, (change) =>
           settled(change) ? Result.succeed(change) : Result.fail(change)
         )

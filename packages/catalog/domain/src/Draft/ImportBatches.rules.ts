@@ -15,8 +15,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
@@ -131,22 +130,26 @@ export const rowCame: {
     (sku: string, outcome: "created" | "updated"): RowCame
   } = dual(2, (sku: string, outcome: "created" | "updated"): RowCame =>
     O.match(skipped, {
-      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: decidedByNobody }),
+      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }),
       onSome: (why): RowCame =>
         ItemWriteSkipReason.match(why, {
           changedSince: (): RowCame => ({
             outcome: "notImported",
             reason: changedAfterConfirm(sku),
-            decidedBy: decidedByNobody
+            decidedBy: DecidedBy.cases.nobody.make({})
           }),
-          alreadyThere: (): RowCame => ({ outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody })
+          alreadyThere: (): RowCame => ({
+            outcome: "already",
+            reason: alreadyThere,
+            decidedBy: DecidedBy.cases.nobody.make({})
+          })
         })
     })
   )
   return PlannedRow.match(row, {
     update: (one): RowCame => written(one.sku, "updated"),
     ready: (one): RowCame => written(one.sku, "created"),
-    already: (one): RowCame => ({ outcome: "already", reason: one.reason, decidedBy: decidedByNobody }),
+    already: (one): RowCame => ({ outcome: "already", reason: one.reason, decidedBy: DecidedBy.cases.nobody.make({}) }),
     notImported: (one): RowCame => ({ outcome: "notImported", reason: one.reason, decidedBy: one.decidedBy })
   })
 })
@@ -317,6 +320,6 @@ export const afterWalk: {
   return HashSet.has(kept, skipKeyOf(row))
     ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
     : (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)) && Str.isEmpty(row.reason)
-      ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody })
+      ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
       : row
 })

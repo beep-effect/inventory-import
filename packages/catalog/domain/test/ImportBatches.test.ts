@@ -33,8 +33,8 @@ import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
-import { typedChange } from "@inventory/catalog-contract/Import/values/Change.value"
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -111,7 +111,7 @@ const reviewed = confirmPlan({
 /** The name Dana typed on a row that writes an item: a value the confirm records as changed from the file. */
 const typedOn = (row: { readonly name: string }) =>
   PlannedChange.make({
-    change: typedChange({ field: "name", from: row.name, to: `${row.name} M8` }),
+    change: Change.cases.typed.make({ field: "name", from: row.name, to: `${row.name} M8` }),
     decidedByName: O.some("Dana")
   })
 const plan = ConfirmPlan.make({
@@ -181,7 +181,7 @@ const outcome = (input: {
     name: row.name,
     outcome: input.outcome,
     reason: input.reason,
-    decidedBy: PlannedRow.guards.notImported(row) ? row.decidedBy : decidedByNobody
+    decidedBy: PlannedRow.guards.notImported(row) ? row.decidedBy : DecidedBy.cases.nobody.make({})
   })
 }
 

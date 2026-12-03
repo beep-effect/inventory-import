@@ -9,12 +9,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import { vi } from "vitest"
+
+import { MemberKey } from "@inventory/kernel/Member"
 
 import mainSource from "../../src/web/web.main.tsx?raw"
 import { answerAt, openPage, pageStart, signedInAs } from "./support/page.ts"
@@ -51,7 +54,7 @@ describe("the page's registry", () => {
         React.isValidElement<{ readonly value?: unknown }>(drawn) && drawn.props.value === root.pageRegistry,
         root.pageRegistry.get(member.memberKey),
         A.isReadonlyArrayNonEmpty(page.locks)
-      ]).toEqual([true, "mem_dana/org_prairie", true])
+      ]).toEqual([true, O.some(MemberKey.make("mem_dana/org_prairie")), true])
       expect([/Registry/.test(mainSource), Str.includes("<Root />")(mainSource)]).toEqual([false, true])
       // The first screen's code, which the answer started, has loaded before the test ends.
       yield* Effect.all(

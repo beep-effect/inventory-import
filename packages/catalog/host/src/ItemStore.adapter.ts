@@ -264,13 +264,10 @@ const itemEditProjection = EditColumns.pipe(
       decode: ({ revision, columns: { isActive, discontinuedOn, ...columns } }) =>
         ItemEdit.make({ ...columns, revision, stocking: stockingOf({ isActive, discontinuedOn }) }),
       encode: ({ revision, stocking, ...columns }) =>
-        EditColumns.make(
-          {
-            revision,
-            columns: { ...columns, ...stockingToColumns(stocking) }
-          },
-          { disableChecks: true }
-        )
+        EditColumns.make({
+          revision,
+          columns: { ...columns, ...stockingToColumns(stocking) }
+        })
     })
   )
 )
@@ -656,9 +653,7 @@ export const ItemStoreD1 = Layer.effect(
         // The counts only: a word a person typed is theirs, and stays out of the spans and the logs.
         yield* Span.note({ "items.search.words": words.length })
         if (!A.isReadonlyArrayNonEmpty(checks)) return plan({ words, found: [] })
-        const answers = yield* asTyped(
-          AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }, { disableChecks: true })
-        )
+        const answers = yield* asTyped(AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }))
         const found = A.filter(checks, (word) =>
           A.some(answers, (answer) => answer.found && answer.phrase === phrase(word))
         )
@@ -729,17 +724,14 @@ export const ItemStoreD1 = Layer.effect(
         const offset = (self.page - 1) * self.perPage
         // One batch, so the page and the count describe the same moment.
         const [data, count] = yield* batch([
-          pageRows(
-            narrowed,
-            order
-          )(PageRequest.make({ org: organizationId, perPage: self.perPage, offset }, { disableChecks: true })),
+          pageRows(narrowed, order)(PageRequest.make({ org: organizationId, perPage: self.perPage, offset })),
           pageCount(narrowed)(organizationId)
         ])
         const total = yield* O.match(A.head(count), {
           onNone: () => Effect.die(Invariant.make({ message: "item count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         })
-        return ItemPage.make({ data, total, pageCount: Math.ceil(total / self.perPage) }, { disableChecks: true })
+        return ItemPage.make({ data, total, pageCount: Math.ceil(total / self.perPage) })
       }, pageSpan)
     )
 
@@ -800,10 +792,15 @@ export const ItemStoreD1 = Layer.effect(
           const { actor, change } = options
           const at = yield* DateTime.now
           const activity = yield* random.uuidV4()
-          const request = EditRequest.make(
-            { org: actor.organizationId, actor: actor.id, name: actor.name, id: self, activity, at, edit: change },
-            { disableChecks: true }
-          )
+          const request = EditRequest.make({
+            org: actor.organizationId,
+            actor: actor.id,
+            name: actor.name,
+            id: self,
+            activity,
+            at,
+            edit: change
+          })
           const [, edited] = yield* batch([editedLine(request), editItem(request)])
           const written = A.head(edited)
           if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: written.value })

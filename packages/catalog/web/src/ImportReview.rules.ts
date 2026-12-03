@@ -19,11 +19,7 @@ import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import {
-  StoredChoiceKind,
-  storedKeep,
-  storedReplace
-} from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { StoredChoice, StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -356,7 +352,10 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
     onSome: (answer) => ({
       ...row,
       edits: R.remove(row.edits, storedChoice),
-      stored: StoredAnswer.match(answer, { keep: () => storedKeep, replace: () => storedReplace })
+      stored: StoredAnswer.match(answer, {
+        keep: (): StoredChoice => StoredChoice.cases.keep.make({}),
+        replace: (): StoredChoice => StoredChoice.cases.replace.make({})
+      })
     })
   })
 }

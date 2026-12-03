@@ -10,7 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -172,19 +172,25 @@ export const commitStep: {
         name: row.name
       }
       if (PlannedRow.guards.update(row))
-        return MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody })
-      if (landed(row)) return MemOutcome.make({ ...at, outcome: "created", reason: "", decidedBy: decidedByNobody })
+        return MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
+      if (landed(row))
+        return MemOutcome.make({ ...at, outcome: "created", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
       return PlannedRow.match(row, {
         ready: (): MemOutcome =>
-          MemOutcome.make({ ...at, outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody }),
+          MemOutcome.make({
+            ...at,
+            outcome: "already",
+            reason: alreadyThere,
+            decidedBy: DecidedBy.cases.nobody.make({})
+          }),
         update: (): MemOutcome =>
-          MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody }),
+          MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }),
         already: (skipped): MemOutcome =>
           MemOutcome.make({
             ...at,
             outcome: "already",
             reason: skipped.reason,
-            decidedBy: decidedByNobody
+            decidedBy: DecidedBy.cases.nobody.make({})
           }),
         notImported: (left): MemOutcome =>
           MemOutcome.make({
@@ -513,7 +519,9 @@ export const takeBackStep: {
           copy.restored &&
           isMarked(copy.confirm)
       )
-    return going || undone ? { ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody } : row
+    return going || undone
+      ? { ...row, outcome: "takenBack", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }
+      : row
   })
   const items = A.filter(
     put.items,

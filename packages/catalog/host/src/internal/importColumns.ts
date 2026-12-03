@@ -158,7 +158,7 @@ export const columnsOf = (
           ChoicesSaved,
           MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable
         > {
-          const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
+          const found = yield* findDraft(Scope.make({ org, id: draft.id }))
           if (O.isNone(found) || !DraftStatus.is.open(found.value.status)) return "closed" as const
           const current = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
@@ -237,7 +237,7 @@ export const columnsOf = (
         ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
         S.SchemaError | SqlError.SqlError
       > {
-        return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+        return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }))
       },
       storageRefused({ step: "Imports.createdRows", during: "read" })
     )

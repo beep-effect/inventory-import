@@ -1,7 +1,8 @@
 /**
  * Better Auth's browser client as Effects: sign in, make an account, sign out, make an organization, choose the
- * organization to work in. Each ends when Better Auth has answered and fails with `BetterAuthRefused`; a screen writes
- * no Promise. This file is the one place the client's Promises come in.
+ * organization to work in. Each ends when Better Auth has answered and fails with `BetterAuthRefused`, or with
+ * `BetterAuthClientNotLoaded` when the client itself could not be fetched; a screen writes no Promise. This file is the
+ * one place the client's Promises come in.
  *
  * The one thing not to break: Better Auth's client is fetched only when one of these is first run (or `preload` is),
  * never when this module loads, so the first page of an app does not carry it.
@@ -14,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
-import { BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
 import type { BrowserClient } from "./internal/browserClient.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
@@ -34,26 +35,30 @@ const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<v
 
 /**
  * What a screen can ask of Better Auth. A refusal carries the SDK's code when it gives one. The app asks its own
- * session endpoint to learn who is signed in afterwards.
+ * session endpoint to learn who is signed in afterwards. `NotLoaded` is how fetching the client fails: the page's
+ * client fails with `BetterAuthClientNotLoaded`, a test's client already in hand with nothing.
  *
  * @category models
  */
-export interface BetterAuthClient {
-  /** Fetches Better Auth's client now, so the first press does not wait for it. Never fails. */
+export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
+  /**
+   * Fetches Better Auth's client now, so the first press does not wait for it. Never fails: a client that does not
+   * load is logged at Debug, and the press that needs it says so.
+   */
   readonly preload: Effect.Effect<void>
   /** Signs in with an email and a password: Better Auth sets the session cookie. */
-  readonly signIn: (credentials: Credentials) => Effect.Effect<void, BetterAuthRefused>
+  readonly signIn: (credentials: Credentials) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Makes an account and signs it in. */
-  readonly signUp: (account: NewAccount) => Effect.Effect<void, BetterAuthRefused>
+  readonly signUp: (account: NewAccount) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Ends the session of this browser. */
-  readonly signOut: Effect.Effect<void, BetterAuthRefused>
+  readonly signOut: Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Makes an organization the signed-in person is the admin of. */
-  readonly createOrganization: (organization: NewOrganization) => Effect.Effect<void, BetterAuthRefused>
+  readonly createOrganization: (organization: NewOrganization) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /**
    * Moves the session to another organization the person belongs to; the server checks the membership. Interrupted, its
    * request is aborted, so an abandoned switch does not complete.
    */
-  readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused>
+  readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
 }
 
 /**
@@ -65,12 +70,16 @@ export interface BetterAuthClient {
  *
  * @category constructors
  */
-export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): BetterAuthClient => ({
-  preload: Effect.asVoid(load),
+export const makeBetterAuthClient = <NotLoaded>(
+  load: Effect.Effect<BrowserClient, NotLoaded>
+): BetterAuthClient<NotLoaded> => ({
+  preload: Effect.asVoid(load).pipe(
+    Effect.ignore({ log: "Debug", message: "Better Auth's client was not fetched ahead" })
+  ),
   signIn: Effect.fn("BetterAuthClient.signIn")(function* ({
     email,
     password
-  }): Effect.fn.Return<void, BetterAuthRefused> {
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     return yield* asked(() => client.signIn.email({ email, password }))
   }),
@@ -78,7 +87,7 @@ export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): Better
     name,
     email,
     password
-  }): Effect.fn.Return<void, BetterAuthRefused> {
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     return yield* asked(() => client.signUp.email({ name, email, password }))
   }),
@@ -88,12 +97,12 @@ export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): Better
   createOrganization: Effect.fn("BetterAuthClient.createOrganization")(function* ({
     name,
     slug
-  }): Effect.fn.Return<void, BetterAuthRefused> {
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     return yield* asked(() => client.organization.create({ name, slug }))
   }),
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
-    function* (organizationId): Effect.fn.Return<void, BetterAuthRefused> {
+    function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load
       // Interrupted, the request is aborted: a switch the person abandoned (signed out, or left while it was under
       // way) must not land after them and move the session (decisions/2026-12-01-switching-organization-locks-until-
@@ -110,5 +119,8 @@ export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): Better
  * @category instances
  */
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
-  Effect.promise(() => import("./internal/browserClient.ts")).pipe(Effect.map((module) => module.browserClient))
+  Effect.tryPromise({
+    try: () => import("./internal/browserClient.ts"),
+    catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
+  }).pipe(Effect.map((module) => module.browserClient))
 )

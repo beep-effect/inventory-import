@@ -20,7 +20,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { Member } from "@inventory/kernel/Member"
+import type { Member, MemberKey } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 
 import { keyOfMember } from "./Member.rules.ts"
 
@@ -58,14 +59,17 @@ export const whoIsSignedInAskedSource: Atom.Atom<Atom.Atom<boolean>> = Atom.make
 export const whoIsSignedInAsked: Atom.Atom<boolean> = Atom.readable((get) => get(get(whoIsSignedInAskedSource)))
 
 /**
- * Who the API is being asked for, as one string ("member/organization", empty when nobody is known): a read is kept per
- * key (`@inventory/client/Api.runtime`), so signing in as someone else or switching organization starts every read afresh.
+ * Who the API is being asked for, as the member's key (`MemberKey`: member and organization), none when nobody is
+ * known: a read is kept per key (`@inventory/client/Api.runtime`), so signing in as someone else or switching
+ * organization starts every read afresh. It changes only when the key does (`sameMemberKey`), as the text it was did.
  */
-export const memberKey: Atom.Atom<string> = Atom.map(member, keyOfMember)
+export const memberKey: Atom.Atom<O.Option<MemberKey>> = Atom.map(member, keyOfMember).pipe(
+  Atom.withEquality(sameMemberKey)
+)
 
 /** A state with whose it is. */
 interface Owned<A> {
-  readonly of: string
+  readonly of: O.Option<MemberKey>
   readonly value: A
 }
 
@@ -82,7 +86,7 @@ const followingMember: {
           const of = get(memberKey)
           // Built again for the same member (the session was asked again, and answered the same): what it holds stays.
           return O.match(
-            O.filter(get.self<Owned<A>>(), (before) => before.of === of),
+            O.filter(get.self<Owned<A>>(), (before) => sameMemberKey(before.of, of)),
             {
               onSome: (before) => before,
               onNone: () => ({ of, value: initial() })

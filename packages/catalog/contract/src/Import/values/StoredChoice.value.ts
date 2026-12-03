@@ -1,6 +1,6 @@
 /**
  * For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet. A union and
- * its cases are one value, with its constructors.
+ * its cases are one value: a case is made with `StoredChoice.cases.<case>.make`.
  *
  * @packageDocumentation
  */
@@ -56,10 +56,3 @@ export const StoredChoice = StoredChoiceKind.mapMembers(() =>
 )
 /** The decoded value of `StoredChoice`. */
 export type StoredChoice = typeof StoredChoice.Type
-
-/** The person has not said. */
-export const storedUndecided: StoredChoice = StoredUndecided.make({})
-/** The stored item stays. */
-export const storedKeep: StoredChoice = StoredKeep.make({})
-/** The file's row replaces it. */
-export const storedReplace: StoredChoice = StoredReplace.make({})

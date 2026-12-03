@@ -1,6 +1,7 @@
 /**
- * How one field is filled, by how that was settled: by a heading, by a person, or not at all; its three cases and
- * their makers. The one thing not to break: `matchedColumn` answers the column whatever settled it.
+ * How one field is filled, by how that was settled: by a heading, by a person, or not at all; its three cases are made
+ * with `ColumnMatch.cases.<case>.make`. The one thing not to break: `matchedColumn` answers the column whatever
+ * settled it.
  *
  * @packageDocumentation
  */
@@ -80,14 +81,3 @@ export declare namespace ColumnMatch {
  * @example matchedColumn(match) // O.some({ index: 3, header: "Unit", examples: ["EA", "BX"] })
  */
 export const matchedColumn = ColumnMatch.matchedColumn
-
-/** A field filled by the column whose heading names it. */
-export const matchedByHeading = (match: { readonly field: Field; readonly column: ColumnPick }): ColumnMatch =>
-  MatchedByHeading.make(match)
-
-/** A field whose column a person chose, or chose to leave without one. */
-export const matchedByPerson = (match: { readonly field: Field; readonly column: O.Option<ColumnPick> }): ColumnMatch =>
-  MatchedByPerson.make(match)
-
-/** A field no heading names and nobody has chosen a column for. */
-export const notMatched = (match: { readonly field: Field }): ColumnMatch => NotMatched.make(match)

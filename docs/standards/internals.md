@@ -1,54 +1,73 @@
 ---
 type: Standard
 title: Public surface and internals
-description: A draft of the rules for what a package offers and what it keeps under internal/, each one beside Effect's form, marked adopt, adapt, decline or open, with the command that checks it or will; no rule here is answered until Benjamin's answers of goals/public-surface step 4 are in.
+description: What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet.
 tags: [engineering, packages]
-status: draft
+status: stable
 ---
 
-A draft, 2026-12-03, step 1 of [goals/public-surface](../../goals/public-surface/PLAN.md). It lists every rule of
-Effect's `internal/` pattern beside what our decisions say, and nothing in it is answered yet beyond the two decisions
-it cites as answered. A rule marked **open** waits for Benjamin at step 4 of that plan; step 5 rewrites this file with
-his answers. The yardstick is answered: Effect's pattern as our decisions adapt it
+My rules, 2026-12-03 (the work is [goals/public-surface](../../goals/public-surface/PLAN.md); the answers are the
+files of `explorations/ideal-architecture/decisions/` dated 2026-12-03, each linked at its rule). A package's
+`exports` say what it offers; `internal/` holds what it keeps; a reader can tell which is which from the path alone.
+The yardstick is Effect's pattern as our decisions adapt it
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-internals-audit-holds-effects-pattern-as-our-decisions-adapt-it.md)).
 
 Effect is read at `~/YeeBois/references/effect/effect`, commit `685a5aec5a`; a path below that starts `packages/` or
-`scripts/` is in that checkout. The scout's rules EI-1 to EI-13
-([history](../../goals/public-surface/history/2026-12-03-scout.md)) are named `E1` to `E13` here, because
-[effect-imports.md](effect-imports.md) already owns the names EI-1 to EI-5. Our rules are PS-1 to PS-14.
+`scripts/` is in that checkout. Effect's rules are named `E1` to `E13` here (the scout's EI-1 to EI-13,
+[history](../../goals/public-surface/history/2026-12-03-scout.md)), because [effect-imports.md](effect-imports.md)
+owns the names EI-1 to EI-5. Ours are PS-1 to PS-14. The counts behind each answer are in
+[the census](../../explorations/ideal-architecture/research/06-public-surface-census.md).
 
-The check of most rules is `bun run beep laws internals`, which step 2 of the plan builds and step 13 puts into
-`bun run check`. Until step 13 it reports and refuses nothing. A rule whose check is "not built" is held by nothing
-today.
+The check of most rules is `bun run beep laws internals`. Today it reports and refuses nothing; step 13 of the plan
+puts it into `bun run check`, once steps 6 to 12 have fixed what it lists. Until then a rule checked only by it is
+held by review.
+
+## The words
+
+- **A key** is an entry of a package's `exports`. An **exact key** names one file; a **pattern key** has a `*` and
+  opens every file its pattern fits; a **null key** has the target `null` and closes what it names.
+- **A public file** is a file under `src/` that a key opens. **An internal file** is a file under a folder named
+  `internal/`, at any depth.
+- **A program** is a workspace that is run and not imported: the CLI, ontology and the apps.
+- **A UI package** is a slice's web package, the client, the review region, the kit, the form package and the app's
+  web folder.
 
 ## The rules
 
-### PS-1. Every workspace closes its `exports` (adopt)
+### PS-1. Every workspace has an `exports` field
 
-Effect: every package has an `exports` field of the same template, whether or not it has an `internal/` folder
-(`packages/effect/package.json:43-102`, `packages/sql/d1/package.json:33-37`). Here: every workspace's `package.json`
-has an `exports` field, so a file is reachable from another package only where a key opens it. Two workspaces have
-none today (`apps/inventory`, `packages/patches`). Which keys an app may have is **open** (question 7: `apps/model`
-has nine, and [imports.md](imports.md) IM-4 says an app's `src` exports nothing). Check: `laws internals`, rule
-`no-exports`.
+Effect: every package has one, of the same template (E1; `packages/effect/package.json:43-102`). Here: every
+workspace's `package.json` has an `exports` field, so a file is reachable from another package only where a key
+opens it. An app's is empty, with one exception: `apps/model` is a served model that `apps/inventory` and infra
+consume, and it keeps `./package.json` and the keys another workspace reads
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-apps-model-keeps-the-keys-another-workspace-reads.md)).
+Check: `laws internals`, rule `no-exports`.
 
-### PS-2. No key opens a file under `internal/` (adopt)
+### PS-2. No key opens a file under `internal/`
 
-Effect: no key's target is under `internal/` (E1, E8); tests reach internals through the test tsconfig's `paths`
-(`tsconfig.tests.json:40`). Here: "`internal/` never exported" ("file naming", 2026-11-18, the frozen
-ideal-architecture log). Whether a key that exists only for the package's own tests goes is **open** (question 4).
-Check: `laws internals`, rule `exported-internal`.
+Effect: no key's target is under `internal/` (E1, E8). Here the same ("`internal/` never exported", 2026-11-18). A
+module another package reads is a public file of its kind, outside `internal/`. A key that exists only for the
+package's own tests goes, and the tests import the file by its relative path
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-key-kept-for-a-packages-own-tests-goes.md);
+PS-11). Check: `laws internals`, rule `exported-internal`.
 
-### PS-3. No pattern key can reach a file under `internal/` (adapt, the check open)
+### PS-3. A null key closes each `internal/` folder to a pattern key
 
 Effect: one `null` entry for each `internal/` folder at any depth, because a pattern's `*` matches across `/`
-(E2; `packages/effect/package.json:82-100`, 19 entries). Here: a package that has a pattern key and an `internal/`
-folder must not be able to open an internal file through that key. The form of the check is **open** (question 2): a
-`null` entry for each `internal/` folder, as Effect, or a refusal of a kind ending inside `internal/`. Check:
-`laws internals`, rule `reachable-internal` for a file a key opens today, and rule `undenied-internal` for a package
-with a pattern key and an `internal/` folder no `null` entry closes.
+(E2; `packages/effect/package.json:82-100`). Here the same, in every package that has a pattern key
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-null-key-closes-each-internal-folder.md)):
 
-### PS-4. Keys are written by the family's rule (adapt)
+```json
+"./*.value": "./src/*.value.ts",
+"./internal/*": null,
+"./Review/internal/*": null
+```
+
+Node then refuses the path whatever the file is named. A package whose keys are all exact needs no null key. Check:
+`laws internals`, rule `undenied-internal` (a pattern-key package with an `internal/` folder no null key closes) and
+rule `reachable-internal` (a file a key opens today).
+
+### PS-4. Keys are written by the family's rule
 
 Effect: `"."`, a key for each barrel folder and `"./*": "./src/*.ts"` (E1). Here, on purpose, three forms:
 
@@ -59,125 +78,140 @@ Effect: `"."`, a key for each barrel folder and `"./*": "./src/*.ts"` (E1). Here
   ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md));
 - exact keys, each named for its module, everywhere else ("file naming", 2026-11-18; module-taxonomy decision 29).
 
+The 2026-11-18 entry says "exact exports" for every package; the later decisions govern their families
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md)).
 Checks: `laws boundaries` (a domain, a contract), `laws pattern-keys` (the UI packages), `laws exports` (the kit's
-vendored folders). No law reads the keys of a host, a driver, the kernel, a non-UI foundation package, infra,
-ontology, the CLI or an app, nor `@beep/browser`'s two pattern keys. For those: `laws internals`, rule `dead-key`
-(a key names a file that exists) and rule `stray-wildcard` (a pattern key in a family no decision gives one).
+vendored folders); for every other family `laws internals`, rule `dead-key` (a key names a file that exists) and
+rule `stray-wildcard` (a pattern key in a family no decision gives one).
 
-### PS-5. No `./index` key and no barrel (adapt)
+### PS-5. No `./index` key and no barrel
 
-Effect: `./index` and `./*/index` are denied with `null`, and barrels are generated (E9, E10;
-`packages/effect/package.json:101-102`, `AGENTS.md:47-50`). Here: no barrel at all (module-taxonomy decision 33
-removed the six nothing imported), so no `index.ts` under `src/` and no `./index` key. The four `./index` keys and the
-`export *` folder barrels are all in vendored packages and go into the upstream note
+Effect: `./index` and `./*/index` are denied with `null`, and most barrels are generated (E9, E10). Here: no barrel
+at all (module-taxonomy decision 33), so no `index.ts` under `src/`, no `./index` key, and no key whose target is an
+index file. The ones that exist are in the vendored packages and are in the
+[upstream note](../upstream-internals-of-the-vendored-packages.md)
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-vendored-packages-internals-breaks-go-upstream-as-a-note.md)).
 Check: `laws internals`, rules `index-key` and `barrel`.
 
-### PS-6. A public file never re-exports from `internal/` (adopt)
+### PS-6. A public file never re-exports from `internal/`
 
 Effect: a public module imports its internal file as a namespace and declares each export itself
 (E5; `packages/effect/src/Effect.ts:47-53`). Here: no file outside `internal/` has an `export … from` whose path goes
-into an `internal/` folder. Four do today, one of them vendored. Check: `laws internals`, rule `reexported-internal`.
+into an `internal/` folder. What a package offers is declared in a public file; an internal file that needs it
+imports it from there. Check: `laws internals`, rule `reexported-internal`.
 
-### PS-7. No public signature names an internal type (adopt, the check open)
+### PS-7. No public signature names a type declared under `internal/`
 
-Effect: because each public export is declared with its own type, no exported signature names a type declared under
-`internal/`. Here: the yardstick decision asks the same ("no internal type appears in a public signature"). One
-break is confirmed (`makeBetterAuthClient` takes `BrowserClient` of `src/internal/browserClient.ts`). A law that
-reads imports cannot see every such leak. Step 3 of the plan reads the type-only imports from `internal/` one by one
-and runs fallow's `private-type-leaks`; the check is then the law's, or fallow's rule turned on for internal types.
-Check: `laws internals`, rule `internal-type-import`, which lists every type a public file imports from `internal/`
-for reading; the refusal is not built.
+Effect: each public export is declared with its own type, so none names an internal one. Here: an exported
+declaration of a public file never names, in its written signature, a type declared under `internal/`, whether the
+type arrives by a type import, an ordinary import or a namespace. The type is declared in the public file, or in
+another public file both import
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-law-reads-exported-signatures-for-internal-types.md)).
+A type that is inferred and never written is not seen by the law; a reviewer asks it of a new export: does its
+inferred type name something under `internal/`? Check: `laws internals`, rule `internal-type-import`, lists every
+type a public file imports from `internal/`; the reading of signatures and its refusal are built at step 13.
 
-The other half of E5, that every public export states its type in an annotation, is **proposed as declined**: it is
-Effect's means to this rule, not a rule of its own, and nobody has measured it across the 611 names public files
-import from `internal/`. It is Benjamin's to confirm at step 4.
-
-### PS-8. `internal/` is private to its package, and makes no cycle (adopt)
+### PS-8. `internal/` is private to its package, and makes no cycle
 
 Effect: an internal file may import a public module of its own package; the one rule is no runtime cycle
-(E6; `packages/effect/src/internal/core.ts:1-13`). Here the same: a file of `src/internal/` may be read by any file of
-its package and by no file of another. An internal file that imports a public file which imports it back is listed.
-Check: `laws internals`, rule `internal-cycle`, for the two-file case; fallow's circular dependencies for the rest.
+(E6; `packages/effect/src/internal/core.ts:1-13`). Here the same: an internal file may be read by any file of its
+package and by no file of another, and no internal file imports, for a value, a public file that imports it back.
+A pair joined by `import type` alone loads nothing and is allowed. Check: `laws internals`, rule `internal-cycle`,
+for the two-file case; fallow's circular dependencies for the rest.
 
-### PS-9. No package reads what another does not export (adopt)
+### PS-9. No package reads what another does not export
 
 Effect: no package imports another package's internals, nor a barrel (E7). Here: an import of a workspace package
 names a path its `exports` opens, and no relative path leaves its package ([imports.md](imports.md) IM-6). Checks:
 `laws boundaries` for the relative path; the type-check for a specifier `exports` does not open; `laws internals`,
 rule `unexported-import`, for a specifier a tsconfig `paths` entry lets through.
 
-### PS-10. Inside a package, a relative path (adopt, the kit open)
+### PS-10. Inside a package, a relative path
 
 [imports.md](imports.md) IM-5: a file of a package's `src` reaches another by a relative path, never by the
-package's own name. The kit's files import the kit by name on about 290 lines, through its tsconfig `paths`;
-whether those stay is **open** (question 9). Checks: `laws imports`; `laws internals`, rule `self-import`, counts
-them.
+package's own name. The kit's vendored components and hooks keep the aliases `components.json` writes, which IM-5
+already exempts; nothing else imports its own package by name. Checks: `laws imports`; `laws internals`, rule
+`self-import`, counts the exempted ones.
 
-### PS-11. A test reaches an internal file by its relative path (adopt)
+### PS-11. A test reaches an internal file by its relative path
 
 Effect: tests import internals through `paths` that bypass `exports` (E8). Here: [imports.md](imports.md) IM-4, a
-test imports what its package exports by the package's name and an internal file by its relative path. Check:
-`laws imports`. With PS-2, no key is needed for a test.
+test imports what its package exports by the package's name and an internal file by its relative path. No key
+exists for a test (PS-2). Check: `laws imports`.
 
-### PS-12. Names inside `internal/` (open)
+### PS-12. A file inside `internal/` is named in camelCase
 
-Effect: one camelCase file for each module, no `index.ts` inside `internal/` (E3). Here: no rule; `internal/` holds
-camelCase files, PascalCase files and files with a kind ending. The rule is **open** (question 3): Effect's
-camelCase, kind endings as everywhere else, or none. Check: `laws internals`, rule `internal-name`, which names each
-file's form (camel, Pascal, kind ending, `index`) so the census can count them; what it refuses follows the answer.
+Effect: one camelCase file for each module, no `index.ts` inside `internal/` (E3). Here the same
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-file-inside-internal-is-named-in-camel-case.md)):
+`importRows.ts`, never `ImportRows.ts`, `importRows.schema.ts` or `index.ts`. The kind endings are the mark of a
+public module; an internal file has none. A rename keeps every identity string as it was. A generated file keeps
+its generator's name. Check: `laws internals`, rule `internal-name`.
 
-### PS-13. A nested `internal/` sits beside its module (open)
+### PS-13. A nested `internal/` sits inside its module folder
 
-Effect: a module's private parts go in `X/internal/`, next to `X.ts` (E4; `packages/effect/src/http/FindMyWay.ts:7`).
-Here: four nested folders. Whether a nested `internal/` is allowed at all is **open** (question 6). Check:
-`laws internals`, rule `nested-internal`, which lists each and says whether its module's file is beside it.
+Effect: a module's private parts go in `X/internal/`, next to `X.ts` (E4). Here: a folder of a package's `src`
+(`Review/`, `Laws/`) may hold its own `internal/`, for the files of that folder. No `X.ts` is needed beside it:
+there are no barrels, and a folder's modules are its kind files
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-nested-internal-folder-is-allowed-inside-its-module-folder.md)).
+In a pattern-key package the nested folder has its own null key (PS-3). Check: none of its own; PS-3's covers the
+key.
 
-### PS-14. `identity.ts` (open)
+### PS-14. What an exact-key library does not export lives under `internal/`
 
-Not Effect's. `bun run beep create-package` writes `src/internal/identity.ts`, and the identity decision assumes
-every package has one; 17 workspaces do not. Whether a law requires it is **open** (question 5). Check:
-`laws internals`, rule `no-identity`.
+Not Effect's, where every file outside `internal/` is public. Here: in a library whose keys are all exact, a file
+under `src/` that no key opens is under `internal/`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-what-an-exact-key-library-does-not-export-lives-under-internal.md)).
+A file something outside the package uses gets a key instead. The rule does not bind a program, where nothing is
+imported, nor a pattern-key package, where the surface is decided by kind (below). Check: `laws internals`, rule
+`unexported-public`, read for an exact-key library.
+
+## A pattern-key package
+
+A pattern key opens every file of its kind, read or not. So in a domain, a contract and a UI package, private means
+a kind the package does not open or, outside a UI package, a file under `internal/`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-in-a-pattern-key-package-private-is-a-kind-not-opened.md)).
+No law reads "opened but unread".
 
 ## A UI package
 
-In a UI package (a slice's web package, the client, the review region, the kit, the form package, the app's web
-folder) `internal/` holds `identity.ts` and nothing else, and private means only "not in `exports`"
+In a UI package `internal/` holds `identity.ts` and nothing else, and private means only "not in `exports`"
 ([no exemption](../../explorations/ideal-architecture/decisions/2026-11-29-internal-is-no-exemption-in-a-ui-package.md),
 [identity.ts](../../explorations/ideal-architecture/decisions/2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md)).
 Check: `laws block-files`. The files still under a UI package's `internal/` move with
-[goals/ui-grammar](../../goals/ui-grammar/PLAN.md), steps 12 and 13. A pattern key opens every file of its kind, so
-in a UI package a file of an opened kind is public whether or not anything reads it; what that leaves of "private" is
-**open** (question 8).
+[goals/ui-grammar](../../goals/ui-grammar/PLAN.md), steps 12 and 13; step 12 of goals/public-surface reads the UI
+packages against this standard once those close.
+
+## `identity.ts`
+
+`bun run beep create-package` writes `src/internal/identity.ts` for a new package, and it is the one file a UI
+package's `internal/` may hold. A package that takes its composer from `@beep/identity/packages` needs none, and no
+law requires the file
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-identity-ts-is-the-generators-and-no-law-requires-it.md)).
+The draft of this standard, and the census, call this question PS-14; the number now names the rule above.
+
+## The vendored packages
+
+`@beep/identity`, `@beep/schema`, `@beep/utils`, `@beep/types` and the kit's vendored components and hooks are read
+by the law and never edited here. A break in one is listed with `(vendored)` and belongs to the
+[upstream note](../upstream-internals-of-the-vendored-packages.md); it does not fail the check.
 
 ## What Effect does that we decline
 
 | Effect's rule | Why not here |
 | --- | --- |
+| Every public export states its type in an annotation (the other half of E5) | It is Effect's means to PS-7, which has its own check. Declined 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-two-of-effects-habits-are-declined-as-rules.md)). |
+| Public files are thin over `internal/`, with the implementation inside | Where a package puts its implementation is its own design. Declined in the same decision. |
 | E11: `@since` and `@stability` on every public module, `@category` on every export | Not part of this audit. Our module headers are [idioms.md](idioms.md) ID-2, held by `laws module-headers`. |
-| E12: `@internal` exports stripped from the published declarations (`scripts/set-strip-internal.mjs`) | Nothing here is published or emits: every `package.json` is `private: true` and `tsconfig.base.json:15` sets `noEmit`. |
-| E13: a stable API may not expose a less stable one (`apiStabilityLeak`) | No package states a stability; `tsconfig.base.json:108` sets the diagnostic `off`. |
+| E12: `@internal` exports stripped from the published declarations (`scripts/set-strip-internal.mjs`) | Nothing here is published or emits: every `package.json` is `private: true` and `tsconfig.base.json` sets `noEmit`. |
+| E13: a stable API may not expose a less stable one (`apiStabilityLeak`) | No package states a stability; `tsconfig.base.json` sets the diagnostic `off`. |
 
-## Raised by this list, not in the plan's questions
+## Where our sources disagreed, and which governs
 
-Two things the scout counted that no rule above covers. Each would be a new rule, so each is Benjamin's, asked at
-step 4 with the census's count:
-
-- **A file outside `internal/` that no key opens** (the scout's "public-but-unexported", found in eight packages outside
-  the UI ones). In Effect every file outside `internal/` is public. Here, outside a UI package, such a file is
-  private by omission. Rule or not: what a package does not export lives under `internal/`. `laws internals` lists
-  them as `unexported-public`.
-- **A public file that holds the implementation** (the scout's "implementation-in-public", 11 packages). Effect's
-  public modules are thin over `internal/`; nothing here asks that. No check is planned.
-
-## Where our sources disagree, and which governs
-
-| The two sides | Governs | Put right by |
-| --- | --- | --- |
-| "File naming" (2026-11-18) says "exact exports"; module-taxonomy 25b and the UI decision of 2026-11-29 write pattern keys | The later decisions, each for its families (PS-4) | A decision file at step 5; the frozen log is not edited |
-| "`internal/` never exported" (2026-11-18); 15 keys open a file under `internal/` | The rule (PS-2) | Steps 6 and 12 of the plan |
-| "An app's `src` exports nothing" ([imports.md](imports.md) IM-4, `docs/laws.md`); `apps/model` has nine keys | Open (question 7) | Step 4's answer, then a decision file and step 9 |
-| Module-taxonomy decision 8 rejects a barrel because "the repository's import standard refuses barrels"; no standard has that rule | Decision 33: no barrels | PS-5, in this file |
-| The xlsx and kernel-drivers briefs ask for `src/index.ts`; decision 33 removed them | Decision 33 | A note on each brief at step 5 |
-| The identity decision assumes every package has `identity.ts`; 17 do not | Open (question 5) | Step 4's answer |
-| `docs/laws.md` has no bullet for `laws exports` | The law as built | A bullet at step 5 |
+| The two sides | Governs |
+| --- | --- |
+| "File naming" (2026-11-18) says "exact exports"; module-taxonomy 25b and the UI decision of 2026-11-29 write pattern keys | The later decisions, each for its families (PS-4) |
+| "`internal/` never exported" (2026-11-18); 15 keys opened a file under `internal/` | The rule (PS-2) |
+| "An app's `src` exports nothing" ([imports.md](imports.md) IM-4); `apps/model` has keys | The rule, with `apps/model` its one named exception (PS-1) |
+| Module-taxonomy decision 8 rejects a barrel because "the repository's import standard refuses barrels"; no standard had that rule | Decision 33, and now PS-5 |
+| The first brief and the xlsx and kernel-drivers briefs list `src/index.ts` barrels; decision 33 removed them | Decision 33; each brief carries a note |
+| The identity decision assumes every package has `identity.ts`; 16 workspaces have none | No law requires it (above) |

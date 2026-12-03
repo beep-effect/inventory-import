@@ -19,12 +19,7 @@ import * as Struct from "effect/Struct"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import {
-  DecidedBy,
-  DecidedByKind,
-  decidedByNobody,
-  decidedByPerson
-} from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy, DecidedByKind } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -453,8 +448,8 @@ export const OutcomeInsert = outcomeStatuses
             NotImportedOutcome.make({
               ...row,
               decidedBy: notImportedColumns.match(row, {
-                person: ({ decidedByName }) => decidedByPerson(decidedByName),
-                nobody: () => decidedByNobody
+                person: ({ decidedByName }): DecidedBy => DecidedBy.cases.person.make({ name: decidedByName }),
+                nobody: (): DecidedBy => DecidedBy.cases.nobody.make({})
               })
             }),
           encode: ({ decidedBy, ...row }) =>
@@ -581,8 +576,8 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
     outcome: row.outcome,
     reason: row.reason,
     decidedBy: O.contains(row.decidedBy, "person")
-      ? decidedByPerson(O.flatMap(row.decidedByName, S.decodeOption(DisplayName)))
-      : decidedByNobody
+      ? DecidedBy.cases.person.make({ name: O.flatMap(row.decidedByName, S.decodeOption(DisplayName)) })
+      : DecidedBy.cases.nobody.make({})
   })
 
 /** The outcome projection used by SQL, from the same permissive columns as OutcomeRow. */

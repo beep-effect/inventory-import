@@ -53,7 +53,7 @@ import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import { Commit } from "@inventory/client/Receipt.schema"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+import { Member, MemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import type { CounterId } from "./Counting.fixture"
@@ -75,9 +75,9 @@ type BumpInput = Parameters<CountingClient["Bump"]>[0]
 /** Every watch a page opens and closes, by whom it was opened for: the member its own client was made for. */
 interface WatchesShape {
   /** Whom each watch was opened for, in the order they opened. */
-  readonly opened: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly opened: MutableRef.MutableRef<ReadonlyArray<O.Option<MemberKey>>>
   /** Whom each watch was opened for, in the order they closed. */
-  readonly closed: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly closed: MutableRef.MutableRef<ReadonlyArray<O.Option<MemberKey>>>
 }
 class Watches extends Context.Service<Watches, WatchesShape>()("@inventory/client/test/Model.atoms.test/Watches") {}
 
@@ -155,6 +155,9 @@ const memberOf: {
     })
   )
 )
+
+/** A member's key as the page holds it, from its text (`mem_dana/org_prairie`). */
+const keyOf = (text: string): O.Option<MemberKey> => O.some(MemberKey.make(text))
 
 const noExpiry = O.none<Duration.Duration>()
 const letGoAtOnce = O.none<number>()
@@ -318,8 +321,8 @@ const page: {
  * a live read is made from (the hosted model, and the page's `Watches`, which `opened` and `closed` read).
  */
 const served = (host: Host) => {
-  const opened: WatchesShape["opened"] = MutableRef.make<ReadonlyArray<string>>([])
-  const closed: WatchesShape["closed"] = MutableRef.make<ReadonlyArray<string>>([])
+  const opened: WatchesShape["opened"] = MutableRef.make<ReadonlyArray<O.Option<MemberKey>>>([])
+  const closed: WatchesShape["closed"] = MutableRef.make<ReadonlyArray<O.Option<MemberKey>>>([])
   const layer = Layer.mergeAll(
     CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
     Layer.succeedContext(host),
@@ -531,12 +534,12 @@ describe("a watched key", () => {
         dana.registry.set(bump, { counterId: counter, by: 4 })
         yield* settle
         const four = yield* showsTotal(sam.registry, counter, 4)
-        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
+        expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
         dana.registry.set(bump, { counterId: counter, by: 6 })
         yield* settle
         const ten = yield* showsTotal(sam.registry, counter, 10)
         expect([four, ten]).toEqual([4, 10])
-        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
+        expect([observer.opened.current, observer.closed.current]).toEqual([[keyOf("mem_sam/org_prairie")], []])
         looking()
       })
     )
@@ -587,10 +590,10 @@ describe("a watched key", () => {
           // organization's watch is closed.
           yield* settle
           expect([client.opened.current, client.closed.current]).toEqual([
-            ["mem_lee/org_prairie", "mem_lee/org_harbor"],
-            ["mem_lee/org_prairie"]
+            [keyOf("mem_lee/org_prairie"), keyOf("mem_lee/org_harbor")],
+            [keyOf("mem_lee/org_prairie")]
           ])
-          expect(heldReadMembers()).not.toContain("mem_lee/org_prairie")
+          expect(heldReadMembers()).not.toContainEqual(keyOf("mem_lee/org_prairie"))
           yield* readJudged
           const again = yield* showsTotal(registry, counter, 9)
           expect(again).toBe(9)
@@ -609,11 +612,11 @@ describe("a watched key", () => {
         // The person leaves the screen: for the same member the watch is kept open.
         leave()
         yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], ["mem_dana/org_prairie"]])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
         // Signed out: the watch nobody looks at is closed, without waiting for its five minutes or a `forgetReads`.
         registry.set(signedIn, O.none())
         yield* settle
-        expect([client.closed.current, heldReadMembers()]).toEqual([["mem_dana/org_prairie"], []])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
         // Signed in again as somebody else and back: each member's is opened anew and closed when the page leaves them.
         registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
         const looking = registry.mount(total(counter))
@@ -623,8 +626,8 @@ describe("a watched key", () => {
         yield* readJudged
         looking()
         expect([client.opened.current, client.closed.current]).toEqual([
-          ["mem_dana/org_prairie", "mem_sam/org_prairie", "mem_dana/org_prairie"],
-          ["mem_dana/org_prairie", "mem_sam/org_prairie"]
+          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie"), keyOf("mem_dana/org_prairie")],
+          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")]
         ])
         forgetReads()
       })
@@ -637,11 +640,11 @@ describe("a watched key", () => {
         const { client, leave } = yield* lookingAt(CounterIds.forgotten)
         leave()
         yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], ["mem_dana/org_prairie"]])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
         // What a sign-out from the page does (`leavePage`): the watch kept for the same member is closed now.
         forgetReads()
         yield* settle
-        expect([client.closed.current, heldReadMembers()]).toEqual([["mem_dana/org_prairie"], []])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
       })
     )
   )
@@ -649,7 +652,7 @@ describe("a watched key", () => {
   it.effect("let go by `forgetReads` while it is looked at, is not kept when the screen then leaves it", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const dana = "mem_dana/org_prairie"
+        const dana = keyOf("mem_dana/org_prairie")
         const { client, leave } = yield* lookingAt(CounterIds.forgottenLooked)
         // `leavePage` lets go of every read, and then the screen leaves: the watch let go is closed, and none is opened
         // again for the person the page is leaving, so nothing is kept.
@@ -667,7 +670,7 @@ describe("a watched key", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const counter = CounterIds.forgottenShown
-          const dana = "mem_dana/org_prairie"
+          const dana = keyOf("mem_dana/org_prairie")
           const { client, registry, leave } = yield* lookingAt(counter)
           // The screen still shows it: the watch is closed all the same, and the screen waits, with nothing of its state.
           forgetReads()
@@ -707,8 +710,8 @@ describe("a watched key", () => {
         const now = yield* showsTotal(registry, counter, 1)
         expect([now, client.opened.current, client.closed.current]).toEqual([
           1,
-          ["mem_dana/org_prairie", "mem_sam/org_prairie"],
-          ["mem_dana/org_prairie"]
+          [keyOf("mem_dana/org_prairie"), keyOf("mem_sam/org_prairie")],
+          [keyOf("mem_dana/org_prairie")]
         ])
         leave()
         forgetReads()
@@ -723,15 +726,15 @@ describe("a watched key", () => {
         const { client, registry, leave } = yield* lookingAt(counter)
         leave()
         yield* sweptAfterLeave
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], ["mem_dana/org_prairie"]])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
         yield* fiveMinutesPass
         // Nothing holds it any more, and nothing names the member it was held for.
-        expect([client.closed.current, heldReadMembers()]).toEqual([["mem_dana/org_prairie"], []])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[keyOf("mem_dana/org_prairie")], []])
         const back = registry.mount(total(counter))
         yield* readJudged
         yield* showsTotal(registry, counter, 1)
         back()
-        expect(client.opened.current).toEqual(["mem_dana/org_prairie", "mem_dana/org_prairie"])
+        expect(client.opened.current).toEqual([keyOf("mem_dana/org_prairie"), keyOf("mem_dana/org_prairie")])
         forgetReads()
       })
     )
@@ -748,14 +751,14 @@ describe("a watched key", () => {
         yield* settle
         // Five minutes on a screen that shows it: the watch is the same one, still the member's.
         yield* fiveMinutesPass
-        expect([client.closed.current, heldReadMembers()]).toEqual([[], ["mem_dana/org_prairie"]])
+        expect([client.closed.current, heldReadMembers()]).toEqual([[], [keyOf("mem_dana/org_prairie")]])
         // The screen leaves it again: kept, as on the first leave.
         back()
         yield* sweptAfterLeave
         expect([client.opened.current, client.closed.current, heldReadMembers()]).toEqual([
-          ["mem_dana/org_prairie"],
+          [keyOf("mem_dana/org_prairie")],
           [],
-          ["mem_dana/org_prairie"]
+          [keyOf("mem_dana/org_prairie")]
         ])
         forgetReads()
       })
@@ -877,18 +880,18 @@ describe("a live read's hold", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       // The page has heard who is signed in now before the read it left is let go.
-      expect(registry.get(memberKey)).toBe("mem_dana/org_prairie")
-      const left = MutableRef.make<ReadonlyArray<string>>([])
+      expect(registry.get(memberKey)).toEqual(keyOf("mem_dana/org_prairie"))
+      const left = MutableRef.make<ReadonlyArray<O.Option<MemberKey>>>([])
       const holds = makeHolds({
         forget: () => {},
         leave: (who) => MutableRef.update(left, A.append(who)),
         members: () => []
       })
       const read = Atom.make(0)
-      holds.left(registry, "mem_sam/org_prairie", read)
+      holds.left(registry, keyOf("mem_sam/org_prairie"), read)
       // Nothing keeps it: the registry lets it go at its next turn, as it does any atom nobody reads.
       yield* settle
-      expect([left.current, registry.getNodes().has(read)]).toEqual([["mem_sam/org_prairie"], false])
+      expect([left.current, registry.getNodes().has(read)]).toEqual([[keyOf("mem_sam/org_prairie")], false])
     })
   )
 
@@ -896,22 +899,22 @@ describe("a live read's hold", () => {
     "ends when its five minutes run out, says so to the read once, and hears no later change of member",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, signedIn } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-      const left = MutableRef.make<ReadonlyArray<string>>([])
+      const left = MutableRef.make<ReadonlyArray<O.Option<MemberKey>>>([])
       const holds = makeHolds({
         forget: () => {},
         leave: (who) => MutableRef.update(left, A.append(who)),
         members: () => []
       })
       const read = Atom.make(0)
-      holds.left(registry, "mem_dana/org_prairie", read)
+      holds.left(registry, keyOf("mem_dana/org_prairie"), read)
       yield* settle
       expect([left.current, registry.getNodes().has(read)]).toEqual([[], true])
       yield* fiveMinutesPass
-      expect([left.current, registry.getNodes().has(read)]).toEqual([["mem_dana/org_prairie"], false])
+      expect([left.current, registry.getNodes().has(read)]).toEqual([[keyOf("mem_dana/org_prairie")], false])
       // The page's member changes after the hold ended: nothing more is said for it.
       registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
       yield* settle
-      expect(left.current).toEqual(["mem_dana/org_prairie"])
+      expect(left.current).toEqual([keyOf("mem_dana/org_prairie")])
     })
   )
 
@@ -922,11 +925,11 @@ describe("a live read's hold", () => {
       const holds = makeHolds({ forget: () => {}, leave: () => {}, members: () => [] })
       const earlier = Atom.make(0)
       const later = Atom.make(1)
-      holds.left(registry, "mem_dana/org_prairie", earlier)
-      holds.left(registry, "mem_dana/org_prairie", later)
+      holds.left(registry, keyOf("mem_dana/org_prairie"), earlier)
+      holds.left(registry, keyOf("mem_dana/org_prairie"), later)
       yield* settle
       expect([registry.getNodes().has(earlier), registry.getNodes().has(later)]).toEqual([false, true])
-      holds.looked("mem_dana/org_prairie")
+      holds.looked(keyOf("mem_dana/org_prairie"))
       yield* settle
       expect(registry.getNodes().has(later)).toBe(false)
     })
@@ -1058,12 +1061,12 @@ describe("a model call refused for want of a member", () => {
   it.effect(
     "a one-shot query waits for its original member before resending",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const constructed: Array<string> = []
-      const sent: Array<readonly [string, string]> = []
+      const constructed: Array<O.Option<MemberKey>> = []
+      const sent: Array<readonly [O.Option<MemberKey>, O.Option<MemberKey>]> = []
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
-      const original = "mem_dana/org_prairie"
-      const other = "mem_dana/org_northline"
+      const original = keyOf("mem_dana/org_prairie")
+      const other = keyOf("mem_dana/org_northline")
       const row = counting.queried(
         (_client, get) => {
           const owner = get.registry.get(memberKey)
@@ -1087,7 +1090,7 @@ describe("a model call refused for want of a member", () => {
         [other, other]
       ])
       expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(other))
-      expect(heldReadMembers()).toContain(original)
+      expect(heldReadMembers()).toContainEqual(original)
       t.answer(memberOf("mem_dana", "org_prairie"))
       yield* settle
       expect([t.asks.current, constructed, sent]).toEqual([

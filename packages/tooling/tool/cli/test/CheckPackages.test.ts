@@ -19,7 +19,8 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { taskNameOf } from "../src/Turbo.schema.ts"
+import { lawPackage, lawPackageDir, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
@@ -33,14 +34,21 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "check:ci runs the ci tier, and the root laws are every root task, each with its script",
+    "check:ci runs the ci tier, and the laws are every root task and the tooling package's own, each with its script",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
+      const own = yield* repo.json(Manifest)(repo.join(repo.root, lawPackageDir, "package.json"))
       expect(O.getOrElse(R.get(root.scripts, "check:ci"), () => "")).toMatch(/ check run --tier ci --$/)
       const laws = yield* rootLaws()
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
-      expect(A.filter(laws, (law) => !R.has(root.scripts, Str.slice(3)(law)))).toEqual([])
+      const atRoot = A.filter(laws, Str.startsWith("//#"))
+      const inPackage = A.filter(laws, Str.startsWith(`${lawPackage}#`))
+      expect(atRoot.length + inPackage.length).toBe(laws.length)
+      expect(inPackage).toContain(`${lawPackage}#words:check`)
+      expect(inPackage).not.toContain(`${lawPackage}#test`)
+      expect(A.filter(atRoot, (law) => !R.has(root.scripts, taskNameOf(law)))).toEqual([])
+      expect(A.filter(inPackage, (law) => !R.has(own.scripts, taskNameOf(law)))).toEqual([])
     })
   )
 })

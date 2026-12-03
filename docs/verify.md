@@ -48,7 +48,7 @@ schemas and the invariants allow and every input, not sampled by a test.
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
 `test/Group.story.test.ts` and `test/Item.story.test.ts`, with at least one for each of the sixteen commands),
 and the property that drives the model with the review region's own presses
-(`packages/catalog/web/test/ReviewModelFold.fold.test.ts`). Verify checks reachability in its three-command search
+(`packages/catalog/web/test/Review/ReviewModelFold*.fold.test.ts`). Verify checks reachability in its three-command search
 and longer walks. A fixed memory-host story stages and confirms the import, records the written items, takes it
 back (the registered walk records `ItemsTakenBack` in the same step), and reopens it. The story requires the event from each command. Verify and
 the nightly search use that witness for take-back and reopen reachability and require the search to reach the
@@ -181,7 +181,8 @@ bun run --cwd packages/catalog/domain prove test/Import.prove.test.ts
 Two more tasks hold the model, both in `bun run check:full`:
 
 - `bun run --cwd packages/catalog/web fold`: the property that the model, fed the review region's presses, holds
-  what the region decides (`test/ReviewModelFold.fold.test.ts`), two minutes. Each of its 25 runs presses 60 to 90
+  what the region decides (`test/Review/ReviewModelFold*.fold.test.ts`: its three long properties each in a file of their
+  own, so they run side by side), two minutes. Each of their 25 runs presses 60 to 90
   numbers on the messy sample, for one person or two. Three presses in ten send every row `act` wrote, the rest only
   the rows a press changed. With two people, two numbers in five that press on one row press on a row the other
   person's last press wrote, so presses meet on the same rows; and four in ten are first sent from a screen that has

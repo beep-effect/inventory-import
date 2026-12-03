@@ -200,6 +200,14 @@ const infoOf: {
   })
 )
 
+/**
+ * A read put together as plain data, checked once with every check of `XlsxRead`, its rows' and its cells'. The
+ * reader built each part within its bounds, so a refusal is the reader's own fault: a defect, as a checked `make`'s was.
+ */
+const decodeRead = S.decodeUnknownEffect(S.toType(XlsxRead))
+const readOf = (plain: unknown): Effect.Effect<XlsxRead> =>
+  decodeRead(plain).pipe(Effect.catchTag("SchemaError", Effect.die))
+
 const readWorkbook: {
   (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, Stopped>
   (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxRead, Stopped>
@@ -216,40 +224,23 @@ const readWorkbook: {
       const read = A.contains(wanted, entry) ? MutableHashMap.get(reads, entry.path) : O.none()
       const layout = O.flatMap(read, (found) => found.layout.current)
       if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
-      return XlsxWorksheet.make(
-        {
-          info: infoOf(entry, layout),
-          rows: O.match(read, {
-            onNone: A.empty,
-            onSome: (found) =>
-              A.map(
-                settled(
-                  MutableList.toArray(found.rows),
-                  O.exists(found.layout.current, (l) => l.unordered)
-                ),
-                toRow
-              )
-          }),
-          merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
-        },
-        { disableChecks: true }
-      )
+      return {
+        info: infoOf(entry, layout),
+        rows: O.match(read, {
+          onNone: A.empty<ReadRow>,
+          onSome: (found) =>
+            settled(
+              MutableList.toArray(found.rows),
+              O.exists(found.layout.current, (l) => l.unordered)
+            )
+        }),
+        merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
+        hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
+      }
     })
-    return XlsxRead.make(
-      {
-        workbook: XlsxWorkbook.make(
-          {
-            dateSystem: opened.dateSystem,
-            sheets,
-            dropped: opened.dropped
-          },
-          { disableChecks: true }
-        ),
-        warnings
-      },
-      { disableChecks: true }
-    )
+    // Put together as plain data and checked once, whole: a checked `make` for each row, each sheet, the workbook and
+    // the read walked every cell again at each level, a third more time on a large file.
+    return yield* readOf({ workbook: { dateSystem: opened.dateSystem, sheets, dropped: opened.dropped }, warnings })
   })
 )
 

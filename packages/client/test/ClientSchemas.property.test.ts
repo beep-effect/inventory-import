@@ -1,8 +1,9 @@
 import { expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -15,12 +16,37 @@ import { Out } from "@inventory/client/Out.schema"
 import { Owed } from "@inventory/client/Owed.schema"
 import { Commit } from "@inventory/client/Receipt.schema"
 import { SavedPress } from "@inventory/client/SavedPress.schema"
+import { MemberKey } from "@inventory/kernel/Member"
 
 it("generates valid entries for requests, receipts and saved presses", () => {
   new TestSchema.Asserts(Out).arbitrary().verifyGeneration()
   new TestSchema.Asserts(Owed).arbitrary().verifyGeneration()
   new TestSchema.Asserts(SavedPress).arbitrary().verifyGeneration()
 })
+
+// The member a press was sent under is kept as the text it always was: "" for nobody, "id/organizationId" for a member.
+const savedPress = new TestSchema.Asserts(SavedPress)
+const dana = MemberKey.make("mem_dana/org_prairie")
+
+it.effect("reads a press saved for nobody from an empty member text", () =>
+  savedPress.decoding().succeedEffect({ press: 1, member: "" }, SavedPress.make({ press: 1, member: O.none() }))
+)
+
+it.effect("reads a press saved for a member from the member's key", () =>
+  savedPress
+    .decoding()
+    .succeedEffect({ press: 2, member: "mem_dana/org_prairie" }, SavedPress.make({ press: 2, member: O.some(dana) }))
+)
+
+it.effect("writes a press saved for nobody as an empty member text", () =>
+  savedPress.encoding().succeedEffect(SavedPress.make({ press: 1, member: O.none() }), { press: 1, member: "" })
+)
+
+it.effect("writes a press saved for a member as the member's key", () =>
+  savedPress
+    .encoding()
+    .succeedEffect(SavedPress.make({ press: 2, member: O.some(dana) }), { press: 2, member: "mem_dana/org_prairie" })
+)
 
 it("keeps request identities distinct at the same time", () => {
   const at = DateTime.makeUnsafe(0)
@@ -43,7 +69,7 @@ it("preserves the values Effect hashes in both reactivity key forms and accepts 
   assertTrue(!A.isArray<Owed["keys"]>(keyed.keys))
   expect(keyed.keys.counters?.[0]).toBe(key)
   expect(keyed.keys.counters?.[1]).toBe(target)
-  expect(SavedPress.make({ press: 1, member: "" }).member).toBe("")
+  assertNone(SavedPress.make({ press: 1, member: O.none() }).member)
 })
 
 it("describes the browser errors and their keys", () => {
