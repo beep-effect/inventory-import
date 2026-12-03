@@ -596,6 +596,9 @@ ledger part, so a base from before the marker is still a base.
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
   the catalog. Wire fields and diagnostic objects may have a `message`. Imported receivers whose schema role is
   absent from their syntax, computed options and values assembled at runtime need review.
+  The law skips repository tooling (`packages/tooling/`), deployment code (`packages/infra/`) and the terminal CLI
+  (`apps/inventory/cli/`): what they say stays English under the
+  [CLI language decision](../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md).
 
 - **`laws words`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "four smaller conventions",
   "the words law reads values only"; `words:check`; the rule is the "Status" bullet of [ui](ui.md)) reads the house

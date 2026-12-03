@@ -58,7 +58,7 @@ export const messageSpec: ListedSpec = {
   rule: "Schema annotations describe values and a catalog words their issues",
   instead: "Remove the message annotation and word the issue from its case",
   ledger: O.some(ledgerShard("schema-messages")),
-  leftOut: shapesLeftOut,
+  leftOut: readerTextLeftOut,
   leavesHashedKit: true,
   offsets: messageOffsets,
   exceptions: []
