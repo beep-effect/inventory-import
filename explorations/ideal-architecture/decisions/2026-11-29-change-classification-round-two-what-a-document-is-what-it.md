@@ -22,7 +22,7 @@ Answer: I chose each; the agent recommended the same each time.
 - On a code change every job but `rest` may be skipped when the diff does not reach its subject workspaces: web,
   slow, prove, verify, fold and reason, as `two-reviewers` is today. `rest` always runs, with turbo narrowing inside
   it. Rejected: the three proofs only; no per-job skip until the documents path has run a while.
-- The work is a goal of its own, [change-classification](../../goals/change-classification/SPEC.md), opened by this
+- The work is a goal of its own, [change-classification](../../../goals/change-classification/SPEC.md), opened by this
   decision with no brief; ci-speed closes on its own terms with a line pointing here. Rejected: more steps on
   ci-speed; an exploration first.
 

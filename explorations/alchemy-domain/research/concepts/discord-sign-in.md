@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Sign in with Discord
-description: Discord as a Better Auth sign-in provider for inventory-import: the settings, the callback address, the scopes, how a Discord person becomes a member, what a deployed stage needs, and what the sign-in screen shows.
+description: "Discord as a Better Auth sign-in provider for inventory-import: the settings, the callback address, the scopes, how a Discord person becomes a member, what a deployed stage needs, and what the sign-in screen shows."
 tags: [alchemy-domain, people-and-clients]
 ---
 

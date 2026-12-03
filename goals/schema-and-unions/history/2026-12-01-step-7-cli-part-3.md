@@ -12,7 +12,7 @@ the same on `"\n"` for lines, and `Str.trim` on a one-line answer or on the reas
 those (`NulEntries`, `ToolLines`, `ToolLine`), but no caller could call them: `S.decodeSync` is refused, a
 `getOrElse` after `S.decodeOption` counts as a default, and `Effect.orDie` is banned.
 
-[The decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-cli-reads-a-tools-answer-through-one-reader-per-codec.md)
+[The decision](../../../explorations/ideal-architecture/decisions/2026-12-01-the-cli-reads-a-tools-answer-through-one-reader-per-codec.md)
 put one reader beside each codec in `packages/tooling/tool/cli/src/Text.schema.ts`: `readEntries`, `readLines` and
 `readLine`. Each decodes once and answers the impossible `SchemaError` with `Effect.die` of `Undecodable`, the CLI's
 named defect (`Cli.errors.ts`). The option named a fourth, `saidOf`, for standard error: it is `readLine`, since a
