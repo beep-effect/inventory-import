@@ -1,0 +1,166 @@
+{
+  "stories": ["test/AllowanceAnswer.test.ts", "test/ModelCall.test.ts"],
+  "sample": [
+    {
+      "key": "limit-forty",
+      "why": "field, story: the day's 40 moved to 41; the limit's own test and the used-up sentence both see it"
+    },
+    {
+      "key": "purpose-suggest",
+      "why": "check, story: a purpose dropped from the set; the suggestions' call would no longer decode"
+    },
+    {
+      "key": "usedup-status",
+      "why": "field, story: a used day answered 500 in place of 429; a client could not tell it from a fault"
+    },
+    {
+      "key": "uncounted-answer",
+      "why": "field, story: calls that could not be counted said as a used day; the person would wait for midnight for nothing"
+    }
+  ],
+  "mutants": [
+    {
+      "key": "limit-forty",
+      "target": "dailyModelCalls",
+      "kind": "field",
+      "file": "src/Allowance/ModelCall.payload.ts",
+      "anchors": ["/** How many model calls one organization may take"],
+      "old": "export const dailyModelCalls = 40\n",
+      "new": "export const dailyModelCalls = 41\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance", "ModelCall: is forty"]
+    },
+    {
+      "key": "purpose-view",
+      "target": "ModelCallPurpose",
+      "kind": "check",
+      "file": "src/Allowance/values/ModelCallPurpose.value.ts",
+      "anchors": ["export const ModelCallPurpose = "],
+      "old": "LiteralKit([\"view\", \"check\", \"suggest\"])",
+      "new": "LiteralKit([\"check\", \"suggest\"])",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
+    },
+    {
+      "key": "purpose-check",
+      "target": "ModelCallPurpose",
+      "kind": "check",
+      "file": "src/Allowance/values/ModelCallPurpose.value.ts",
+      "anchors": ["export const ModelCallPurpose = "],
+      "old": "LiteralKit([\"view\", \"check\", \"suggest\"])",
+      "new": "LiteralKit([\"view\", \"suggest\"])",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
+    },
+    {
+      "key": "purpose-suggest",
+      "target": "ModelCallPurpose",
+      "kind": "check",
+      "file": "src/Allowance/values/ModelCallPurpose.value.ts",
+      "anchors": ["export const ModelCallPurpose = "],
+      "old": "LiteralKit([\"view\", \"check\", \"suggest\"])",
+      "new": "LiteralKit([\"view\", \"check\"])",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
+    },
+    {
+      "key": "usedup-sentence",
+      "target": "ModelAllowance",
+      "kind": "field",
+      "file": "src/Allowance/ModelAllowance.port.ts",
+      "anchors": ["export const usedUpSentence = "],
+      "until": "\n",
+      "old": "They come back at midnight UTC.",
+      "new": "They come back at midnight.",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance"]
+    },
+    {
+      "key": "uncounted-sentence",
+      "target": "ModelAllowance",
+      "kind": "field",
+      "file": "src/Allowance/ModelAllowance.port.ts",
+      "anchors": ["export const uncountedSentence = "],
+      "until": ")\n",
+      "old": "so the model was not asked. Try again in a moment.",
+      "new": "so the model was not asked.",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "AllowanceAnswer: keeps the exact sentence for calls that could not be counted, which tells the person to try again"
+      ]
+    },
+    {
+      "key": "usedup-status",
+      "target": "ModelAllowance",
+      "kind": "field",
+      "file": "src/Allowance/ModelAllowance.port.ts",
+      "anchors": ["export class ModelCallsUsedUp "],
+      "old": "httpApiStatus: 429",
+      "new": "httpApiStatus: 500",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"]
+    },
+    {
+      "key": "uncounted-status",
+      "target": "ModelAllowance",
+      "kind": "field",
+      "file": "src/Allowance/ModelAllowance.port.ts",
+      "anchors": ["export class ModelCallsUncounted "],
+      "until": "export class ModelCallsUsedUp ",
+      "old": "httpApiStatus: 503",
+      "new": "httpApiStatus: 500",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"]
+    },
+    {
+      "key": "usedup-reason",
+      "target": "AllowanceAnswer",
+      "kind": "check",
+      "file": "src/Allowance/values/AllowanceAnswer.value.ts",
+      "anchors": ["export class UsedUp "],
+      "until": "/** `UsedUp` on the wire. */",
+      "old": "    reason: Sentence.pipe(\n      S.annotateKey({ description: \"That the day's calls are used and when they come back, for the person\" })\n    )\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "AllowanceAnswer: decodes and encodes a used-up allowance with its reason",
+        "AllowanceAnswer: refuses a missing reason on a used-up allowance",
+        "AllowanceAnswer: refuses a whitespace-only reason on a used-up allowance",
+        "AllowanceAnswer: refuses a 1,001-character reason on a used-up allowance"
+      ]
+    },
+    {
+      "key": "uncounted-answer",
+      "target": "AllowanceAnswer",
+      "kind": "field",
+      "file": "src/Allowance/values/AllowanceAnswer.value.ts",
+      "anchors": ["export const uncounted = "],
+      "old": "Uncounted.make({ reason })",
+      "new": "UsedUp.make({ reason })",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"]
+    },
+    {
+      "key": "uncounted-kind",
+      "target": "AllowanceAnswer",
+      "kind": "check",
+      "file": "src/Allowance/values/AllowanceAnswer.value.ts",
+      "anchors": ["export const AllowanceAnswer = "],
+      "old": "Tuple.make(Taken, UsedUp, Uncounted)",
+      "new": "Tuple.make(Taken, UsedUp)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"]
+    }
+  ]
+}
