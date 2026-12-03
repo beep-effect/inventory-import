@@ -3,6 +3,8 @@ type: Decision
 title: "annotate's one unsafeAssert is approved at its file, with its reason word for word"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/foundation/modeling/identity-next/src/Identity.ts
 supersedes:
   - "explorations/identity/decisions/2026-12-03-annotates-one-claim-is-an-unsafe-assert#the reason written as a placeholder, and no file named"
   - "explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason#the identity decision gains a line"

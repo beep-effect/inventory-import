@@ -1,10 +1,11 @@
 /**
  * The names a package gives its declarations.
  *
- * A package has one composer, made in `src/internal/identity.ts` by one call that takes its `package.json` name. An
- * identifier is that name, a `/` and the declaration's own name: `@inventory/kernel/Role`. The composer has three
- * verbs, one for each thing Effect's constructors (and `@alchemy.run/domain`'s makers) take, and the constructor
- * stays at the call site, so a reader, the Effect language service and the repository's laws all see Effect.
+ * A package has one composer, made in its `identity.ts`, among its source's internals, by one call that takes its
+ * `package.json` name. An identifier is that name, a `/` and the declaration's own name: `@inventory/kernel/Role`.
+ * The composer has three verbs, one for each thing Effect's constructors (and `@alchemy.run/domain`'s makers) take,
+ * and the constructor stays at the call site, so a reader, the Effect language service and the repository's laws all
+ * see Effect.
  *
  * ```ts
  * // src/internal/identity.ts
@@ -324,7 +325,8 @@ const keepStatics: {
     // then missing though its type says it is there. No schema kind does that, and nothing here throws.
     if (O.isSome(descriptor)) Reflect.defineProperty(rebuilt, key, descriptor.value)
   }
-  // The one compiler claim of the package (Benjamin, 2026-12-03): the copy above is what makes the statics present,
+  // decision: the-one-claims-approval-names-its-file-and-reason
+  // The one compiler claim of the package: the copy above is what makes the statics present,
   // and the type-checker cannot follow a copy of property descriptors. `Annotated` names exactly the keys the loop
   // carries over.
   return unsafeAssert<Annotated<Schema>>(
@@ -334,7 +336,7 @@ const keepStatics: {
 })
 
 /**
- * The composer of the package `packageName`: the one call of `src/internal/identity.ts`, its argument the
+ * The composer of the package `packageName`: the one call of a package's `identity.ts`, its argument the
  * `package.json` name written as a literal.
  *
  * @category constructors

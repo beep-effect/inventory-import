@@ -4,6 +4,7 @@ title: Identity
 description: Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law will hold from step 2 of goals/identity, and what the composer does not name.
 tags: [schema, effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 My rules, 2026-12-03 (the work is [goals/identity](../../goals/identity/PLAN.md); the answers are the files of
