@@ -9,6 +9,7 @@ import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as UrlParams from "effect/http/UrlParams"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -26,8 +27,9 @@ import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkel
 import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
 import type { ChunkLoad } from "@inventory/client/Chunk.browser"
-import { loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
+import { ChunkNotLoaded, loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
+import { reloadAction } from "@inventory/client/Toast.browser"
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 import { contentBelowOf, isNarrow } from "@inventory/ui/ContentWidth.atoms"
@@ -238,9 +240,16 @@ function SessionNotice() {
             checked again by itself every half minute, and at once when the connection comes back.
             <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
           </p>
-          <Button variant="outline" size="xs" onClick={ask}>
-            Check now
-          </Button>
+          {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
+          {S.is(ChunkNotLoaded)(error.value) ? (
+            <Button variant="outline" size="xs" onClick={reloadAction.onClick}>
+              {reloadAction.label}
+            </Button>
+          ) : (
+            <Button variant="outline" size="xs" onClick={ask}>
+              Check now
+            </Button>
+          )}
         </div>
       </AlertDescription>
     </Alert>

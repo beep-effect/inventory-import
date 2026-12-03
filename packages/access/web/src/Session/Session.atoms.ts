@@ -24,14 +24,15 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { betterAuthClient } from "@beep/better-auth/Client"
-
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { failureOf } from "@inventory/client/SayError.rules"
 import type { Member } from "@inventory/kernel/Member"
 
+import { auth } from "../Access/Auth.browser.ts"
+import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import { $AccessWebId } from "../internal/identity.ts"
 import { leavePage, rememberEnded, sayChanged, wasSignedIn } from "./Session.browser.ts"
@@ -69,7 +70,7 @@ export const reloadStalePage = Atom.fnSync((_: void, get) => {
 const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.keepAlive)
 
 /** The switch's own fiber, while it runs: a second pick waits for it instead of replacing it. */
-const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused>>>(O.none()).pipe(Atom.keepAlive)
+const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotLoaded>>>(O.none()).pipe(Atom.keepAlive)
 
 /**
  * True from the person's press of another organization until the session has answered for it (Benjamin, 2026-12-01,
@@ -250,19 +251,19 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
 })
 
 /**
- * Better Auth refused a switch of organization. Its sentence is kept as `message`, for whoever is debugging; the toast
- * says the general sentence, as it did before.
+ * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
+ * code (`authSentence`), never Better Auth's own text.
  */
 export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>()(
   "SwitchRefused",
-  { message: S.String },
+  { reason: S.String.pipe(S.annotateKey({ description: "The app's sentence for the refusal" })) },
   $I.annote("SwitchRefused", { description: "Better Auth refused a switch of organization." })
 ) {}
 /** `SwitchRefused` encoded. */
 export declare namespace SwitchRefused {
   export interface Encoded {
     readonly _tag: "SwitchRefused"
-    readonly message: string
+    readonly reason: string
   }
 }
 
@@ -276,7 +277,7 @@ const switchTo = Effect.fnUntraced(function* ({
 }: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly organizationId: string
-}): Effect.fn.Return<void, SwitchRefused> {
+}): Effect.fn.Return<void, SwitchRefused | ChunkNotLoaded> {
   const attempt = OrganizationSwitch.make({ attempt: SecureRandom.uuidV4Unsafe(), to: organizationId, step: "ending" })
   const owned = () => O.exists(registry.get(switchingTo), (now) => now.attempt === attempt.attempt)
   const stepTo = (step: SwitchStep) =>
@@ -287,16 +288,13 @@ const switchTo = Effect.fnUntraced(function* ({
   yield* settledBeforeOwnSwitch(registry).pipe(
     Effect.andThen(stepTo("asked")),
     Effect.andThen(
-      betterAuthClient.setActiveOrganization(organizationId).pipe(
-        Effect.mapError((refused) =>
-          SwitchRefused.make({
-            message: O.match(refused.sentence, {
-              onNone: () => "The organization was not opened.",
-              onSome: (sentence) => sentence
-            })
-          })
+      auth
+        .setActiveOrganization(organizationId)
+        .pipe(
+          Effect.catchTag("BetterAuthRefused", (refused) =>
+            Effect.fail(SwitchRefused.make({ reason: authSentence({ refused, step: "switch" }) }))
+          )
         )
-      )
     ),
     // Refused, or failed, before Better Auth switched: this switch is over, and the picker opens again.
     Effect.onError(() =>
