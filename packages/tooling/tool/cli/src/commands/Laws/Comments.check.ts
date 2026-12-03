@@ -428,7 +428,7 @@ export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritt
  * written and only falls: a law with no place today keeps its root part as `{}`, so main holds it at nothing and a
  * later change cannot write a place into it.
  */
-const firstLedger = Effect.fn("Comments.firstLedger")(function* (
+export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<LedgerWritten, RepoError, Repo> {
   const repo = yield* Repo

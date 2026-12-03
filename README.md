@@ -88,7 +88,7 @@ delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 | `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
 | `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
 | `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
-| `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
+| `bun run start` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
 | `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
 | `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
@@ -214,7 +214,7 @@ server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/
 - **Security headers** are set for every response in the production build: a content security policy with no inline
   scripts, HSTS, `nosniff`, no framing, a strict referrer policy, same-origin opener and resource policies and
   `Cross-Origin-Embedder-Policy: require-corp` (`public/_headers` for the app, `src/server/Security.rules.ts` for the API).
-  The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run preview` serves the
+  The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run start` serves the
   production build with them. A write sent from another site is refused, and no other origin may read the API.
 - **Observability**: every request and every named Effect is a span, and log lines written inside a handler carry
   the actor and organization (the per-request access line does not). Logs are JSON in production for Cloudflare's
