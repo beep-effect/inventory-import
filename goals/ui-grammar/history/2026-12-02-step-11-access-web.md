@@ -1,0 +1,55 @@
+---
+type: History
+title: "Step 11, packages/access/web: every file and where it went, and every ledger line that fell"
+description: Where each file of packages/access/web went, how many importers each move rewrote, each access ledger line before and after, what was proven by breaking the code, what was not checked, and what differs from the plan.
+from: goals/ui-grammar
+---
+
+# packages/access/web, 2026-12-02
+
+Step 11's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. This file records the parts of the step's
+plan, on `ui-grammar/step-11-access-web`, cut at `bcecb01b` (main after step 10, pull request 655, and its close-out
+pull request 695). Each builder adds
+the parts it built. The plan numbers its steps 0 to 7; a part here carries the plan step's number.
+
+## The build before anything moved
+
+`bun run build` in `apps/inventory` at `bcecb01b` (`tsc -b`, `vite build` and the identity step; the command
+`docs/commands.md` names, run for the app alone), the browser's 56 chunks, minified size (the same list, byte for
+byte in size, as a plain `vite build` gave at `e5202eb9`):
+
+SheetLayout.rules 13.71 kB; csv 27.08 kB; xlsx 108.16 kB; reader.worker 244.52 kB; Access.data 0.12 kB;
+Session.decode 0.14 kB; HeldCsv.rules 0.17 kB; rotate-ccw-clock 0.29 kB; result 0.34 kB; Views.component 0.41 kB;
+NotImported.rules 0.46 kB; sparkles 0.54 kB; TablePageSkeleton.component 0.55 kB; PageHeader.component 1.32 kB;
+itemText 1.52 kB; ColumnMatch.hook 1.59 kB; badge 1.61 kB; ReviewStepSkeleton.component 1.83 kB; data-table-records
+2.13 kB; SavedProgress.atoms 2.19 kB; progress 2.19 kB; PastImports.screen 2.30 kB; dialog 2.49 kB; format 2.50 kB;
+data-table-date-filter 2.88 kB; collapsible 3.09 kB; MatchStep.screen 3.36 kB; ProposedValue.component 4.24 kB;
+alert-dialog 4.56 kB; ListTable.component 5.13 kB; data-table-sort-menu 5.94 kB; ActivityPage.screen 6.50 kB;
+TableSkeleton.component 7.40 kB; People.screen 8.18 kB; data-table-toolbar 9.65 kB; ResultStep.screen 9.66 kB;
+SavedProgress.rules 11.11 kB; data-table-filter-menu 13.67 kB; Otlp.layer 15.64 kB; data-table-slider-filter
+15.76 kB; Workspace.component 17.52 kB; PhoneDrawer.component 31.51 kB; data-table 31.99 kB; data-table-view-options
+33.08 kB; dropdown-menu 34.64 kB; Csv 38.58 kB; browserClient 40.66 kB; ReviewDraft.atoms 48.30 kB; ItemsPage.screen
+51.70 kB; sortable 56.50 kB; ImportPage.screen 56.60 kB; calendar 71.96 kB; Imports.atoms 72.42 kB; NotSet.component
+101.85 kB; ReviewStep.screen 258.65 kB; index (the first download) 1,393.22 kB.
+
+Read in the chunks by a string each holds: the first download (`index`) already carries the sign-in forms and TanStack
+Form (`SignInForm`, `FormPressFailed`, `getFieldValue`, "Give your email", `OrganizationSlugStem` are all in it, and so are `SessionView` and the
+event name `inventory:signed-in-changed`),
+since `SignedIn.component.tsx` imports the sign-in screen statically. The People screen (`PersonRow`) and the audit
+list ("Uploads and imports", in `ActivityPage.screen`) are chunks of their own, and so is the session's decoder
+(`Session.decode`). The task's sentence "the form package and TanStack Form stay out of the first download" is not
+true of main today; what the last builder compares is that each of these stays where it is.
+
+## What was built
+
+0. **The pins.** Before anything moved, `test/Schemas.property.test.ts` gained "the names of the access screens'
+   schemas": the identifiers of `PersonRow` (the class `Row`), `RoleChange`, `AddPersonForm`, `ShownForm`, `SignInForm`,
+   `SignUpForm`, `SignInRefused`, `SignUpFieldRefused`, `OrganizationSlugStem` (through `organizationSlugCodecs.stem`),
+   `StaleNoSession`, `StaleAnotherMember`, `StalePage`, `SessionView`, `LoadingView` (through
+   `SessionView.cases.loading`), `SessionUnreadable` and `SwitchRefused`, and the access client's key
+   (`@beep/inventory/access/web/Access/AccessClient`). They pass on the flat files. Proven by breaking once:
+   `StalePage`'s identifier spelled `StalePages`, the pin failed (1 of 24); `create("Access")` spelled `create("Acces")`,
+   the key's pin failed (1 of 24); each break was run again by the builder that committed the pins. Not pinned, because no test can reach them without exporting them: the private
+   `StoredFlag`, `EndedSession`, `ReturnPath`, `Some`, `FormPressFailed`, `AddPersonFields` and `BrowserEmail`. Their
+   `create(...)` and `annote...("<Name>")` literals are kept byte for byte by each move, as each part's diff shows. The
+   stored keys and stored texts were already pinned (`Session.storedKeys.test.ts`, the app's `sessionStoredKeys.test.ts`).

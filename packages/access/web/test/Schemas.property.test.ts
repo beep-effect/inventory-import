@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,14 +17,51 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { AccessClient } from "@inventory/access-web/Access"
 import { AddPersonForm } from "@inventory/access-web/AddPerson"
-import { SessionView, StaleAnotherMember, StaleNoSession, StalePage } from "@inventory/access-web/Session"
-import { SignInForm, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
+import {
+  SessionUnreadable,
+  SessionView,
+  StaleAnotherMember,
+  StaleNoSession,
+  StalePage,
+  SwitchRefused
+} from "@inventory/access-web/Session"
+import { ShownForm, SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { RoleChange, Row } from "../src/internal/People.atoms.ts"
+import { organizationSlugCodecs } from "../src/internal/organizationSlug.ts"
+
+// The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
+// the identity it had, so a log line, a JSON Schema document or a provided service reads the same after the move.
+describe("the names of the access screens' schemas", () => {
+  it("are those each was first made with", () => {
+    const named = (schema: S.Top) => S.resolveAnnotations(schema)?.identifier
+    expect(named(Row)).toBe("@beep/inventory/access/web/People/PersonRow")
+    expect(named(RoleChange)).toBe("@beep/inventory/access/web/People/RoleChange")
+    expect(named(AddPersonForm)).toBe("@beep/inventory/access/web/AddPerson/AddPersonForm")
+    expect(named(ShownForm)).toBe("@beep/inventory/access/web/SignIn/ShownForm")
+    expect(named(SignInForm)).toBe("@beep/inventory/access/web/SignIn/SignInForm")
+    expect(named(SignUpForm)).toBe("@beep/inventory/access/web/SignIn/SignUpForm")
+    expect(named(SignInRefused)).toBe("@beep/inventory/access/web/SignIn/SignInRefused")
+    expect(named(SignUpFieldRefused)).toBe("@beep/inventory/access/web/SignIn/SignUpFieldRefused")
+    expect(named(organizationSlugCodecs.stem)).toBe("@beep/inventory/access/web/OrganizationSlug/OrganizationSlugStem")
+    expect(named(StaleNoSession)).toBe("@beep/inventory/access/web/Session/StaleNoSession")
+    expect(named(StaleAnotherMember)).toBe("@beep/inventory/access/web/Session/StaleAnotherMember")
+    expect(named(StalePage)).toBe("@beep/inventory/access/web/Session/StalePage")
+    expect(named(SessionView)).toBe("@beep/inventory/access/web/Session/SessionView")
+    expect(named(SessionView.cases.loading)).toBe("@beep/inventory/access/web/Session/LoadingView")
+    expect(named(SessionUnreadable)).toBe("@beep/inventory/access/web/Session/SessionUnreadable")
+    expect(named(SwitchRefused)).toBe("@beep/inventory/access/web/Session/SwitchRefused")
+  })
+
+  it("keep the access client's key", () => {
+    expect(AccessClient.key).toBe("@beep/inventory/access/web/Access/AccessClient")
+  })
+})
 
 it("generates valid People rows and role changes", () => {
   new TestSchema.Asserts(Row).arbitrary().verifyGeneration()
