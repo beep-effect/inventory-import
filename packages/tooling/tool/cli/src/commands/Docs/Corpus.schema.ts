@@ -331,8 +331,8 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
   S.Struct({
     path: fileKey,
     folder: CorpusFolder.pipe(S.annotateKey({ description: "The folder of the corpus it is in" })),
-    type: S.Option(S.String).pipe(
-      S.annotateKey({ description: "Its frontmatter's `type`, when that is a mapping whose `type` is text" })
+    type: S.Option(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Its frontmatter's `type`, when that is a mapping whose `type` is text in words" })
     ),
     frontmatter: Frontmatter.pipe(S.annotateKey({ description: "Its frontmatter as YAML reads it" })),
     links: S.Array(BodyLink).pipe(S.annotateKey({ description: "The links of its body, in the order written" }))

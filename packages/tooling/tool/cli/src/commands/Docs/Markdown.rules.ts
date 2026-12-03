@@ -6,12 +6,15 @@
  * the end of the body or of the quote that holds it), an indented block (four columns past the list it may sit in,
  * after a blank line) and a code span (a run of backticks closed by a run as long, across the lines of one paragraph).
  * An HTML comment is no link either, one opened at the start of a line running to its `-->` across blank lines. A
- * block quote's `>` markers are taken off first, so code inside a quote is code.
+ * block quote's `>` markers are taken off first, so code inside a quote is code. A link's destination and title are
+ * read past, never as prose, and a link whose text holds a link is no link: its text's links are (an image may hold
+ * one, and an autolink inside a link's text is counted beside it).
  *
  * The one thing not to break: the reader errs towards prose. A line it cannot place in a list is read as the list's,
  * so a link in prose is never missed for a code block it is not. What it does not follow is read as prose too: an HTML
  * block (`<details>` and the like) and a link written in HTML (`<a href>`, not counted), and a reference definition
- * whose destination is on the line after its label (not counted).
+ * whose destination is on the line after its label (not counted). Brackets more than 32 deep inside a link's text are
+ * read as text, and an autolink whose `>` lies past the `]` of the brackets around it is not read as one.
  *
  * @packageDocumentation
  */
@@ -117,10 +120,8 @@ const closesOwnComment = (text: string): boolean =>
 /**
  * The body's lines that are prose, in blocks, each line's block-quote markers taken off: a paragraph, a list item, a
  * heading or a table row each its own block, and every line of a code block or an HTML comment left out.
- *
- * @category rules
  */
-export const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ReadonlyArray<NumberedLine>> => {
+const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ReadonlyArray<NumberedLine>> => {
   const blocks: Array<ReadonlyArray<NumberedLine>> = []
   let current: Array<NumberedLine> = []
   let fence: O.Option<Fence> = O.none()
@@ -244,10 +245,8 @@ const opener = /\\|`+|<!--/g
  * A block's text with every code span and every HTML comment turned into spaces, so no link is read inside one and
  * every offset still points at the same character. A backslash keeps the character after it out of a span; a run of
  * backticks no run as long closes is itself.
- *
- * @category rules
  */
-export const withoutCode = (text: string): string => {
+const withoutCode = (text: string): string => {
   const pieces: Array<string> = []
   // For a length of run with no run as long after some offset, that offset: a later run of that length is not
   // searched for again, so a block of many unclosed runs is read once.
@@ -332,14 +331,17 @@ const titleCloser = (char: string | undefined): O.Option<string> =>
   char === '"' ? O.some('"') : char === "'" ? O.some("'") : char === "(" ? O.some(")") : O.none()
 
 /**
- * The destination of an inline link whose `(` is just before `from`: where it starts and what it says, when the
- * parentheses close after it and an optional title. None when this is no inline link.
+ * The destination of an inline link whose `(` is just before `from`: where it starts, what it says and where its `)`
+ * is, when the parentheses close after it and an optional title. None when this is no inline link.
  */
 const destinationAt = (input: {
   readonly text: string
   readonly from: number
-}): O.Option<{ readonly start: number; readonly destination: string }> => {
+  readonly lastClose: number
+}): O.Option<{ readonly start: number; readonly destination: string; readonly end: number }> => {
   const { text } = input
+  // With no `)` after it the parentheses cannot close: a run of `[a](` is not read to its end once a bracket.
+  if (input.from > input.lastClose) return O.none()
   const start = pastSpace({ text, from: input.from })
   let at = start
   let destination = ""
@@ -369,7 +371,7 @@ const destinationAt = (input: {
     if (O.isNone(close)) return O.none()
     at = pastSpace({ text, from: at + 1 + close.value + 1 })
   }
-  return text[at] === ")" ? O.some({ start, destination }) : O.none()
+  return text[at] === ")" ? O.some({ start, destination, end: at }) : O.none()
 }
 
 /** A destination with its backslash escapes undone: `a\_b.md` names `a_b.md`. */
@@ -396,7 +398,10 @@ const autolinkOf = (text: string): O.Option<{ readonly length: number; readonly 
       )
   )
 
-/** A reference label as CommonMark matches it: case and runs of white space do not count. */
+/**
+ * A reference label as CommonMark matches it: case and runs of white space do not count. This is the parse itself,
+ * reading raw Markdown source, not a decoded value cleaned up after the fact (schema-first SF-3's boundary).
+ */
 const labelOf = (written: string): string => Str.toLowerCase(Str.trim(Str.replace(/[ \t\r\n]+/g, " ")(written)))
 
 /** A reference definition a line writes: `[label]: destination`, an optional title after it. */
@@ -472,12 +477,23 @@ const lineFinder = (block: ReadonlyArray<NumberedLine>): ((offset: number) => nu
 }
 
 /**
- * The links one block of prose writes, each with the line its destination is on: a reference link's is its
- * definition's line.
- *
- * @category rules
+ * How deep in brackets a link's text is read for links. CommonMark sets no depth, its parsers do; deeper brackets are
+ * read as text, so a block of thousands of `[` cannot run the stack out.
  */
-export const linksOfBlock = (input: {
+const deepestBrackets = 32
+
+/** A link taken from a block, and whether it is one a link's text may not hold (an inline or reference link). */
+interface Taken {
+  readonly link: WrittenLink
+  readonly nests: boolean
+}
+
+/**
+ * The links one block of prose writes, each with the line its destination is on: a reference link's is its
+ * definition's line. As CommonMark reads them, a link's destination and title are read past, not read as prose, and a
+ * link whose text holds a link is no link (its text's links are): an image may hold one, and an autolink is held.
+ */
+const linksOfBlock = (input: {
   readonly block: ReadonlyArray<NumberedLine>
   readonly definitions: Definitions
 }): ReadonlyArray<WrittenLink> => {
@@ -495,66 +511,71 @@ export const linksOfBlock = (input: {
     O.map(HashMap.get(definitions, labelOf(label)), (definition) =>
       WrittenLink.make({ line: definition.line, destination: definition.destination })
     )
-  const links: Array<WrittenLink> = []
-  // The label of each reference link taken: where it opens, and where it ends.
-  const labels: Array<readonly [number, number]> = []
-  const labelAt = (offset: number): O.Option<number> =>
-    O.map(
-      A.findFirst(labels, ([open]) => open === offset),
-      ([, end]) => end
-    )
-  let at = 0
-  while (at < text.length) {
-    const next = nextMatch({ pattern: linkOpener, text, from: at })
-    if (O.isNone(next)) break
-    at = next.value.at
-    const char = next.value.match
-    if (char === "\\") {
-      at += 2
-      continue
-    }
-    if (char === "<") {
-      const autolink = autolinkOf(Str.slice(at)(text))
-      if (O.isSome(autolink)) {
-        links.push(WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }))
-        at += autolink.value.length
+  const lastClose = Str.lastIndexOf(")")(text).pipe(O.getOrElse(() => -1))
+  // The links from `from` up to `until`, `depth` brackets in, each construct read once: past it when it is a link.
+  const scan = (input: {
+    readonly from: number
+    readonly until: number
+    readonly depth: number
+  }): ReadonlyArray<Taken> => {
+    const { from, until, depth } = input
+    const taken: Array<Taken> = []
+    let at = from
+    while (at < until) {
+      const next = nextMatch({ pattern: linkOpener, text, from: at })
+      if (O.isNone(next) || next.value.at >= until) break
+      at = next.value.at
+      const char = next.value.match
+      if (char === "\\") {
+        at += 2
         continue
       }
-    }
-    if (char === "[" && O.isSome(labelAt(at))) {
-      at = O.getOrElse(labelAt(at), () => at + 1)
-      continue
-    }
-    if (char === "[") {
+      if (char === "<") {
+        const autolink = autolinkOf(Str.slice(at, until)(text))
+        if (O.isSome(autolink)) {
+          taken.push({
+            link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }),
+            nests: false
+          })
+          at += autolink.value.length
+        } else at += 1
+        continue
+      }
       const close = MutableHashMap.get(pairs, at)
-      if (O.isSome(close)) {
-        const after = text[close.value + 1]
-        const inner = Str.slice(at + 1, close.value)(text)
-        // A link, and the label after its text, which writes no link of its own: read past it when reached.
-        const found: O.Option<readonly [WrittenLink, O.Option<readonly [number, number]>]> =
-          after === "("
-            ? O.map(destinationAt({ text, from: close.value + 2 }), (inline) => [
-                WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
-                O.none()
-              ])
-            : after === "["
-              ? O.flatMap(MutableHashMap.get(pairs, close.value + 1), (second) => {
-                  const label = Str.slice(close.value + 2, second)(text)
-                  return O.map(referenced(Str.isEmpty(Str.trim(label)) ? inner : label), (link) => [
-                    link,
-                    O.some([close.value + 1, second + 1] as const)
-                  ])
-                })
-              : O.map(referenced(inner), (link) => [link, O.none()])
-        if (O.isSome(found)) {
-          links.push(found.value[0])
-          if (O.isSome(found.value[1])) labels.push(found.value[1].value)
-        }
+      if (O.isNone(close) || close.value >= until) {
+        at += 1
+        continue
+      }
+      const inner =
+        depth < deepestBrackets ? scan({ from: at + 1, until: close.value, depth: depth + 1 }) : A.empty<Taken>()
+      const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
+      const after = text[close.value + 1]
+      const label = Str.slice(at + 1, close.value)(text)
+      // The link the brackets make, and the offset just past all of it.
+      const found: O.Option<readonly [WrittenLink, number]> =
+        after === "("
+          ? O.map(destinationAt({ text, from: close.value + 2, lastClose }), (inline) => [
+              WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
+              inline.end + 1
+            ])
+          : after === "["
+            ? O.flatMap(MutableHashMap.get(pairs, close.value + 1), (second) => {
+                const written = Str.slice(close.value + 2, second)(text)
+                return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
+              })
+            : O.map(referenced(label), (link) => [link, close.value + 1])
+      if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests))) {
+        taken.push({ link: found.value[0], nests: !isImage }, ...inner)
+        at = found.value[1]
+      } else {
+        // No link, or one whose text holds a link: its brackets are text, and what is after them is read on.
+        taken.push(...inner)
+        at = close.value + 1
       }
     }
-    at += 1
+    return taken
   }
-  return links
+  return A.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link)
 }
 
 /**

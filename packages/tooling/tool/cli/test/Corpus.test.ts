@@ -21,11 +21,19 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { bodyOf, documentOf, frontmatterOf, graphOf, knownOf, targetOf } from "../src/commands/Docs/Corpus.rules.ts"
+import {
+  bodyOf,
+  documentOf,
+  frontmatterOf,
+  graphOf,
+  knownOf,
+  targetOf,
+  typeOf
+} from "../src/commands/Docs/Corpus.rules.ts"
 import type { Document } from "../src/commands/Docs/Corpus.schema.ts"
 import { Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { docsGraph, graphSentence } from "../src/commands/Docs/Graph.task.ts"
+import { docsGraph, graphFindings, graphSentence } from "../src/commands/Docs/Graph.task.ts"
 import { writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -39,7 +47,10 @@ const linksIn = (text: string): ReadonlyArray<string> =>
  */
 const ourWords = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.map(lines, (line) =>
-    Str.replace(/^(out: {3}frontmatter is no YAML mapping {2}\S+ {2}).+$/, "$1<the parser's reason>")(line)
+    Str.replace(
+      /^(out: {3}frontmatter is no YAML mapping {2}\S+ {2})(?!not a mapping: ).+$/,
+      "$1<the parser's reason>"
+    )(line)
   )
 
 const known = knownOf(["docs/a.md", "docs/sub/b.md", "goals/forms/SPEC.md", "packages/x/src/x.ts", "README.md"])
@@ -80,6 +91,43 @@ describe("the corpus reader, a body's links", () => {
 
   it("takes no link a backslash escapes, and none inside an HTML comment", () => {
     expect(linksIn("\\[not](a.md) <!-- [hidden](h.md) --> [kept](kept.md)\n")).toEqual(["1 kept.md"])
+  })
+
+  it("opens no code span on a backtick a backslash escapes", () => {
+    expect(linksIn("\\`[a](a.md)`\n")).toEqual(["1 a.md"])
+  })
+
+  it("reads a link's destination and title past, so an address in them is no link of its own", () => {
+    expect(linksIn('[a](x.md "see [b](y.md)") [s](<https://e.com>) [m](<mailto:a@b.com>)\n')).toEqual([
+      "1 x.md",
+      "1 https://e.com",
+      "1 mailto:a@b.com"
+    ])
+    expect(linksIn('[a](x.md "<https://e.com>")\n')).toEqual(["1 x.md"])
+  })
+
+  it("takes no link whose text holds a link, but takes an image in a link and a link in an image", () => {
+    expect(linksIn("[a [b](c.md)](d.md)\n")).toEqual(["1 c.md"])
+    expect(linksIn("[a [b][l]](x.md)\n\n[l]: y.md\n")).toEqual(["3 y.md"])
+    expect(linksIn("[![shot](s.png)](x.md)\n")).toEqual(["1 x.md", "1 s.png"])
+    expect(linksIn("![a [b](c.md)](d.png)\n")).toEqual(["1 d.png", "1 c.md"])
+  })
+
+  it("takes no link whose title is never closed, nor one whose angle-bracket destination runs past its line", () => {
+    expect(linksIn('[a](x.md "open)\n')).toEqual([])
+    expect(linksIn("[a](<x\ny.md>)\n")).toEqual([])
+  })
+
+  it("reads on after an HTML comment closed on the line that opens it", () => {
+    expect(linksIn("<!-- note -->\n[after](after.md)\n")).toEqual(["2 after.md"])
+  })
+
+  it("ends a comment opened inside a quote when the quote ends", () => {
+    expect(linksIn("> <!-- open\n\n[after](after.md)\n")).toEqual(["3 after.md"])
+  })
+
+  it("counts a tab as reaching the next multiple of four columns, so a tab after a blank line opens code", () => {
+    expect(linksIn("Text.\n\n\t[in](in.md)\n")).toEqual([])
   })
 
   it("reads a destination in angle brackets, with a title, and with its escapes undone", () => {
@@ -177,9 +225,17 @@ describe("the corpus reader, a body's links", () => {
         A.makeBy(40_000, () => "a `` b ["),
         " "
       )
+      // And 40,000 parentheses opened after a link's text and never closed, 40,000 reference links, and 20,000
+      // brackets one inside the next, which read with no bound on their depth would run the stack out.
+      const opened = Str.repeat(40_000)("[a](")
+      const references = `[l]: x.md\n\n${Str.repeat(40_000)("[l][] ")}`
+      const nested = `${Str.repeat(20_000)("[a ")}[b](c.md)${Str.repeat(20_000)("](d.md)")}`
       const started = yield* Clock.currentTimeMillis
       expect(A.length(linksIn(links))).toBe(40_000)
       expect(linksIn(unclosed)).toEqual([])
+      expect(linksIn(opened)).toEqual([])
+      expect(A.length(linksIn(references))).toBe(40_000)
+      expect(A.length(linksIn(nested))).toBe(1)
       const ended = yield* Clock.currentTimeMillis
       expect(ended - started).toBeLessThan(2_000)
     })
@@ -208,6 +264,7 @@ describe("the corpus reader, a link resolved", () => {
       LinkTarget.cases.Document.make({ path: "docs/sub/b.md", anchor: O.some("a-part") })
     )
     expect(fromA("#here")).toEqual(LinkTarget.cases.Document.make({ path: "docs/a.md", anchor: O.some("here") }))
+    expect(fromA("sub/b.md#")).toEqual(LinkTarget.cases.Document.make({ path: "docs/sub/b.md", anchor: O.none() }))
   })
 
   it("finds a file written with its spaces escaped, and leaves a query out of the path", () => {
@@ -253,6 +310,10 @@ describe("the corpus reader, a link resolved", () => {
       LinkTarget.cases.External.make({ url: "mailto:someone@example.com" })
     )
   })
+
+  it("reads an address from // (a host, the page's scheme) as outside the repository", () => {
+    expect(fromA("//example.com/a")).toEqual(LinkTarget.cases.External.make({ url: "//example.com/a" }))
+  })
 })
 
 describe("the corpus reader, a document's frontmatter", () => {
@@ -278,6 +339,31 @@ describe("the corpus reader, a document's frontmatter", () => {
       Frontmatter.cases.NotMapping.make({ line: 2, holds: "list" })
     )
     expect(frontmatterOf("---\n---\n")).toEqual(Frontmatter.cases.NotMapping.make({ line: 2, holds: "empty" }))
+  })
+
+  it("reads fences with white space after them", () => {
+    expect(frontmatterOf("---  \ntype: Note\n---\t\n[a](a.md)\n")).toEqual(
+      Frontmatter.cases.Mapping.make({ fields: { type: "Note" }, keys: { type: 2 } })
+    )
+    expect(linksIn("---  \ntype: Note\n---\t\n[a](a.md)\n")).toEqual(["4 a.md"])
+  })
+
+  it("names a mapping the parser cannot give values for with the parser's reason, not as empty", () => {
+    const ten = (item: string): string =>
+      `[${A.join(
+        A.makeBy(10, () => item),
+        ", "
+      )}]`
+    const read = frontmatterOf(`---\na: &a ${ten("x")}\nb: &b ${ten("*a")}\nc: &c ${ten("*b")}\n---\n`)
+    expect(Frontmatter.guards.Unparsed(read) && read.line).toBe(2)
+    expect(Frontmatter.guards.Unparsed(read) && read.reason).not.toBe("")
+  })
+
+  it("reads a type that is not text, or holds no words, as none", () => {
+    expect(typeOf(frontmatterOf("---\ntype: 5\n---\n"))).toEqual(O.none())
+    expect(typeOf(frontmatterOf('---\ntype: ""\n---\n'))).toEqual(O.none())
+    expect(typeOf(frontmatterOf("---\ntype: '  '\n---\n"))).toEqual(O.none())
+    expect(typeOf(frontmatterOf("---\ntype: Note\n---\n"))).toEqual(O.some("Note"))
   })
 
   it("names a block that is no mapping at the line its value is on", () => {
@@ -339,16 +425,41 @@ describe("the corpus reader, the graph", () => {
     ])
     const graph = graphOf({ documents: A.reverse(documents), unread: [] })
     expect(HashMap.size(graph.documents)).toBe(2)
-    expect(A.map(graph.edges, (edge) => `${edge.from}:${edge.line} -> ${edge.to}`)).toEqual([
-      "docs/a.md:5 -> docs/sub/b.md",
-      "docs/sub/b.md:1 -> docs/a.md"
+    expect(
+      A.map(
+        graph.edges,
+        (edge) =>
+          `${edge.from}:${edge.line} -> ${edge.to}${O.getOrElse(
+            O.map(edge.anchor, (anchor) => `#${anchor}`),
+            () => ""
+          )}`
+      )
+    ).toEqual(["docs/a.md:5 -> docs/sub/b.md#x", "docs/sub/b.md:1 -> docs/a.md"])
+  })
+
+  it("says one of a count as one: a document, a type, a link", () => {
+    const graph = graphOf({
+      documents: read({ path: "docs/a.md", text: "---\ntype: Note\n---\n[gone](gone.md)\n" }),
+      unread: []
+    })
+    expect(A.map(graphFindings(graph), (finding) => graphSentence(finding).text)).toEqual([
+      "docs graph  1 document in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
+        "docs graph  1 type; 0 documents name none\n" +
+        "    Note: 1\n" +
+        "docs graph  1 link outside code: 0 to a file or folder that is there (0 of them to a document), 1 to a path where nothing is, 0 outside the repository\n" +
+        "docs graph  0 frontmatter blocks are no YAML mapping; 1 link names a path where nothing is",
+      "  link to a path where nothing is  docs/a.md:4  gone.md"
     ])
   })
 })
 
 describe("docs graph", () => {
   const tree = {
-    "docs/a.md": "---\ntype: Note\n---\n\nSee [b](../goals/g/SPEC.md), `[ui](ui.md)` and [gone](gone.md).\n",
+    "docs/a.md":
+      "---\ntype: Note\n---\n\nSee [b](../goals/g/SPEC.md), `[ui](ui.md)`, [data](data.yaml) and [gone](gone.md).\n",
+    "docs/scalar.md": "---\njust words\n---\n",
+    "docs/list.md": "---\n- a\n---\n",
+    "docs/empty.md": "---\n---\n",
     "goals/g/SPEC.md": "---\ntype: Goal\n---\n\n[web](https://example.com) and [a](../../docs/a.md#top)\n",
     "explorations/e/DECISIONS.md": "---\ntype: Decisions\ndescription: one: two\n---\n",
     "decisions/2026-12-03-a.md": "---\ntype: Decision\n---\n\n```\n[x](x.md)\n```\n",
@@ -370,13 +481,16 @@ describe("docs graph", () => {
       )
       expect(report.failed).toBe(false)
       expect(ourWords(printed(report))).toEqual([
-        "out: docs graph  5 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
-          "docs graph  3 types; 1 documents name none\n" +
+        "out: docs graph  8 documents in docs/, goals/, explorations/, decisions/ read as one corpus\n" +
+          "docs graph  3 types; 4 documents name none\n" +
           "    Note: 2\n" +
           "    Decision: 1\n" +
           "    Goal: 1\n" +
-          "docs graph  4 links outside code: 2 to a file or folder that is there (2 of them to a document), 1 to a path where nothing is, 1 outside the repository\n" +
-          "docs graph  1 frontmatter blocks are no YAML mapping; 1 links name a path where nothing is",
+          "docs graph  5 links outside code: 3 to a file or folder that is there (2 of them to a document), 1 to a path where nothing is, 1 outside the repository\n" +
+          "docs graph  4 frontmatter blocks are no YAML mapping; 1 link names a path where nothing is",
+        "out:   frontmatter is no YAML mapping  docs/empty.md:2  not a mapping: it is empty",
+        "out:   frontmatter is no YAML mapping  docs/list.md:2  not a mapping: YAML reads it as a list",
+        "out:   frontmatter is no YAML mapping  docs/scalar.md:2  not a mapping: YAML reads it as one value",
         "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  <the parser's reason>",
         "out:   link to a path where nothing is  docs/a.md:5  gone.md"
       ])
@@ -398,12 +512,15 @@ describe("docs graph", () => {
         })
       )
       expect(A.drop(ourWords(printed(report)), 1)).toEqual([
+        "out:   frontmatter is no YAML mapping  docs/empty.md:2  not a mapping: it is empty",
+        "out:   frontmatter is no YAML mapping  docs/list.md:2  not a mapping: YAML reads it as a list",
+        "out:   frontmatter is no YAML mapping  docs/scalar.md:2  not a mapping: YAML reads it as one value",
         "out:   frontmatter is no YAML mapping  explorations/e/DECISIONS.md:3  <the parser's reason>",
         "out:   link to a path where nothing is  docs/a.md:5  ../goals/g/SPEC.md",
         "out:   link to a path where nothing is  docs/a.md:5  gone.md",
         "out:   link to a path where nothing is  docs/new.md:5  ../goals/g/SPEC.md"
       ])
-      expect(O.exists(A.head(printed(report)), Str.includes("  5 documents in"))).toBe(true)
+      expect(O.exists(A.head(printed(report)), Str.includes("  8 documents in"))).toBe(true)
     })
   )
 
@@ -424,7 +541,7 @@ describe("docs graph", () => {
       )
       expect(report.failed).toBe(false)
       const lines = printed(report)
-      expect(O.exists(A.head(lines), Str.includes("  5 documents in"))).toBe(true)
+      expect(O.exists(A.head(lines), Str.includes("  8 documents in"))).toBe(true)
       // The reason is the file system's words, not ours: that one is there is what is checked.
       expect(
         A.getSomes(

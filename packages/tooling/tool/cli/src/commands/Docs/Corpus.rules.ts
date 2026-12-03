@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -70,14 +71,22 @@ const isFence = (line: string): boolean => /^---[ \t]*$/.test(line)
 /** A byte-order mark that may open a file. */
 const byteOrderMark = String.fromCharCode(0xfeff)
 
-/**
- * The frontmatter block a file opens with: the line index of its closing fence, none when it is never closed. None
- * when the file opens no block.
- */
-const blockOf = (lines: ReadonlyArray<string>): O.Option<O.Option<number>> =>
+/** The frontmatter block a file opens with: none, one never closed, or one closed at a line index. */
+type Block = Data.TaggedEnum<{
+  readonly None: {}
+  readonly Unclosed: {}
+  readonly Closed: { readonly closing: number }
+}>
+const Block = Data.taggedEnum<Block>()
+
+/** The frontmatter block a file opens with, and the line index of its closing fence when it has one. */
+const blockOf = (lines: ReadonlyArray<string>): Block =>
   O.exists(A.head(lines), (first) => isFence(Str.startsWith(byteOrderMark)(first) ? Str.slice(1)(first) : first))
-    ? O.some(O.map(A.findFirstIndex(A.drop(lines, 1), isFence), (index) => index + 1))
-    : O.none()
+    ? O.match(A.findFirstIndex(A.drop(lines, 1), isFence), {
+        onNone: () => Block.Unclosed(),
+        onSome: (index) => Block.Closed({ closing: index + 1 })
+      })
+    : Block.None()
 
 /** The lines of a text. */
 const linesOf = (text: string): ReadonlyArray<string> => Str.split(/\r?\n/)(text)
@@ -90,9 +99,11 @@ const linesOf = (text: string): ReadonlyArray<string> => Str.split(/\r?\n/)(text
  */
 export const bodyOf = (text: string): Body => {
   const lines = linesOf(text)
-  return O.match(O.flatten(blockOf(lines)), {
-    onNone: () => Body.make({ first: 1, text }),
-    onSome: (closing) => Body.make({ first: closing + 2, text: A.join(A.drop(lines, closing + 1), "\n") })
+  const whole = (): Body => Body.make({ first: 1, text })
+  return Block.$match(blockOf(lines), {
+    None: whole,
+    Unclosed: whole,
+    Closed: ({ closing }) => Body.make({ first: closing + 2, text: A.join(A.drop(lines, closing + 1), "\n") })
   })
 }
 
@@ -104,14 +115,20 @@ const holdsOf = (input: { readonly contents: unknown; readonly line: number }): 
       ? Frontmatter.cases.NotMapping.make({ line: input.line, holds: "scalar" })
       : Frontmatter.cases.NotMapping.make({ line: input.line, holds: "empty" })
 
-/** The fields of a mapping as the parser gives them, decoded as a record; none when they are not one. */
-const fieldsOf = (toJs: () => unknown): O.Option<{ readonly [key: string]: unknown }> =>
+/** What the parser said when it could not turn a block into values: its message, or a sentence of ours. */
+const thrownSaid = (cause: unknown): string =>
+  P.hasProperty(cause, "message") && P.isString(cause.message) && /\S/.test(cause.message)
+    ? cause.message
+    : "the YAML parser could not turn the block into values"
+
+/**
+ * The fields of a mapping as the parser gives them, decoded as a record: the parser's reason when it cannot give them
+ * (too many aliases, say), none when they are no record.
+ */
+const fieldsOf = (toJs: () => unknown): Result.Result<O.Option<{ readonly [key: string]: unknown }>, string> =>
   pipe(
-    Result.try({ try: toJs, catch: (cause) => cause }),
-    Result.match({
-      onFailure: () => O.none(),
-      onSuccess: (value) => S.decodeUnknownOption(S.Record(S.String, S.Unknown))(value)
-    })
+    Result.try({ try: toJs, catch: thrownSaid }),
+    Result.map((value) => S.decodeUnknownOption(S.Record(S.String, S.Unknown))(value))
   )
 
 /** What a key that is not text is, said. */
@@ -148,67 +165,69 @@ const startOf = (node: unknown): O.Option<number> =>
  */
 export const frontmatterOf = (text: string): Frontmatter => {
   const lines = linesOf(text)
-  return O.match(blockOf(lines), {
-    onNone: () => Frontmatter.cases.Absent.make({}),
-    onSome: (closed) =>
-      O.match(closed, {
-        onNone: () =>
-          Frontmatter.cases.Unparsed.make({ line: 1, reason: "the block opened on this line is never closed by ---" }),
-        onSome: (closing) => {
-          const counter = new LineCounter()
-          const source = A.join(A.take(A.drop(lines, 1), closing - 1), "\n")
-          const parsed = parseDocument(source, { lineCounter: counter, prettyErrors: false, uniqueKeys: true })
-          // A line of the block, counted from 1, is the file's line after the opening fence.
-          const lineAt = (offset: number): number => counter.linePos(offset).line + 1
-          // The line a node starts on; the opening fence's next when the parser gave it none.
-          const lineOf = (node: unknown): number => O.match(startOf(node), { onNone: () => 2, onSome: lineAt })
-          return O.match(A.head(parsed.errors), {
-            onSome: (error) =>
-              Frontmatter.cases.Unparsed.make({ line: lineAt(A.headNonEmpty(error.pos)), reason: error.message }),
-            onNone: () => {
-              const contents = parsed.contents
-              if (!isMap(contents)) return holdsOf({ contents, line: lineOf(contents) })
-              // A key that is not text has no name a field could have: JavaScript would turn it into one unasked.
-              const untexted = A.findFirst(
-                contents.items,
-                (pair) => !(isScalar(pair.key) && P.isString(pair.key.value))
-              )
-              if (O.isSome(untexted))
-                return Frontmatter.cases.Unparsed.make({
-                  line: O.match(startOf(untexted.value.key), {
-                    onNone: () => lineOf(untexted.value.value),
-                    onSome: lineAt
-                  }),
-                  reason: `the key on this line is ${keySaid(untexted.value.key)}, not text`
-                })
-              const keys = A.filterMap(contents.items, (pair) =>
-                isScalar(pair.key) && P.isString(pair.key.value)
-                  ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)
-                  : Result.failVoid
-              )
-              return O.match(
-                fieldsOf(() => parsed.toJS()),
-                {
-                  onNone: () => holdsOf({ contents, line: lineOf(contents) }),
-                  onSome: (fields) => Frontmatter.cases.Mapping.make({ fields, keys: R.fromEntries(keys) })
-                }
-              )
+  return Block.$match(blockOf(lines), {
+    None: () => Frontmatter.cases.Absent.make({}),
+    Unclosed: () =>
+      Frontmatter.cases.Unparsed.make({ line: 1, reason: "the block opened on this line is never closed by ---" }),
+    Closed: ({ closing }) => {
+      const counter = new LineCounter()
+      const source = A.join(A.take(A.drop(lines, 1), closing - 1), "\n")
+      const parsed = parseDocument(source, { lineCounter: counter, prettyErrors: false, uniqueKeys: true })
+      // A line of the block, counted from 1, is the file's line after the opening fence.
+      const lineAt = (offset: number): number => counter.linePos(offset).line + 1
+      // The line a node starts on; the opening fence's next when the parser gave it none.
+      const lineOf = (node: unknown): number => O.match(startOf(node), { onNone: () => 2, onSome: lineAt })
+      return O.match(A.head(parsed.errors), {
+        onSome: (error) =>
+          Frontmatter.cases.Unparsed.make({ line: lineAt(A.headNonEmpty(error.pos)), reason: error.message }),
+        onNone: () => {
+          const contents = parsed.contents
+          if (!isMap(contents)) return holdsOf({ contents, line: lineOf(contents) })
+          // A key that is not text has no name a field could have: JavaScript would turn it into one unasked.
+          const untexted = A.findFirst(contents.items, (pair) => !(isScalar(pair.key) && P.isString(pair.key.value)))
+          if (O.isSome(untexted))
+            return Frontmatter.cases.Unparsed.make({
+              line: O.match(startOf(untexted.value.key), {
+                onNone: () => lineOf(untexted.value.value),
+                onSome: lineAt
+              }),
+              reason: `the key on this line is ${keySaid(untexted.value.key)}, not text`
+            })
+          const keys = A.filterMap(contents.items, (pair) =>
+            isScalar(pair.key) && P.isString(pair.key.value)
+              ? Result.succeed([pair.key.value, lineOf(pair.key)] as const)
+              : Result.failVoid
+          )
+          return Result.match(
+            fieldsOf(() => parsed.toJS()),
+            {
+              // A mapping the parser read and then could not give values for: its reason, at the block's start.
+              onFailure: (reason) => Frontmatter.cases.Unparsed.make({ line: lineOf(contents), reason }),
+              onSuccess: O.match({
+                onNone: () => holdsOf({ contents, line: lineOf(contents) }),
+                onSome: (fields) => Frontmatter.cases.Mapping.make({ fields, keys: R.fromEntries(keys) })
+              })
             }
-          })
+          )
         }
       })
+    }
   })
 }
 
+/** Whether a value is text with something in it besides white space: a type named in words. */
+const isWords = (value: unknown): value is string => P.isString(value) && /\S/.test(value)
+
 /**
- * A document's `type`: the value of its frontmatter's `type` when the frontmatter is a mapping and the value is text.
+ * A document's `type`: the value of its frontmatter's `type` when the frontmatter is a mapping and the value is text
+ * with words in it. An empty `type`, or one that is not text, names none.
  *
  * @category rules
  */
 export const typeOf = (frontmatter: Frontmatter): O.Option<string> =>
   Frontmatter.match(frontmatter, {
     Absent: () => O.none(),
-    Mapping: ({ fields }) => O.filter(R.get(fields, "type"), P.isString),
+    Mapping: ({ fields }) => O.filter(R.get(fields, "type"), isWords),
     NotMapping: () => O.none(),
     Unparsed: () => O.none()
   })
@@ -247,8 +266,8 @@ const partsOf = (destination: string): { readonly path: string; readonly anchor:
 }
 
 /**
- * What a link's destination points at, resolved against the document that writes it: an address with a scheme is
- * outside the repository; a path from the root (`/`) or from the document's folder is a document of the corpus, another
+ * What a link's destination points at, resolved against the document that writes it: an address with a scheme, or one
+ * from `//` (a host, its scheme the page's), is outside the repository; a path from the root (`/`) or from the document's folder is a document of the corpus, another
  * file or folder git holds, or missing. A destination of an anchor alone points at its own document.
  *
  * @category rules
@@ -259,7 +278,8 @@ export const targetOf = (input: {
   readonly known: KnownPaths
 }): LinkTarget => {
   const { from, destination, known } = input
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(destination)) return LinkTarget.cases.External.make({ url: destination })
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(destination) || Str.startsWith("//")(destination))
+    return LinkTarget.cases.External.make({ url: destination })
   const { path, anchor } = partsOf(destination)
   if (Str.isEmpty(path)) return LinkTarget.cases.Document.make({ path: from, anchor })
   const folder = A.join(A.dropRight(Str.split("/")(from), 1), "/")

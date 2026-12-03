@@ -20,7 +20,8 @@ and adds nothing to `docs check`. The code is in `packages/tooling/tool/cli/src/
 - `Corpus.rules.ts` and `Markdown.rules.ts`, the reading, pure: frontmatter through the `yaml` package's
   `parseDocument` (moved from the CLI's dev dependencies to its dependencies, since its source now imports it), and
   links taken as CommonMark takes them, outside fences, indented blocks, code spans and HTML comments.
-- `Graph.task.ts`, the report: `GraphFinding` (`Counted`, `Unparsed`, `Missing`), every line to standard output.
+- `Graph.task.ts`, the report: `GraphFinding` (`Counted`, `Unparsed`, `Missing`, `Unread`), every line to standard
+  output.
 
 What the later steps build on: a `Mapping`'s `fields` are unknown values, so step 4 decodes them with a schema per
 type; its `keys` give a key's line for a finding; step 5 adds a case to `Edge` for a typed frontmatter link; a
@@ -89,7 +90,7 @@ A review of the step found these; each now has its fixture in `Corpus.test.ts`.
   and the rest are read: the command no longer stops on it.
 - **The schemas generate only valid values** (SF-7): every path is a `RootPath`, never empty; every line a `FileLine`,
   from 1, a frontmatter key's included; `Graph.task.ts` takes both from `Corpus.schema.ts`.
-- **A long paragraph** is read in time that grows with its length: the line of an offset is found by halving, each
+- **A long paragraph** of the shapes the corpus holds is read in time that grows with its length: the line of an offset is found by halving, each
   `[` is paired with its `]` in one pass, and a run of backticks no run as long closes is looked for once. A paragraph
   of 20,000 unclosed brackets and backticks took 794 ms and takes 13 ms.
 - **The tests** now catch each of the reviewer's mutants that changes what the real tree prints (the `.md` filter,
@@ -106,4 +107,37 @@ runs (fastest 637), `docs --help` median 280 ms.
 **Not verified.** The time on CI's machines, and the time inside `docs check`, which this step does not touch.
 `bun run check:changed` runs the whole tree here (the lockfile changed). Its first run had three hook tests
 (`HookCommand`, `PrHook`, `PushHook`) time out at 30 s under a load average near 75; they passed alone, and the
-second run passed all 210 tasks.
+second run passed all 210 tasks. That was the first commit's. For the fix commit (`56624f15`) `check:changed` ran
+209 of 210: `Release.test.ts` timed out at 30 s under a load average near 140 and passed alone.
+
+## The second review, 2026-12-03
+
+- **A link's destination and title were read again as prose** after the link was taken, so an address in a title or
+  in angle brackets counted twice, and the outer link of `[a [b](c)](d)` was counted though CommonMark takes only the
+  inner one. The reader now reads past a link to its `)`, and a link whose text holds a link is no link (an image may
+  hold one). With no label list to search, a body of many reference links is no longer read in time that grows with
+  its square; a run of `[a](` with no `)` after it is not read to its end once a bracket either (20,000 of them took
+  1,807 ms and take 9 ms). Brackets more than 32 deep inside a link's text are read as text, so 20,000 nested
+  brackets no longer run the stack out. One shape is still read in time that grows with its square: a long run with
+  no white space of parentheses opened after many links' texts and never closed before a last `)`. Nothing in the
+  corpus comes near it.
+- **A mapping the parser could not give values for** (too many aliases) was said to be empty; it is now named with
+  the parser's reason.
+- **A `type` that is empty or white space** named a type with no name; it now names none, and a type is a
+  `NonEmptyString` in `Document` and in `TypeCount`.
+- **A destination from `//`** is an address outside the repository, not a path from the root.
+- **A count of one** is said as one: "1 frontmatter block is", "1 link names".
+- **The tests** now kill the reviewers' surviving mutants: `docs graph` lists a block that is one value, a list or
+  empty; a link to a file that is no document is counted apart from one to a document; a comment closed on its own
+  line; an escaped backtick; a `type` that is not text; an edge's anchor; a comment in a quote; a tab; an angle
+  destination across a line; an unclosed title; a fence with white space after it; `a.md#`.
+- `blockOf` is a `Data.TaggedEnum` (`None`, `Unclosed`, `Closed`), not an option inside an option. `proseBlocks`,
+  `withoutCode` and `linksOfBlock` are no longer exported: nothing outside `Markdown.rules.ts` used them. `labelOf`
+  keeps its `Str.trim` and `Str.toLowerCase`: it reads raw Markdown source, the parse itself, which its comment says.
+- **Left to step 2**: whether the corpus is what git tracks (`--cached`) or what it would commit, as now. It matters
+  once a finding refuses.
+
+On the real tree the run printed the same counts as before (998 documents, 27 types, 4 with none, 5,995 links:
+5,676 inside, 5,621 to a document, 319 outside, none missing) and, now in the singular, "1 frontmatter block is no
+YAML mapping", on `explorations/ideal-architecture/DECISIONS.md:4`. It exited 0. `bun run check:changed` for this round passed all
+210 tasks (its first run stopped on `dual:check`, a function of three values, now one options value).

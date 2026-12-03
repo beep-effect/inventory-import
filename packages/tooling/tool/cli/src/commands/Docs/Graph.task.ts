@@ -41,7 +41,7 @@ const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted fr
  */
 export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.String.pipe(S.annotateKey({ description: "The value of `type`" })),
+    type: S.NonEmptyString.pipe(S.annotateKey({ description: "The value of `type`" })),
     documents: countKey("How many documents name it")
   }).pipe($I.annoteSchema("TypeCount", { description: "How many documents name one type" }))
 ) {}
@@ -212,6 +212,10 @@ const foldersSaid = A.join(
   ", "
 )
 
+/** A count with its noun, the noun as one or as many by the count: "1 link", "2 links". */
+const counted = (input: { readonly count: number; readonly one: string; readonly many: string }): string =>
+  `${input.count} ${input.count === 1 ? input.one : input.many}`
+
 /**
  * The line each finding prints, every one to standard output: the command fails nothing.
  *
@@ -222,11 +226,11 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
     out(
       A.join(
         [
-          `docs graph  ${documents} documents in ${foldersSaid} read as one corpus`,
-          `docs graph  ${A.length(types)} types; ${untyped} documents name none`,
+          `docs graph  ${counted({ count: documents, one: "document", many: "documents" })} in ${foldersSaid} read as one corpus`,
+          `docs graph  ${counted({ count: A.length(types), one: "type", many: "types" })}; ${counted({ count: untyped, one: "document names", many: "documents name" })} none`,
           ...A.map(types, (count) => `    ${count.type}: ${count.documents}`),
-          `docs graph  ${internal + missing + external} links outside code: ${internal} to a file or folder that is there (${edges} of them to a document), ${missing} to a path where nothing is, ${external} outside the repository`,
-          `docs graph  ${unparsed} frontmatter blocks are no YAML mapping; ${missing} links name a path where nothing is`
+          `docs graph  ${counted({ count: internal + missing + external, one: "link", many: "links" })} outside code: ${internal} to a file or folder that is there (${edges} of them to a document), ${missing} to a path where nothing is, ${external} outside the repository`,
+          `docs graph  ${counted({ count: unparsed, one: "frontmatter block is", many: "frontmatter blocks are" })} no YAML mapping; ${counted({ count: missing, one: "link names", many: "links name" })} a path where nothing is`
         ],
         "\n"
       )
