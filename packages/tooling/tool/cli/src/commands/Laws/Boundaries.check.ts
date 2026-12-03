@@ -52,7 +52,11 @@
  * `node_modules`, a hidden one, `dist` and `coverage`) and of the repository's root is refused with what to write
  * instead. The app loads a host's `.table.ts` or `.relations.ts` only where it may import Drizzle, and a web package
  * imports only a driver's browser half of those two drivers (`webDriverEntries`). What a file loads through another
- * file of its own package is not followed: the law reads what each file writes.
+ * file of its own package is not followed: the law reads what each file writes. So the app imports a host, any entry
+ * and a type included, only on its server side (`hostAppPlaces`: its `src/server/`, `cli/` and `drizzle.config.ts`,
+ * `apps/inventory/test/server/` and all of `apps/model/`), and its browser code, the rest of it, imports only a
+ * driver's browser half too (decisions of 2026-12-03, the app imports a host only on its server side, and the app's
+ * browser code takes only a driver's browser half).
  *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
  *
@@ -177,6 +181,14 @@ export const BoundariesFinding = S.TaggedUnion({
   },
   DriverServerHalf: {
     where: S.String.pipe(S.annotateKey({ description: "The web package's file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The entry of a Drizzle driver it imports" }))
+  },
+  HostOutside: {
+    where: S.String.pipe(S.annotateKey({ description: "The app's file outside its server side, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The entry of a host it imports" }))
+  },
+  BrowserServerHalf: {
+    where: S.String.pipe(S.annotateKey({ description: "The app's file outside its server side, from the root" })),
     specifier: S.String.pipe(S.annotateKey({ description: "The entry of a Drizzle driver it imports" }))
   },
   OneFileKey: {
@@ -345,6 +357,22 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  export type HostOutside = Extract<BoundariesFinding, { readonly _tag: "HostOutside" }>
+  export namespace HostOutside {
+    export interface Encoded {
+      readonly _tag: "HostOutside"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type BrowserServerHalf = Extract<BoundariesFinding, { readonly _tag: "BrowserServerHalf" }>
+  export namespace BrowserServerHalf {
+    export interface Encoded {
+      readonly _tag: "BrowserServerHalf"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
   export namespace OneFileKey {
     export interface Encoded {
@@ -423,6 +451,8 @@ export declare namespace BoundariesFinding {
     | TableOutside.Encoded
     | TableReexport.Encoded
     | DriverServerHalf.Encoded
+    | HostOutside.Encoded
+    | BrowserServerHalf.Encoded
     | OneFileKey.Encoded
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
@@ -430,6 +460,10 @@ export declare namespace BoundariesFinding {
     | UnknownFamily.Encoded
     | UnknownLayer.Encoded
 }
+
+/** The app's server side, as a refusal names it: where it may import a host (`hostAppPlaces`). */
+const serverSide =
+  "its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/"
 
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
 
@@ -482,6 +516,14 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   DriverServerHalf: ({ where, specifier }) =>
     err(
       `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)`
+    ),
+  HostOutside: ({ where, specifier }) =>
+    err(
+      `  ${where} imports ${specifier}, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, ${serverSide} (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package`
+    ),
+  BrowserServerHalf: ({ where, specifier }) =>
+    err(
+      `  ${where} imports ${specifier}: the app's browser code, outside its server side (${serverSide}), imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
     ),
   OneFileKey: ({ where, key, layer }) =>
     err(
@@ -857,6 +899,20 @@ const drizzleInApp = (path: string): boolean =>
  */
 export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
+/**
+ * The app's server side beside its `src/server/`, `cli/` and `drizzle.config.ts`, each place from the repository's
+ * root: where the app may import a host, a type included, and any entry of `@beep/d1` and `@beep/better-auth`
+ * (Benjamin, by dialog, 2026-12-03:
+ * explorations/ideal-architecture/decisions/2026-12-03-the-app-imports-a-host-only-on-its-server-side.md). The app's
+ * server tests, and all of the model Worker, which has no browser code. The rest of an app is its browser code: it
+ * imports no host (`HostOutside`), and of those two drivers only their browser half (`webDriverEntries`, decision
+ * 2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md; `BrowserServerHalf`). Drizzle itself stays in
+ * the narrower `drizzleAppPlaces`.
+ *
+ * @category rules
+ */
+export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
+
 /** Whether a workspace is a context's host. */
 const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
 
@@ -1226,6 +1282,46 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       // A `#` alias names what its package.json's `imports` maps it to, a condition's target included.
       const manifestFile = repo.join(workspace.dir, "package.json")
       const aliases = (yield* repo.json(ImportsMap)(manifestFile)).imports
+      // What a specifier names: itself, and through a `#` alias each of its targets.
+      const namedBy = (specifier: string): ReadonlyArray<string> =>
+        A.prepend(
+          Str.startsWith("#")(specifier)
+            ? O.match(resolveExport({ exports: aliases, subpath: specifier }), {
+                onNone: () => A.empty<string>(),
+                onSome: targetsOf
+              })
+            : A.empty<string>(),
+          specifier
+        )
+      // The app's server side (`hostAppPlaces`): where it may import a host and a driver's server half.
+      const serverSideHere = (file: string): boolean =>
+        drizzleInApp(repo.relative(file, workspace.dir)) ||
+        A.some(hostAppPlaces, (place) => Str.startsWith(place)(repo.relative(file, repo.root)))
+      // The app's browser code imports no host, and of a Drizzle driver only its browser half.
+      const browserFindings = ({
+        file,
+        specifier
+      }: {
+        readonly file: string
+        readonly specifier: string
+      }): ReadonlyArray<BoundariesFinding> => {
+        if (!O.exists(kind, WorkspaceKind.guards.App) || serverSideHere(file)) return A.empty<BoundariesFinding>()
+        const where = repo.relative(file, repo.root)
+        return A.dedupeWith(
+          A.flatMap(namedBy(specifier), (named) =>
+            O.match(packageNameOf(named), {
+              onNone: () => A.empty<BoundariesFinding>(),
+              onSome: (imported) =>
+                O.exists(kindIn(imported), isHost)
+                  ? A.of(BoundariesFinding.cases.HostOutside.make({ where, specifier: named }))
+                  : A.contains(drizzleDrivers, imported) && !A.contains(webDriverEntries, named)
+                    ? A.of(BoundariesFinding.cases.BrowserServerHalf.make({ where, specifier: named }))
+                    : A.empty<BoundariesFinding>()
+            })
+          ),
+          (a, b) => boundariesSentence(a).text === boundariesSentence(b).text
+        )
+      }
       const drizzleFindings = ({
         file,
         specifier
@@ -1235,25 +1331,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       }): ReadonlyArray<BoundariesFinding> =>
         drizzleHere(file)
           ? A.empty<BoundariesFinding>()
-          : A.map(
-              A.dedupe(
-                A.getSomes(
-                  A.map(
-                    A.prepend(
-                      Str.startsWith("#")(specifier)
-                        ? O.match(resolveExport({ exports: aliases, subpath: specifier }), {
-                            onNone: () => A.empty<string>(),
-                            onSome: targetsOf
-                          })
-                        : A.empty<string>(),
-                      specifier
-                    ),
-                    drizzleNamed
-                  )
-                )
-              ),
-              (imported) =>
-                BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
+          : A.map(A.dedupe(A.getSomes(A.map(namedBy(specifier), drizzleNamed))), (imported) =>
+              BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
             )
       // The app's browser code loads no table either: a host's `.table.ts` or `.relations.ts` brings sqlite-core.
       const tableOutside = ({
@@ -1409,7 +1488,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
               reaching(file, text),
               Str.endsWith(".css")(file)
                 ? A.empty<BoundariesFinding>()
-                : A.flatMap(readImports({ file, source: text }), (specifier) => drizzleFindings({ file, specifier }))
+                : A.flatMap(readImports({ file, source: text }), (specifier) =>
+                    A.appendAll(drizzleFindings({ file, specifier }), browserFindings({ file, specifier }))
+                  )
             )
           ),
         { concurrency: 1 }
@@ -1475,6 +1556,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 // Drizzle by its name, by an entry that loads it, or through a `#` alias.
                 const drizzle = drizzleFindings({ file, specifier })
                 if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
+                // The app's browser code: no host, and a driver's browser half alone, a type included.
+                const browser = browserFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(browser)) return browser
                 // A path, a built-in or an alias names no package: what a path breaks is asked above.
                 const packageNamed = packageNameOf(specifier)
                 if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()

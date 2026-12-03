@@ -633,11 +633,11 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   TableOutside: [
     BoundariesFinding.cases.TableOutside.make({
-      where: "apps/inventory/src/web/Preload.browser.ts",
+      where: "apps/model/test/support/signIn.ts",
       specifier: "@inventory/access-host/Member.table",
       ending: "table"
     }),
-    "err:   apps/inventory/src/web/Preload.browser.ts imports @inventory/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)"
+    "err:   apps/model/test/support/signIn.ts imports @inventory/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)"
   ],
   TableReexport: [
     BoundariesFinding.cases.TableReexport.make({
@@ -652,6 +652,20 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       specifier: "@beep/better-auth/BetterAuth"
     }),
     "err:   packages/access/web/src/Access/Auth.browser.ts imports @beep/better-auth/BetterAuth: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)"
+  ],
+  HostOutside: [
+    BoundariesFinding.cases.HostOutside.make({
+      where: "apps/inventory/src/web/Preload.browser.ts",
+      specifier: "@inventory/catalog-host/ItemStore.adapter"
+    }),
+    "err:   apps/inventory/src/web/Preload.browser.ts imports @inventory/catalog-host/ItemStore.adapter, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/ (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package"
+  ],
+  BrowserServerHalf: [
+    BoundariesFinding.cases.BrowserServerHalf.make({
+      where: "apps/inventory/src/web/Preload.browser.ts",
+      specifier: "@beep/d1/Drizzle"
+    }),
+    "err:   apps/inventory/src/web/Preload.browser.ts imports @beep/d1/Drizzle: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries"
   ],
   OneFileKey: [
     BoundariesFinding.cases.OneFileKey.make({

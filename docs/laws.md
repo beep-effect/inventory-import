@@ -502,6 +502,9 @@ ledger part, so a base from before the marker is still a base.
   `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`); anywhere else, any code file of a contract, a domain, the kernel, a web package, a package's configuration or the
   root, it is refused with what to write instead (TB-4). Outside those places the app imports no host's `.table.ts`
   or `.relations.ts`, and a web package imports only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers.
+  The app imports a host, any entry and a type included, only on its server side: its `src/server/`, `cli/` and
+  `drizzle.config.ts`, `apps/inventory/test/server/` and all of `apps/model/` (`hostAppPlaces`); the rest of it, its
+  browser code, imports of the two drivers only that browser half too, each refusal saying where to move the file.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - **`laws exports`** (run by the kit's own `check`, from its folder) holds the kit's keys into its vendored folders
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no

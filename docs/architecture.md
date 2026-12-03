@@ -145,8 +145,11 @@ stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every at
 stored name or row changes. The rules, each with the step that builds its check, are in
 [the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
 holds them exact and paired), and the laws wait for the first table: the kinds `table` and `relations`, a host's
-alone; a host reading another context's `.table.ts` files and nothing else of that host; and Drizzle refused outside
-its two drivers, the hosts and the app's server and CLI (`bun run beep laws boundaries`). No table file exists yet.
+alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
+two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
+`apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
+`apps/model/`), importing no host and only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers
+(`bun run beep laws boundaries`). No table file exists yet.
 
 ## 2. One row through the import
 
