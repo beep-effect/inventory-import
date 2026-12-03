@@ -146,7 +146,7 @@ copied tests included, with no override.
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
-- **Annotation leads** (`bun run beep laws doc-annotation-leads`). The description of a schema or domain block supplies the first paragraph of its doc block. The law reports whitespace and final-period differences separately while their comparison remains open. Preview changed or missing leads with `bun run beep docs fix leads`. Both commands accept `--package` and apply their preview with `--write`.
+- **Annotation leads** (`bun run beep laws doc-annotation-leads`). The description of a schema or domain block supplies the first paragraph of its doc block. The comparison reads each run of whitespace as one space and requires identical punctuation, including a final period. Preview changed or missing leads with `bun run beep docs fix leads`. Both commands accept `--package`. Add `--write` to the fixer to apply its preview.
 - **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
   carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
   it governs" and "the hazard form";
@@ -190,7 +190,7 @@ copied tests included, with no override.
   a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
-- **Documentation categories** (`bun run beep laws doc-categories`). Each exported declaration, including a namespace export, carries one of the thirteen roles. The generated role must match. Separate file counts hold missing, duplicate, out-of-list and differing tags. A member and a folded twin have no independent category obligation. Preview generated tags and twin removals with `bun run beep docs fix categories`.
+- **Documentation categories** (`bun run beep laws doc-categories`). Each exported declaration, including a namespace export, carries one of the thirteen roles. The generated role must match. Separate file counts hold missing, duplicate, out-of-list and differing tags. A member and a folded twin have no independent category obligation. An undocumented value takes the first documented twin’s block. The fixer removes twins whose words the value already holds, ignoring wrapping and category lines. It leaves each twin with additional words for the documentation loop and counts it in the package’s `doc-categories-twin-words.json` ledger. Preview generated tags and twin removals with `bun run beep docs fix categories`.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
 - **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
   collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value

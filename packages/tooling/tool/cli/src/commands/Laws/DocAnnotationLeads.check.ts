@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { DocApi } from "../Docs/DocModel.schema.ts"
@@ -33,17 +32,7 @@ export const annotationLead = (api: DocApi) => {
 export const leadFindings = (api: DocApi) => {
   const description = annotationLead(api)
   if (O.isNone(description)) return []
-  const words = (line: string) => line.trim().replace(/\s+/g, " ").replace(/\.$/, "")
+  const words = (line: string) => line.trim().replace(/\s+/g, " ")
   if (O.exists(api.description.lead, (lead) => words(lead) === words(description.value))) return []
   return [{ rule: "lead", message: `Write the annotation description as the lead: ${description.value}` }]
 }
-
-/**
- * Counts existing leads whose only difference is whitespace or one final period.
- *
- * @category predicates
- */
-export const hasLayoutDifference = (api: DocApi) =>
-  O.exists(annotationLead(api), (description) =>
-    O.exists(api.description.lead, (lead) => lead !== description && A.isReadonlyArrayEmpty(leadFindings(api)))
-  )

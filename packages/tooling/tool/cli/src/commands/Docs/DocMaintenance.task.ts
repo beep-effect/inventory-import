@@ -15,7 +15,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { hasLayoutDifference, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
+import { leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { categoryFindings, categoryRules } from "../Laws/DocCategories.check.ts"
 import { ledgerAgainst, ledgerOnMain, ledgerPartsIn, readLedger, writeLedger } from "../Laws/internal/ledger.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
@@ -64,18 +64,31 @@ export const checkDocRecords = Effect.fn("Docs.checkRecords")(function* (input: 
   if (initialize && ledgerOnly) return [err("Choose either --ledger-only or --initial-ledger")]
   if (initialize && O.isSome(asked)) return [err("Write the first ledger over every package together")]
   const places: Record<string, Record<string, number>> = {}
-  let layoutDifferences = 0
   const messages: Record<string, Record<string, Array<string>>> = {}
   for (const rule of rules) {
     places[rule] = {}
     messages[rule] = {}
   }
+  const twinCounts = places["twin-words"]
+  const twinMessages = messages["twin-words"]
   if (!ledgerOnly) {
     const read = yield* extractor.packageReader
     for (const pkg of selected) {
       const model = yield* read(pkg)
+      if (twinCounts && twinMessages) {
+        const repo = yield* Repo
+        const documentedTwins = A.filter(model.apis, (api) => A.some(api.twins, (twin) => twin.hasBlock))
+        for (const [file, records] of R.toEntries(A.groupBy(documentedTwins, (api) => api.source.file))) {
+          const source = yield* repo.text(repo.join(repo.root, file))
+          const plan = fixSource({ kind, file, source, records })
+          if (O.isSome(plan.problem)) return yield* RepoError.make({ path: file, message: plan.problem.value })
+          if (A.isReadonlyArrayNonEmpty(plan.leftTwins)) {
+            twinCounts[file] = plan.leftTwins.length
+            twinMessages[file] = plan.leftTwins
+          }
+        }
+      }
       for (const api of model.apis) {
-        if (kind === "leads" && hasLayoutDifference(api)) layoutDifferences++
         for (const hit of kind === "categories" ? categoryFindings(api) : leadFindings(api)) {
           const counts = places[hit.rule]
           const examples = messages[hit.rule]
@@ -120,10 +133,6 @@ export const checkDocRecords = Effect.fn("Docs.checkRecords")(function* (input: 
     }
     lines.push(out(`${law}  ${rule}: ${A.reduce(R.values(counts), 0, (n, m) => n + m)}`))
   }
-  if (kind === "leads" && !ledgerOnly)
-    lines.push(
-      out(`${law}  ${layoutDifferences} records differ only in whitespace or a final period; pending a decision`)
-    )
   return lines
 })
 
@@ -147,7 +156,8 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
     const model = yield* read(pkg)
     const byFile = A.groupBy(model.apis, (api) => api.source.file)
     let places = 0
-    let richer = 0
+    let removed = 0
+    let left = 0
     for (const module of model.modules) {
       const records = byFile[module.file]
       if (!records) continue
@@ -159,11 +169,12 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
       if (O.isSome(edit.problem)) return yield* RepoError.make({ path, message: edit.problem.value })
       if (write && source !== edit.text) yield* repo.write(path, edit.text)
       places += edit.places
-      richer += edit.richerTwins
+      removed += edit.removedTwins
+      left += edit.leftTwins.length
     }
     lines.push(
       out(
-        `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${richer} twin blocks have words absent from the value` : ""}`
+        `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${removed} twin blocks removed; ${left} twin blocks left` : ""}`
       )
     )
   }

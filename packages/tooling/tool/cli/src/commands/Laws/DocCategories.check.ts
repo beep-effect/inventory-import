@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { blockLines } from "../Docs/DocBlock.rules.ts"
 import type { DocApi } from "../Docs/DocModel.schema.ts"
 import { DocCategory } from "../Docs/DocModel.schema.ts"
 
@@ -18,7 +19,26 @@ import { DocCategory } from "../Docs/DocModel.schema.ts"
  *
  * @category constants
  */
-export const categoryRules = ["missing", "outside", "different", "duplicate"] as const
+export const categoryRules = ["missing", "outside", "different", "duplicate", "twin-words"] as const
+
+// A category inside a fenced example is part of the example.
+const twinWords = (raw: string) => {
+  let fenced = false
+  const lines = A.filter(blockLines(raw), (line) => {
+    const content = line.trim()
+    if (content.startsWith("```")) fenced = !fenced
+    return fenced || !/^@category(?:\s|$)/.test(content)
+  })
+  return A.join(lines, " ").replace(/\s+/g, " ").trim()
+}
+
+/**
+ * A documented twin stays for review when the retained block lacks its passage.
+ *
+ * @category predicates
+ */
+export const twinHasAdditionalWords = (blocks: { readonly twin: string; readonly value: string }) =>
+  !Str.includes(twinWords(blocks.twin))(twinWords(blocks.value))
 
 /**
  * Each category finding on an export, including repeated and empty tags.

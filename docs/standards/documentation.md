@@ -221,7 +221,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
 For a schema, and for a block of the domain kit (an event, a command, a rejection, an aggregate and the rest), the
 annotation's `description` is the only summary written by hand. A fixer writes it as the lead of the doc block, so
-hover still shows it, and a law refuses a lead that has drifted from it. The doc block keeps **When to use**,
+hover still shows it, and a law refuses a lead that has drifted from it. The comparison reads each run of whitespace, including line breaks, as one space. Every other character must match, including a final period. The doc block keeps **When to use**,
 **Details**, **Gotchas** and the examples. Every exported schema has `.annotate({ description })`, and an API field a
 person can leave out, or whose name is unclear, has `annotateKey`. Functions, types and services have a doc block
 only. Use `bun run beep docs fix leads` to preview the edits. That the annotation is there on a schema of the API: the OpenAPI
@@ -284,7 +284,7 @@ Check: `bun run beep laws doc-categories`
 for a `Command.make`, and `constants` for a `Metric.*`. A fixer writes these, and the law refuses a written value
 that disagrees. The rest are written by hand on functions. A property typed as a plain `(state) => boolean` is given
 the type the kit's invariants and relations take, so its category can be generated; until then its tag is written by
-hand. Use `bun run beep docs fix categories` to preview the edits.
+hand. An undocumented value takes the first documented twin’s block. The fixer removes a twin’s block when its words already appear together in the retained block, ignoring category lines and treating each run of whitespace as one space. It leaves a block with additional words untouched and counts it in the package’s twin-words ledger for the documentation loop to read. Use `bun run beep docs fix categories` to preview the edits.
 
 Check: `bun run beep laws doc-categories`
 

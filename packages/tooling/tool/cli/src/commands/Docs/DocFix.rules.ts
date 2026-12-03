@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import { ts } from "ts-morph"
 
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
+import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
 import { blockLines, readBlock } from "./DocBlock.rules.ts"
 import type { DocApi, DocRange } from "./DocModel.schema.ts"
 
@@ -165,8 +166,15 @@ export const fixSource = (input: {
   const host = hostsIn(parsed)
   const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
   const edits: Array<Edit> = []
-  const refused = (message: string) => ({ text: source, places: 0, richerTwins: 0, problem: O.some(message) })
-  let richerTwins = 0
+  const leftTwins: Array<string> = []
+  let removedTwins = 0
+  const refused = (message: string) => ({
+    text: source,
+    places: 0,
+    leftTwins: [],
+    removedTwins: 0,
+    problem: O.some(message)
+  })
   for (const api of records) {
     if (api.scope === "member") continue
     const node = O.getOrUndefined(host(api.source.range))
@@ -184,15 +192,12 @@ export const fixSource = (input: {
         if (!next) {
           next = O.exists(api.category, (facet) => facet.from === "generated")
             ? other.raw
-            : withCategory({ indent: site.indent, nl })(null)(other.raw)
-        } else {
-          const words = compact(
-            blockLines(other.raw)
-              .filter((line) => !line.trim().startsWith("@category"))
-              .join(" ")
-          )
-          if (words && !Str.includes(words)(compact(A.join(blockLines(next), " ")))) richerTwins++
+            : withCategory({ indent: site.indent, nl })(null)(other.raw) || "/** */"
+        } else if (twinHasAdditionalWords({ twin: other.raw, value: next })) {
+          leftTwins.push(`${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`)
+          continue
         }
+        removedTwins++
         const lineStart = parsed.getLineStarts()[parsed.getLineAndCharacterOfPosition(other.start).line] ?? 0
         const after = /^[ \t]*\r?\n/.exec(Str.slice(other.end)(source))
         const wholeLine = after !== null && /^[ \t]*$/.test(Str.slice(lineStart, other.start)(source))
@@ -223,5 +228,5 @@ export const fixSource = (input: {
     Order.mapInput(Order.flip(Order.Number), (edit: Edit) => edit.start)
   ))
     text = Str.slice(0, edit.start)(text) + edit.text + Str.slice(edit.end)(text)
-  return { text, places: edits.length, richerTwins, problem: O.none<string>() }
+  return { text, places: edits.length, leftTwins, removedTwins, problem: O.none<string>() }
 }

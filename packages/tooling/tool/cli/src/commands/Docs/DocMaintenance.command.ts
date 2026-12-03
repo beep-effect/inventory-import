@@ -47,7 +47,7 @@ export const docsFixCommand = Command.make("fix").pipe(
   Command.withDescription("Preview or apply generated categories and annotation leads"),
   example({ words: "categories", does: "Previews generated categories and twin block removals" }),
   Command.withSubcommands([
-    fix("categories")("Write generated categories and remove twin blocks"),
+    fix("categories")("Write generated categories and remove twin blocks whose words the value retains"),
     fix("leads")("Copy annotation descriptions into doc-block leads")
   ])
 )

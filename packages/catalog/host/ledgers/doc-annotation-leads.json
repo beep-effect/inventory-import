@@ -1,7 +1,7 @@
 {
   "packages/catalog/host/src/ImportBatchStore.adapter.ts": 1,
   "packages/catalog/host/src/ItemStore.adapter.ts": 1,
-  "packages/catalog/host/src/internal/auditLine.ts": 1,
+  "packages/catalog/host/src/internal/auditLine.ts": 2,
   "packages/catalog/host/src/internal/changeInsert.ts": 1,
   "packages/catalog/host/src/internal/importKit.ts": 1,
   "packages/catalog/host/src/internal/importRows.ts": 11,
