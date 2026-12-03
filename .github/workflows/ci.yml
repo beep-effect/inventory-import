@@ -471,6 +471,13 @@ jobs:
           TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
+      # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
+      # packages/catalog/domain/test/Catalog.verify.test.ts); a push to main and the nightly leave the variable unset
+      # and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). Only this part sets it, so the proofs'
+      # and the fold's hashes stay those main writes, and the search's own hash holds it (its `env` in turbo.json).
+      - name: A smaller search on a pull request
+        if: ${{ github.event_name == 'pull_request' && matrix.part == 'verify' }}
+        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
       - name: Run this part
         if: ${{ steps.profile.outputs.run != 'false' }}

@@ -18,6 +18,8 @@
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src test",
+    "mutants": "beep-cli mutants . --all",
+    "mutants:sample": "beep-cli mutants . --sample",
     "test": "vitest run"
   },
   "dependencies": {

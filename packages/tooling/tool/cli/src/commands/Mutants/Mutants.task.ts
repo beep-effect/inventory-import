@@ -1065,15 +1065,12 @@ export const mutants: {
     const loadBefore = yield* loadAverage()
     yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
 
-    // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
-    // an empty folder, so a copy another job is making keeps it.
+    // The copy goes however its run ends; the folder of copies stays, as the run's `results.tsv` is written there.
+    // Removing it once it held nothing raced the next job: between that job's `mkdir -p` and its `mktemp`, a copy
+    // just removed left the folder empty, the `rmdir` took it, and `mktemp` failed with no folder to make the copy in
+    // (main's CI, usage-domain's sample, 2026-12-03).
     const removed = (copy: string) =>
-      repo
-        .remove(copy)
-        .pipe(
-          Effect.andThen(repo.run("rmdir", [home])),
-          Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" })
-        )
+      repo.remove(copy).pipe(Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" }))
 
     /** Copies the package, makes the change (none for the baseline), runs vitest, and removes the copy. */
     const runCopy: {

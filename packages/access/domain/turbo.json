@@ -1,0 +1,67 @@
+{
+  "$schema": "../../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The mutants of who may do what (`mutants/mutants.json`, read by the repository's runner, `beep-cli mutants`;
+    // packages/catalog/domain/mutants/README.md says how a run works): each one change to a People handler, the
+    // last-admin rule, the in-memory people store, the session, the member directory, the sign-up rule, the stage's
+    // password or the audit trail. No proof reads this package, so each runs against the package's test files the
+    // mutants file names in `stories`, which must notice it. Both read the whole of `src` (every mutant's file and
+    // what the tests import), the tests and their support, and the mutants themselves, and are replayed until one
+    // changes. `bun run beep laws model-inputs` holds each list against every file the mutants file names and what
+    // they import. The CLI's `transit` brings the runner's source; the kernel's, the contract's, the schema kit's and
+    // the identity kit's bring what the package is built on.
+    "mutants:sample": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/access-contract#transit",
+        "@beep/schema#transit",
+        "@beep/identity#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/packages/access/contract/package.json",
+        "$TURBO_ROOT$/packages/access/contract/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/access-contract#transit",
+        "@beep/schema#transit",
+        "@beep/identity#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "test/**",
+        "mutants/**",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/packages/access/contract/package.json",
+        "$TURBO_ROOT$/packages/access/contract/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    }
+  }
+}

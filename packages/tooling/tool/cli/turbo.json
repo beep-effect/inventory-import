@@ -201,7 +201,7 @@
       "outputs": []
     },
     // The root's own .ts files and each package's vitest.config.ts type-check (tsconfig.config.json). Only the
-    // linter of `//#deprecated:check` reads that project otherwise, and an import that does not resolve there would
+    // linter of `deprecated:check` reads that project otherwise, and an import that does not resolve there would
     // hide a deprecated call.
     "configs:check": {
       "dependsOn": ["patches:installed"],
