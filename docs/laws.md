@@ -32,6 +32,17 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A decision's file name is the only one of its name** (Benjamin, 2026-12-03, "Unique file names (Recommended)",
+  explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md;
+  `docs:check`, `Decisions/Decisions.check.ts`): no two files of the `decisions/` folders under `explorations/`,
+  `goals/` and the root `decisions/` share a file name; a pointer qualified by its packet was rejected. Each refusal
+  names the file name and every file that has it. Give each its packet's name in the slug
+  (`2026-12-03-the-documentation-brief-matches.md`) with `git mv`, and follow every link to it. The law has no
+  ledger: nine of the ten files that shared a name on 2026-12-03 were renamed so, the tenth keeping a name now its
+  own, and it starts at none. What it does not see: the pointer law (under "Comments carry the why") finds a
+  decision by its slug, the name without its date, so two files of one slug on two days pass here and a pointer to
+  that slug is refused there (`2026-11-29-the-brief-matches.md` and `2026-12-03-the-brief-matches.md` are such a
+  pair).
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
   `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
   under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can

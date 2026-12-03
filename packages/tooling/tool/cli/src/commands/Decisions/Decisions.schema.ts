@@ -111,7 +111,7 @@ export declare namespace Decision {
 
 /**
  * What `docs check` finds of the decisions: a frozen log changed or gone, a new log, a decision file misnamed or
- * without its frontmatter, or all of it held.
+ * without its frontmatter, a file name two decision files share, or all of it held.
  *
  * @category schemas
  */
@@ -123,6 +123,10 @@ export const DecisionsFinding = S.TaggedUnion({
   Unreadable: {
     file: fileKey,
     field: S.String.pipe(S.annotateKey({ description: "The frontmatter field that is missing or wrong" }))
+  },
+  SharedName: {
+    name: S.String.pipe(S.annotateKey({ description: "The file name, `<date>-<slug>.md`, that more than one has" })),
+    files: S.Array(fileKey).pipe(S.annotateKey({ description: "Each decision file of that name, from the root" }))
   },
   Held: {
     frozen: S.Int.pipe(S.annotateKey({ description: "How many frozen logs are as they were frozen" })),
@@ -149,6 +153,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "NewLog"; readonly file: string }
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
+    | { readonly _tag: "SharedName"; readonly name: string; readonly files: ReadonlyArray<string> }
     | { readonly _tag: "Held"; readonly frozen: number; readonly decisions: number }
 }
 

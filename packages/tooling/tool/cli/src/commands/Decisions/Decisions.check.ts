@@ -1,7 +1,8 @@
 /**
  * The part of `docs check` that holds the decisions: the logs frozen on 2026-11-29 are byte for byte what was frozen
  * (`frozen.json` beside this file names each with its SHA-256), no new `DECISIONS.md` or `VERDICTS.md` appears, and a
- * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state.
+ * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state. No two files of
+ * the repository's `decisions/` folders share a file name.
  *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
  * `main` and in a checkout with no history.
@@ -58,9 +59,15 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file} has no usable '${name}' in its frontmatter. A decision says type: Decision, title:, date: (the day in its\n` +
         "    name) and state: (open, answered or superseded)."
     ),
+  SharedName: ({ name, files }) =>
+    fail(
+      `${A.length(files)} decision files are named ${name}: ${A.join(files, ", ")}. A decision file's name is the\n` +
+        "    repository's only one of it: add the packet's name to each slug (2026-12-03-the-documentation-brief-matches.md)\n" +
+        "    with git mv, and follow every link to it."
+    ),
   Held: ({ frozen, decisions: count }) =>
     out(
-      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named and say their state`
+      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named, no two alike, and say their state`
     )
 })
 
@@ -136,7 +143,11 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => lacks(file, text)),
     { concurrency: 1 }
   )
-  const refused = A.flatten([A.flatten(frozen), fresh, A.flatten(unwhole)])
+  const shared = A.map(
+    A.filter(R.toEntries(A.groupBy(own, baseName)), ([, named]) => A.length(named) > 1),
+    ([name, named]) => DecisionsFinding.cases.SharedName.make({ name, files: named })
+  )
+  const refused = A.flatten([A.flatten(frozen), fresh, A.flatten(unwhole), shared])
   return A.isReadonlyArrayNonEmpty(refused)
     ? refused
     : A.of<DecisionsFinding>(
