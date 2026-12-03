@@ -21,3 +21,4 @@ delegated decisions to it: it is listed for him to confirm.
   sit side by side in the client, with a third `Api.runtime.ts` in the app).
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), step 9.
 - Reverse: rename the file back and change its 7 readers' import lines.
+- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02.

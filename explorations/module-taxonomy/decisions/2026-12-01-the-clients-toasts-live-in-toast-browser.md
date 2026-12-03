@@ -21,3 +21,4 @@ for him to confirm.
   an error's words: it draws).
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), step 9.
 - Reverse: rename the file to `SayError.browser.ts` and change its readers' import lines.
+- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02.

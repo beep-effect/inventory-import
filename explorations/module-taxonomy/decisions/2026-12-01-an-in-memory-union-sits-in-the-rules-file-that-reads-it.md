@@ -21,3 +21,4 @@ is listed for him to confirm.
   describes).
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), step 10.
 - Reverse: move each union to a value file of its own and change its readers' import lines. No behaviour changes.
+- Confirmed: Benjamin confirmed this by dialog with the orchestrator on 2026-12-02.
