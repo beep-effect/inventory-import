@@ -32,6 +32,7 @@ Each report was written by one reader and then checked against its sources by a 
 - [09 A trial page on effect/ui](research/09-a-trial-page-on-effect-ui.md)
 - [10 A category taxonomy](research/10-a-category-taxonomy.md)
 - [11 A judged sample of comments](research/11-a-judged-sample-of-comments.md)
+- [13 ts-morph on this project](research/13-ts-morph-on-this-project.md), the probe of doc-standard, step 3
 
 ## What the research changed
 

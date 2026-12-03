@@ -24,7 +24,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 
 import * as Span from "@beep/observability/Span"
 
-import { D1BatchMismatch, D1Error } from "./D1.errors.ts"
+import { D1BatchMismatch, D1CheckRefused, D1Error } from "./D1.errors.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1")
@@ -116,7 +116,7 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   )
   const results = yield* client
     .batch(A.map(built, (query) => query.statement))
-    .pipe(Effect.mapError(D1Error.atExecution))
+    .pipe(Effect.catch(D1CheckRefused.orExecution))
   yield* Span.note({ "db.response.returned_rows": A.reduce(results, 0, (total, rows) => total + rows.length) })
   // One answer is owed per statement; a pairing that drops the surplus would report success for a statement that was
   // never answered. The batch may have committed by now, so it dies with both counts instead of being tried again.
@@ -150,14 +150,16 @@ function batchOn<E, R>(options: {
 export interface D1Shape {
   /**
    * Runs one statement on its own, then decodes its answer. A decode-stage failure can follow a committed write,
-   * so retrying after that failure can repeat the write.
+   * so retrying after that failure can repeat the write. A write refused by one of our named checks dies with
+   * `D1CheckRefused`; every other SQL failure is a `D1Error` at `execute`.
    */
   readonly run: <A, E, R>(query: Pending<A, E, R>) => Effect.Effect<A, E | D1Error, R>
   /**
    * Runs statements as one atomic D1 batch: all of them land or none does. A statement that checks a condition
    * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch. Result decoding happens
    * after SQL execution. A decode-stage failure can follow committed writes, so retrying the batch after that
-   * failure can repeat those writes.
+   * failure can repeat those writes. A statement refused by one of our named checks makes the batch write nothing and
+   * die with `D1CheckRefused`.
    */
   readonly batch: <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
     queries: Queries
@@ -210,7 +212,7 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
       const run: D1Shape["run"] = <A, E, R>(query: Pending<A, E, R>): Effect.Effect<A, E | D1Error, R> =>
         Effect.flatMap(query, (built) =>
           built.statement.pipe(
-            Effect.mapError(D1Error.atExecution),
+            Effect.catch(D1CheckRefused.orExecution),
             Effect.tap((rows) => Span.note({ "db.response.returned_rows": rows.length })),
             Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.during("decode", 0))))
           )

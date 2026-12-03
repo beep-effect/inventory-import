@@ -13,7 +13,7 @@ Build the definition on `@inventory/form` with `make` from the context's forms m
 an Effect for the submit. The screen opens the definition with `<form>.useForm(...)` and draws its bound fields.
 An independent one-box action, an edit in a cell or a search box can keep its existing atoms.
 
-**Check.** Read the definition, the context's `Forms.runtime.ts` and the screen together. Compare their wiring
+**Check.** Read the definition, the context's `<Context>Forms.runtime.ts` and the screen together. Compare their wiring
 with the [item editor](../../packages/catalog/web/src/ItemEdit.form.ts).
 [Form layer decision](../../explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md)
 
@@ -54,8 +54,9 @@ Pass the context's words to `makeForms` once in its forms module. Give the layer
 and the sentences for issues in a refused request. Keep `sayError` and `sayCause` on the context side.
 
 **Check.** `git grep -nE '@inventory/client/(SayError|Toast)' -- packages/foundation/ui-system/form/src`
-gives no hits. Follow the words from [the catalog forms module](../../packages/catalog/web/src/Forms.runtime.ts)
-into the form definition and check the sentence shown for a refused request.
+gives no hits. Follow the words from
+[the catalog forms module](../../packages/catalog/web/src/Catalog/CatalogForms.runtime.ts) into the form definition and
+check the sentence shown for a refused request.
 
 ## FO-6. Mark every problem on Save and focus the first marked box
 

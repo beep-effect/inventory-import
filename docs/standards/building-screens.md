@@ -39,7 +39,7 @@ status: draft
   only shrink.
 - **A screen declares one component, named for its file; a component file's exports start with its stem.**
   `ItemsPage.screen.tsx` declares `ItemsPage` and nothing else: its pieces are components in `.component.tsx` files of
-  its module, a constant it draws (`lazyScreen(…)`, or an alias of another component) and a capitalised function that
+  its module, a constant it draws (`React.lazy(…)`, a factory's result, or an alias of another component) and a capitalised function that
   returns text included, and so is a function component declared inside its component, which is made anew on every
   draw and loses its state (a local constant of another value, `const Icon = open ? A : B`, is not one). Every component a `<Stem>.component.tsx` exports is `<Stem>` or starts with it, a compound
   spelled flat (`PageHeader`, `PageHeaderContent`, `PageHeaderTitle`); a part it does not export is free. A

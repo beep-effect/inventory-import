@@ -6,7 +6,7 @@
  * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
  *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
  *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI
- *   .tsx is a component"), and a constant the file draws as JSX, `lazyScreen(…)`, `React.lazy(…)` or an alias of
+ *   .tsx is a component"), and a constant the file draws as JSX, `React.lazy(…)`, a factory's result or an alias of
  *   another component (2026-11-30, "a lazyScreen constant is a second component": no unread way around the rule). A
  *   screen whose one component is named otherwise, or leaves the file under another name, is refused, and so is a
  *   screen that declares none. A screen is read at every depth (2026-11-30, "a component declared inside a screen's
@@ -20,7 +20,7 @@
  *   is its stem or starts with it (2026-11-29, "a house compound component is spelled flat": `PageHeader`,
  *   `PageHeaderContent`, `PageHeaderSkeleton`). A skeleton is held by that name alone (2026-11-30, "a skeleton is held
  *   by its name, not a slot"): no `data-slot` is read. A component the file does not export is its own business and
- *   passes, the app's `lazyScreen` constants in `App.component.tsx` and `Workspace.component.tsx` among them.
+ *   passes.
  *
  * The stem is the file's name before its ending, whatever folder it sits in (`Notices/KeptNotices.component.tsx` is
  * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
@@ -30,8 +30,8 @@
  * or `var` (the finder reads `const` only, at every depth), a `memo(Inner)` the screen does not draw (passed on as a
  * value: the finder sees no component), anything declared inside a
  * function of a component file (its rule binds the exports, which are at the top), a re-export of another file's
- * component, a constant drawn only through a member (`<ReviewGallery.value />` of an `O.some(lazyScreen(…))`: the finder sees no
- * name drawn), a class component (the finder counts none), and whether a component file has a root named for its stem
+ * component, a constant drawn only through a member (`<Gallery.value />` of an `O.some(Component)`: the finder sees
+ * no name drawn), a class component (the finder counts none), and whether a component file has a root named for its stem
  * at all.
  *
  * The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place being read when the scan before

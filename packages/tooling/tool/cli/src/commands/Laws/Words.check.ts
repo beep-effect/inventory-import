@@ -11,9 +11,9 @@
  *
  * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. `noticeWords` (`packages/catalog/web/src/Notices/Notices.rules.ts`) is listed by Benjamin's ruling
- * of 2026-11-30 and renamed `noticeSentence` in catalog-web's own step. A file's line comes off in the commit that
- * fixes it.
+ * its first place. `noticeSentence` (`packages/catalog/web/src/Notices/Notices.rules.ts`) was listed as `noticeWords`
+ * by Benjamin's ruling of 2026-11-30 until catalog-web's own step renamed it. A file's line comes off in the commit
+ * that fixes it.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *
