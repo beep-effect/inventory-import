@@ -81,3 +81,5 @@ From [the exploration's DECISIONS](../../explorations/ideal-architecture/DECISIO
 "step 0" (what is cleared, the cookie rename), "strictness" (stages A to D), "packages" (`@beep/*` and
 `@inventory/*` scopes). Recommendations taken here where no answered decision settles the point are listed in
 [PLAN](PLAN.md) under "Choices made".
+
+Opened from steps 0 to 2; accepted as opened ("packets"). [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

@@ -79,3 +79,5 @@ change to what `authOptions.ts` configures; the vendored kit untouched; the cont
 In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "kernel-drivers brief", "D1
 driver", "AI driver name", "rules reach", "CurrentActor", "kernel identity", "model route and retries", "model status
 types"; and "file naming", "shared kit", "strictness", "schema form".
+
+Opened from step 5, [BRIEF-kernel-drivers.md](../../explorations/ideal-architecture/BRIEF-kernel-drivers.md).

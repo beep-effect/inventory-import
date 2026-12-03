@@ -69,3 +69,5 @@ A step that meets a new question writes it there.
 Each working or trade term has a file and a stable identifier. The glossary is generated from those files,
 and the document check verifies its contents and its typed references. The [closing history](history/2026-12-03-close.md)
 records the original trade rows, the ERP vocabulary lookup and the incoming-link check.
+
+Opened from [the packet brief](../../explorations/knowledge-format/BRIEF.md). One file a term, the glossary page generated. Waits on: `documents-graph` 5.

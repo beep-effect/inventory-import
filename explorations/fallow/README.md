@@ -5,7 +5,6 @@ description: How fallow (dead code, dependencies, duplication, health, cycles, c
 status: graduated
 stage: graduated
 next: nothing; the goal `fallow` is done once its pull request 2 (#151) merges
-goals: [fallow]
 ---
 
 # Fallow
@@ -26,3 +25,7 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only 
   every tsconfig named for type-aware analysis, and the audit's gate on. Decision 9 could not be met as written
   (fallow's own abstentions leave any run partial), so decision 14 is open.
 - 2026-11-29: decision 14 answered: type-aware analysis stays out of CI until fallow counts its abstentions apart.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/fallow`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/fallow[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

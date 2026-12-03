@@ -46,3 +46,5 @@ From the brief's No-gos: no context packages, no `@inventory/client`; no change 
 ## Decisions
 
 [DECISIONS.md, "ui-packages brief"](../../explorations/ideal-architecture/DECISIONS.md).
+
+Opened from step 6, [BRIEF-ui-packages.md](../../explorations/ideal-architecture/BRIEF-ui-packages.md).
