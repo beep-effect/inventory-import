@@ -17,7 +17,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
@@ -66,14 +66,19 @@ export const longestLaws: ReadonlyArray<string> = [
  * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
  * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
  */
-export const checkLaws = Effect.fn("Check.laws")(function* (
-  args: ReadonlyArray<string>
-): Effect.fn.Return<
+export const checkLaws = Effect.fn("Check.laws")(function* ({
+  args,
+  shard
+}: {
+  readonly args: ReadonlyArray<string>
+  readonly shard: "all" | "root" | "documentation"
+}): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const laws = yield* rootLaws()
+  const all = yield* rootLaws()
+  const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
   const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
   const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
