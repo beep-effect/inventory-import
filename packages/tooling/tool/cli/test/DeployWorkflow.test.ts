@@ -7,7 +7,7 @@
  * fails here. The shell guard in it (the refusal of every stage but a preview) and the step that shows a deploy's plan
  * are run, not only read. What an action does is not read: its name and version are.
  * No runner is started: `release verify-head`'s own tests hold the guard that the release-tag job runs, and `Ci.test.ts`
- * runs the two that are commands, staging's "only main's head" (`ci main-head`) and production's "still the release
+ * runs the two that are commands, staging's "unless a newer commit passed" (`ci staging-turn`) and production's "still the release
  * branch's head" after the approval (`ci release-head`), on the cases this file ran them on as shell.
  *
  * @packageDocumentation
@@ -57,6 +57,7 @@ class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
     "runs-on": S.String,
     "timeout-minutes": S.Int,
     environment: S.optionalKey(S.String),
+    permissions: S.optionalKey(S.Record(S.String, S.String)),
     outputs: S.optionalKey(S.Record(S.String, S.String)),
     concurrency: S.optionalKey(S.Struct({ group: S.String, "cancel-in-progress": S.Boolean })),
     env: S.optionalKey(S.Record(S.String, S.String)),
@@ -144,7 +145,7 @@ const refusePreviewOnly = `case "$STAGE" in
 esac
 `
 // The two guards that are commands (Ci.command.ts), each told the commit CI checked.
-const onlyMainsHead = 'bun run beep ci main-head "$CHECKED"'
+const unlessANewerPassed = 'bun run beep ci staging-turn "$CHECKED"'
 const onlyTheBranchsHead = 'bun run beep ci release-head "$BRANCH" "$TAG" "$CHECKED"'
 
 layer(here)("the deploy workflow", (it) => {
@@ -157,6 +158,14 @@ layer(here)("the deploy workflow", (it) => {
         workflow_run: { workflows: ["CI"], types: ["completed"], branches: ["main", "release/**"] }
       })
       expect(workflow.permissions).toEqual({ contents: "read" })
+      // Staging's guard asks GitHub for main's last passing run, so that job alone may also read the runs.
+      expect(each(workflow.jobs, (job) => job.permissions ?? {})).toEqual({
+        preview: {},
+        cleanup: {},
+        staging: { contents: "read", actions: "read" },
+        "release-tag": {},
+        production: {}
+      })
     })
   )
 
@@ -271,7 +280,7 @@ layer(here)("the deploy workflow", (it) => {
         cleanup: ["(Refuse any stage but a preview)", install, "(Destroy the preview)"],
         staging: [
           install,
-          "(Deploy only the commit main is at)",
+          "(Deploy unless a newer commit of main passed)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
           "(Deploy staging)"
@@ -339,7 +348,8 @@ layer(here)("the deploy workflow", (it) => {
         // The whole history: the preview's profile compares the pull request with its base.
         preview: [{ "fetch-depth": 0 }],
         cleanup: [{}],
-        staging: [{ ref: "${{ github.event.workflow_run.head_sha }}" }],
+        // The whole history: staging's guard asks git which of two commits of main is the newer.
+        staging: [{ ref: "${{ github.event.workflow_run.head_sha }}", "fetch-depth": 0 }],
         "release-tag": [{ ref: "main", "fetch-depth": 0 }],
         production: [{ ref: "${{ github.event.workflow_run.head_sha }}" }]
       })
@@ -367,7 +377,7 @@ layer(here)("the deploy workflow", (it) => {
         install,
         "Destroy the preview"
       ])
-      // Everything after staging's "only main's head" step waits for its answer. The guard is a command, so the
+      // Everything after staging's "unless a newer commit passed" step waits for its answer. The guard is a command, so the
       // setup and the install before it always run.
       const staging = R.get(jobs, "staging").pipe(O.getOrThrow).steps
       expect(A.map(staging, (step) => `${step.name ?? step.uses ?? step.run}: ${step.if ?? "always"}`)).toEqual([
@@ -375,13 +385,14 @@ layer(here)("the deploy workflow", (it) => {
         "actions/setup-node@v4: always",
         "oven-sh/setup-bun@v2: always",
         `${install}: always`,
-        "Deploy only the commit main is at: always",
+        "Deploy unless a newer commit of main passed: always",
         "Show the plan: steps.head.outputs.deploy == 'true'",
         "Stop a plan that loses the database: steps.head.outputs.deploy == 'true'",
         "Deploy staging: steps.head.outputs.deploy == 'true'"
       ])
       expect(
-        A.findFirst(staging, (step) => step.name === "Deploy only the commit main is at").pipe(O.getOrThrow).id
+        A.findFirst(staging, (step) => step.name === "Deploy unless a newer commit of main passed").pipe(O.getOrThrow)
+          .id
       ).toBe("head")
     })
   )
@@ -506,11 +517,14 @@ layer(here)("the deploy workflow", (it) => {
           runs("Destroy the preview", 'bunx alchemy destroy --stage "$STAGE" --yes', {})
         ],
         staging: [
-          checkout(ciCommit),
+          checkout({ ...ciCommit, "fetch-depth": 0 }),
           node(),
           bun(),
           runs("", install, {}),
-          runs("Deploy only the commit main is at", onlyMainsHead, { when: "always", told: { CHECKED: ciSha } }),
+          runs("Deploy unless a newer commit of main passed", unlessANewerPassed, {
+            when: "always",
+            told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
+          }),
           runs("Show the plan", showThePlan("staging"), { when: onHead }),
           runs("Stop a plan that loses the database", planGuard, { when: onHead }),
           runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", { when: onHead })
