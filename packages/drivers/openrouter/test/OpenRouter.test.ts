@@ -38,12 +38,12 @@ import * as Meter from "@beep/observability/Meter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
+import { modelCalls, modelCost, modelTokens } from "@beep/openrouter/OpenRouterMetrics"
 import type { ModelAnswer } from "@beep/openrouter/OpenRouterModel"
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { modelCalls, modelCost, modelTokens } from "../src/OpenRouter.metrics.ts"
 import { $OpenrouterId } from "../src/internal/identity.ts"
 import { ask } from "../src/internal/plan.ts"
 
