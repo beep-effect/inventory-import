@@ -28,7 +28,7 @@ import type { Break, FileClass } from "./Internals.schema.ts"
 import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
 import { isVendored, layerOf } from "./Kinds.schema.ts"
 import type { FileRead, PackageRead } from "./internal/internalsCode.ts"
-import { isInternalPath, judgePackage, readLinks, targetsOf } from "./internal/internalsCode.ts"
+import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } from "./internal/internalsCode.ts"
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Internals.check")
@@ -112,7 +112,8 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
         is: classOf({ within, vendored }),
         code,
         vendored,
-        links: code ? readLinks({ file, source }) : []
+        links: code ? readLinks({ file, source }) : [],
+        signatures: code ? readSignatures({ file, source }) : []
       }
     }),
     { concurrency: 1 }

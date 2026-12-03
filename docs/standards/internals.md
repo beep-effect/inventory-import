@@ -108,8 +108,10 @@ type arrives by a type import, an ordinary import or a namespace. The type is de
 another public file both import
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-law-reads-exported-signatures-for-internal-types.md)).
 A type that is inferred and never written is not seen by the law; a reviewer asks it of a new export: does its
-inferred type name something under `internal/`? Check: `laws internals`, rule `internal-type-import`, lists every
-type a public file imports from `internal/`; the reading of signatures and its refusal are built at step 13.
+inferred type name something under `internal/`? Check: `laws internals`, rule `internal-signature`. It reads what
+an exported declaration of a file a key opens states: a stated type, a function's parameters and result, the whole of
+a type, an interface and a namespace, and for a class what it extends, the values that expression is given and its
+members' stated types. A name taken from `identity.ts` is not counted.
 
 ### PS-8. `internal/` is private to its package, and makes no cycle
 

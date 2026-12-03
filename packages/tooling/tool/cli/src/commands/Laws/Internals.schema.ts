@@ -31,13 +31,11 @@ export const InternalsRule = LiteralKit([
   "index-key",
   "barrel",
   "reexported-internal",
-  "internal-type-import",
+  "internal-signature",
   "internal-cycle",
   "unexported-import",
   "self-import",
   "internal-name",
-  "nested-internal",
-  "no-identity",
   "unexported-public"
 ]).pipe($I.annoteSchema("InternalsRule", { description: "A rule of the public-surface standard that the law reads" }))
 
@@ -60,13 +58,11 @@ export declare namespace InternalsRule {
     | "index-key"
     | "barrel"
     | "reexported-internal"
-    | "internal-type-import"
+    | "internal-signature"
     | "internal-cycle"
     | "unexported-import"
     | "self-import"
     | "internal-name"
-    | "nested-internal"
-    | "no-identity"
     | "unexported-public"
 }
 

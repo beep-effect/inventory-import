@@ -36,6 +36,7 @@ const tree: Tree = {
   "packages/bare/src/Bare.ts": "export const bare = 1\n",
   "packages/lib/package.json": json({ name: "@t/lib", exports: { "./Open": "./src/Open.ts" } }),
   "packages/lib/src/Open.ts": "export const open = 1\n",
+  "packages/lib/src/Loose.ts": "export const loose = 1\n",
   "packages/lib/src/internal/identity.ts": identity,
   "packages/host/package.json": A.join(
     [
@@ -90,7 +91,7 @@ describe("laws internals", () => {
       const said = yield* inTree(tree, report(everything))
       expect(said.failed).toBe(false)
       expect(printed(said)).toEqual([
-        "out: internals:check  read 3 workspaces, 15 files: 7 public, 6 internal, 2 test, 0 vendored, 0 generated",
+        "out: internals:check  read 3 workspaces, 16 files: 8 public, 6 internal, 2 test, 0 vendored, 0 generated",
         "out: internals:check  no-exports: 1",
         "out: internals:check  exported-internal: 1",
         "out: internals:check  reachable-internal: 1",
@@ -100,13 +101,11 @@ describe("laws internals", () => {
         "out: internals:check  index-key: 2",
         "out: internals:check  barrel: 2",
         "out: internals:check  reexported-internal: 1",
-        "out: internals:check  internal-type-import: 1",
+        "out: internals:check  internal-signature: 1",
         "out: internals:check  internal-cycle: 1",
         "out: internals:check  unexported-import: 2",
         "out: internals:check  self-import: 1",
         "out: internals:check  internal-name: 1",
-        "out: internals:check  nested-internal: 1",
-        "out: internals:check  no-identity: 1",
         "out: internals:check  unexported-public: 1",
         "out: no-exports  packages/bare  packages/bare/package.json:1  no exports field",
         `out: exported-internal  ${host}  ${host}/package.json:5  ./Secret opens ./src/internal/secret.ts`,
@@ -120,15 +119,50 @@ describe("laws internals", () => {
         `out: barrel  ${host}  ${host}/src/Folder/index.ts:1  an index file`,
         `out: barrel  ${host}  ${host}/src/index.ts:1  an index file`,
         `out: reexported-internal  ${host}  ${host}/src/Thing.ts:6  re-exports from "./internal/secret.ts"`,
-        `out: internal-type-import  ${host}  ${host}/src/Thing.ts:1  the type Hidden from "./internal/Hidden.value.ts"`,
+        `out: internal-signature  ${host}  ${host}/src/Thing.ts:8  Kept names Hidden of "./internal/Hidden.value.ts"`,
         `out: internal-cycle  ${host}  ${host}/src/internal/loop.ts:1  "../Thing.ts" imports this file back`,
         `out: unexported-import  ${host}  ${host}/cli/src/Run.ts:1  "@t/lib/Closed" is not exported`,
         `out: unexported-import  ${host}  ${host}/src/Thing.ts:4  "@t/lib/Closed" is not exported`,
         `out: self-import  ${host}  ${host}/src/Thing.ts:3  "@t/host/Thing"`,
         `out: internal-name  ${host}  ${host}/src/internal/Hidden.value.ts:1  a kind ending (.value)`,
-        `out: nested-internal  ${host}  ${host}/src/Deep/internal:1  no file named for Deep is beside it`,
-        "out: no-identity  packages/bare  packages/bare/src/internal/identity.ts:1  the file is not there",
-        `out: unexported-public  ${host}  ${host}/src/Loose.ts:1  outside internal/, and no key opens it`
+        "out: unexported-public  packages/lib  packages/lib/src/Loose.ts:1  outside internal/, and no key opens it"
+      ])
+    })
+  )
+
+  it.effect(
+    "an exported signature that names what internal/ declares is listed, by a type, a value or a namespace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const leaking: Tree = {
+        "packages/lib/package.json": json({ name: "@t/lib", exports: { "./Open": "./src/Open.ts" } }),
+        "packages/lib/src/Open.ts": A.join(
+          [
+            'import { $I } from "./internal/identity.ts"',
+            'import type { Row } from "./internal/rows.ts"',
+            'import { RowSchema, helper } from "./internal/rows.ts"',
+            'import * as Rows from "./internal/rows.ts"',
+            "export const take = (row: Row): number => helper(row)",
+            "export class State extends Made<State>()({ rows: List(RowSchema) }, $I.note()) {}",
+            "export interface Shape { readonly one: Rows.Row }",
+            "export declare namespace State { export type Encoded = { readonly rows: ReadonlyArray<Row> } }",
+            "const inside = (row: Row): Row => row",
+            "export const inferred = helper(inside)",
+            ""
+          ],
+          "\n"
+        ),
+        "packages/lib/src/internal/identity.ts": identity,
+        "packages/lib/src/internal/rows.ts":
+          "export type Row = number\nexport const RowSchema = 1\nexport const helper = 1\n"
+      }
+      const said = yield* inTree(leaking, report({ ...everything, rule: O.some("internal-signature") }))
+      expect(printed(said)).toEqual([
+        "out: internals:check  read 1 workspaces, 3 files: 1 public, 2 internal, 0 test, 0 vendored, 0 generated",
+        "out: internals:check  internal-signature: 4",
+        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:5  take names Row of "./internal/rows.ts"',
+        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:6  State names RowSchema of "./internal/rows.ts"',
+        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:7  Shape names Rows of "./internal/rows.ts"',
+        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:8  State names Row of "./internal/rows.ts"'
       ])
     })
   )
