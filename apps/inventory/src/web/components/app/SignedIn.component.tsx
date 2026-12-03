@@ -165,7 +165,10 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
     <AppShell title={props.title}>
       {O.isSome(error) ? (
         <Alert variant="destructive" className="mx-auto max-w-sm">
-          <AlertTitle>Could not open the app</AlertTitle>
+          {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}
+          <AlertTitle>
+            {S.is(ChunkNotLoaded)(error.value) ? sayError(error.value, { fields: {} }).title : "Could not open the app"}
+          </AlertTitle>
           <AlertDescription>
             <p>
               {sayError(error.value, { fields: {} }).sentence}

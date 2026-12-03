@@ -64,10 +64,7 @@ describe("a Better Auth client that did not load", () => {
       const said = refusalOf(result)
       const offered = reloadOffered(result)
       assertTrue(offered, "Reload takes the button's place")
-      assertSome(
-        said.pipe(O.map(({ title, sentence }) => `${title}. ${sentence}`)),
-        "A newer version is out. Reload to carry on."
-      )
+      assertSome(said.pipe(O.map(({ sentence }) => sentence)), "A newer version is out. Reload to carry on.")
     })
   )
 })

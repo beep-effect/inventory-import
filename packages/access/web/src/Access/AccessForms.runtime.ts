@@ -13,7 +13,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
-import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { failureOf, sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
 
@@ -51,7 +52,13 @@ const requestIssues = (error: unknown): O.Option<ReadonlyArray<PathIssue>> =>
 export const accessForms = makeForms({
   // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
   // failure on our side keeps its reference, which the form's alert draws under the sentence.
-  say: sayCause({ fields: {} }),
+  // A piece of the page's code that did not load is said with its title in the sentence ("A newer version is out.
+  // Reload to carry on."): the sign-in form draws its problem as a line with no title, where "Reload to carry on."
+  // alone would not say why.
+  say: (cause) =>
+    O.map(sayCause(cause, { fields: {} }), (said) =>
+      O.exists(failureOf(cause), S.is(ChunkNotLoaded)) ? { ...said, sentence: `${said.title}. ${said.sentence}` } : said
+    ),
   issues: requestIssues
 })
 

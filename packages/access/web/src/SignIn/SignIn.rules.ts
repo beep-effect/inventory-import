@@ -33,7 +33,14 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
 export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option<Said> =>
   O.flatMap(failed(result), (cause) =>
     O.match(O.filter(Cause.findErrorOption(cause), S.is(OrganizationNameRefused)), {
-      onNone: () => sayCause(cause, { fields: {} }),
+      // A client that did not load says why in the line itself ("A newer version is out. Reload to carry on."): the
+      // line has no title of its own.
+      onNone: () =>
+        O.map(sayCause(cause, { fields: {} }), (said) =>
+          O.exists(Cause.findErrorOption(cause), S.is(ChunkNotLoaded))
+            ? { ...said, sentence: `${said.title}. ${said.sentence}` }
+            : said
+        ),
       onSome: (refused) => O.some({ title: "", sentence: refused.message, problems: [], reference: O.none() })
     })
   )
