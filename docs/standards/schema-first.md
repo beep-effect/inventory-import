@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union whose members and tags are PascalCase, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
 tags: [schema, effect, engineering]
 status: draft
 reach: offered to beep-effect
@@ -436,3 +436,47 @@ schema's decode or a `make` of `S.toEncoded(X)`, from the syntax tree. A test is
 is in the header of `Laws/internal/uncheckedCode.ts`.
 
 Check: `bun run beep laws unchecked`
+
+## SF-12. A literal member and a tag are PascalCase
+
+My rule, 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-literal-members-are-pascal-case-stored-values-too.md)).
+Every string member of a literal union or a discriminated union of ours is PascalCase, as Effect names its own tags: a
+`LiteralKit`, `S.Literals` or `S.Literal` member, an `S.tag`, `S.TaggedStruct`, `S.TaggedClass` or `S.TaggedError`
+tag, a `Data.TaggedEnum` member, and a member of a plain TypeScript string-literal union. Never kebab-case, snake_case,
+camelCase or lower case. The member then reads as a property (`ShownForm.Enum.SignIn`, `ShownForm.is.SignIn`,
+`{ SignIn: () => … }`), never as a quoted key (`ShownForm.Enum["sign-in"]`). An acronym is cased as one word: `Csv`,
+`Xlsx`, `Sku`, `HttpError`
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-an-acronym-in-a-member-is-one-word.md)).
+
+The encoded value is the same word: what is stored in D1, inside stored JSON, sent on our API or put in a URL is
+PascalCase too, and a change to a stored word is a migration that rewrites the rows. A word shown to a person comes
+from a words map (`defaultReviewWords`, `importWords`), never from the member.
+
+A value a third party defines or reads as written stays as it is: an HTTP method or header, a MIME type, a Better Auth
+role, endpoint or field, an ISO or UN code (a currency, a unit), a CSS or DOM value, a value a person types on a
+command line, an OpenTelemetry attribute, a provider's API value. Its line carries the mark
+`// literal-case: <who defines it>` directly above the call, so the exception is said where it is made.
+
+```ts
+// Refused: the members are quoted wherever they are read.
+export const ShownForm = LiteralKit(["sign-in", "sign-up"])
+ShownForm.match(current, { "sign-in": () => ShownForm.Enum["sign-up"], "sign-up": () => ShownForm.Enum["sign-in"] })
+
+// Kept.
+export const ShownForm = LiteralKit(["SignIn", "SignUp"])
+ShownForm.match(current, { SignIn: () => ShownForm.Enum.SignUp, SignUp: () => ShownForm.Enum.SignIn })
+
+// Kept: the browser defines these words.
+// literal-case: the DOM (HTMLInputElement.autocomplete)
+const Autocomplete = LiteralKit(["email", "current-password", "new-password"])
+```
+
+`literal-case:check`, part of `bun run check`, reads the syntax tree of every code file under `apps/` and `packages/`,
+tests included, and refuses a string member that is not PascalCase in a `LiteralKit`, `S.Literals`, `S.Literal` or
+`S.tag` call, a `Tagged*` tag and a `Data.TaggedEnum` member, unless the call carries the mark
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-pascal-case-literals-is-a-law-and-a-trait.md)).
+A plain TypeScript union, and whether a marked member really is a third party's, are the trait
+[`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md)'s to judge. What the law does not see is
+in the header of `Laws/internal/literalCaseCode.ts`.
+
+Check: `bun run beep laws literal-case`

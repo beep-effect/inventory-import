@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Traits
-description: A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the five there are, how an agent checks them before a commit, and who may add one.
+description: A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the six there are, how an agent checks them before a commit, and who may add one.
 tags: [effect, schema, engineering, agents]
 status: draft
 reach: offered to beep-effect
@@ -49,6 +49,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`defaults-live-in-the-schema`](../../.agents/traits/defaults-live-in-the-schema.md) | a constant default applied in code and not on the schema field | 4 |
 | [`behaviour-sits-on-its-schema`](../../.agents/traits/behaviour-sits-on-its-schema.md) | a pure function of one schema value that is a free function and not a static, in whichever file | 5 |
 | [`one-union-per-question`](../../.agents/traits/one-union-per-question.md) | state branched on as two booleans, a joined tag or a chain of comparisons, where one tagged union answers | 7 |
+| [`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md) | a literal or tag member that is not PascalCase, where a law cannot decide: a plain TypeScript string union, and whether a member kept as written is really a third party's | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does
 not know what ships. `bun run beep schema-idioms lookup <wire-type>` answers that
