@@ -12,7 +12,14 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 
-import { CatalogUnbound, apiPrefixOf, call, callWrite, catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
+import {
+  CatalogUnbound,
+  apiPrefixOf,
+  call,
+  callWrite,
+  catalogRuntime,
+  fork
+} from "@inventory/catalog-web/Catalog.runtime"
 
 const unbound = Cause.die(
   CatalogUnbound.make({ message: "configureCatalog was not called before a catalog screen ran" })

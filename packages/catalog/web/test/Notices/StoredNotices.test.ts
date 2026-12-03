@@ -17,7 +17,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { noticeWords, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
+import { noticeSentence, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
@@ -188,7 +188,7 @@ it("merges overlapping take-up notices in row order with the earlier filename, a
   const saved = withNotice(withNotice(O.none(), first), later)
   const merged = Notice.cases.TakenUp.make({ ...later, fileName: first.fileName, rows: ["row-1", "row-2", "row-3"] })
   expect(saved).toEqual(O.some([merged]))
-  expect(noticeWords(merged).text).toContain("items_messy.csv")
+  expect(noticeSentence(merged).text).toContain("items_messy.csv")
   const named = Notice.cases.TakenUp.make({ ...later, named: true })
   expect(withNotice(saved, named)).toEqual(O.some([merged, named]))
 })

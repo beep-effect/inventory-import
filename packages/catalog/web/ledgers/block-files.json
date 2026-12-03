@@ -34,7 +34,6 @@
   "packages/catalog/web/src/internal/dataTable.adapter.ts": 1,
   "packages/catalog/web/src/internal/format.tsx": 1,
   "packages/catalog/web/src/internal/itemText.ts": 1,
-  "packages/catalog/web/src/internal/result.ts": 1,
   "packages/catalog/web/src/internal/route.ts": 1,
   "packages/catalog/web/src/internal/view.ts": 1,
   "packages/catalog/web/test/Conversation.test.ts": 1,

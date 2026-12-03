@@ -33,7 +33,7 @@ import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
 import { dismissNotice, notices } from "@inventory/catalog-web/Notices/Notices.atoms"
-import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
+import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 import {
   dismissTakeBack,
   draftEvents,
@@ -1166,7 +1166,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
 
 describe("an import removed meanwhile (the rows kept for it, named; Benjamin, 2026-11-21)", () => {
   /** What this page says to whoever is signed in, as they read it. */
-  const says = (t: Page) => A.map(t.registry.get(notices), noticeWords)
+  const says = (t: Page) => A.map(t.registry.get(notices), noticeSentence)
 
   it.effect(
     "page start: its kept rows are let go and named, row by row, to the member they belong to, until dismissed",

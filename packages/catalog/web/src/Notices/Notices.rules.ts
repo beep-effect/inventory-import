@@ -86,9 +86,9 @@ export const newest = (stored: NoticesKept): number =>
 /**
  * A notice in words: what happened, and to which rows of which import.
  *
- * @example noticeWords(taken).text // "Row 12, row 31 of items_messy.csv: another tab of yours has them now, …"
+ * @example noticeSentence(taken).text // "Row 12, row 31 of items_messy.csv: another tab of yours has them now, …"
  */
-export const noticeWords = (notice: Notice): { readonly title: string; readonly text: string } =>
+export const noticeSentence = (notice: Notice): { readonly title: string; readonly text: string } =>
   Notice.match(notice, {
     TakenUp: ({ fileName, named, rows }) => {
       const one = rows.length === 1

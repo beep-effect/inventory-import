@@ -16,7 +16,6 @@ import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   ReleaseCheck,
   deployable,
@@ -42,20 +41,16 @@ export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
   Effect.flatMap(release(args.kind), emit(releaseSentence))
 ).pipe(
   Command.provide(ReleaseCheck.layer),
-  Command.withDescription(
+  Command.withShortDescription(
     "Cut a release: bump the app's version, write the notes, run check:full, commit and tag. Nothing is pushed"
+  ),
+  Command.withDescription(
+    "Cut a release; Benjamin asks for it. `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. Nothing is pushed: it prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy"
   ),
   example({
     words: "minor",
     does: "Cuts release/<major>.<minor> from main: bumps the version, writes the notes, checks, commits and tags; pushes nothing"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run release <major|minor|patch>`",
-      does: "Benjamin asks for it. Cuts a release: `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. It pushes nothing and prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy"
-    })
-  ])
+  })
 )
 
 const tag = Argument.String("tag").pipe(Argument.withDescription("A release tag, v<major>.<minor>.<patch>"))

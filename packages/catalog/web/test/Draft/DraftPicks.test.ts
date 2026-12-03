@@ -26,7 +26,7 @@ import type { LineShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { linesShown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { lineGroups, lineSentence, linesDrawn, takeBackLine } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
-import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
+import { noticeSentence } from "@inventory/catalog-web/Notices/Notices.rules"
 
 import { Keep } from "../../src/Draft/values/Keep.value.ts"
 import { Line } from "../../src/Draft/values/Line.value.ts"
@@ -327,8 +327,8 @@ describe("what a tab is told of its decisions taken up", () => {
     const at = 0
     const of = { importId: "imp_1", fileName: O.some("items_messy.csv"), rows: ["row-12"], at }
     expect([
-      noticeWords(Notice.cases.TakenUp.make({ ...of, named: true })).text,
-      noticeWords(Notice.cases.TakenUp.make(of)).text
+      noticeSentence(Notice.cases.TakenUp.make({ ...of, named: true })).text,
+      noticeSentence(Notice.cases.TakenUp.make(of)).text
     ]).toEqual([
       "Row 12 of items_messy.csv: your decision was not part of the import that was confirmed, and another tab of yours names it now.",
       "Row 12 of items_messy.csv: another tab of yours has your decision now, and this tab no longer does."
