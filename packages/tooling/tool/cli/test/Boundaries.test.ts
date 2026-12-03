@@ -1299,7 +1299,7 @@ describe("laws boundaries", () => {
           checked
         )
         const outside = ([where, imported]: readonly [where: string, imported: string]) =>
-          `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+          `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
         const declares = ([name, dependency]: readonly [name: string, dependency: string]) =>
           `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
         expect(printed(report)).toEqual([
@@ -1317,7 +1317,7 @@ describe("laws boundaries", () => {
     )
 
     const outside = ([where, imported]: readonly [where: string, imported: string]) =>
-      `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+      `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
     const declares = ([name, dependency]: readonly [name: string, dependency: string]) =>
       `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
 
@@ -1462,9 +1462,66 @@ describe("laws boundaries", () => {
         )
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
-          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)",
-          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/AuthRelations, a .relations.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)",
+          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)",
+          "err:   apps/shop/src/web/Preload.browser.ts imports @x/access-host/AuthRelations, a .relations.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)",
           "err:   packages/access/web/src/Auth.browser.ts imports @beep/better-auth/Drizzle: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)"
+        ])
+      })
+    )
+
+    // Benjamin, by dialog, 2026-12-03: the app's server tests (step 8's parity test) and the model Worker's source (step
+    // 9's Alchemy Better Auth layer) may import Drizzle and a host's tables, and no wider.
+    it.effect(
+      "lets apps/inventory/test/server/ and apps/model/src/ import Drizzle and a host's tables, and refuses their neighbours",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const reads = 'import "drizzle-orm"\nimport "@x/access-host/Member.table"\n'
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "packages/access/host/package.json": json({
+              name: "@x/access-host",
+              beep: { family: "context", context: "access", layer: "host" },
+              exports: { "./*.table": "./src/*.table.ts" }
+            }),
+            "apps/inventory/package.json": json({
+              name: "@x/inventory",
+              dependencies: { ...drizzle, "@x/access-host": "workspace:*" }
+            }),
+            "apps/inventory/test/server/Parity.test.ts": reads,
+            "apps/inventory/test/server/support/tables.ts": reads,
+            "apps/inventory/test/web/Grid.test.ts": reads,
+            "apps/inventory/test/serverless/Edge.test.ts": reads,
+            "apps/inventory/test/Unit.test.ts": reads,
+            "apps/inventory/src/web/Items.screen.tsx": reads,
+            "apps/model/package.json": json({
+              name: "@x/model",
+              dependencies: { ...drizzle, "@x/access-host": "workspace:*", "@alchemy.run/better-auth": "catalog:" }
+            }),
+            "apps/model/src/SignIn.layer.ts": `${reads}import "@alchemy.run/better-auth/Drizzle"\n`,
+            "apps/model/src/auth/Tables.ts": reads,
+            "apps/model/test/SignIn.test.ts": reads,
+            "apps/shop/package.json": json({
+              name: "@x/shop",
+              dependencies: { ...drizzle, "@x/access-host": "workspace:*" }
+            }),
+            "apps/shop/test/server/Parity.test.ts": reads,
+            "apps/shop/src/Main.ts": reads
+          },
+          checked
+        )
+        const table = (where: string) =>
+          `err:   ${where} imports @x/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)`
+        const both = (where: string) => [outside([where, "drizzle-orm"]), table(where)]
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          ...both("apps/inventory/src/web/Items.screen.tsx"),
+          ...both("apps/inventory/test/Unit.test.ts"),
+          ...both("apps/inventory/test/serverless/Edge.test.ts"),
+          ...both("apps/inventory/test/web/Grid.test.ts"),
+          ...both("apps/model/test/SignIn.test.ts"),
+          ...both("apps/shop/src/Main.ts"),
+          ...both("apps/shop/test/server/Parity.test.ts")
         ])
       })
     )

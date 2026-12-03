@@ -498,8 +498,8 @@ ledger part, so a base from before the marker is still a base.
   `drizzle-kit`, `@better-auth/drizzle-adapter`) is declared, or mapped by a `#` alias, only by `@beep/d1`,
   `@beep/better-auth`, a host and an app, never the root, and it and the entries that load it
   (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type, a `require()` and a `#`
-  alias included, only in those two drivers, a host, an app's `src/server/` and `cli/`, and its `drizzle.config.ts`;
-  anywhere else, any code file of a contract, a domain, the kernel, a web package, a package's configuration or the
+  alias included, only in those two drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`,
+  `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`); anywhere else, any code file of a contract, a domain, the kernel, a web package, a package's configuration or the
   root, it is refused with what to write instead (TB-4). Outside those places the app imports no host's `.table.ts`
   or `.relations.ts`, and a web package imports only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.

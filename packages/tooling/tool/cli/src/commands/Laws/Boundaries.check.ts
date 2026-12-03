@@ -46,7 +46,9 @@
  * Auth's Drizzle adapter are declared, or mapped by a package.json's `imports`, only by `@beep/d1`, `@beep/better-auth`,
  * a host and an app, never by the root; they and the entries that load them (`better-auth/adapters/drizzle`,
  * `@alchemy.run/better-auth/Drizzle`) are imported, a type and a `#` alias included, only in those two drivers, a host,
- * an app's `src/server/` and `cli/`, and its `drizzle.config.ts`. Every other code file of a workspace (any folder but
+ * an app's `src/server/` and `cli/`, its `drizzle.config.ts`, and two places named by the decision of 2026-12-03,
+ * Drizzle is allowed in the app's server tests and the model Worker (`drizzleAppPlaces`: `apps/inventory/test/server/`
+ * and `apps/model/src/`). Every other code file of a workspace (any folder but
  * `node_modules`, a hidden one, `dist` and `coverage`) and of the repository's root is refused with what to write
  * instead. The app loads a host's `.table.ts` or `.relations.ts` only where it may import Drizzle, and a web package
  * imports only a driver's browser half of those two drivers (`webDriverEntries`). What a file loads through another
@@ -463,7 +465,7 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
     ),
   DrizzleOutside: ({ where, imported }) =>
     err(
-      `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+      `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
     ),
   DeclaresDrizzle: ({ name, dependency }) =>
     err(
@@ -471,7 +473,7 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
     ),
   TableOutside: ({ where, specifier, ending }) =>
     err(
-      `  ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)`
+      `  ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)`
     ),
   TableReexport: ({ where, specifier }) =>
     err(
@@ -767,8 +769,8 @@ export const modelApp = "@inventory/model-app"
 export const tablesOnly = "table"
 
 /**
- * The packages of Drizzle, which only `drizzleDrivers`, a host and an app's server, CLI and `drizzle.config.ts` import
- * (explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md):
+ * The packages of Drizzle, which only `drizzleDrivers`, a host, an app's server, CLI and `drizzle.config.ts`, and
+ * `drizzleAppPlaces` import (explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md):
  * one table imported by a contract would ship sqlite-core to the browser. Better Auth's Drizzle adapter is held with
  * them, since it brings drizzle-orm wherever it is imported.
  *
@@ -843,6 +845,17 @@ const unread = (name: string): boolean =>
 /** Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file. */
 const drizzleInApp = (path: string): boolean =>
   Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
+
+/**
+ * The two places of one app each, from the repository's root, where Drizzle and a host's tables may be imported beside
+ * an app's server, CLI and `drizzle.config.ts` (Benjamin, by dialog, 2026-12-03:
+ * explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker.md):
+ * the app's server tests, for step 8's parity test, and the model Worker's source, which has no browser code. No other
+ * folder of those apps' tests is one.
+ *
+ * @category rules
+ */
+export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
 /** Whether a workspace is a context's host. */
 const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
@@ -1207,7 +1220,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const drizzleHere = (file: string): boolean =>
         A.contains(drizzleDrivers, name) ||
         O.exists(kind, isHost) ||
-        (O.exists(kind, WorkspaceKind.guards.App) && drizzleInApp(repo.relative(file, workspace.dir)))
+        (O.exists(kind, WorkspaceKind.guards.App) &&
+          (drizzleInApp(repo.relative(file, workspace.dir)) ||
+            A.some(drizzleAppPlaces, (place) => Str.startsWith(place)(repo.relative(file, repo.root)))))
       // A `#` alias names what its package.json's `imports` maps it to, a condition's target included.
       const manifestFile = repo.join(workspace.dir, "package.json")
       const aliases = (yield* repo.json(ImportsMap)(manifestFile)).imports

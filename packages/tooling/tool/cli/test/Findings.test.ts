@@ -625,7 +625,7 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       where: "packages/catalog/contract/src/Item.read.ts",
       imported: "drizzle-orm"
     }),
-    "err:   packages/catalog/contract/src/Item.read.ts imports drizzle-orm: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts"
+    "err:   packages/catalog/contract/src/Item.read.ts imports drizzle-orm: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts"
   ],
   DeclaresDrizzle: [
     BoundariesFinding.cases.DeclaresDrizzle.make({ name: "@inventory/catalog-contract", dependency: "drizzle-orm" }),
@@ -637,7 +637,7 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       specifier: "@inventory/access-host/Member.table",
       ending: "table"
     }),
-    "err:   apps/inventory/src/web/Preload.browser.ts imports @inventory/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, and its drizzle.config.ts (docs/standards/tables.md, TB-4)"
+    "err:   apps/inventory/src/web/Preload.browser.ts imports @inventory/access-host/Member.table, a .table.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)"
   ],
   TableReexport: [
     BoundariesFinding.cases.TableReexport.make({
