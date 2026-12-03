@@ -42,6 +42,7 @@ import {
   TextOrList,
   WordList
 } from "../src/commands/Docs/FrontmatterValue.schema.ts"
+import { KnowledgeQuestion } from "../src/commands/Docs/Questions.schema.ts"
 import { RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
 
 describe("the schemas of the document types", () => {
@@ -50,6 +51,7 @@ describe("the schemas of the document types", () => {
   )
   it("generate only valid values", () => {
     new TestSchema.Asserts(DocumentIdentifier).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(KnowledgeQuestion).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentDay).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentPath).arbitrary().verifyGeneration()

@@ -98,6 +98,9 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
   **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
   there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
+- A decision may name the one goal, numbered step or exploration it decides with a scalar `decides:`, for
+  example `decides: goals/forms#7`. Its folder already establishes packet membership. A product decision may
+  omit the field. `bun run beep docs packet goals/forms` prints the goal's files, its deciding files and cited frozen logs.
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with
   `op-clip` and Claude in Chrome first. If it cannot sign in, put an `op-human` script in
   `~/.local/share/agent-handoffs/` and ask Benjamin to run the one-line command.

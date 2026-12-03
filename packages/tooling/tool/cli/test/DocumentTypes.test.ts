@@ -84,7 +84,18 @@ describe("docs check, the schemas of the document types", () => {
   const matrix: Record<DocumentTypeName, readonly [ReadonlyArray<string>, ReadonlyArray<string>]> = {
     Decision: [
       ["type", "title", "date", "state"],
-      ["reversal", "supersedes", "superseded_by", "governs", "chose", "asked", "options", "recommended", "answer"]
+      [
+        "decides",
+        "reversal",
+        "supersedes",
+        "superseded_by",
+        "governs",
+        "chose",
+        "asked",
+        "options",
+        "recommended",
+        "answer"
+      ]
     ],
     History: [common, ["date", "from"]],
     Reference: [common, ["tags", "from"]],

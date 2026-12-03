@@ -199,6 +199,14 @@ export const linkFields = [
     targets: ["Decision"],
     inverse: "supersedes",
     property: O.none<string>()
+  },
+  {
+    name: "decides",
+    schema: DocumentPath,
+    kind: "decides",
+    targets: ["Goal", "Step", "Exploration"],
+    inverse: "decided_by",
+    property: O.none<string>()
   }
 ] as const
 

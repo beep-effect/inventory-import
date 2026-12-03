@@ -86,7 +86,7 @@ const edgesOf = (input: {
   const raw = mapping.fields[field.name]
   const keyLine = mapping.keys[field.name]
   if (keyLine === undefined) return []
-  const values = A.isArray(raw) ? raw : [raw]
+  const values = A.isArray(raw) && field.name !== "decides" ? raw : [raw]
   return A.map(values, (entry: unknown, index) => {
     const line = mapping.itemLines[field.name]?.[index] ?? keyLine
     if (typeof entry !== "string")
@@ -95,7 +95,7 @@ const edgesOf = (input: {
         line,
         field: field.name,
         written: Inspectable.toStringUnknown(entry, 0),
-        target: missing("expected a text identifier")
+        target: missing(field.name === "decides" ? "expected one text identifier" : "expected a text identifier")
       })
     const written = entry
     const value = field.name === "goals" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(written) ? `goals/${written}` : written
@@ -120,4 +120,15 @@ export const fieldEdges = (input: {
   if (O.isNone(type) || !Frontmatter.guards.Mapping(mapping)) return []
   const fields: Readonly<Record<string, unknown>> = DocumentFrontmatter.cases[type.value].fields
   return A.flatMap(linkFields, (field) => (R.has(fields, field.name) ? edgesOf({ ...input, field, mapping }) : []))
+}
+
+/** The reason a field does not resolve, together with its permitted target kinds. */
+export const fieldIssue = (edge: Edge.Field): O.Option<string> => {
+  const target = edge.target
+  if (FieldTarget.guards.Resolved(target)) return O.none()
+  return O.map(
+    A.findFirst(linkFields, (field) => field.name === edge.field),
+    (field) =>
+      `${edge.from}:${edge.line}  ${edge.field}: ${edge.written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`
+  )
 }

@@ -17,6 +17,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -102,51 +103,62 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const runCommand = (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
-  inTree(
-    passing,
-    Effect.gen(function* () {
-      yield* onMain()
-      const repo = yield* Repo
-      const app = yield* forwardedHelp("app")
-      const ontology = yield* forwardedHelp("ontology")
-      // The two forwarded CLIs answer with their help; every other process runs.
-      const runner = yield* Layer.build(
-        repoRunLayer((command, args, options) =>
-          A.contains(args, "help-tree")
-            ? Effect.succeed(
-                toolAnswer({
-                  bytes: new Uint8Array(),
-                  stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
-                  stderr: "",
-                  code: 0
-                })
-              )
-            : repo.run(command, args, options)
+const runCommand =
+  (command: string | ReadonlyArray<string>) =>
+  (
+    then: Readonly<Record<string, string | ((page: string) => string)>>,
+    base: Tree = {},
+    unread: ReadonlyArray<string> = []
+  ) =>
+    inTree(
+      { ...passing, ...base },
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const app = yield* forwardedHelp("app")
+        const ontology = yield* forwardedHelp("ontology")
+        // The two forwarded CLIs answer with their help; every other process runs.
+        const runner = yield* Layer.build(
+          repoRunLayer((command, args, options) =>
+            A.contains(args, "help-tree")
+              ? Effect.succeed(
+                  toolAnswer({
+                    bytes: new Uint8Array(),
+                    stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
+                    stderr: "",
+                    code: 0
+                  })
+                )
+              : repo.run(command, args, options)
+          )
         )
-      )
-      const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
-      yield* cli(["docs", "commands", "--write"])
-      yield* cli(["docs", "map", "--write"])
-      yield* Effect.forEach(
-        R.toEntries(then),
-        ([file, change]) => {
-          const path = repo.join(repo.root, file)
-          return typeof change === "string"
-            ? repo.write(path, change)
-            : repo.text(path).pipe(
-                Effect.map(change),
-                Effect.flatMap((text) => repo.write(path, text))
-              )
-        },
-        { concurrency: 1, discard: true }
-      )
-      const mark = yield* consoleMark
-      const passed = yield* Effect.isSuccess(cli(["docs", command]))
-      const [outs, errs] = yield* linesSince(mark)
-      return { passed, out: A.map(outs, String), err: A.map(errs, String) }
-    })
-  )
+        const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
+        yield* cli(["docs", "commands", "--write"])
+        yield* cli(["docs", "map", "--write"])
+        yield* Effect.forEach(
+          R.toEntries(then),
+          ([file, change]) => {
+            const path = repo.join(repo.root, file)
+            return typeof change === "string"
+              ? repo.write(path, change)
+              : repo.text(path).pipe(
+                  Effect.map(change),
+                  Effect.flatMap((text) => repo.write(path, text))
+                )
+          },
+          { concurrency: 1, discard: true }
+        )
+        const fs = yield* FileSystem.FileSystem
+        yield* Effect.forEach(unread, (path) => fs.symlink("missing-file", repo.join(repo.root, path)), {
+          concurrency: 1,
+          discard: true
+        })
+        const mark = yield* consoleMark
+        const passed = yield* Effect.isSuccess(cli(["docs", ...(typeof command === "string" ? [command] : command)]))
+        const [outs, errs] = yield* linesSince(mark)
+        return { passed, out: A.map(outs, String), err: A.map(errs, String) }
+      })
+    )
 
 const run = runCommand("check")
 
@@ -179,15 +191,210 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 7)).toEqual([
+      expect(A.takeRight(out, 10)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  goals: 0 values, 0 resolved",
         "field links  supersedes: 0 values, 0 resolved",
         "field links  superseded_by: 0 values, 0 resolved",
+        "field links  decides: 0 values, 0 resolved",
+        "question  decides-targets: Every decides target exists and has an allowed kind (0 rows)",
+        "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)",
         "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
       ])
+    })
+  )
+
+  it.effect(
+    "prints a packet by ownership, typed decisions and whole frozen logs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const decision = (target: string) =>
+        "---\ntype: Decision\ntitle: Choice\ndate: 2026-12-03\nstate: answered\n" + target + "---\n"
+      const extra = {
+        "goals/g/SPEC.md": (text: string) =>
+          text +
+          "[log](../../DECISIONS.md#part)\n[log again](../../DECISIONS.md#another)\n[example](../../docs/sample/DECISIONS.md)\n",
+        "goals/g/PLAN.md":
+          "---\ntype: Plan\ntitle: Plan\ndescription: Steps.\n---\n| # | Status |\n| --- | --- |\n| 7 | todo |\n",
+        "goals/g/history/a.md": "---\ntype: History\ntitle: A\ndescription: Built.\n---\n",
+        "goals/g/decisions/local.md": decision(""),
+        "DECISIONS.md": "Frozen rulings.\n",
+        "packages/tooling/tool/cli/src/commands/Decisions/frozen.json": json({ "DECISIONS.md": "fixture" }),
+        "docs/sample/DECISIONS.md": "---\ntype: Note\ntitle: Example\ndescription: A sample.\n---\n",
+        "decisions/2026-12-03-g.md": decision("decides: goals/g\n"),
+        "decisions/2026-12-03-other.md": decision("decides: explorations/e\n"),
+        "explorations/e/decisions/2026-12-03-step.md": decision('decides: "goals/g#7"\n'),
+        "decisions/2026-12-03-mention.md": decision("") + "[See goal](../goals/g/SPEC.md)\n"
+      }
+      const result = yield* runCommand(["packet", "goals/g"])(extra)
+      expect(result.passed).toBe(true)
+      expect(result.out).toEqual([
+        "DECISIONS.md",
+        "decisions/2026-12-03-g.md",
+        "explorations/e/decisions/2026-12-03-step.md",
+        "goals/g/PLAN.md",
+        "goals/g/SPEC.md",
+        "goals/g/decisions/local.md",
+        "goals/g/history/a.md"
+      ])
+      const graph = yield* runCommand("graph")(extra)
+      expect(graph.out).toContain("field links  decides: 3 values, 3 resolved")
+      expect(graph.out).toContain("    decisions/2026-12-03-mention.md cites goals/g")
+      expect(graph.out).not.toContain("    decisions/2026-12-03-g.md cites goals/g")
+      const absent = yield* runCommand(["packet", "goals/absent"])(extra)
+      expect(absent.passed).toBe(false)
+      expect(absent.err).toContain("docs packet: goals/absent is not an existing goal identifier; use goals/<slug>")
+    })
+  )
+
+  it.effect(
+    "refuses to print a partial goal packet when an own file or a potential external decision is unreadable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const result = yield* runCommand(["packet", "goals/g"])({}, {}, ["goals/g/missing.md", "decisions/unreadable.md"])
+      expect(result.passed).toBe(false)
+      expect(result.out).toEqual([])
+      for (const path of ["goals/g/missing.md", "decisions/unreadable.md"])
+        expect(A.some(result.err, Str.includes("docs packet incomplete: " + path + ":"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "reports a cited pinned log that is tracked but unreadable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const pin = "explorations/e/DECISIONS.md"
+      const result = yield* runCommand(["packet", "goals/g"])(
+        {
+          "goals/g/SPEC.md": (text) => text + "[log](../../explorations/e/DECISIONS.md)\n",
+          "packages/tooling/tool/cli/src/commands/Decisions/frozen.json": json({ [pin]: "fixture" })
+        },
+        {},
+        [pin]
+      )
+      expect(result.out).toEqual([])
+      expect(result.passed).toBe(false)
+      expect(A.some(result.err, Str.includes(pin))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "places a decision in its own packet once and distinguishes an explicit step",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const decision = (target: string) =>
+        "---\ntype: Decision\ntitle: Own\ndate: 2026-12-03\nstate: answered\ndecides: " + target + "\n---\n"
+      const reading = yield* runCommand("graph")({
+        "goals/g/PLAN.md":
+          "---\ntype: Plan\ntitle: Plan\ndescription: Steps.\n---\n| # | Status |\n| --- | --- |\n| 7 | done |\n",
+        "goals/g/decisions/goal.md": decision("goals/g"),
+        "goals/g/decisions/step.md": decision("goals/g#7"),
+        "explorations/e/decisions/packet.md": decision("explorations/e")
+      })
+      expect(reading.out).toContain(
+        "question  decides-targets: Every decides target exists and has an allowed kind (2 rows)"
+      )
+      expect(reading.out).toContain(
+        "    goals/g/decisions/goal.md:6  decides: goals/g — its folder already places this decision in that packet"
+      )
+      expect(reading.out).toContain(
+        "    explorations/e/decisions/packet.md:6  decides: explorations/e — its folder already places this decision in that packet"
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a packet whose external decision cannot be parsed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const result = yield* runCommand(["packet", "goals/g"])({
+        "decisions/2026-12-03-a.md": "---\ntype: Decision\ndecides: [\n---\n"
+      })
+      expect(result.passed).toBe(false)
+      expect(result.out).toEqual([])
+      expect(result.err).toEqual(["docs packet incomplete: decisions/2026-12-03-a.md: cannot read decision metadata"])
+    })
+  )
+
+  it.effect(
+    "refuses missing, wrong-kind and multiple decides targets",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      for (const [value, reason] of [
+        ["goals/absent", "no such goal"],
+        ["decisions/2026-12-03-a", "names a Decision"],
+        ["[goals/g]", "expected one text identifier"]
+      ] as const) {
+        const result = yield* run({
+          "decisions/2026-12-03-a.md": Str.replace("state: answered", "state: answered\ndecides: " + value)
+        })
+        expect(result.passed).toBe(false)
+        expect(
+          A.some(
+            result.err,
+            (line) =>
+              Str.includes("decisions/2026-12-03-a.md:6")(line) &&
+              Str.includes(reason)(line) &&
+              Str.includes("takes Goal or Step or Exploration")(line)
+          )
+        ).toBe(true)
+      }
+    })
+  )
+
+  it.effect(
+    "refuses a superseded decision supporting an active goal, and leaves a done goal or a history citation out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const old = "decisions/2026-12-03-a.md"
+      const cite = "\n[old](../../" + old + ")\n"
+      const base = {
+        [old]:
+          "---\ntype: Decision\ntitle: Old\ndate: 2026-12-03\nstate: superseded\ndecides: goals/g\nsuperseded_by: [decisions/2026-12-03-b]\n---\n",
+        "decisions/2026-12-03-b.md":
+          "---\ntype: Decision\ntitle: New\ndate: 2026-12-03\nstate: answered\nsupersedes: [decisions/2026-12-03-a]\n---\n",
+        "goals/g/history/old.md":
+          "---\ntype: History\ntitle: Old\ndescription: An old decision.\n---\n[old](../../../" + old + ")\n"
+      }
+      const active = yield* run(
+        {
+          "goals/g/SPEC.md": (text) => text + cite,
+          "goals/g/PLAN.md": "---\ntype: Plan\ntitle: Steps\ndescription: A plan.\n---\n" + cite
+        },
+        base
+      )
+      expect(active.passed).toBe(false)
+      expect(active.err).toContain("    goals/g/SPEC.md:9 cites superseded decision " + old)
+      expect(active.err).toContain("    goals/g/PLAN.md:7 cites superseded decision " + old)
+      const successor = yield* run(
+        { "goals/g/SPEC.md": (text) => text + "\n[successor](../../decisions/2026-12-03-b.md)\n" },
+        base
+      )
+      expect(successor.err).toEqual([])
+      expect(successor.passed).toBe(true)
+      const localOld = "goals/g/decisions/2026-12-03-a.md"
+      const localNew = "goals/g/decisions/2026-12-03-b.md"
+      const archived = yield* run(
+        { "goals/g/SPEC.md": (text) => text + "\n[successor](decisions/2026-12-03-b.md)\n" },
+        {
+          [localOld]:
+            "---\ntype: Decision\ntitle: Old\ndate: 2026-12-03\nstate: superseded\nsuperseded_by: [goals/g/decisions/2026-12-03-b]\n---\n",
+          [localNew]:
+            "---\ntype: Decision\ntitle: New\ndate: 2026-12-03\nstate: answered\nsupersedes: [goals/g/decisions/2026-12-03-a]\n---\n"
+        }
+      )
+      expect(archived.err).toEqual([])
+      expect(archived.passed).toBe(true)
+
+      expect(
+        A.some(active.err, (line) => Str.includes("history/old.md")(line) && Str.includes("cites superseded")(line))
+      ).toBe(false)
+      const done = yield* run(
+        {
+          "goals/g/SPEC.md": (text: string) => Str.replace("status: active", "status: done")(text) + cite
+        },
+        base
+      )
+      expect(done.err).toEqual([])
+      expect(done.passed).toBe(true)
+      expect(done.out).toContain(
+        "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)"
+      )
     })
   )
 

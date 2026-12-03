@@ -19,6 +19,7 @@ import type { DocumentGraph } from "./Corpus.schema.ts"
 import { Edge, FieldTarget } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { linkFields } from "./DocumentType.schema.ts"
+import { fieldIssue } from "./FieldLinks.rules.ts"
 
 /** Where the existing origin fields on non-goal documents lead. */
 const nonGoalDestinations = (input: {
@@ -52,13 +53,11 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* (
         `field links  ${field.name}: ${A.length(values)} ${values.length === 1 ? "value" : "values"}, ${A.length(values) - A.length(findings)} resolved`
       ),
       ...(!check && field.name === "from" ? nonGoalDestinations({ graph, values }) : []),
-      ...A.flatMap(findings, ({ from, line, written, target }) => {
-        if (FieldTarget.guards.Resolved(target)) return []
-        const say = check && !FieldTarget.guards.Legacy(target) ? err : out
-        return [
-          say(`${from}:${line}  ${field.name}: ${written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`)
-        ]
-      })
+      ...(field.name === "decides"
+        ? []
+        : A.flatMap(findings, (edge) =>
+            A.map(A.fromOption(fieldIssue(edge)), check && !FieldTarget.guards.Legacy(edge.target) ? err : out)
+          ))
     ]
   })
   return yield* emit(identity<Line>)(lines)

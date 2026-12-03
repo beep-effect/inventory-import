@@ -98,7 +98,9 @@ copied tests included, with no override.
 - **A document's link fields resolve to the kinds they take**. `bun run beep docs check` resolves a goal or
   exploration by kind and slug, a decision by its path without the extension, and a numbered plan step by its
   unique first-cell number in the first numbered steps table outside code fences. The field `from` takes goals and explorations, `goals` takes goals, and both supersession
-  fields take decisions. The graph prints counts and gives each unresolved value with its file, line and allowed
+  fields take decisions. A decision’s optional `decides` field takes one goal, numbered step or exploration.
+  An active goal’s SPEC or PLAN citing a superseded decision fails the documents check with the citation line.
+  The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
 - **A new decision says who chose** (Benjamin, 2026-12-03,

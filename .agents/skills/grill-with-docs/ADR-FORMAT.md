@@ -28,6 +28,10 @@ print the decisions taken against the recommendation:
   the options (which counts as against the recommendation). The
   orchestrator's answer is always one of them.
 
+A decision reaching outside its own packet may add one scalar `decides:` naming an existing goal
+(`goals/forms`), a numbered step (`goals/forms#7`), or an exploration (`explorations/knowledge-format`).
+A product decision may omit it. A body link records a citation.
+
 Omit the dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the
 sets as labels (for example, “All four” and “The first three”) and write one label each in `recommended` and
 `answer`. A decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main`

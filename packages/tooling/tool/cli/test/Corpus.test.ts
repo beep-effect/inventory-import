@@ -626,7 +626,8 @@ describe("the corpus reader, the graph", () => {
       ["from", "opened-from", ["Goal", "Exploration"], "goals", O.some("prov:wasDerivedFrom")],
       ["goals", "goals", ["Goal"], "opened-from", O.none()],
       ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
-      ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()]
+      ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()],
+      ["decides", "decides", ["Goal", "Step", "Exploration"], "decided_by", O.none()]
     ])
   })
 
