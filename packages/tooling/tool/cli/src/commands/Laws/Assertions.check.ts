@@ -12,13 +12,13 @@
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
  * HTML comment taken out, names the entry's source file path whole, as the ledger's key writes it, and contains its
  * exact reason. A literal `<!--` anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the
- * text's end; `<!-->` and `<!--->` are empty, as HTML reads them. In prose nothing is left in a comment's place, so the
- * words on either side are read joined, as the page shows them; inside code (a code span, a fenced or an indented
- * block), where the page shows the comment as written, a mark that names nothing stands in its place, so a comment
- * there never joins a path or a reason. The path stands whole where no letter, mark or digit of any script, no
- * invisible format character, `_`, `.`, `/` or `-` stands just before it, and none of those but `.`, nor a `.` before
- * a letter, digit, `_` or format character, stands just after it: a file is not named by a longer name that starts
- * with it, nor a path by a longer path that ends with it. A Markdown link's target names the path only when it is
+ * text's end; `<!-->` and `<!--->` are empty, as HTML reads them. A mark that names nothing stands where a comment
+ * was, in prose and in code alike: the comment hides what it holds, and it neither joins the words on its two sides
+ * nor closes a path, so a path or a reason with a comment inside it, or a path with one right against it, is not read
+ * there. The path stands whole where no letter, mark or digit of any script, no invisible format character, no
+ * comment's mark, `_`, `.`, `/` or `-` stands just before it, and none of those but `.`, nor a `.` before one of them,
+ * stands just after it: a file is not named by a longer name that starts with it, nor a path by a longer path that
+ * ends with it. A Markdown link's target names the path only when it is
  * written from the repository's root; a relative target, one opening with `../` or `./`, has a `/` or `.` just before
  * the path, so the path must stand whole elsewhere in the text, as the link's text for one. Both are read in Unicode's
  * composed form with every run of whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and
@@ -79,7 +79,6 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { shownText } from "./internal/shownText.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs } from "./internal/tryCode.ts"
 
@@ -828,25 +827,43 @@ const holdsWords: {
 } = dual(2, (text: string, phrase: string): boolean => Str.includes(collapsedSpace(phrase))(collapsedSpace(text)))
 
 /**
- * What, just before a path, makes it part of a longer one: a letter, a mark or a digit of any script, an invisible
- * format character (a zero-width space, a soft hyphen: the page shows nothing between it and the path), `_`, `.`,
- * `/` or `-`.
+ * The mark left where an HTML comment was: the object replacement character (U+FFFC), which no path and no reason
+ * holds. It is no space, so the words on a comment's two sides are never read joined or as two words a space apart,
+ * and it carries a path on, so a comment right against a path never closes it.
  */
-const carriesPathOn = String.raw`[\p{L}\p{M}\p{N}\p{Cf}_./-]`
+const commentMark = "\uFFFC"
 
 /**
- * What, just after a path, carries it on: the same characters but `.`, or a `.` before a letter, a digit, `_` or a
- * format character, so a sentence's full stop closes the path while a longer extension does not.
+ * A text with the mark in place of each HTML comment: `<!--` to its `-->` or `--!>`, or to the text's end when it is
+ * never closed, and `<!-->` and `<!--->`, which HTML reads as empty comments. The law does not tell prose, where the
+ * page shows nothing of a comment, from code, where it shows the comment as written: in both, what the comment holds
+ * is not read and nothing is read across it.
  */
-const goesOnAfter = String.raw`[\p{L}\p{M}\p{N}\p{Cf}_/-]|\.[\p{L}\p{N}_\p{Cf}]`
+const uncommented = Str.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/gu, commentMark)
+
+/**
+ * What carries a path on, but `.`: a letter, a mark or a digit of any script, an invisible format character (a
+ * zero-width space, a soft hyphen: the page shows nothing between it and the path), a comment's mark, `_`, `/` or
+ * `-`.
+ */
+const pathCharacters = String.raw`\p{L}\p{M}\p{N}\p{Cf}${commentMark}_/-`
+
+/** What, just before a path, makes it part of a longer one: one of those, or a `.`. */
+const carriesPathOn = `[.${pathCharacters}]`
+
+/**
+ * What, just after a path, carries it on: one of those, or a `.` before one of them, so a sentence's full stop closes
+ * the path while a longer extension does not.
+ */
+const goesOnAfter = String.raw`[${pathCharacters}]|\.[${pathCharacters}]`
 
 /** A text with each character a regular expression reads as syntax escaped, as the `u` flag allows and no other. */
 const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
 
 /**
  * Whether `text` names `path` whole somewhere: at a place with nothing just before it that carries the path on (a
- * letter, mark or digit of any script, a format character, `_`, `.`, `/` or `-`) and nothing just after it that does
- * (the same but `.`, or a `.` before a letter, digit, `_` or format character), so a backtick, a quote, a space, a
+ * letter, mark or digit of any script, a format character, a comment's mark, `_`, `.`, `/` or `-`) and nothing just
+ * after it that does (the same but `.`, or a `.` before one of them), so a backtick, a quote, a space, a
  * comma, a colon, a sentence's full stop or the text's end may close it, while a file is not named by a longer name
  * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
  * included, by one regular expression made from the path as literal text, read once over the text. An empty path
@@ -865,7 +882,7 @@ export const holdsPath: {
 /**
  * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
  * path exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML
- * comments taken out (`shownText`: in prose with nothing in their place, inside code with a mark that names nothing),
+ * comments taken out with a mark in their place (`uncommented`),
  * which must name `file` whole (the ledger's key, from the root: the entry's path now; `holdsPath`) and contain
  * `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision
  * comes in as git's index holds it, since CI reads only what is committed: a file never added, a folder, a link or a
@@ -913,7 +930,7 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
   const { state } = read.value
   if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
-  const seen = shownText(text)
+  const seen = uncommented(text)
   const path = holdsPath(seen, file)
   const said = holdsWords(seen, reason)
   return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })

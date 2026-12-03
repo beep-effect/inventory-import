@@ -327,29 +327,28 @@ copied tests included, with no override.
   `decisions/`, an exploration's `decisions/` or a goal's `decisions/`, whose frontmatter, as the index holds it, says
   `type: Decision`, a title, a date and `state: answered` (Benjamin, 2026-12-03: his recorded answer is the only way in,
   even when source and ledger change together), and whose text, as the index holds it, contains the entry's source file
-  path, as the ledger's key writes it from the root, and its exact reason (Benjamin, 2026-12-03,
-  [the decision names the file and the reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
+  path, as the ledger's key writes it from the root, and its exact reason (Benjamin, 2026-12-03, [the decision names the
+  file and the
+  reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
   The law reads the decision as staged, so an edit to it counts once it is added (`git add`). The path counts only where
   it stands whole: no letter, mark or digit of any script, no invisible format character (a zero-width space, a soft
-  hyphen), `_`, `.`, `/` or `-` just before it, and none of those but `.`, nor a `.` before a letter, digit, `_` or
-  format character, just after it, so a backtick, a quote, a space, a comma, a colon, a full stop or the text's end may
-  close it, while `src/Identity.tsx` does not name `src/Identity.ts` and `packages/x/a/b.ts` does not name `a/b.ts`;
-  every place the path occurs is tried, places that overlap included. A Markdown link's target names the path only when
-  it is written from the root, `[gap](packages/x/src/gap.ts)`; a relative target, `(../../../packages/x/src/gap.ts)` or
+  hyphen), no comment's mark, `_`, `.`, `/` or `-` just before it, and none of those but `.`, nor a `.` before one of
+  them, just after it, so a backtick, a quote, a space, a comma, a colon, a full stop or the text's end may close it,
+  while `src/Identity.tsx` does not name `src/Identity.ts` and `packages/x/a/b.ts` does not name `a/b.ts`; every place
+  the path occurs is tried, places that overlap included. A Markdown link's target names the path only when it is
+  written from the root, `[gap](packages/x/src/gap.ts)`; a relative target, `(../../../packages/x/src/gap.ts)` or
   `(./packages/...)`, has a `/` or `.` just before the path, so the path must also stand whole elsewhere in the text, as
   the link's text for one. The reason is contained text. What sits inside an HTML comment is not read: a literal `<!--`
-  anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the text's end, and `<!-->` and
-  `<!--->` are empty, as HTML reads them. In prose, where the page never shows a comment, it is taken out with nothing
-  in its place, so the words on either side are read joined, as the page shows them. Inside code (a code span, a fenced
-  or an indented block), the page shows the comment as written, so a mark that names nothing stands in its place: what
-  it hides stays unread, and `` `packages/x/src/gap<!-- -->.ts` `` names no path, nor does a reason split there match.
-  Where the law cannot tell code from prose (a line indented four columns in a list, a backtick a comment holds), it
-  reads code, which can refuse an honest decision but never joins what the page shows apart. Both sides are read in Unicode's composed form (NFC), with
-  every run of whitespace as JavaScript's `\s` reads it (spaces, tabs, line breaks, the non-breaking space, U+2028,
-  U+FEFF and the other Unicode spaces) as one space, so a reason wrapped over lines, or written with a non-breaking
-  space or a decomposed accent, matches; nothing else is eased, neither case, punctuation, a typographic quote nor
-  another invisible character such as a zero-width space, and a space is never dropped ("a b" is not "ab"). One decision
-  may approve several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no
+  anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the text's end, and `<!-->` and `<!--->`
+  are empty, as HTML reads them. A mark that names nothing stands where a comment was, in prose and in code alike: the
+  law does not tell where the page hides a comment from where it shows one as written, so it reads nothing across a
+  comment. A path or a reason with a comment inside it is not read (`packages/x/src/gap<!-- -->.ts` names no path), and
+  a comment right against a path does not close it. Both sides are read in Unicode's composed form (NFC), with every run
+  of whitespace as JavaScript's `\s` reads it (spaces, tabs, line breaks, the non-breaking space, U+2028, U+FEFF and the
+  other Unicode spaces) as one space, so a reason wrapped over lines, or written with a non-breaking space or a
+  decomposed accent, matches; nothing else is eased, neither case, punctuation, a typographic quote nor another
+  invisible character such as a zero-width space, and a space is never dropped ("a b" is not "ab"). One decision may
+  approve several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no
   approval, so every entry is new against it. What the decision means the law does not hold, and review does: the reason
   is matched as contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision
   that names the path and the reason while it rejects the claim; an entry already let in is not judged again, so its

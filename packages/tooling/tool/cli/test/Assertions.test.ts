@@ -516,6 +516,19 @@ describe("laws assertions", () => {
         })
       )
       expect(added).toEqual([ok])
+      // One git ignores counts once it is added by force: the index holds it.
+      const forced = yield* inTree(
+        baseline,
+        inRepositoryWith({
+          after: {
+            ...naming("decisions/2026-12-03-forced.md"),
+            ".gitignore": "decisions/2026-12-03-forced.md\n",
+            "decisions/2026-12-03-forced.md": answered
+          },
+          then: [["git", "add", "-f", "decisions/2026-12-03-forced.md"]]
+        })
+      )
+      expect(forced).toEqual([ok])
     })
   )
 
@@ -1034,45 +1047,7 @@ describe("laws assertions", () => {
   )
 
   it.effect(
-    "takes each HTML comment out with nothing in its place, ends one where HTML does, and hides what an unclosed one opens",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const decided = (body: string) =>
-        inTree(
-          { ...boundBaseline, [bothDecision]: decisionText({ type: "Decision", state: "answered", body }) },
-          inRepository(citing(bothDecision))
-        )
-      const failed = `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`
-      const noPath = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound} ${unseen}${asStaged}`
-      const noReason = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
-      // The page shows a longer name where the comment was, so the path does not stand whole there.
-      for (const body of [
-        `- Answer: approved for x<!-- -->${bound}, the reason "${boundReason}".`,
-        `- Answer: approved for ${bound}<!-- -->x, the reason "${boundReason}".`,
-        `- Answer: the reason "${boundReason}". <!-- never closed, and then ${bound}`
-      ]) {
-        const said = yield* decided(body)
-        expect(said).toEqual([failed, noPath])
-      }
-      const joined = yield* decided(
-        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing<!---->gap")(boundReason)}".`
-      )
-      expect(joined).toEqual([failed, noReason])
-      // A comment on a line of its own leaves the line breaks around it, so the words on either side stay apart; a
-      // comment ends at `--!>` too, and `<!-->` and `<!--->` are empty, as HTML reads them.
-      for (const body of [
-        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing\n<!-- a note -->\ngap")(boundReason)}".`,
-        `<!-- a note --!>\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`,
-        `<!-->\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`,
-        `<!--->\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
-      ]) {
-        const said = yield* decided(body)
-        expect(said).toEqual([ok])
-      }
-    })
-  )
-
-  it.effect(
-    "puts a mark that names nothing where a comment inside code was, since the page shows the comment there, so it never joins a path or a reason",
+    "leaves a mark that names nothing where each HTML comment was, so a comment hides what it holds and never joins or closes a path or a reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const decided = (body: string) =>
         inTree(
@@ -1084,30 +1059,44 @@ describe("laws assertions", () => {
       const noReason = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
       const splitPath = Str.replace(".ts", "<!-- -->.ts")(bound)
       const reason = `the reason "${boundReason}".`
-      // The page shows `gap<!-- -->.ts` in each, never `gap.ts`: a code span, one of a longer run, one over two lines,
-      // one after an escaped backtick, one after a comment that holds a backtick, a fenced block and an indented one.
+      const reasonWith = (split: string): string => Str.replace("typing gap", split)(boundReason)
+      // A comment right against the path, on either side, does not close it; one never closed hides the rest; and a
+      // path with a comment inside it is no path, in prose, in a code span of one backtick or two, over two lines, in
+      // a fenced block and in an indented one, where the page shows the comment as written.
       for (const body of [
+        `- Answer: approved for x<!-- -->${bound}, ${reason}`,
+        `- Answer: approved for ${bound}<!-- -->x, ${reason}`,
+        `- Answer: approved for ${bound}<!-- a note --> and no more, ${reason}`,
+        `- Answer: ${reason} <!-- never closed, and then ${bound}`,
+        `- Answer: approved for ${splitPath}, ${reason}`,
         `- Answer: approved for \`${splitPath}\`, ${reason}`,
         `- Answer: approved for \`\` ${splitPath} \`\`, ${reason}`,
         `- Answer: approved for \`see\n${splitPath}\`, ${reason}`,
-        `- Answer: approved for \\\` and \`${splitPath}\`, ${reason}`,
-        `- Answer: <!-- a \` --> approved for \`${splitPath}\`, ${reason}`,
         `Answer: ${reason}\n\n\`\`\`text\n${splitPath}\n\`\`\``,
         `Answer: ${reason}\n\n    ${splitPath}`
       ]) {
         const said = yield* decided(body)
         expect(said).toEqual([failed, noPath])
       }
-      // The page shows `typing<!-- --> gap` in the reason's code span, never `typing gap`.
-      const splitReason = yield* decided(
-        `- Answer: approved for \`${bound}\`, the reason \`${Str.replace("typing gap", "typing<!-- --> gap")(boundReason)}\`.`
+      // A reason with a comment inside it is not that reason: with nothing around the comment, with a space after
+      // it, on a line of its own, and inside a code span.
+      for (const split of ["typing<!---->gap", "typing<!-- a note --> gap", "typing\n<!-- a note -->\ngap"]) {
+        const said = yield* decided(`- Answer: approved for \`${bound}\`, the reason "${reasonWith(split)}".`)
+        expect(said).toEqual([failed, noReason])
+      }
+      const inCode = yield* decided(
+        `- Answer: approved for \`${bound}\`, the reason \`${reasonWith("typing<!-- --> gap")}\`.`
       )
-      expect(splitReason).toEqual([failed, noReason])
-      // A comment in prose beside a code span, or holding a backtick, is still taken out with nothing in its place.
+      expect(inCode).toEqual([failed, noReason])
+      // A comment that touches neither changes nothing: on a line of its own, after the path's closing backtick, and
+      // holding a backtick. A comment ends at `--!>` too, and `<!-->` and `<!--->` are empty, as HTML reads them.
       for (const body of [
+        `<!-- a note -->\n- Answer: approved for \`${bound}\`, ${reason}`,
+        `<!-- a note --!>\n- Answer: approved for \`${bound}\`, ${reason}`,
+        `<!-->\n- Answer: approved for \`${bound}\`, ${reason}`,
+        `<!--->\n- Answer: approved for \`${bound}\`, ${reason}`,
         `- Answer: approved for \`${bound}\`<!-- a note -->, ${reason}`,
-        `- Answer: <!-- a \` --> approved for \`${bound}\`, ${reason}`,
-        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing<!-- a note --> gap")(boundReason)}".`
+        `- Answer: <!-- a \` --> approved for \`${bound}\`, ${reason}`
       ]) {
         const said = yield* decided(body)
         expect(said).toEqual([ok])
@@ -1135,6 +1124,10 @@ describe("laws assertions", () => {
       `­${bound}`,
       `${bound}​`,
       `${bound}.é`,
+      `${bound}.-x`,
+      `${bound}./x`,
+      `${bound}\uFFFCx`,
+      `x\uFFFC${bound}`,
       `${bound}.​x`
     ])
       expect(holdsPath(text, bound)).toBe(false)
