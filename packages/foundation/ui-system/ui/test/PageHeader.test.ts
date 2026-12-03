@@ -1,9 +1,11 @@
+import { RegistryContext } from "@effect/atom-react"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
-import { expect, it } from "vitest"
+import { afterAll, expect, it, vi } from "vitest"
 
 import {
   PageHeader,
@@ -15,8 +17,25 @@ import {
 } from "@inventory/ui/PageHeader.component"
 import { Views, ViewsSkeleton } from "@inventory/ui/Views.component"
 
+// The line reads how much room the page has, from the window: a desk's 1440 pixels unless a test says otherwise.
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+})
+afterAll(() => vi.unstubAllGlobals())
+
 const draw = (element: React.ReactElement) => ReactDOMServer.renderToStaticMarkup(element)
 const h = React.createElement
+
+/** The markup `element` draws in a fresh registry on a window as wide as a phone's (390 pixels). */
+const drawOnAPhone = (element: React.ReactElement) => {
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 390 }))
+  const registry = AtomRegistry.make()
+  const markup = ReactDOMServer.renderToStaticMarkup(h(RegistryContext.Provider, { value: registry }, element))
+  registry.dispose()
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+  return markup
+}
 
 /** The data-slot attributes the compound's parts add; the vendored `Skeleton`'s own `data-slot="skeleton"` stays. */
 const withoutSlots = Str.replaceAll(/ data-slot="(page-header|views)[a-z-]*"/g, "")
@@ -127,4 +146,15 @@ it("names each part with its data-slot", () => {
     bare: '<div data-slot="page-header" class="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9"><div data-slot="page-header-content" class="min-w-0 flex-1 basis-60"><div class="flex h-7 items-center"><div data-slot="skeleton" class="animate-pulse rounded-md bg-accent h-5 w-56"></div></div></div></div>',
     full: '<div data-slot="page-header" class="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9"><div data-slot="page-header-content" class="min-w-0 flex-1 basis-60"><h1 data-slot="page-header-title" class="truncate text-xl font-semibold tracking-tight">Items</h1><div data-slot="page-header-line" class="mt-0.5 flex h-5 items-center"><div data-slot="skeleton" class="animate-pulse rounded-md bg-accent h-3.5 w-24"></div></div></div><div data-slot="skeleton" class="animate-pulse rounded-md bg-accent h-9 w-28"></div></div>'
   })
+})
+
+it("wraps the grey line on a phone, so the result's who, when and values fixed are all read, and keeps it one line on a desk", () => {
+  // DECISIONS.md "Known wrong or missing", line 4: the Result step's line was cut to one line on a phone.
+  const line = h(PageHeaderLine, null, "Dana Whitfield · Dec 3, 2026, 3:58 AM · 41 values fixed for you in 30 rows")
+  expect(drawOnAPhone(line)).toBe(
+    '<p data-slot="page-header-line" class="mt-0.5 text-sm wrap-break-word text-muted-foreground tabular-nums">Dana Whitfield · Dec 3, 2026, 3:58 AM · 41 values fixed for you in 30 rows</p>'
+  )
+  expect(draw(line)).toBe(
+    '<p data-slot="page-header-line" class="mt-0.5 truncate text-sm text-muted-foreground tabular-nums">Dana Whitfield · Dec 3, 2026, 3:58 AM · 41 values fixed for you in 30 rows</p>'
+  )
 })
