@@ -4,7 +4,7 @@ title: Identity
 description: What the identity package looks like when it is designed for one composer per package in internal/identity.ts, every name written once, and its use held by a law across schemas, services and the model's blocks.
 status: active
 stage: shape
-next: the design panel's four candidates in the scratchpad experiment are judged, then round three asks Benjamin which call-site shape the package ships
+next: the chosen design is proved on real files, a prototype of the law and an adversarial review in the scratchpad experiment; then the brief goes to Benjamin
 goals: []
 ---
 
@@ -40,3 +40,12 @@ The designs are tried in the scratchpad experiment `scratchpad/experiments/ident
   vendored schema and utils are patched in the sync; every schema class and every exported schema takes its name
   from the composer; the law lands first and covers a package from the pull request that converts it; a description
   is required by the type. Four candidate designs started in `scratchpad/experiments/identity/candidates/`.
+- 2026-12-03: four candidates built and judged (`tokens`, `names`, `free`, `makers`; 70 tests). `makers`, where the
+  composer wraps Effect's constructors, is ruled out: the Effect language service no longer sees the declaration, so
+  a wrong `Self` compiles. A judge's probe corrected a claim of round one: the language service's
+  `package-identifier` pattern is `<package>/<file stem>/<Class>`, so it cannot hold `<package>/<Name>`, and the
+  identity law refuses literal keys instead.
+- 2026-12-03: round three answered, each as recommended: three verbs on the composer (`$I.id`, `$I.annotate`,
+  `$I.named`); a class's or an error's record stays plain and the law holds its description; the law reads `src`
+  only; the composer adds no title. The chosen design is built at the root of the experiment from `tokens` and
+  `free`.
