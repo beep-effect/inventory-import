@@ -2,7 +2,6 @@
 type: Research
 title: "Effect's docgen: what it parses, checks and prints, and what it cannot do"
 description: "@effect/docgen 4.2.0 read from source at Effect commit 07c9262e (docgen last touched b16fde22, 2026-12-02): export kinds, overloads, tags, checks, config, Markdown output, example runs, monorepo wiring, held against Benjamin's documentation wishes. Notes that Effect's own CI now gates JSDoc with @effect/jsdocs and @effect/doctest, not docgen."
-from: explorations/documentation
 ---
 
 # Effect's docgen

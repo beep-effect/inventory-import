@@ -2,7 +2,6 @@
 type: Research
 title: "A graph over the real documents, timed under bun: plain TypeScript against an RDF store"
 description: "A throwaway probe read the repository's 943 documents, built the graph twice (plain TypeScript, and RDF in Oxigraph with SHACL), asked three questions of each and timed every step; the answers agreed, the whole run takes a quarter of a second, and the questions found twelve disagreements and twelve unparseable frontmatter blocks on main."
-from: explorations/knowledge-format
 ---
 
 # A graph over the real documents

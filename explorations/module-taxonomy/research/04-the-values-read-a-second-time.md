@@ -2,7 +2,6 @@
 type: Research
 title: "The values of the models and contracts, read a second time"
 description: "Research 01's list re-run by a second reader on main at 01e01b61, as the goal module-kinds-everywhere's two unticked Acceptance lines ask: every row research 01 listed sits where decision 23 puts it, and its method, run over the whole of the three models and the three contracts, finds 48 schemas a second file reads that research 01's readers never listed, 31 parts of a contract's read or payload and 17 a port takes or answers with. Nothing was moved: what counts as a value among them is Benjamin's."
-from: explorations/module-taxonomy
 ---
 
 # The values of the models and contracts, read a second time

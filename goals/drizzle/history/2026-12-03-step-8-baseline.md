@@ -2,7 +2,6 @@
 type: History
 title: "The migration baseline and local database commands"
 description: "How the table-file baseline, the two drift checks, local Studio and row parity were verified."
-from: goals/drizzle
 ---
 
 The SQLite payload API of drizzle-kit 1.0.0-rc.6 generated the snapshot in migration 0014 from the 34 table declarations. No database was introspected. Running the generator with a name then reported no change. All fourteen SQL files are unchanged.

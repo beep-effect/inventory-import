@@ -2,7 +2,6 @@
 type: History
 title: "Step 4: each package keeps its part of a ledger"
 description: What step 4 of the merge-conflicts goal built, how the ledgers were split, the totals before and after, and what was planted to prove the refusals.
-from: goals/merge-conflicts
 ---
 
 # Step 4, 2026-11-29

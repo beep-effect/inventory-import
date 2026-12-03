@@ -2,7 +2,6 @@
 type: History
 title: "Step 1: decision folders, the freeze, list and move"
 description: What step 1 of the merge-conflicts goal built, and where it differs from the brief.
-from: goals/merge-conflicts
 ---
 
 # Step 1, 2026-11-29

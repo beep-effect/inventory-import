@@ -2,7 +2,7 @@
 type: Reference
 title: "Schema and unions, the idiom sheet"
 description: The names Effect 4.1.7 and @beep/schema give for a transformation in a schema and for a tagged union, each with an example that compiled here, the traps and the house files to copy.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # Schema and union idioms: Effect 4.1.7, checked against this repository

@@ -2,7 +2,6 @@
 type: Research
 title: The ADHD run
 description: "Six lanes on six providers wrote 36 ideas, three judges on three providers scored them all, 22 were flagged as traps, and four directions were deepened and attacked against the real repository: coverage and the raw record held with amendments, and outcomes and briefings did not hold as sketched."
-from: explorations/agent-metrics
 ---
 
 # The ADHD run

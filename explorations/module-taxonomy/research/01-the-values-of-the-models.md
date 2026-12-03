@@ -2,7 +2,6 @@
 type: Research
 title: "The values of the models and contracts"
 description: "A count of every value schema the three contexts' model and contract packages declare, where each sits today, who reads it, and what one value to a file ending .value.ts would move, made after decision 22 by four readers each checked by a second."
-from: explorations/module-taxonomy
 ---
 
 # The values of the models and contracts

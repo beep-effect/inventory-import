@@ -2,7 +2,6 @@
 type: Plan
 title: "locale-foundations, plan"
 description: The steps of the locale-foundations goal and their status.
-from: explorations/i18n
 ---
 
 # Plan

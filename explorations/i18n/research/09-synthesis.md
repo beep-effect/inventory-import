@@ -2,7 +2,6 @@
 type: Research
 title: "Internationalization: what the reports say together, the candidate designs and the decisions to ask"
 description: "Reads reports 01 to 08 and the four decisions already answered, sets out where the reports agree and disagree, maps every surface across three whole designs (General Translation, a typed compiled catalog, words as Effect Schema data), recommends the third, and lists the decisions to ask Benjamin in order with their prerequisites."
-from: explorations/i18n
 ---
 
 # Internationalization: what the reports say together

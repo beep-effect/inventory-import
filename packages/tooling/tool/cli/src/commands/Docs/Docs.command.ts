@@ -52,7 +52,7 @@ import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
-import { docsPacket, graphQuestions } from "./Questions.task.ts"
+import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -303,6 +303,20 @@ const docsGraphCommand = Command.make("graph", {}, () =>
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
 )
 
+const docsLinksCommand = Command.make(
+  "links",
+  {
+    identifier: Argument.String("identifier").pipe(Argument.withDescription("A term identifier such as terms/goal"))
+  },
+  ({ identifier }) => withCorpus(docsTermLinks(identifier))
+).pipe(
+  Command.withShortDescription("List the documents that point at a glossary term"),
+  Command.withDescription(
+    "Print each incoming document use and narrower term once, in path order. Only typed frontmatter links count."
+  ),
+  example({ words: "terms/goal", does: "Lists documents using Goal and terms that name it as broader" })
+)
+
 /** Print one goal packet by its checked identifier. */
 const docsPacketCommand = Command.make(
   "packet",
@@ -474,6 +488,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       migrateOriginsCommand,
       docsModelCommand,
       docsPacketCommand,
+      docsLinksCommand,
       docsRetypeCommand
     ])
   )

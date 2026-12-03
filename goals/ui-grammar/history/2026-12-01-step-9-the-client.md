@@ -2,7 +2,6 @@
 type: History
 title: "Step 9, the client: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/client went, how many importers each move rewrote, each client ledger line before and after, what was proven by breaking the code, what was not checked, and the two decisions of 2026-12-01.
-from: goals/ui-grammar
 ---
 
 # The client, 2026-12-01

@@ -2,7 +2,7 @@
 type: Reference
 title: "Package quality loop, findings for beep-effect"
 description: The findings the loop confirmed in the four packages copied from beep-effect (types, identity, utils, schema), not edited here, each for an issue or a pull request in beep-effect on Benjamin's say-so.
-from: goals/quality
+about: goals/quality
 ---
 
 # Findings for beep-effect

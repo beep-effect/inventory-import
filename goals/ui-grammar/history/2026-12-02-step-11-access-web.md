@@ -2,7 +2,6 @@
 type: History
 title: "Step 11, packages/access/web: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/access/web went, how many importers each move rewrote, each access ledger line before and after, what was proven by breaking the code, what was not checked, and what differs from the plan.
-from: goals/ui-grammar
 ---
 
 # packages/access/web, 2026-12-02

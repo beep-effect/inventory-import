@@ -2,7 +2,7 @@
 type: Reference
 title: "Schema and unions, census of packages/foundation/ui-system/form"
 description: The 3 places the census of 2026-11-30 found in packages/foundation/ui-system/form, each with its family, its cluster, what it does and the form proposed, and the state a lane gives it.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # Census of `packages/foundation/ui-system/form`

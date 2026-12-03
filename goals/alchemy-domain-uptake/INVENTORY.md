@@ -2,7 +2,7 @@
 type: Reference
 title: "Alchemy domain uptake, inventory"
 description: "Every place a block of @alchemy.run/domain at e1c3e6d replaces or adds to hand-written code here, one item each in the domain agent's format, grouped by area and ordered by the brief's move; then what has no use here, what was searched and found nothing, and where the sources disagree."
-from: explorations/alchemy-domain
+about: explorations/alchemy-domain
 ---
 
 

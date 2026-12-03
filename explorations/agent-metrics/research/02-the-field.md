@@ -2,7 +2,6 @@
 type: Research
 title: The field
 description: "What the field offers in December 2026 for a team-wide record of coding-agent sessions: backends, span and trajectory formats, team storage, tools that already read harness files, what the eval evidence supports, and the surfaces an agent reads through; five research lanes, 54 claims each checked by one sceptic, on 2026-12-03."
-from: explorations/agent-metrics
 ---
 
 # The field

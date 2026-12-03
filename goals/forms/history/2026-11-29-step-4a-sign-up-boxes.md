@@ -2,7 +2,6 @@
 type: History
 title: "Step 4a: Sign-up refusals on their boxes"
 description: Better Auth's error code puts a duplicate email or breached password on the box it refused.
-from: goals/forms
 ---
 
 # Step 4a, 2026-11-29

@@ -2,7 +2,7 @@
 type: Reference
 title: "The person's session, what Benjamin runs"
 description: What the person-session goal hands Benjamin for a session with an operations person who did not build the import, on a spreadsheet of their own, on his machine with bun run dev - the page they read, what he watches for, and the record he fills in with counts and observations only.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # The person's session

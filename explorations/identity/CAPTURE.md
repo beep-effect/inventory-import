@@ -2,7 +2,6 @@
 type: Capture
 title: "Identity: Benjamin's words"
 description: "What Benjamin asked for when he opened the identity exploration, verbatim and append-only."
-from: explorations/identity
 ---
 
 # Capture

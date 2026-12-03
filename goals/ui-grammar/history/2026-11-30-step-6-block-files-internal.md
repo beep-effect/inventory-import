@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, block-files-internal: in a UI package src/internal/ holds identity.ts and nothing else"
 description: The first of step 6's three block-files rules, what it reads and leaves out, block-files' first ledger with its count by package, what was proven by breaking it, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # block-files-internal, 2026-11-30

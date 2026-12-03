@@ -25,7 +25,8 @@ import {
   DocumentText,
   TextOrList,
   choicesSaid,
-  closedFields
+  closedFields,
+  termReferenceFields
 } from "../Docs/FrontmatterValue.schema.ts"
 import { GovernsLine } from "../Laws/Comments.schema.ts"
 
@@ -577,7 +578,8 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
 ) {}
 
@@ -599,6 +601,7 @@ export declare namespace DecisionFrontmatter {
     readonly superseded_by?: TextOrList.Encoded
     readonly decides?: DocumentPath.Encoded
     readonly governs?: ReadonlyArray<GovernsLine.Encoded>
+    readonly terms?: ReadonlyArray<string>
   }
 }
 

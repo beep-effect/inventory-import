@@ -2,7 +2,7 @@
 type: Reference
 title: "Package quality loop, the findings held for Benjamin"
 description: Each confirmed finding the loop did not fix because it would change what a person sees or what the code does, per package, with its file and line, the problem and the change proposed.
-from: goals/quality
+about: goals/quality
 ---
 
 # Held for Benjamin

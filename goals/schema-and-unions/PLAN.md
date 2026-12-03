@@ -2,7 +2,6 @@
 type: Plan
 title: Schema and unions, plan
 description: The order of the schema-and-unions work, from the standards and the unions law to the shared schemas and one lane a package, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

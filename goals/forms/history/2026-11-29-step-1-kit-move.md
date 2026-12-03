@@ -2,7 +2,6 @@
 type: History
 title: "Steps 0 and 1: the design read, the kit moved"
 description: What steps 0 and 1 of the forms plan did and what was left as written.
-from: goals/forms
 ---
 
 # Steps 0 and 1, 2026-11-29

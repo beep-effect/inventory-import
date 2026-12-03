@@ -2,7 +2,6 @@
 type: History
 title: "Step 8: the lines of a merge conflict are refused"
 description: The conflict-markers law Benjamin added to the merge-conflicts goal, what it reads, its Markdown exemption, and how it was proved.
-from: goals/merge-conflicts
 ---
 
 # Step 8, 2026-11-29

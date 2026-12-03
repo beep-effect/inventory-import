@@ -2,7 +2,6 @@
 type: Plan
 title: "Package quality loop, plan"
 description: The order the packages go through the loop, bottom-up by dependency, what one round of review and fix is, how a package's pull request closes, and what is Benjamin's.
-from: goals/quality
 ---
 
 # Plan

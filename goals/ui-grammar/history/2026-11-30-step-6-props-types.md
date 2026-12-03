@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, props-types: an exported component takes <Component>Props, declared in its file"
 description: The props-types law and the finder change it carries (Benjamin's ruling that a capitalised function is a component whatever its body draws), what the law reads and leaves out, its ledgers by package with two real examples each, what was proven by breaking it, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # props-types, 2026-11-30

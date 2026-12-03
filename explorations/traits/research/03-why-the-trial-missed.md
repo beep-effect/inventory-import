@@ -2,7 +2,6 @@
 type: Research
 title: "Why the Traits trial missed its bar, and what of that is ours to change"
 description: "The first trial's three misses traced to their causes: a default decision model that answers differently each call, a rung 2 trait that needs worked examples and not a list of names, and labels two readers did not share. Seven other decision models run on the same 24 files with the same six traits; two meet the bar."
-from: explorations/traits
 ---
 
 # Why the trial missed, and what we control
