@@ -16,5 +16,5 @@ export interface QuietWatchShape {
 
 /** The receipt watcher for the ingest bucket. */
 export class QuietWatch extends Context.Service<QuietWatch, QuietWatchShape>()(
-  "@beep/agent-record-ingest/QuietWatch.service/QuietWatch"
+  "@beep/agent-record-ingest/internal/quietWatch"
 ) {}
