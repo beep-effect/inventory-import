@@ -1,0 +1,363 @@
+/**
+ * The repository's documents read as one corpus (goals/documents-graph, step 1): every Markdown file git would commit
+ * under `docs/`, `goals/`, `explorations/` and the root `decisions/`, its frontmatter parsed as YAML, the links of its
+ * body taken outside code and resolved, and the whole a plain graph of documents and the links between them.
+ *
+ * The one thing not to break: a document keeps its frontmatter as the YAML parser gave it, so a later step decodes it
+ * with the schema of the document's type; and an edge is a tagged union, so a link written in a frontmatter field
+ * joins the body's links as a case of its own.
+ *
+ * @packageDocumentation
+ */
+
+import type * as HashMap from "effect/HashMap"
+import type * as HashSet from "effect/HashSet"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const $I = $RepoCliId.create("commands/Docs/Corpus.schema")
+
+const fileKey = S.String.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
+const lineKey = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+  S.annotateKey({ description: "The line, counted from 1 at the top of the file" })
+)
+const anchorKey = S.Option(S.String).pipe(
+  S.annotateKey({ description: "What follows the link's #, when it names a part of its target" })
+)
+
+/**
+ * A folder the corpus reads: `docs/`, `goals/`, `explorations/` and the root `decisions/`, read as one
+ * (explorations/knowledge-format/decisions/2026-12-03-the-folders-are-joined-where-they-are.md).
+ *
+ * @category schemas
+ */
+export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
+  $I.annoteSchema("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
+)
+
+/** The decoded value of `CorpusFolder`. */
+export type CorpusFolder = typeof CorpusFolder.Type
+
+/** The encoded value of `CorpusFolder`, written out. */
+export declare namespace CorpusFolder {
+  export type Encoded = "docs" | "goals" | "explorations" | "decisions"
+}
+
+/**
+ * What a frontmatter block holds when YAML reads it as something other than a mapping: nothing, one value, or a list.
+ *
+ * @category schemas
+ */
+export const FrontmatterHolds = LiteralKit(["empty", "scalar", "list"]).pipe(
+  $I.annoteSchema("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
+)
+
+/** The decoded value of `FrontmatterHolds`. */
+export type FrontmatterHolds = typeof FrontmatterHolds.Type
+
+/** The encoded value of `FrontmatterHolds`, written out. */
+export declare namespace FrontmatterHolds {
+  export type Encoded = "empty" | "scalar" | "list"
+}
+
+/**
+ * A document's frontmatter as YAML reads it: none (the file does not open with `---`), a mapping, a block YAML reads as
+ * no mapping, or one it cannot read at all (an unclosed block among them). A mapping keeps its values as the parser gave
+ * them, for a schema of the document's type to decode, and the line of each top-level key.
+ *
+ * @category schemas
+ */
+export const Frontmatter = S.TaggedUnion({
+  Absent: {},
+  Mapping: {
+    fields: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "Each top-level key with its value as the YAML parser gave it" })
+    ),
+    keys: S.Record(S.String, S.Int).pipe(S.annotateKey({ description: "The line of each top-level key in the file" }))
+  },
+  NotMapping: {
+    line: lineKey,
+    holds: FrontmatterHolds.pipe(S.annotateKey({ description: "What YAML read the block as" }))
+  },
+  Unparsed: {
+    line: lineKey,
+    reason: S.String.pipe(S.annotateKey({ description: "Why the block is no YAML, in the parser's words" }))
+  }
+}).pipe($I.annoteSchema("Frontmatter", { description: "A document's frontmatter as YAML reads it" }))
+
+/** The decoded value of `Frontmatter`. */
+export type Frontmatter = typeof Frontmatter.Type
+
+/** `Frontmatter` and each case, written out. */
+export declare namespace Frontmatter {
+  export type Absent = Extract<Frontmatter, { readonly _tag: "Absent" }>
+  export namespace Absent {
+    export interface Encoded {
+      readonly _tag: "Absent"
+    }
+  }
+  export type Mapping = Extract<Frontmatter, { readonly _tag: "Mapping" }>
+  export namespace Mapping {
+    export interface Encoded {
+      readonly _tag: "Mapping"
+      readonly fields: { readonly [key: string]: unknown }
+      readonly keys: { readonly [key: string]: number }
+    }
+  }
+  export type NotMapping = Extract<Frontmatter, { readonly _tag: "NotMapping" }>
+  export namespace NotMapping {
+    export interface Encoded {
+      readonly _tag: "NotMapping"
+      readonly line: number
+      readonly holds: FrontmatterHolds.Encoded
+    }
+  }
+  export type Unparsed = Extract<Frontmatter, { readonly _tag: "Unparsed" }>
+  export namespace Unparsed {
+    export interface Encoded {
+      readonly _tag: "Unparsed"
+      readonly line: number
+      readonly reason: string
+    }
+  }
+  export type Encoded = Absent.Encoded | Mapping.Encoded | NotMapping.Encoded | Unparsed.Encoded
+}
+
+/**
+ * The body of a document: its text after the frontmatter, and the line of the file it starts on.
+ *
+ * @category schemas
+ */
+export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: lineKey,
+    text: S.String.pipe(
+      S.annotateKey({ description: "The text after the frontmatter, the whole file when it has none" })
+    )
+  }).pipe($I.annoteSchema("Body", { description: "A document's text after its frontmatter, and where it starts" }))
+) {}
+
+/** The encoded value of `Body`, written out. */
+export declare namespace Body {
+  export interface Encoded {
+    readonly first: number
+    readonly text: string
+  }
+}
+
+/**
+ * A link as its body writes it: the destination between the parentheses (or the angle brackets of an autolink), and
+ * the line it is on.
+ *
+ * @category schemas
+ */
+export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: lineKey,
+    destination: S.String.pipe(S.annotateKey({ description: "The destination as written, escapes undone" }))
+  }).pipe($I.annoteSchema("WrittenLink", { description: "A link's destination as the body writes it" }))
+) {}
+
+/** The encoded value of `WrittenLink`, written out. */
+export declare namespace WrittenLink {
+  export interface Encoded {
+    readonly line: number
+    readonly destination: string
+  }
+}
+
+/**
+ * The paths a link may name: every file git would commit and every folder above one, and the documents of the corpus
+ * among the files.
+ *
+ * @category schemas
+ */
+export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.HashSet(S.String).pipe(
+      S.annotateKey({ description: "Every file and every folder above one, from the root" })
+    ),
+    documents: S.HashSet(S.String).pipe(S.annotateKey({ description: "The documents of the corpus, from the root" }))
+  }).pipe($I.annoteSchema("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
+) {}
+
+/** The encoded value of `KnownPaths`, written out. */
+export declare namespace KnownPaths {
+  export interface Encoded {
+    readonly files: HashSet.HashSet<string>
+    readonly documents: HashSet.HashSet<string>
+  }
+}
+
+/**
+ * What a link points at, resolved against the file that holds it: a document of the corpus, another file or folder of
+ * the repository, a path where nothing is, or an address outside the repository.
+ *
+ * @category schemas
+ */
+export const LinkTarget = S.TaggedUnion({
+  Document: {
+    path: fileKey,
+    anchor: anchorKey
+  },
+  File: {
+    path: S.String.pipe(S.annotateKey({ description: "The file or folder, from the repository's root" })),
+    anchor: anchorKey
+  },
+  Missing: {
+    path: S.String.pipe(
+      S.annotateKey({ description: "Where the link leads, from the repository's root; as written when it leaves it" })
+    ),
+    anchor: anchorKey
+  },
+  External: {
+    url: S.String.pipe(S.annotateKey({ description: "The address, with its scheme" }))
+  }
+}).pipe($I.annoteSchema("LinkTarget", { description: "What a link points at, resolved" }))
+
+/** The decoded value of `LinkTarget`. */
+export type LinkTarget = typeof LinkTarget.Type
+
+/** `LinkTarget` and each case, written out. */
+export declare namespace LinkTarget {
+  export type Document = Extract<LinkTarget, { readonly _tag: "Document" }>
+  export namespace Document {
+    export interface Encoded {
+      readonly _tag: "Document"
+      readonly path: string
+      readonly anchor: O.Option<string>
+    }
+  }
+  export type File = Extract<LinkTarget, { readonly _tag: "File" }>
+  export namespace File {
+    export interface Encoded {
+      readonly _tag: "File"
+      readonly path: string
+      readonly anchor: O.Option<string>
+    }
+  }
+  export type Missing = Extract<LinkTarget, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly path: string
+      readonly anchor: O.Option<string>
+    }
+  }
+  export type External = Extract<LinkTarget, { readonly _tag: "External" }>
+  export namespace External {
+    export interface Encoded {
+      readonly _tag: "External"
+      readonly url: string
+    }
+  }
+  export type Encoded = Document.Encoded | File.Encoded | Missing.Encoded | External.Encoded
+}
+
+/**
+ * A link of a document's body: where it is written, what it says, and what it points at.
+ *
+ * @category schemas
+ */
+export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: lineKey,
+    written: S.String.pipe(S.annotateKey({ description: "The destination as written" })),
+    target: LinkTarget.pipe(S.annotateKey({ description: "What it points at, resolved against its file" }))
+  }).pipe($I.annoteSchema("BodyLink", { description: "A link of a document's body, resolved" }))
+) {}
+
+/** The encoded value of `BodyLink`, written out. */
+export declare namespace BodyLink {
+  export interface Encoded {
+    readonly line: number
+    readonly written: string
+    readonly target: LinkTarget.Encoded
+  }
+}
+
+/**
+ * One document of the corpus: its path, its folder, its `type` when its frontmatter names one in words, its
+ * frontmatter and the links of its body.
+ *
+ * @category schemas
+ */
+export class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
+  S.Struct({
+    path: fileKey,
+    folder: CorpusFolder.pipe(S.annotateKey({ description: "The folder of the corpus it is in" })),
+    type: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its frontmatter's `type`, when that is a mapping whose `type` is text" })
+    ),
+    frontmatter: Frontmatter.pipe(S.annotateKey({ description: "Its frontmatter as YAML reads it" })),
+    links: S.Array(BodyLink).pipe(S.annotateKey({ description: "The links of its body, in the order written" }))
+  }).pipe($I.annoteSchema("Document", { description: "One document of the corpus, read" }))
+) {}
+
+/** The encoded value of `Document`, written out. */
+export declare namespace Document {
+  export interface Encoded {
+    readonly path: string
+    readonly folder: CorpusFolder.Encoded
+    readonly type: O.Option<string>
+    readonly frontmatter: Frontmatter.Encoded
+    readonly links: ReadonlyArray<BodyLink.Encoded>
+  }
+}
+
+/**
+ * An edge of the graph: one document pointing at another. Today only a link of a body; a link a frontmatter field
+ * writes is a case of its own when the fields are typed (goals/documents-graph, step 5).
+ *
+ * @category schemas
+ */
+export const Edge = S.TaggedUnion({
+  Body: {
+    from: fileKey,
+    to: S.String.pipe(S.annotateKey({ description: "The document it points at, from the repository's root" })),
+    line: lineKey,
+    anchor: anchorKey
+  }
+}).pipe($I.annoteSchema("Edge", { description: "One document pointing at another" }))
+
+/** The decoded value of `Edge`. */
+export type Edge = typeof Edge.Type
+
+/** `Edge` and each case, written out. */
+export declare namespace Edge {
+  export type Body = Extract<Edge, { readonly _tag: "Body" }>
+  export namespace Body {
+    export interface Encoded {
+      readonly _tag: "Body"
+      readonly from: string
+      readonly to: string
+      readonly line: number
+      readonly anchor: O.Option<string>
+    }
+  }
+  export type Encoded = Body.Encoded
+}
+
+/**
+ * The corpus as a graph: every document by its path, and every edge between two of them. A question of the documents
+ * is a function of this value.
+ *
+ * @category schemas
+ */
+export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: unique symbol }>()(
+  S.Struct({
+    documents: S.HashMap(S.String, Document).pipe(S.annotateKey({ description: "Every document, by its path" })),
+    edges: S.Array(Edge).pipe(S.annotateKey({ description: "Every edge, by document and then by line" }))
+  }).pipe($I.annoteSchema("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
+) {}
+
+/** The encoded value of `DocumentGraph`, written out. */
+export declare namespace DocumentGraph {
+  export interface Encoded {
+    readonly documents: HashMap.HashMap<string, Document.Encoded>
+    readonly edges: ReadonlyArray<Edge.Encoded>
+  }
+}
