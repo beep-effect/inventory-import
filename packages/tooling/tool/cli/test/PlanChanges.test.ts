@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -12,7 +11,7 @@ import {
   planChanges,
   planChangesSentence
 } from "../src/commands/Docs/PlanChanges.check.ts"
-import { inTree, onMain, printed } from "./support/tree.ts"
+import { inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
 
 const plan = (input: { readonly rows: ReadonlyArray<string>; readonly after?: ReadonlyArray<string> }) =>
   A.join(
@@ -146,50 +145,24 @@ describe("docs check, a plan against main", () => {
     })
   )
 
-  it.effect(
-    "takes the main a pull request's merge was made on as its base, once main has merged the branch too",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+  it.effect.each([{ branchOlder: false }, { branchOlder: true }])(
+    "takes the main a pull request's merge was made on as its base, once main has merged the branch too, the branch's commit older: $branchOlder",
+    Effect.fnUntraced(function* ({ branchOlder }): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "goals/a/PLAN.md": main, "src/a.ts": "export const a = 1\n" },
         Effect.gen(function* () {
           const repo = yield* Repo
-          const git = (args: ReadonlyArray<string>) => repo.run("git", args)
-          const as = (at: string) => ({
-            env: {
-              GIT_AUTHOR_NAME: "Test",
-              GIT_AUTHOR_EMAIL: "test@example.test",
-              GIT_COMMITTER_NAME: "Test",
-              GIT_COMMITTER_EMAIL: "test@example.test",
-              GIT_AUTHOR_DATE: at,
-              GIT_COMMITTER_DATE: at
-            }
-          })
-          const commit = (at: string) =>
-            Effect.andThen(
-              git(["add", "--all"]),
-              repo.run("git", ["-c", "commit.gpgsign=false", "commit", "-q", "-m", at], as(at))
-            )
-          const mergeWork = (at: string) =>
-            repo.run("git", ["-c", "commit.gpgsign=false", "merge", "-q", "--no-ff", "-m", at, "work"], as(at))
           yield* onMain()
-          // Main moves on: another goal's step lands, with code and its plan's prose.
-          yield* git(["checkout", "-q", "main"])
-          yield* repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 2\n")
-          yield* repo.write(repo.join(repo.root, "goals/a/PLAN.md"), plan({ rows: [], after: ["", "Step 1 landed."] }))
-          yield* commit("2099-01-01T12:30:00Z")
-          // The branch, cut before that step, is Markdown only: a goal's closing note, committed after it.
-          yield* git(["checkout", "-q", "work"])
-          yield* repo.write(repo.join(repo.root, "docs/note.md"), "A closing note.\n")
-          yield* commit("2099-01-01T12:48:00Z")
-          // GitHub's merge of the branch into that main, which the pull request's run checks out.
-          yield* git(["checkout", "-q", "--detach", "main"])
-          yield* mergeWork("2099-01-01T12:49:00Z")
-          const pull = yield* git(["rev-parse", "HEAD"])
-          // The branch merges into main before the run checks out, so main holds the branch's last commit too, and
-          // HEAD has two merge bases with it: the main it was made on, and the branch's last commit, the newer.
-          yield* git(["checkout", "-q", "main"])
-          yield* mergeWork("2099-01-01T12:51:00Z")
-          yield* git(["checkout", "-q", "--detach", Str.trim(pull.stdout)])
+          yield* mergedTwice({
+            // Main moves on: another goal's step lands, with code and its plan's prose.
+            mainMovesOn: Effect.andThen(
+              repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 2\n"),
+              repo.write(repo.join(repo.root, "goals/a/PLAN.md"), plan({ rows: [], after: ["", "Step 1 landed."] }))
+            ),
+            // The branch, cut before that step, is Markdown only: a goal's closing note, committed after it.
+            branchWrites: repo.write(repo.join(repo.root, "docs/note.md"), "A closing note.\n"),
+            branchOlder
+          })
           return yield* Effect.map(planChanges(), render(planChangesSentence))
         })
       )

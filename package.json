@@ -81,7 +81,7 @@
     "patches:installed": "bun packages/tooling/tool/cli/src/bin.main.ts patches installed",
     "patches:prove": "bun packages/tooling/tool/cli/src/bin.main.ts patches prove",
     "pattern-keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws pattern-keys",
-    "prepare": "effect-tsgo patch --typescript --oxlint --tsrs",
+    "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
     "preview": "bun run --cwd apps/inventory preview",
     "private-paths:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws private-paths",
     "promises:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws promises",
