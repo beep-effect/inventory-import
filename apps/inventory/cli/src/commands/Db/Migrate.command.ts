@@ -114,7 +114,7 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
   // (packages/infra/src/Inventory.stack.ts).
   const devVars = app.file(".dev.vars")
   const unreadable = (cause: { readonly message: string }) =>
-    CommandFailed.make({ message: `${devVars} could not be read or written: ${cause.message}` })
+    CommandFailed.make({ file: devVars, message: `${devVars} could not be read or written: ${cause.message}` })
   const current = (yield* fs.exists(devVars).pipe(Effect.orElseSucceed(() => false)))
     ? yield* fs.readFileString(devVars).pipe(Effect.mapError(unreadable))
     : ""

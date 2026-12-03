@@ -12,11 +12,11 @@ same sentence twice.
 
 Sources and versions:
 
-- Effect: the reference checkout `/home/elpresidank/YeeBois/references/effect/effect/packages/effect/src`, commit
+- Effect: the reference checkout `~/YeeBois/references/effect/effect/packages/effect/src`, commit
   `07c9262e73` (2026-12-03), `package.json` version `4.2.0`, the same version the repository installs. Paths below
   that start with `Schema.ts`, `SchemaAST.ts`, `internal/`, `http-api/`, `ai/`, `cli/` are relative to that `src/`.
 - `@alchemy.run/domain` and `alchemy`: the worktree has no `node_modules`, so the primary clone's
-  `/home/elpresidank/YeeBois/opportunities/inventory-import/node_modules` was read, read-only. Both report
+  `~/YeeBois/opportunities/inventory-import/node_modules` was read, read-only. Both report
   `2.0.0-beta.88`; the worktree's `bun.lock` pins `vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz`. Paths below that
   start with a capitalised library file (`Annotations.ts`, `Cli.ts`) are relative to
   `node_modules/@alchemy.run/domain/src`.

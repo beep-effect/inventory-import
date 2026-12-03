@@ -8,6 +8,7 @@
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("Cli.errors")
@@ -114,7 +115,23 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
     message: S.String.pipe(S.annotateKey({ description: "The sentence for the person, naming the path" }))
   },
   $I.annote("RepoError", { description: "A file or tool the command needs could not be used" })
-) {}
+) {
+  /** Preserve the schema constructor's options when formatting the diagnostic fields. */
+  static override make(
+    ...[fields, options]: [
+      fields: Pick<RepoError.Encoded, "path" | "message"> & { readonly root?: string | undefined },
+      options?: S.MakeOptions
+    ]
+  ): RepoError {
+    return super.make(
+      {
+        path: diagnosticPath({ text: fields.path, file: fields.path, root: fields.root }),
+        message: diagnosticPath({ text: fields.message, file: fields.path, root: fields.root })
+      },
+      options
+    )
+  }
+}
 
 /** The encoded value of `RepoError`, written out. */
 export declare namespace RepoError {

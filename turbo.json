@@ -105,7 +105,12 @@
     // whole CLI: its `transit` would give every package's check, tests and build a new hash on any change to the CLI
     // (runs 47092699397 and 47092671471). `TurboCache.test.ts` holds the list to the imports.
     "encoded:write": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/identity#transit", "@beep/schema#transit"],
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@beep/cli-help#transit",
+        "@beep/identity#transit",
+        "@beep/schema#transit"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.oxfmtrc.json",
@@ -147,7 +152,12 @@
     // and reads the package's files and the CLI files that write them (the ones `Examples.task.ts` imports, and the
     // workspace packages they import, through their `transit`); `TurboCache.test.ts` holds the list to the imports.
     "examples:write": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/identity#transit", "@beep/schema#transit"],
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@beep/cli-help#transit",
+        "@beep/identity#transit",
+        "@beep/schema#transit"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.gitignore",

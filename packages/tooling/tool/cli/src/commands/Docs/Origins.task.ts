@@ -21,6 +21,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { frozenLogs } from "../Decisions/Decisions.check.ts"
 import { MainBase } from "./AgainstMain.schema.ts"
 import { againstMain } from "./AgainstMain.task.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
@@ -213,7 +214,11 @@ export const docsMigrateOrigins = Effect.fn("Docs.migrateOrigins")(function* (
   if (HashMap.has(graph.documents, verdictsOrigin.path)) {
     const bytes = yield* repo.bytes(repo.join(root, verdictsOrigin.path))
     const hash = yield* repo.sha256(bytes)
-    if (hash !== verdictsOrigin.after && !(close && hash === verdictsOrigin.before))
+    // After the origin sweep the freeze manifest owns later authorized changes to the verdicts.
+    const expected = HashMap.has(graph.documents, sweepHistory)
+      ? (yield* frozenLogs())[verdictsOrigin.path]
+      : verdictsOrigin.after
+    if (hash !== expected && !(close && hash === verdictsOrigin.before))
       return yield* RepoError.make({
         path: verdictsOrigin.path,
         message: verdictsOrigin.path + ": frozen verdicts differ from the authorized bytes"

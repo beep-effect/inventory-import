@@ -83,9 +83,8 @@ describe("build report", () => {
     }).pipe(
       Effect.map(([missing, wrong]) => {
         const said = (result: typeof missing.result) => (Result.isFailure(result) ? result.failure.message : "")
-        expect(
-          Str.startsWith(`${missing.root}/.scratch/bundle/client.json could not be read: `)(said(missing.result))
-        ).toBe(true)
+        expect(said(missing.result)).toContain("/.scratch/bundle/client.json could not be read: ")
+        expect(said(missing.result)).not.toContain(missing.root)
         expect(Str.endsWith("`bun run build:report` writes it with the build.")(said(missing.result))).toBe(true)
         expect(Str.startsWith(".scratch/bundle/client.json is not the visualizer's data")(said(wrong.result))).toBe(
           true

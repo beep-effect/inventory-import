@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./DiagnosticPath": "./src/DiagnosticPath.rules.ts",
     "./Ending": "./src/Ending.rules.ts",
     "./HelpTree": "./src/HelpTree.schema.ts",
     "./Mount": "./src/Mount.ts",
@@ -23,6 +24,7 @@
   "dependencies": {
     "@beep/identity": "workspace:*",
     "@beep/identity-next": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
