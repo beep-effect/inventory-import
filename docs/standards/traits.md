@@ -4,6 +4,7 @@ title: Traits
 description: A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the five there are, how an agent checks them before a commit, and who may add one.
 tags: [effect, schema, engineering, agents]
 status: draft
+reach: offered to beep-effect
 ---
 
 A law refuses what it can match exactly: an import from the `effect` barrel, a `throw`, a raw `button`. It cannot tell

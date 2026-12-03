@@ -4,6 +4,7 @@ title: One sweep at a time
 description: A sweep, a change of hundreds of files made by a command, opens as a pull request labelled sweep that beep pr open refuses while another is open; the command lands first, the sweep is only its output on fresh main and merges the same hour, and a branch that meets it reruns the command and never merges by hand.
 tags: [engineering, git]
 status: draft
+reach: own
 ---
 
 A sweep is a change that touches files across the repository because a rule changed, not because a feature did:

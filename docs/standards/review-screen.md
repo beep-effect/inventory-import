@@ -4,6 +4,7 @@ title: One screen, few words
 description: A review screen fits 1440 x 900 with no page scroll, at most 40 words outside the table, one filled button.
 tags: [ui, review]
 status: draft
+reach: kit
 ---
 
 I count scrolling and long text as defects: one makes the person remember, the other makes them slow.

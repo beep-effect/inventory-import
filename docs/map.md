@@ -1,12 +1,12 @@
 ---
 type: Reference
 title: "The map"
-description: "Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; and every standard with its numbered rules counted; goals and explorations are described in their own indexes."
+description: "Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; every law with its reach; and every standard with its numbered rules counted and its reach; goals and explorations are described in their own indexes."
 ---
 
 # The map
 
-Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws`, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, and a law that `bun run beep laws` does not have. [The reference point](reference.md) says which commit to read it at.
+Written by `bun run beep docs map --write` from the module kinds' registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`), each kind's guide beside it (`KindGuides.data.ts`), the laws of `bun run beep laws` with the reach each carries, the standards' frontmatter and numbered rules (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit this page by hand: change the registry, a guide or a document, then run the command. `bun run docs:check` refuses a page that is behind them, a file to copy that is not there or is of another kind, a law that `bun run beep laws` does not have, and a law or a standard that names no reach. [The reference point](reference.md) says which commit to read it at.
 
 ## Module kinds
 
@@ -80,48 +80,132 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.check.ts` | one check of the repository: its finding's schema, the Effect that reports and its sentence | tool | [`packages/tooling/tool/cli/src/commands/Docs/Help.check.ts`](../packages/tooling/tool/cli/src/commands/Docs/Help.check.ts) | `block-files`, `boundaries` |
 | `.task.ts` | the Effects a command of the terminal runs, with the schemas of what they report | tool | [`packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts`](../packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts) | `block-files`, `boundaries` |
 
+## Laws
+
+Each law of `bun run beep laws`, what it checks and its reach: what another project can take of it. `kit` means `create-beep-app` carries it today; `offered to the kit`, that it fits any repository the kit makes and is not there yet; `offered to beep-effect`, that it fits every Effect codebase; `own`, that it is this app's alone (explorations/ideal-architecture/decisions/2026-12-03-a-reach-is-kit-offered-to-the-kit-beep-effect-or-own.md). A law carries its reach on its own command, as the `LawReach` annotation in `packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts`, and a standard as the `reach:` key of its frontmatter (explorations/ideal-architecture/decisions/2026-12-03-each-law-and-standard-names-its-reach-on-itself.md).
+
+| Law | What it checks | Reach |
+| --- | --- | --- |
+| `assertions` | No type assertion is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off | offered to beep-effect |
+| `atom-builds` | No atom is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package that holds perKey | own |
+| `atom-names` | No exported name of a .atoms.ts file ends in Atom; a keyed atom ends in Of and a scoped one in Scope | own |
+| `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
+| `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
+| `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
+| `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
+| `comment-ledgers` | Writes each comment law's ledger from what it finds, until main holds it | offered to beep-effect |
+| `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
+| `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
+| `configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) | own |
+| `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |
+| `decision-pointers` | Each decision: <slug> line names one decision file whose governs list names it back, and every governs entry resolves | offered to beep-effect |
+| `defaults` | Absence, starting values and clean-ups are a schema's: no file holds more than its baseline | offered to beep-effect |
+| `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |
+| `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
+| `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
+| `dual` | Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named | offered to beep-effect |
+| `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
+| `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
+| `event-props` | Every prop named on<X> is a function, never an atom | own |
+| `exports` | The package in this folder has exact exports, one for every component and hook | offered to beep-effect |
+| `fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else | own |
+| `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
+| `fn-return` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen | offered to beep-effect |
+| `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
+| `format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt | offered to the kit |
+| `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
+| `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
+| `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
+| `keys` | No key-shaped string is in any file git would commit | offered to the kit |
+| `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
+| `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
+| `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
+| `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
+| `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |
+| `module-folders` | Every file of a package with module folders sits in a listed module, every test in test/<Module>/ | offered to beep-effect |
+| `module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one | offered to beep-effect |
+| `native-arrays` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call | offered to beep-effect |
+| `ontology-terms` | Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary | own |
+| `opaque-structs` | Every named struct schema is an S.Opaque class | offered to beep-effect |
+| `option-identity` | Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed | offered to beep-effect |
+| `or-die` | No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place | offered to beep-effect |
+| `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
+| `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
+| `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
+| `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
+| `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
+| `provenance` | No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number | offered to beep-effect |
+| `readonly` | Every property of an object type or an interface is readonly, but in the files listed | offered to beep-effect |
+| `ref-callbacks` | Every ref is a DOM ref or a callback that stays the same across draws | own |
+| `registry-order` | The root's package.json scripts and turbo.json's tasks are in name order | own |
+| `reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else | offered to beep-effect |
+| `runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it | own |
+| `schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type | offered to beep-effect |
+| `scopes` | No scope opened by hand without the guard that closes it on every exit | offered to beep-effect |
+| `screens` | Every package with screens is in both lists the stylesheet is built from | own |
+| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow | offered to the kit |
+| `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
+| `service-shape` | Every service's shape is a named XShape interface and its layers name each member | offered to beep-effect |
+| `shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow | own |
+| `silenced` | No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, but the copied components | offered to beep-effect |
+| `sort-imports` | The names in an import's braces are sorted, case first; --fix sorts them and formats | offered to beep-effect |
+| `span-keys` | No span attribute written by hand: the span helpers take the registry's keys alone | offered to beep-effect |
+| `squash` | No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause | offered to beep-effect |
+| `swallow` | No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level | offered to beep-effect |
+| `tags` | No _tag is told apart or built by hand in our own code and every test, with no file excepted | offered to beep-effect |
+| `test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files listed | offered to beep-effect |
+| `test-bodies` | A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen, but in the files listed | offered to beep-effect |
+| `throw` | No throw statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
+| `tracked-ignored` | No tracked file is one .gitignore names | offered to the kit |
+| `try` | No try statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
+| `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
+| `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
+| `unions` | No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
+| `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
+| `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
+
 ## Standards
 
-The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids.
+The rules in `docs/standards/`, one file a subject, each with what it covers. A numbered rule (`## XX-N.`) ends with one line: `Check:` and the command that holds it, or `Judged:` and who judges it; `bun run docs:check` refuses a rule with neither (explorations/ideal-architecture/decisions/2026-12-03-every-numbered-rule-ends-with-its-check-or-who-judges-it.md). A standard with none numbered yet waits for its ids. Its reach is the `reach:` of its frontmatter, in the words of the laws above.
 
-| Standard | What it covers | Numbered rules |
-| --- | --- | --- |
-| [The result tells the whole truth](standards/after-confirm.md) | After Confirm, the screen says what was imported, changed and left out, in named parts that add up to the file, each number read from what is stored. | none numbered yet |
-| [Agent decisions are structured and attributed](standards/agent-decisions.md) | Agent decisions are structured outputs with a confidence level and its basis, and who decided is recorded. | none numbered yet |
-| [Building screens](standards/building-screens.md) | The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool. | none numbered yet |
-| [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet |
-| [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet |
-| [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet |
-| [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged |
-| [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet |
-| [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet |
-| [Someone new can start](standards/first-screen.md) | A first-time user can say what the screen is for and reaches the review in one click. | none numbered yet |
-| [Forms](standards/forms.md) | Declare a form from its schemas, say problems where they belong, and keep the right values when an item save is refused. | 8: 0 checked by a command, 8 judged |
-| [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet |
-| [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet |
-| [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 3: 3 checked by a command, 0 judged |
-| [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged |
-| [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged |
-| [A new package is made by the command](standards/new-packages.md) | A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists. | none numbered yet |
-| [No throw statement](standards/no-throw.md) | Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why. | none numbered yet |
-| [No try statement](standards/no-try.md) | Code that can fail is an Effect, or a Result or an Option outside one, never a try statement, in every code file and in the examples of doc comments; a check that reads every file's syntax tree holds it, with the three paths it does not read and why. | none numbered yet |
-| [The phone gets its own design](standards/phone.md) | Below 768 px the review is an approval flow, one decision at a time, not a squeezed table. | none numbered yet |
-| [The app proposes, the person decides](standards/proposals.md) | No value changes silently; changes and agent actions are shown first, and the person accepts them. | none numbered yet |
-| [Reading the file](standards/reading-files.md) | A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do. | none numbered yet |
-| [One screen, few words](standards/review-screen.md) | A review screen fits 1440 x 900 with no page scroll, at most 40 words outside the table, one filled button. | none numbered yet |
-| [Leaving is safe](standards/saved-progress.md) | A hard refresh, a closed tab or a mis-click never makes the person repeat work, and they resume where they stopped. | none numbered yet |
-| [Schema-first development session prompt](standards/schema-first-development-prompt.md) | Start a schema-heavy session with a task, the rules to read, and the checks that prove the change. | none numbered yet |
-| [Schema first](standards/schema-first.md) | Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode. | 11: 6 checked by a command, 5 judged |
-| [Security and tenancy](standards/security.md) | Production headers on every response, secrets kept on the server, every write checked for its role and origin, and one organization never sees another's rows. | none numbered yet |
-| [Service and generator shapes](standards/shapes.md) | A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator, and every plain function named at module scope, of two values or more is dual; each held by a law whose ledger only falls. | 3: 3 checked by a command, 0 judged |
-| [Sign-in](standards/sign-in.md) | Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast. | none numbered yet |
-| [One sweep at a time](standards/sweeps.md) | A sweep, a change of hundreds of files made by a command, opens as a pull request labelled sweep that beep pr open refuses while another is open; the command lands first, the sweep is only its output on fresh main and merges the same hour, and a branch that meets it reruns the command and never merges by hand. | none numbered yet |
-| [Tables](standards/tables.md) | How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it. | 18: 8 checked by a command, 10 judged |
-| [Traits](standards/traits.md) | A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the five there are, how an agent checks them before a commit, and who may add one. | 5: 0 checked by a command, 5 judged |
-| [Every step can be undone](standards/undo.md) | Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged. | none numbered yet |
-| [Complete without an AI key](standards/without-a-key.md) | The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret. | none numbered yet |
-| [How I work](standards/working-method.md) | Design order, pushback, plain before ambitious, measured numbers, and how agents share work. | none numbered yet |
-| [The app shows it is working](standards/working.md) | Nothing blocks the screen, every press shows its result or its progress at once, a large file never freezes the page, and data already fetched shows without a wait. | none numbered yet |
+| Standard | What it covers | Numbered rules | Reach |
+| --- | --- | --- | --- |
+| [The result tells the whole truth](standards/after-confirm.md) | After Confirm, the screen says what was imported, changed and left out, in named parts that add up to the file, each number read from what is stored. | none numbered yet | kit |
+| [Agent decisions are structured and attributed](standards/agent-decisions.md) | Agent decisions are structured outputs with a confidence level and its basis, and who decided is recorded. | none numbered yet | kit |
+| [Building screens](standards/building-screens.md) | The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool. | none numbered yet | kit |
+| [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet | offered to beep-effect |
+| [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
+| [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet | offered to beep-effect |
+| [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged | offered to beep-effect |
+| [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
+| [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |
+| [Someone new can start](standards/first-screen.md) | A first-time user can say what the screen is for and reaches the review in one click. | none numbered yet | kit |
+| [Forms](standards/forms.md) | Declare a form from its schemas, say problems where they belong, and keep the right values when an item save is refused. | 8: 0 checked by a command, 8 judged | own |
+| [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet | kit |
+| [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet | kit |
+| [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
+| [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged | offered to beep-effect |
+| [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged | offered to beep-effect |
+| [A new package is made by the command](standards/new-packages.md) | A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists. | none numbered yet | offered to beep-effect |
+| [No throw statement](standards/no-throw.md) | Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why. | none numbered yet | offered to beep-effect |
+| [No try statement](standards/no-try.md) | Code that can fail is an Effect, or a Result or an Option outside one, never a try statement, in every code file and in the examples of doc comments; a check that reads every file's syntax tree holds it, with the three paths it does not read and why. | none numbered yet | offered to beep-effect |
+| [The phone gets its own design](standards/phone.md) | Below 768 px the review is an approval flow, one decision at a time, not a squeezed table. | none numbered yet | kit |
+| [The app proposes, the person decides](standards/proposals.md) | No value changes silently; changes and agent actions are shown first, and the person accepts them. | none numbered yet | kit |
+| [Reading the file](standards/reading-files.md) | A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do. | none numbered yet | kit |
+| [One screen, few words](standards/review-screen.md) | A review screen fits 1440 x 900 with no page scroll, at most 40 words outside the table, one filled button. | none numbered yet | kit |
+| [Leaving is safe](standards/saved-progress.md) | A hard refresh, a closed tab or a mis-click never makes the person repeat work, and they resume where they stopped. | none numbered yet | kit |
+| [Schema-first development session prompt](standards/schema-first-development-prompt.md) | Start a schema-heavy session with a task, the rules to read, and the checks that prove the change. | none numbered yet | offered to beep-effect |
+| [Schema first](standards/schema-first.md) | Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode. | 11: 6 checked by a command, 5 judged | offered to beep-effect |
+| [Security and tenancy](standards/security.md) | Production headers on every response, secrets kept on the server, every write checked for its role and origin, and one organization never sees another's rows. | none numbered yet | kit |
+| [Service and generator shapes](standards/shapes.md) | A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator, and every plain function named at module scope, of two values or more is dual; each held by a law whose ledger only falls. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
+| [Sign-in](standards/sign-in.md) | Better Auth on D1 with organizations, one-click test accounts and a signed-in start in development, its security settings, and the settings that keep it fast. | none numbered yet | kit |
+| [One sweep at a time](standards/sweeps.md) | A sweep, a change of hundreds of files made by a command, opens as a pull request labelled sweep that beep pr open refuses while another is open; the command lands first, the sweep is only its output on fresh main and merges the same hour, and a branch that meets it reruns the command and never merges by hand. | none numbered yet | own |
+| [Tables](standards/tables.md) | How a stored table is declared with Drizzle, as Benjamin answered it on 2026-12-03 (TB-1 to TB-18) - the pins, the table kind and where it lives, stored names, the schema as the source, every invariant a check can hold and how it is named and counted, who writes and applies migrations, the batch bridge, a refused check, and Better Auth's tables; each rule with the check that holds it or the step of goals/drizzle that builds it. | 18: 8 checked by a command, 10 judged | own |
+| [Traits](standards/traits.md) | A trait is a rule no law can decide, written in five fields and judged against changed files by a decision model; the five there are, how an agent checks them before a commit, and who may add one. | 5: 0 checked by a command, 5 judged | offered to beep-effect |
+| [Every step can be undone](standards/undo.md) | Every decision can be undone until Confirm, Confirm says what it will do, and a confirmed import can be taken back while its records are unchanged. | none numbered yet | kit |
+| [Complete without an AI key](standards/without-a-key.md) | The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret. | none numbered yet | kit |
+| [How I work](standards/working-method.md) | Design order, pushback, plain before ambitious, measured numbers, and how agents share work. | none numbered yet | kit |
+| [The app shows it is working](standards/working.md) | Nothing blocks the screen, every press shows its result or its progress at once, a large file never freezes the page, and data already fetched shows without a wait. | none numbered yet | kit |
 
 ## Goals and explorations
 
