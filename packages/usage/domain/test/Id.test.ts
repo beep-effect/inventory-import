@@ -158,6 +158,26 @@ describe("the usage data schemas", () => {
     new TestSchema.Asserts(AllowanceNotFound).arbitrary().verifyGeneration()
   })
 
+  it.effect(
+    "reads historical call purposes and writes them in the current vocabulary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const fields = { _tag: "CallTaken", organizationId: ana.organizationId, day: 0, by: ana.memberId }
+      const decode = S.decodeUnknownEffect(CallTaken.Event)
+      const encode = S.encodeEffect(CallTaken.Event)
+      // literal-case: these are the three historical event encodings
+      for (const [previous, current] of [
+        ["view", "View"],
+        ["check", "Check"],
+        ["suggest", "Suggest"]
+      ]) {
+        const event = yield* decode({ ...fields, purpose: previous })
+        const encoded = yield* encode(event)
+        expect(event.purpose).toBe(current)
+        expect(encoded).toEqual({ ...fields, purpose: current })
+      }
+    })
+  )
+
   it.effect("the allowance state codec round-trips its values", () =>
     new TestSchema.Asserts(AllowanceState.State).verifyRoundTripEffect()
   )
