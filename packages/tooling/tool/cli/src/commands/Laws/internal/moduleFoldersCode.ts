@@ -17,7 +17,7 @@
  * so no file is refused twice for one reason. A test (`*.test.ts`, `*.test.tsx`, the `.fold`, `.slow` and other test
  * projects included) sits under the test root in `test/<Module>/` for a listed module, at any depth; any other file
  * of the test root (in `test/support/`, `test/fixtures/`, a helper beside the tests) is no test and is not read. A
- * `*.test.ts` under `test/support/` is one vitest runs, so it is read as a test. The drift test `//#encoded:write`
+ * `*.test.ts` under `test/support/` is one vitest runs, so it is read as a test. The drift test `@beep/repo-cli#encoded:write`
  * writes at `test/Encoded.types.test.ts` is not read: that command fixes its place, and git ignores it.
  *
  * Where a misplaced file goes is said as a path when the path alone makes it plain: a `.value.ts` to its `values/`,

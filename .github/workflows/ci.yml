@@ -191,7 +191,7 @@ jobs:
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#atom-builds:check //#atom-names:check //#block-files:check //#component-names:check //#dual:check //#event-props:check //#readonly:check //#fast-refresh:check //#module-folders:check //#pattern-keys:check //#props-types:check //#defaults:check //#unchecked:check //#or-die:check //#silenced:check //#unions:check //#waits:check @beep/repo-cli#words:check --continue --concurrency=2
+        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).

@@ -19,7 +19,15 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc, readLine } from "../../Text.schema.ts"
-import { TurboGlob, TurboInput, TurboInputText, TurboTask, TurboTaskKey } from "../../Turbo.schema.ts"
+import {
+  TurboGlob,
+  TurboInput,
+  TurboInputText,
+  TurboTask,
+  TurboTaskKey,
+  lawPackage,
+  lawsOf
+} from "../../Turbo.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
@@ -71,13 +79,13 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   Repo
 > {
   const repo = yield* Repo
-  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<RootInput>, RepoError> {
-    if (!(yield* repo.exists(file))) return A.empty<RootInput>()
+  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TurboInputs, RepoError> {
+    if (!(yield* repo.exists(file))) return TurboInputs.make({ tasks: {} })
     const text = yield* repo.text(file)
-    const turbo = yield* decodeJsonc(TurboInputs)(repo.relative(file, repo.root), text)
-    return rootInputs(turbo)
+    return yield* decodeJsonc(TurboInputs)(repo.relative(file, repo.root), text)
   })
-  const root = yield* read(repo.join(repo.root, "turbo.json"))
+  const rootTurbo = yield* read(repo.join(repo.root, "turbo.json"))
+  const root = rootInputs(rootTurbo)
   // The root's laws (`//#name`) run on every change, so their inputs decide nothing; `name#task` is one workspace's.
   const shared = A.flatMap(root, ({ task, glob }) =>
     TurboTask.match(task, {
@@ -90,7 +98,15 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   const own = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* ({ dir, manifest }): Effect.fn.Return<ReadonlyArray<TaskRead>, RepoError> {
-      const inputs = yield* read(repo.join(dir, "turbo.json"))
+      const turbo = yield* read(repo.join(dir, "turbo.json"))
+      // The tooling package's laws run on every change too, as the root's did before they moved (goals/root-scripts).
+      const laws = O.contains(manifest.name, lawPackage)
+        ? lawsOf({ root: R.keys(rootTurbo.tasks), own: R.keys(turbo.tasks) })
+        : A.empty<string>()
+      const inputs = A.filter(
+        rootInputs(turbo),
+        ({ task }) => !(TurboTask.guards.Every(task) && A.contains(laws, task.task))
+      )
       return A.flatMap(O.toArray(manifest.name), (reader) =>
         A.map(inputs, ({ glob }): TaskRead => TaskRead.cases.One.make({ reader, glob }))
       )

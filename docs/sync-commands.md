@@ -152,7 +152,7 @@ depends on where it is and what it holds is written from that.
 | paths | a `$schema`, an `extends` and a path in a script that names nothing where it is, and would from the root | the depth of the folder it is in |
 | references | a solution file (`"files": []`) references every project beside it, the root's also each package's projects other than its `tsconfig.json`; a reference that names nothing is removed, one a person added is kept. A package's own projects are type-checked from source and have no references; none is derived | the `tsconfig*.json` files on disk |
 | scripts | `check` type-checks each of the package's projects and counts against its ceiling file; `test` exists beside a `vitest.config.ts`; `lint` exists unless the package is vendored | what the package holds |
-| tasks | each root task `turbo.json` defines has a root script (a problem when it has none); `check`, `check:full` and `check:ci` read them from `turbo.json` and name none | the `//#name` tasks of `turbo.json` |
+| tasks | each law has its script beside it: a root task of `turbo.json` in the root's `package.json`, and a law of the tooling package's `turbo.json` (a task no package shares) in that package's (a problem when it has none); `check`, `check:full` and `check:ci` read them from the two and name none | the `//#name` tasks of `turbo.json` and the laws of `packages/tooling/tool/cli/turbo.json` |
 | vendored | the formatter's `ignorePatterns` name every vendored package, and no package of the repository's own | the packages with a `vendor.json` |
 
 A reference a person added by hand to a solution file is kept while it names something. The scratchpad is no workspace, and no rule reads it. A list or object that holds
@@ -187,8 +187,9 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 
 `bun run check`, `check:ci` and `check:full` run `bun run beep check run --tier loop`, `--tier ci` and
 `--tier full`. A tier's package tasks are a three-line table in the CLI
-(`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its root tasks are every `//#name` key of
-`turbo.json`, read from there, so a new law is one task in `turbo.json` and one script, each where its name sorts
+(`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its laws are every task of the tooling package's
+`turbo.json` that no package shares (`packages/tooling/tool/cli/turbo.json`, goals/root-scripts), read from there, so
+a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
 (`bun run registry-order:check`), and no list names it a second time (goals/merge-conflicts, step 5). The words
 after `--` go to turbo (`bun run check:ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
