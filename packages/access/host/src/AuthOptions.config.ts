@@ -1,6 +1,6 @@
 /**
  * Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
- * (`bun run auth:schema`, apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts) and the tests, so the tables the migration creates are the tables this config needs.
+ * (`bun run beep app auth schema`, apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts) and the tests, so the tables the migration creates are the tables this config needs.
  *
  * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
  * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the

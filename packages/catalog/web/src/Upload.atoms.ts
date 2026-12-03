@@ -59,7 +59,9 @@ import { leavingApp } from "@inventory/ui/Route.data"
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
 import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
-import { OpenWorkbook, importTable, importView, openWorkbook } from "./Imports.atoms.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
+import { importTableOf, importViewOf, openWorkbookOf } from "./Import/ImportView.atoms.ts"
+import { OpenWorkbook } from "./Import/values/OpenWorkbook.value.ts"
 import { reader } from "./Reading/Reader.browser.ts"
 import { ReadMessage } from "./Reading/Reader.rules.ts"
 import { ReadRequest } from "./Reading/values/ReadRequest.value.ts"
@@ -68,7 +70,6 @@ import { ReaderProgress } from "./Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "./Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "./Reading/values/WorkbookDetails.value.ts"
 import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
-import { importAddress } from "./internal/route.ts"
 
 export type { UploadState } from "./Upload.state.ts"
 
@@ -401,12 +402,12 @@ const arrive = (input: {
     toast(`${view.fileName} was uploaded for the organization you were in when you chose it. It is listed there.`)
     return
   }
-  registry.set(importView(view.id), view)
-  registry.set(importTable(view.id), table)
+  registry.set(importViewOf(view.id), view)
+  registry.set(importTableOf(view.id), table)
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(openWorkbook(view.id), O.some(OpenWorkbook.make({ file: input.file, ...workbook })))
+    registry.set(openWorkbookOf(view.id), O.some(OpenWorkbook.make({ file: input.file, ...workbook })))
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
   const unmatched = A.some(

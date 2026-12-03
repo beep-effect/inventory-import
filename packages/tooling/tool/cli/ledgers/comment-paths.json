@@ -132,7 +132,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts": 8,
   "packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiComponentsCode.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts": 8,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts": 18,
   "packages/tooling/tool/cli/src/commands/Laws/internal/unionsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts": 2,

@@ -44,8 +44,11 @@ import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
-import { importTable, openWorkbook } from "@inventory/catalog-web/Imports"
+import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
+import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
+import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
+import { WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { makeApi } from "@inventory/client/Call.runtime"
@@ -55,9 +58,6 @@ import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route.data"
 
-import { ReaderCause } from "../src/Reading/values/ReaderCause.value.ts"
-import { StagedRows } from "../src/Reading/values/StagedRows.value.ts"
-import { WorkbookDetails } from "../src/Reading/values/WorkbookDetails.value.ts"
 import { catalogClientWith, catalogLayer, importId, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
@@ -713,7 +713,7 @@ it.effect(
     yield* settle
     yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
     yield* settle
-    const staged = AsyncResult.value(t.registry.get(importTable(uploadId)))
+    const staged = AsyncResult.value(t.registry.get(importTableOf(uploadId)))
     expect(O.map(staged, (table) => table.rows)).toEqual(O.some([first, last]))
   })
 )
@@ -739,7 +739,7 @@ it.effect(
     yield* settle
     yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
     yield* settle
-    const held = t.registry.get(openWorkbook(uploadId))
+    const held = t.registry.get(openWorkbookOf(uploadId))
     assertTrue(O.isSome(held), "Expected the uploaded workbook")
     expect(held.value.file).toBe(t.file)
     expect(held.value.sheets).toEqual(workbook.sheets)

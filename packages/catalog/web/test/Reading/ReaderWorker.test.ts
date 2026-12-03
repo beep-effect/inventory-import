@@ -30,12 +30,12 @@ import { throwInTest } from "@beep/test-throw"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
+import type { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
+import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
+import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 
-import type { ReadRequest } from "../../src/Reading/values/ReadRequest.value.ts"
-import { ReaderCause } from "../../src/Reading/values/ReaderCause.value.ts"
-import { StagedRows } from "../../src/Reading/values/StagedRows.value.ts"
 import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
