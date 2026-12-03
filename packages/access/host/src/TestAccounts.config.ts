@@ -23,7 +23,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessHostId } from "./identity.ts"
+import { $AccessHostId } from "./internal/identity.ts"
 
 const $I = $AccessHostId.create("TestAccounts")
 
