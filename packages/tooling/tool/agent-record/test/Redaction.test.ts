@@ -89,9 +89,17 @@ describe("the redactor", () => {
   )
 
   it.effect(
-    "keeps names, prose, a commit hash and a session's UUID, and the bytes as read when nothing is found",
+    "keeps names, prose, a commit hash, a session's UUID, a tool's name, a word holding sk- and a path, and the bytes as read when nothing is found",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const plain = `{"type":"assistant","message":"Ada Lovelace merged 0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a in 6f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f"}\n`
+      const plain = A.join(
+        [
+          `{"type":"assistant","message":"Ada Lovelace merged 0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a in 6f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f"}`,
+          `{"type":"tool_use","name":"mcp__claude_ai_Microsoft_365__outlook_batch_modify_labels_v2"}`,
+          `{"type":"attachment","content":"task-notification-for-the-background-job-number-12"}`,
+          `{"type":"tool_use","file_path":"/home/someone/Widgets2/packages/tool/agent-record9/src/Redaction_v2"}`
+        ],
+        "\n"
+      )
       const bytes = encode(plain)
       const redacted = yield* makeRedactor({ machineSecrets: [] }).redact(bytes)
       expect(redacted.redactions).toStrictEqual([])

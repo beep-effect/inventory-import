@@ -36,7 +36,7 @@ interface SecretFormat {
 }
 
 /**
- * The known formats, most specific first: a 1Password token holds a JSON web token's prefix and an Anthropic key an
+ * The known formats, most specific first, each starting where a word does (`task-` holds `sk-`): a 1Password token holds a JSON web token's prefix and an Anthropic key an
  * OpenAI key's, so each is replaced before the wider pattern sees it.
  */
 const formats: ReadonlyArray<SecretFormat> = [
@@ -44,13 +44,13 @@ const formats: ReadonlyArray<SecretFormat> = [
     kind: "privateKey",
     pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g
   },
-  { kind: "anthropicKey", pattern: /sk-ant-[A-Za-z0-9_-]{20,}/g },
-  { kind: "onePasswordToken", pattern: /ops_[A-Za-z0-9_-]{20,}/g },
-  { kind: "openaiKey", pattern: /sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g },
-  { kind: "githubToken", pattern: /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
-  { kind: "awsAccessKey", pattern: /(?:AKIA|ASIA)[A-Z0-9]{16}/g },
-  { kind: "slackToken", pattern: /xox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { kind: "jwt", pattern: /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g }
+  { kind: "anthropicKey", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g },
+  { kind: "onePasswordToken", pattern: /(?<![A-Za-z0-9])ops_[A-Za-z0-9_-]{20,}/g },
+  { kind: "openaiKey", pattern: /(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g },
+  { kind: "githubToken", pattern: /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
+  { kind: "awsAccessKey", pattern: /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/g },
+  { kind: "slackToken", pattern: /(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}/g },
+  { kind: "jwt", pattern: /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g }
 ]
 
 /**
@@ -79,13 +79,19 @@ export const entropy = (text: string): number => {
 }
 
 /**
- * Whether a candidate reads as a secret: a digit, an upper and a lower case letter, and entropy above the floor. A
- * hexadecimal hash (at most four bits a character) and a session's UUID stay.
+ * Whether a candidate reads as a secret: two digits, an upper and a lower case letter, and entropy above the floor.
+ * A hexadecimal hash (at most four bits a character) and a session's UUID stay, and so do a path (a slash beside a
+ * hyphen or an underscore, which no one encoding mixes) and a tool's name (a double underscore).
  *
  * @category predicates
  */
 export const isHighEntropy = (text: string): boolean =>
-  /[0-9]/.test(text) && /[A-Z]/.test(text) && /[a-z]/.test(text) && entropy(text) > entropyFloor
+  !(Str.includes("/")(text) && /[-_]/.test(text)) &&
+  !Str.includes("__")(text) &&
+  A.filter(Str.split(text, ""), (char) => /[0-9]/.test(char)).length >= 2 &&
+  /[A-Z]/.test(text) &&
+  /[a-z]/.test(text) &&
+  entropy(text) > entropyFloor
 
 /** An environment variable whose name says it holds a secret. */
 const secretName = /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY|AUTH)/i
