@@ -143,7 +143,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type | offered to beep-effect |
 | `scopes` | No scope opened by hand without the guard that closes it on every exit | offered to beep-effect |
 | `screens` | Every package with screens is in both lists the stylesheet is built from | own |
-| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow | offered to the kit |
+| `scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps its 16 names | offered to the kit |
 | `scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 | offered to the kit |
 | `service-shape` | Every service's shape is a named XShape interface and its layers name each member | offered to beep-effect |
 | `shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow | own |

@@ -195,7 +195,7 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
 (`bun run beep laws registry-order`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
 goes in `lawsCommand` where its name sorts, with its reach (`withReach("own")`, or one of the other three words of
-[the map](map.md#laws)); `bun run docs:check` refuses a law with none. The words
+[the map](map.md#laws)); `bun run beep docs check` refuses a law with none. The words
 after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and

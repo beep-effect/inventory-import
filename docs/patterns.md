@@ -167,7 +167,7 @@ Serve model-written HTML from a Worker route with its own policy (`Content-Secur
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none';
 form-action 'none'; frame-ancestors 'self'`) in an `<iframe sandbox="allow-scripts">`, never with
 `allow-same-origin`. `srcdoc` and `blob:` inherit this app's `script-src 'self'`: they work in `bun run dev` (which
-applies no policy) and are blocked in `bun run preview`. `Security.rules.ts` must give that route its own headers. The
+applies no policy) and are blocked in `bun run start`. `Security.rules.ts` must give that route its own headers. The
 frame gets data only by `postMessage` to the host, which checks `event.source` and an allow-list and calls the API as
 the current actor. `withSecurityHeaders` in `Security.rules.ts` already gives one route its own policy: the API reference page
 (pattern 14) gets a policy that allows its two inline scripts by hash. Copy that branch for a frame route, keyed on
