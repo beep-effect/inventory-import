@@ -56,7 +56,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, objectPropertyNodeType, typeIs } from "./tryCode.ts"
+import { children, isNode, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
@@ -66,7 +66,9 @@ const nodesIn = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.f
 /** A parameter's name: a plain one, or one with a default. */
 const parameterName = (parameter: Node): O.Option<string> => {
   const named = parameter.type === "AssignmentPattern" ? parameter["left"] : parameter
-  return isNode(named) && named.type === "Identifier" && P.isString(named["name"]) ? O.some(named["name"]) : O.none()
+  return isNode(named) && named.type === syntaxNodeTypes.Identifier && P.isString(named["name"])
+    ? O.some(named["name"])
+    : O.none()
 }
 
 const isFunction = (node: unknown): node is Node =>
@@ -92,7 +94,7 @@ const subjectAfterFirst = (fn: Node): boolean => A.some(A.drop(valuesOf(fn), 1),
 const calleeName = (call: Node): O.Option<string> => {
   const callee = call["callee"]
   if (!isNode(callee)) return O.none()
-  if (callee.type === "Identifier" && P.isString(callee["name"])) return O.some(callee["name"])
+  if (callee.type === syntaxNodeTypes.Identifier && P.isString(callee["name"])) return O.some(callee["name"])
   if (callee.type === "MemberExpression" && isNode(callee["property"]) && P.isString(callee["property"]["name"])) {
     return O.some(callee["property"]["name"])
   }
@@ -168,7 +170,7 @@ const localValue: {
 } = dual(3, (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<number>): O.Option<Node> => {
   const node = unwrapped(value)
   if (!isNode(node) || A.contains(seen, node.start)) return O.none()
-  if (node.type !== "Identifier") return O.some(node)
+  if (node.type !== syntaxNodeTypes.Identifier) return O.some(node)
   const declarations = A.filter(
     all,
     (candidate) =>
@@ -317,7 +319,7 @@ const effectDual: {
       return (
         isNode(imported) &&
         imported["name"] === "dual" &&
-        callee.type === "Identifier" &&
+        callee.type === syntaxNodeTypes.Identifier &&
         callee["name"] === local["name"]
       )
     })
@@ -503,7 +505,7 @@ export const helpersNotDual = (program: Node): ReadonlyArray<number> => {
 /** Whether a module declaration augments another's types: `declare global`, or `declare module "…"` named by a string. */
 const augments = (node: Node): boolean =>
   node.type === "TSModuleDeclaration" &&
-  (node["kind"] === "global" || (isNode(node["id"]) && node["id"].type === "Literal"))
+  (node["kind"] === "global" || (isNode(node["id"]) && node["id"].type === syntaxNodeTypes.Literal))
 
 /** A property of any kind: a signature, an index signature, a class's field of any kind, a parameter property. */
 const isProperty = (node: Node): boolean =>
@@ -520,7 +522,7 @@ const readonlyMapped = (node: Node): boolean => node["readonly"] === true || nod
 const namesArray = (node: Node): boolean => {
   const name = node["typeName"]
   if (!isNode(name)) return false
-  if (name.type === "Identifier") return name["name"] === "Array"
+  if (name.type === syntaxNodeTypes.Identifier) return name["name"] === "Array"
   return name.type === "TSQualifiedName" && isNode(name["right"]) && name["right"]["name"] === "Array"
 }
 
@@ -597,7 +599,7 @@ const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> =>
   })
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && node.type === "Identifier" && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
+  isNode(node) && node.type === syntaxNodeTypes.Identifier && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
 
 /** The member a chain starts from, `S.Struct` in `S.Struct({…}).pipe(…)`: its object's name and its own. */
 const chainRoot = (node: unknown): O.Option<{ readonly module: string; readonly member: string }> => {
@@ -611,7 +613,7 @@ const chainRoot = (node: unknown): O.Option<{ readonly module: string; readonly 
     return chainRoot(node["expression"])
   if (node.type !== "MemberExpression") return O.none()
   const object = node["object"]
-  if (isNode(object) && object.type === "Identifier") {
+  if (isNode(object) && object.type === syntaxNodeTypes.Identifier) {
     return O.flatMap(nameOf(object), (module) => O.map(nameOf(node["property"]), (member) => ({ module, member })))
   }
   return chainRoot(object)
@@ -715,7 +717,7 @@ const encodedWrittenOut: {
 /** A `typeof` query's path, `["X", "Type"]` for `typeof X.Type`. */
 const queryPath = (name: unknown): ReadonlyArray<string> => {
   if (!isNode(name)) return []
-  if (name.type === "Identifier") return A.fromOption(nameOf(name))
+  if (name.type === syntaxNodeTypes.Identifier) return A.fromOption(nameOf(name))
   if (name.type === "TSQualifiedName") return [...queryPath(name["left"]), ...A.fromOption(nameOf(name["right"]))]
   return []
 }
@@ -1027,7 +1029,7 @@ const helpersUnnamed = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
       const object = unwrapped(returned)
       if (!isNode(object) || object.type !== "ObjectExpression") return [returned.start]
       return A.flatMap(nodesIn(object["properties"]), (property) => {
-        const shorthand = property.type === objectPropertyNodeType && property["shorthand"] === true
+        const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
         const typed = O.exists(nameOf(property["key"]), (member) =>
           O.exists(declaratorBefore(all, member, property.start), (declarator) =>
             typedAsMember(declarator, shape.value, member)
@@ -1058,7 +1060,7 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
     if (!isNode(object) || object.type !== "ObjectExpression") return []
     return A.flatMap(nodesIn(object["properties"]), (property) => {
       const inner = unwrapped(property["value"])
-      return property.type === objectPropertyNodeType &&
+      return property.type === syntaxNodeTypes.Property &&
         isNode(inner) &&
         inner.type === "CallExpression" &&
         O.isSome(effectFnBody(inner))
@@ -1119,7 +1121,7 @@ export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
         }
         for (const property of nodesIn(object.value["properties"])) {
           const key = nameOf(property["key"])
-          const shorthand = property.type === objectPropertyNodeType && property["shorthand"] === true
+          const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
           const typed = O.exists(key, (member) =>
             O.exists(declaratorBefore(all, member, property.start), (declarator) =>
               typedAsMember(declarator, shape, member)
@@ -1256,7 +1258,7 @@ const standingsOf = (program: Node): ReadonlyArray<Standing> => {
 
 /** A member's name: an identifier's, or a string key's. */
 const keyOf = (key: unknown): O.Option<string> =>
-  isNode(key) && key.type === "Literal" && P.isString(key["value"]) ? O.some(key["value"]) : nameOf(key)
+  isNode(key) && key.type === syntaxNodeTypes.Literal && P.isString(key["value"]) ? O.some(key["value"]) : nameOf(key)
 
 /** Whether a member is named as a React hook, `use` and a capital. */
 const hookKeyed = (member: Node): boolean => O.exists(keyOf(member["key"]), isHookName)
@@ -1400,7 +1402,7 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   })
   const members = A.flatMap(ownObjects(all), (object) =>
     A.flatMap(nodesIn(object["properties"]), (property): ReadonlyArray<number> =>
-      property.type === objectPropertyNodeType && !hookKeyed(property) && O.exists(memberFunction(property), takesTwo)
+      property.type === syntaxNodeTypes.Property && !hookKeyed(property) && O.exists(memberFunction(property), takesTwo)
         ? [property.start]
         : []
     )

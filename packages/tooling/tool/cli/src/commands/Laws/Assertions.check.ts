@@ -80,7 +80,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { children, isNode, objectPropertyNodeType, parsedAs } from "./internal/tryCode.ts"
+import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
 
@@ -288,13 +288,13 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     )
       return true
     if (
-      node.type === "Literal" &&
+      node.type === syntaxNodeTypes.Literal &&
       isUnsafeModule(node["value"]) &&
       (parent.type === "ImportExpression" ||
         (parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"))
     )
       return true
-    if (node.type !== "Identifier") return false
+    if (node.type !== syntaxNodeTypes.Identifier) return false
     const name = node["name"]
     if (!A.some(A.appendAll(names, namespaces), (known) => known === name)) return false
     let ancestor: Node | undefined = parent
@@ -311,7 +311,7 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     if (parent["id"] === node) return false
     if (parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true) return false
     if (
-      parent.type === objectPropertyNodeType &&
+      parent.type === syntaxNodeTypes.Property &&
       parent["key"] === node &&
       parent["value"] !== node &&
       parent["computed"] !== true
@@ -340,7 +340,7 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
   const calls = A.filterMap(nodes, (node) => {
     const callee = node["callee"]
     if (node.type !== "CallExpression" || !isNode(callee)) return Result.failVoid
-    const direct = callee.type === "Identifier" && A.some(names, (name) => name === callee["name"])
+    const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
     const object = callee["object"]
     const member =
       callee.type === "MemberExpression" &&
@@ -353,7 +353,7 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     const reason = A.isArray(args) ? args[1] : undefined
     return Result.succeed(
       isNode(reason) &&
-        reason.type === "Literal" &&
+        reason.type === syntaxNodeTypes.Literal &&
         P.isString(reason["value"]) &&
         Str.isNonEmpty(Str.trim(reason["value"]))
         ? UnsafeCall.Literal({ reason: reason["value"] })
@@ -420,7 +420,9 @@ const reachesCastThrough: {
   (node: Node, namespaces: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, namespaces: ReadonlyArray<string>): boolean => {
   const isNamespace = (value: unknown) =>
-    isNode(value) && value.type === "Identifier" && O.exists(nameOf(value), (name) => A.contains(namespaces, name))
+    isNode(value) &&
+    value.type === syntaxNodeTypes.Identifier &&
+    O.exists(nameOf(value), (name) => A.contains(namespaces, name))
   if (node.type === "MemberExpression") return isNamespace(node["object"]) && isCast(node["property"])
   const id = node["id"]
   return (

@@ -25,7 +25,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, objectPropertyNodeType } from "./tryCode.ts"
+import { isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 const nodeAt: {
   (key: string): (node: Node) => O.Option<Node>
@@ -122,9 +122,9 @@ type OntologyTermsRead = typeof OntologyTermsRead.Type
 /** Dispatches on the scanner result. */
 export const matchOntologyTermsRead = OntologyTermsRead.match
 
-const isString = (node: Node): boolean => node.type === "Literal" && P.isString(node["value"])
+const isString = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
 const stringOf = (node: Node): O.Option<string> =>
-  node.type === "Literal" ? O.liftPredicate(node["value"], P.isString) : O.none()
+  node.type === syntaxNodeTypes.Literal ? O.liftPredicate(node["value"], P.isString) : O.none()
 
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"]
 
@@ -175,7 +175,7 @@ const textsOf: {
     if (depth > 8) return []
     if (node.type === "ConditionalExpression") return [...of("consequent"), ...of("alternate")]
     if (node.type === "BinaryExpression" && node["operator"] === "+") return joined([of("left"), of("right")])
-    if (node.type === "Identifier") {
+    if (node.type === syntaxNodeTypes.Identifier) {
       return O.match(O.flatMap(textAt(node, "name"), lookup), {
         onNone: () => [],
         onSome: (held) => textsOf(held, { lookup: lookup, depth: depth + 1 })
@@ -204,10 +204,11 @@ const keyOf: {
   (options: { readonly lookup?: Lookup }): (property: Node) => O.Option<string>
   (property: Node, options: { readonly lookup?: Lookup }): O.Option<string>
 } = dual(2, (property: Node, { lookup = noLookup }: { readonly lookup?: Lookup }): O.Option<string> =>
-  property.type !== objectPropertyNodeType
+  property.type !== syntaxNodeTypes.Property
     ? O.none()
     : O.flatMap(nodeAt(property, "key"), (key) => {
-        if (property["computed"] !== true) return key.type === "Identifier" ? textAt(key, "name") : stringOf(key)
+        if (property["computed"] !== true)
+          return key.type === syntaxNodeTypes.Identifier ? textAt(key, "name") : stringOf(key)
         const texts = textsOf(key, { lookup: lookup })
         return O.orElse(
           A.findFirst(texts, (text) => A.contains(markKeys, text)),
@@ -249,7 +250,7 @@ const isArrayOf: {
   )
 })
 
-const isTrue = (node: Node): boolean => node.type === "Literal" && node["value"] === true
+const isTrue = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && node["value"] === true
 
 /** A step of a path: string values, `reverse: true`, and `fixed` as a list of objects of strings. */
 const isStep = (node: Node): boolean =>
@@ -356,7 +357,7 @@ const handKeysOf: {
 /** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annoteSchema(…)`. */
 const takesAnnotations = (callee: Node): AnnotationMode => {
   const name =
-    callee.type === "Identifier"
+    callee.type === syntaxNodeTypes.Identifier
       ? textAt(callee, "name")
       : callee.type === "MemberExpression" && callee["computed"] !== true
         ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
@@ -376,7 +377,9 @@ const declared = (
     return A.getSomes(
       A.map(nodesAt(inner, "declarations"), (declarator) =>
         O.map(
-          O.flatMap(nodeAt(declarator, "id"), (id) => (id.type === "Identifier" ? textAt(id, "name") : O.none())),
+          O.flatMap(nodeAt(declarator, "id"), (id) =>
+            id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none()
+          ),
           (name) => ({ name, node: declarator, constant: inner["kind"] === "const" })
         )
       )
@@ -425,7 +428,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       if (O.isNone(local) || specifier["importKind"] === "type") continue
       if (specifier.type === "ImportNamespaceSpecifier") namespaces[local.value] = from.value
       const imported = O.flatMap(nodeAt(specifier, "imported"), (id) =>
-        id.type === "Identifier" ? textAt(id, "name") : stringOf(id)
+        id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
       )
       if (O.isSome(imported) && A.contains(tracked, imported.value)) {
         helpers[local.value] = { helper: imported.value, from: from.value }
@@ -440,7 +443,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     if (node.type === "VariableDeclaration" && node["kind"] === "const") {
       for (const declarator of nodesAt(node, "declarations")) {
         const name = O.flatMap(nodeAt(declarator, "id"), (id) =>
-          id.type === "Identifier" ? textAt(id, "name") : O.none()
+          id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none()
         )
         const init = nodeAt(declarator, "init")
         if (O.isSome(name) && O.isSome(init)) constants[name.value] = bare(init.value)
@@ -455,10 +458,12 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const lookup: Lookup = (name) => R.get(constants, name)
   /** The helper an expression names, if it names one: its own name here, `Namespace.helper` or `Namespace["helper"]`. */
   const helperOf = (node: Node): O.Option<{ readonly helper: string; readonly from: string }> => {
-    if (node.type === "Identifier") return O.flatMap(textAt(node, "name"), (name) => R.get(helpers, name))
+    if (node.type === syntaxNodeTypes.Identifier) return O.flatMap(textAt(node, "name"), (name) => R.get(helpers, name))
     if (node.type !== "MemberExpression") return O.none()
     const from = O.flatMap(
-      O.flatMap(nodeAt(node, "object"), (object) => (object.type === "Identifier" ? textAt(object, "name") : O.none())),
+      O.flatMap(nodeAt(node, "object"), (object) =>
+        object.type === syntaxNodeTypes.Identifier ? textAt(object, "name") : O.none()
+      ),
       (name) => R.get(namespaces, name)
     )
     const named = O.flatMap(nodeAt(node, "property"), (property) =>
@@ -482,7 +487,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     (how: Annotating, seen: ReadonlyArray<string>): (given: Node) => ReadonlyArray<string>
     (given: Node, how: Annotating, seen: ReadonlyArray<string>): ReadonlyArray<string>
   } = dual(3, (given: Node, how: Annotating, seen: ReadonlyArray<string>): ReadonlyArray<string> => {
-    if (given.type !== "Identifier") return []
+    if (given.type !== syntaxNodeTypes.Identifier) return []
     const name = textAt(given, "name")
     if (O.isNone(name) || A.contains(seen, name.value)) return []
     const held = R.get(constants, name.value)
@@ -539,10 +544,10 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       if (O.isSome(exportedFrom) && node["exportKind"] !== "type") {
         for (const specifier of nodesAt(node, "specifiers")) {
           const local = O.flatMap(nodeAt(specifier, "local"), (id) =>
-            id.type === "Identifier" ? textAt(id, "name") : stringOf(id)
+            id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
           )
           const exported = O.flatMap(nodeAt(specifier, "exported"), (id) =>
-            id.type === "Identifier" ? textAt(id, "name") : stringOf(id)
+            id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
           )
           if (O.isSome(local) && A.contains(tracked, local.value) && !O.contains(exported, local.value)) {
             uses.push({
@@ -562,7 +567,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         const pattern = O.filter(nodeAt(node, "id"), (id) => id.type === "ObjectPattern")
         const from = O.flatMap(
           O.flatMap(nodeAt(node, "init"), (init) =>
-            bare(init).type === "Identifier" ? textAt(bare(init), "name") : O.none()
+            bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none()
           ),
           (name) => R.get(namespaces, name)
         )
@@ -608,7 +613,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
           if (node.type === "MemberExpression") continue
         }
       }
-      if (node.type === "Identifier") {
+      if (node.type === syntaxNodeTypes.Identifier) {
         const name = textAt(node, "name")
         if (O.isSome(name)) names.push(name.value)
       }
@@ -663,7 +668,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
           }
         }
       }
-      if (node.type === objectPropertyNodeType && node["computed"] !== true) skipped.push("key")
+      if (node.type === syntaxNodeTypes.Property && node["computed"] !== true) skipped.push("key")
       if (node.type === "MemberExpression" && node["computed"] !== true) skipped.push("property")
       for (const [key, value] of R.toEntries(node)) {
         if (key === "parent" || A.contains(skipped, key)) continue

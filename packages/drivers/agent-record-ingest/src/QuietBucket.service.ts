@@ -19,7 +19,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 
 import type { R2Bucket, R2Object, SendEmail } from "@cloudflare/workers-types"
 
-import { harnessWord } from "@beep/agent-record-model/Common"
+import { harnessNames } from "@beep/agent-record-model/Common"
 import { Receipt } from "@beep/agent-record-model/Evidence"
 import { WriterGrant } from "@beep/agent-record-model/Ingest"
 
@@ -144,7 +144,7 @@ const notify = Effect.fnUntraced(function* ({
   readonly to: string
 }): Effect.fn.Return<void, Failed> {
   const since = DateTime.formatIso(notice.since)
-  const harness = harnessWord(notice.harness)
+  const harness = harnessNames[notice.harness]
   const last = notice.hasReceipt ? `Last receipt: ${since}.` : `No receipt since enrollment at ${since}.`
   const key = `notices/${notice.person}/${notice.machine}/${harness}/${notice.hasReceipt ? "receipt" : "enrollment"}-${since}`
   const bucket = env.EVIDENCE

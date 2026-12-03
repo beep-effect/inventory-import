@@ -623,10 +623,10 @@ describe("the corpus reader, the graph", () => {
     expect(
       A.map(linkFields, (field) => [field.name, field.kind, field.targets, field.inverse, field.property])
     ).toEqual([
-      ["from", "opened-from", ["Goal", "Exploration"], "goals", O.some("prov:wasDerivedFrom")],
-      ["goals", "goals", ["Goal"], "opened-from", O.none()],
-      ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
-      ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()]
+      ["from", "OpenedFrom", ["Goal", "Exploration"], "Goals", O.some("prov:wasDerivedFrom")],
+      ["goals", "Goals", ["Goal"], "OpenedFrom", O.none()],
+      ["supersedes", "Supersedes", ["Decision"], "SupersededBy", O.some("dcterms:replaces")],
+      ["superseded_by", "SupersededBy", ["Decision"], "Supersedes", O.none()]
     ])
   })
 

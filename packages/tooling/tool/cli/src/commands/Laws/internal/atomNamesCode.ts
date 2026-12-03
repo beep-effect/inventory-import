@@ -58,7 +58,7 @@ import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
 
@@ -223,9 +223,8 @@ const heldBy = (statement: Node): O.Option<Node> =>
  * @example boundBy(pattern of "{ a, b: [c] }") // [a, c]
  */
 export const boundBy = (pattern: Node): ReadonlyArray<Node> => {
+  if (pattern.type === syntaxNodeTypes.Identifier) return [pattern]
   switch (pattern.type) {
-    case "Identifier":
-      return [pattern]
     case "ObjectPattern":
       return A.flatMap(nodes(pattern["properties"]), (property) =>
         O.match(child(property, property.type === "RestElement" ? "argument" : "value"), {
@@ -255,7 +254,10 @@ const isMemberOf = (input: {
     isNode(node) &&
     node.type === "MemberExpression" &&
     node["computed"] !== true &&
-    O.exists(child(node, "object"), (object) => object.type === "Identifier" && A.contains(objects, nameOf(object))) &&
+    O.exists(
+      child(node, "object"),
+      (object) => object.type === syntaxNodeTypes.Identifier && A.contains(objects, nameOf(object))
+    ) &&
     O.exists(child(node, "property"), (name) => nameOf(name) === property)
   )
 }
@@ -264,7 +266,7 @@ const isMemberOf = (input: {
 const calledAs =
   (names: ReadonlyArray<string>) =>
   (callee: unknown): boolean =>
-    isNode(callee) && callee.type === "Identifier" && A.contains(names, nameOf(callee))
+    isNode(callee) && callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
 
 /** Whether a callee is `<something>.pipe`. */
 const isPipe = (callee: unknown): callee is Node =>
@@ -396,7 +398,7 @@ export const atomNamesOf = ({
               name: nameOf(bound),
               start: bound.start,
               // A destructuring's names are parts of the value, not the value its maker made.
-              maker: id.type === "Identifier" ? maker : Maker.Enum.Other
+              maker: id.type === syntaxNodeTypes.Identifier ? maker : Maker.Enum.Other
             }))
         })
       })

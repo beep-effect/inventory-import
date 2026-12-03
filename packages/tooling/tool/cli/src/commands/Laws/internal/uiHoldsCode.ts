@@ -90,7 +90,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, objectPropertyNodeType, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiHoldsCode")
@@ -221,7 +221,8 @@ const unwrapped = (node: unknown): unknown => {
 }
 
 /** A node's own name when it is an identifier, or "" otherwise. */
-const identifierOf = (node: unknown): string => (isNode(node) && node.type === "Identifier" ? nameOf(node) : "")
+const identifierOf = (node: unknown): string =>
+  isNode(node) && node.type === syntaxNodeTypes.Identifier ? nameOf(node) : ""
 
 /** A member's property name, when it is `object.property` written with a dot. */
 const propertyOf = (node: unknown): O.Option<string> =>
@@ -240,7 +241,8 @@ const sourceOf = (statement: Node): string =>
 const specifierName = (node: O.Option<Node>): string =>
   O.match(node, {
     onNone: () => "",
-    onSome: (named) => (named.type === "Literal" && P.isString(named["value"]) ? named["value"] : nameOf(named))
+    onSome: (named) =>
+      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
   })
 
 /** The modules whose capitalised members make a schema, and the one maker of a literal list. */
@@ -368,9 +370,8 @@ const drawsJsx = (node: Node): boolean =>
 const isConstant = (node: unknown): boolean => {
   const value = unwrapped(node)
   if (!isNode(value)) return false
+  if (value.type === syntaxNodeTypes.Literal) return true
   switch (value.type) {
-    case "Literal":
-      return true
     case "TemplateLiteral":
       return A.every(nodes(value["expressions"]), isConstant)
     case "ArrayExpression":
@@ -382,7 +383,7 @@ const isConstant = (node: unknown): boolean => {
       return A.every(
         nodes(value["properties"]),
         (property) =>
-          property.type === objectPropertyNodeType &&
+          property.type === syntaxNodeTypes.Property &&
           property["computed"] !== true &&
           property["method"] !== true &&
           property["kind"] === "init" &&
@@ -448,14 +449,19 @@ const localsOf: {
           // call beside a hook is a context those hooks read (`createFormHookContexts()`).
           const init = unwrapped(declarator["init"])
           const besideHook =
-            id.type !== "Identifier" &&
+            id.type !== syntaxNodeTypes.Identifier &&
             isNode(init) &&
             init.type === "CallExpression" &&
             A.some(bound, (one) => isHookName(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
-            form: id.type === "Identifier" ? formOfValue(declarator["init"], names) : besideHook ? "Context" : "Value",
+            form:
+              id.type === syntaxNodeTypes.Identifier
+                ? formOfValue(declarator["init"], names)
+                : besideHook
+                  ? "Context"
+                  : "Value",
             type
           }))
         }
@@ -573,7 +579,7 @@ export const uiExportsOf = ({
           const value = unwrapped(declaration)
           if (!isNode(value)) return []
           if (defaultIsComponent) return [own({ name: "default", start: value.start, form: "Component" })]
-          if (value.type === "Identifier") return resolved(nameOf(value), value.start, "default")
+          if (value.type === syntaxNodeTypes.Identifier) return resolved(nameOf(value), value.start, "default")
           return [
             own({
               name: "default",

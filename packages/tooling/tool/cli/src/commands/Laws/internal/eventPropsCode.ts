@@ -60,7 +60,7 @@ import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/eventPropsCode")
@@ -168,7 +168,7 @@ const propsWrappers: ReadonlyArray<string> = ["Readonly", "Partial", "Required",
 const bareName = (reference: Node): string =>
   O.match(child(reference, "typeName"), {
     onNone: () => "",
-    onSome: (typeName) => (typeName.type === "Identifier" ? nameOf(typeName) : "")
+    onSome: (typeName) => (typeName.type === syntaxNodeTypes.Identifier ? nameOf(typeName) : "")
   })
 
 /** Whether a reference is `React.PropsWithChildren<…>`, a namespace's `PropsWithChildren` written qualified. */
@@ -269,7 +269,7 @@ const memberName = (member: Node): string =>
     ? ""
     : O.match(child(member, "key"), {
         onNone: () => "",
-        onSome: (key) => (key.type === "Literal" && P.isString(key["value"]) ? key["value"] : nameOf(key))
+        onSome: (key) => (key.type === syntaxNodeTypes.Literal && P.isString(key["value"]) ? key["value"] : nameOf(key))
       })
 
 /** A member's declared type node, if it declares one. */
@@ -312,12 +312,12 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
   /** The alias or interface a plain reference (`ItemProps`, never `React.ComponentProps`) names in this file. */
   const declaredBy = (reference: Node): O.Option<Node> =>
     O.flatMap(child(reference, "typeName"), (typeName) =>
-      typeName.type === "Identifier" ? declaredAs(nameOf(typeName)) : O.none()
+      typeName.type === syntaxNodeTypes.Identifier ? declaredAs(nameOf(typeName)) : O.none()
     )
 
   /** Whether a reference names an atom type: `Atom.Writable` through a namespace, or a name picked out of a module. */
   const isAtom = (typeName: Node): boolean => {
-    if (typeName.type === "Identifier") return A.contains(atoms.picked, nameOf(typeName))
+    if (typeName.type === syntaxNodeTypes.Identifier) return A.contains(atoms.picked, nameOf(typeName))
     if (typeName.type !== "TSQualifiedName") return false
     const left = child(typeName, "left")
     const right = O.match(child(typeName, "right"), { onNone: () => "", onSome: nameOf })

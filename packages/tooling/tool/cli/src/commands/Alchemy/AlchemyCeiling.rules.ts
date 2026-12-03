@@ -29,6 +29,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
 
 const $I = $RepoCliId.create("commands/Alchemy/AlchemyCeiling.rules")
+import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import { AlchemyBlock, CeilingGap } from "./AlchemyCeiling.schema.ts"
 
 /** A node of the syntax tree, as the parser hands it: plain data. */
@@ -156,7 +157,7 @@ const memberPaths = ({
       ({ from, name }) =>
         O.map(
           O.flatMap(
-            O.filter(textOf(from, "name"), () => from.type === "Identifier"),
+            O.filter(textOf(from, "name"), () => from.type === syntaxNodeTypes.Identifier),
             (local) => R.get(namespaces, local)
           ),
           (module) => {

@@ -45,7 +45,7 @@ import {
 } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, objectPropertyNodeType, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 
@@ -110,11 +110,11 @@ export declare namespace HowKind {
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
-  node.type === "Literal" ? O.liftPredicate(node["value"], P.isString) : O.none()
+  node.type === syntaxNodeTypes.Literal ? O.liftPredicate(node["value"], P.isString) : O.none()
 
 /** The string or the whole number a literal holds, as a key: `"k"` in `o["k"]`, `"0"` in `list[0]`. */
 const literalKey = (node: Node): O.Option<string> =>
-  node.type === "Literal" && P.isNumber(node["value"]) && Number.isInteger(node["value"])
+  node.type === syntaxNodeTypes.Literal && P.isNumber(node["value"]) && Number.isInteger(node["value"])
     ? O.some(`${node["value"]}`)
     : stringOf(node)
 
@@ -126,7 +126,7 @@ const keyOf: {
   O.flatMap(child(holder, key), (written) =>
     holder["computed"] === true
       ? literalKey(written)
-      : written.type === "Identifier"
+      : written.type === syntaxNodeTypes.Identifier
         ? O.some(nameOf(written))
         : literalKey(written)
   )
@@ -316,7 +316,7 @@ const namesInNow: {
   (held: Held): (pattern: Node) => ReadonlyArray<readonly [string, Held]>
   (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]>
 } = dual(2, (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> => {
-  if (pattern.type === "Identifier") return [[nameOf(pattern), held]]
+  if (pattern.type === syntaxNodeTypes.Identifier) return [[nameOf(pattern), held]]
   if (pattern.type === "AssignmentPattern") {
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: (left) => namesIn(left, held) })
   }
@@ -477,7 +477,7 @@ const carriesNow: {
 } = dual(2, (node: Node, env: Env): boolean => {
   if (isTagRead(node)) return true
   if (isJoin(node)) return A.some(joinedLists(node), (list) => holdsTag(heldOf(list, env)))
-  if (node.type === "Identifier") return Held.$is("Tag")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Tag")(heldBy(env, nameOf(node)))
   if (node.type === "LogicalExpression") return carriesIn(node, "left", env) || carriesIn(node, "right", env)
   if (node.type === "BinaryExpression") {
     return node["operator"] === "+" && (carriesIn(node, "left", env) || carriesIn(node, "right", env))
@@ -564,7 +564,7 @@ const namesNow: {
   (node: Node, env: Env): boolean
 } = dual(2, (node: Node, env: Env): boolean => {
   if (node.type === "TemplateLiteral") return templateHoldsTag(node, env)
-  if (node.type === "Identifier") return Held.$is("Sentence")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Sentence")(heldBy(env, nameOf(node)))
   if (node.type === "MemberExpression") return Held.$is("Sentence")(memberHeld(node, env))
   const any = (key: string): boolean => O.exists(child(node, key), (inner) => namesTag(inner, env))
   if (node.type === "LogicalExpression") return any("left") || any("right")
@@ -588,7 +588,7 @@ const readsTagOut: {
   (value: Node, env: Env): boolean
 } = dual(2, (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
-  if (node.type === "Identifier") return Held.$is("Reader")(heldBy(env, nameOf(node)))
+  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Reader")(heldBy(env, nameOf(node)))
   if (node.type === "MemberExpression") return Held.$is("Reader")(memberHeld(node, env))
   return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
 })
@@ -618,7 +618,7 @@ const heldNow: {
   if (readsTagOut(node, env)) return readerHeld
   if (namesTag(node, env)) return sentenceHeld
   if (node.type === "MemberExpression" && isTaggedKey(node, "property")) return isTaggedHeld
-  if (node.type === "Identifier") return heldBy(env, nameOf(node))
+  if (node.type === syntaxNodeTypes.Identifier) return heldBy(env, nameOf(node))
   if (node.type === "MemberExpression") return memberHeld(node, env)
   if (node.type === "ArrayExpression") {
     // By position, up to the first spread: after it no place is known, so what the spreads and the places after
@@ -872,7 +872,7 @@ const expectations = (): ((callee: Node) => boolean) => {
           : node.type === "CallExpression"
             ? child(node, "callee")
             : O.none<Node>()
-      if (O.isNone(next)) answer = node.type === "Identifier" && nameOf(node) === "expect"
+      if (O.isNone(next)) answer = node.type === syntaxNodeTypes.Identifier && nameOf(node) === "expect"
       else node = unwrapped(next.value)
     }
     for (const link of path) known.set(link, answer)
@@ -1034,7 +1034,7 @@ const placesIn: {
       const compared = O.match(O.map(child(node, "callee"), unwrapped), {
         onNone: () => [],
         onSome: (callee) =>
-          callee.type === "Identifier" && nameOf(callee) === "expect"
+          callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
             ? A.flatMap(A.take(nodes(node["arguments"]), 1), spread)
             : isExpectation(callee)
               ? handed
@@ -1056,7 +1056,7 @@ const placesIn: {
     }
     if (node.type === "ObjectExpression") {
       for (const property of nodes(node["properties"])) {
-        if (property.type === objectPropertyNodeType && isTagKey(property, "key")) {
+        if (property.type === syntaxNodeTypes.Property && isTagKey(property, "key")) {
           found.push(ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral }))
         }
       }

@@ -2,7 +2,7 @@
   "table": {
     "fileName": "ragged.csv",
     "kind": "Csv",
-    "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
+    "format": { "_tag": "Csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
       { "index": 0, "letter": "A", "header": " SKU ", "label": "SKU" },
@@ -16,49 +16,49 @@
       {
         "rowNumber": 2,
         "cells": [
-          { "type": "text", "text": "BRK-040" },
-          { "type": "text", "text": " Steel bracket 40 mm " },
-          { "type": "text", "text": "120" },
-          { "type": "text", "text": "x" },
-          { "type": "text", "text": "118" },
-          { "type": "text", "text": "Bay 4" }
+          { "type": "Text", "text": "BRK-040" },
+          { "type": "Text", "text": " Steel bracket 40 mm " },
+          { "type": "Text", "text": "120" },
+          { "type": "Text", "text": "x" },
+          { "type": "Text", "text": "118" },
+          { "type": "Text", "text": "Bay 4" }
         ]
       },
       {
         "rowNumber": 3,
         "cells": [
-          { "type": "text", "text": "HB-M8-30" },
-          { "type": "text", "text": "Hex bolt M8 x 30" },
-          { "type": "text", "text": "1500" },
-          { "type": "empty", "text": "" },
-          { "type": "empty", "text": "" },
-          { "type": "empty", "text": "" }
+          { "type": "Text", "text": "HB-M8-30" },
+          { "type": "Text", "text": "Hex bolt M8 x 30" },
+          { "type": "Text", "text": "1500" },
+          { "type": "Empty", "text": "" },
+          { "type": "Empty", "text": "" },
+          { "type": "Empty", "text": "" }
         ]
       },
       {
         "rowNumber": 5,
         "cells": [
-          { "type": "text", "text": "FW-M8" },
-          { "type": "text", "text": "Flat washer M8" },
-          { "type": "text", "text": "2000" },
-          { "type": "empty", "text": "" },
-          { "type": "text", "text": "2000" },
-          { "type": "text", "text": "Bay 4" }
+          { "type": "Text", "text": "FW-M8" },
+          { "type": "Text", "text": "Flat washer M8" },
+          { "type": "Text", "text": "2000" },
+          { "type": "Empty", "text": "" },
+          { "type": "Text", "text": "2000" },
+          { "type": "Text", "text": "Bay 4" }
         ],
         "extra": [
-          { "letter": "G", "cell": { "type": "text", "text": "extra one" } },
-          { "letter": "H", "cell": { "type": "text", "text": "extra two" } }
+          { "letter": "G", "cell": { "type": "Text", "text": "extra one" } },
+          { "letter": "H", "cell": { "type": "Text", "text": "extra two" } }
         ]
       },
       {
         "rowNumber": 6,
         "cells": [
-          { "type": "text", "text": "NL-M10" },
-          { "type": "text", "text": "Nylon lock nut M10" },
-          { "type": "text", "text": "300" },
-          { "type": "empty", "text": "" },
-          { "type": "text", "text": "300" },
-          { "type": "text", "text": "Bay 5" }
+          { "type": "Text", "text": "NL-M10" },
+          { "type": "Text", "text": "Nylon lock nut M10" },
+          { "type": "Text", "text": "300" },
+          { "type": "Empty", "text": "" },
+          { "type": "Text", "text": "300" },
+          { "type": "Text", "text": "Bay 5" }
         ]
       }
     ],

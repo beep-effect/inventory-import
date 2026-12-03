@@ -28,7 +28,7 @@ import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs } from "./tryCode.ts"
+import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
@@ -88,19 +88,23 @@ const globalObjects = ["globalThis", "self", "window"]
 const naming = ["key", "id", "local", "imported", "exported", "label", "typeName"]
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
 /** The name an import or export specifier gives: an identifier, or a string (`export { "runPromise" as go }`). */
 const specifierName = (node: unknown): O.Option<string> =>
-  isNode(node) && node.type === "Literal" && P.isString(node["value"]) ? O.some(node["value"]) : nameOf(node)
+  isNode(node) && node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
+    ? O.some(node["value"])
+    : nameOf(node)
 
 /** A member's name: an identifier after a dot, or a string in brackets (`x["then"]`). */
 const propertyOf = (member: Node): O.Option<string> => {
   const property = member["property"]
   if (member["computed"] !== true) return nameOf(property)
-  return isNode(property) && property.type === "Literal" && P.isString(property["value"])
+  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
     ? O.some(property["value"])
     : O.none()
 }
