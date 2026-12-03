@@ -26,6 +26,7 @@ import {
   SupersedeFinding,
   SupersessionEnd,
   SupersessionEnds,
+  UnfrozenKey,
   Wanted
 } from "../src/commands/Decisions/Decisions.schema.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
@@ -51,5 +52,6 @@ describe("the decisions' schemas", () => {
     new TestSchema.Asserts(SupersessionEnd).arbitrary().verifyGeneration()
     new TestSchema.Asserts(SupersessionEnds).arbitrary().verifyGeneration()
     new TestSchema.Asserts(MaskedBody).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(UnfrozenKey).arbitrary().verifyGeneration()
   })
 })

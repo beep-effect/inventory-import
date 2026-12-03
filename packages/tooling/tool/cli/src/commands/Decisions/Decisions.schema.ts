@@ -233,6 +233,25 @@ export declare namespace LinkKey {
 }
 
 /**
+ * A key of a frozen decision whose value may change, be added or be taken away: `governs`, the list of the code that
+ * cites the decision, which the decision-pointers law keeps following the code. It says where the decision is cited,
+ * not what was decided.
+ *
+ * @category schemas
+ */
+export const UnfrozenKey = LiteralKit(["governs"]).pipe(
+  $I.annoteSchema("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
+)
+
+/** The decoded value of `UnfrozenKey`. */
+export type UnfrozenKey = typeof UnfrozenKey.Type
+
+/** The encoded value of `UnfrozenKey`, written out. */
+export declare namespace UnfrozenKey {
+  export type Encoded = "governs"
+}
+
+/**
  * What a decision's frontmatter says of it for `decisions list`: its title, date and state. Its link fields are read
  * apart, each by its own key through `DecisionReferences` (`referencesOf`), so that a refusal names the key and
  * its line and a decision whose title is missing still has its links checked.
@@ -383,11 +402,12 @@ export declare namespace MaskedBody {
 }
 
 /**
- * A key whose value written before the freeze is kept: `supersedes`, or `state`.
+ * A key whose value written before the freeze is kept: `supersedes`, the one key such a value is left under. A
+ * `state: superseded` written by hand is marked by `decisions supersede` instead, as every superseded decision is.
  *
  * @category schemas
  */
-export const LegacyKey = LiteralKit(["supersedes", "state"]).pipe(
+export const LegacyKey = LiteralKit(["supersedes"]).pipe(
   $I.annoteSchema("LegacyKey", { description: "A key whose value written before the freeze is kept" })
 )
 
@@ -396,7 +416,7 @@ export type LegacyKey = typeof LegacyKey.Type
 
 /** The encoded value of `LegacyKey`, written out. */
 export declare namespace LegacyKey {
-  export type Encoded = "supersedes" | "state"
+  export type Encoded = "supersedes"
 }
 
 /**
@@ -422,7 +442,7 @@ export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique 
 export declare namespace LegacyValue {
   export interface Encoded {
     readonly file: string
-    readonly key: "supersedes" | "state"
+    readonly key: "supersedes"
     readonly value: string
     readonly written: string
     readonly why: string
@@ -466,6 +486,7 @@ export const DecisionsFinding = S.TaggedUnion({
     entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
   },
   SelfNamed: { file: fileKey, line: lineKey },
+  OpenSupersedes: { file: fileKey, line: lineKey },
   Circular: {
     file: fileKey,
     line: lineKey,
@@ -514,6 +535,7 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
     | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
     | { readonly _tag: "SelfNamed"; readonly file: string; readonly line: number }
+    | { readonly _tag: "OpenSupersedes"; readonly file: string; readonly line: number }
     | { readonly _tag: "Circular"; readonly file: string; readonly line: number; readonly named: string }
     | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
     | { readonly _tag: "StateUnmarked"; readonly file: string; readonly line: number }
@@ -522,8 +544,9 @@ export declare namespace DecisionsFinding {
 
 /**
  * Both ends of every supersession the decision files write, and what cannot be read as either: the files read, the
- * link fields that are no list, the entries that name no decision or name their own file, the ends the writers wrote
- * (`supersedes:`) and the ends the command wrote (`superseded_by:`).
+ * link fields that are no list, the entries that name no decision or name their own file, the `supersedes:` of each
+ * decision still open (which supersedes nothing), the ends the writers wrote (`supersedes:`) and the ends the command
+ * wrote (`superseded_by:`).
  *
  * @category schemas
  */
@@ -532,7 +555,9 @@ export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly bran
     linked: S.Array(Linked).pipe(S.annotateKey({ description: "The decision files read for their links" })),
     unread: S.Array(DecisionsFinding).pipe(S.annotateKey({ description: "Each link field that is no list" })),
     misnamed: S.Array(DecisionsFinding).pipe(
-      S.annotateKey({ description: "Each entry of supersedes: that names no decision, or its own file" })
+      S.annotateKey({
+        description: "Each entry of supersedes: that names no decision or its own file, and each open decision's"
+      })
     ),
     claims: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of supersedes:, as an end" })),
     marks: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of superseded_by:, as an end" }))

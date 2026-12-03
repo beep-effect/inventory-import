@@ -47,7 +47,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
       decision is accepted.
 - [x] `bun run beep decisions supersede` (or the name step 1 gives it) writes `superseded_by:` into the old file,
       and the check fails when that key and the new file's `supersedes:` disagree.
-- [ ] `rg '^superseded_by:'` finds every superseded decision without running a command.
+- [x] `rg '^superseded_by:'` finds every superseded decision without running a command.
 - [x] The test of the freeze holds fixtures for the nine edits made to decisions on `main` after they landed, and
       refuses each.
 - [x] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an
@@ -70,6 +70,8 @@ The fields are `chose`, `asked`, `options`, `recommended` and `answer`
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-the-who-chose-fields.md), step 2), and Benjamin's confirmation of a delegated choice is
 a new decision with `confirms:` ([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md), step 3).
 Nothing is deferred.
+
+Step 1's four questions were answered on 2026-12-03: [the freeze skips `governs:`](../../explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md), [the four decisions superseded by hand are marked by the command](../../explorations/knowledge-format/decisions/2026-12-03-the-four-hand-marked-decisions-are-marked-by-the-command.md), [an open decision supersedes nothing](../../explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md) and [any link destination may change in a frozen decision](../../explorations/knowledge-format/decisions/2026-12-03-any-link-destination-may-change-in-a-frozen-decision.md).
 
 ## Decisions
 

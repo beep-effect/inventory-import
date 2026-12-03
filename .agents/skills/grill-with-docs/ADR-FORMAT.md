@@ -35,9 +35,10 @@ why the chosen rule preserves modularity, optionality, or boundary clarity.}
 
 When revising older doctrine, never edit the old entry: once `main` holds a
 decision as answered, `bun run docs:check` refuses a change to it (a link's
-target may still be repaired). Write the change of mind as a new decision file
-whose frontmatter names what it replaces, whole or one part of it, by its path
-without `.md`:
+target may still be repaired, and `governs:` follows the code that cites it).
+Write the change of mind as a new decision file whose frontmatter names what it
+replaces, whole or one part of it, by its path without `.md`; it supersedes
+nothing while its own `state` is `open`:
 
 ```md
 supersedes:

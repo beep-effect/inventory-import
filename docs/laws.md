@@ -35,17 +35,24 @@ copied tests included, with no override.
   `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
-  compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Three edits pass:
-  a key `main` lacks added, a link's target repaired (its text and every other character kept; an autolink's address
-  is its text, and stays), and the marks
+  compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
+  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
+  text and every other character kept; an autolink's address is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
   replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
   entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
+  a decision whose state is `open` supersedes nothing (its `supersedes:` is refused, and the command marks nothing for
+  it: `explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md`);
   the command writes the answering entry into the old file's `superseded_by:`,
   with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
-  `state: superseded` exactly where a mark names the whole. The values written before the freeze stay, each named
-  with its day in `legacyValues` (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision, and the three
-  beside the two the goal names are held there pending his answer. The frozen logs
+  `state: superseded` exactly where a mark names the whole, so `rg '^superseded_by:'` finds every superseded decision.
+  The one value written before the freeze that would be refused now, the sentence under `supersedes:` in
+  `explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md`, stays, named with its day in `legacyValues`
+  (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. Two more such sentences reached `main` before
+  the freeze (in `2026-12-03-a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry.md` and
+  `2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md`, both under
+  `explorations/ideal-architecture/decisions/`); the check refuses them until he answers what becomes of them. The frozen logs
   stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
   made to decisions on `main` after they landed among them.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;

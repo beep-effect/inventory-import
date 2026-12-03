@@ -4,7 +4,7 @@
  * decision's `superseded_by:`, with `state: superseded` when the whole of it is replaced. The writer writes one end and
  * the command the other, so the check holds them equal both ways: an entry of `supersedes:` names a decision and is
  * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
- * whole decision. The values written before the freeze stay (`legacyValues`).
+ * whole decision. The one value written before the freeze that would be refused now stays (`legacyValues`).
  *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
  * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
@@ -149,8 +149,9 @@ const reaches = (input: {
 
 /**
  * Every entry of `supersedes:` as the end the writer wrote, and every entry of `superseded_by:` as the command's. An
- * entry that names no decision, or the decision's own file, is no end and is said; one that closes a ring of decisions
- * each superseding the next whole, so that none of them would stand, is said too.
+ * entry that names no decision, or the decision's own file, is no end and is said; so is the `supersedes:` of a
+ * decision still open, which supersedes nothing until it is answered; one that closes a ring of decisions each
+ * superseding the next whole, so that none of them would stand, is said too.
  */
 const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): SupersessionEnds => {
   const linked = linkedOf(files)
@@ -168,8 +169,20 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
   const claimed = A.flatMap(read, ({ linked: one, claims }) =>
     Result.isSuccess(claims) ? A.map(claims.success, ({ reference, line }) => ({ one, reference, line })) : A.empty()
   )
+  const isOpen = (one: Linked): boolean => O.exists(stateOf(one.fields), DecisionState.is.open)
+  // An open decision has no answer, so its supersedes: replaces nothing: said once, at the key's line, and no end.
+  const opened = A.flatMap(linkedOf(files), (one): ReadonlyArray<DecisionsFinding> =>
+    isOpen(one) && R.has(one.fields, "supersedes")
+      ? [
+          DecisionsFinding.cases.OpenSupersedes.make({
+            file: one.file,
+            line: lineOf({ linked: one, key: "supersedes" })
+          })
+        ]
+      : []
+  )
   const isEnd = ({ one, reference }: (typeof claimed)[number]): boolean =>
-    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file)
+    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file) && !isOpen(one)
   const named = A.flatMap(claimed, ({ one, reference, line }): ReadonlyArray<DecisionsFinding> =>
     reference.decision === idOf(one.file)
       ? [DecisionsFinding.cases.SelfNamed.make({ file: one.file, line })]
@@ -218,12 +231,18 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
         )
       : A.empty()
   )
-  return SupersessionEnds.make({ linked, unread, misnamed: A.appendAll(named, circular), claims, marks })
+  return SupersessionEnds.make({
+    linked,
+    unread,
+    misnamed: A.flatten([opened, named, circular]),
+    claims,
+    marks
+  })
 }
 
 /**
  * What the check finds of supersession across every decision file: each entry of `supersedes:` that is no list, names
- * no decision, names its own file or closes a ring of whole supersessions; each one the old decision's
+ * no decision, names its own file or closes a ring of whole supersessions, and each `supersedes:` of an open decision; each one the old decision's
  * `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:` that disagrees with the
  * marks; with the count of entries answered at both ends.
  *
@@ -250,8 +269,7 @@ export const supersession = (
     const wholly = A.some(marks, (mark) => mark.old === one.file && mark.whole)
     const line = lineOf({ linked: one, key: "state" })
     if (wholly && !superseded) return [DecisionsFinding.cases.StateStale.make({ file: one.file, line })]
-    if (superseded && !wholly && !isLegacy({ file: one.file, key: "state", value: "superseded" }))
-      return [DecisionsFinding.cases.StateUnmarked.make({ file: one.file, line })]
+    if (superseded && !wholly) return [DecisionsFinding.cases.StateUnmarked.make({ file: one.file, line })]
     return []
   })
   return {
@@ -263,7 +281,8 @@ export const supersession = (
 /**
  * The marks `decisions supersede` writes for the new decisions named (every decision when none is): for each old
  * decision their `supersedes:` names, the entries its `superseded_by:` must hold; or, when an entry of a named
- * decision's `supersedes:` is no list or names no decision, each such entry, and nothing to write.
+ * decision's `supersedes:` is no list or names no decision, or the named decision is still open, each such entry, and
+ * nothing to write.
  *
  * @category rules
  */
@@ -281,6 +300,7 @@ export const wantedMarks = (input: {
       LinkUnread: (finding) => (LinkKey.is.supersedes(finding.key) ? refusal(finding.said)(finding) : []),
       NotADecision: (finding) => refusal(`${finding.named} names no decision file`)(finding),
       SelfNamed: refusal("it names this decision itself"),
+      OpenSupersedes: refusal("this decision is open, and an open decision supersedes nothing until it is answered"),
       Circular: (finding) =>
         refusal(`${finding.named} supersedes this decision whole in turn, so neither would stand`)(finding),
       FrozenChanged: () => [],

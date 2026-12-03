@@ -4,11 +4,13 @@
  * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
  * refusal says how.
  *
- * Three edits pass. A key `main` lacks may be added. A link's destination may change, its text and every other
- * character of the body kept: the Markdown reader (`writtenLinks`) finds each link's destination in both texts, takes
- * it out of its line, and what is left must be the same. And the marks `decisions supersede` writes: entries added to
- * `superseded_by:` (none taken away), and `state:` from `answered` to `superseded` when an entry of `superseded_by:`
- * names the whole decision. That the marks answer a real `supersedes:` is the decisions check's (`decisions`).
+ * Four edits pass. A key `main` lacks may be added. `governs:` may change, be added or be taken away (`UnfrozenKey`):
+ * it says where the code cites the decision, which moves with the code, not what was decided. A link's destination may
+ * change, its text and every other character of the body kept: the Markdown reader (`writtenLinks`) finds each link's
+ * destination in both texts, takes it out of its line, and what is left must be the same. And the marks
+ * `decisions supersede` writes: entries added to `superseded_by:` (none taken away), and `state:` from `answered` to
+ * `superseded` when an entry of `superseded_by:` names the whole decision. That the marks answer a real `supersedes:`
+ * is the decisions check's (`decisions`).
  *
  * Held: a decision `main` holds as `answered` or `superseded` (a superseded one was answered first). One `main` holds
  * as `open` may be answered, and a decision `main` does not hold comes in whole. A decision removed, or moved (a rename
@@ -41,7 +43,7 @@ import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { writtenLinks } from "../Docs/Markdown.rules.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
-import { DecisionState, FreezeFinding, LinkKey, MaskedBody } from "./Decisions.schema.ts"
+import { DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
 import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
 
 /** How a frozen decision is changed instead, said after every refusal: put back as it was where the branch left main. */
@@ -56,7 +58,7 @@ const instead = (input: { readonly file: string; readonly base: string }): strin
     `        - "${idOf(file)}"\n` +
     `        - "${idOf(file)}#<the part, in your words>"\n` +
     "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
-    "    may be repaired and a key main lacks may be added; nothing else changes."
+    "    may be repaired, a key main lacks may be added and governs: may follow the code; nothing else changes."
   )
 }
 
@@ -93,7 +95,7 @@ export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.ma
   NotCompared: ({ why }) => out(`docs:check OK  the decisions were not compared with main: ${why}`),
   Held: ({ decisions }) =>
     out(
-      `docs:check OK  the ${decisions} decisions main holds as answered that this branch changes keep their words and values, but for repaired link targets, new keys and the marks of decisions supersede`
+      `docs:check OK  the ${decisions} decisions main holds as answered that this branch changes keep their words and values, but for repaired link targets, new keys, governs: and the marks of decisions supersede`
     )
 })
 
@@ -182,7 +184,10 @@ const markedWhole = (fields: { readonly [key: string]: unknown }): boolean =>
     onSuccess: A.some((reference) => O.isNone(reference.part))
   })
 
-/** Whether a value of main's still stands on the branch, or was changed only as `decisions supersede` changes it. */
+/**
+ * Whether a value of main's still stands on the branch, was changed only as `decisions supersede` changes it, or is
+ * one the freeze leaves free (`governs:`).
+ */
 const stands = (input: {
   readonly key: string
   readonly before: Frontmatter.Mapping
@@ -191,6 +196,7 @@ const stands = (input: {
   const { key, before, after } = input
   const was = R.get(before.fields, key)
   const now = R.get(after.fields, key)
+  if (UnfrozenKey.is.governs(key)) return true
   if (LinkKey.is.superseded_by(key)) {
     const kept = HashSet.fromIterable(marksOf(after.fields))
     return O.isSome(now) && A.every(marksOf(before.fields), (entry) => HashSet.has(kept, entry))

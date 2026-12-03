@@ -230,3 +230,60 @@ docs:check FAIL  goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-
 ```
 
 Running the two commands it names put the mark back and `docs:check` passed again.
+
+## Benjamin's four answers, applied the same day
+
+He answered the three questions above and the link question, each its own decision under
+`explorations/knowledge-format/decisions/`. What each changed:
+
+- **[The freeze skips `governs:`](../../../explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md).**
+  `UnfrozenKey` (a `LiteralKit` of the one key) names it, and `stands` in `Freeze.check.ts` lets its value change, be
+  added or be taken away; every other value is held as before. A test holds `governs:` changed, added and removed,
+  and `title:` or `state:` changed beside it still refused; dropping the exemption fails it.
+- **[An open decision supersedes nothing](../../../explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md).**
+  A new case of `DecisionsFinding`, `OpenSupersedes` (the file and the line of `supersedes:`): the check refuses it
+  with the reason and the decision's path, its entries are no end of a supersession (a mark written for one is a mark
+  no `supersedes:` answers), and `decisions supersede` refuses it when it is named or when no file is named, and marks
+  nothing for it. Once the decision says `state: answered` the command marks the old one. Tests hold each; making the
+  entries an end again, or dropping the finding, fails two.
+- **[The four decisions superseded by hand are marked by the command](../../../explorations/knowledge-format/decisions/2026-12-03-the-four-hand-marked-decisions-are-marked-by-the-command.md).**
+  Each successor of the decision's table gained `supersedes:` (one identifier), and the real
+  `bun run beep decisions supersede` with the four successors wrote `superseded_by:` into the four old files:
+
+  ```text
+  decisions supersede  explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site.md: superseded_by: explorations/ideal-architecture/decisions/2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data; state: superseded
+  decisions supersede  explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md: superseded_by: explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones; state: superseded
+  decisions supersede  explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md: superseded_by: explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row; state: superseded
+  decisions supersede  explorations/ideal-architecture/decisions/2026-12-03-identity-ts-is-the-generators-and-no-law-requires-it.md: superseded_by: explorations/identity/decisions/2026-12-03-every-owned-workspace-has-identity-ts; state: superseded
+  ```
+
+  `db-migrate-adds-the-folder-rows-beside-the-flat-ones` now carries both keys. The four `state: superseded` entries
+  left `legacyValues`, and `LegacyKey` is `supersedes` alone, so a `state: superseded` with no mark naming the whole is
+  refused in every file. The freeze as built let all seven edits through (a key main lacks, and the command's marks):
+  no finding about the build. `rg '^superseded_by:'` and `rg '^state: superseded$'` over the three kinds of decisions
+  folder list the same four files.
+- **[Any link destination may change](../../../explorations/knowledge-format/decisions/2026-12-03-any-link-destination-may-change-in-a-frozen-decision.md).**
+  As built, nothing to change: the freeze already masks every destination written apart from its text.
+
+The pull-request case the plan law's fix on main covers now has its test on the freeze's side: `mergedTwice` (shared
+by `PlanChanges.test.ts` and `DecisionsFrozen.test.ts`) builds a run's checkout once main has merged the branch too,
+so HEAD has two merge bases. Main changes an answered decision's Answer, the branch adds a key to another, and the
+freeze holds the one decision the branch changed. Taking the newer base instead fails it. The merge of main had left
+an unused `HashSet` import in `PlanChanges.check.ts`, which the type-check refused; it is gone.
+
+**What still fails, and is Benjamin's.** The merge of main brought two more sentences written under `supersedes:`
+before the freeze, in `2026-12-03-a-kinds-copy-file-and-laws-live-in-a-file-beside-the-registry.md` and
+`2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md` (both under
+`explorations/ideal-architecture/decisions/`, answered on main). The check refuses each as no list of decisions
+named, and the freeze would refuse rewriting it, so `bun run beep docs check` fails at its first rule on the real
+tree, and `decisions supersede` with no file named writes nothing. Held for a trial as the no-law-registry sentence
+is (not committed), the whole of `docs check` passed:
+
+```text
+docs:check OK  8 frozen logs are as they were frozen; 629 decision files are named and say their state; 4 entries of supersedes: are answered by superseded_by:
+docs:check OK  the 7 decisions main holds as answered that this branch changes keep their words and values, but for repaired link targets, new keys, governs: and the marks of decisions supersede
+```
+
+`git ls-files -co --exclude-standard` lists 629 Markdown files in a `decisions/` folder and `rg -l '^type: Decision$'`
+finds 629; no open decision carries `supersedes:`. Acceptance box 4 is ticked; the step stays `doing` until he
+answers what becomes of the two sentences.

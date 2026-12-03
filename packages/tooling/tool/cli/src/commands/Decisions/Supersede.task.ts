@@ -5,7 +5,8 @@
  * are the only edits the freeze lets into a decision `main` holds as answered.
  *
  * Run again, it writes nothing: an entry already there is not written twice. When an entry of a named decision's
- * `supersedes:` is no list or names no decision file, it says which and writes nothing at all.
+ * `supersedes:` is no list or names no decision file, or the named decision is still open (an open decision supersedes
+ * nothing), it says which and writes nothing at all.
  *
  * @packageDocumentation
  */

@@ -8,8 +8,8 @@
  *
  * Supersession is held at both ends here (`Supersession.rules.ts`): an entry of `supersedes:` names a decision and is
  * answered by the old decision's `superseded_by:`, which `bun run beep decisions supersede` writes; a mark answers a
- * `supersedes:`; and `state: superseded` stands where a mark names the whole decision, the values written before the
- * freeze kept (`Decisions.data.ts`).
+ * `supersedes:`; `state: superseded` stands exactly where a mark names the whole decision; and an open decision
+ * supersedes nothing. The one value written before the freeze that would be refused now is kept (`legacyValues`).
  *
  * @packageDocumentation
  */
@@ -93,6 +93,12 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
     fail(
       `${file}:${line}: supersedes: names this decision itself. A decision supersedes an earlier one; name that one, or\n` +
         "    take the entry out."
+    ),
+  OpenSupersedes: ({ file, line }) =>
+    fail(
+      `${file}:${line}: supersedes: on a decision whose state is open. An open decision supersedes nothing: what it names\n` +
+        "    stays in force until this one is answered. Write supersedes: once it says state: answered, then run\n" +
+        "    `bun run beep decisions supersede <this file>` (explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md)."
     ),
   Circular: ({ file, line, named }) =>
     fail(

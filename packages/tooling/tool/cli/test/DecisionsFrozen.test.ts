@@ -28,7 +28,7 @@ import { markedText, referencesOf, supersession, wantedMarks } from "../src/comm
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
 import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
-import { inTree, onMain, printed } from "./support/tree.ts"
+import { inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */
 const decision = (input: {
@@ -164,6 +164,26 @@ describe("the freeze lets through", () => {
   it("a key main lacks, added", () => {
     const after = decision({ front: ["state: answered", "chose: Benjamin"], body })
     expect(against(decision({ body }), after)).toEqual([])
+  })
+
+  it("governs: changed, added or taken away, but not another value changed beside it", () => {
+    const governs = (files: ReadonlyArray<string>) => [
+      "state: answered",
+      "governs:",
+      ...A.map(files, (one) => `  - ${one}`)
+    ]
+    const cited = decision({ front: governs(["src/a.ts"]), body })
+    expect(against(cited, decision({ front: governs(["src/b.ts", "src/c.ts#c"]), body }))).toEqual([])
+    expect(against(decision({ body }), cited)).toEqual([])
+    expect(against(cited, decision({ body }))).toEqual([])
+    const retitled = Str.replace(
+      'title: "One thing"',
+      'title: "Another thing"'
+    )(decision({ front: governs(["src/b.ts"]), body }))
+    expect(against(cited, retitled)).toEqual([found.ValueChanged.make({ file, base, line: 3, key: "title" })])
+    expect(against(cited, decision({ front: ["state: open", "governs:", "  - src/b.ts"], body }))).toEqual([
+      found.ValueChanged.make({ file, base, line: 5, key: "state" })
+    ])
   })
 
   it("a link's target repaired, as #799 repaired three, in an inline link and in a definition", () => {
@@ -582,12 +602,53 @@ describe("supersedes: and superseded_by:", () => {
     ).toEqual([])
   })
 
-  it("keeps the values written before the freeze, each by its file and value, and refuses a third of the kind", () => {
+  it("refuses a supersedes: on an open decision at its line, takes it for no end, and the command marks nothing", () => {
+    const opened = text(["state: open", "supersedes:", '  - "explorations/a/decisions/2026-11-29-old"'])
+    const findings = checked({ [old]: text(["state: answered"]), [fresh]: opened })
+    expect(findings).toEqual([DecisionsFinding.cases.OpenSupersedes.make({ file: fresh, line: 6 })])
+    expect(printed(render(decisionsSentence)(findings))).toEqual([
+      expect.stringContaining(`err: docs:check FAIL  ${fresh}:6: supersedes: on a decision whose state is open.`)
+    ])
+    // A mark written for it is a mark no supersedes: answers.
+    expect(
+      checked({
+        [old]: text(["state: superseded", "superseded_by:", '  - "explorations/a/decisions/2026-12-04-new"']),
+        [fresh]: opened
+      })
+    ).toEqual([
+      DecisionsFinding.cases.OpenSupersedes.make({ file: fresh, line: 6 }),
+      DecisionsFinding.cases.Unclaimed.make({ file: old, line: 6, entry: "explorations/a/decisions/2026-12-04-new" })
+    ])
+    const files = [
+      { file: old, text: text(["state: answered"]) },
+      { file: fresh, text: opened }
+    ]
+    const refused = Result.fail([
+      SupersedeFinding.cases.Refused.make({
+        file: fresh,
+        line: 6,
+        said: "this decision is open, and an open decision supersedes nothing until it is answered"
+      })
+    ])
+    expect(wantedMarks({ files, from: [fresh] })).toEqual(refused)
+    expect(wantedMarks({ files, from: [] })).toEqual(refused)
+    // Another decision named marks nothing for the open one.
+    expect(wantedMarks({ files, from: [old] })).toEqual(Result.succeed([]))
+  })
+
+  it("keeps the one value written before the freeze, by its file and value, and refuses it anywhere else", () => {
+    expect(A.map(legacyValues, (value) => value.key)).toEqual(["supersedes"])
     const kept = A.map(legacyValues, (value) => ({
       file: value.file,
-      text: text(value.key === "state" ? ["state: superseded"] : ["state: answered", `supersedes: "${value.value}"`])
+      text: text(["state: answered", `supersedes: "${value.value}"`])
     }))
     expect(supersession(kept).findings).toEqual([])
+    // A state: superseded with no mark naming the whole is refused in every file, the ones once set by hand included.
+    const byHand =
+      "explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site.md"
+    expect(checked({ [byHand]: text(["state: superseded"]) })).toEqual([
+      DecisionsFinding.cases.StateUnmarked.make({ file: byHand, line: 5 })
+    ])
     // The same values in a file the list does not name are refused.
     expect(
       checked({
@@ -776,6 +837,44 @@ describe("decisions supersede", () => {
   )
 
   it.effect(
+    "marks nothing for an open decision's supersedes:, and marks the old decision once it is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const asked = (state: string) =>
+        decision({
+          front: [`state: ${state}`, "supersedes:", '  - "explorations/a/decisions/2026-11-29-old"'],
+          body: "Question: still this?\n",
+          date: "2026-12-04"
+        })
+      const answer = yield* inTree(
+        { [old]: answered, [fresh]: asked("open") },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const named = yield* Effect.map(supersedeDecisions([fresh]), render(supersedeSentence))
+          const all = yield* Effect.map(supersedeDecisions([]), render(supersedeSentence))
+          const same = (yield* repo.text(repo.join(repo.root, old))) === answered
+          const checkedOpen = yield* Effect.map(decisions(), render(decisionsSentence))
+          yield* repo.write(repo.join(repo.root, fresh), asked("answered"))
+          const later = yield* Effect.map(supersedeDecisions([fresh]), render(supersedeSentence))
+          return { named, all, same, checkedOpen, later }
+        })
+      )
+      expect(answer.named.failed).toBe(true)
+      expect(printed(answer.named)[0]).toContain(
+        `decisions supersede FAIL  ${fresh}:6: supersedes: this decision is open, and an open decision supersedes nothing`
+      )
+      expect(answer.all.failed).toBe(true)
+      expect(answer.same).toBe(true)
+      expect(answer.checkedOpen.failed).toBe(true)
+      expect(printed(answer.checkedOpen)).toEqual([
+        expect.stringContaining(`err: docs:check FAIL  ${fresh}:6: supersedes: on a decision whose state is open.`)
+      ])
+      expect(printed(answer.later)).toEqual([
+        `out: decisions supersede  ${old}: superseded_by: explorations/a/decisions/2026-12-04-new; state: superseded`
+      ])
+    })
+  )
+
+  it.effect(
     "writes nothing when an entry names no decision",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
@@ -933,6 +1032,44 @@ describe("the comparison with main the plan law and the freeze share", () => {
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         expect.stringContaining(`err: docs:check FAIL  ${file} is gone, and main holds it as answered.`)
+      ])
+    })
+  )
+})
+
+describe("the freeze in a pull request's run, once main has merged the branch too", () => {
+  const answered = decision({ body: "Question: which?\n\nAnswer: this.\n" })
+  const other = "goals/b/decisions/2026-11-29-other-thing.md"
+
+  it.effect(
+    "compares with the main the merge was made on, so main's own change to a decision is not the branch's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const answer = yield* inTree(
+        { [file]: answered, [other]: answered },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* mergedTwice({
+            // Main changes a decision it holds as answered, as main did before the freeze.
+            mainMovesOn: repo.write(
+              repo.join(repo.root, file),
+              decision({ body: "Question: which?\n\nAnswer: that.\n" })
+            ),
+            // The branch adds a key main lacks to another answered decision.
+            branchWrites: repo.write(
+              repo.join(repo.root, other),
+              decision({ front: ["state: answered", "chose: Benjamin"], body: "Question: which?\n\nAnswer: this.\n" })
+            )
+          })
+          const bases = yield* repo.run("git", ["merge-base", "--all", "HEAD", "main"])
+          const frozen = yield* Effect.map(freeze(), render(freezeSentence))
+          return { bases: A.length(A.filter(Str.split("\n")(bases.stdout), Str.isNonEmpty)), frozen }
+        })
+      )
+      expect(answer.bases).toBe(2)
+      expect(answer.frozen.failed).toBe(false)
+      expect(printed(answer.frozen)).toEqual([
+        expect.stringContaining("out: docs:check OK  the 1 decisions main holds")
       ])
     })
   )
