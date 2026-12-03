@@ -9,8 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
 import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
-
-import { replacingSentence } from "../../src/Review/ReplacedItems.rules.ts"
+import { replacingSentence } from "@inventory/catalog-web/Review/ReplacedItems.rules"
 
 describe("what a refused confirm would replace", () => {
   it("names the SKU, then each value as Items holds it and as the file has it", () => {

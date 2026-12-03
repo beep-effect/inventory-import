@@ -21,11 +21,11 @@ import { onTestFinished, vi } from "vitest"
 import { throwInTest } from "@beep/test-throw"
 
 import * as ConversationState from "@inventory/catalog-web/Conversation"
+import { askBeforeLeaving, takeUpGoneTabs } from "@inventory/catalog-web/Draft.atoms"
+import * as DraftState from "@inventory/catalog-web/Draft.state"
+import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
+import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
-import { askBeforeLeaving, takeUpGoneTabs } from "../src/Draft.atoms.ts"
-import * as DraftState from "../src/Draft.state.ts"
-import { notices } from "../src/Notices/Notices.atoms.ts"
-import { leaveTakenUp } from "../src/Notices/Notices.runtime.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
 

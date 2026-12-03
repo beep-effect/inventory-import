@@ -20,10 +20,19 @@ import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedS
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { step } from "@inventory/catalog-web/Draft.rules"
+import type { Draft, RowChanges, Side } from "@inventory/catalog-web/Draft.state"
+import {
+  DraftEffect,
+  DraftEvent,
+  Keep,
+  LinePick,
+  Named,
+  Said,
+  over,
+  sameDecision
+} from "@inventory/catalog-web/Draft.state"
 
-import { step } from "../../src/Draft.rules.ts"
-import type { Draft, RowChanges, Side } from "../../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, LinePick, Named, Said, over, sameDecision } from "../../src/Draft.state.ts"
 import { linesShown, shown } from "../../src/internal/draftHolds.ts"
 import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"

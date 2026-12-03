@@ -37,7 +37,12 @@
     "./AnsweredByWords": "./src/internal/answeredBy.ts",
     "./UploadMachine": "./src/Upload.state.ts",
     "./ImportDecisions": "./src/ImportDecisions.screen.tsx",
+    "./*.screen": "./src/*.screen.tsx",
     "./*.component": "./src/*.component.tsx",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.state": "./src/*.state.ts",
     "./LazyScreen": "./src/LazyScreen.atoms.ts",
     "./NewerVersion": "./src/NewerVersion.screen.tsx"
   },

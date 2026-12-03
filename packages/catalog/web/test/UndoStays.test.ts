@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 
-import { staysAfterUndo } from "../src/UndoStays.rules.ts"
+import { staysAfterUndo } from "@inventory/catalog-web/UndoStays.rules"
 
 const ana = "member-ana"
 const dana = "member-dana"

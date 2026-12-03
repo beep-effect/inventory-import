@@ -31,11 +31,9 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { DraftEvent } from "@inventory/catalog-web/Draft.state"
 import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { settle, testTime } from "@inventory/client/TestWorld"
-
-import { DraftEvent } from "../src/Draft.state.ts"
 import {
   acceptsWords,
   confirmHeldBack,
@@ -44,8 +42,10 @@ import {
   reviewLocal,
   shownDecisions,
   takeBacksNamed
-} from "../src/ReviewDraft.atoms.ts"
-import { takenPartsSentence } from "../src/TakeBack.rules.ts"
+} from "@inventory/catalog-web/ReviewDraft.atoms"
+import { takenPartsSentence } from "@inventory/catalog-web/TakeBack.rules"
+import { settle, testTime } from "@inventory/client/TestWorld"
+
 import { takeBackWords } from "../src/internal/leftOver.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 

@@ -34,6 +34,8 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
+import type * as ReviewDraft from "@inventory/catalog-web/ReviewDraft.atoms"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -41,9 +43,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import { noticesFromText } from "../src/Notices/values/NoticesKept.value.ts"
-import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
 import { ModuleNotLoaded, notLoaded } from "./support/promised.ts"
 import { makeWebLocks } from "./support/webLocks.adapter.ts"
@@ -205,20 +205,20 @@ const tab: {
         Effect.all(
           [
             Effect.tryPromise({
-              try: () => import("../src/Draft.atoms.ts"),
-              catch: notLoaded("../src/Draft.atoms.ts")
+              try: () => import("@inventory/catalog-web/Draft.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Draft.atoms")
             }),
             Effect.tryPromise({
-              try: () => import("../src/ReviewDraft.atoms.ts"),
-              catch: notLoaded("../src/ReviewDraft.atoms.ts")
+              try: () => import("@inventory/catalog-web/ReviewDraft.atoms"),
+              catch: notLoaded("@inventory/catalog-web/ReviewDraft.atoms")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/catalog-web/Imports"),
               catch: notLoaded("@inventory/catalog-web/Imports")
             }),
             Effect.tryPromise({
-              try: () => import("../src/Draft.state.ts"),
-              catch: notLoaded("../src/Draft.state.ts")
+              try: () => import("@inventory/catalog-web/Draft.state"),
+              catch: notLoaded("@inventory/catalog-web/Draft.state")
             }),
             Effect.tryPromise({
               try: () => import("@inventory/client/Tab.atoms"),
@@ -226,8 +226,8 @@ const tab: {
             }),
             Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
             Effect.tryPromise({
-              try: () => import("../src/Notices/Notices.atoms.ts"),
-              catch: notLoaded("../src/Notices/Notices.atoms.ts")
+              try: () => import("@inventory/catalog-web/Notices/Notices.atoms"),
+              catch: notLoaded("@inventory/catalog-web/Notices/Notices.atoms")
             })
           ],
           { concurrency: "unbounded" }

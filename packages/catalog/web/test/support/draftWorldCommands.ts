@@ -15,9 +15,18 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { Draft } from "@inventory/catalog-web/Draft.state"
+import {
+  DraftEvent,
+  Line,
+  Side,
+  TakenBackAt,
+  Waiting,
+  emptyDraft,
+  over,
+  sameDecision
+} from "@inventory/catalog-web/Draft.state"
 
-import type { Draft } from "../../src/Draft.state.ts"
-import { DraftEvent, Line, Side, TakenBackAt, Waiting, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 import type { Value, World } from "./draftWorld.ts"

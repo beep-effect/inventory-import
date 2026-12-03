@@ -36,10 +36,8 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { DraftEvent } from "@inventory/catalog-web/Draft.state"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { settle, testTime } from "@inventory/client/TestWorld"
-
-import { DraftEvent } from "../src/Draft.state.ts"
 import {
   confirmHeldBack,
   confirmingImport,
@@ -48,7 +46,9 @@ import {
   followDraft,
   reviewLocal,
   shownDecisions
-} from "../src/ReviewDraft.atoms.ts"
+} from "@inventory/catalog-web/ReviewDraft.atoms"
+import { settle, testTime } from "@inventory/client/TestWorld"
+
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 // The page: where the person is taken, and what is said to them.

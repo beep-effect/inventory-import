@@ -20,8 +20,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-
-import { step } from "../src/Draft.rules.ts"
+import { step } from "@inventory/catalog-web/Draft.rules"
 import {
   Draft,
   DraftEffect,
@@ -33,8 +32,9 @@ import {
   Stepped,
   Waiting,
   emptyDraft
-} from "../src/Draft.state.ts"
-import { noticeWords } from "../src/Notices/Notices.rules.ts"
+} from "@inventory/catalog-web/Draft.state"
+import { noticeWords } from "@inventory/catalog-web/Notices/Notices.rules"
+
 import { Notice } from "../src/Notices/values/Notice.value.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
 import { linesShown } from "../src/internal/draftHolds.ts"

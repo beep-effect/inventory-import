@@ -21,9 +21,8 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-
-import { step } from "../src/Draft.rules.ts"
-import type { Draft } from "../src/Draft.state.ts"
+import { step } from "@inventory/catalog-web/Draft.rules"
+import type { Draft } from "@inventory/catalog-web/Draft.state"
 import {
   DraftEffect,
   DraftEvent,
@@ -37,7 +36,8 @@ import {
   emptyDraft,
   notSaved,
   over
-} from "../src/Draft.state.ts"
+} from "@inventory/catalog-web/Draft.state"
+
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
 import type { World } from "./support/draftWorld.ts"
