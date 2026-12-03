@@ -1,10 +1,10 @@
 /**
- * The access domain's identity composer: identifiers read `@beep/inventory/access/domain/...`.
+ * The names of declarations in the access domain.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity-next/Identity"
 
 /** Identity composer for `@inventory/access-domain`. */
-export const $AccessDomainId = Id.make("inventory").$InventoryId.compose("access").$AccessId.compose("domain").$DomainId
+export const $I = Identity.make("@inventory/access-domain")

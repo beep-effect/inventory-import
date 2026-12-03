@@ -6,10 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".
-const $I = $AccessDomainId.create("People/PeopleStore")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What a removal wrote: the member removed, nothing because it would leave no admin, or nothing because they are gone.
@@ -17,7 +14,7 @@ const $I = $AccessDomainId.create("People/PeopleStore")
  * @category schemas
  */
 export const RemoveWrite = S.TaggedUnion({ Removed: {}, LastAdmin: {}, Missing: {} }).pipe(
-  $I.annoteSchema("RemoveWrite", { description: "What a removal wrote" })
+  $I.annotate("RemoveWrite", { description: "What a removal wrote" })
 )
 
 /**
