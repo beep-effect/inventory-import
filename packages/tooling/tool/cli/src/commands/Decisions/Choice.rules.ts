@@ -117,7 +117,7 @@ export const choiceFindings = (input: {
   const { choice, unread } = choiceOf(fields)
   const open = DecisionState.is.open(state.value)
   const unreadable = A.map(unread, ({ key, said }) =>
-    ChoiceFinding.cases.Unread.make({ file, line: lineOf(key), key, said })
+    ChoiceFinding.cases.Unread.make({ file, line: lineOf(key), key, said, state: state.value })
   )
   const lacking = A.filter(open ? openKeys : allKeys, (key) => !has(key))
   const missing =
@@ -125,23 +125,24 @@ export const choiceFindings = (input: {
       ? [ChoiceFinding.cases.Missing.make({ file, line: lineOf("state"), state: state.value, keys: lacking })]
       : A.empty<ChoiceFinding>()
   const carried = open
-    ? A.map(
-        A.filter(allKeys, (key) => has(key) && !A.contains(openKeys, key)),
-        (key) => ChoiceFinding.cases.OpenCarries.make({ file, line: lineOf(key), key })
+    ? A.map(A.filter(ChoiceKey.pick(["chose", "asked", "answer"]).literals, has), (key) =>
+        ChoiceFinding.cases.OpenCarries.make({ file, line: lineOf(key), key })
       )
     : A.empty<ChoiceFinding>()
   const offered = ({
     key,
     value
   }: {
-    readonly key: ChoiceKey
+    readonly key: ChoiceFinding.NotOffered["key"]
     readonly value: O.Option<string>
   }): ReadonlyArray<ChoiceFinding> =>
     O.match(
       O.filter(value, (label) => O.isSome(choice.options) && !isOffered({ options: choice.options, label })),
       {
         onNone: () => A.empty(),
-        onSome: (label) => [ChoiceFinding.cases.NotOffered.make({ file, line: lineOf(key), key, value: label })]
+        onSome: (label) => [
+          ChoiceFinding.cases.NotOffered.make({ file, line: lineOf(key), key, state: state.value, value: label })
+        ]
       }
     )
   const byOrchestrator = O.exists(choice.chose, WhoChose.is.orchestrator)

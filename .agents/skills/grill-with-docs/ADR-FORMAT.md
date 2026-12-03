@@ -28,10 +28,15 @@ print the decisions taken against the recommendation:
   the options (which counts as against the recommendation). The
   orchestrator's answer is always one of them.
 
+Omit the dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the
+sets as labels (for example, “All four” and “The first three”) and write one label each in `recommended` and
+`answer`. A decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main`
+holds as open may gain them when answered; any supplied fields must be valid.
+
 Agreement is computed, never written: `agree` when `answer` is `recommended`,
 `against` otherwise, and `unknown` for a decision without the fields (every
 one written before them; none is backfilled). The sentence "I chose; the agent
-recommended the same" may stay in the body. `bun run docs:check` refuses a new
+recommended the same" may stay in the body. `bun run beep docs check` refuses a new
 decision that lacks a field, a recommendation that is none of the options, and
 a field on an open decision that only an answer can fill.
 
@@ -91,7 +96,7 @@ why the chosen rule preserves modularity, optionality, or boundary clarity.}
 ```
 
 When revising older doctrine, never edit the old entry: once `main` holds a
-decision as answered, `bun run docs:check` refuses a change to it (a link's
+decision as answered, `bun run beep docs check` refuses a change to it (a link's
 target may still be repaired, and `governs:` follows the code that cites it).
 Write the change of mind as a new decision file whose frontmatter names what it
 replaces, whole or one part of it, by its path without `.md`; it supersedes

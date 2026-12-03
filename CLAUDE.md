@@ -91,7 +91,11 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   branch added to a frozen log. A decision `main` holds as answered is never edited (`bun run check` refuses it; a
   link's target may be repaired and `governs:` follows the code): a change of mind is a new answered file whose
   `supersedes:` names the old one by its path without `.md` (`#<part>` for one part of it; an open decision supersedes
-  nothing), and `bun run beep decisions supersede <new file>` marks the old one. A sub-agent or headless run hands the question and options up under
+  nothing), and `bun run beep decisions supersede <new file>` marks the old one. Omit the dialog’s ` (Recommended)`
+  suffix from every stored label. For a question with several answers, offer the sets as labels (for example, “All
+  four” and “The first three”) and write one label each in `recommended` and `answer`. A decision that `main` holds
+  as answered or superseded cannot gain any of these fields. One that `main` holds as open may gain them when
+  answered; any supplied fields must be valid. A sub-agent or headless run hands the question and options up under
   **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
   there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with

@@ -28,7 +28,6 @@ import {
   decisionOf,
   diffLines,
   entriesOf,
-  field,
   fileText,
   folderFor,
   folderOf,
@@ -47,18 +46,32 @@ import { stateOf } from "./Supersession.rules.ts"
  * @example decisionsFolderOf("decisions") // "decisions"
  * @category rules
  */
-export const decisionsFolderOf = (packet: string): string =>
-  packet === "decisions" || Str.endsWith("/decisions")(packet) ? packet : `${packet}/decisions`
+export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 
 /** The decision files of the packets named, every one when none is. */
 const decisionFilesOf = Effect.fn("Decisions.filesOf")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const wanted = A.map(packets, decisionsFolderOf)
-  const found = yield* candidates
-  return A.filter(
-    found,
-    (file) => isDecisionFile(file) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, folderOf(file)))
+  if (A.isReadonlyArrayEmpty(packets)) return yield* Effect.map(candidates, A.filter(isDecisionFile))
+  const repo = yield* Repo
+  const folders = A.dedupe(
+    A.map(
+      A.filter(packets, (packet) => /^(?:decisions|(?:explorations|goals)\/(?!\.{1,2}$)[^/]+)$/.test(packet)),
+      decisionsFolderOf
+    )
+  )
+  const entries = yield* Effect.forEach(folders, (folder) => repo.entries(repo.join(repo.root, folder)), {
+    concurrency: 1
+  })
+  return A.sort(
+    A.filter(
+      A.map(
+        A.filter(A.flatten(entries), (entry) => !entry.directory),
+        (entry) => repo.relative(entry.path, repo.root)
+      ),
+      isDecisionFile
+    ),
+    Order.String
   )
 })
 
@@ -72,7 +85,12 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const files = yield* decisionFilesOf(packets)
+  const wanted = A.map(packets, (packet) => `${packet}/decisions`)
+  const found = yield* candidates
+  const files = A.filter(
+    found,
+    (file) => isDecisionFile(file) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, folderOf(file)))
+  )
   const rows = yield* Effect.forEach(
     files,
     (file) =>
@@ -106,9 +124,13 @@ const againstLines = (row: ChoiceRow): ReadonlyArray<string> => {
   const { choice } = row
   const said = (value: O.Option<string>): string =>
     O.match(value, { onNone: () => "(not said)", onSome: (text) => `"${text}"` })
-  const outside = O.exists(choice.answer, (label) => !isOffered({ options: choice.options, label }))
-    ? " (outside the options: Benjamin answered in his own words)"
-    : ""
+  const outside = O.isNone(choice.options)
+    ? " (offered options unknown)"
+    : O.exists(choice.answer, (label) => !isOffered({ options: choice.options, label }))
+      ? O.contains(choice.chose, "benjamin")
+        ? " (outside the options: Benjamin answered in his own words)"
+        : " (outside the options)"
+      : ""
   const who: string = O.getOrElse(choice.chose, () => "(not said)")
   const how = O.match(choice.asked, { onNone: () => "", onSome: (asked) => `, asked: ${asked}` })
   return [
@@ -137,10 +159,10 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
         const frontmatter = frontmatterOf(text)
         const fields = Frontmatter.guards.Mapping(frontmatter) ? frontmatter.fields : R.empty<string, unknown>()
         return {
-          open: O.exists(stateOf(fields), DecisionState.is.open),
+          state: stateOf(fields),
           row: ChoiceRow.make({
             file,
-            title: O.getOrElse(field("title")(text), () => baseName(file)),
+            title: typeof fields.title === "string" ? fields.title : baseName(file),
             choice: choiceOf(fields).choice
           })
         }
@@ -148,7 +170,9 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
     { concurrency: 1 }
   )
   const answered = A.map(
-    A.filter(read, (one) => !one.open),
+    A.filter(read, (one) =>
+      O.exists(one.state, (state) => DecisionState.is.answered(state) || DecisionState.is.superseded(state))
+    ),
     (one) => one.row
   )
   const by = (agreement: Agreement) => A.filter(answered, (row) => agreementOf(row.choice) === agreement)
@@ -161,11 +185,16 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
         A.map(packets, (packet) => `${decisionsFolderOf(packet)}/`),
         ", "
       )
-  const open = A.length(read) - A.length(answered)
+  const open = A.length(A.filter(read, (one) => O.exists(one.state, DecisionState.is.open)))
+  const unread = A.filter(read, (one) => O.isNone(one.state))
   return A.flatten([
     [
       `${where}: ${A.length(answered)} answered decisions, ${A.length(against)} taken against the recommendation, ${A.length(unknown)} it cannot tell, ${A.length(agree)} agree; ${open} open, not answered yet, left out`
     ],
+    A.map(
+      unread,
+      (one) => `  ${one.row.file}: unreadable state; write open, answered or superseded. Left out of the counts.`
+    ),
     [`Taken against the recommendation (${A.length(against)}):`],
     A.flatMap(against, againstLines),
     [`Cannot tell, without the who-chose fields (${A.length(unknown)}):`],

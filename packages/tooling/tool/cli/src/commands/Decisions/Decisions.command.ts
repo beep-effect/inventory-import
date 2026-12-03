@@ -27,7 +27,7 @@ export const decisionsListCommand = Command.make(
     packets: Argument.String("packet").pipe(
       Argument.withSchema(PacketFolder),
       Argument.withDescription(
-        "A packet's folder, as explorations/merge-conflicts or goals/forms, or decisions for the root's own; every packet when none is named"
+        "A packet's folder, as explorations/merge-conflicts or goals/forms, or with --against, decisions for the root's own; every packet when none is named"
       ),
       Argument.variadic()
     ),
@@ -50,7 +50,7 @@ export const decisionsListCommand = Command.make(
   examples([
     { does: "Prints every packet's decisions, each with its date, state and title" },
     { words: "explorations/merge-conflicts", does: "Prints one packet's decisions" },
-    { words: "decisions", does: "Prints the root's product decisions" },
+    { words: "--against decisions", does: "Lists root product decisions by agreement" },
     {
       words: "--against explorations/knowledge-format",
       does: "Prints the packet's decisions taken against the recommendation, then those it cannot tell, then how many agree"

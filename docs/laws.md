@@ -37,7 +37,7 @@ copied tests included, with no override.
   step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
   `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
   compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
-  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  a key outside the who-chose fields that `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
   `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
@@ -91,7 +91,11 @@ copied tests included, with no override.
   `answer` (one of them, or Benjamin's own words outside the options; the orchestrator's answer is always one of
   them). An open one carries `options` and `recommended`, and `chose`, `asked` or `answer` on it is refused.
   `chose: orchestrator` goes with `asked: delegated` and nothing else. A decision `main` holds is never refused for
-  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Each refusal
+  lacking them, and none is backfilled; whatever of them any decision carries is held to the same shapes. Omit the
+  dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer the sets as
+  labels (for example, “All four” and “The first three”) and write one label each in `recommended` and `answer`. A
+  decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main` holds as open
+  may gain them when answered; any supplied fields must be valid. Each refusal
   names the file and the line and prints the fields to write. Agreement is computed (`agreementOf`): `agree`,
   `against`, or `unknown` for a decision without them, and `bun run beep decisions list --against <packet>` prints the
   decisions taken against the recommendation, then those it cannot tell, then those that agree. Its tests are

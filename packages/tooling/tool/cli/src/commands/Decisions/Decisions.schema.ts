@@ -786,6 +786,11 @@ export const FreezeFinding = S.TaggedUnion({
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
   },
+  ChoiceAdded: {
+    file: fileKey,
+    line: lineKey,
+    key: ChoiceKey.pipe(S.annotateKey({ description: "The choice field added to the frozen decision" }))
+  },
   ValueChanged: {
     file: fileKey,
     base: S.NonEmptyString.pipe(
@@ -832,6 +837,15 @@ export type FreezeFinding = typeof FreezeFinding.Type
  * @category models
  */
 export declare namespace FreezeFinding {
+  export type ChoiceAdded = Extract<FreezeFinding, { readonly _tag: "ChoiceAdded" }>
+  export namespace ChoiceAdded {
+    export interface Encoded {
+      readonly _tag: "ChoiceAdded"
+      readonly file: string
+      readonly line: number
+      readonly key: ChoiceKey.Encoded
+    }
+  }
   export type Encoded =
     | {
         readonly _tag: "BodyChanged"
@@ -840,6 +854,7 @@ export declare namespace FreezeFinding {
         readonly line: number
         readonly text: string
       }
+    | ChoiceAdded.Encoded
     | {
         readonly _tag: "ValueChanged"
         readonly file: string
@@ -872,21 +887,27 @@ export const ChoiceFinding = S.TaggedUnion({
     )
   },
   Unread: {
+    state: DecisionState.pipe(S.annotateKey({ description: "The state whose example shows how to repair this field" })),
     file: fileKey,
     line: lineKey,
     key: ChoiceKey.pipe(S.annotateKey({ description: "The key whose value is not its shape" })),
     said: S.String.pipe(S.annotateKey({ description: "What the key's schema says of the value" }))
   },
   NotOffered: {
+    state: DecisionState.pipe(S.annotateKey({ description: "The state whose example shows how to repair this field" })),
     file: fileKey,
     line: lineKey,
-    key: ChoiceKey.pipe(S.annotateKey({ description: "recommended, or the answer of a choice the orchestrator made" })),
+    key: ChoiceKey.pick(["recommended", "answer"]).pipe(
+      S.annotateKey({ description: "recommended, or the answer of a choice the orchestrator made" })
+    ),
     value: S.String.pipe(S.annotateKey({ description: "The value, which is none of the options" }))
   },
   OpenCarries: {
     file: fileKey,
     line: lineKey,
-    key: ChoiceKey.pipe(S.annotateKey({ description: "chose, asked or answer, which an open decision does not carry" }))
+    key: ChoiceKey.pick(["chose", "asked", "answer"]).pipe(
+      S.annotateKey({ description: "chose, asked or answer, which an open decision does not carry" })
+    )
   },
   Mismatched: {
     file: fileKey,
@@ -901,10 +922,12 @@ export const ChoiceFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
   },
   Held: {
-    fresh: S.Int.pipe(
+    fresh: S.Natural.pipe(
       S.annotateKey({ description: "How many decisions main does not hold, each carrying its fields" })
     ),
-    carrying: S.Int.pipe(S.annotateKey({ description: "How many decisions carry a who-chose field, each in shape" }))
+    carrying: S.Natural.pipe(
+      S.annotateKey({ description: "How many decisions carry a who-chose field, each in shape" })
+    )
   }
 }).pipe($I.annoteSchema("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
 
@@ -921,39 +944,88 @@ export type ChoiceFinding = typeof ChoiceFinding.Type
  * @category models
  */
 export declare namespace ChoiceFinding {
+  export type Missing = Extract<ChoiceFinding, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly file: string
+      readonly line: number
+      readonly state: DecisionState.Encoded
+      readonly keys: readonly [ChoiceKey.Encoded, ...ReadonlyArray<ChoiceKey.Encoded>]
+    }
+  }
+  export type Unread = Extract<ChoiceFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly state: DecisionState.Encoded
+      readonly file: string
+      readonly line: number
+      readonly key: ChoiceKey.Encoded
+      readonly said: string
+    }
+  }
+  export type NotOffered = Extract<ChoiceFinding, { readonly _tag: "NotOffered" }>
+  export namespace NotOffered {
+    export interface Encoded {
+      readonly _tag: "NotOffered"
+      readonly state: DecisionState.Encoded
+      readonly file: string
+      readonly line: number
+      readonly key: "recommended" | "answer"
+      readonly value: string
+    }
+  }
+  export type OpenCarries = Extract<ChoiceFinding, { readonly _tag: "OpenCarries" }>
+  export namespace OpenCarries {
+    export interface Encoded {
+      readonly _tag: "OpenCarries"
+      readonly file: string
+      readonly line: number
+      readonly key: "chose" | "asked" | "answer"
+    }
+  }
+  export type Mismatched = Extract<ChoiceFinding, { readonly _tag: "Mismatched" }>
+  export namespace Mismatched {
+    export interface Encoded {
+      readonly _tag: "Mismatched"
+      readonly file: string
+      readonly line: number
+      readonly chose: WhoChose.Encoded
+      readonly asked: HowAsked.Encoded
+    }
+  }
+  export type Uncompared = Extract<ChoiceFinding, { readonly _tag: "Uncompared" }>
+  export namespace Uncompared {
+    export interface Encoded {
+      readonly _tag: "Uncompared"
+      readonly problem: string
+    }
+  }
+  export type NotCompared = Extract<ChoiceFinding, { readonly _tag: "NotCompared" }>
+  export namespace NotCompared {
+    export interface Encoded {
+      readonly _tag: "NotCompared"
+      readonly why: string
+    }
+  }
+  export type Held = Extract<ChoiceFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly fresh: number
+      readonly carrying: number
+    }
+  }
   export type Encoded =
-    | {
-        readonly _tag: "Missing"
-        readonly file: string
-        readonly line: number
-        readonly state: DecisionState.Encoded
-        readonly keys: readonly [ChoiceKey.Encoded, ...ReadonlyArray<ChoiceKey.Encoded>]
-      }
-    | {
-        readonly _tag: "Unread"
-        readonly file: string
-        readonly line: number
-        readonly key: ChoiceKey.Encoded
-        readonly said: string
-      }
-    | {
-        readonly _tag: "NotOffered"
-        readonly file: string
-        readonly line: number
-        readonly key: ChoiceKey.Encoded
-        readonly value: string
-      }
-    | { readonly _tag: "OpenCarries"; readonly file: string; readonly line: number; readonly key: ChoiceKey.Encoded }
-    | {
-        readonly _tag: "Mismatched"
-        readonly file: string
-        readonly line: number
-        readonly chose: WhoChose.Encoded
-        readonly asked: HowAsked.Encoded
-      }
-    | { readonly _tag: "Uncompared"; readonly problem: string }
-    | { readonly _tag: "NotCompared"; readonly why: string }
-    | { readonly _tag: "Held"; readonly fresh: number; readonly carrying: number }
+    | Missing.Encoded
+    | Unread.Encoded
+    | NotOffered.Encoded
+    | OpenCarries.Encoded
+    | Mismatched.Encoded
+    | Uncompared.Encoded
+    | NotCompared.Encoded
+    | Held.Encoded
 }
 
 /**

@@ -12,16 +12,21 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { answeredExample, choiceSentence, choices, openExample } from "../src/commands/Decisions/Choice.check.ts"
 import { choiceFindings, choiceOf } from "../src/commands/Decisions/Choice.rules.ts"
+import { decisionsListCommand } from "../src/commands/Decisions/Decisions.command.ts"
 import { ChoiceFinding, OfferedOptions, agreementOf } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listAgainst, listDecisions } from "../src/commands/Decisions/Decisions.task.ts"
+import { freeze, freezeSentence } from "../src/commands/Decisions/Freeze.check.ts"
 import { frontmatterOf } from "../src/commands/Docs/Corpus.rules.ts"
 import { Frontmatter } from "../src/commands/Docs/Corpus.schema.ts"
+import { consoleMark, printedSince } from "./support/console.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines after `date:`, then its body. */
@@ -158,14 +163,16 @@ describe("the who-chose fields of one decision", () => {
       fresh: false
     })
     expect(bad).toEqual([
-      found.Unread.make({ file, line: 6, key: "chose", said: "Expected benjamin or orchestrator" }),
+      found.Unread.make({ state: "answered", file, line: 6, key: "chose", said: "Expected benjamin or orchestrator" }),
       found.Unread.make({
+        state: "answered",
         file,
         line: 7,
         key: "options",
         said: "Expected a YAML list of the labels offered, one a line, each different and not blank"
       }),
       found.Unread.make({
+        state: "answered",
         file,
         line: 10,
         key: "answer",
@@ -173,7 +180,7 @@ describe("the who-chose fields of one decision", () => {
       })
     ])
     expect(A.map(bad, (finding) => choiceSentence(finding).text)[0]).toBe(
-      `docs:check FAIL  ${file}:6: the value of chose: does not read. Expected benjamin or orchestrator.\n${meaning}`
+      `docs:check FAIL  ${file}:6: the value of chose: does not read. Expected benjamin or orchestrator. Write the fields as in this example:\n${answeredExample}\n${meaning}`
     )
   })
 
@@ -182,11 +189,11 @@ describe("the who-chose fields of one decision", () => {
       line === 'recommended: "Fields"' ? 'recommended: "Field"' : line
     )
     expect(of({ front, fresh: true })).toEqual([
-      found.NotOffered.make({ file, line: 11, key: "recommended", value: "Field" })
+      found.NotOffered.make({ state: "answered", file, line: 11, key: "recommended", value: "Field" })
     ])
     expect(
       of({ front: five({ answer: "Something else", chose: "orchestrator", asked: "delegated" }), fresh: true })
-    ).toEqual([found.NotOffered.make({ file, line: 12, key: "answer", value: "Something else" })])
+    ).toEqual([found.NotOffered.make({ state: "answered", file, line: 12, key: "answer", value: "Something else" })])
   })
 
   it("holds chose: orchestrator to asked: delegated, both ways", () => {
@@ -394,7 +401,175 @@ describe("decisions list --against", () => {
       expect(every[0]).toBe(
         "every decisions folder: 5 answered decisions, 2 taken against the recommendation, 2 it cannot tell, 1 agree; 1 open, not answered yet, left out"
       )
-      expect(plain).toEqual(["decisions/", "  2026-11-29  answered    Old  (2026-11-29-product.md)"])
+      expect(plain).toEqual(["No decision files."])
     })
+  )
+})
+
+describe("decision review cases", () => {
+  it("refuses blank text in each label and negative counts or impossible finding keys", () => {
+    expect(A.map(choiceOf({ options: [" "], recommended: " ", answer: " " }).unread, (one) => one.key)).toEqual([
+      "options",
+      "recommended",
+      "answer"
+    ])
+    const held = found.Held.make({ fresh: 0, carrying: 0 })
+    const missingLabel = found.NotOffered.make({ state: "answered", file, line: 5, key: "recommended", value: "x" })
+    const forbidden = found.OpenCarries.make({ file, line: 5, key: "answer" })
+    for (const invalid of [
+      { ...held, fresh: -1 },
+      { ...held, carrying: -1 },
+      { ...missingLabel, key: "chose" },
+      { ...forbidden, key: "options" }
+    ])
+      assertFalse(S.is(ChoiceFinding)(invalid))
+  })
+
+  it("gives the appropriate example for each field repair, including an old open decision", () => {
+    const repairs = (front: ReadonlyArray<string>) =>
+      A.map(of({ front, fresh: false }), (finding) => choiceSentence(finding).text)
+    expect(repairs(["state: open", "answer: X"])).toEqual([
+      `docs:check FAIL  ${file}:6: answer: on a decision whose state is open. An open decision carries options: and recommended:\n    only: who chose, how and the answer are written when it is answered. Take the key out, or answer the decision.\n${openExample}`
+    ])
+    expect(repairs(["state: open", "options: [X]", "recommended: Y"])).toEqual([
+      `docs:check FAIL  ${file}:7: recommended: "Y" is none of the options. Write the recommendation as one of the labels\n    under options:, word for word.\n${openExample}`
+    ])
+    expect(repairs(["state: open", "options: [X, X]"])[0]).toContain(
+      `each different and not blank. Write the fields as in this example:\n${openExample}`
+    )
+    expect(repairs(["state: answered", "chose: orchestrator", "asked: dialog"])[0]).toContain(answeredExample)
+    expect(repairs(["state: answered", "chose: orchestrator", "options: [X]", "answer: Y"])[0]).toContain(
+      answeredExample
+    )
+  })
+
+  it.effect("holds answered and superseded fields frozen while an open decision can be answered", () =>
+    inTree(
+      { [old]: oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const superseded = "decisions/2026-12-04-replaced.md"
+        yield* repo.write(repo.join(repo.root, superseded), decision({ front: ["state: superseded"] }))
+        yield* repo.write(repo.join(repo.root, file), decision({ front: ["state: open"] }))
+        yield* onMain()
+        yield* repo.write(
+          repo.join(repo.root, old),
+          Str.replace("state: answered", A.join(five({ answer: "Fields" }), "\n"))(oldText)
+        )
+        yield* repo.write(
+          repo.join(repo.root, superseded),
+          decision({ front: ["state: superseded", "recommended: Fields"] })
+        )
+        yield* repo.write(repo.join(repo.root, file), decision({ front: five({ answer: "Fields" }) }))
+        const findings = yield* Effect.map(freeze(), A.map(freezeSentence))
+        expect(findings).toHaveLength(6)
+        expect(
+          A.every(findings, (line) =>
+            Str.includes("no old decision is given the who-chose fields; it reads unknown")(line.text)
+          )
+        ).toBe(true)
+        expect(A.some(findings, (line) => Str.includes(`${superseded}:6: remove recommended:`)(line.text))).toBe(true)
+        expect(A.some(findings, (line) => Str.includes(file)(line.text))).toBe(false)
+        const checked = yield* choices()
+        expect(checked).toEqual([found.Held.make({ fresh: 0, carrying: 3 })])
+      })
+    )
+  )
+
+  it.effect("refuses an unborn checkout with no resolvable main", () =>
+    inTree(
+      { [file]: oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const initialized = yield* repo.run("git", ["init", "-b", "main"])
+        expect(initialized.code).toBe(0)
+        const findings = yield* choices()
+        expect(findings).toEqual([
+          found.Uncompared.make({ problem: "neither origin/main nor main is here. Fetch it (git fetch origin main)." })
+        ])
+      })
+    )
+  )
+
+  it.effect("checks the same visible decision path that a linked packet lists", () =>
+    inTree(
+      { "goals/linked/README.md": "", "source/2026-12-04-one.md": oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        expect((yield* repo.run("ln", ["-s", "../../source", "goals/linked/decisions"])).code).toBe(0)
+        const linked = "goals/linked/decisions/2026-12-04-one.md"
+        const checked = yield* choices()
+        expect(checked).toEqual([
+          found.Missing.make({
+            file: linked,
+            line: 5,
+            state: "answered",
+            keys: ["chose", "asked", "options", "recommended", "answer"]
+          })
+        ])
+        const rows = yield* listAgainst(["goals/linked"])
+        expect(rows).toContain(`  ${linked}`)
+      })
+    )
+  )
+
+  it.effect("reads only the requested packet, including a packet named decisions", () =>
+    inTree(
+      { "goals/decisions/decisions/2026-12-04-one.md": oldText, [old]: oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        expect((yield* repo.run("ln", ["-s", "absent", "explorations/a/decisions/2026-12-04-broken.md"])).code).toBe(0)
+        const named = yield* listAgainst(["goals/decisions"])
+        expect(named).toContain("  goals/decisions/decisions/2026-12-04-one.md")
+        const rootRows = yield* listAgainst(["decisions"])
+        expect(rootRows).toContain("Taken against the recommendation (0):")
+      })
+    )
+  )
+
+  it.effect("prints decoded titles and separates unreadable states and unknown attribution", () =>
+    inTree(
+      {
+        [old]: Str.replace(
+          '"One thing"',
+          ">-\n  This title spans\n  two lines"
+        )(decision({ front: ["state: answered", "recommended: A", "answer: B", "chose: orchestrator"] })),
+        [file]: Str.replace(
+          '"One thing"',
+          '"Choose a plan" # context'
+        )(decision({ front: ["state: answered", "options: [A]", "recommended: A", "answer: B"] })),
+        "decisions/2026-12-04-invalid.md": decision({ front: ["state: pending"] })
+      },
+      Effect.gen(function* () {
+        const lines = yield* listAgainst([])
+        expect(lines[0]).toContain("2 answered decisions, 2 taken against")
+        expect(lines[0]).toContain("0 open")
+        expect(lines).toContain(
+          "  decisions/2026-12-04-invalid.md: unreadable state; write open, answered or superseded. Left out of the counts."
+        )
+        expect(lines).toContain(`  ${old}  This title spans two lines`)
+        expect(lines).toContain(`  ${file}  Choose a plan`)
+        expect(lines).toContain('      recommended: "A"; answer: "B" (offered options unknown); chose: orchestrator')
+        expect(lines).toContain('      recommended: "A"; answer: "B" (outside the options); chose: (not said)')
+      })
+    )
+  )
+
+  it.effect("routes the actual list flag independently of plain packet arguments", () =>
+    inTree(
+      { "decisions/2026-11-29-product.md": oldText },
+      Effect.gen(function* () {
+        const list = Command.runWith(decisionsListCommand, { version: "0.0.0" })
+        const plain = yield* consoleMark
+        yield* list(["decisions"])
+        const plainOutput = yield* printedSince(plain)
+        expect(plainOutput).toBe("No decision files.")
+        const flagged = yield* consoleMark
+        yield* list(["--against", "decisions"])
+        const flaggedOutput = yield* printedSince(flagged)
+        expect(flaggedOutput).toContain("Cannot tell, without the who-chose fields (1):")
+      })
+    )
   )
 })

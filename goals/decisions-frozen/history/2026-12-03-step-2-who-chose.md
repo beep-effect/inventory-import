@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 2: who chose, as five fields on a new decision, and the list of those taken against"
-description: "What step 2 built (the five who-chose fields as schemas, the rule that a decision main does not hold yet carries them, agreement computed in one function, decisions list --against), the choices the recorded decisions left to the build, what it printed on the real tree, and the backfill question handed to Benjamin."
+description: "What step 2 built (the five who-chose fields as schemas, the rule that a decision main does not hold yet carries them, agreement computed in one function, decisions list --against), the choices the recorded decisions left to the build, what it printed on the real tree, and the recorded answer on backfill."
 from: goals/decisions-frozen
 ---
 
@@ -32,8 +32,7 @@ In `packages/tooling/tool/cli/src/commands/Decisions/`:
 - The rule, pure, `Choice.rules.ts`: `choiceOf` decodes each key by its own schema from the YAML the corpus reader
   gives, and `choiceFindings` says what one decision lacks or gets wrong, given whether it is new.
 - The check, `Choice.check.ts`, the third rule of `docs check`, after the freeze: new is a decision file the branch
-  changed (`againstMain`, the freeze's comparison, a branch of Markdown alone included) that the commit where it left
-  `main` does not hold (`git cat-file -e <base>:<file>` fails). Every decision file is read for the shapes.
+  can see that the merge base does not hold at that path (`git ls-tree`, using the freeze’s base even on Markdown-only branches). Every decision file is read for the shapes.
 - The command: `bun run beep decisions list --against [packet...]` (`listAgainst` in `Decisions.task.ts`), a Boolean
   flag beside the existing packets argument, so `decisions list` without it prints what it printed before.
 
@@ -58,14 +57,13 @@ Each follows from the recorded words; none is Benjamin's to make, so no decision
 - **`options` are each different.** `recommended` and `answer` name one of them, which two equal labels would not.
 - **A decision `main` holds is never refused for lacking the fields**, and every field any decision carries is held
   to its shape; `recommended` (and an orchestrator's `answer`) is checked against `options` only when `options` is
-  given, so an old decision may gain some of the fields, as the freeze lets a key `main` lacks be added.
+  given. The freeze refuses any of the five keys added to a decision main holds as answered or superseded.
 - **A decision `main` holds as open and answered on the branch is not new**, so it is not required to gain the
   fields, by the words "a decision `main` does not hold yet".
 - **Where nothing can be compared the check decides as the freeze does**: no `main` or a shallow clone fails ("the
-  who-chose fields could not be held against main ..."), and outside a git checkout or before a first commit no
-  decision is new and only the shapes are held.
+  who-chose fields could not be held against main ..."), and outside a git checkout only shapes are held. An unborn HEAD gets the shapes-only check only if main resolves and the checkout is not shallow. An empty git init has no main commit and fails.
 - **The list**: with no packet it reads every decisions folder, as `decisions list` does; `decisions` names the root's
-  own folder (it did not before, for the plain list either: `decisions list decisions` printed "No decision files.");
+  own folder only with the flag. The plain list retains its original packet interpretation;
   a superseded decision counts as answered; an open one is counted and left out, having no answer yet.
 
 ## On the real tree
@@ -118,14 +116,24 @@ who-chose fields; 1 decisions carry them, each in shape"), and the list printed 
 
 `CLAUDE.md` ("Decisions by dialog"), `explorations/README.md`, the grill-with-docs skill's `SKILL.md` and
 `ADR-FORMAT.md` (the same files under `.claude/skills/grill-with-docs`, a link to it) say what a new decision
-carries; `ADR-FORMAT.md` gives an answered and an open example. `AGENTS.md`, `docs/agents.md`, the grilling skill
-and the sub-agents under `.claude/agents/` do not describe a decision's frontmatter and are unchanged. `docs/laws.md`
+carries; the grilling skill links there when recording a resolution. `ADR-FORMAT.md` gives an answered and an open example. `AGENTS.md`, `docs/agents.md`, and the sub-agents under `.claude/agents/` do not describe a decision's frontmatter and are unchanged. `docs/laws.md`
 has the law's entry, "A new decision says who chose", in name order, and `docs/commands.md` was regenerated.
 
-## Not built, and handed up
+## Review and rulings
 
-- **Backfill.** Nothing is backfilled. Whether the decisions whose body states agreement in a fixed sentence gain the
-  fields by a command is Benjamin's (the step's hand-back carries the counts per spelling).
-- **A question with several answers.** Research 06 names a multi-select decision taken partly against the
-  recommendation; the fields as decided hold one `recommended` and one `answer`, so such a decision reads as against
-  unless the two texts are equal. Handed up.
+Benjamin settled [backfill](../../../explorations/knowledge-format/decisions/2026-12-03-no-old-decision-is-given-the-who-chose-fields.md) and [questions with several answers](../../../explorations/knowledge-format/decisions/2026-12-03-a-question-with-several-answers-keeps-one-value.md). Frozen decisions keep their original fields. A question with several answers offers sets as labels, with one recommendation and one answer. The dialog suffix is omitted throughout.
+
+The first count read line by line. Recounting the 666 bodies at `a7ab343ab`, joining whitespace and assigning each file to its first case-sensitive match, gave:
+
+| Literal substring, in priority order | Files |
+| --- | ---: |
+| I chose; the agent recommended the same | 362 |
+| I chose each; the agent recommended the same each time | 6 |
+| the agent recommended the same | 34 |
+| I chose against the recommendation | 2 |
+| the orchestrator chose the recommendation | 12 |
+| None | 250 |
+
+The distinct-file union is 416. No labels were inferred from prose. The two new dialog decisions now put the knowledge-format packet at 40 unknown and two agree; the root remains at 87 unknown.
+
+Review also corrected the packet selector, attribution of free text, YAML title rendering, malformed-state counts, example repairs, finding schemas and enforcement of fields on visible paths under linked folders. Tests cover the actual CLI flag and its original unflagged behavior.

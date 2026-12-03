@@ -3,10 +3,9 @@
  * `asked`, `options`, `recommended` and `answer` once answered, and `options` and `recommended` only while open; every
  * decision that carries any of them carries it in its shape.
  *
- * New is read by the comparison the freeze makes (`againstMain`), never by a date: a decision file this branch changed
- * that the commit where it left `main` does not hold. A branch of Markdown alone is compared too. Where nothing can be
- * compared (no `main`, a shallow clone) the check fails as the freeze does; outside a git checkout or with no commit
- * yet no decision is new, as the freeze holds none, and only the shapes are held.
+ * A decision is new if its visible path is absent from the merge base returned by `againstMain`. This also
+ * checks Markdown-only branches. A missing main or shallow history fails the comparison. Outside Git, without
+ * shared history, or with a resolvable main but no HEAD in a full checkout, only field shapes are checked.
  *
  * @packageDocumentation
  */
@@ -17,6 +16,7 @@ import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -106,27 +106,32 @@ export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.ma
             `    was asked, the options, the recommendation and the answer (${decided}).\n` +
             `    Write them under state: ${state}, for example:\n${answeredExample}\n${meaning}`
         ),
-  Unread: ({ file, line, key, said }) =>
-    fail(`${file}:${line}: the value of ${key}: does not read. ${said}.\n${meaning}`),
-  NotOffered: ({ file, line, key, value }) =>
+  Unread: ({ file, line, key, said, state }) =>
+    fail(
+      `${file}:${line}: the value of ${key}: does not read. ${said}. Write the fields as in this example:\n${DecisionState.is.open(state) ? openExample : answeredExample}\n${meaning}`
+    ),
+  NotOffered: ({ file, line, key, value, state }) =>
     ChoiceKey.is.recommended(key)
       ? fail(
           `${file}:${line}: recommended: "${value}" is none of the options. Write the recommendation as one of the labels\n` +
-            "    under options:, word for word."
+            `    under options:, word for word.\n${DecisionState.is.open(state) ? openExample : answeredExample}`
         )
       : fail(
           `${file}:${line}: answer: "${value}" is none of the options, and the orchestrator chose. Only Benjamin answers\n` +
-            "    outside the options, in his own words; the orchestrator's answer is one of the labels under options:, word for word."
+            "    outside the options, in his own words; the orchestrator's answer is one of the labels under options:, word for word.\n" +
+            answeredExample
         ),
   OpenCarries: ({ file, line, key }) =>
     fail(
       `${file}:${line}: ${key}: on a decision whose state is open. An open decision carries options: and recommended:\n` +
-        "    only: who chose, how and the answer are written when it is answered. Take the key out, or answer the decision."
+        "    only: who chose, how and the answer are written when it is answered. Take the key out, or answer the decision.\n" +
+        openExample
     ),
   Mismatched: ({ file, line, chose, asked }) =>
     fail(
       `${file}:${line}: chose: ${chose} with asked: ${asked}. The orchestrator chooses only when Benjamin delegated the\n` +
-        "    choice: chose: orchestrator goes with asked: delegated, and chose: benjamin with asked: dialog or chat."
+        "    choice: chose: orchestrator goes with asked: delegated, and chose: benjamin with asked: dialog or chat.\n" +
+        answeredExample
     ),
   Uncompared: ({ problem }) =>
     fail(`the who-chose fields could not be held against main, which says which decisions are new: ${problem}`),
@@ -152,30 +157,28 @@ export const choices = Effect.fn("Decisions.choices")(function* (): Effect.fn.Re
   const found = yield* againstMain()
   const everyFile = yield* candidates
   const files = A.filter(everyFile, isDecisionFile)
-  const fresh = MainBase.guards.Found(found)
-    ? yield* Effect.filter(
-        A.filter(found.changed, isDecisionFile),
-        (file) =>
-          Effect.map(repo.run("git", ["cat-file", "-e", `${found.base}:${file}`]), (answer) => answer.code !== 0),
-        { concurrency: 1 }
-      )
-    : A.empty<string>()
-  const isFresh = HashSet.fromIterable(fresh)
+  const main = MainBase.guards.Found(found)
+    ? yield* Effect.asSome(repo.run("git", ["ls-tree", "-r", "--name-only", "-z", found.base]))
+    : O.none()
+  if (O.isSome(main) && main.value.code !== 0)
+    return [ChoiceFinding.cases.Uncompared.make({ problem: main.value.stderr })]
+  const heldPaths = O.map(main, (tree) => HashSet.fromIterable(Str.split(tree.stdout, "\0")))
   const read = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (text) => {
         const frontmatter = frontmatterOf(text)
+        const fresh = O.exists(heldPaths, (paths) => !HashSet.has(paths, file))
         return Frontmatter.guards.Mapping(frontmatter)
           ? O.some({
               file,
-              fresh: HashSet.has(isFresh, file),
+              fresh,
               carries: A.some(ChoiceKey.literals, (key) => R.has(frontmatter.fields, key)),
               findings: choiceFindings({
                 file,
                 fields: frontmatter.fields,
                 keys: frontmatter.keys,
-                fresh: HashSet.has(isFresh, file)
+                fresh
               })
             })
           : O.none()

@@ -18,11 +18,15 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   hold yet who chose (`chose`: `benjamin`, or `orchestrator` under delegation), how it was asked (`asked`: `dialog`,
   `chat` or `delegated`), the labels offered (`options`, a list), the one recommended (`recommended`) and the answer
   (`answer`: a label, or his own words); an open decision carries `options` and `recommended` only. Examples of both
-  are in `.agents/skills/grill-with-docs/ADR-FORMAT.md`, and `bun run docs:check` refuses a new decision without
-  them. The body is Question, Answer, Rationale (the options rejected and the recommendation given), and how to
+  are in `.agents/skills/grill-with-docs/ADR-FORMAT.md`, and `bun run beep docs check` refuses a new decision without
+  them. Omit the dialog’s ` (Recommended)` suffix from every stored label. For a question with several answers, offer
+  the sets as labels (for example, “All four” and “The first three”) and write one label each in `recommended` and
+  `answer`. A decision that `main` holds as answered or superseded cannot gain any of these fields. One that `main`
+  holds as open may gain them when answered; any supplied fields must be valid. The body is Question, Answer,
+  Rationale (the options rejected and the recommendation given), and how to
   reverse it. `bun run beep decisions list
   explorations/<slug>` prints them (with `--against`, those taken against the recommendation); no index is committed. Once `main` holds a decision as answered it is not edited
-  (`bun run docs:check` refuses it; a link's target may be repaired and `governs:` follows the code): a change of mind
+  (`bun run beep docs check` refuses it; a link's target may be repaired and `governs:` follows the code): a change of mind
   is a new answered file whose `supersedes:` lists the decisions it replaces, each by its path without `.md`, a part
   after `#` (an open decision supersedes nothing), and `bun run beep
   decisions supersede <new file>` marks each old one with `superseded_by:`, and `state: superseded` when the whole is
@@ -123,6 +127,6 @@ goal whose `from:` names it, and its README says which came from a brief (ideal-
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
 
-`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+`bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
 format's rule for one (goals/documents-graph, step 3).
