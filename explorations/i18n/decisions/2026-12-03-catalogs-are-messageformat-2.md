@@ -4,6 +4,8 @@ title: "Catalog text is Unicode MessageFormat 2, formatted by the messageformat 
 date: 2026-12-03
 state: answered
 reversal: "A command converts the catalogs to ICU MessageFormat 1 for FormatJS."
+superseded_by:
+  - "explorations/i18n/decisions/2026-12-03-money-is-formatted-before-it-enters-a-message#plurals and money inside the message"
 ---
 
 Question: which message format the catalogs use.
