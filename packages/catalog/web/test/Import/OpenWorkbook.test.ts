@@ -3,8 +3,10 @@
  * browser file beside the workbook's details.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { OpenWorkbook } from "@inventory/catalog-web/Import/values/OpenWorkbook.value"
 
@@ -16,7 +18,11 @@ describe("the workbook a tab holds", () => {
     expect([
       described(OpenWorkbook),
       S.resolveAnnotationsKey(OpenWorkbook.fields.file)?.description,
-      R.keys(OpenWorkbook.fields)[0]
-    ]).toEqual(["A chosen workbook and its sheets, held in this tab", "The original browser file", "file"])
+      A.sort(R.keys(OpenWorkbook.fields), Str.Order)
+    ]).toEqual([
+      "A chosen workbook and its sheets, held in this tab",
+      "The original browser file",
+      ["chosen", "file", "sheets"]
+    ])
   })
 })

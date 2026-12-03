@@ -13,8 +13,7 @@ import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { NotSet } from "@inventory/ui/NotSet.component"
@@ -111,7 +110,17 @@ export function MatchStep(props: MatchStepProps) {
         </NativeSelect>
       )
     },
-    { id: "how", label: "Matched", width: 190, cell: ({ match: entry }) => howWords[entry.how] },
+    {
+      id: "how",
+      label: "Matched",
+      width: 190,
+      cell: ({ match: entry }) =>
+        ColumnMatch.match(entry, {
+          heading: () => howWords.heading,
+          person: () => howWords.person,
+          none: () => howWords.none
+        })
+    },
     {
       id: "examples",
       label: "Examples",

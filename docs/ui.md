@@ -40,12 +40,11 @@ only where it means something.
 - **Status** is words plus colour, never colour alone: `StatusPill`, mapped once: Ready `info`, Needs a decision
   `warning`, Cannot import `danger`, Imported `success`, Already there `neutral`, Draft `outline`. The words are each set once: the review region's defaults (Needs you, Can't fix
   here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/Region/ReviewWords.data.ts`), passed as
-  `words` on the region, and the import's (Created, Already there, Not imported, Taken back, All) in `importWords`
+  `words` on the region, and the import's (Imported, Already there, Not imported, Taken back, All) in `importWords`
   (`packages/catalog/web/src/Import/ImportWords.data.ts`): change them there, and nowhere else. A value named `...Words` is
   such a table of constants and sits in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
   and sits in a `.rules.ts` file; a type or a schema class named `...Words` is a table's shape and sits anywhere
-  (`words:check`, `bun run beep laws words`; its ledger lists today's places, `importWords` among them until
-  catalog-web's step moves it).
+  (`bun run beep laws words`).
 - **An import reads as steps**, and the app's already does (`packages/catalog/web/src/Import/ImportPage.screen.tsx`): Upload, Match (our field
   on the left, the file's column on the right, required fields marked; headers are matched by name, ignoring case,
   spaces and punctuation, and the step opens by itself only when a required field found no column; Review waits

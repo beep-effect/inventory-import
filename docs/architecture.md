@@ -622,11 +622,10 @@ of a kind the registry does not open to that layer. It resolves each import of a
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
-once the app reads a file of it; `packages/catalog/web`
-opens six since step 12, screen, component, atoms, runtime, rules and state (`"./*.component": "./src/*.component.tsx"`,
-read as `@inventory/catalog-web/Notices/KeptNotices.component`), keeps an exact key for each other file it exports
-until that file's last reader moves (each in its `ledgers/pattern-keys.json`), and opens data with the first file of
-that kind read from outside;
+once the app reads a file of it. The eight kinds open in `packages/catalog/web` are screen, component, atoms,
+runtime, rules, data, state and value. For example, `"./*.component": "./src/*.component.tsx"` lets readers
+import `@inventory/catalog-web/Notices/KeptNotices.component`. Activity reads data for its imports table.
+The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Each other exported file keeps its exact key until its last reader moves.
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a

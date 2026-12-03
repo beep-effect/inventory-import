@@ -1446,9 +1446,8 @@ the button still read "Import 155, skip 45"; the review is not this pull request
 ## Pull request D: `Import/`, `Match/` and the first `Result/` file
 
 On `ui-grammar/step-12-d-import-match`, cut at `3b04fdd4` (pull request C's head, with `main` merged in, while C
-waited on its checks). Built in several parts by several sessions. This section holds D1 (`f751c5720`, the import's
-words) and D2 (`7a8dc85ad`, the import's address); D3 (`ImportPage`), D4 (`Imports.atoms`) and D5 (`Match/`) are
-left to the next sessions and get their own parts below.
+waited on its checks). All five parts are built. D1 moved the import’s words, D2 its address, D3 its page,
+D4 its atoms and D5 the Match step. The browser walk on a fresh database remains to be done.
 
 ### The build before anything moved
 
@@ -1568,7 +1567,7 @@ Importers rewritten, each once, to its final path (13):
   `PatternKeys.test.ts:491` names `./src/internal/route.ts` as a made-up target of the law's advice, and was left.
 
 The keys: `./Route` goes; `./*.value` opens, since the app reads `ImportStep`. With it open, the imports law refuses a
-relative path to a value file from a test, so `bun run imports:fix` rewrote 27 test files (Assistant 4, Draft 14 and
+relative path to a value file from a test, so `bun run beep laws imports --write` rewrote 27 test files (Assistant 4, Draft 14 and
 the draft world's three support files, Notices 1, Reading 3, `RemoveImport.test.ts`, `UploadOwner.test.ts`) to read
 their value files through the key, and `bun run format` sorted them. None of them mocks a value file.
 `bun run beep laws encoded --write` was run (1733 drift tests, as before).
@@ -1700,8 +1699,9 @@ the atoms file imports the runtime: one way each, and `bunx fallow architecture 
 of `putConfirmed` named a file; it now says "the review's draft sends it", by the comment-paths law, and
 `PastImports.atoms.ts`'s comment names `pastImports` alone.
 
-`removeImportOf` through `perKey` keeps an entry for each import removed while the page is open, where `Atom.family`
-held them weakly: nothing stored changes, the page's memory does, by one write atom an import removed.
+The page keeps one `removeImportOf` entry per distinct import whose card was drawn, for the page’s life.
+Drawing the card asks for its write atom before anyone presses Remove. Drawing it again reuses that atom.
+The retained size in bytes was not measured.
 
 Every reader rewritten in the one commit (28 files with a static import, besides docs): 12 source files of the package (`ImportPage.screen`,
 `ImportPage.atoms`, `ResultStep`, `ReviewStep`, `MatchStep` and `UploadStep` screens, `ReviewDraft.atoms`,
@@ -1735,7 +1735,7 @@ strings in `BlockFiles.test.ts:1664`, `ModuleFolders.test.ts:336`, `uiHoldsCode.
 ### What was proven (D4)
 
 Two new tests, each broken once on the moved code: `test/Import/OpenWorkbook.test.ts` pins the shape's description,
-its file's description and its first field (its description changed to "that tab": failed), and
+its file's description and, after review, all three field names (changing the description to "that tab" failed), and
 `test/Import/Imports.data.test.ts` pins `afterImportChange` as `imports-open`, `imports-past`, `activity` (activity
 taken out: failed; no other test saw that). Each change below was made once, run, seen to fail, and undone:
 
@@ -1786,7 +1786,7 @@ Paths in the table start in `packages/catalog/web`. Counts are distinct code rea
 | Before | After | Readers |
 | --- | --- | --- |
 | `src/MatchStep.screen.tsx` | `src/Match/MatchStep.screen.tsx` | One production reader, the lazy import in `src/Import/ImportPage.screen.tsx`. The new render test also reads the screen. Its props now have the name `MatchStepProps`. |
-| The three branches of `howWords` in that screen | `src/Match/MatchStep.data.ts` | One, the screen. It looks up the same three labels by `entry.how`. The type requires a label for every case. |
+| The three branches of `howWords` in that screen | `src/Match/MatchStep.data.ts` | One, the screen. After review, `ColumnMatch.match` selects the same three labels. The type requires a label for every case. |
 | `src/ColumnMatch.hook.ts` | `src/Match/ColumnMatch.hook.ts` | Two, the Match and Review screens. Only the hook import moved in `src/ReviewStep.screen.tsx`. |
 | `src/ColumnMatch.rules.ts` | `src/Match/ColumnMatch.rules.ts` | Three, the Match screen, the hook and the model test. The file is byte for byte the same. |
 | `test/ModelColumnMatch.test.ts` | `test/Match/ModelColumnMatch.test.ts` | No importers. Its support imports are one level deeper. |
@@ -1915,3 +1915,21 @@ remain with the orchestrator.
 Before the D5 commit, `bun run check:changed` passed 89 of 90 tasks. Its only failure was the base branch's
 `dual:check` at `packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts:68`. That file has no diff
 from the base. All 648 catalog-web tests, 246 app tests and 2,308 tooling tests passed.
+
+### After review, pull request D
+
+- Match indexed the labels by the tag, as the scratch plan proposed. The frontend guide requires the contract’s
+  matcher. The screen now uses `ColumnMatch.match` and reads each label from `howWords`. The guide now identifies
+  data tables as the home of shared labels. Giving a person’s choice the unmatched label failed the render test.
+- The architecture guide counted six public kinds and described data as future work. It now lists all eight
+  and names the readers of data and of the step value.
+- The D4 account counted only removals. The page keeps one entry per distinct import whose card was drawn, for
+  the page’s life. Reading the card and `perKey` confirmed this. The removal code needed no change.
+- The UI guide now gives the created outcome’s label as “Imported” and drops the old words-ledger claim.
+- The component guide named a context the import page no longer uses. It now names the `barSlot` atom.
+- Both reviewers found that the workbook test checked only the first field. It now compares all three field names
+  in sorted order and keeps both description checks. Dropping `chosen` failed the test. After both deliberate
+  breaks were undone, all 40 Import, Match and Result tests passed.
+- The introduction now records all five parts as built and leaves the fresh-database browser walk open.
+- The comment on re-exports gave a retired package key as an example. It now describes how the law handles a key
+  that omits the kind. Removing the example paths lowered the file’s comment-paths count from eight to six.

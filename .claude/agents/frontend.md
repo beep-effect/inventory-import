@@ -93,9 +93,8 @@ or `.is.<word>`, so a new case is a compile error at every screen that draws it.
 `x.kind === "word"` or `x.status !== "word"`, never a lookup record keyed by the word or `Match.value` over the tag:
 `unions:check` refuses the first two, and the edit hook (`hook shapes`) says so at once with the line; the other two
 are the same hand branch and clear nothing. A screen's own state that carries data and lives only in memory may be a
-`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. A word the
-person reads comes from the schema's file (`defaultReviewWords`, `importWords`), never a second
-table in the screen.
+`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. Screens read
+shared labels from the data tables that own them, including `defaultReviewWords` and `importWords`.
 
 ## What the design lints fail
 

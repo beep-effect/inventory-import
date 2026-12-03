@@ -11,10 +11,9 @@
  *   kind: a tagged error of a UI package sits beside the code that fails with it (Benjamin, 2026-11-30,
  *   explorations/module-taxonomy, "a UI tagged error sits beside the code that fails with it").
  * - `handedOn`: a value re-exported from another module (`export { a } from`, `export * from`, `export * as n from`, or
- *   an imported name exported again), judged by the ending its specifier names (`./Draft.atoms.ts`, or with no
- *   extension, `./Draft.atoms`): from a file of another kind it is refused, from one of the same kind, or from a
- *   specifier whose kind is not written (a package's key, `@inventory/catalog-web/Imports`), it passes. One from a `.state.ts`
- *   is rule `state`'s (a hand-on of a web state file counts as a named pick) and is not read here.
+ *   an imported name exported again), judged by the kind in the import specifier. A re-export passes if the
+ *   specifier names the same kind or omits the kind. A different kind is refused. The `state` rule handles
+ *   re-exports from web state files.
  * - `component`: in a `.tsx`, a component the one finder finds at the top of the module (`uiComponentsCode.ts`).
  * - `hook`: a name that starts `use` and a capital (`useContentWidth`), whatever makes it.
  * - `context`: a React context, as far as the syntax tells one in a file that also exports a hook: a call of
