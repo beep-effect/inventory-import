@@ -17,18 +17,10 @@ import { RequestId } from "@inventory/kernel/Ids"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-import { ReviewActEntry } from "./QueuedReviewAct.schema.ts"
-import type { ReviewActSend } from "./reviewActQueue.ts"
-import { sendNextAct } from "./reviewActQueue.ts"
-
-/** The queue as a browser keeps it. None is no entry. */
-export const StoredReviewQueue = ReviewActEntry.pipe(S.Array, S.OptionFromNullOr).annotate({
-  description: "A tab's staged review acts in order, or no saved entry"
-})
-export type StoredReviewQueue = typeof StoredReviewQueue.Type
-export declare namespace StoredReviewQueue {
-  export type Encoded = ReadonlyArray<ReviewActEntry.Encoded> | null
-}
+import { sendNextAct } from "./ReviewActQueue.rules.ts"
+import { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
+import type { ReviewActSend } from "./values/ReviewActSend.value.ts"
+import { StoredReviewQueue } from "./values/StoredReviewQueue.value.ts"
 
 const QueueText = S.fromJsonString(StoredReviewQueue)
 const decodeQueue = S.decodeOption(QueueText)

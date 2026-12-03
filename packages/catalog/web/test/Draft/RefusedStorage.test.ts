@@ -26,8 +26,8 @@ import * as DraftState from "@inventory/catalog-web/Draft.state"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 
-import { importId, registryFor, registryStart } from "./support/catalog.ts"
-import { memberOf, memberStart } from "./support/session.ts"
+import { importId, registryFor, registryStart } from "../support/catalog.ts"
+import { memberOf, memberStart } from "../support/session.ts"
 
 const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
 

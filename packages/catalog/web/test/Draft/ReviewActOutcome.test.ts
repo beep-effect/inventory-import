@@ -16,8 +16,7 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-
-import { outcomeOf } from "../src/internal/reviewActOutcome.ts"
+import { outcomeOf } from "@inventory/catalog-web/Draft/ReviewActOutcome.rules"
 
 it("distinguishes a row press from an undo after an undo, a match, or a group", () => {
   const undone = UndoneSince.make({ by: "member-1", change: 2 })

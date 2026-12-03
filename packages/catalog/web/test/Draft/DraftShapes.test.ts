@@ -8,31 +8,32 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as DraftState from "@inventory/catalog-web/Draft.state"
+import { ReviewQueueNotKept } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 
 import { LineAction } from "../../src/Draft/values/LineAction.value.ts"
 import { LineGroup } from "../../src/Draft/values/LineGroup.value.ts"
 import { LinesAction } from "../../src/Draft/values/LinesAction.value.ts"
 import { OlderClosed } from "../../src/Draft/values/OlderClosed.value.ts"
 import { OlderHeld } from "../../src/Draft/values/OlderHeld.value.ts"
-import { StoredLine } from "../../src/Draft/values/StoredLine.value.ts"
-import { StoredSide } from "../../src/Draft/values/StoredSide.value.ts"
-import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
-import { WaitingEntry } from "../../src/Draft/values/WaitingEntry.value.ts"
+import { Outcome } from "../../src/Draft/values/Outcome.value.ts"
+import { QueuedCommand } from "../../src/Draft/values/QueuedCommand.value.ts"
+import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
+import { Retry, RetryDrop, RetryHold, RetryKind, RetrySend } from "../../src/Draft/values/Retry.value.ts"
 import {
   ActHeld,
   ActNotSaved,
   ActSent,
   ActWaiting,
-  QueuedCommand,
-  QueuedReviewAct,
   ReviewActEntry,
   ReviewActState
-} from "../../src/internal/QueuedReviewAct.schema.ts"
-import { Retry, RetryDrop, RetryHold, RetryKind, RetrySend } from "../../src/internal/retryQueuedReviewAct.ts"
-import { Outcome } from "../../src/internal/reviewActOutcome.ts"
-import { ReviewActSend } from "../../src/internal/reviewActQueue.ts"
-import { ReviewQueueNotKept, StoredReviewQueue } from "../../src/internal/reviewActStorage.ts"
-import { QueuedActRefused } from "../../src/internal/sendQueuedReviewAct.ts"
+} from "../../src/Draft/values/ReviewActEntry.value.ts"
+import { ReviewActSend } from "../../src/Draft/values/ReviewActSend.value.ts"
+import { StoredLine } from "../../src/Draft/values/StoredLine.value.ts"
+import { StoredReviewQueue } from "../../src/Draft/values/StoredReviewQueue.value.ts"
+import { StoredSide } from "../../src/Draft/values/StoredSide.value.ts"
+import { StoredWaiting } from "../../src/Draft/values/StoredWaiting.value.ts"
+import { WaitingEntry } from "../../src/Draft/values/WaitingEntry.value.ts"
 
 /** A schema's name and description, as its annotations say them. */
 const said = (schema: S.Top): { readonly identifier: string | undefined; readonly description: string | undefined } => {
@@ -125,4 +126,21 @@ describe("the draft's shapes", () => {
     expect(said(RetrySend).description).toBe("A command to send against the newer read")
     expect(said(Retry).description).toBe("What a retry does with a held act")
   })
+
+  it.effect(
+    "the queue of review acts keeps an older held act, a refusal, and none, as this browser kept them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const text = S.fromJsonString(StoredReviewQueue)
+      const act =
+        '{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}'
+      const older = `[{"act":${act},"state":"held"},{"act":${act},"state":"notSaved"}]`
+      const olderAgain = yield* S.decodeEffect(text)(older).pipe(Effect.flatMap(S.encodeEffect(text)))
+      expect(olderAgain).toBe(older)
+      const refused = `[{"act":${act},"refusal":{"_tag":"QueuedActRefused","outcome":"Held","rejection":{"_tag":"X"}},"state":"held"}]`
+      const refusedAgain = yield* S.decodeEffect(text)(refused).pipe(Effect.flatMap(S.encodeEffect(text)))
+      expect(refusedAgain).toBe(refused)
+      const none = yield* S.decodeEffect(text)("null").pipe(Effect.flatMap(S.encodeEffect(text)))
+      expect(none).toBe("null")
+    })
+  )
 })

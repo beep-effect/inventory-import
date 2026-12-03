@@ -13,10 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -33,12 +30,14 @@ import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowS
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { QueuedCommand, QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
-import { Outcome } from "./reviewActOutcome.ts"
-import { decodeGroupRows, importActs } from "./reviewHistoryAct.ts"
-import type { ReviewRead as Review } from "./reviewPressAct.ts"
-import { coveredAfter, matchingOf, undoneAt } from "./reviewPressAct.ts"
-import type { QueuedActRefused } from "./sendQueuedReviewAct.ts"
+import { decodeGroupRows, importActs } from "./ReviewHistoryAct.rules.ts"
+import type { ReviewRead as Review } from "./ReviewPressAct.rules.ts"
+import { coveredAfter, matchingOf, undoneAt } from "./ReviewPressAct.rules.ts"
+import type { QueuedActRefused } from "./SendQueuedReviewAct.rules.ts"
+import { Outcome } from "./values/Outcome.value.ts"
+import { QueuedCommand } from "./values/QueuedCommand.value.ts"
+import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
+import { Retry, RetryDrop, RetryHold, RetrySend } from "./values/Retry.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type ListError = Effect.Error<ReturnType<Client["ImportActs"]["list"]>>
@@ -116,62 +115,6 @@ const groupsAfter = Effect.fnUntraced(function* ({
   })
   return there.length < found.length ? O.none() : O.some(A.flatten(A.flatten(rows)))
 })
-
-/** What a retry does with a held act. */
-export const RetryKind = LiteralKit(["hold", "drop", "send"]).annotate({
-  description: "Keep the act held, drop it, or send it again"
-})
-export type RetryKind = typeof RetryKind.Type
-export declare namespace RetryKind {
-  export type Encoded = "hold" | "drop" | "send"
-}
-
-/** The newer read does not yet say what happened to the act's targets: it stays held. */
-export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.hold) }).annotate({ description: "The act stays held" })
-) {}
-export declare namespace RetryHold {
-  export interface Encoded {
-    readonly kind: "hold"
-  }
-}
-
-/** The act was superseded: it leaves the queue. */
-export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.drop) }).annotate({
-    description: "The act was superseded and leaves the queue"
-  })
-) {}
-export declare namespace RetryDrop {
-  export interface Encoded {
-    readonly kind: "drop"
-  }
-}
-
-/** A command that can be sent against the newer read, in the act's place. */
-export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag(RetryKind.Enum.send),
-    act: QueuedReviewAct
-  }).annotate({ description: "A command to send against the newer read" })
-) {}
-export declare namespace RetrySend {
-  export interface Encoded {
-    readonly kind: "send"
-    readonly act: QueuedReviewAct.Encoded
-  }
-}
-
-/** An unchanged hold, a superseded act, or a command that can be sent against the new read. */
-export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop, RetrySend)).pipe(
-  S.annotate({ description: "What a retry does with a held act" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `Retry`. */
-export type Retry = typeof Retry.Type
-export declare namespace Retry {
-  export type Encoded = RetryHold.Encoded | RetryDrop.Encoded | RetrySend.Encoded
-}
 
 const hold: Retry = RetryHold.make({})
 const drop: Retry = RetryDrop.make({})

@@ -28,7 +28,7 @@ import { Act } from "@inventory/review/Draft/values/Act.value"
 import { Patch } from "@inventory/review/Draft/values/Patch.value"
 
 import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
-import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
+import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 const modelPatch = (patch: Patch): ModelPatch =>
   Patch.guards.edit(patch) && patch.column === storedChoice && isStoredAnswer(patch.value)

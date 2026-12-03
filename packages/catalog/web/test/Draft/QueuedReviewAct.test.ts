@@ -14,7 +14,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
+import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
 
 const StoredActs = QueuedReviewAct.pipe(S.Array, S.fromJsonString)
 

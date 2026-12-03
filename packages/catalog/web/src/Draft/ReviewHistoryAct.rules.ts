@@ -26,9 +26,9 @@ import type { RequestId } from "@inventory/kernel/Ids"
 import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
-import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
-import type { ReviewRead } from "./reviewPressAct.ts"
-import { coveredAfter, matchingOf, undoneAt } from "./reviewPressAct.ts"
+import type { ReviewRead } from "./ReviewPressAct.rules.ts"
+import { coveredAfter, matchingOf, undoneAt } from "./ReviewPressAct.rules.ts"
+import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 

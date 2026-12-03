@@ -9,10 +9,11 @@ import * as O from "effect/Option"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { ActHeld, ActNotSaved, ActSent, ActWaiting, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
-import { acknowledgeAct, resumeActs, sendNextAct } from "../src/internal/reviewActQueue.ts"
+import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
+import { ActHeld, ActNotSaved, ActSent, ActWaiting } from "../../src/Draft/values/ReviewActEntry.value.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const first = QueuedReviewAct.make({

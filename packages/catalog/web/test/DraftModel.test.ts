@@ -30,6 +30,21 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog"
+import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
+import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+import {
+  ReviewQueueNotKept,
+  claimReviewAct,
+  restoreReviewQueue,
+  reviewQueueKey
+} from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { queueHistoryPress, readReviewHistory } from "@inventory/catalog-web/Draft/ReviewHistoryAct.rules"
+import { queuePressOnReview } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+import {
+  QueuedActRefused,
+  attemptQueuedReviewAct,
+  sendQueuedReviewAct
+} from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import { liveReview, liveReviewPress, liveReviewWaiting } from "@inventory/catalog-web/LiveReview.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
@@ -37,18 +52,8 @@ import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
-import { ActWaiting, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
-import { retryQueuedReviewAct } from "../src/internal/retryQueuedReviewAct.ts"
-import { acknowledgeAct, resumeActs, sendNextAct } from "../src/internal/reviewActQueue.ts"
-import {
-  ReviewQueueNotKept,
-  claimReviewAct,
-  restoreReviewQueue,
-  reviewQueueKey
-} from "../src/internal/reviewActStorage.ts"
-import { queueHistoryPress, readReviewHistory } from "../src/internal/reviewHistoryAct.ts"
-import { queuePressOnReview } from "../src/internal/reviewPressAct.ts"
-import { QueuedActRefused, attemptQueuedReviewAct, sendQueuedReviewAct } from "../src/internal/sendQueuedReviewAct.ts"
+import { QueuedReviewAct } from "../src/Draft/values/QueuedReviewAct.value.ts"
+import { ActWaiting } from "../src/Draft/values/ReviewActEntry.value.ts"
 import { modelWorld } from "./support/modelWorld.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")

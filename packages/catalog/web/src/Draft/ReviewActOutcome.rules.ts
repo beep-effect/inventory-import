@@ -8,12 +8,12 @@ import { constant } from "effect/Function"
 import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import type * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import type * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import type * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+
+import { Outcome } from "./values/Outcome.value.ts"
 
 type Rejections = {
   readonly row: S.Schema.Type<(typeof DecideRow.Command.rejects)[number]>
@@ -24,30 +24,6 @@ type Rejections = {
 
 type Kind = keyof Rejections
 type ActRefusal = { readonly [K in Kind]: readonly [kind: K, rejection: Rejections[K]] }[Kind]
-
-/** How the queue settles a refusal or waits for information it needs. */
-export const Outcome = LiteralKit([
-  "Held",
-  "HeldThenSentAgain",
-  "ByTheGroupsRows",
-  "SentAgainWithout",
-  "PressAgain",
-  "StaysUntil",
-  "NamedAndDropped",
-  "NotSaved"
-]).annotate({ description: "The queue's disposition for a review command refusal" })
-export type Outcome = typeof Outcome.Type
-export declare namespace Outcome {
-  export type Encoded =
-    | "Held"
-    | "HeldThenSentAgain"
-    | "ByTheGroupsRows"
-    | "SentAgainWithout"
-    | "PressAgain"
-    | "StaysUntil"
-    | "NamedAndDropped"
-    | "NotSaved"
-}
 
 const held = constant(Outcome.Enum.Held)
 const heldThenSentAgain = constant(Outcome.Enum.HeldThenSentAgain)

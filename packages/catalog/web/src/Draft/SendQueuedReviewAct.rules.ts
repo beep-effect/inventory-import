@@ -15,8 +15,9 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 
-import type { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
-import { Outcome, outcomeOf } from "./reviewActOutcome.ts"
+import { outcomeOf } from "./ReviewActOutcome.rules.ts"
+import { Outcome } from "./values/Outcome.value.ts"
+import type { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 

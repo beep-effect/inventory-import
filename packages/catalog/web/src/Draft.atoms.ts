@@ -50,10 +50,10 @@ import type { Draft, Named, Waiting } from "./Draft.state.ts"
 import { MemberRef, emptyDraft, startAgain } from "./Draft.state.ts"
 import { decisionsIn, eachOnce } from "./Draft/DraftNaming.rules.ts"
 import { waiting } from "./Draft/DraftSends.rules.ts"
+import { screenParts, tabHasReviewActs } from "./Draft/ReviewActStorage.rules.ts"
 import { fileNameOf, storedFromText, toStored, toWaiting } from "./Draft/StoredWaiting.rules.ts"
 import { StoredWaiting } from "./Draft/values/StoredWaiting.value.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices/Notices.runtime.ts"
-import { screenParts, tabHasReviewActs } from "./internal/reviewActStorage.ts"
 
 /**
  * One import's draft: what this tab holds of the server's decisions and what the person changed here that the server

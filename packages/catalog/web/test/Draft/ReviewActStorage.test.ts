@@ -15,12 +15,7 @@ import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
-import { RequestId } from "@inventory/kernel/Ids"
-import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
-
-import { ActSent, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import {
-  StoredReviewQueue,
   legacyReviewQueueKeys,
   otherReviewQueues,
   restoreReviewQueue,
@@ -28,7 +23,13 @@ import {
   saveReviewQueue,
   screenParts,
   tabHasReviewActs
-} from "../src/internal/reviewActStorage.ts"
+} from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { RequestId } from "@inventory/kernel/Ids"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+
+import { QueuedReviewAct } from "../../src/Draft/values/QueuedReviewAct.value.ts"
+import { ActSent } from "../../src/Draft/values/ReviewActEntry.value.ts"
+import { StoredReviewQueue } from "../../src/Draft/values/StoredReviewQueue.value.ts"
 
 it.effect(
   "restores each tab's queue status and original command id from its saved entry",

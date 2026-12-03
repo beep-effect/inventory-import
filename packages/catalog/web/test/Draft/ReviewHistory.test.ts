@@ -43,8 +43,8 @@ import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import type { SaveAnswer } from "../support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

@@ -1,0 +1,25 @@
+/**
+ * The act a tab sends next, with its queue as it is kept while the act is out.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
+import { ReviewActEntry } from "./ReviewActEntry.value.ts"
+
+/** The act to send and the queue with that act marked sent. Persist the latter before sending the former. */
+export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, queue: S.Array(ReviewActEntry) }).annotate({
+    identifier: "ReviewActSend",
+    description: "A claimed act and the queue with that act marked sent"
+  })
+) {}
+
+export declare namespace ReviewActSend {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly queue: ReadonlyArray<ReviewActEntry.Encoded>
+  }
+}

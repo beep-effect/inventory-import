@@ -7,26 +7,11 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { RequestId } from "@inventory/kernel/Ids"
 
-import { ActSent, ActWaiting, QueuedReviewAct, ReviewActEntry } from "./QueuedReviewAct.schema.ts"
-
-/** The act to send and the queue with that act marked sent. Persist the latter before sending the former. */
-export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, queue: S.Array(ReviewActEntry) }).annotate({
-    identifier: "ReviewActSend",
-    description: "A claimed act and the queue with that act marked sent"
-  })
-) {}
-
-export declare namespace ReviewActSend {
-  export interface Encoded {
-    readonly act: QueuedReviewAct.Encoded
-    readonly queue: ReadonlyArray<ReviewActEntry.Encoded>
-  }
-}
+import { ActSent, ActWaiting, ReviewActEntry } from "./values/ReviewActEntry.value.ts"
+import { ReviewActSend } from "./values/ReviewActSend.value.ts"
 
 /** Claim the oldest waiting act only when this tab has no send in flight. */
 export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<ReviewActSend> => {
