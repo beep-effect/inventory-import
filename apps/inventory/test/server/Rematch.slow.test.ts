@@ -1011,7 +1011,7 @@ const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (
 ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`UPDATE importDraft SET revision = revision + 1, movesJson = '[]',
-      choicesJson = json_array(json_object('field', 'unitCost', 'column', ${column("List cost")}, 'by', 'person',
+      choicesJson = json_array(json_object('field', 'unitCost', 'column', ${column("List cost")}, 'by', 'Person',
         'at', revision + 1))
     WHERE id = ${id}`
 }, Effect.orDie)
