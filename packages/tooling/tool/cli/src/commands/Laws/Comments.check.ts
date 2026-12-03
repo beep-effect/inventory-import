@@ -17,7 +17,7 @@
  *
  * A prose `//` comment stays legal: no law judges prose. What each reads, and what it passes, is in the header of
  * `commentsCode.ts`. `laws comment-ledgers` writes a ledger the first time, and leaves one that is written: after
- * that, a number only falls.
+ * that, a number only falls: an empty ledger is written as its root part, `{}`, so main holds it at nothing.
  *
  * decision: a-comment-carries-no-provenance-but-one-checked-pointer
  * decision: no-path-in-a-comment-code-is-named-or-linked
@@ -54,7 +54,7 @@ import {
   provenanceOffsets
 } from "./internal/commentsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
-import { ledgerShard, readLedger, writeLedger } from "./internal/ledger.ts"
+import { ledgerOnMain, ledgerPartsIn, ledgerShard, writeLedger } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import {
   ListedFinding,
@@ -419,15 +419,20 @@ export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritt
   Unlisted: ({ why }) => err(`nothing was written: ${why}`)
 })
 
-/** One law's ledger written the first time, from the places its law finds in every file it reads. */
+/**
+ * One law's ledger written the first time, from the places its law finds in every file it reads. A ledger is written
+ * once any part of it is in the tree or on main, an empty one too: a law with no place today keeps its root part as
+ * `{}`, so main holds it at nothing and a later change cannot write a place into it.
+ */
 const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<LedgerWritten, RepoError, Repo> {
   const repo = yield* Repo
   const shard = O.getOrElse(spec.ledger, () => "")
-  const now = yield* readLedger(shard)
-  if (Result.isFailure(now)) return LedgerWritten.cases.Unlisted.make({ why: now.failure })
-  if (A.isReadonlyArrayNonEmpty(R.keys(now.success))) {
+  const here = yield* ledgerPartsIn({ root: repo.root, shard })
+  if (Result.isFailure(here)) return LedgerWritten.cases.Unlisted.make({ why: here.failure })
+  const onMain = yield* ledgerOnMain(shard)
+  if (A.isReadonlyArrayNonEmpty(here.success.parts) || onMain) {
     return LedgerWritten.cases.Written.make({ check: spec.check, ledger: shard })
   }
   const listed = yield* listedFiles(spec)

@@ -16,18 +16,22 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  commentLedgers,
   commentPathsSpec,
   decisionPointers,
   decisionPointersSentence,
+  hazardsSentence,
   hazardsSpec,
+  ledgerWrittenSentence,
   provenance,
   provenanceSentence,
   provenanceSpec
 } from "../src/commands/Laws/Comments.check.ts"
 import { GovernsLine, governsLines } from "../src/commands/Laws/Comments.schema.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
+import { writeLedger } from "../src/commands/Laws/internal/ledger.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
-import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { listedLaw, listedLawOf, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -133,6 +137,23 @@ describe("laws provenance", () => {
 
   it("passes data in backticks, a step of the code, a law named like a goal, a web address, a string and code", () => {
     expect(lines(withGoals)(provenanceClean)).toEqual([])
+  })
+})
+
+/** Plan steps that open a line in another form than a step of the code, and a decision's file name in backticks. */
+const provenanceOpening = `// Steps 2 to 5 of the plan moved this here.
+// Step 11's terms are read here.
+/**
+ * The editor (as the forms pass asked,
+ * step 6). More.
+ */
+// Rests on \`2026-11-29-the-law-has-named-exceptions.md\`.
+export const a = 1
+`
+
+describe("laws provenance, the forms it does not pass", () => {
+  it("refuses a plan step that opens a line unless it is Step <n>:, and a decision's file name in backticks", () => {
+    expect(lines(withGoals)(provenanceOpening)).toEqual([1, 2, 5, 7])
   })
 })
 
@@ -334,6 +355,94 @@ export const other = () => 2
         "err: decisions/2026-01-01-a-choice.md:8  governs packages/x/src/gone.ts, which is not there: name the file it governs now, from the root",
         "err: decisions/2026-01-01-a-choice.md:9  governs packages/x/src/a.ts#gone, which that file does not declare: name what it declares now"
       ])
+    })
+  )
+})
+
+describe("laws comment-ledgers", () => {
+  const written = Effect.map(Effect.suspend(commentLedgers), (found) => printed(render(ledgerWrittenSentence)(found)))
+  const hazardsLaw = Effect.map(listedLawOf({ spec: hazardsSpec, only: [] }), (found) =>
+    printed(render(hazardsSentence)(found))
+  )
+  const hazard = "// Warning: this export is fragile.\nexport const probe = 1\n"
+
+  it.effect(
+    "writes a law with no place as its root part, {}, and a law with places in each package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        { "packages/x/package.json": json({ name: "x" }), "packages/x/src/a.ts": hazard },
+        Effect.gen(function* () {
+          yield* onMain()
+          const lines = yield* written
+          const repo = yield* Repo
+          const text = (file: string) => repo.text(repo.join(repo.root, file))
+          return {
+            lines,
+            hazards: yield* text("packages/x/ledgers/hazards.json"),
+            pointers: yield* text("ledgers/decision-pointers.json")
+          }
+        })
+      )
+      expect(said.lines).toContain(
+        "out: hazards:check  wrote ledgers/hazards.json in each package: 1 places in 1 files, which may only fall now"
+      )
+      expect(said.hazards).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
+      expect(said.pointers).toBe("{}\n")
+    })
+  )
+
+  it.effect(
+    "leaves a ledger main holds at nothing as it is, so a new place is refused, and refuses one written by hand",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        { "packages/x/package.json": json({ name: "x" }), "ledgers/hazards.json": "{}\n" },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, "packages/x/src/a.ts"), hazard)
+          const again = yield* written
+          const refused = yield* hazardsLaw
+          yield* repo.write(repo.join(repo.root, "packages/x/ledgers/hazards.json"), json({ "packages/x/src/a.ts": 1 }))
+          const byHand = yield* hazardsLaw
+          return { again, refused, byHand }
+        })
+      )
+      expect(said.again).toContain(
+        "out: hazards:check  ledgers/hazards.json is written already, and only falls: lower a number by hand to what its file holds"
+      )
+      expect(said.refused).toEqual([
+        expect.stringContaining("err: hazards:check FAIL"),
+        `err: packages/x/src/a.ts:1  ${hazardsSpec.instead}`
+      ])
+      expect(said.byHand).toContain(
+        'err: packages/x/src/a.ts  is in packages/x/ledgers/hazards.json but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }'
+      )
+    })
+  )
+
+  it.effect(
+    "keeps a ledger worked down to nothing as its root part, {}, so main goes on holding it at nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/x/package.json": json({ name: "x" }),
+          "packages/x/ledgers/provenance.json": json({ "packages/x/src/a.ts": 1 })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const changed = yield* writeLedger({ shard: "ledgers/provenance.json", ledger: {} })
+          return {
+            changed,
+            root: yield* repo.text(repo.join(repo.root, "ledgers/provenance.json")),
+            part: yield* repo.exists(repo.join(repo.root, "packages/x/ledgers/provenance.json"))
+          }
+        })
+      )
+      expect(said).toEqual({
+        changed: ["ledgers/provenance.json", "packages/x/ledgers/provenance.json"],
+        root: "{}\n",
+        part: false
+      })
     })
   )
 })

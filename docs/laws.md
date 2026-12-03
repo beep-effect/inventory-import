@@ -93,8 +93,10 @@ copied tests included, with no override.
   directive) is not read, and a prose `//` comment stays legal: no law judges prose.
   - No date, person's name, goal's path or name, plan step or pull request number (`provenance:check`, `bun run beep
     laws provenance`): who and when live in the decision and in git. A date, a step, a number or a goal's bare name
-    inside backticks is data or a command and passes, as does a line that opens with its step (`Step 1: read the
-    header`) and a goal's name followed by "law". One place a line.
+    inside backticks is data or a command and passes, as does a line that opens with a step of the code in the one
+    form `Step <n>:` (`Step 1: read the header`) and a goal's name followed by "law". A step that opens a line in
+    another form (`Step 7 adds`, a `step 6).` wrapped from the line before) is a plan's, and a decision's file name
+    (`<date>-<slug>.md`) is refused in backticks too. One place a line.
   - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
     file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
     `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
@@ -112,9 +114,11 @@ copied tests included, with no override.
     or `Careful:` is refused.
 
   Each has a ledger (`ledgers/<law>.json`, in each package), written once by `bun run beep laws comment-ledgers`, which
-  leaves a written one alone; it is compared with main's as the bans' ledgers are, and only falls. When it was
-  written, provenance held 1,118 places in 560 files and paths 1,271 in 562; the pointer and hazard ledgers were
-  empty, so no package has those files. A reading of 30 hits of each found one false positive among the provenance
+  leaves alone one that has a part in the tree or on main; it is compared with main's as the bans' ledgers are, and
+  only falls. A ledger with no place is its root part alone, `{}`, so main holds it at nothing and a later change's
+  new ledger part is refused, not taken in whole; a ledger worked down to nothing keeps that root part too. When it
+  was written, provenance held 1,133 places in 561 files and paths 1,271 in 562; the pointer and hazard ledgers were
+  empty, each the root's `{}`. A reading of 30 hits of each found one false positive among the provenance
   hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
   other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
   a path with no slash (`kit.ts`).

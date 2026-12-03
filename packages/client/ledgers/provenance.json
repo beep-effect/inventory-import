@@ -13,5 +13,5 @@
   "packages/client/test/SayError.test.ts": 1,
   "packages/client/test/SignOut.atoms.test.ts": 1,
   "packages/client/test/StoredKeys.test.ts": 1,
-  "packages/client/test/TestWorld.fixture.ts": 1
+  "packages/client/test/TestWorld.fixture.ts": 2
 }

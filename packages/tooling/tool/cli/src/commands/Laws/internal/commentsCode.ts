@@ -5,7 +5,8 @@
  *
  * - Provenance: a date, a person's name, a goal's path or name, a plan step and a pull request number. A date, a
  *   step, a number and a goal's bare name inside backticks are data or a command's name, not where a rule came from,
- *   and are passed.
+ *   and are passed; a decision's file name (`<date>-<slug>.md`) is not, in backticks or out. A line that opens
+ *   `Step <n>:` is a step of what the code does and is passed; a step that opens a line in another form is a plan's.
  * - Paths: a repository path, a token with a slash that ends in a file's extension or starts at one of the
  *   repository's top folders; a web address, a package's name (`@scope/name`) and a module's path (`effect/Array`)
  *   are no path.
@@ -174,6 +175,16 @@ const packetPath = /(?<![\w./-])(?:goals|explorations)\/[a-z0-9][\w-]*/g
 const planStep = /\b[Ss]teps? \d+\b/g
 
 /**
+ * A step of what the code does, in the one form the law passes: the line opens with `Step <n>:` and says what it
+ * does. A step a line opens with in another form (`Step 7 adds`, `step 6).`, a reference wrapped from the line before)
+ * is a plan's.
+ */
+const procedureStep = /^\s*[Ss]tep \d+:/
+
+/** A decision's file name, `<date>-<slug>.md`: where a rule came from, in backticks or not. */
+const decisionFileName = /\b20\d{2}-[01]\d-[0-3]\d-[a-z0-9][a-z0-9-]*\.md\b/g
+
+/**
  * A pull request or issue by its number: `#12`, `PR 12`, `pull request 12`, and another repository's, `effect#12`.
  */
 const pullRequest = /\bPR\s?#?\d+\b|\bpull requests? #?\d+\b|(?<![\w&#/])#\d{2,5}\b|\b[\w.-]+\/?[\w.-]*#\d{2,6}\b/g
@@ -197,14 +208,16 @@ const provenanceIn =
   (goals: ReadonlyArray<string>) =>
   (text: string): O.Option<number> => {
     const plain = blanked(webAddress)(text)
-    // A date, a step or a number, or a goal's name, in backticks is data or a command, not where a rule came from.
+    // A date, a step or a number, or a goal's name, in backticks is data or a command, not where a rule came from; a
+    // decision's file name is not, in backticks or out.
     const outsideTicks = blanked(backticked)(plain)
+    const lead = Str.length(text) - Str.length(Str.trimStart(text))
     const found = A.flatten([
       offsetsIn(date)(outsideTicks),
+      offsetsIn(decisionFileName)(plain),
       A.flatMap(people, (name) => offsetsIn(personName(name))(plain)),
       offsetsIn(packetPath)(plain),
-      // A line that opens with its step is a step of what the code does, not of a plan.
-      A.filter(offsetsIn(planStep)(outsideTicks), (at) => at > Str.length(text) - Str.length(Str.trimStart(text))),
+      A.filter(offsetsIn(planStep)(outsideTicks), (at) => !(at === lead && procedureStep.test(text))),
       offsetsIn(pullRequest)(outsideTicks),
       A.flatMap(goals, (name) => offsetsIn(goalName(name))(outsideTicks))
     ])
