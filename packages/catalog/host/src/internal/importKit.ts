@@ -170,12 +170,14 @@ const batchColumns = {
   restored: S.Int,
   kept: S.Int
 }
+/** The stored columns selected for confirm history. */
+export const batchReadFields = {
+  ...batchColumns,
+  takenBackByName: S.OptionFromNullOr(S.String),
+  takenBackAt: S.OptionFromNullOr(Instant)
+}
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...batchColumns,
-    takenBackByName: S.OptionFromNullOr(S.String),
-    takenBackAt: S.OptionFromNullOr(Instant)
-  }).pipe(
+  S.Struct(batchReadFields).pipe(
     S.decodeTo(
       S.toType(
         S.Struct({

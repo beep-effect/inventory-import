@@ -5,8 +5,8 @@
  */
 
 import * as DateTime from "effect/DateTime"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -51,9 +51,9 @@ export const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<Perso
       width: O.none(),
       id: "email",
       label: "Email",
-      value: O.some(({ person }) => O.match(person.email, { onNone: () => "", onSome: identity })),
+      value: O.some(({ person }) => O.match(person.email, { onNone: () => "", onSome: Redacted.value })),
       cell: O.some(PeopleTableEmailCell),
-      title: O.some(({ person }) => O.match(person.email, { onNone: () => "Not set", onSome: identity })),
+      title: O.some(({ person }) => O.match(person.email, { onNone: () => "Not set", onSome: Redacted.value })),
       blank: ({ person }) => O.isNone(person.email)
     },
     {

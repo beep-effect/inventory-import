@@ -108,7 +108,7 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
 
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as
   written; goals seeded, none started.
-- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): record,
+- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): record,
   outcomes, briefings, loop; harnesses added here.
 - [One harness end to end first](../../explorations/agent-metrics/decisions/2026-12-03-one-harness-end-to-end-first.md):
   Claude Code alone, from capture to one number.

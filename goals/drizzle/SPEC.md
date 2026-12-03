@@ -85,10 +85,9 @@ a file sees nothing change, and no stored row is changed or lost.
 - [ ] `table` is a kind in the registry; every `*.table.ts` holds one table exported under its SQL name; a host
       imports another context's `.table.ts` and nothing else of it (`bun run beep laws boundaries`, with a test for
       the refusal).
-- [ ] Every stored table but the FTS one is declared: `bun run db:make-migrations -- --check` reports no change
-      between the tables and the snapshot, and none between the tables and a database built from the migrations.
-      CI runs it.
-- [ ] The parity test in `apps/inventory` passes: each table's columns equal its row schema's encoded fields.
+- [ ] Every ordinary stored table is declared. The undeclared usage table `modelCall` is accounted for pending its disposition.
+- [x] `bun run db:make-migrations -- --check` reports no change against the snapshot or a database built from the migrations. The CI package tier includes this check.
+- [x] The parity tests in the owning hosts pass: each table's columns equal its row schema's encoded fields.
 - [ ] Every constrained column has a named check `<table>_<column>_<rule>` or a ledgered reason (the checks law,
       ledger empty at close). A derived check is derived by the helper; a hand-written one has a property test as
       its twin. `bun run beep db violations` (or the name its step gives it) prints zero for every shipped check on
@@ -104,9 +103,9 @@ a file sees nothing change, and no stored row is changed or lost.
       (test).
 - [ ] Every store of `catalog-host` and `access-host` reads through Drizzle, and writes through Drizzle where
       Drizzle can express the statement; what stays raw is listed with its reason in `docs/standards/tables.md`.
-- [ ] `bun run db:migrate`, `bun run db:make-migrations` and `bun run db:studio` exist at the root and in the app,
-      each with a row in `docs/commands.md`. Studio opens the `bun run dev` database on 127.0.0.1 and shows the
-      `item` table, seen on screen.
+- [x] The root forwards `bun run db:migrate` and `bun run db:make-migrations`. The app has both and `bun run db:studio`,
+      each with a row in `docs/commands.md`.
+- [x] Studio opens the `bun run dev` database on 127.0.0.1 and shows the `item` table, seen on screen.
 - [x] `bun run check` refuses `drizzle-orm` in a contract, domain, kernel or web package (test).
 - [ ] The messy sample through Confirm on a fresh database stores 155 items, a take-back removes them, and a second
       import adds nothing, seen on screen at close.

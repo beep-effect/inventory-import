@@ -135,6 +135,14 @@ export const sourcePatches: ReadonlyArray<{
 }> = [
   {
     pkg: "@beep/schema",
+    file: "src/internal/email.ts",
+    from: 'S.isPattern(emailRegex, { message: "Invalid email format" })',
+    to: 'S.isPattern(emailRegex, { message: "Invalid email format", arbitraryConstraint: { patterns: [{ source: "^[a-z]{1,32}@[a-z]{1,16}[.][a-z]{2,8}$", flags: "" }] } })',
+    reason:
+      "The email must be lowercase. Generating mixed-case addresses and filtering them exhausts Effect property tests. Generate lowercase addresses with bounded labels and apply the full email checks to each."
+  },
+  {
+    pkg: "@beep/schema",
     file: "src/LiteralKit/LiteralKit.schema.ts",
     from: `${statement} { A } from "@beep/utils";`,
     to: `${statement} * as A from "@beep/utils/Array";`,

@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { Email } from "@beep/schema/Email"
+
 import { $AccessContractId } from "../internal/identity.ts"
 
 // The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
@@ -16,9 +18,9 @@ const $I = $AccessContractId.create("Session/SessionState")
  *
  * @category schemas
  */
-export const AccountEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
-  S.brand("AccountEmail"),
-  $I.annoteSchema("AccountEmail", { description: "The email an account signs in with" })
+export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
+  $I.annoteSchema("AccountEmail", { description: "The email an account signs in with" }),
+  S.decodeTo(Email)
 )
 
 /**

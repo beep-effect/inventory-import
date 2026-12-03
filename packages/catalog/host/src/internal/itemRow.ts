@@ -31,6 +31,9 @@ class StoredColumns extends S.Opaque<StoredColumns, { readonly brand: unique sym
   }).annotate({ description: "An item as stored by SQLite" })
 ) {}
 
+/** The stored fields selected by both item readers. */
+export const itemReadFields = StoredColumns.fields
+
 class StockedRow extends S.Opaque<StockedRow, { readonly brand: unique symbol }>()(
   S.Struct({ ...Struct.map(fields, S.toType), stocking: Stocking }).annotate({
     description: "An item drawn from one of the allowed stocking states"

@@ -92,7 +92,7 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
 
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as
   written, goals seeded only.
-- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): this is the
+- [Four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): this is the
   second, after `agent-record`.
 - [Held up is rework within thirty days](../../explorations/agent-metrics/decisions/2026-12-03-held-up-is-rework-within-thirty-days.md):
   rework by blame, red `main`, reverts.

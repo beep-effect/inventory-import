@@ -1,7 +1,8 @@
 /**
  * The part of `docs check` that holds the decisions: the frozen logs are byte for byte what was frozen
  * (`frozen.json` beside this file names each with its SHA-256), no new `DECISIONS.md` or `VERDICTS.md` appears, and a
- * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state.
+ * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state. No two files of
+ * the repository's `decisions/` folders share a file name.
  *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
  * `main` and in a checkout with no history. A decision file is compared with `main` (`Freeze.check.ts`).
@@ -30,7 +31,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { commandHistory, sweepHistory, verdictsOrigin } from "../Docs/Origins.rules.ts"
-import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
+import { baseName, field, isDecisionFile, isLog, isNamed, logNames, slugOfFile } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
 
@@ -71,6 +72,13 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
     fail(
       `${file} has no usable '${name}' in its frontmatter. A decision says type: Decision, title:, date: (the day in its\n` +
         "    name) and state: (open, answered or superseded)."
+    ),
+  SharedName: ({ slug, files }) =>
+    fail(
+      `${A.length(files)} decision files have the slug ${slug}: ${A.join(files, ", ")}. A decision's slug, its file\n` +
+        "    name without the date, is the repository's only one of it, so a `decision: <slug>` pointer names one file: add\n" +
+        "    the packet's name to each slug (2026-12-03-the-documentation-brief-matches.md) with git mv, and follow every\n" +
+        "    link to it."
     ),
   LinkUnread: ({ file, line, key, said }) =>
     fail(
@@ -122,7 +130,7 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
     ),
   Held: ({ frozen, decisions: count, supersessions }) =>
     out(
-      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named and say their state; ${supersessions} entries of supersedes: are answered by superseded_by:`
+      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named, no two alike, and say their state; ${supersessions} entries of supersedes: are answered by superseded_by:`
     )
 })
 
@@ -252,6 +260,10 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
     { concurrency: 1 }
   )
+  const shared = A.map(
+    A.filter(R.toEntries(A.groupBy(own, slugOfFile)), ([, named]) => A.length(named) > 1),
+    ([slug, named]) => DecisionsFinding.cases.SharedName.make({ slug, files: named })
+  )
   const unwhole = A.map(read, ({ file, text }) => lacks(file, text))
   const linked = supersession(read)
   const refused = A.flatten([
@@ -259,6 +271,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     A.flatten(frozen),
     fresh,
     A.flatten(unwhole),
+    shared,
     linked.findings
   ])
   return A.isReadonlyArrayNonEmpty(refused)
