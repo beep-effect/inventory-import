@@ -15,9 +15,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("CheckRule")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What SQLite's `typeof()` answers for a stored value a column may hold: text, an integer or a real.
@@ -26,7 +24,7 @@ const $I = $D1Id.create("CheckRule")
  */
 // literal-case: SQLite storage classes.
 export const StoredType = LiteralKit(["text", "integer", "real"]).pipe(
-  $I.annoteSchema("StoredType", { description: "What typeof() answers for a stored value: text, integer or real" })
+  $I.annotate("StoredType", { description: "What typeof() answers for a stored value: text, integer or real" })
 )
 
 /**
@@ -54,7 +52,7 @@ export declare namespace StoredType {
  */
 // literal-case: SQLite column affinities.
 export const Affinity = LiteralKit(["integer", "text", "blob", "real", "numeric"]).pipe(
-  $I.annoteSchema("Affinity", { description: "What SQLite does to a value of a column before storing it" })
+  $I.annotate("Affinity", { description: "What SQLite does to a value of a column before storing it" })
 )
 
 /**
@@ -82,7 +80,7 @@ export const CheckLiteral = S.Union([
   S.String.pipe(S.annotateKey({ description: "A text literal" })),
   S.Finite.pipe(S.annotateKey({ description: "A number literal" })),
   S.Boolean.pipe(S.annotateKey({ description: "A boolean literal, stored as 1 or 0" }))
-]).pipe($I.annoteSchema("CheckLiteral", { description: "One literal a check's list may hold" }))
+]).pipe($I.annotate("CheckLiteral", { description: "One literal a check's list may hold" }))
 
 /**
  * The decoded value of `CheckLiteral`.
@@ -109,7 +107,7 @@ export class Bound extends S.Opaque<Bound, { readonly brand: unique symbol }>()(
   S.Struct({
     value: S.Finite.pipe(S.annotateKey({ description: "Where the range ends" })),
     exclusive: S.Boolean.pipe(S.annotateKey({ description: "Whether the value itself is outside the range" }))
-  }).pipe($I.annoteSchema("Bound", { description: "One end of a range of numbers" }))
+  }).pipe($I.annotate("Bound", { description: "One end of a range of numbers" }))
 ) {}
 
 /**
@@ -149,7 +147,7 @@ export class ValueRule extends S.Opaque<ValueRule, { readonly brand: unique symb
     maxLength: S.Option(S.Natural).pipe(
       S.annotateKey({ description: "The most UTF-16 code units of a text. None: no most" })
     )
-  }).pipe($I.annoteSchema("ValueRule", { description: "One kind of value a column may hold, and its bounds" }))
+  }).pipe($I.annotate("ValueRule", { description: "One kind of value a column may hold, and its bounds" }))
 ) {}
 
 /**
@@ -180,7 +178,7 @@ export class ColumnRule extends S.Opaque<ColumnRule, { readonly brand: unique sy
     values: S.Array(ValueRule).pipe(
       S.annotateKey({ description: "The kinds of value the column may hold, any one of them" })
     )
-  }).pipe($I.annoteSchema("ColumnRule", { description: "What a column's check holds" }))
+  }).pipe($I.annotate("ColumnRule", { description: "What a column's check holds" }))
 ) {}
 
 /**
