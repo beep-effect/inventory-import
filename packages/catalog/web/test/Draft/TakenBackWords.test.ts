@@ -33,8 +33,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
-import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import {
   acceptsWords,
   confirmHeldBack,
@@ -125,8 +125,8 @@ const worldOn = (options: {
     }
   }).pipe(
     Effect.map((registry) => {
-      registry.set(importView(id), viewAt({ id, revision: 10, ...parts }))
-      registry.mount(importViewShown(id))
+      registry.set(importViewOf(id), viewAt({ id, revision: 10, ...parts }))
+      registry.mount(importViewShownOf(id))
       registry.mount(reviewLocal(id))
       registry.mount(followDraft(id))
       const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)

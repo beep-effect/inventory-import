@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./Ending": "./src/Ending.rules.ts",
     "./HelpTree": "./src/HelpTree.schema.ts",
     "./Mount": "./src/Mount.ts",
     "./Walk": "./src/Walk.rules.ts"

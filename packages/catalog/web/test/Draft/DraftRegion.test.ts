@@ -28,7 +28,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   draftEvents,
   followDraft,
@@ -124,7 +124,7 @@ const worldOn = (options: {
     idleTTL: O.some(120)
   }).pipe(
     Effect.map((registry) => {
-      registry.set(importView(id), atRevision({ revision: 10 }))
+      registry.set(importViewOf(id), atRevision({ revision: 10 }))
       return {
         registry,
         atRevision,
@@ -132,14 +132,14 @@ const worldOn = (options: {
         /** The Review step is drawn: what it mounts, and the region of the epoch it is drawn at. */
         open: () => {
           const stops = [
-            registry.mount(importViewShown(id)),
+            registry.mount(importViewShownOf(id)),
             registry.mount(reviewLocal(id)),
             registry.mount(followDraft(id)),
             registry.mount(reviewStateAt(id)(registry.get(regionEpoch(id))))
           ]
           return () => {
             for (const stop of stops) stop()
-            registry.mount(importView(id))
+            registry.mount(importViewOf(id))
           }
         },
         /** The person leaves a row out, in the region. */
@@ -161,7 +161,7 @@ const worldOn = (options: {
           const state = registry.get(reviewState(id))
           return [R.keys(saved(state)), state.undo.length] as const
         },
-        give: (view: ImportView) => registry.set(importView(id), view),
+        give: (view: ImportView) => registry.set(importViewOf(id), view),
         happened: (event: DraftEvent) => registry.set(draftEvents(id), event),
         /** Which region the draft is at: one more each time the region must start again. */
         epoch: () => registry.get(regionEpoch(id))

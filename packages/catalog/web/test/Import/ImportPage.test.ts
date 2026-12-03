@@ -21,17 +21,23 @@ import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
-import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
+import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
+import {
+  followRemovalOf,
+  importTableOf,
+  importViewOf,
+  importViewShownOf
+} from "@inventory/catalog-web/Import/ImportView.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { emptyTable } from "./support/catalog.ts"
-import { importNo, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
-import type { RenderBodyFailed, RenderFailed } from "./support/render.ts"
-import { rendered } from "./support/render.ts"
-import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
+import { emptyTable } from "../support/catalog.ts"
+import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
+import { rendered } from "../support/render.ts"
+import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 const id = importNo(98)
 
@@ -52,8 +58,8 @@ const mounted = vi.mocked(useAtomMount)
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
-vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
-vi.mock("../src/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
+vi.mock("../../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
+vi.mock("../../src/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
 type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
 type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
@@ -88,8 +94,8 @@ const world = Effect.fnUntraced(function* (
     asked: O.some(session.asked)
   })
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
-  registry.mount(importViewShown(id))
-  registry.mount(importTable(id))
+  registry.mount(importViewShownOf(id))
+  registry.mount(importTableOf(id))
   return { registry, server }
 })
 
@@ -131,16 +137,16 @@ describe("the import page", () => {
       const before = yield* drawn(t.registry)
       expect([says(before), inStepBox(before)]).toEqual([["THE REVIEW"], true])
       t.server.current = { ...t.server.current, answer: down }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* readsAnswer
       const after = yield* drawn(t.registry)
       expect([says(after), inStepBox(after)]).toEqual([[line, "THE REVIEW"], true])
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       const asking = yield* drawn(t.registry)
       expect(says(asking)).toEqual([line, "THE REVIEW"])
       yield* readsAnswer
       t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* readsAnswer
       const back = yield* drawn(t.registry)
       expect(says(back)).toEqual(["THE REVIEW"])
@@ -153,12 +159,12 @@ describe("the import page", () => {
       const t = yield* world(pageStart)
       yield* readsAnswer
       t.server.current = { ...t.server.current, answer: notFound }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* readsAnswer
       const found = yield* drawn(t.registry)
       expect(says(found)).toEqual([gone])
-      importView(id).askAgain(t.registry, O.none())
-      expect(t.registry.get(importView(id)).waiting).toBe(true)
+      importViewOf(id).askAgain(t.registry, O.none())
+      expect(t.registry.get(importViewOf(id)).waiting).toBe(true)
       const asking = yield* drawn(t.registry)
       expect(says(asking)).toEqual([gone])
     })
@@ -181,13 +187,13 @@ describe("the import page", () => {
       yield* readsAnswer
       yield* drawn(t.registry)
       const follows = (atom: Atom.Atom<unknown>) => A.some(mounted.mock.calls, ([one]) => one === atom)
-      expect([follows(followRemoval(id)), follows(readAgainWhenBack(id))]).toEqual([true, true])
+      expect([follows(followRemovalOf(id)), follows(readAgainWhenBackOf(id))]).toEqual([true, true])
       // Found gone too: there is no step then, and the page still follows it.
       t.server.current = { ...t.server.current, answer: notFound }
-      importView(id).askAgain(t.registry, O.none())
+      importViewOf(id).askAgain(t.registry, O.none())
       yield* readsAnswer
       yield* drawn(t.registry)
-      expect(follows(followRemoval(id))).toBe(true)
+      expect(follows(followRemovalOf(id))).toBe(true)
     })
   )
 
@@ -195,21 +201,41 @@ describe("the import page", () => {
     "reads what could not be read again by itself: online, or once the server has answered anything",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(pageStart)
-      t.registry.mount(readAgainWhenBack(id))
+      t.registry.mount(readAgainWhenBackOf(id))
       yield* readsAnswer
       for (const back of [() => window.dispatchEvent(new Event("online")), () => serverAnswered(200)]) {
         t.server.current = { ...t.server.current, answer: down }
-        importView(id).askAgain(t.registry, O.none())
+        importViewOf(id).askAgain(t.registry, O.none())
         yield* readsAnswer
-        expect(AsyncResult.isFailure(t.registry.get(importView(id)))).toBe(true)
+        expect(AsyncResult.isFailure(t.registry.get(importViewOf(id)))).toBe(true)
         t.server.current = {
           ...t.server.current,
           answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() }))
         }
         back()
         yield* readsAnswer
-        expect(AsyncResult.isSuccess(t.registry.get(importView(id)))).toBe(true)
+        expect(AsyncResult.isSuccess(t.registry.get(importViewOf(id)))).toBe(true)
       }
+    })
+  )
+
+  it.effect(
+    "reads the import again when the person asks, and only what could not be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world(down)
+      yield* readsAnswer
+      const failed = [AsyncResult.isFailure(t.registry.get(importViewOf(id))), t.server.current.reads]
+      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
+      t.registry.set(readAgain, id)
+      yield* readsAnswer
+      const after = [AsyncResult.isSuccess(t.registry.get(importViewOf(id))), t.server.current.reads]
+      t.registry.set(readAgain, id)
+      yield* readsAnswer
+      expect([failed, after, t.server.current.reads]).toEqual([
+        [true, failed[1]],
+        [true, Number(failed[1]) + 1],
+        Number(failed[1]) + 1
+      ])
     })
   )
 })
