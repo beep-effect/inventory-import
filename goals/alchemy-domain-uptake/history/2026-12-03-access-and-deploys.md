@@ -28,11 +28,12 @@ deployed for this note.
 
 Each step below is Benjamin's, or is done by an agent only after his yes for that one step.
 
-1. **Measure on staging** again once it has deployed a commit with #723; the baseline, on the old key, is below. The brief asks for the group act and one confirm measured on a deployed stage before the
+1. **Measure on staging**: done, before and after #723, both below. The brief asks for the group act and one confirm measured on a deployed stage before the
    Review step moves. Sign in on staging with a test account, load `items_messy.csv`, accept one fix for a group of
    rows and note the time to the saved state, then confirm the 155 items and note the time from the press to the
    Result step. Do it once on a stage with no items (cold) and once again (warm).
-2. **Watch D1's limits on that confirm.** Since #723, `ItemRows` writes up to 100 events in one D1 batch, about 300
+2. **Watch D1's limits on that confirm**: it held, as the second measurement below shows; the model Worker's
+   log was not read. Since #723, `ItemRows` writes up to 100 events in one D1 batch, about 300
    statements in one invocation. The paid plan allows 1,000 queries an invocation. A cold confirm of 155 items on
    staging that ends on the Result step with 155 stored shows it holds; a failure would show in the model Worker's
    log as a D1 error on `ItemRows.write`.
@@ -67,6 +68,32 @@ the screen, read once; no request answered 400 or above during any of them.
 - **Not checked:** the model Worker's log, a confirm while another person reviews, and the time of the first group
   act. Staging was left as found but for its history: Sample Supply Co. has 0 items and one import marked "Taken
   back".
+
+## After the rekey, measured on staging the same day
+
+Staging deployed b25e7f48 at 12:01 UTC (run 47101501517), the first deploy since 2026-12-02; it holds #699, #723 and
+#757. Measured the same way, as elena@sample-supply.test, from 0 items.
+
+| Step | What the screen read | Before (e5202eb9) | After (b25e7f48) |
+| --- | --- | --- | --- |
+| Review of the file | "200 rows read", Ready 155 | about 13 s | 15.4 s |
+| Cold confirm, "Import 159 items" | Imported 159, Not imported 41, Already there 0, All 200 | 12.3 s | 10.4 s |
+| Items after it | "159 items" | not read | read |
+| The same file again | Ready 0, Already there 159 | 11.4 s | 13.9 s |
+| Take back, "Take back 159 items" | "removed 159 items"; Items read "0 items" | 6.9 s | 8.7 s |
+
+- **The rekey holds on Cloudflare.** The cold confirm of 159 items ended on the Result step with 159 stored, and no
+  request answered 400 or above: the batch of up to 100 events in one D1 write stays inside D1's limits there.
+- **It is no faster and no slower on Cloudflare**, within what one reading each can show. The gain is the local
+  stack's.
+- **A notice that is wrong for about five seconds.** Right after "Use finished-goods for the 2 ticked", the review
+  showed "1 decision is not saved yet. The server did not take it. It is kept in this browser and sent with your
+  next decision, or now. … Save again" from 0.1 s to 4.9 s after the press, then it went away by itself with the
+  decision saved (it held after a reload). Every request in that time answered 200. A reload inside those five
+  seconds asks whether to leave the page. The same notice showed for a moment on the old build, so the rekey did not
+  bring it. It is `packages/catalog/web`'s, which is frozen until ui-grammar step 12; not looked into further.
+- **Not checked:** the model Worker's log, and a confirm while another person reviews. Staging was left with 0 items
+  in Sample Supply Co. and three imports in its history, two "Taken back" and one never confirmed.
 
 ## Reported upstream today
 
