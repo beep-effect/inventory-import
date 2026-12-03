@@ -406,9 +406,10 @@ copied tests included, with no override.
 `Str.includes("x")(name)`, `R.toEntries(r)`); `concurrency` stated on every `Effect.forEach` and `Effect.all`
 (`{ concurrency: 1 }` keeps them sequential); no `yield*` inside a call's arguments (yield, then call); time from
 `Clock` or `DateTime`, randomness from `Random`, ids from `effect/crypto/SecureRandom`, logs through `Effect.log`, never
-`console`; service keys that follow the package and path (`"@inventory/app/server/Activities"`, as the
-`deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
+`console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
+
+A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is

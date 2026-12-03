@@ -195,6 +195,12 @@ turbo.json                   check, lint, test, test:slow, build and dev per pac
 The browser calls the API through a client derived from the contract in `src/api/`, so payloads and errors are typed
 end to end. Storage is Cloudflare D1.
 
+A package names its schemas, services and domain blocks from `src/internal/identity.ts`, with
+`export const $I = Identity.make("<npm name>")`. Use `$I.id("Name")` where a constructor takes a string,
+`$I.annotate("Name", { description })` in a plain schema's pipe and `$I.named("Name", { description })`
+for a block's record or the wire side of a schema ([Identity](docs/standards/identity.md)).
+A package not yet swept still uses the old composer.
+
 ### New to Effect
 
 Effect runs the server because it gives a lot for little code. Every request and every function written with
