@@ -15,13 +15,15 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { eq } from "drizzle-orm"
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { getTableConfig, index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -283,6 +285,19 @@ const roundTrip = Effect.fnUntraced(function* <
   D1Error | S.SchemaError,
   D1 | Drizzle | Row["EncodingServices"] | Row["DecodingServices"]
 > {
+  const encoded = S.toEncoded(trip.Row).ast
+  expect(
+    SchemaAST.isObjects(encoded) &&
+      A.sort(
+        A.map(encoded.propertySignatures, (p) => String(p.name)),
+        Str.Order
+      )
+  ).toEqual(
+    A.sort(
+      A.map(getTableConfig(trip.table).columns, (column) => column.name),
+      Str.Order
+    )
+  )
   const d1 = yield* D1
   const insert = yield* Drizzle.statement({
     Request: trip.Row,

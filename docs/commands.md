@@ -52,6 +52,8 @@ says the same, with its flags and an example.
 | `bun run config-sync` | `bun run beep config-sync`: Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` or `@better-auth/core` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
 | `bun run configs:check` | `bun run beep laws configs`: The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
 | `bun run conflict-markers:check` | `bun run beep laws conflict-markers`: No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
+| `bun run db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
+| `bun run db:migrate` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
 | `bun run decision-pointers:check` | `bun run beep laws decision-pointers`: Each `decision: <slug>` line in a comment names one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolves (`docs/laws.md`) |
 | `bun run defaults:check` | `bun run beep laws defaults`: Absence, starting values and clean-ups are a schema's: no file holds more than its baseline allows of fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema. The baseline is compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
@@ -609,6 +611,8 @@ The local database
 | `bun run beep app db migrate` | Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run beep app db reset` | Delete the local database and migrate an empty one |
 | `bun run beep app db accounts` | Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development |
+| `bun run beep app db make-migrations` | Generate a named migration or check that the declarations, snapshot and migrated database agree. |
+| `bun run beep app db studio` | Open Studio on the local Alchemy or Vite SQLite database. |
 
 ### `bun run beep app auth`
 
@@ -681,8 +685,11 @@ The ontology's own commands: write its generated files, and run the reasoner on 
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
 | `bun run --cwd apps/inventory build` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
+| `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
+| `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:migrate` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
+| `bun run --cwd apps/inventory db:studio` | `bun run beep app db studio`: Open Studio on the local Alchemy or Vite SQLite database. |
 | `bun run --cwd apps/inventory dev:https` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run beep app dev https`: Start the dev server over HTTPS with a local certificate |
 | `bun run --cwd apps/inventory dev:portless` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `portless inventory vite` |
 | `bun run --cwd apps/inventory dev` | Runs `vite` |

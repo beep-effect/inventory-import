@@ -8,10 +8,13 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
 import { Change, ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -19,14 +22,27 @@ import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
+import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
+import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
+import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
-import { ListName, listCodecs } from "./importKit.ts"
+import { JournalEntry } from "./draftJournal.ts"
+import { copyFields, heldItemRows } from "./heldItemRows.ts"
+import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
+import { OutcomeRow } from "./importRows.ts"
+import { itemReadFields } from "./itemRow.ts"
+import { suggestionRows } from "./storedSuggestion.ts"
 
 /** A row of `importUploadChunk` under its stored names. */
 class ImportUploadChunkRecord extends S.Opaque<ImportUploadChunkRecord, { readonly brand: unique symbol }>()(
@@ -375,8 +391,163 @@ class ImportLineRowRecord extends S.Opaque<ImportLineRowRecord, { readonly brand
   }).annotate({ description: "The stored row of importLineRow" })
 ) {}
 
+const scope = {
+  organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
+  importId: ImportId.annotateKey({ description: "Import to which the row belongs" })
+}
+const journalPlace = {
+  ...scope,
+  stream: S.String.annotateKey({ description: "Journal stream that produced the row" }),
+  seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
+  position: S.Int.annotateKey({ description: "Position within the recorded input" })
+}
+const nullableMember = S.OptionFromNullOr(MemberId)
+
+/** All stored columns of `importUpload`, including those omitted from the reader. */
+class ImportUploadStorageRow extends S.Opaque<ImportUploadStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Upload.fields,
+    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
+    actorId: MemberId.annotateKey({ description: "Member who staged the upload" }),
+    actorName: S.String.annotateKey({ description: "Name recorded for the member who staged the upload" }),
+    requestKey: S.String.annotateKey({ description: "Browser key identifying a retried upload" }),
+    createdAt: D1Instant.annotateKey({ description: "When the row was created" })
+  }).annotate({ description: "The complete stored row of importUpload" })
+) {}
+
+/** All stored columns of `importDraft`, including those omitted from the reader. */
+class ImportDraftStorageRow extends S.Opaque<ImportDraftStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Struct.omit(Draft.fields, ["head", "moves", "takenBack", "confirmed"]),
+    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
+    actorId: MemberId.annotateKey({ description: "Member who staged the upload" }),
+    headJson: Draft.fields.head,
+    movesJson: Draft.fields.moves,
+    takenBackJson: Draft.fields.takenBack,
+    importedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at import" }),
+    importedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the draft was imported" }),
+    saves: S.Int.annotateKey({ description: "Number of saves recorded on the draft" }),
+    draftUploadJson: DraftStart.fields.activity.pipe(S.fromJsonString, S.OptionFromNullOr).annotateKey({
+      description: "Activity recorded when the projection staged the upload"
+    }),
+    draftChange: S.Int.annotateKey({ description: "Change last applied by the draft projection" }),
+    draftStanding: DraftStanding.annotateKey({ description: "Standing stored by the draft projection" })
+  }).annotate({ description: "The complete stored row of importDraft" })
+) {}
+
+/** All stored columns of `confirmPlan`, including those omitted from the reader. */
+class ConfirmPlanStorageRow extends S.Opaque<ConfirmPlanStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...ExpiringConfirmPlan.fields,
+    generation: S.OptionFromNullOr(ExpiringConfirmPlan.fields.generation),
+    ...Struct.pick(StagedConfirmPlan.fields, ["seen", "shown", "planAt", "digest"]),
+    kept: S.BooleanFromBit.annotateKey({ description: "Whether this confirm plan was kept" })
+  }).annotate({ description: "The complete stored row of confirmPlan" })
+) {}
+
+/** All stored columns of `importDraftFact`, including those omitted from the reader. */
+const ImportDraftFactStorageRow = S.Union([
+  S.Struct({ ...journalPlace, ...JournalEntry.cases.fact.fields }),
+  S.Struct({ ...journalPlace, ...JournalEntry.cases.act.fields })
+])
+  .pipe(S.toTaggedUnion("kind"))
+  .annotate({ description: "The complete stored row of importDraftFact" })
+
+/** All stored columns of `itemRowCopy`, including those omitted from the reader. */
+class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...copyFields,
+    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
+    stream: S.String.annotateKey({ description: "Journal stream that produced the row" }),
+    seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
+    restored: S.BooleanFromBit.annotateKey({ description: "Whether this stored copy has been restored" })
+  }).annotate({ description: "The complete stored row of itemRowCopy" })
+) {}
+
+/** All stored columns of `importOutcome`, including those omitted from the reader. */
+class ImportOutcomeStorageRow extends S.Opaque<ImportOutcomeStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({ ...OutcomeRow.fields, ...scope }).annotate({ description: "The complete stored row of importOutcome" })
+) {}
+
+/** All stored columns of `importOutcomeRow`, including those omitted from the reader. */
+class ImportOutcomeRowStorageRow extends S.Opaque<ImportOutcomeRowStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...BatchOutcome.fields,
+    decidedBy: S.fromJsonString(DecidedBy).annotateKey({ description: "Source of the decision as stored JSON" }),
+    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" })
+  }).annotate({ description: "The complete stored row of importOutcomeRow" })
+) {}
+
+/** All stored columns of `importSuggestion`, including those omitted from the reader. */
+class ImportSuggestionStorageRow extends S.Opaque<ImportSuggestionStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...suggestionRows.selected.fields,
+    ...scope,
+    askedById: MemberId.annotateKey({ description: "Member who requested the suggestion" }),
+    createdAt: D1Instant.annotateKey({ description: "When the row was created" })
+  })
+    .pipe(S.encodeKeys({ from: "fromValue", to: "toValue", column: "columnIndex", by: "madeBy" }))
+    .annotate({ description: "The complete stored row of importSuggestion" })
+) {}
+
+/** All stored columns of `item`, including those omitted from the reader. */
+class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...itemReadFields,
+    ...scope,
+    skuKey: S.String.annotateKey({ description: "Normalized stock code used for lookup" }),
+    batchId: S.String.annotateKey({ description: "Confirm that produced the item" }),
+    sourceRow: S.Int.annotateKey({ description: "Row number in the imported file" }),
+    sourcePart: S.Int.annotateKey({ description: "Part of the source row" }),
+    createdById: MemberId.annotateKey({ description: "Member who created the item" }),
+    updatedById: nullableMember.annotateKey({ description: "Member who last updated the item" }),
+    updatedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at the last item update" }),
+    updatedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the row was last updated" })
+  }).annotate({ description: "The complete stored row of item" })
+) {}
+
+/** All stored columns of `importBatch`, including those omitted from the reader. */
+class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...batchReadFields,
+    ...scope,
+    confirmedById: MemberId.annotateKey({ description: "Member who confirmed the import" }),
+    takenBackById: nullableMember.annotateKey({ description: "Member who took back the import" })
+  }).annotate({
+    description: "The complete stored row of importBatch"
+  })
+) {}
+
+/** All stored columns of `importDecision`, including those omitted from the reader. */
+class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...scope,
+    rowId: S.String.annotateKey({ description: "Row the decision settles" }),
+    decisionJson: S.fromJsonString(RowDecision).annotateKey({ description: "Stored row decision as JSON" }),
+    decidedById: MemberId.annotateKey({ description: "Member who settled the decision" }),
+    decidedByName: S.String.annotateKey({ description: "Name recorded when the decision was settled" }),
+    updatedAt: D1Instant.annotateKey({ description: "When the row was last updated" }),
+    savedRevision: S.Int.annotateKey({ description: "Revision at which the decision was saved" }),
+    lastSavedById: nullableMember.annotateKey({ description: "Member who last saved the decision" }),
+    lastSavedRevision: S.Int.annotateKey({ description: "Revision of the most recent save" }),
+    draftHolds: S.OptionFromNullOr(S.Int).annotateKey({ description: "Change number recorded by the draft projection" })
+  }).annotate({ description: "The complete stored row of importDecision" })
+) {}
+
 /** Row codecs by stored table name. */
 export const catalogRows = {
+  importUpload: ImportUploadStorageRow,
+  importDraft: ImportDraftStorageRow,
+  confirmPlan: ConfirmPlanStorageRow,
+  importDraftFact: ImportDraftFactStorageRow,
+  itemRow: heldItemRows.created,
+  itemRowCopy: ItemRowCopyStorageRow,
+  importOutcome: ImportOutcomeStorageRow,
+  importOutcomeRow: ImportOutcomeRowStorageRow,
+  importSuggestion: ImportSuggestionStorageRow,
+  item: ItemStorageRow,
+  importBatch: ImportBatchStorageRow,
+  importDecision: ImportDecisionStorageRow,
   importUploadChunk: ImportUploadChunkRecord,
   importChunk: ImportChunkRecord,
   importChange: ImportChangeRecord,
