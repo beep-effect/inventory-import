@@ -4,6 +4,7 @@ import * as O from "effect/Option"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { Proposal } from "@inventory/catalog-domain/Review/values/Proposal.value"
 import { firstSentence } from "@inventory/catalog-web/Review/CellForms.rules"
 import { DimensionsForm } from "@inventory/catalog-web/Review/DimensionsForm.component"
@@ -32,10 +33,10 @@ it("names the source and each reading when a proposal asks a question", () => {
         kind: "spaces",
         to: "A",
         alternatives: [""],
-        labels: [{ _tag: "Legacy", text: "Printed code" }],
+        labels: [ProposalEvidence.cases.Legacy.make({ text: "Printed code" })],
         by: "rule",
         confidence: "low",
-        basis: { _tag: "Legacy", text: "As printed" },
+        basis: ProposalEvidence.cases.Legacy.make({ text: "As printed" }),
         suggestionId: O.none(),
         group: "sku",
         lossless: false
