@@ -2,8 +2,10 @@
  * The model Worker's D1 client (host-02) on a test database in workerd: `D1.layerFromClient` over Alchemy's
  * `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
  * a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
- * written against `D1` keeps its batch all or none on this Worker too. Each run is in a scope of its own, as each
- * event of a Worker is: the client opens once per execution and is never reached outside one.
+ * written against `D1` keeps its batch all or none on this Worker too. `Drizzle` (`@beep/d1/Drizzle`) sits on the same
+ * deferred client unchanged: building it reads nothing, a read built with it runs inside an execution, and the check
+ * a refused batch broke is named in what reaches us. Each run is in a scope of its own, as each event of a Worker is:
+ * the client opens once per execution and is never reached outside one.
  *
  * @packageDocumentation
  */
@@ -13,14 +15,17 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+import { CheckParts, refusedCheck } from "@beep/d1/D1Check"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { boundDatabase } from "../src/Bindings.rules.ts"
 import { modelD1 } from "../src/Database.layer.ts"
@@ -33,13 +38,14 @@ const TestDatabase = D1Test.layer(
 )
 
 /**
- * The Worker's client, on the test database's binding and nothing else of the test layer. The binding is read once,
- * when the Layer is built, as a Worker reads its own at its start: the client drops what its source requires, since
- * each execution of a Worker provides only the runtime's own services.
+ * The Worker's client, on the test database's binding and nothing else of the test layer, with `Drizzle` over it as a
+ * store moved to Drizzle will add it. The binding is read once, when the Layer is built, as a Worker reads its own at
+ * its start: the client drops what its source requires, since each execution of a Worker provides only the runtime's
+ * own services.
  */
 const OnBinding = D1Binding.pipe(
   Effect.service,
-  Effect.map((db) => modelD1(boundDatabase({ DB: db }))),
+  Effect.map((db) => Drizzle.layer.pipe(Layer.provideMerge(modelD1(boundDatabase({ DB: db }))))),
   Layer.unwrap,
   Layer.provide(TestDatabase)
 )
@@ -96,6 +102,9 @@ describe("the model Worker's D1 client", () => {
           .pipe(Effect.flip)
         expect(failed.stage).toBe("execute")
         expect(Cause.pretty(Cause.fail(failed.cause))).toContain("note_body_nonempty")
+        expect(refusedCheck(failed)).toEqual(
+          O.some(CheckParts.make({ table: "note", column: "body", rule: "nonempty" }))
+        )
         const after = yield* all(undefined)
         expect(after).toEqual(before)
         const second = Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })
@@ -103,6 +112,28 @@ describe("the model Worker's D1 client", () => {
         yield* d1.batch([insert(second), insert(third)])
         const written = yield* all(undefined)
         expect(written).toEqual([...before, third, second])
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "reads with Drizzle on the deferred client, beside a hand-written write, in one execution",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        D1Error | S.SchemaError | SqlError.SqlError,
+        D1 | Drizzle | SqlClient.SqlClient
+      > {
+        const d1 = yield* D1
+        const { insert } = yield* statements
+        const drizzled = SqlSchema.findAll({
+          Request: S.Void,
+          Result: Note,
+          // apps/model/test may not import drizzle-orm (TB-4), so the read is effect-d1's raw select, not a builder.
+          execute: () => Drizzle.query((db) => db.all("SELECT id, body, writtenAt FROM note WHERE id = 'four'"))
+        })
+        const four = Note.make({ id: NoteId.make("four"), body: "Fourth", writtenAt })
+        yield* d1.run(insert(four))
+        const rows = yield* drizzled(undefined)
+        expect(rows).toEqual([four])
       }, Effect.scoped)
     )
   })

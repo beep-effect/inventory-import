@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 4: the driver, designed and probed"
-description: The design of step 4 of goals/drizzle (the Drizzle service in @beep/d1, the bridge into D1.batch, the date and bigint column types, the refused check as a named defect, the D1Test Drizzle layer, the tests) and what four throwaway probes outside the tree showed on 2026-12-03 before any code was written.
+description: The design of step 4 of goals/drizzle (the Drizzle service in @beep/d1, the bridge into D1.batch, the date and bigint column types, the refused check as a named defect, the D1Test Drizzle layer, the tests), what four throwaway probes outside the tree showed on 2026-12-03 before any code was written, and what was then built, with the one part held for Benjamin.
 from: goals/drizzle
 ---
 
@@ -245,3 +245,61 @@ database (155 items) and is seen on screen before the pull request.
   test fails as production would.
 - **Unused exports until step 6 and 13.** `DrizzleColumn` and most of `Drizzle` have only tests as users at first;
   whether the repository's unused-export check counts a test is to be seen when it runs.
+
+## Built, 2026-12-03
+
+Everything of the design but the die, which waits on Benjamin's answer below.
+
+- **`@beep/d1/D1Check`** (`src/D1Check.schema.ts`): `CheckParts` and `CheckName`, a `TemplateLiteralParser` of three
+  camelCase segments joined by `_`, decoded into `{ table, column, rule }` and written back; and `refusedCheck`, the
+  reader, as a pure function beside the schema it decodes with (SF-8) rather than in `src/internal/`, since until the
+  die is wired it is the entry a host or a test reads a refused check with. It follows `cause`, a `SqlError`'s
+  `reason` and a `Cause`'s failures and defects, eight links at most, and keeps only the name.
+- **`@beep/d1/Drizzle`** (`src/Drizzle.service.ts`): as designed, with one change of shape: `build` takes one value,
+  `{ request, db }`, since the dual law refuses a named function of two. `Drizzle.query` turns a builder that throws
+  into a `D1Error` at `encode`, and a failed query into one at `execute`.
+- **`@beep/d1/DrizzleColumn`** (`src/DrizzleColumn.rules.ts`): `date` and `bigint` as designed.
+- **`D1Test.layer`** gives `Drizzle` too; no caller changed.
+- **Not built, on purpose:** `D1CheckRefused`, and the die in `D1.run` and `D1.batch`; the 100-value guard (left
+  open by the design; nothing calls the bridge with a long list before step 13, and TB-15 already sends a long list
+  through `json_each`). The fixture table lives in its own folder, `test/fixtures/checked migrations/`, so the
+  boundary test that counts the files of `note migrations` is unchanged.
+
+### What the research left unchecked, now proved
+
+- **A Drizzle-built statement in a real D1 batch: proved** on local workerd by
+  `packages/drivers/d1/test/Drizzle.slow.test.ts`: a Drizzle-built and a hand-written insert commit in one `D1.batch`
+  in either order, and a batch writes neither row when the hand-written one breaks the primary key or the
+  Drizzle-built one breaks a named check. Not on a deployed D1.
+- **drizzle rc.6 against effect 4.2.0: proved** for what we use: `tsrs` over `@beep/d1` with the repository's
+  profile (skipLibCheck on) reports nothing, and every effect-d1 path the tests take runs (`make`, a select, a raw
+  `db.all`, `$client.unsafe`). With skipLibCheck off drizzle's own declarations fail, as the probes found; nothing
+  here turns it off.
+- **effect-d1 on the model Worker's lazy client: proved** by `apps/model/test/Database.slow.test.ts`: `Drizzle.layer`
+  over `modelD1` builds, and a Drizzle read (effect-d1's `db.all`; `apps/model/test` may not import `drizzle-orm`, so
+  not a builder) answers the row a hand-written write put there, in one execution. A Drizzle-built write in a batch
+  on that client was shown by probe (d) only. Building the layer reads nothing of its client
+  (`packages/drivers/d1/test/Drizzle.test.ts`, a client that counts every read).
+- **Better Auth's adapter with a custom date column: in part.** The column writes a `Date` as its ISO text
+  (`Drizzle.test.ts`) and a plain `drizzle-orm/d1` instance stores and compares the text (`Drizzle.slow.test.ts`);
+  the adapter itself is still step 6's and step 9's.
+
+### Checks run
+
+Recorded in the commit's hand-back; the step 2 and step 3 conflict in `boundaries:check`
+(`apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` imports `@beep/d1` outside the server side) is still
+there, unchanged by this step. The messy sample was not taken through Confirm: no code the app runs changed (the app
+imports none of the new entries, and `D1.run` and `D1.batch` are as they were).
+
+### Needs Benjamin
+
+**What a refused check dies with.** The decision says it "dies with an Invariant naming the table and the check".
+`@beep/d1` is a driver and may import only drivers and the foundation, not `@inventory/kernel`, where `Invariant`
+lives; the die law allows "an `Invariant` or another tagged error".
+
+1. **(Recommended)** `D1CheckRefused { table, check }`, the driver's own tagged defect beside `D1BatchMismatch`. It
+   names the table and the check and reaches the person as the same "on our side" sentence. Nothing in the
+   dependency rules changes.
+2. Move `Invariant` to a foundation package both may import. A wider change outside this goal.
+3. Let `@beep/d1` fail with a typed error and have each host turn it into `Invariant`. Every store then repeats the
+   same mapping.

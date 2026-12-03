@@ -13,9 +13,11 @@ My rules, 2026-12-03. The work is [goals/drizzle](../../goals/drizzle/PLAN.md); 
 
 **Most of this is not built yet.** Today the pins exist and are held (TB-1), the laws that place a table and keep
 Drizzle in its place are built (TB-2 to TB-4), the fourteen migrations are re-housed into drizzle-kit's folders and
-`db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2); nothing else
-is: no package depends on Drizzle, no `*.table.ts` exists, and Better Auth still runs on its Kysely
-dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
+`db migrate` makes a local ledger name each both by its folder and by its flat file (TB-13, step 2), and the driver is
+built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service with its bridge into `D1.batch`
+(TB-15), the reader of a refused check's name (TB-16, the reader only), and the `date` and `bigint` column types
+(TB-17). Nothing else is: no `*.table.ts` exists, no store queries through Drizzle, and Better Auth still runs on its
+Kysely dialect ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
 The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page disagree, this page wins.
@@ -245,9 +247,19 @@ turned into a statement by the bridge and run in `D1.batch`, beside any hand-wri
 stays one batch. A long list still goes as `json_each` pieces, since D1 binds at most 100 values
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-drizzle-writes-run-in-effects-sql-batch.md)).
 
-Check: not built yet: step 4 builds the service and the bridge, with the slow test of a Drizzle-built write and a
-hand-written statement committing together and failing together. No law refuses `db.query` or `db.transaction`;
-review holds that.
+Check: built in step 4. `@beep/d1/Drizzle` (`Drizzle.layer` over the `D1Client` in context, `paramsInErrors` off, no
+relations) gives `Drizzle.statement`, which encodes a request, builds the write inside `Effect.try` (a builder that
+throws is a `D1Error` at `encode`, and nothing is sent) and hands its `.toSQL()` to the client as the statement
+`D1.run` and `D1.batch` take, and `Drizzle.query`, a read for `SqlSchema`'s `execute`.
+`packages/drivers/d1/test/Drizzle.slow.test.ts` runs, on local workerd: a Drizzle-built insert read back by a Drizzle
+select and decoded by its row schema; a Drizzle-built and a hand-written insert committing in one batch, either
+first; a batch writing neither when the hand-written one breaks the primary key, or when the Drizzle-built one breaks
+a check; and `set({})` failing at `encode` alone and in a batch. `test/Drizzle.test.ts` builds the layer over a client
+that counts every read of it: none. `apps/model/test/Database.slow.test.ts` runs a Drizzle read on the model Worker's
+deferred client, in one execution with a hand-written write (that folder may not import `drizzle-orm`, so the read is
+effect-d1's raw `db.all`, not a builder). No law refuses `db.query` or `db.transaction`; review holds that. Not
+built: the 100-value limit D1 puts on one statement is not enforced by the bridge, and local workerd was not seen to
+refuse more.
 
 ### TB-16. A refused check is a named defect
 
@@ -257,7 +269,16 @@ table and the check; the person sees the "on our side" sentence with a reference
 content is shown or logged, and drizzle's `paramsInErrors` stays off
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-refused-check-is-a-named-defect.md)).
 
-Check: not built yet: step 4's test.
+Check: built in part, in step 4. `refusedCheck` (`@beep/d1/D1Check`) reads the name from D1's message
+(`CHECK constraint failed: <name>: SQLITE_CONSTRAINT …`), following a `D1Error`, a `SqlError`'s `reason` or a `Cause`
+down to it, and keeps only a name that decodes as a `CheckName` (TB-10's form); an unnamed check, a `UNIQUE` or a
+`FOREIGN KEY` failure names none. `packages/drivers/d1/test/Drizzle.slow.test.ts` reads `checked_body_nonempty` from a
+refused batch and the type guard `checked_count_count` from a refused `D1.run`, with neither bound value in
+`Cause.pretty`; `test/Drizzle.test.ts` reads each message form; `apps/model/test/Database.slow.test.ts` reads
+`note_body_nonempty` on the model Worker. Not built: the driver does not die yet. The decision names an `Invariant`,
+which lives in `@inventory/kernel`, a package `@beep/d1` may not import; which defect it dies with is Benjamin's
+question (goals/drizzle, step 4's history), so a refused check is still a `D1Error` at `execute` today. Not checked:
+the message's text on a deployed D1.
 
 ### TB-17. Better Auth's tables are ours, and it reaches them through its Drizzle adapter
 
@@ -282,7 +303,11 @@ counts not negative, `email = lower(email)`, the `invitation.status` and `member
 Benjamin's, asked on its own with its row count and an example
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-better-auths-tables-get-structural-checks-now.md)).
 
-Check: not built yet. Step 6 declares the tables with the `diffSchema` test against Better Auth's expected schema;
+Check: built in part. The two column types are `date` and `bigint` of `@beep/d1/DrizzleColumn` (step 4): each holds
+the row schema's encoded value (ISO text, a number), and a `Date` given to `date` is written as its ISO text.
+`packages/drivers/d1/test/Drizzle.slow.test.ts` writes both through a plain `drizzle-orm/d1` instance on the binding,
+reads `typeof` text and integer back, reads them unchanged through effect-d1, and compares a `where` on the date as
+text; `test/Drizzle.test.ts` writes a `Date` through the column. Not run: Better Auth's adapter on them. Step 6 declares the tables with the `diffSchema` test against Better Auth's expected schema;
 step 9 moves both Workers, with sign-in, sign-up by invitation and sign-out seen on screen; step 12 ships the checks
 and the index with the query-plan test.
 

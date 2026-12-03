@@ -29,6 +29,7 @@ import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
 
 import { D1Error } from "./D1.errors.ts"
 import { D1, D1Binding } from "./D1.service.ts"
+import { Drizzle } from "./Drizzle.service.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Test")
@@ -172,10 +173,13 @@ export class D1Test {
       }).pipe(Effect.withSpan("D1Test.seed"))
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
 
-  /** A fresh in-memory D1 with every migration and seed applied: `D1`, `D1Client`, `SqlClient` and `D1Binding`. */
+  /**
+   * A fresh in-memory D1 with every migration and seed applied: `D1`, `D1Client`, `SqlClient`, `D1Binding`, and
+   * `Drizzle` over the same client.
+   */
   static readonly layer = (
     options: D1TestOptions
-  ): Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient | D1Binding, D1Error> => {
+  ): Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient | D1Binding | Drizzle, D1Error> => {
     const binding = Layer.effect(
       D1Binding,
       Effect.gen(function* () {
@@ -205,7 +209,8 @@ export class D1Test {
         return db
       })
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
-    return Layer.unwrap(Effect.map(D1Binding, (db) => D1.layer({ db }))).pipe(
+    return Drizzle.layer.pipe(
+      Layer.provideMerge(Layer.unwrap(Effect.map(D1Binding, (db) => D1.layer({ db })))),
       Layer.provide(binding),
       Layer.merge(Layer.succeed(Statement.CurrentTransformer, turnAfterIdle()))
     )
