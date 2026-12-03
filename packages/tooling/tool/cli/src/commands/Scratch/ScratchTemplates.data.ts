@@ -271,7 +271,7 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
     TemplateFile.make({
       name: "web.main.tsx",
       text: lines([
-        `// The page's start. Served by \`bun run scratch:serve experiments/${slug}\` on its own port; the app never loads it.`,
+        `// The page's start. Served by \`bun run beep scratch serve experiments/${slug}\` on its own port; the app never loads it.`,
         'import { RegistryProvider } from "@effect/atom-react"',
         'import { ThemeProvider } from "@inventory/ui/Theme.component"',
         'import { StrictMode } from "react"',
