@@ -67,11 +67,12 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -84,6 +85,7 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -474,19 +476,36 @@ test(
     const staged = yield* upload({ client, table })
     deepStrictEqual(staged.progress.rows, 200)
     const params = { id: staged.id }
-    const saved = yield* client.imports.decide({
-      params,
-      payload: SaveRequest.make({
-        over: {},
-        madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-        set: {
-          "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-          "row-18": decisionFromFlags({ reverted: ["uom"] })
+    // The decisions go as the Review step sends them, through the model's acts: the old save writes the site's
+    // store alone, and the model would then confirm a different set of rows.
+    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const decide = Effect.fnUntraced(function* (act: {
+      readonly row: string
+      readonly step: string
+      readonly decision: Parameters<typeof decisionFromFlags>[0]
+    }) {
+      const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags(act.decision))
+      return yield* member.DecideRow(
+        {
+          importId: staged.id,
+          row: RowId.make(act.row),
+          step: act.step,
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 0,
+          saw: 0,
+          sawUndone: 0,
+          flags,
+          madeOn: 0,
+          label: act.step
         },
-        clear: []
-      })
+        { headers }
+      )
     })
-    deepStrictEqual([saved.changed, saved.notApplied], [true, []])
+    yield* decide({ row: "row-55", step: "accept-55", decision: { accepted: ["unitCost"] } })
+    const decided = yield* decide({ row: "row-18", step: "revert-18", decision: { reverted: ["uom"] } })
+    yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: decided.commits })
     const reviewed = yield* client.imports.get({ params })
     const press = pressed(reviewed)
     yield* client.imports.commit({
@@ -494,7 +513,6 @@ test(
       payload: ConfirmRequest.make({ ...press, revision: reviewed.revision, madeOn: {}, set: {}, clear: [] })
     })
 
-    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
     const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
       Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
       Stream.runHead,
