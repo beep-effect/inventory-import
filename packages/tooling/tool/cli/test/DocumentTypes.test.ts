@@ -87,6 +87,7 @@ describe("docs check, the schemas of the document types", () => {
       ["type", "title", "date", "state"],
       [
         "confirms",
+        "decides",
         "reversal",
         "supersedes",
         "superseded_by",

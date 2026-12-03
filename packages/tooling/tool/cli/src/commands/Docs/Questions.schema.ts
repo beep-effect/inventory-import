@@ -1,0 +1,29 @@
+/**
+ * The stable identifier, wording and expected answer of a question over the document graph.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+const $I = $RepoCliId.create("commands/Docs/Questions.schema")
+
+/** An empty answer can be required; an inventory answer is reported as it grows. */
+export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The identifier printed with this question" })),
+    wording: S.NonEmptyString.pipe(S.annotateKey({ description: "What the graph must answer" })),
+    expectEmpty: S.Boolean.pipe(S.annotateKey({ description: "Whether a row in the answer fails the check" }))
+  }).pipe($I.annoteSchema("KnowledgeQuestion", { description: "A saved question about the documents" }))
+) {}
+
+/** The written form of a question. */
+export declare namespace KnowledgeQuestion {
+  export interface Encoded {
+    readonly id: string
+    readonly wording: string
+    readonly expectEmpty: boolean
+  }
+}

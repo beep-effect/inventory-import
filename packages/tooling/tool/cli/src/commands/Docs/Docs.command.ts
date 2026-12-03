@@ -19,6 +19,7 @@ import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -51,6 +52,7 @@ import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { docsPacket, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -196,6 +198,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             )
           })
         )
+        const questions = yield* Effect.result(graphQuestions(true))
         const types = yield* typesCheck(inherited)
         const unread = [
           ...A.filter(choiceFindings, ChoiceFinding.guards.Unread),
@@ -212,6 +215,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
               !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
           )
         )
+        yield* Effect.fromResult(questions)
         yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
       })
@@ -283,7 +287,12 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport({ check: false }))))
+  withCorpus(
+    Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(
+      Effect.andThen(fieldReport({ check: false })),
+      Effect.andThen(graphQuestions(false))
+    )
+  )
 ).pipe(
   Command.withShortDescription(
     "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets and typed field counts; fails nothing"
@@ -292,6 +301,23 @@ const docsGraphCommand = Command.make("graph", {}, () =>
     "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents."
   ),
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
+)
+
+/** Print one goal packet by its checked identifier. */
+const docsPacketCommand = Command.make(
+  "packet",
+  {
+    goal: Argument.String("goal").pipe(Argument.withDescription("The goal identifier, such as goals/forms"))
+  },
+  ({ goal }) => withCorpus(docsPacket(goal))
+).pipe(
+  Command.withShortDescription(
+    "Print the goal's documents, decisions that decide it or one of its steps, and cited frozen logs"
+  ),
+  Command.withDescription(
+    "Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole."
+  ),
+  example({ words: "goals/forms", does: "Prints the forms goal's packet" })
 )
 
 /** Preview or apply the frontmatter origin migration. */
@@ -447,6 +473,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsMapCommand(root),
       migrateOriginsCommand,
       docsModelCommand,
+      docsPacketCommand,
       docsRetypeCommand
     ])
   )
