@@ -97,8 +97,8 @@ const memberOf = (member: string) =>
   )
 
 /** The Review step of one import opened in a page of its own: a refresh is another page on the same storage. */
-const visitStart: { readonly member: string; readonly saves: "taken" | "lost"; readonly reads: "answered" | "silent" } =
-  { member: "mem_dana", saves: "taken", reads: "silent" }
+const visitStart: { readonly member: string; readonly saves: "Taken" | "Lost"; readonly reads: "Answered" | "Silent" } =
+  { member: "mem_dana", saves: "Taken", reads: "Silent" }
 
 /**
  * The library's wall clock faked, and set to the test's time, for the rest of the test. A visit opens the step on a
@@ -141,7 +141,7 @@ const visit: {
         imports: {
           // A read of the import never answers, unless the test says the server answers it with what it holds.
           get: () =>
-            options.reads === "answered"
+            options.reads === "Answered"
               ? Effect.sync(() =>
                   viewAt({ id, revision: server.current.revision, decisions: server.current.decisions })
                 )
@@ -149,7 +149,7 @@ const visit: {
           // The server takes every save, unless the test says the network loses them: those never answer.
           decide: (request: { readonly payload: SaveRequest }) => {
             sent.push(request.payload)
-            if (options.saves === "lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
+            if (options.saves === "Lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
             server.current = { ...server.current, revision: server.current.revision + 1 }
             return Effect.succeed({
               revision: server.current.revision,
@@ -253,7 +253,7 @@ describe("the undo history kept in the browser", () => {
       const time = yield* testTime
       const id = importNo(63)
       // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
-      const first = yield* visit(id, { ...visitStart, saves: "lost", time })
+      const first = yield* visit(id, { ...visitStart, saves: "Lost", time })
       first.open(10, {})
       yield* settle
       first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
@@ -261,7 +261,7 @@ describe("the undo history kept in the browser", () => {
       expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
       // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
-      const again = yield* visit(id, { ...visitStart, reads: "answered", time })
+      const again = yield* visit(id, { ...visitStart, reads: "Answered", time })
       again.open(13, { "row-3": out })
       yield* settle
       // Both are on the screen: what the server holds, with the person's waiting row over it.

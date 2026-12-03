@@ -35,7 +35,17 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const onDisk = `[{"state":"sent","act":{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}}]`
     const saved = StoredReviewQueue.pipe(S.fromJsonString)
-    const restored = yield* S.decodeEffect(saved)(onDisk)
+
+    const key = reviewQueueKey({
+      organizationId: "prairie",
+      memberId: "dana",
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+      tab: "tab-1"
+    })
+    const restored = yield* restoreReviewQueue({
+      key,
+      storage: { keys: () => O.some([]), read: () => O.some(onDisk), remove: () => O.some(undefined) }
+    })
     assertSome(restored, [
       ActSent.make({
         act: QueuedReviewAct.make({
@@ -50,12 +60,6 @@ it.effect(
         })
       })
     ])
-    const key = reviewQueueKey({
-      organizationId: "prairie",
-      memberId: "dana",
-      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
-      tab: "tab-1"
-    })
     const writes: Array<readonly [string, string]> = []
     const removals: Array<string> = []
     const storage = {

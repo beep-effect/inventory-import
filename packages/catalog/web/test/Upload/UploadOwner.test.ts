@@ -534,7 +534,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read.'
         })
       )
@@ -559,7 +559,7 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: '"items.csv" could not be read. Reload the page and choose it again.'
         })
       )
@@ -606,11 +606,11 @@ describe("an upload whose reader failed", () => {
       expect(t.state()).toEqual(
         UploadState.cases.Failed.make({
           fileName: "items.csv",
-          step: "read",
+          step: "Read",
           message: "The file was moved or changed, choose it again."
         })
       )
-      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "read" })])
+      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "Read" })])
     })
   )
 })

@@ -66,19 +66,19 @@ export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReview
         Match.tagsExhaustive({
           DecideRow: () =>
             rowRefused(rejection)
-              ? QueuedActRefused.make({ outcome: outcomeOf("row", rejection), rejection })
+              ? QueuedActRefused.make({ outcome: outcomeOf("Row", rejection), rejection })
               : rejection,
           UndoRowStep: () =>
             rowUndoRefused(rejection)
-              ? QueuedActRefused.make({ outcome: outcomeOf("rowUndo", rejection), rejection })
+              ? QueuedActRefused.make({ outcome: outcomeOf("RowUndo", rejection), rejection })
               : rejection,
           DecideGroup: () =>
             groupRefused(rejection)
-              ? QueuedActRefused.make({ outcome: outcomeOf("group", rejection), rejection })
+              ? QueuedActRefused.make({ outcome: outcomeOf("Group", rejection), rejection })
               : rejection,
           UndoGroup: () =>
             groupUndoRefused(rejection)
-              ? QueuedActRefused.make({ outcome: outcomeOf("groupUndo", rejection), rejection })
+              ? QueuedActRefused.make({ outcome: outcomeOf("GroupUndo", rejection), rejection })
               : rejection
         })
       )

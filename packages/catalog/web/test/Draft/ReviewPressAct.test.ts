@@ -43,7 +43,7 @@ it.effect(
       step: "press-1",
       row: "row-2",
       label: "Replace the item",
-      decision: ReviewDecision.make({ edits: { [storedChoice]: "replace" } })
+      decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
     })
     const queued = yield* queueReviewPress({ ...at, press })
     expect(queued.commandId).toBe(at.commandId)
@@ -60,7 +60,7 @@ it.effect(
         sawUndone: 2,
         covered: true,
         asItReads: false,
-        flags: '{"stored":"replace"}'
+        flags: '{"stored":"Replace"}'
       })
     )
   })
@@ -74,7 +74,7 @@ it.effect(
       label: "Review two rows",
       parts: [
         ActPart.make({
-          patch: Patch.cases.Edit.make({ kind: "Edit", column: storedChoice, value: "keep" }),
+          patch: Patch.cases.Edit.make({ kind: "Edit", column: storedChoice, value: "Keep" }),
           rows: ["row-2"]
         }),
         ActPart.make({ patch: Patch.cases.LeaveOut.make({ kind: "LeaveOut" }), rows: ["row-3"] })
@@ -90,7 +90,7 @@ it.effect(
         madeOn: 4,
         seen: 9,
         count: 2,
-        patch: '[{"kind":"stored","choice":"keep"},{"kind":"leaveOut"}]',
+        patch: '[{"kind":"Stored","choice":"Keep"},{"kind":"LeaveOut"}]',
         rows: '[["row-2"],["row-3"]]'
       })
     )
@@ -106,7 +106,7 @@ it.effect(
         step: Str.repeat(65)("x"),
         row: "row-2",
         label: "Replace the item",
-        decision: ReviewDecision.make({ edits: { [storedChoice]: "replace" } })
+        decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
       },
       { disableChecks: true }
     )

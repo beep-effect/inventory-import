@@ -126,6 +126,9 @@ const storedWords: Readonly<Record<string, string>> = {
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
 const fieldsOnAButton = 3
 
+// literal-case: property names on StoredDifference
+type StoredDifferenceSide = "stored" | "file"
+
 /**
  * One side of a stored item that differs, on the button that keeps that side: each field with its value as Items
  * holds it (`stored`) or as the file has it (`file`), at most three, then how many more.
@@ -134,9 +137,9 @@ const fieldsOnAButton = 3
  * // Some("Name “Oak Foam Insert, edited”")
  */
 const sideNote: {
-  (side: "stored" | "file"): (differences: ReadonlyArray<StoredDifference>) => O.Option<string>
-  (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string>
-} = dual(2, (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string> => {
+  (side: StoredDifferenceSide): (differences: ReadonlyArray<StoredDifference>) => O.Option<string>
+  (differences: ReadonlyArray<StoredDifference>, side: StoredDifferenceSide): O.Option<string>
+} = dual(2, (differences: ReadonlyArray<StoredDifference>, side: StoredDifferenceSide): O.Option<string> => {
   if (A.isReadonlyArrayEmpty(differences)) return O.none()
   const named = A.map(
     A.take(differences, fieldsOnAButton),
@@ -147,10 +150,10 @@ const sideNote: {
 })
 
 // The side of the stored item each answer keeps, said on its button.
-const sideOf: Readonly<Record<string, "stored" | "file">> = {
+const sideOf: Readonly<Record<string, StoredDifferenceSide>> = {
   Keep: "stored",
   Replace: "file"
-} satisfies Record<StoredAnswer, "stored" | "file">
+} satisfies Record<StoredAnswer, StoredDifferenceSide>
 
 /**
  * The values a person picks from when a cell has to be one of a short list and no rule has a reading of it: the

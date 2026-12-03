@@ -43,7 +43,7 @@ export const holdingBack: {
   const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })
   return reached({
     ...draft,
-    confirm: ConfirmPhase.Enum.idle,
+    confirm: ConfirmPhase.Enum.Idle,
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
     heldBack: HeldBack.makeOption(
@@ -111,18 +111,18 @@ export const confirming = (input: Draft): Stepped => {
   if (!R.isEmptyReadonlyRecord(draft.lines)) {
     return only(
       Draft.make(
-        { ...draft, confirm: ConfirmPhase.Enum.idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
+        { ...draft, confirm: ConfirmPhase.Enum.Idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
         { disableChecks: true }
       )
     )
   }
   if (O.isNone(draft.held))
-    return only(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.idle }, { disableChecks: true }))
+    return only(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Idle }, { disableChecks: true }))
   if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
-    const saved = sending(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.waiting }, { disableChecks: true }))
+    const saved = sending(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.Waiting }, { disableChecks: true }))
     return O.isSome(saved.draft.flight)
       ? saved
-      : { ...saved, draft: { ...saved.draft, confirm: ConfirmPhase.Enum.idle } }
+      : { ...saved, draft: { ...saved.draft, confirm: ConfirmPhase.Enum.Idle } }
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
@@ -133,7 +133,7 @@ export const confirming = (input: Draft): Stepped => {
         lastId: id,
         flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
         unsent: {},
-        confirm: ConfirmPhase.Enum.out,
+        confirm: ConfirmPhase.Enum.Out,
         seenWhileWaiting: O.none(),
         confirmOn: revision
       },

@@ -30,17 +30,19 @@ import { dimensionsDraft, emptyVendor, vendorsDraft } from "./cellDrafts.ts"
 
 type CellFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
+const cellSubjects = { Dimensions: "dimensions", Vendors: "vendors" }
+
 function CellFormActions(props: {
-  readonly subject: "dimensions" | "vendors"
+  readonly subject: keyof typeof cellSubjects
   readonly onSave: CellFormProps["onSave"]
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-        {"Save " + props.subject}
+        {"Save " + cellSubjects[props.subject]}
       </Button>
       <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-        {"Remove " + props.subject}
+        {"Remove " + cellSubjects[props.subject]}
       </Button>
     </div>
   )
@@ -70,7 +72,7 @@ export function DimensionsForm(props: CellFormProps) {
           {(field) => <field.ChoiceField label="Unit" choices={Dimensions.fields.unit.literals} touch />}
         </form.AppField>
       </div>
-      <CellFormActions subject="dimensions" onSave={props.onSave} />
+      <CellFormActions subject="Dimensions" onSave={props.onSave} />
     </form>
   )
 }
@@ -169,7 +171,7 @@ export function VendorsForm(props: CellFormProps) {
           </>
         )}
       </form.AppField>
-      <CellFormActions subject="vendors" onSave={props.onSave} />
+      <CellFormActions subject="Vendors" onSave={props.onSave} />
     </form>
   )
 }

@@ -16,8 +16,8 @@ import { sample, stage } from "../support/files.ts"
 import { Picks, Presses, RUNS, SEED, addUp, nothingYet, twoPeopleTally, walk } from "../support/reviewModelFold.ts"
 
 /*
- * Under the reference's touching "named", a press that writes a row without changing it still names the row, so a
- * later undo over it has no answer and the reference takes the model's map. Under "changed" only a step that changed
+ * Under the reference's touching "Named", a press that writes a row without changing it still names the row, so a
+ * later undo over it has no answer and the reference takes the model's map. Under "Changed" only a step that changed
  * a row names it, and the undo keeps its answer. Both properties send every row `act` wrote for three presses in ten
  * and only the rows a press changed for the rest, and compare every press that has an answer.
  *
@@ -36,7 +36,7 @@ it.effect.prop(
   { picks: Picks, presses: Presses },
   Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
     const table = yield* stage(sample("items_messy.csv"))
-    const walked = yield* walk(table, { picks: A.take(picks, presses), people: "two", touching: "changed" })
+    const walked = yield* walk(table, { picks: A.take(picks, presses), people: "Two", touching: "Changed" })
     changedRuns += 1
     changedTally = addUp(changedTally, walked)
     expect(walked.apart).toEqual([])

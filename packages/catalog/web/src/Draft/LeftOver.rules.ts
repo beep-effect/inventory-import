@@ -203,12 +203,12 @@ export const lineSentence = (input: {
 
 const askedBy = (line: LineShown): Asked =>
   !A.some(line.sides, Side.isGood)
-    ? Asked.Enum.refused
+    ? Asked.Enum.Refused
     : O.isSome(line.theirs)
       ? line.since
-        ? Asked.Enum.since
-        : Asked.Enum.saved
-      : Asked.Enum.tabs
+        ? Asked.Enum.Since
+        : Asked.Enum.Saved
+      : Asked.Enum.Tabs
 
 /** A press on every line that offers it, where more than one does. */
 const onAll: {
@@ -245,10 +245,10 @@ export const lineGroups = (input: {
       )
     )
     const alls: Record<Asked, ReadonlyArray<LinesAction>> = {
-      since: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep theirs")],
-      saved: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep what is saved")],
-      tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
-      refused: onAll(theirs, "Dismiss")
+      Since: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep theirs")],
+      Saved: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep what is saved")],
+      Tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
+      Refused: onAll(theirs, "Dismiss")
     }
     const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineSentence({ rowId, line, canDecide }) }))
     return [LineGroup.make({ asked, lines, all: alls[asked] })]
@@ -296,10 +296,10 @@ export const linesAsk = (groups: ReadonlyArray<LineGroup>): string =>
     A.map(groups, ({ asked, lines }) => {
       const one = lines.length === 1
       const said: Record<Asked, string> = {
-        since: `${one ? "was" : "were"} decided since by someone else or another tab: pick whose decision stands.`,
-        saved: `${one ? "is" : "are"} saved otherwise than you decided: pick which decision stands.`,
-        tabs: `${one ? "was" : "were"} decided otherwise in a tab of yours that is closed: pick which decision stands.`,
-        refused: `could not be saved: decide ${one ? "it" : "each"} again in the review, or dismiss the line.`
+        Since: `${one ? "was" : "were"} decided since by someone else or another tab: pick whose decision stands.`,
+        Saved: `${one ? "is" : "are"} saved otherwise than you decided: pick which decision stands.`,
+        Tabs: `${one ? "was" : "were"} decided otherwise in a tab of yours that is closed: pick which decision stands.`,
+        Refused: `could not be saved: decide ${one ? "it" : "each"} again in the review, or dismiss the line.`
       }
       return `${rowsCounted(lines.length)} ${said[asked]}`
     }),

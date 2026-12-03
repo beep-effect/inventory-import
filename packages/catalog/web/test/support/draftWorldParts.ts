@@ -79,7 +79,7 @@ export const stores: {
   (row: string, value: Value, by: Writer): (world: World) => void
   (world: World, row: string, value: Value, by: Writer): void
 } = dual(4, (world: World, row: string, value: Value, by: Writer): void => {
-  const byElse = by === "somebody else"
+  const byElse = by === "SomebodyElse"
   if (!sameDecision(R.get(world.current.server.decisions, row), value))
     updateWorld(world, { decidedByHer: R.set(world.current.decidedByHer, row, !byElse) })
   const history = R.get(world.current.everHeld, row)
@@ -252,8 +252,8 @@ export const takes: {
       world.current.facts,
       (fact) => fact.row === row && !fact.here && isPartOf(fact.value, written)
     )
-      ? "another tab"
-      : "this tab"
+      ? "AnotherTab"
+      : "ThisTab"
     // Saved as it already was: what is stored stays, and so does whom the server credits with deciding it
     // (`decidedByHer`); this save's writer is who saved it last.
     if (Eq.equals(stored, written)) {
@@ -319,7 +319,7 @@ const sees: {
   (decisions: SavedDecisions): (world: World) => void
   (world: World, decisions: SavedDecisions): void
 } = dual(2, (world: World, decisions: SavedDecisions): void => {
-  for (const row of ["a", "b", "c"]) {
+  for (const row of ["A", "B", "C"]) {
     updateWorld(world, {
       couldSee: R.set(world.current.couldSee, row, [
         ...O.match(R.get(world.current.couldSee, row), { onNone: A.empty, onSome: identity }),
@@ -559,7 +559,7 @@ export const dispatchIn: {
         void expect(
           A.some(
             O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
-            (one) => one.by !== "this tab" && sameDecision(one.value, theirs)
+            (one) => one.by !== "ThisTab" && sameDecision(one.value, theirs)
           ),
           `row ${row}: the line says ${Formatter.format(theirs)} was decided since by someone else or another tab, and only this tab wrote it`
         ).toBe(true)
@@ -646,10 +646,10 @@ export const placed = (draft: Draft): ReadonlyArray<{ readonly row: string; read
 
 /** The save a command is about: none where there is none of that kind. */
 export const saveOf: {
-  (which: "first" | "last"): (world: World) => O.Option<Save>
-  (world: World, which: "first" | "last"): O.Option<Save>
-} = dual(2, (world: World, which: "first" | "last"): O.Option<Save> =>
-  which === "first" ? A.head(world.current.saves) : A.last(world.current.saves)
+  (which: "First" | "Last"): (world: World) => O.Option<Save>
+  (world: World, which: "First" | "Last"): O.Option<Save>
+} = dual(2, (world: World, which: "First" | "Last"): O.Option<Save> =>
+  which === "First" ? A.head(world.current.saves) : A.last(world.current.saves)
 )
 
 export const replaceSave: {
@@ -696,7 +696,7 @@ export const isCurrent: {
 } = dual(
   2,
   (world: World, save: Save): boolean =>
-    O.exists(world.current.draft.flight, (flight) => flight.id === save.id) && world.current.draft.confirm !== "out"
+    O.exists(world.current.draft.flight, (flight) => flight.id === save.id) && world.current.draft.confirm !== "Out"
 )
 
 /**
@@ -814,14 +814,14 @@ export const shownOfServer = (world: World): SavedDecisions =>
  * second, or the last (`theirs`). None where the line offers no such press.
  */
 export const pickOn: {
-  (row: string, which: "theirs" | "first" | "second"): (world: World) => ReadonlyArray<LinePick>
-  (world: World, row: string, which: "theirs" | "first" | "second"): ReadonlyArray<LinePick>
-} = dual(3, (world: World, row: string, which: "theirs" | "first" | "second"): ReadonlyArray<LinePick> =>
+  (row: string, which: "Theirs" | "First" | "Second"): (world: World) => ReadonlyArray<LinePick>
+  (world: World, row: string, which: "Theirs" | "First" | "Second"): ReadonlyArray<LinePick>
+} = dual(3, (world: World, row: string, which: "Theirs" | "First" | "Second"): ReadonlyArray<LinePick> =>
   O.match(R.get(linesShown(world.current.draft), row), {
     onNone: A.empty,
     onSome: (line) => {
       const { actions } = lineSentence({ rowId: row, line, canDecide: true })
-      const action = which === "theirs" ? A.last(actions) : A.get(actions, which === "first" ? 0 : 1)
+      const action = which === "Theirs" ? A.last(actions) : A.get(actions, which === "First" ? 0 : 1)
       return O.match(action, { onNone: A.empty, onSome: (one) => [LinePick.make({ rowId: row, keep: one.keep })] })
     }
   })
@@ -832,15 +832,15 @@ export const pickOn: {
  * the last; a line of a kind with none of them is settled by its own press of the same place.
  */
 export const pickOnAll: {
-  (which: "theirs" | "first"): (world: World) => ReadonlyArray<LinePick>
-  (world: World, which: "theirs" | "first"): ReadonlyArray<LinePick>
-} = dual(2, (world: World, which: "theirs" | "first"): ReadonlyArray<LinePick> =>
+  (which: "Theirs" | "First"): (world: World) => ReadonlyArray<LinePick>
+  (world: World, which: "Theirs" | "First"): ReadonlyArray<LinePick>
+} = dual(2, (world: World, which: "Theirs" | "First"): ReadonlyArray<LinePick> =>
   A.flatMap(lineGroups({ lines: linesShown(world.current.draft), canDecide: true }), (group) =>
-    O.match(which === "theirs" ? A.last(group.all) : A.head(group.all), {
+    O.match(which === "Theirs" ? A.last(group.all) : A.head(group.all), {
       onSome: (all) => all.picks,
       onNone: () => A.flatMap(group.lines, (line) => pickOn(world, line.rowId, which))
     })
   )
 )
 
-export const rows = ["a", "b", "c"] as const
+export const rows = ["A", "B", "C"] as const

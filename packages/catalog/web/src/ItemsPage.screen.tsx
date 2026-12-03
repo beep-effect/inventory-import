@@ -338,7 +338,7 @@ function SortHeaderEnd<TValue>(props: { readonly column: Column<DataTableFeature
 const EditHeader = () => <span className="sr-only">Edit</span>
 
 /** The pencil at the end of an item's row. */
-const EditCell = (props: CellProps) => <ItemEditor item={props.row.original} trigger="icon" />
+const EditCell = (props: CellProps) => <ItemEditor item={props.row.original} trigger="Icon" />
 // A long name ends in an ellipsis, with the whole name on hover, instead of being cut by the next column.
 const NameCell = ({ row }: CellProps) => (
   <span className="block truncate font-semibold" title={row.original.name}>
@@ -869,7 +869,7 @@ export function ItemsPage() {
             empty={empty}
             blank={blank}
             hide={["edit"]}
-            {...(canImport ? { actions: (item: StoredItem) => <ItemEditor item={item} trigger="button" /> } : {})}
+            {...(canImport ? { actions: (item: StoredItem) => <ItemEditor item={item} trigger="Button" /> } : {})}
           />
           <div className="px-4 py-2">
             <DataTablePagination table={table} />

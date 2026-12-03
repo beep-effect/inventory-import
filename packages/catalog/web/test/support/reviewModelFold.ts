@@ -459,7 +459,7 @@ export declare namespace Sent {
 }
 
 /** What an undo sent came to: taken, or refused with one of the two rejections a live screen can meet. */
-const Undid = LiteralKit(["taken", "GroupedAfter", "NotYourStep"])
+const Undid = LiteralKit(["Taken", "GroupedAfter", "NotYourStep"])
 type Undid = typeof Undid.Type
 
 /** A level of a row's own history, as the screen received it, with the decision it is. */
@@ -501,9 +501,9 @@ interface Seen {
 }
 /**
  * Where a press is sent from: a screen that has every change; one that has all but the other person's last act
- * ("behindOne"); or one that has none of the other person's acts since its own presser's last change ("behindAll").
+ * ("BehindOne"); or one that has none of the other person's acts since its own presser's last change ("BehindAll").
  */
-const Screen = LiteralKit(["live", "behindOne", "behindAll"])
+const Screen = LiteralKit(["Live", "BehindOne", "BehindAll"])
 type Screen = typeof Screen.Type
 /** What the model answers a press from a screen that is behind: one of its refusals, or "no change". */
 const BehindAnswer = LiteralKit([
@@ -642,16 +642,16 @@ export const modelSide = (input: {
   }
   /**
    * What a screen that is behind says it saw: the bookkeeping as it was before the other person's last act
-   * ("behindOne"), or before the first of the other person's acts since the presser's own last change ("behindAll").
+   * ("BehindOne"), or before the first of the other person's acts since the presser's own last change ("BehindAll").
    * Either holds only while the import's last change is the other person's: a screen is never behind its own act.
    */
   const staleFor: {
     (screen: Screen): (actor: Actor) => O.Option<Seen>
     (actor: Actor, screen: Screen): O.Option<Seen>
   } = dual(2, (actor: Actor, screen: Screen): O.Option<Seen> => {
-    if (Screen.is.live(screen)) return O.none()
+    if (Screen.is.Live(screen)) return O.none()
     const since = A.takeWhile(A.reverse(history), (entry) => entry.by !== actor.memberId)
-    return O.map(Screen.is.behindOne(screen) ? A.head(since) : A.last(since), (entry) => entry.before)
+    return O.map(Screen.is.BehindOne(screen) ? A.head(since) : A.last(since), (entry) => entry.before)
   })
   const heldBack: {
     (answer: BehindAnswer): (command: string) => void
@@ -998,7 +998,7 @@ export const modelSide = (input: {
     touchedRows = A.append(touchedRows, row)
     own = R.set(own, row, rest)
     undoneOf = R.set(undoneOf, row, LastUndo.make({ change: undo, by: actor.memberId }))
-    return "taken"
+    return "Taken"
   })
 
   interface GroupActOptions {
@@ -1137,7 +1137,7 @@ export const modelSide = (input: {
           topGroup = group.under
           lastGroup = change
           touchedGroups = A.append(touchedGroups, step)
-          return "taken"
+          return "Taken"
         }
       }
     )
@@ -1156,7 +1156,7 @@ export const modelSide = (input: {
       (actor: Actor, step: string, sent: Sent, screen: Screen) => Undid
     >(4, (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
       Sent.match(sent, {
-        Nothing: (): Undid => "taken",
+        Nothing: (): Undid => "Taken",
         RowAct: ({ row, change }) => undoRow(actor, step, row, change, screen),
         GroupAct: (group) => undoGroup(actor, group.step, screen)
       })
@@ -1333,25 +1333,25 @@ interface Person {
 const nobody: Person = { undo: [], redo: [], steps: { undo: [], redo: [] } }
 
 /**
- * How a press is translated and sent. `redo`: "same" sends the undone unit's own rows and patches again; "again"
- * presses the action again on the screen (counterexample C1). `rows`: "changed" sends only the rows whose decision the
- * press changed; "written" every row `act` wrote, a covered row's no-change press included (counterexample C2, which
- * the model now answers "no change", so both agree; the properties send "written" for three presses in ten).
- * `screen`: "behindOne" and "behindAll" send the press first as a screen would that has not received the other
+ * How a press is translated and sent. `redo`: "Same" sends the undone unit's own rows and patches again; "Again"
+ * presses the action again on the screen (counterexample C1). `rows`: "Changed" sends only the rows whose decision the
+ * press changed; "Written" every row `act` wrote, a covered row's no-change press included (counterexample C2, which
+ * the model now answers "no change", so both agree; the properties send "Written" for three presses in ten).
+ * `screen`: "BehindOne" and "BehindAll" send the press first as a screen would that has not received the other
  * person's last act, or any of their acts since the presser's own last change.
  */
 export interface How {
-  readonly redo: "same" | "again"
-  readonly rows: "changed" | "written"
+  readonly redo: "Same" | "Again"
+  readonly rows: "Changed" | "Written"
   readonly screen: Screen
 }
-export const right: How = { redo: "same", rows: "changed", screen: "live" }
+export const right: How = { redo: "Same", rows: "Changed", screen: "Live" }
 
 type Recheck = Parameters<typeof act>[0]["recheck"]
 
 /** What one press came to: what kind of press, what it sent, whether the reference had an answer, any refusal. */
 interface Pressed {
-  readonly kind: "new" | "undo" | "redo"
+  readonly kind: "New" | "Undo" | "Redo"
   readonly sent: Sent
   readonly answer: boolean
   readonly undid: Undid
@@ -1374,7 +1374,7 @@ export const liveReview = (input: {
   readonly rows: (decisions: Readonly<Record<string, ReviewDecision>>) => ReadonlyArray<ReviewRow>
   readonly recheck: Recheck
   /** Which steps count as naming a row: any whose rows hold it (the default), or only one that changed it. */
-  readonly touching: "named" | "changed"
+  readonly touching: "Named" | "Changed"
 }) => {
   let decisions = HashMap.empty<string, ReviewDecision>()
   let people: Readonly<Record<string, Person>> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
@@ -1411,7 +1411,7 @@ export const liveReview = (input: {
     }
   }
   /**
-   * Each row of a step gets a new touch (with `touching: "changed"`, only a row whose decision it changed from
+   * Each row of a step gets a new touch (with `touching: "Changed"`, only a row whose decision it changed from
    * `before`): what it carried before, and what it carries now.
    */
   const touchStep: {
@@ -1435,7 +1435,7 @@ export const liveReview = (input: {
           onNone: () => !O.exists(HashMap.get(before, row), (decision) => !ReviewDecision.isEmpty(decision)),
           onSome: (now) => holdsAlready(HashMap.get(before, row), now)
         })
-        if (input.touching === "changed" && unchanged) continue
+        if (input.touching === "Changed" && unchanged) continue
         tick += 1
         touch = R.set(touch, row, tick)
       }
@@ -1499,7 +1499,7 @@ export const liveReview = (input: {
     Effect.fnUntraced(function* (unit: Unit, { actor, step, action, how }: SendOptions): Effect.fn.Return<Sent, never> {
       const after = (written: Written) => applyPatch(HashMap.get(decisions, written.row), written.patch)
       const sending =
-        how.rows === "written"
+        how.rows === "Written"
           ? unit
           : A.filter(unit, (written) => !holdsAlready(HashMap.get(decisions, written.row), after(written)))
       if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.cases.Nothing.make({})
@@ -1561,12 +1561,12 @@ export const liveReview = (input: {
           ...checking
         })
       )
-      let pressed: Pressed = { kind: "new", sent: Sent.cases.Nothing.make({}), answer: true, undid: "taken", rows: [] }
+      let pressed: Pressed = { kind: "New", sent: Sent.cases.Nothing.make({}), answer: true, undid: "Taken", rows: [] }
       if (action.type === "Undo") {
         O.map(O.all([A.last(person.undo), A.last(person.steps.undo)]), ([done, taken]) => {
           const answer = stands(rowsOf(taken), O.some(done.after))
           const undid = input.side.undo(actor, step, done.sent, how.screen)
-          pressed = { kind: "undo", sent: done.sent, answer, undid, rows: A.map(done.unit, (w) => w.row) }
+          pressed = { kind: "Undo", sent: done.sent, answer, undid, rows: A.map(done.unit, (w) => w.row) }
           if (Undid.is.NotYourStep(undid)) {
             people = R.set(people, actor.memberId, {
               ...person,
@@ -1574,7 +1574,7 @@ export const liveReview = (input: {
               steps: { ...person.steps, undo: A.dropRight(person.steps.undo, 1) }
             })
           }
-          if (Undid.is.taken(undid)) {
+          if (Undid.is.Taken(undid)) {
             const out = actOn({ undo: [taken], redo: [] }, action)
             if (answer) {
               decisions = out.state.decisions
@@ -1600,11 +1600,11 @@ export const liveReview = (input: {
           onSome: Effect.fnUntraced(function* ([back, mirror]): Effect.fn.Return<void, never> {
             const answer = stands(rowsOf(mirror), back.expect)
             const out = actOn({ undo: [], redo: [mirror] }, action)
-            // A redo is a new act. "same": the undone unit's own rows and patches, on the decisions as they are now.
+            // A redo is a new act. "Same": the undone unit's own rows and patches, on the decisions as they are now.
             const unit =
-              how.redo === "same" ? back.unit : patchesFor({ views: shown.views, decisions, action: back.action })
+              how.redo === "Same" ? back.unit : patchesFor({ views: shown.views, decisions, action: back.action })
             const sent = yield* send(unit, { actor, step, action: back.action, how })
-            pressed = { kind: "redo", sent, answer, undid: "taken", rows: A.map(unit, (w) => w.row) }
+            pressed = { kind: "Redo", sent, answer, undid: "Taken", rows: A.map(unit, (w) => w.row) }
             let done: Done
             let taken: UndoStep
             if (answer) {
@@ -1644,7 +1644,7 @@ export const liveReview = (input: {
         const out = actOn(nobody.steps, action)
         agrees(step, unit, changedOf(out), out.state)
         const sent = yield* send(unit, { actor, step, action, how })
-        pressed = { kind: "new", sent, answer: true, undid: "taken", rows: A.map(unit, (w) => w.row) }
+        pressed = { kind: "New", sent, answer: true, undid: "Taken", rows: A.map(unit, (w) => w.row) }
         const before = decisions
         decisions = out.state.decisions
         // `act` takes a step only when it wrote a row, and only then starts a new future.
@@ -1659,7 +1659,7 @@ export const liveReview = (input: {
       }
       input.side.mark()
       const held = yield* textsOf(toServerDecisions(saved(stateOf(nobody.steps))))
-      expected.push(pressed.answer && pressed.undid === "taken" ? O.some(held) : O.none())
+      expected.push(pressed.answer && pressed.undid === "Taken" ? O.some(held) : O.none())
       return pressed
     })
   )
@@ -1855,7 +1855,7 @@ const messy = (table: StagedTable) => {
   const check = recheckRow(input)
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
-    const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
+    const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
     if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
@@ -2052,17 +2052,17 @@ interface Walked {
  * behind every act of theirs since the presser's own last change.
  */
 const howFor: {
-  (people: "one" | "two"): (pick: number) => How
-  (pick: number, people: "one" | "two"): How
-} = dual(2, (pick: number, people: "one" | "two"): How => ({
-  redo: "same",
-  rows: Math.floor(pick / 1000) % 10 < 3 ? "written" : "changed",
+  (people: "One" | "Two"): (pick: number) => How
+  (pick: number, people: "One" | "Two"): How
+} = dual(2, (pick: number, people: "One" | "Two"): How => ({
+  redo: "Same",
+  rows: Math.floor(pick / 1000) % 10 < 3 ? "Written" : "Changed",
   screen:
-    people === "one" || Math.floor(pick / 10_000) % 10 >= 4
-      ? Screen.Enum.live
+    people === "One" || Math.floor(pick / 10_000) % 10 >= 4
+      ? Screen.Enum.Live
       : Math.floor(pick / 10_000) % 10 < 2
-        ? Screen.Enum.behindOne
-        : Screen.Enum.behindAll
+        ? Screen.Enum.BehindOne
+        : Screen.Enum.BehindAll
 }))
 
 /**
@@ -2075,16 +2075,16 @@ const howFor: {
  * change", nothing is recorded, and the screen catches up and sends it again.
  * `touching` is the reference's: which steps count as naming a row.
  */
-export const walkStart: { readonly people: "one" | "two"; readonly touching: "named" | "changed" } = {
-  people: "one",
-  touching: "named"
+export const walkStart: { readonly people: "One" | "Two"; readonly touching: "Named" | "Changed" } = {
+  people: "One",
+  touching: "Named"
 }
 
 interface WalkOptions {
   readonly picks: ReadonlyArray<number>
   readonly checkpoint?: number
-  readonly people: "one" | "two"
-  readonly touching: "named" | "changed"
+  readonly people: "One" | "Two"
+  readonly touching: "Named" | "Changed"
 }
 
 export const walk: {
@@ -2118,8 +2118,8 @@ export const walk: {
     const refused: Array<string> = []
     const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
       // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
-      if (people === "one" && (!answer || undid !== "taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-      if (!answer && Undid.is.taken(undid)) noAnswer += 1
+      if (people === "One" && (!answer || undid !== "Taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
+      if (!answer && Undid.is.Taken(undid)) noAnswer += 1
       if (Undid.is.GroupedAfter(undid)) groupedAfter += 1
       if (Undid.is.NotYourStep(undid)) notYourStep += 1
     }
@@ -2128,8 +2128,8 @@ export const walk: {
     // taken back behind it, a press from a screen behind an act on its row).
     let last: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
     for (const pick of picks) {
-      const actor = people === "two" && pick >= 500_000 ? ana : dana
-      const following = people === "two" && last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
+      const actor = people === "Two" && pick >= 500_000 ? ana : dana
+      const following = people === "Two" && last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
       const press = pressFor(pick, live.history(actor), live.look().views, following ? last.rows : [])
       yield* O.match(press, {
         onNone: () => Effect.void,
@@ -2140,25 +2140,25 @@ export const walk: {
           })
           if (A.isReadonlyArrayNonEmpty(rows)) last = { by: actor.memberId, rows }
           countAnswer({ kind, answer, undid })
-          if (undid !== "taken") return
-          if (kind === "redo") redos += 1
+          if (undid !== "Taken") return
+          if (kind === "Redo") redos += 1
           Sent.match(sent, {
             Nothing: () => undefined,
             RowAct: () => {
-              if (kind === "undo") {
+              if (kind === "Undo") {
                 rowUndos += 1
                 return
               }
               rowActs += 1
-              if (kind === "redo") rowRedos += 1
+              if (kind === "Redo") rowRedos += 1
             },
             GroupAct: ({ step }) => {
-              if (kind === "undo") {
+              if (kind === "Undo") {
                 groupUndos += 1
                 return
               }
               groupActs += 1
-              if (kind === "redo") groupRedos += 1
+              if (kind === "Redo") groupRedos += 1
               if (side.partsIn(step) > 1) splitGroups += 1
             }
           })

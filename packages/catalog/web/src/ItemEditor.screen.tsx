@@ -171,7 +171,7 @@ function EditDialog({ base, initial, problems, notice }: OpenEditor) {
 }
 
 /** Changes an item from a pencil in its row or an Edit button on its phone card. */
-export function ItemEditor(props: { readonly item: StoredItem; readonly trigger: "icon" | "button" }) {
+export function ItemEditor(props: { readonly item: StoredItem; readonly trigger: "Icon" | "Button" }) {
   const itemId = props.item.id
   const editor = useAtomValue(itemEditor(itemId))
   const setEditor = useAtomSet(itemEditor(itemId))
@@ -187,7 +187,7 @@ export function ItemEditor(props: { readonly item: StoredItem; readonly trigger:
       }}
     >
       <DialogTrigger asChild>
-        {props.trigger === "button" ? (
+        {props.trigger === "Button" ? (
           <Button variant="outline" size="touch" disabled={saving} data-edit-item={itemId}>
             {saving ? "Saving" : "Edit"}
             <span className="sr-only"> {props.item.name}</span>
