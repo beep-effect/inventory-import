@@ -309,15 +309,17 @@ complete. Report the exact commands and outcomes.
 
 ### Documentation explains semantics
 
-- Follow "Comments and documentation" in `docs/building.md` for exported APIs
-  and SF-1 for schema and key annotations.
-- Give exported pure helpers an `@example` when their use is unclear. Use
-  `@category` and `@since` on model block exports as that guide directs.
-- Use `@param`, `@returns`, `@throws`, and `@invariant` when they add
-  information. `@throws` is for synchronous throws or defects.
+- Follow `docs/standards/documentation.md` (the `documentation` skill teaches
+  it) for doc blocks and comments, and SF-1 for schema and key annotations.
+- A schema's doc lead is its annotation's `description`. Every export carries
+  one `@category` of the thirteen. No `@example`, `@param`, `@returns`,
+  `@since` or other refused tag: what a parameter means goes in **Details**.
+- Give a helper whose use is unclear an `**Example** (Title)` over a `ts`
+  fence that runs, with `// =>` lines for its results.
 - Describe invariants, units, normalization, ordering, lossy behavior,
-  ownership, and wire semantics where applicable.
-- Keep examples compilable and imports routed through public package aliases.
+  ownership, and wire semantics where applicable, in **Details** or
+  **Gotchas**.
+- Import in examples through public package aliases.
 
 ## Pattern Playbook
 
@@ -831,18 +833,16 @@ ledger, and every accepted capability has an executable local proof.
 
 ## Documentation and Annotation Review
 
-Review every touched export against "Comments and documentation" in
-`docs/building.md` and the schema descriptions against SF-1:
+Review every touched export against `docs/standards/documentation.md` and the
+schema descriptions against SF-1:
 
-- the summary says what the symbol is for;
-- a pure helper whose use is unclear has an `@example` with real sample data
-  and an observable result;
-- model block exports carry the block's `@category` and an `@since`;
-- conditional tags add semantics beyond the signature;
-- `@invariant` describes an enforced property;
-- `@throws` describes actual synchronous throws or defects;
+- the lead says what the symbol is for, and a schema's lead is its description;
+- a helper whose use is unclear has a titled `ts` example with real sample
+  data and a `// =>` result;
+- every export carries one `@category` of the thirteen, and no refused tag;
+- **Gotchas** names a real trap, and **Details** what a parameter means;
 - schema descriptions, key annotations, and check messages explain the domain;
-- examples use real exports and type-check.
+- examples use real exports, type-check and run.
 
 ## Verification Contract
 

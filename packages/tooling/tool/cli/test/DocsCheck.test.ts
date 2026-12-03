@@ -1,0 +1,192 @@
+/**
+ * `docs check` run whole, through the command line, as `beep docs check` runs: on a fixture tree that passes every
+ * part, then with one document the corpus part refuses and one the OKF part refuses, so a `docs check` that dropped
+ * either part, or ran it on a corpus it did not read, would fail a case here.
+ *
+ * The parts before them are satisfied by the tree as it is, not stubbed: no frozen logs listed, so no log is pinned; no
+ * plan; a laws page with no list; a standard whose one rule ends with its `Check:` line; each kind's file to copy
+ * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
+ * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to.
+ * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
+ * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+
+import { HelpTree } from "@beep/cli-help/HelpTree"
+import { helpTreeOf } from "@beep/cli-help/Walk"
+
+import { example } from "../src/Door.data.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { docsCommand } from "../src/commands/Docs/Docs.command.ts"
+import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
+import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
+
+/** The root the `docs` group hangs under here: the group and the laws, whose names the map page reads. */
+const root = Command.make("beep").pipe(
+  Command.withDescription("The repository's commands"),
+  example({ words: "--help", does: "Lists the commands" }),
+  Command.withSubcommands([docsCommand(() => tree), lawsCommand])
+)
+
+/** The tree as the `docs` group reads it when one of its commands runs. */
+const tree: Command.Command.Any = root
+
+const beep = Command.runWith(root, { version: "0.0.0" })
+
+/** A forwarded CLI's help, whole, as its `help-tree` prints it: one root, described, with an example. */
+const forwardedHelp = (name: string) =>
+  S.encodeEffect(S.fromJsonString(HelpTree))(
+    helpTreeOf({
+      root: Command.make(name).pipe(
+        Command.withDescription(`The ${name} CLI`),
+        example({ words: "--help", does: "Lists its commands" })
+      ),
+      door: `bun run beep ${name}`
+    })
+  )
+
+/** Each kind's file to copy, written empty: the map part asks only that it is there and of its kind. */
+const copies: Tree = R.fromEntries(
+  A.map(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy)), (file) => [file, ""] as const)
+)
+
+/** A tree every part of `docs check` passes. */
+const passing: Tree = {
+  ...copies,
+  "package.json": json({
+    name: "root",
+    workspaces: ["packages/*"],
+    scripts: { "docs:check": "bun run beep docs check" }
+  }),
+  "turbo.json": json({ tasks: {} }),
+  "packages/tooling/tool/cli/package.json": json({ name: "@beep/repo-cli", scripts: {} }),
+  "apps/inventory/package.json": json({ name: "inventory", scripts: {} }),
+  "apps/model/package.json": json({ name: "model", scripts: {} }),
+  "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
+  "docs/laws.md": "---\ntype: Guide\n---\n\n# Laws\n\nNone listed.\n",
+  "docs/a.md": "---\ntype: Note\n---\n\nSee [the laws](laws.md).\n",
+  "docs/reference.md": "---\ntype: Reference\n---\n\nThe commit to read the map at.\n",
+  "docs/standards/index.md": "# Standards\n\n* [S](s.md) - a standard\n",
+  "docs/standards/s.md":
+    "---\ntype: Standard\ntitle: S\ndescription: One rule.\nreach: own\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
+  "goals/README.md": "---\ntype: Readme\n---\n\nThe goals: `status` (`active`, `done` or `dropped`).\n",
+  "explorations/README.md":
+    "---\ntype: Readme\n---\n\nThe explorations: `status` (`active`, `parked`, `graduated` or\n`dropped`).\n",
+  "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\n---\n",
+  "explorations/e/README.md": "---\ntype: Exploration\ntitle: E\ndescription: A question.\nstatus: active\n---\n",
+  "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\n---\n\nA.\n"
+}
+
+/**
+ * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
+ * passed and what it printed.
+ */
+const run = (then: Tree) =>
+  inTree(
+    passing,
+    Effect.gen(function* () {
+      yield* onMain()
+      const repo = yield* Repo
+      const app = yield* forwardedHelp("app")
+      const ontology = yield* forwardedHelp("ontology")
+      // The two forwarded CLIs answer with their help; every other process runs.
+      const runner = yield* Layer.build(
+        repoRunLayer((command, args, options) =>
+          A.contains(args, "help-tree")
+            ? Effect.succeed(
+                toolAnswer({
+                  bytes: new Uint8Array(),
+                  stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
+                  stderr: "",
+                  code: 0
+                })
+              )
+            : repo.run(command, args, options)
+        )
+      )
+      const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
+      yield* cli(["docs", "commands", "--write"])
+      yield* cli(["docs", "map", "--write"])
+      yield* Effect.forEach(R.toEntries(then), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
+        concurrency: 1,
+        discard: true
+      })
+      const mark = yield* consoleMark
+      const passed = yield* Effect.isSuccess(cli(["docs", "check"]))
+      const [outs, errs] = yield* linesSince(mark)
+      return { passed, out: A.map(outs, String), err: A.map(errs, String) }
+    })
+  )
+
+/** What a run can fail with: a schema's, the repository's or the command line's. */
+type RunError = Effect.Error<ReturnType<typeof run>>
+
+/** Each line's first line: a refusal's sentence goes on below it. */
+const firstLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.map(lines, (line) => A.headNonEmpty(Str.split("\n")(line)))
+
+describe("docs check, whole", () => {
+  it.effect(
+    "passes a tree every part holds, each part saying so, the corpus and OKF last",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, out, err } = yield* run({})
+      expect(err).toEqual([])
+      expect(passed).toBe(true)
+      const said = [
+        "docs:check OK  0 frozen logs are as they were frozen; 1 decision files are named and say their state",
+        "docs:check OK  the 0 decisions main holds as answered that this branch changes keep their words and values",
+        "docs:check OK  the 0 status cells of 0 plans are each one word",
+        "docs:check OK  the plans were not compared with main",
+        "docs:check OK  docs/commands.md is what the CLIs' help",
+        "docs:check OK  the help of 3 CLIs is whole",
+        "docs:check OK  docs/map.md is what the kinds",
+        "docs:check OK  the 0 items of docs/laws.md's 0 lists",
+        "docs:check OK  the 1 numbered rules of 1 standards"
+      ]
+      expect(
+        A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
+      ).toEqual(said)
+      expect(A.takeRight(out, 3)).toEqual([
+        "docs:check OK  the frontmatter of 13 documents is a YAML mapping or absent, and their 61 links into the repository each name a path that is there",
+        "docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused",
+        "docs:check OK  13 documents held to OKF 0.3: 8 in docs/, 2 in goals/, 2 in explorations/, 1 in decisions/; 2 of them an index.md or a log.md, held to the format's rule for one"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a link to nothing through its corpus part",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, err } = yield* run({ "docs/b.md": "---\ntype: Note\n---\n\nSee [gone](gone.md).\n" })
+      expect(passed).toBe(false)
+      expect(firstLines(err)).toEqual([
+        "docs:check FAIL  docs/b.md:5 links to gone.md, where git holds nothing (a file it ignores is nothing, as on CI). Point"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a document with no type through its OKF part, once the corpus part has passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
+      expect(passed).toBe(false)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 14 documents"))).toBe(true)
+      expect(firstLines(err)).toEqual([
+        "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
+      ])
+    })
+  )
+})

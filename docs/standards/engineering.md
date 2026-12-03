@@ -148,13 +148,16 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 ## Documentation
 
-- **JSDoc on every export in a context's contract, domain or host package, `src/api` and `src/server`**: what it is for and the rule it protects;
-  `@example` on pure helpers whose use is not obvious. Check: read the exports of a changed file.
+- **A doc block on every export, written to [the documentation standard](documentation.md)**: a lead on what it is
+  for, **When to use**, **Details** and **Gotchas** where they say something, titled examples that the test tier runs,
+  one `@category` of the thirteen, and no date, name, path or step in any comment. Check: the laws that standard
+  names, most of them planned; until they are built, read the exports of a changed file.
 - **`.annotate({ description })` on every exported schema**, and `annotateKey` (with `messageMissingKey` where a
   person can see it) on API payload fields a person can leave out and on fields whose name is unclear. The
   descriptions reach the OpenAPI document and the model's JSON Schema. Check: the OpenAPI document has a description
   on each schema.
-- **Required on every new schema**: everything the starter brought already has them. Docgen-grade JSDoc (categories, versions, examples that compile) is what production would add.
+- **Required on every new schema**: everything the starter brought already has them. The description is also the
+  lead of the schema's doc block, written there by a fixer ([documentation.md](documentation.md), DOC-11).
 - **The API reference works**: the HttpApi's Scalar page (`HttpApiScalar`) in development, the OpenAPI document in
   production. Check: in `bun run dev`, `/api/v1/docs` lists every endpoint; under `bun run preview` it answers 404
   and `/api/v1/openapi.json` answers.

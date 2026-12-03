@@ -1,5 +1,5 @@
 /**
- * No check is turned off in code of ours (reference-grade, step 7; its SPEC: "No check is turned off in our code").
+ * No check is turned off in code of ours.
  * The law refuses, in every code file git would commit under `apps/` and `packages/`, tests included, each comment
  * that turns a check off: a linter's rule (`oxlint-disable` or `eslint-disable`, for a line, the next one or the
  * file, naming a rule or none: `internal/directives.ts`), or the compiler's (`@ts-ignore`, which hides the next
@@ -8,15 +8,15 @@
  * as soon as it does, so it is a test of the types, not a check turned off.
  *
  * A rule that has an exception says so where the rule is set, not on the line it lets through: an `overrides` entry
- * of the package's `.oxlintrc.json`, as `@inventory/form` and `@inventory/review` do (decision "the form reads
- * TanStack's store by an override", 2026-12-01).
+ * of the package's `.oxlintrc.json`, as `@inventory/form` and `@inventory/review` do (the form reads
+ * TanStack's store by an override).
  *
  * The one exception, by name (`silencedLeftOut`): the components and hooks copied from a registry into
  * `packages/foundation/ui-system/ui/src/components/`, which are kept as their registry wrote them so the next copy
  * lands as a plain diff (`.oxlintrc.assertions.jsonc` names them one by one for the assertion ban). A cast
  * (`as unknown as`) is not this law's: oxlint's assertion ban refuses one everywhere but the kit, the copied
  * components and the one helper (`Assertions.check.ts`), and the kit's eight are listed for beep-effect
- * (`goals/package-quality-loop/beep-effect.md`, "The kit's casts").
+ * (the note to beep-effect, "The kit's casts").
  *
  * The linter's directive is matched as text, so the same words after `//` in a string are refused too: build them
  * there, as the laws' tests do. "Every file git would commit" is git's answer, so this asks git, and fails when git

@@ -1,5 +1,5 @@
 /**
- * No Promise is written: code that waits is an Effect (Benjamin's rule, 2026-11-22: "Promises are also banned"). A
+ * No Promise is written: code that waits is an Effect. A
  * Promise hides what can fail from the type, starts the moment it is made, and cannot be interrupted; an Effect says
  * what it needs and how it fails, and starts when it is run. A platform's Promise comes in at an edge through
  * `Effect.tryPromise` (with a `catch` that returns a typed error) or `Effect.promise`, and an Effect goes out as a
@@ -21,9 +21,9 @@
  * - `typescript/no-misused-promises`: a Promise where a condition, a spread or a callback that returns nothing is;
  * - `typescript/await-thenable`: an `await` of what is not one.
  *
- * `typescript/no-misused-promises` keeps its void-return checks whole, though React 19's `ReactNode` includes a Promise,
- * so a function typed to return one is refused where a callback returns nothing (`onClick={render}`). Turning the
- * attribute and argument checks off would let through what they catch today: every one of their 5 findings is a
+ * `typescript/no-misused-promises` keeps its void-return checks whole, though React 19's `ReactNode` includes a
+ * Promise, so a function typed to return one is refused where a callback returns nothing (`onClick={render}`). Turning
+ * the attribute and argument checks off would let through what they catch today: every one of their 5 findings is a
  * handler that really returns a Promise (the stepper's handlers), and no
  * `ReactNode`-typed function stands in such a slot.
  *
@@ -33,8 +33,8 @@
  *
  * The third half reads every expression's type with TypeScript's own checker (`internal/promiseTypes.ts`), so a Promise
  * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
- * as an argument, put in an object, or returned by an arrow's `void` body (Benjamin, 2026-11-29, after a `void
- * requestAvailable(…).then(…)` arrow passed both other halves). It passes a Promise returned into a slot whose own
+ * as an argument, put in an object, or returned by an arrow's `void` body (a `void requestAvailable(…).then(…)` arrow
+ * once passed both other halves). It passes a Promise returned into a slot whose own
  * type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`, `React.lazy`, a library's callback). A use outside
  * a slot that asks for one is refused wherever it occurs, except where an entry point runs an Effect as a Promise.
  * What stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise.

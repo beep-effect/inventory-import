@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Frontmatter } from "../../Text.schema.ts"
-import { DecisionFile, DecisionFileName, LogName } from "./Decisions.schema.ts"
+import { Decision, DecisionFile, DecisionFileName, LogName } from "./Decisions.schema.ts"
 
 /** The file names of a log: a packet's decisions, and a goal's field verdicts. */
 export const logNames: ReadonlyArray<string> = LogName.literals
@@ -65,6 +65,17 @@ export const folderFor = (log: string): string => {
 /** The value of one field of a file's frontmatter (`Frontmatter`); none when the file has no frontmatter or no such field. */
 export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) =>
   O.flatMap(S.decodeOption(Frontmatter)(text), R.get(name))
+
+/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
+export const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
+  O.flatMap(
+    O.all({
+      title: field("title")(input.text),
+      date: field("date")(input.text),
+      state: field("state")(input.text)
+    }),
+    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
+  )
 
 /** A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most. */
 export const slugOf = (title: string): string => {

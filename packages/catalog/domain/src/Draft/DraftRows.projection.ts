@@ -662,7 +662,9 @@ export const writesOf = (input: {
 /**
  * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
  * store holds for it and handed to the store as one write. Once the rows are written, each act is appended with its
- * original projection input so the stream can recognize a redelivery. Version 1, for the empty memory host.
+ * original projection input so the stream can recognize a redelivery. Version 1, for the empty memory host; raise it
+ * after the migration has emptied the store's rows and this projection's markers together: a replay over kept markers
+ * writes nothing.
  *
  * **Gotchas**
  *

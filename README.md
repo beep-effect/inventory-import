@@ -44,6 +44,12 @@ exactly what `bun.lock` says and starts it:
 bun install --frozen-lockfile && bun run dev
 ```
 
+The install also registers this clone's merge driver (`bun run beep conflicts install`, run by the root's `prepare`
+line): `.gitattributes` gives it the goals' plans, whose tables it merges row by row, and the generated pages
+`docs/commands.md` and `docs/map.md`, which it keeps as this side wrote them for their own command to write again
+(`bun run beep docs commands --write`, `bun run beep docs map --write`). A clone installed before the driver existed
+runs `bun run beep conflicts install` once.
+
 Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
 taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example
 Works (test); the others are one click away in the menu under her name. `bun run dev` starts the app's own stack on

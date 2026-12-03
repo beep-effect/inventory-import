@@ -3,7 +3,7 @@
  * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
  * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
  * A key into the vendored folders is exact: no wildcard. The kit's house files export the other way, one pattern key
- * for each kind the kit opens (2026-11-29, the kit's house files get pattern keys, the vendored files stay), held by
+ * for each kind the kit opens (the kit's house files get pattern keys, the vendored files stay), held by
  * `laws pattern-keys`, so a wildcard whose target is outside the vendored folders is that law's and not refused here;
  * a domain and a contract are `laws boundaries`' (decision 25b). This law is run for
  * `packages/foundation/ui-system/ui` only.

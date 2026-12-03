@@ -3,7 +3,9 @@ type: Decision
 title: "a kind's file to copy and its laws live in a file beside the kinds' registry, not as fields of a kind"
 date: 2026-12-03
 state: answered
-supersedes: "The \"in the registry\" clause of 2026-12-03-each-kind-names-the-one-file-to-copy.md and of 2026-12-03-each-kind-lists-the-laws-that-hold-it.md"
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-each-kind-names-the-one-file-to-copy#the in-the-registry clause"
+  - "explorations/ideal-architecture/decisions/2026-12-03-each-kind-lists-the-laws-that-hold-it#the in-the-registry clause"
 reversal: "Move `copy` and `laws` onto `Kind` in the kinds' registry as two fields, and delete the separate record."
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/KindGuides.data.ts

@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
-import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { FolderCount, OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { AtomBuildsFinding, atomBuildsSentence } from "../src/commands/Laws/AtomBuilds.check.ts"
 import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
@@ -998,50 +998,74 @@ members<VendorSyncFinding>("vendor sync", VendorSyncFinding, vendorSyncSentence,
   From: [VendorSyncFinding.cases.From.make({ commit: "c5cebd5c9de7" }), "out: from beep-effect c5cebd5c9de7"]
 })
 
-members<OkfFinding>("docs check", OkfFinding, okfSentence, {
-  ValidatorMissing: [
-    OkfFinding.cases.ValidatorMissing.make({ validator: "/repo/validate.sh" }),
-    "err: docs:check FAIL  the OKF validator is missing (/repo/validate.sh): the okf-open-knowledge-format skill is not installed."
+members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
+  NoFrontmatter: [
+    OkfFinding.cases.NoFrontmatter.make({ file: "docs/a.md" }),
+    "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; docs/laws.md)."
   ],
-  ToolMissing: [
-    OkfFinding.cases.ToolMissing.make({ tool: "awk" }),
-    "err: docs:check FAIL  'awk' is not installed. The OKF validator needs it."
+  NoType: [
+    OkfFinding.cases.NoType.make({ file: "docs/a.md", line: 2, fault: "notText" }),
+    "err: docs:check FAIL  docs/a.md:2 has a `type` that is not text. Every document's frontmatter names its kind in words,\n    `type: Note` say, as its neighbours do (OKF 0.3, §4.1; docs/laws.md)."
   ],
-  SortWithoutZ: [
-    OkfFinding.cases.SortWithoutZ.make({}),
-    "err: docs:check FAIL  this 'sort' has no -z option. The OKF validator needs GNU or BSD sort."
+  ReservedFrontmatter: [
+    OkfFinding.cases.ReservedFrontmatter.make({ file: "docs/log.md", line: 1, reserved: "log.md" }),
+    "err: docs:check FAIL  docs/log.md:1 is a log.md and has frontmatter, which a log.md never has: take the block out (OKF 0.3, §9; docs/laws.md)."
   ],
-  NoMarkdown: [
-    OkfFinding.cases.NoMarkdown.make({ bundle: "docs" }),
-    "err: docs:check FAIL  there are no markdown files under docs/."
+  ConceptKeyInIndex: [
+    OkfFinding.cases.ConceptKeyInIndex.make({ file: "docs/index.md", line: 3, key: "type" }),
+    "err: docs:check FAIL  docs/index.md:3 gives the bundle's root index.md the key `type`, which OKF defines for a concept. Its\n    frontmatter holds okf_version, title, description, license and keys of our own; take `type` out (OKF 0.3, §8.1; docs/laws.md)."
   ],
-  Printed: [OkfFinding.cases.Printed.make({ text: "W1: a warning" }), "out: W1: a warning"],
-  StatusesUnnamed: [
-    OkfFinding.cases.StatusesUnnamed.make({ bundle: "goals" }),
-    'err: docs:check FAIL  goals/README.md does not say which statuses a file here may have: write them in backticks after `status`, as "`status` (`active`, `done` or `dropped`)".'
+  WrongVersion: [
+    OkfFinding.cases.WrongVersion.make({ file: "docs/index.md", line: 2, written: '"0.2"' }),
+    'err: docs:check FAIL  docs/index.md:2 declares okf_version "0.2"; the bundles are held to OKF 0.3: write\n    okf_version: "0.3", in quotes (OKF 0.3, §8.1, §12; docs/laws.md).'
+  ],
+  NotText: [
+    OkfFinding.cases.NotText.make({ file: "docs/index.md", line: 4, key: "title" }),
+    "err: docs:check FAIL  docs/index.md:4 gives the bundle's `title` a value that is not text: write it as words (OKF 0.3, §8.1; docs/laws.md)."
+  ],
+  NoSection: [
+    OkfFinding.cases.NoSection.make({ file: "docs/sub/index.md" }),
+    "err: docs:check FAIL  docs/sub/index.md is an index.md with no heading: it lists what is beside it in sections, each under a heading\n    (# A group, then * [Title](file.md) - what it is) (OKF 0.3, §8; docs/laws.md)."
+  ],
+  LogDate: [
+    OkfFinding.cases.LogDate.make({ file: "docs/log.md", line: 3, heading: "May" }),
+    'err: docs:check FAIL  docs/log.md:3 heads a group of log.md with "May", which is no date: each level-two heading is a\n    day written YYYY-MM-DD (OKF 0.3, §9; docs/laws.md).'
+  ],
+  LogOrder: [
+    OkfFinding.cases.LogOrder.make({ file: "docs/log.md", line: 7, date: "2026-12-03", previous: "2026-12-01" }),
+    "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; docs/laws.md)."
   ],
   UnknownStatus: [
     OkfFinding.cases.UnknownStatus.make({
-      bundle: "goals",
-      file: "x/SPEC.md",
-      status: "finished",
+      file: "goals/g/SPEC.md",
+      line: 4,
+      folder: "goals",
+      status: '"activ"',
       named: ["active", "done", "dropped"]
     }),
-    "err: docs:check FAIL  goals/x/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+    'err: docs:check FAIL  goals/g/SPEC.md:4 gives `status` "activ", which goals/README.md does not name: a document of goals/\n    is active, done or dropped (docs/laws.md).'
   ],
-  NotConformant: [
-    OkfFinding.cases.NotConformant.make({ bundle: "goals" }),
-    "err: docs:check FAIL  goals/ is not a conformant OKF bundle. Fix each E line above: a file outside index.md and log.md starts on\n" +
-      "    line 1 with a --- frontmatter block that has type:, and only docs/index.md may have frontmatter among the\n" +
-      "    index.md files. The okf-open-knowledge-format skill has the rules; any file in docs/standards/ shows the fields."
+  StatusesUnnamed: [
+    OkfFinding.cases.StatusesUnnamed.make({ folder: "explorations" }),
+    'err: docs:check FAIL  explorations/README.md does not say which statuses a document of explorations/ may have, and some give one: write them\n    in backticks after `status`, as "`status` (`active`, `done` or `dropped`)" (docs/laws.md).'
   ],
-  ScannedWrong: [
-    OkfFinding.cases.ScannedWrong.make({ bundle: "docs", scanned: [], expected: 68 }),
-    "err: docs:check FAIL  the validator scanned no files of the 68 in docs/, so it did not run properly."
+  NothingRead: [
+    OkfFinding.cases.NothingRead.make({}),
+    "err: docs:check FAIL  no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n    in the repository, where git lists them."
   ],
-  Conformant: [
-    OkfFinding.cases.Conformant.make({ bundle: "docs", files: 68 }),
-    "out: docs:check OK  all 68 markdown files in docs/ conform to OKF v0.2 (--verbose for the full report)"
+  Undeclared: [
+    OkfFinding.cases.Undeclared.make({ folders: ["goals", "explorations", "decisions"] }),
+    "out: docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused"
+  ],
+  Held: [
+    OkfFinding.cases.Held.make({
+      folders: [
+        FolderCount.make({ folder: "docs", documents: 2 }),
+        FolderCount.make({ folder: "decisions", documents: 1 })
+      ],
+      reserved: 1
+    }),
+    "out: docs:check OK  3 documents held to OKF 0.3: 2 in docs/, 1 in decisions/; 1 of them an index.md or a log.md, held to the format's rule for one"
   ]
 })
 

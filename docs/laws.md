@@ -32,6 +32,27 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A decision is frozen once answered** (Benjamin, 2026-12-03,
+  `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
+  step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
+  `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
+  compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Four edits pass:
+  a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
+  `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
+  text and every other character kept; an autolink's address is its text, and stays), and the marks
+  `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
+  replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
+  entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
+  a decision whose state is `open` supersedes nothing (its `supersedes:` is refused, and the command marks nothing for
+  it: `explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md`);
+  the command writes the answering entry into the old file's `superseded_by:`,
+  with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
+  `state: superseded` exactly where a mark names the whole, so `rg '^superseded_by:'` finds every superseded decision.
+  The one value written before the freeze that would be refused now, the sentence under `supersedes:` in
+  `explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md`, stays, named with its day in `legacyValues`
+  (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
+  stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
+  made to decisions on `main` after they landed among them.
 - **A decision's file name is the only one of its name** (Benjamin, 2026-12-03, "Unique file names (Recommended)",
   explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md;
   `docs:check`, `Decisions/Decisions.check.ts`): no two files of the `decisions/` folders under `explorations/`,
@@ -49,6 +70,19 @@ copied tests included, with no override.
   in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
   in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
   in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A document names its type, and an index or a log keeps the format's rule** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
+  goals/documents-graph, step 3; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
+  `explorations/` and the root `decisions/`, each folder an Open Knowledge Format 0.3 bundle, opens with frontmatter
+  whose `type` is words, fenced by lines that are exactly `---`. An `index.md` or a `log.md`, which the format
+  reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
+  where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
+  format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
+  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that has the key (empty too),
+  is one its folder's README names in backticks after `status`, and a README that names none is refused once a
+  document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
+  refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
+  `okf_version` is printed as a note. The check is TypeScript and runs no Bash.
 - **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
@@ -311,16 +345,52 @@ copied tests included, with no override.
   Benjamin's decision.
 - **Type assertions**: decode application values with a Schema, narrow with a guard, or use a checked type annotation.
   The only compiler claim written here is inside `unsafeAssert<T>(value, "reason")` from `@beep/unsafe-assert`
-  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
-  kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
-  check. Each call needs an approved, nonempty string-literal reason in
-  `ledgers/unsafe-asserts.json` of the package that holds the file, counted by file and exact reason. `assertions:check` refuses
-  unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
-  change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
-  15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
-  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
-  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
-  override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
+  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed kit.
+  Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime check.
+  Each call needs an approved, nonempty string-literal reason in `ledgers/unsafe-asserts.json` of the package that holds
+  the file, counted by file and exact reason. `assertions:check` refuses unlisted calls, stale entries and indirect
+  helper values. Against the branch's base, an entry at or below its count there passes, written as its count or not; an
+  entry that is new there, or whose count is raised, passes only when it names an answered decision, written from the
+  repository's root with no `./` or leading `/`, `"gap reason": { "count": 1, "decision":
+  "explorations/<packet>/decisions/<date>-<slug>.md" }`: a file git's index holds as a file at stage 0 (not a link, not
+  a folder, not left unadded, not unmerged; a file git ignores counts once it is added by force) in the root's
+  `decisions/`, an exploration's `decisions/` or a goal's `decisions/`, whose frontmatter, as the index holds it, says
+  `type: Decision`, a title, a date and `state: answered` (Benjamin, 2026-12-03: his recorded answer is the only way in,
+  even when source and ledger change together), and whose text, as the index holds it, contains the entry's source file
+  path, as the ledger's key writes it from the root, and its exact reason (Benjamin, 2026-12-03, [the decision names the
+  file and the
+  reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
+  The law reads the decision as staged, so an edit to it counts once it is added (`git add`). The path counts only where
+  it stands whole: no letter, mark or digit of any script, no invisible format character (a zero-width space, a soft
+  hyphen), no comment's mark, `_`, `.`, `/` or `-` just before it, and none of those but `.`, nor a `.` before one of
+  them, just after it, so a backtick, a quote, a space, a comma, a colon, a full stop or the text's end may close it,
+  while `src/Identity.tsx` does not name `src/Identity.ts` and `packages/x/a/b.ts` does not name `a/b.ts`; every place
+  the path occurs is tried, places that overlap included. A Markdown link's target names the path only when it is
+  written from the root, `[gap](packages/x/src/gap.ts)`; a relative target, `(../../../packages/x/src/gap.ts)` or
+  `(./packages/...)`, has a `/` or `.` just before the path, so the path must also stand whole elsewhere in the text, as
+  the link's text for one. The reason is contained text. What sits inside an HTML comment is not read: a literal `<!--`
+  anywhere, code included, hides what follows it to its `-->` or `--!>`, or to the text's end, and `<!-->` and `<!--->`
+  are empty, as HTML reads them. A mark that names nothing stands where a comment was, in prose and in code alike: the
+  law does not tell where the page hides a comment from where it shows one as written, so it reads nothing across a
+  comment. A path or a reason with a comment inside it is not read (`packages/x/src/gap<!-- -->.ts` names no path), and
+  a comment right against a path does not close it. Both sides are read in Unicode's composed form (NFC), with every run
+  of whitespace as JavaScript's `\s` reads it (spaces, tabs, line breaks, the non-breaking space, U+2028, U+FEFF and the
+  other Unicode spaces) as one space, so a reason wrapped over lines, or written with a non-breaking space or a
+  decomposed accent, matches; nothing else is eased, neither case, punctuation, a typographic quote nor another
+  invisible character such as a zero-width space, and a space is never dropped ("a b" is not "ab"). One decision may
+  approve several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no
+  approval, so every entry is new against it. What the decision means the law does not hold, and review does: the reason
+  is matched as contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision
+  that names the path and the reason while it rejects the claim; an entry already let in is not judged again, so its
+  `decision` may later name a superseded or missing file, and a plain count may be rewritten as a record naming any file
+  without that file being read; the pull request that adds an approval names it with its decision in its body, and the
+  reviewer reads that the text is Benjamin's answer, not one written to pass. The `decision` of an entry that is neither
+  new nor raised is not read, nor that of an entry that only moved with a rename git sees, so a decision superseded
+  later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call
+  (its target type inferred, no reason given), which the lint rule does not see: `assertions:check` refuses any import,
+  re-export or namespace use of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an
+  own file removed from the old override must hold zero assertions. The vendored kit and registry lists retain their
+  existing accounting.
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),

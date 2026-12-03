@@ -115,7 +115,8 @@ const nameOf: {
 /**
  * `ImportBatches` on the store `ImportBatchStore` gives, one input a batch. The import's organization is read from its
  * own state; a member's name from the member record (`SessionLookup`).
- * Version 1, the first; raise it when what a row holds changes, after the store is emptied or migrated.
+ * Version 1, the first; raise it when what a row holds changes, after the migration has emptied the store's rows and
+ * this projection's markers together: a replay over kept markers writes nothing.
  *
  * **Gotchas**
  *

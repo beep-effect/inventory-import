@@ -1,20 +1,19 @@
 /**
  * A failure is a defect only where right code or a good deploy rules it out: a broken invariant, encoding or decoding a
- * value our own code made, a setting at start (decision "a failure may be a defect only where right code or a good
- * deploy rules it out", 2026-12-01; `docs/standards/errors.md`, "A defect is a broken invariant"). So a defect is named
- * at its place: the error caught by its tag and answered with `Effect.die(Invariant.make({ message }))`, which
- * `die:check` reads, never `Effect.orDie` or `Effect.orDieWith`, which make every failure of an effect a defect without
- * saying which (decision "a defect is named at its place", 2026-12-01). The law refuses each of those two in every code
+ * value our own code made, a setting at start (`docs/standards/errors.md`, "A defect is a broken invariant"). So a
+ * defect is named at its place: the error caught by its tag and answered with `Effect.die(Invariant.make({ message
+ * }))`, which `die:check` reads, never `Effect.orDie` or `Effect.orDieWith`, which make every failure of an effect a
+ * defect without saying which. The law refuses each of those two in every code
  * file git would commit under `apps/` and `packages/` that is not a test. Each place is 1.
  *
  * A test is not read: a test's layer may die on what it never expects. How a file is read, and what that reading
  * cannot see, is in `internal/orDieCode.ts`. Not read: the files of beep-effect's kit that `vendor:check` holds by
  * their hashes (`kit.ts`).
  *
- * `ledgers/or-die.json`, in each package: the files that held places on 2026-12-01, each with how many, which only
+ * `ledgers/or-die.json`, in each package: the files that held places when the law came, each with how many, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
  * its first place. A file's line comes off in the commit that rewrites its places: a typed failure the screen words
- * through `sayError`, or a named defect (reference-grade, step 6).
+ * through `sayError`, or a named defect.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

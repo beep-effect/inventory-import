@@ -2,7 +2,7 @@
  * `infra plan-check <file>`: reads what `alchemy deploy --dry-run` printed for a stage and refuses a plan that would
  * leave the app on a database with none of its rows, or the models with none of their records: the model's Worker
  * holds them in its Durable Objects, which go with it when it is replaced, deleted or dropped from the state
- * (host-08). The deploy workflow runs it between the plan and the deploy (`goals/alchemy-uptake`, step 1).
+ * (host-08). The deploy workflow runs it between the plan and the deploy.
  *
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.

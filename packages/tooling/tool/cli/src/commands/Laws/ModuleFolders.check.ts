@@ -1,9 +1,8 @@
 /**
- * A package with module folders lists them, and every file sits in one (goals/ui-grammar, step 6;
- * explorations/module-taxonomy, decisions of 2026-11-29 "a web package has module folders named for what the person
- * sees" and "review and the app get module folders, the client and the kit stay flat", and of 2026-11-30 "only the
- * context's own files sit at a module package's root", "every test of a module package sits in a module's folder"
- * and "a flat package's tests stay flat"). The law reads paths and `package.json` files alone, never a file's text:
+ * A package with module folders lists them, and every file sits in one: a web package has module folders named for
+ * what the person sees; review and the app get module folders, the client and the kit stay flat; only the context's
+ * own files sit at a module package's root; every test of a module package sits in a module's folder, and a flat
+ * package's tests stay flat. The law reads paths and `package.json` files alone, never a file's text:
  *
  * 1. A package with module folders is a slice's web package (layer `web`), the review region (layer `review`) and the
  *    app's `src/web/` (`internal/uiPackages.ts` says which workspaces those are). Each lists its modules in its
@@ -17,15 +16,15 @@
  *    that.
  * 3. Every test (`*.test.ts`, `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed
  *    module; a file under `test/` that is no `*.test.ts(x)` (in `test/support/`, `test/fixtures/`, a helper) is no
- *    test and not read, nor is the drift test each package's `encoded:write` writes at `test/Encoded.types.test.ts`, nor the
- *    app's `test/` outside `test/web/`.
+ *    test and not read, nor is the drift test each package's `encoded:write` writes at `test/Encoded.types.test.ts`,
+ *    nor the app's `test/` outside `test/web/`.
  *
  * A file under an `internal/` folder is block-files' (`src/internal/` holds `identity.ts` and nothing else) and is not
  * read here, so no file is in two ledgers for one reason. The rule is read from paths alone (`internal/
  * moduleFoldersCode.ts`), so it cannot say which module a file belongs to: a sentence names the folder when the
  * file's stem starts with a listed module's name, and otherwise says to choose the module that shows it.
  *
- * `ledgers/module-folders.json`, in each package, names the files that sat out of place on 2026-11-30, each at 1;
+ * `ledgers/module-folders.json`, in each package, names the files that sat out of place when the law came, each at 1;
  * it only shrinks (`internal/ledger.ts`, compared with the ledger where the branch left main), and a file's line
  * comes off in the commit that moves it into its module. A file moved to another wrong place takes its line along.
  *

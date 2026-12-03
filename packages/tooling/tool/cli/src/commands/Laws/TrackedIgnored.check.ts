@@ -3,10 +3,8 @@
  *
  * A file the repository ignores is one a task writes (a generated `Encoded.types.test.ts`, a build's output). Ignored,
  * each checkout writes its own; tracked anyway, two lanes that each regenerate it both change it, and a merge meets
- * there. Two were tracked until #488 (`packages/access/web/test/Encoded.types.test.ts`, committed with `git add -f`
- * in a loop round, and `packages/foundation/ui-system/form/test/Encoded.types.test.ts`, committed before the
- * `.gitignore` line reached its branch), and one conflicted in step 7's count of goals/merge-conflicts
- * (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md).
+ * there. A file gets tracked by `git add -f`, or by a commit made before the `.gitignore` line reached its branch,
+ * and then conflicts.
  *
  * Which files are tracked and which `.gitignore` names is git's answer to give, so this asks git, and fails when git
  * does not answer.

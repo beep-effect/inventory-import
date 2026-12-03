@@ -1,0 +1,454 @@
+/**
+ * The extractor of the documentation model: the packages of `packages/` and `apps/` read from their syntax trees into
+ * one model, a record for each module and each export, every link resolved to a record. `bun run beep docs model`
+ * asks this service for the model; the reading of one file is `DocSource.rules.ts`'s, of one block
+ * `DocBlock.rules.ts`'s, and the resolving of links `DocLinks.rules.ts`'s.
+ *
+ * **Details**
+ *
+ * A package is a folder with a `package.json` and a `tsconfig.json`; its files are those git would commit under its
+ * `src/` that end `.ts` or `.tsx` (not `.d.ts`), less a nested package's and the kit's hashed files. Each is read in
+ * the program of its package's `tsconfig.json`, or of the first project it references whose program holds it, with
+ * ts-morph's TypeScript, and the module it documents is never imported. The records are made per file, then joined:
+ * a second record of an id is left out, the collision flags are counted, and each link is resolved against every
+ * record of the model. The model is decoded against its schema before it is handed back, so a model that breaks a
+ * rule of the schema is never written.
+ *
+ * Effect's model comes from one program over the whole repository; here each package is its own program, so a name
+ * a package imports from another resolves to that package's source declaration only when its project maps the import
+ * there. The module record holds the file, its hash and its findings; its block, kind and facets are not read yet.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { Project, ts } from "ts-morph"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
+import { Repo } from "../../Repo.service.ts"
+import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import { listPresentFiles } from "../Laws/internal/listed.ts"
+import { linkResolver } from "./DocLinks.rules.ts"
+import type { DocApi, DocDiagnostic, DocLink, DocModule } from "./DocModel.schema.ts"
+import { DocLinkResolution, DocModel } from "./DocModel.schema.ts"
+import type { SourceContext } from "./DocSource.rules.ts"
+import { moduleOf, readSource } from "./DocSource.rules.ts"
+
+const $I = $RepoCliId.create("commands/Docs/DocExtract.service")
+
+/**
+ * One package the extractor reads: its folder from the root, its name, its `exports` and its own source files.
+ *
+ * @category models
+ */
+export class DocPackage extends S.Opaque<DocPackage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dir: S.NonEmptyString.pipe(S.annotateKey({ description: "The package's folder, from the repository's root" })),
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The package's name, its folder when it has none" })),
+    exports: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The package's exports map" })),
+    files: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Its own source files under src/, from the root, in order" })
+    )
+  }).pipe($I.annoteSchema("DocPackage", { description: "One package the documentation extractor reads" }))
+) {}
+
+/**
+ * `DocPackage` as it is written.
+ *
+ * @category models
+ */
+export declare namespace DocPackage {
+  export interface Encoded {
+    readonly dir: string
+    readonly name: string
+    readonly exports: { readonly [key: string]: unknown }
+    readonly files: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The documentation model's extractor.
+ *
+ * @category services
+ */
+export interface DocExtractorShape {
+  /** Every package the extractor can read, in the order of their folders. */
+  readonly packages: Effect.Effect<ReadonlyArray<DocPackage>, RepoError>
+  /**
+   * The sha256 of what a model of these packages may read: the root's configs, and for every package of the workspace
+   * (a signature or a link may reach into any of them) its manifest, its configs with those they extend, and each of
+   * its files, each by its path and hash.
+   */
+  readonly inputHash: (packages: ReadonlyArray<DocPackage>) => Effect.Effect<string, RepoError>
+  /**
+   * The model of these packages, decoded against its schema, stamped with the time given, or the clock's when none
+   * is: a model of unchanged inputs keeps the time it was first taken, so writing it again writes the same bytes.
+   */
+  readonly model: (input: {
+    readonly packages: ReadonlyArray<DocPackage>
+    readonly generatedAt: O.Option<DateTime.Utc>
+  }) => Effect.Effect<DocModel, RepoError>
+}
+
+/**
+ * The documentation model's extractor.
+ *
+ * @category services
+ */
+export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I`DocExtractor`) {}
+
+/** The model's version of the inputs' hash: raised with the model's version. */
+const hashVersion = "docs-model/1"
+
+const isOwnSource = (file: string): boolean =>
+  (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
+
+const byDir: Order.Order<DocPackage> = Order.mapInput(Order.String, (pkg: DocPackage) => pkg.dir)
+
+// One file read: its module record's parts and its records, each link still unresolved.
+interface ReadModule {
+  readonly file: string
+  readonly moduleName: string
+  readonly packageName: string
+  readonly hash: string
+  readonly apis: ReadonlyArray<DocApi.Encoded>
+  readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
+}
+
+const emptyModule: Pick<DocModule.Encoded, "kind" | "description" | "examples" | "tags" | "see" | "links"> = {
+  kind: null,
+  description: { lead: null, whenToUse: null, details: null, gotchas: null },
+  examples: [],
+  tags: { category: null, deprecated: null, default: null },
+  see: [],
+  links: []
+}
+
+// A config and every config it references, depth first, each once: the programs a package's file may be in.
+const configsOf = (first: string): ReadonlyArray<string> => {
+  let seen = A.empty<string>()
+  const visit = (config: string): void => {
+    if (A.contains(seen, config) || !ts.sys.fileExists(config)) return
+    seen = A.append(seen, config)
+    const read = ts.readConfigFile(config, ts.sys.readFile)
+    const references: unknown = read.config?.references
+    A.forEach(A.isArray(references) ? references : [], (reference: unknown) => {
+      const written = S.decodeUnknownOption(S.Struct({ path: S.String }))(reference)
+      O.map(written, ({ path }) => {
+        const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${path}`)
+        visit(Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`)
+      })
+    })
+  }
+  visit(first)
+  return seen
+}
+
+// The configs a config extends, nearest first, each once: those written as a path (a package's config is in the
+// lockfile's keeping).
+const extendedOf = (first: string): ReadonlyArray<string> => {
+  let seen = A.empty<string>()
+  const visit = (config: string): void => {
+    const read = ts.readConfigFile(config, ts.sys.readFile)
+    const written: unknown = read.config?.extends
+    const named = A.filter(A.isArray(written) ? written : [written], P.isString)
+    A.forEach(named, (path) => {
+      if (!(Str.startsWith(".")(path) || Str.startsWith("/")(path))) return
+      const resolved = ts.sys.resolvePath(
+        Str.startsWith("/")(path) ? path : `${Str.replace(/\/[^/]*$/, "")(config)}/${path}`
+      )
+      const target = Str.endsWith(".json")(resolved) ? resolved : `${resolved}.json`
+      if (A.contains(seen, target) || !ts.sys.fileExists(target)) return
+      seen = A.append(seen, target)
+      visit(target)
+    })
+  }
+  visit(first)
+  return seen
+}
+
+// Every file of a package read in the program that holds it; a file no program holds is named, not read.
+const readPackage = (input: {
+  readonly root: string
+  readonly pkg: DocPackage
+  readonly hashes: ReadonlyArray<string>
+}): ReadonlyArray<ReadModule> => {
+  const { root, pkg } = input
+  const configs = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
+  const programs = MutableHashMap.empty<string, ts.Program>()
+  const programOf = (config: string): ts.Program =>
+    O.getOrElse(MutableHashMap.get(programs, config), () => {
+      const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
+      MutableHashMap.set(programs, config, program)
+      return program
+    })
+  return A.map(pkg.files, (file, index) => {
+    const absolute = `${root}/${file}`
+    const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
+    const named = moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc })
+    const hash = O.getOrElse(A.get(input.hashes, index), () => "")
+    const found = A.findFirst(configs, (config) => {
+      const program = programOf(config)
+      return O.map(O.fromNullishOr(program.getSourceFile(absolute)), (sourceFile) => ({ program, sourceFile }))
+    })
+    return O.match(found, {
+      onNone: (): ReadModule => ({
+        file,
+        moduleName: named.moduleName,
+        packageName: pkg.name,
+        hash,
+        apis: [],
+        diagnostics: [
+          { code: "tsconfig", message: `${file} is in no program of ${pkg.dir}/tsconfig.json`, range: [0, 0] }
+        ]
+      }),
+      onSome: ({ program, sourceFile }): ReadModule => {
+        const context: SourceContext = {
+          root,
+          file,
+          moduleName: named.moduleName,
+          exported: named.exported,
+          checker: program.getTypeChecker()
+        }
+        const reading = readSource({ context, sourceFile })
+        return { file, moduleName: named.moduleName, packageName: pkg.name, hash, ...reading }
+      }
+    })
+  })
+}
+
+// The records of every file joined into a model: a second record of an id left out, the collision flags counted, each
+// link resolved, and each `@see` link that resolves to no record named in its file's findings.
+const modelOf = (input: {
+  readonly modules: ReadonlyArray<ReadModule>
+  readonly generatedAt: string
+  readonly inputHash: string
+}): DocModel.Encoded => {
+  const modules = A.dedupeWith(input.modules, (self, that) => self.moduleName === that.moduleName)
+  const unique = A.dedupeWith(
+    A.flatMap(input.modules, (module): ReadonlyArray<DocApi.Encoded> => module.apis),
+    (self: DocApi.Encoded, that: DocApi.Encoded) => self.id === that.id
+  )
+  const counts = MutableHashMap.empty<string, number>()
+  A.forEach(unique, (api) =>
+    MutableHashMap.set(counts, api.apiFqn, O.getOrElse(MutableHashMap.get(counts, api.apiFqn), () => 0) + 1)
+  )
+  const counted = A.map(unique, (api) => ({
+    ...api,
+    hasFqnCollision: O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
+  }))
+  const resolve = linkResolver(counted)
+  const apis = A.map(counted, (api): DocApi.Encoded => {
+    const here = resolve({ moduleName: api.moduleName, namespacePath: api.namespacePath })
+    const resolved = (link: DocLink.Encoded): DocLink.Encoded => ({ ...link, resolution: here(link) })
+    return {
+      ...api,
+      links: A.map(api.links, resolved),
+      see: A.map(api.see, (see) => ({ ...see, links: A.map(see.links, resolved) }))
+    }
+  })
+  const unresolvedSee = MutableHashMap.empty<string, ReadonlyArray<DocDiagnostic.Encoded>>()
+  A.forEach(apis, (api) =>
+    A.forEach(api.see, (see) =>
+      A.forEach(see.links, (link) => {
+        const range = link.range
+        if (range === null) return
+        const said = DocLinkResolution.match(link.resolution, {
+          Resolved: () => O.none<string>(),
+          Unresolved: ({ reason, candidates }) =>
+            O.some(
+              reason === "ambiguous"
+                ? `@see link ${link.raw} is ambiguous; it must resolve to exactly one record. Candidates: ${A.join(candidates, ", ")}`
+                : `@see link ${link.raw} does not resolve to a record of the model`
+            )
+        })
+        if (O.isNone(said)) return
+        const message = said.value
+        const found: DocDiagnostic.Encoded = { code: "public-see-target", message, range }
+        MutableHashMap.set(
+          unresolvedSee,
+          api.source.file,
+          A.append(
+            O.getOrElse(MutableHashMap.get(unresolvedSee, api.source.file), () => []),
+            found
+          )
+        )
+      })
+    )
+  )
+  return {
+    version: 1,
+    generatedBy: "@beep/repo-cli",
+    generatedAt: input.generatedAt,
+    inputHash: input.inputHash,
+    modules: A.map(modules, (module) => ({
+      id: `module:${module.moduleName}`,
+      moduleName: module.moduleName,
+      packageName: module.packageName,
+      file: module.file,
+      hash: module.hash,
+      ...emptyModule,
+      diagnostics: A.appendAll(
+        module.diagnostics,
+        O.getOrElse(MutableHashMap.get(unresolvedSee, module.file), () => [])
+      )
+    })),
+    apis
+  }
+}
+
+/**
+ * The extractor reading the repository: its packages from git's list of files, each read in its own programs.
+ *
+ * @category layers
+ */
+export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.effect(
+  DocExtractor,
+  Effect.gen(function* () {
+    const repo = yield* Repo
+    const encoder = new TextEncoder()
+
+    const packages: DocExtractorShape["packages"] = Effect.gen(function* () {
+      const listed = yield* listPresentFiles({ keep: () => true, concurrency: 16 })
+      if (Result.isFailure(listed)) {
+        return yield* RepoError.make({
+          path: "git ls-files",
+          message: `git could not list the files: ${listed.failure}`
+        })
+      }
+      const files = listed.success
+      const kitFiles = yield* hashedKitFiles()
+      const kit = HashSet.fromIterable(kitFiles)
+      const dirs = A.sort(
+        A.filter(
+          A.map(
+            A.filter(
+              files,
+              (file) =>
+                (Str.startsWith("packages/")(file) || Str.startsWith("apps/")(file)) &&
+                Str.endsWith("/package.json")(file)
+            ),
+            Str.replace(/\/package\.json$/, "")
+          ),
+          (dir) => A.contains(files, `${dir}/tsconfig.json`)
+        ),
+        Order.String
+      )
+      const found = yield* Effect.forEach(
+        dirs,
+        Effect.fnUntraced(function* (dir): Effect.fn.Return<DocPackage, RepoError> {
+          const manifest = yield* repo.json(Manifest)(repo.join(repo.root, dir, "package.json"))
+          const nested = A.filter(dirs, (other) => other !== dir && Str.startsWith(`${dir}/`)(other))
+          const own = A.filter(
+            files,
+            (file) =>
+              Str.startsWith(`${dir}/src/`)(file) &&
+              isOwnSource(file) &&
+              !HashSet.has(kit, file) &&
+              !A.some(nested, (other) => Str.startsWith(`${other}/`)(file))
+          )
+          return DocPackage.make({
+            dir,
+            name: O.getOrElse(O.filter(manifest.name, Str.isNonEmpty), () => dir),
+            exports: manifest.exports,
+            files: A.sort(own, Order.String)
+          })
+        }),
+        { concurrency: 8 }
+      )
+      return A.sort(found, byDir)
+    }).pipe(Effect.provideService(Repo, repo), Effect.withSpan("DocExtractor.packages"))
+
+    const hashOf = (file: string): Effect.Effect<string, RepoError> =>
+      Effect.flatMap(repo.bytes(repo.join(repo.root, file)), repo.sha256)
+
+    const inputHash: DocExtractorShape["inputHash"] = Effect.fn("DocExtractor.inputHash")(function* (
+      chosen: ReadonlyArray<DocPackage>
+    ): Effect.fn.Return<string, RepoError> {
+      // Every package, not only those chosen: a package's signatures and links read the types of those it imports.
+      const workspace = yield* packages
+      const rootConfigs = yield* listPresentFiles({
+        keep: (file) => /^tsconfig[^/]*\.json$/.test(file) || file === "bun.lock",
+        concurrency: 16
+      }).pipe(Effect.map(Result.getOrElse(() => A.empty<string>())), Effect.provideService(Repo, repo))
+      const read = [
+        ...A.sort(rootConfigs, Order.String),
+        ...A.flatMap(workspace, (pkg) => [
+          `${pkg.dir}/package.json`,
+          ...A.filter(configsFromRoot(repo.root)(pkg), (config) => Str.isNonEmpty(config)),
+          ...pkg.files
+        ])
+      ]
+      const lines = yield* Effect.forEach(
+        A.dedupe(read),
+        (file) => Effect.map(hashOf(file), (hash) => `${file}\u0000${hash}`),
+        { concurrency: 16 }
+      )
+      const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
+      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...asked, ...lines], "\n")))
+    })
+
+    const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {
+      readonly packages: ReadonlyArray<DocPackage>
+      readonly generatedAt: O.Option<DateTime.Utc>
+    }): Effect.fn.Return<DocModel, RepoError> {
+      const chosen = input.packages
+      const read = yield* Effect.forEach(
+        chosen,
+        Effect.fnUntraced(function* (pkg): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
+          const hashes = yield* Effect.forEach(pkg.files, hashOf, { concurrency: 16 })
+          return yield* Effect.try({
+            try: () => readPackage({ root: repo.root, pkg, hashes }),
+            catch: (cause) =>
+              RepoError.make({
+                path: `${pkg.dir}/tsconfig.json`,
+                message: `${pkg.dir} could not be read by TypeScript: ${Formatter.format(cause)}`
+              })
+          })
+        }),
+        { concurrency: 1 }
+      )
+      const hash = yield* inputHash(chosen)
+      const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
+      const encoded = modelOf({ modules: A.flatten(read), generatedAt: DateTime.formatIso(now), inputHash: hash })
+      return yield* S.decodeEffect(DocModel)(encoded).pipe(
+        Effect.mapError((cause) =>
+          RepoError.make({
+            path: "docs model",
+            message: `the model read from the sources does not keep its schema: ${cause.message}`
+          })
+        )
+      )
+    })
+
+    return DocExtractor.of({ packages, inputHash, model })
+  })
+)
+
+// The project configs of a package, from the root: its tsconfig.json, those it references and those they extend,
+// each once; a config outside the repository is left out.
+const configsFromRoot =
+  (root: string) =>
+  (pkg: DocPackage): ReadonlyArray<string> => {
+    const projects = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
+    return A.filterMap(A.dedupe([...projects, ...A.flatMap(projects, extendedOf)]), (config) =>
+      Str.startsWith(`${root}/`)(config) ? Result.succeed(Str.slice(root.length + 1)(config)) : Result.failVoid
+    )
+  }

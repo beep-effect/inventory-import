@@ -48,7 +48,7 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
       inside a code span or a fence is not counted.
 - [x] A document whose frontmatter is not a YAML mapping, and a body link to a file that is not there, each fail
       `bun run beep docs check` with the file and the line.
-- [ ] `bun run beep docs check` holds every document of the four folders, the root `decisions/` included, to OKF 0.3 in
+- [x] `bun run beep docs check` holds every document of the four folders, the root `decisions/` included, to OKF 0.3 in
       TypeScript, and runs no Bash file.
 - [ ] A document whose `type` no schema declares, and a frontmatter key its type does not declare, each fail
       `bun run beep docs check` with the list of what is allowed.

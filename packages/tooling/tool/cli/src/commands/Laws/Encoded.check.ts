@@ -1,13 +1,13 @@
 /**
- * The drift test of a written-out `Encoded` (goals/shape-rules, R4 and R5; Benjamin, 2026-11-29: "written out, with a
- * generated type test a package"). Each package whose `src` declares a schema's `Encoded` by hand, in
+ * The drift test of a written-out `Encoded` (R4 and R5: written out, with a generated type test a package). Each
+ * package whose `src` declares a schema's `Encoded` by hand, in
  * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
  * `test/Encoded.types.test.ts` that compares each one with the schema's own encoded type, so one that drifts fails
  * the package's type-check. `laws encoded --write` writes the files and removes one a package no longer needs; git
  * ignores them, and each package's turbo task `encoded:write` runs `laws encoded --write --package .` before its own
- * type-check, tests and build, so the type-check is the drift's one gate (goals/merge-conflicts, step 3: a committed
- * file renumbered its imports on every new module, and conflicted). The task is each package's own, so a package's
- * hash changes only with its own files (goals/ci-cache, step 7). Without `--write` it says which file is missing,
+ * type-check, tests and build, so the type-check is the drift's one gate (a committed file
+ * renumbered its imports on every new module, and conflicted). The task is each package's own, so a package's
+ * hash changes only with its own files. Without `--write` it says which file is missing,
  * stale or not needed.
  *
  * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.

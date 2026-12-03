@@ -1,7 +1,7 @@
 /**
  * A model's tasks name what they read, or turbo replays an old pass: a file a model's blocks import from outside a
- * task's inputs can change and leave that task green on the model as it was (goals/alchemy-domain-uptake/INVENTORY.md,
- * tests-07; CLAUDE.md, "A model's task names what it reads"). For every workspace whose `beep.layer` is `domain`, and
+ * task's inputs can change and leave that task green on the model as it was (CLAUDE.md, "A model's task names what
+ * it reads"). For every workspace whose `beep.layer` is `domain`, and
  * every other with a `mutants/mutants.json` (a contract, the review), this holds each of these tasks its `turbo.json`
  * declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `src/**\/*.model.ts` and
  * `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from every `src/**\/*.aggregate.ts` and

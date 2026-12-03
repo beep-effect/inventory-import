@@ -1,15 +1,15 @@
 /**
  * Absence, starting values and clean-ups are settled by a schema, where a value enters or where its type is declared,
- * never by the code that uses it (Benjamin's standing rule; `docs/standards/schema-first.md`, SF-3 to SF-5). A
+ * never by the code that uses it (`docs/standards/schema-first.md`, SF-3 to SF-5). A
  * fallback written at a call site is a rule nobody can find, and two call sites can disagree about it.
  *
  * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in
- * contract/domain/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a comparison
- * with `null` or `undefined`,
- * a test if/ternary guarded by Option/Result/Exit, an unwrapped `S.optionalKey` in contract/domain/host, an Option turned
- * back into a missing value (`getOrUndefined`, `getOrNull`), and a trim or a change of case that is not
+ * contract/domain/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a
+ * comparison with `null` or `undefined`,
+ * a test if/ternary guarded by Option/Result/Exit, an unwrapped `S.optionalKey` in contract/domain/host, an Option
+ * turned back into a missing value (`getOrUndefined`, `getOrNull`), and a trim or a change of case that is not
  * `SchemaGetter`'s or `SchemaTransformation`'s. The law does not judge whether a place is "really" a default: a law
  * that judges is argued with, and one that reads types costs the whole program on every run.
  *
@@ -42,8 +42,8 @@
  * ["packages/x/src/Big.tsx"] }`. Against main, each path in `from` must be one main's baseline names, and the new
  * files carried from them may hold together no more of each kind than main's lines for them, less what those files
  * still hold. Once main names the new file, its line is held to main's like any other and its `from` is not read.
- * (2026-12-01: #487 split five files that #482's baseline named while #482 was in CI, and main went red, since the
- * baseline had no way to say the move.)
+ * Without `from`, a branch that split files a baseline on another branch named turned main red, since the baseline
+ * had no way to say the move.
  *
  * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
  * arguments and files, not the business's data).

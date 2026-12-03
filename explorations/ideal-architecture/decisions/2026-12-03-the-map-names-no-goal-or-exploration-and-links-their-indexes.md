@@ -3,7 +3,8 @@ type: Decision
 title: "the map names no goal or exploration folder, and links the goals' and explorations' indexes instead"
 date: 2026-12-03
 state: answered
-supersedes: "The goals' and explorations' section of docs/map.md under 2026-12-03-the-map-is-a-generated-docs-map-md.md, which listed every folder as active or archive"
+supersedes:
+  - "explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md#the goals and explorations section of docs/map.md"
 reversal: "Bring back the section: docs map lists every goal and exploration folder from its frontmatter, active or archive by status."
 governs:
   - packages/tooling/tool/cli/src/commands/Docs/Map.check.ts

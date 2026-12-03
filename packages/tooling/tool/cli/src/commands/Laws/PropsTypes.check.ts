@@ -1,8 +1,6 @@
 /**
- * An exported component takes its props as a type named `<Component>Props`, declared in its own file (Benjamin,
- * 2026-11-29, explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md: "an
- * exported component's props are a named type `<Component>Props` in the same file"; goals/ui-grammar, step 6;
- * `docs/standards/building-screens.md`). A type alias or an interface, exported or not, generics allowed
+ * An exported component takes its props as a type named `<Component>Props`, declared in its own file
+ * (`docs/standards/building-screens.md`). A type alias or an interface, exported or not, generics allowed
  * (`ListTableProps<Row>`); a component with no parameter passes. An inline type literal, another type written in its
  * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
  * so is a default export with no name that takes props, which is asked for a name.
@@ -12,7 +10,7 @@
  * Which components a file declares is the one finder's answer (`internal/uiComponentsCode.ts`); what one file breaks,
  * and what that reading does not see, is in `internal/propsTypesCode.ts`.
  *
- * `ledgers/props-types.json` in each package lists the files that broke the rule on 2026-11-30, each with how many
+ * `ledgers/props-types.json` in each package lists the files that broke the rule when the law came, each with how many
  * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
  * listed is refused for its first place. A file's line comes off in the commit that names its props.
  *
