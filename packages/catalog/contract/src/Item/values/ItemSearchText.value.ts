@@ -7,7 +7,8 @@
  *   anywhere inside a word, ignoring case and accents: "brack" finds "Steel bracket 40 mm", "BLT-0" finds "BLT-0042";
  * - a word of 1 or 2 characters ("m8") is too short for the index and is compared as text with LIKE;
  * - a word of 4 characters or more that the organization's items do not contain as typed is read as a word with one
- *   letter wrong, missing, extra, or two letters swapped ("brakcet", "bolts"), compared as text with LIKE.
+ *   letter wrong, missing, extra, or two letters swapped ("brakcet", "bolts"), compared as text with LIKE, as long as
+ *   each of those spellings fits in `likeBytes`; a longer word is looked up only as typed.
  *
  * The one thing not to break: a word is only ever bound as a parameter. `phrase` makes it one FTS5 string, so its
  * quotes, `*`, `^`, `:`, `NEAR` and `AND` are text; `contains` escapes LIKE's `%`, `_` and `\`.
@@ -28,6 +29,12 @@ export const indexedFrom = 3
 
 /** The shortest word that may have one letter wrong. Shorter words have too many neighbours to guess from. */
 export const closeFrom = 4
+
+/**
+ * The longest LIKE pattern the database compares, in bytes of UTF-8: D1 refuses a longer one and answers nothing. A
+ * word whose one-letter-off spellings run longer (about 48 plain letters) is looked up only as typed.
+ */
+export const likeBytes = 50
 
 /** What a person typed into the search box. Empty when they are not searching. */
 export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).annotate({

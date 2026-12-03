@@ -35,9 +35,10 @@ import {
   takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { ModuleName, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { ModuleName } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"

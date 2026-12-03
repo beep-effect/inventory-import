@@ -28,15 +28,20 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
 export const noKey = "No AI key is set, so the rules answered."
+
+/** What an answer says when AI is turned off, with a key set or not (the orchestrator's words, 2026-12-01). */
+export const turnedOff = "AI is turned off, so the rules answered."
 
 /**
  * What an answer says when the table's columns and their values are too long to send to the model. The request is
@@ -106,7 +111,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   request: ViewRequest
 ): Effect.fn.Return<
   ViewOutcome,
-  never,
+  StorageUnavailable,
   Answerer | AssistantLog | CurrentActor | ModelAllowance | SecureRandom.SecureRandom
 > {
   const actor = yield* CurrentActor
@@ -115,11 +120,11 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const log = yield* AssistantLog
   const random = yield* SecureRandom.SecureRandom
   if (!ModelAvailability.is.on(answerer.status)) {
-    return answerByRules({ request, why: noKey })
+    return answerByRules({ request, why: ModelAvailability.is.off(answerer.status) ? turnedOff : noKey })
   }
   const catalog = yield* toJson(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
-  ).pipe(Effect.orDie)
+  ).pipe(ownValue("TableAssistant.view: the table's catalog did not encode"))
   const prompt = `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`
   // A prompt the model service would refuse is refused here, before a call is taken from the day's allowance.
   if (!fitsModel(prompt)) {
@@ -129,6 +134,10 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const call = yield* allowance.take("view")
   if (AllowanceAnswer.guards.usedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
+  }
+  // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
+  if (AllowanceAnswer.guards.uncounted(call)) {
+    return answerByRules({ request, why: call.reason })
   }
   const asked = yield* answerer
     .ask(
@@ -194,7 +203,7 @@ export const assistantEndpoints = Effect.gen(function* () {
     payload
   }: {
     readonly payload: ViewRequest
-  }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
+  }): Effect.fn.Return<ViewOutcome, StorageUnavailable, CurrentActor> {
     return yield* answerView(payload).pipe(Effect.provideContext(ports))
   })
   return { view }

@@ -34,6 +34,7 @@ import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 import { $AccessHostId } from "./internal/identity.ts"
@@ -50,7 +51,7 @@ const memberForHeader = Effect.fnUntraced(function* ({
 }: {
   readonly directory: MemberDirectoryShape
   readonly header: string | undefined
-}): Effect.fn.Return<Member, NotSignedIn> {
+}): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable> {
   // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
   const refused = () => NotSignedIn.make({ reason: "The test identity names no member of this app." })
   const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
@@ -70,7 +71,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
     return Identity.of(
       Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
-        NotSignedIn | Types.unhandled,
+        NotSignedIn | StorageUnavailable | Types.unhandled,
         HttpServerRequest.HttpServerRequest
       > {
         const request = yield* HttpServerRequest.HttpServerRequest
@@ -102,14 +103,14 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     const directory = yield* MemberDirectory
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
-    ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+    ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
       const member = yield* memberForHeader({ directory, header: headers[actingAsHeader] })
       const at = yield* DateTime.now
       return SessionVerdict.judged({ member, at, sessionEnds: O.none() })
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>> {
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
       return yield* directory.stillIn(member)
     })
     return SessionLookup.of({ verdictOf, memberNow })
@@ -145,7 +146,7 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
   ).pipe(
     Layer.provideMerge(
       accessMemory({
-        memberships: [{ member: options.member, userId: O.none(), joinedAt: O.none(), removed: false }],
+        memberships: [{ member: options.member, link: { state: "unlinked" }, joinedAt: O.none() }],
         lines: options.lines
       })
     )
@@ -167,7 +168,8 @@ export const directoryFollowing = (current: () => MemberId) =>
       const testAccounts: MemberDirectoryShape["testAccounts"] = real.testAccounts
       const stillIn: MemberDirectoryShape["stillIn"] = real.stillIn
       const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (): Effect.fn.Return<
-        O.Option<Member>
+        O.Option<Member>,
+        StorageUnavailable
       > {
         return yield* real.byId(current())
       })

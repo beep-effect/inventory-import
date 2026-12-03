@@ -20,6 +20,7 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor } from "./database.ts"
 
@@ -67,7 +68,7 @@ export const confirm = Effect.fnUntraced(function* (input: {
   readonly draft: ImportId
   readonly rows: ReadonlyArray<PlannedRow>
   readonly itemIds: ReadonlyArray<ItemId>
-}): Effect.fn.Return<ConfirmId, never, ImportStore | SecureRandom.SecureRandom> {
+}): Effect.fn.Return<ConfirmId, StorageUnavailable, ImportStore | SecureRandom.SecureRandom> {
   const imports = yield* ImportStore
   const random = yield* SecureRandom.SecureRandom
   const { draft, rows, itemIds } = input

@@ -1,6 +1,7 @@
 /**
  * `collections:check` (Benjamin, 2026-11-29, "Effect's collections"): it refuses the native `Map` and `Set` as a value
- * and as a type, passes Effect's collections and the weak ones, and holds its one named exception at its number.
+ * and as a type, passes Effect's collections and the weak ones, and names no exception, though it holds one named to it
+ * at its number.
  *
  * @packageDocumentation
  */
@@ -12,13 +13,15 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { collections, collectionsSentence, collectionsSpec } from "../src/commands/Laws/Collections.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { collectionPlaces } from "../src/commands/Laws/internal/collectionsCode.ts"
-import { readListed } from "../src/commands/Laws/internal/listed.ts"
+import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
+import { listedLawOf, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
 
-const places = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, collectionPlaces).found
+const places = (source: string) => foundIn(readListed({ file: "packages/x/src/a.ts", source }, collectionPlaces))
 
 describe("laws collections", () => {
   it("refuses the native collections built, called, read as members and tested with instanceof", () => {
@@ -61,24 +64,33 @@ export const i = "new Map() in a string"
     expect(places(source)).toEqual([])
   })
 
+  // The law's one exception, Oxigraph's solutions read as native Maps in the ontology's question runner, went when the
+  // runner read SPARQL Results JSON instead; the mechanism stays, held here on a copy of the spec that names one.
   it.effect(
-    "passes a named exception at its number of places, and refuses one place more",
+    "names no exception, and holds a named one at its number of places, refusing one place more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/ontology/test/support/ask.ts"
-      expect(A.map(collectionsSpec.exceptions, (exception) => exception.file)).toEqual([file])
-      const law = (body: string) =>
+      expect(collectionsSpec.exceptions).toEqual([])
+      const excepted: ListedSpec = {
+        ...collectionsSpec,
+        exceptions: [{ file, places: 1, reason: "a library hands back a native Map" }]
+      }
+      const law = (run: { readonly spec: ListedSpec; readonly body: string }) =>
         inTree(
-          { [file]: `${header}${body}` },
+          { [file]: `${header}${run.body}` },
           Effect.gen(function* () {
             yield* onMain()
-            const found = yield* collections([])
-            return A.join(printed(render(collectionsSentence)(found)), "\n")
+            const found = yield* listedLawOf({ spec: run.spec, only: [] })
+            return A.join(printed(render(listedSentence(run.spec))(found)), "\n")
           })
         )
-      const one = yield* law("export declare const solution: ReadonlyMap<string, string>\n")
-      const two = yield* law("export declare const solution: ReadonlyMap<string, string>\nexport const s = new Set()\n")
+      const map = "export declare const solution: ReadonlyMap<string, string>\n"
+      const one = yield* law({ spec: excepted, body: map })
+      const two = yield* law({ spec: excepted, body: `${map}export const s = new Set()\n` })
+      const unnamed = yield* law({ spec: collectionsSpec, body: map })
       expect(one).toContain("collections:check OK")
       expect(two).toContain(`err: ${file}:6`)
+      expect(unnamed).toContain(`err: ${file}:6`)
     })
   )
 

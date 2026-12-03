@@ -29,7 +29,7 @@ import { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
-import type { WritePlace } from "./values/WritePlace.value.ts"
+import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
  * What the item rows in memory hold: each stored item's row by its instance, every copy a replace put aside in the
@@ -42,7 +42,7 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
   S.Struct({
     rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
-    marks: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
+    marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
 ) {}
 /** The item projection state on the wire. */
@@ -50,14 +50,11 @@ export declare namespace ItemRowsState {
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
     readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
-    readonly marks: HashSet.HashSet<string>
+    readonly marks: HashSet.HashSet<WritePlace.Encoded>
   }
 }
 
 const empty = ItemRowsState.make({})
-
-/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
-const markOf = (place: WritePlace): string => `${place.stream}:${place.seq}`
 
 /** The row of `item` with the record and version given; no row, nothing changes. */
 const withRecord: {
@@ -123,7 +120,8 @@ export const writeOnce: {
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState => {
-  const mark = markOf(write.place)
+  // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
+  const mark = write.place
   return HashSet.has(state.marks, mark) ? state : { ...applied(state, write), marks: HashSet.add(state.marks, mark) }
 })
 

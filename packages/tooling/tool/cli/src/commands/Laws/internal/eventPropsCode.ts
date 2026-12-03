@@ -9,8 +9,8 @@
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
  * - a type alias or an interface at the top of the module whose name ends `Props`, exported or not, in a `.ts` file
- *   too: the review region's props are declared in `internal/schema/props.ts`, and its component takes them from
- *   there;
+ *   too (the review region's props were declared in a `.ts` of their own until step 10 of goals/ui-grammar put them
+ *   in the component's file);
  * - a component's first parameter's type, as the components' finder gives it (`uiComponentsCode.ts`, at any depth):
  *   an inline type literal, the literals of an intersection or a union, and a type the file itself declares under any
  *   name, followed through its aliases;
@@ -55,8 +55,9 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { collapsedLine } from "../../../Text.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
@@ -109,13 +110,8 @@ export declare namespace EventPropAt {
   }
 }
 
-/** What reading one file gives: the props it refuses, or where and why the law stopped. */
-export interface EventPropsRead {
-  /** The refused props, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<EventPropAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type EventPropsRead = LawRead<EventPropAt>
 
 /** The atom types of each module, by the name the module exports them under. */
 const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: ReadonlyArray<string> }> = [
@@ -127,8 +123,11 @@ const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: Readon
 /** How many aliases the law follows from one prop's type before it passes it unread. */
 const followSteps = 8
 
+/** An event prop's name: `on` and a capital letter. */
+const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/))
+
 /** Whether a name is an event prop's: `on` and a capital letter. */
-export const isEventName = (name: string): boolean => /^on[A-Z]/.test(name)
+export const isEventName = S.is(EventPropName)
 
 /** Whether a name is a props type's: it ends `Props`. */
 const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)
@@ -446,7 +445,7 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
 
 /** A type as written, on one line, cut at 120 characters. */
 const writtenOf = ({ source, type }: { readonly source: string; readonly type: Node }): string => {
-  const flat = Str.trim(Str.replace(/\s+/g, " ")(Str.slice(type.start, type.end)(source)))
+  const flat = collapsedLine(Str.slice(type.start, type.end)(source))
   return flat.length > 120 ? `${Str.slice(0, 119)(flat)}…` : flat
 }
 
@@ -460,16 +459,14 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): EventPropsRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): EventPropsRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const program = whole.program.value
   const body = nodes(program["body"])
   const declared = declaredTypesOf(body)
@@ -500,5 +497,5 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
         ]
       : []
   })
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return LawRead.Read({ found: A.sort(found, byLine) })
 }

@@ -1,0 +1,85 @@
+/**
+ * `Why`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+/** Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`. */
+export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
+  S.Struct({
+    basis: S.String.pipe(S.annotateKey({ description: "The rule or the model behind the fix" })),
+    detail: S.String.pipe(
+      S.annotateKey({ description: "A few more words, when the basis needs them" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    alternatives: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The other values the person may pick instead of the fix's `to`" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([])),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    labels: S.Array(S.String).pipe(
+      S.annotateKey({
+        description:
+          "Words for the fix's `to` and then each of `alternatives`, in that order, when the values do not speak " +
+          'for themselves ("2024-04-06 (month first)"): what the buttons that take them say.'
+      }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([])),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    targets: S.Array(ColumnKey).pipe(
+      S.annotateKey({
+        description:
+          "The column each pick writes, for the fix's `to` and then each of `alternatives`, in that order, when a " +
+          'pick is a value of another column ("No discontinued date" on a question asked on Active). Left out when ' +
+          "every pick is a value of the fix's own column. A pick written to another column is a typed value: one " +
+          "undo step, checked again by `recheck`."
+      }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([])),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  }).pipe(
+    $I.annoteSchema("Why", {
+      description:
+        'Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.'
+    })
+  )
+) {
+  /** The choice values in the order their buttons and target columns use. */
+  static readonly choiceValues = (fix: {
+    readonly to: string
+    readonly why: Pick<Why, "alternatives">
+  }): ReadonlyArray<string> => [fix.to, ...fix.why.alternatives]
+
+  /** First position of the choice in the fix's primary value and alternatives. */
+  static readonly choicePosition: {
+    (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number>
+    (value: string): (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }) => O.Option<number>
+  } = dual(
+    2,
+    (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number> =>
+      A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
+  )
+}
+/** `Why` as it is encoded. */
+export declare namespace Why {
+  export interface Encoded {
+    readonly basis: string
+    readonly detail?: string
+    readonly alternatives?: ReadonlyArray<string>
+    readonly labels?: ReadonlyArray<string>
+    readonly targets?: ReadonlyArray<ColumnKey.Encoded>
+  }
+}

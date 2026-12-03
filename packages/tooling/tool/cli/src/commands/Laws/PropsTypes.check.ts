@@ -32,7 +32,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { collapsedLine } from "../../Text.schema.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -46,8 +47,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
-import type { UiPackage } from "./internal/uiPackages.ts"
-import { isVendoredUi, uiPackages } from "./internal/uiPackages.ts"
+import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/PropsTypes.rules")
 
@@ -58,16 +58,9 @@ export const propsTypesLedger = ledgerShard("props-types")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
- *
- * @example sourceOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // "packages/review/src/"
- */
-export const sourceOf = (ui: UiPackage): string => (ui.layer === "app" ? ui.folder : `${ui.folder}src/`)
-
-/**
  * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
  *
- * @example isPropsTypesFile(["packages/review/src/"])("packages/review/src/ReviewRegion.component.tsx") // true
+ * @example isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // true
  */
 export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>
@@ -100,9 +93,7 @@ export const PropsTypesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -127,7 +118,8 @@ export type PropsTypesFinding = typeof PropsTypesFinding.Type
 export declare namespace PropsTypesFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -136,14 +128,14 @@ export declare namespace PropsTypesFinding {
         readonly fault: PropsFault.Encoded
         readonly written: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** A type as written, on one line and cut at 60 characters, as a sentence quotes it. */
 const quoted = (written: string): string => {
-  const one = Str.trim(Str.replaceAll(/\s+/g, " ")(written))
+  const one = collapsedLine(written)
   return Str.length(one) > 60 ? `${Str.takeLeft(one, 57)}...` : one
 }
 
@@ -165,22 +157,22 @@ const insteadOf = ({
   const write = `and write ${name} on its first parameter; see ${standard}`
   // A type built on <Component>Props cannot be aliased as <Component>Props: the alias would refer to itself.
   const folded = `${component} takes ${quoted(written)}, a type built on ${name}: write what it adds in the declaration of ${name} in this file (or give the base type another name), so its first parameter is ${name} alone; see ${standard}`
-  switch (fault) {
-    case "inline":
-      return `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`
-    case "written":
-      return mentions({ name, written })
+  return PropsFault.match(fault, {
+    inline: () =>
+      `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`,
+    written: () =>
+      mentions({ name, written })
         ? folded
-        : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`
-    case "misnamed":
-      return mentions({ name, written })
+        : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`,
+    misnamed: () =>
+      mentions({ name, written })
         ? folded
-        : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`
-    case "elsewhere":
-      return `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`
-    case "anonymous":
-      return `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
-  }
+        : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`,
+    elsewhere: () =>
+      `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`,
+    anonymous: () =>
+      `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
+  })
 }
 
 const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
@@ -198,12 +190,11 @@ export const propsTypesSentence: (finding: PropsTypesFinding) => Line = PropsTyp
         ? `props-types:check OK  every exported component takes <Component>Props, declared in its file (${notRead})`
         : `props-types:check OK  no new exported component takes props of another type: ${propsTypesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
-        )
-      : err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: (at) => err(`${at.place}  ${insteadOf(at)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -219,13 +210,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        PropsTypesFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              PropsTypesFinding.guards.At(problem) || (PropsTypesFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            PropsTypesFinding.guards.At(problem) ||
+            (PropsTypesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? PropsTypesFinding.cases.Broken.make({})
+          : PropsTypesFinding.cases.Unheld.make({})
       )
     : A.of(PropsTypesFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -239,9 +231,8 @@ const againstLedger =
           onNone: () => A.empty<PropsTypesFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
+            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
           }
         })
     })
@@ -253,12 +244,12 @@ const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
   const repo = yield* Repo
   const source = yield* repo.text(repo.join(repo.root, file))
   const read = readPropsTypes({ file, source })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ component, fault, line, written }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ component, fault, line, written }) =>
         PropsTypesFinding.cases.At.make({ place: `${file}:${line}`, component, fault, written })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<PropsTypesFinding>(
         PropsTypesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )
@@ -279,16 +270,16 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
   const ledger = yield* readLedger(propsTypesLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      PropsTypesFinding.cases.Refused.make({ broken: false }),
+      PropsTypesFinding.cases.Unheld.make({}),
       PropsTypesFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
   const ui = yield* uiPackages()
-  const sources = A.map(ui, sourceOf)
+  const sources = A.map(ui, sourceRootOf)
   const listed = yield* codeFiles(isPropsTypesFile(sources))
   if (Result.isFailure(listed)) {
     return A.make(
-      PropsTypesFinding.cases.Refused.make({ broken: false }),
+      PropsTypesFinding.cases.Unheld.make({}),
       PropsTypesFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }

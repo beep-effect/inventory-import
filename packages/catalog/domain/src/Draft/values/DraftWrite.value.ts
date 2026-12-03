@@ -5,8 +5,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -18,16 +23,141 @@ import { DraftFact } from "./DraftFact.value.ts"
 import { DraftMatchActivity } from "./DraftMatchActivity.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
 import { DraftStart } from "./DraftStart.value.ts"
+import type { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
 import { HistoryRow } from "./HistoryRow.value.ts"
 import { InputPlace } from "./InputPlace.value.ts"
+
+/**
+ * Which kind of input a write is.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const DraftWriteKindName = LiteralKit(["staged", "acted", "reopened", "removed"]).annotate({
+  identifier: "DraftWriteKindName",
+  description: "Whether a write stages the import, records an act, reopens it or removes it"
+})
+/**
+ * The decoded value of `DraftWriteKindName`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type DraftWriteKindName = typeof DraftWriteKindName.Type
+/** `DraftWriteKindName` in memory. */
+export declare namespace DraftWriteKindName {
+  export type Encoded = "staged" | "acted" | "reopened" | "removed"
+}
+
+/**
+ * A write that stages the import: the draft's start, and whether staging must consume an unfinished upload.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("staged"),
+    start: DraftStart,
+    fromUpload: S.Boolean.pipe(S.annotateKey({ description: "Whether staging must consume an unfinished upload" }))
+  }).annotate({ identifier: "StagedWrite", description: "A write that stages the import" })
+) {}
+/** `StagedWrite` in memory. */
+export declare namespace StagedWrite {
+  export interface Encoded {
+    readonly kind: "staged"
+    readonly start: DraftStart.Encoded
+    readonly fromUpload: boolean
+  }
+}
+
+/**
+ * A write of an ordinary input: an act, an undo, a match, a confirm.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("acted") }).annotate({
+    identifier: "ActedWrite",
+    description: "A write of an ordinary input of the review"
+  })
+) {}
+/** `ActedWrite` in memory. */
+export declare namespace ActedWrite {
+  export interface Encoded {
+    readonly kind: "acted"
+  }
+}
+
+/**
+ * A write that reopens the import, with its Activity line.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("reopened"),
+    activity: DraftActivity
+  }).annotate({ identifier: "ReopenedWrite", description: "A write that reopens the import" })
+) {}
+/** `ReopenedWrite` in memory. */
+export declare namespace ReopenedWrite {
+  export interface Encoded {
+    readonly kind: "reopened"
+    readonly activity: DraftActivity.Encoded
+  }
+}
+
+/**
+ * A write that removes the import: its Activity line, and the draft's stored rows cleared.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("removed"),
+    activity: DraftActivity
+  }).annotate({ identifier: "RemovedWrite", description: "A write that removes the import's draft rows" })
+) {}
+/** `RemovedWrite` in memory. */
+export declare namespace RemovedWrite {
+  export interface Encoded {
+    readonly kind: "removed"
+    readonly activity: DraftActivity.Encoded
+  }
+}
+
+/**
+ * Which kind of input a write is, with what that kind alone carries, read with the union's own `match` and `guards`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
+  Tuple.make(StagedWrite, ActedWrite, ReopenedWrite, RemovedWrite)
+).pipe(S.toTaggedUnion("kind"))
+/**
+ * The decoded value of `DraftWriteKind`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type DraftWriteKind = typeof DraftWriteKind.Type
+/** `DraftWriteKind` in memory. */
+export declare namespace DraftWriteKind {
+  export type Encoded = StagedWrite.Encoded | ActedWrite.Encoded | ReopenedWrite.Encoded | RemovedWrite.Encoded
+}
 
 /**
  * **Details**
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
  * the rows that hold none now), the act it adds to the history, the parts a match took back that it names, and the
- * import's place after it. Staging adds the draft's start and upload Activity. Reopening and removal add their
- * Activity, and removal clears the draft's stored rows. Each match whose place the input passed adds its "Matched a
+ * import's place after it. Its `kind` says which input it is: staging adds the draft's start and upload Activity,
+ * reopening and removal add their Activity, and removal clears the draft's stored rows. Each match whose place the input passed adds its "Matched a
  * column" line, keyed by the match itself, so the line is written once however often it is handed.
  *
  * **Gotchas**
@@ -40,22 +170,13 @@ import { InputPlace } from "./InputPlace.value.ts"
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
-    start: DraftStart.pipe(S.OptionFromOptionalKey),
-    activity: DraftActivity.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    kind: DraftWriteKind.pipe(
+      S.annotateKey({ description: "Which kind of input this is, with what it alone carries" })
+    ),
     matched: S.Array(DraftMatchActivity).pipe(
       S.annotateKey({ description: "The Activity line of each match whose place this input passed" }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
-    ),
-    fromUpload: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether staging must consume an unfinished upload" }),
-      S.withConstructorDefault(Effect.succeed(false)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(false))
-    ),
-    removes: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether this write removes the import's draft rows" }),
-      S.withConstructorDefault(Effect.succeed(false)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
     place: InputPlace,
@@ -68,7 +189,20 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
     ),
     at: DraftPlace
   }).annotate({ description: "What one input of an import's review writes" })
-) {}
+) {
+  /** The draft's start a staging write carries; none for every other kind. */
+  static readonly startOf = (write: DraftWrite): O.Option<DraftStart> =>
+    O.liftPredicate(write.kind, DraftWriteKind.guards.staged).pipe(O.map((staged) => staged.start))
+
+  /** The import's Activity lines the write adds: the upload's for a staging, the reopen's or the removal's. */
+  static readonly linesOf = (write: DraftWrite): ReadonlyArray<DraftUploadActivity | DraftActivity> =>
+    DraftWriteKind.match(write.kind, {
+      staged: ({ start }) => A.of<DraftUploadActivity | DraftActivity>(start.activity),
+      acted: () => A.empty(),
+      reopened: ({ activity }) => A.of(activity),
+      removed: ({ activity }) => A.of(activity)
+    })
+}
 /**
  * The encoded side of `DraftWrite`: the same fields.
  *
@@ -78,11 +212,8 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
-    readonly start?: DraftStart.Encoded
-    readonly activity?: DraftActivity.Encoded
+    readonly kind: DraftWriteKind.Encoded
     readonly matched?: ReadonlyArray<DraftMatchActivity.Encoded>
-    readonly fromUpload?: boolean
-    readonly removes?: boolean
     readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>

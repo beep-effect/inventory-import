@@ -22,6 +22,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { CodeFile } from "../../Text.schema.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
@@ -32,6 +33,7 @@ import {
   serviceShapeSpec
 } from "./ShapeRules.check.ts"
 import { dualSpec } from "./Shapes.check.ts"
+import { foundIn } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { readLedger, writeLedger } from "./internal/ledger.ts"
@@ -168,7 +170,7 @@ const linesOf = Effect.fnUntraced(function* (
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source): FileLines => ({
         file,
-        found: readListed({ file, source }, spec.offsets).found
+        found: foundIn(readListed({ file, source }, spec.offsets))
       })),
     { concurrency: 1 }
   )
@@ -254,7 +256,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   ]
 })
 
-const isCode = (file: string): boolean => O.isSome(Str.match(/\.[cm]?[jt]sx?$/)(file))
+const isCode = S.is(CodeFile)
 
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
@@ -285,7 +287,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {
-        const found = readListed({ file, source }, spec.offsets).found
+        const found = foundIn(readListed({ file, source }, spec.offsets))
         const listed = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
         const held = listed + exceptedIn(spec)(file)
         return A.length(found) > held

@@ -12,18 +12,29 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Harness } from "./Provenance.schema.ts"
-import { Footer, Packet, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
+import {
+  Footer,
+  NamedPlace,
+  Packet,
+  PacketFromPath,
+  PrNumber,
+  Role,
+  Session,
+  SessionFacts,
+  footerWord,
+  harnessOwnName
+} from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 
@@ -38,10 +49,20 @@ const RULE = "---\n\n"
 /** How many sessions the visible list shows; the rest are counted, and all stay in the twin. */
 export const VISIBLE_SESSIONS = 6
 
-const FooterJson = S.fromJsonString(Footer, { space: 2 })
-const encodeTwin = S.encodeEffect(FooterJson)
-const decodeTwin = S.decodeUnknownOption(FooterJson)
-const decodePacket = S.decodeUnknownOption(Packet)
+/** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
+const commentSafe = (json: string): string =>
+  pipe(json, Str.replace(/&/g, "\\u0026"), Str.replace(/</g, "\\u003c"), Str.replace(/>/g, "\\u003e"))
+
+/**
+ * The footer's JSON twin as it sits in the comment: JSON laid out two spaces deep, written with `<`, `>` and `&` as
+ * unicode escapes, which JSON reads back as the characters.
+ */
+const FooterTwin = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.transform({ decode: identity, encode: commentSafe })),
+  S.decodeTo(S.fromJsonString(Footer, { space: 2 }))
+)
+const encodeTwin = S.encodeEffect(FooterTwin)
+const decodeTwin = S.decodeUnknownOption(FooterTwin)
 const sameSession = S.toEquivalence(Session)
 
 /** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
@@ -98,9 +119,6 @@ const entrypoints: Readonly<Record<string, string>> = {
 
 const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypoints, entrypoint), () => entrypoint)
 
-const ownName = (harness: Harness): string =>
-  harness === "claude-code" ? "Claude session" : harness === "codex" ? "Codex thread" : "Session"
-
 /** The bold title of a line: the T3 thread's, else the harness's own name, else "untitled". */
 export const headline = (session: Session): string =>
   O.getOrElse(
@@ -116,10 +134,10 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
     pipe(
       session.sessionName,
       O.filter((name) => name !== title),
-      O.map((name) => `${ownName(session.harness)} "${inlineText(name)}"`)
+      O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
-    O.some(`${code(session.harness)} (${inlineText(entrypointText(session.entrypoint))})`),
-    O.some(code(session.model)),
+    O.some(`${code(session.harness)} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`),
+    O.some(session.model.pipe(footerWord, code)),
     O.some(session.role)
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
@@ -135,8 +153,8 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   return [
     "## Provenance",
     "",
-    `- Workspace: ${code(footer.workspace)}`,
-    `- Branch: ${code(footer.branch)}`,
+    `- Workspace: ${footer.workspace.pipe(footerWord, code)}`,
+    `- Branch: ${footer.branch.pipe(footerWord, code)}`,
     ...(A.isReadonlyArrayNonEmpty(footer.packets)
       ? [
           `- Packets: ${A.join(
@@ -151,10 +169,6 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   ]
 }
 
-/** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
-const commentSafe = (json: string): string =>
-  pipe(json, Str.replace(/&/g, "\\u0026"), Str.replace(/</g, "\\u003c"), Str.replace(/>/g, "\\u003e"))
-
 /**
  * The whole footer: a rule, the start marker, the visible list, the JSON twin in a comment and the end marker, ending
  * with a line break.
@@ -164,8 +178,7 @@ const commentSafe = (json: string): string =>
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
 ): Effect.fn.Return<string, S.SchemaError> {
-  const json = yield* encodeTwin(footer)
-  const twin = commentSafe(json)
+  const twin = yield* encodeTwin(footer)
   return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
 })
 
@@ -264,11 +277,7 @@ export const spliceFooter: {
  */
 export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
   pipe(
-    A.getSomes(
-      A.map(paths, (path) =>
-        O.flatMap(Str.match(/^([^/]+)\/([^/]+)\/./)(path), (found) => decodePacket({ root: found[1], slug: found[2] }))
-      )
-    ),
+    A.getSomes(A.map(paths, (path) => S.decodeOption(PacketFromPath)(path))),
     A.dedupeWith(S.toEquivalence(Packet)),
     A.sort(Order.mapInput(Order.String, packetText))
   )
@@ -284,8 +293,10 @@ const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId:
 class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbol }>()(
   S.Struct({
     pr: S.Option(PrNumber).pipe(S.annotateKey({ description: "The pull request number when known" })),
-    branch: Place.pipe(S.annotateKey({ description: "The working branch" })),
-    workspace: Place.pipe(S.annotateKey({ description: "The workspace being stamped" })),
+    branch: S.Option(NamedPlace).pipe(S.annotateKey({ description: "The working branch, when it has a name" })),
+    workspace: S.Option(NamedPlace).pipe(
+      S.annotateKey({ description: "The workspace being stamped, when it has a name" })
+    ),
     packets: Packet.pipe(
       S.Array,
       S.Option,
@@ -301,12 +312,6 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
   Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
-
-/** A slug that says something: `unknown` keeps what the line already had. */
-const known: {
-  (kept: string): (next: string) => string
-  (next: string, kept: string): string
-} = dual(2, (next: string, kept: string): string => (next === "unknown" ? kept : next))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
@@ -335,8 +340,8 @@ export const merged: {
         threadTitle: O.orElse(context.facts.threadTitle, () => old.threadTitle),
         sessionName: O.orElse(context.facts.sessionName, () => old.sessionName),
         harness: context.facts.harness,
-        entrypoint: known(context.facts.entrypoint, old.entrypoint),
-        model: known(context.facts.model, old.model),
+        entrypoint: O.orElse(context.facts.entrypoint, () => old.entrypoint),
+        model: O.orElse(context.facts.model, () => old.model),
         role: old.role === "opened" ? "opened" : context.role,
         stampedAt: old.stampedAt
       })

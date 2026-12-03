@@ -10,9 +10,9 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
-import { Change } from "../../values/Change.value.ts"
+import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
@@ -20,7 +20,8 @@ import * as ImportState from "../Import.state.ts"
 
 /**
  * One act on one row, numbered by its import and recorded by the decision that also records the row. It says what the
- * row holds after it: the change that recorded the decision (0 when the row has none), whose it is, and its flags.
+ * row holds after it: the change that recorded the decision (none when the row has none; 0 on the wire), whose it is,
+ * and its flags.
  * `actor` is who acted; after an undo the decision the row then holds can be another person's.
  *
  * @category events
@@ -33,7 +34,7 @@ export class Event extends Domain.Event(
     step: Step,
     row: RowKey,
     label: Label,
-    holds: Change,
+    holds: HeldChange,
     by: S.String,
     actor: S.String,
     actorName: S.String.pipe(
@@ -75,6 +76,7 @@ export declare namespace Event {
  * **Example** (Count an act on a row)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import * as RowKey from "../../values/RowKey.id.ts"
  * import * as ActCounted from "./ActCounted.event.ts"
  * import * as ImportState from "../Import.state.ts"
@@ -85,7 +87,7 @@ export declare namespace Event {
  *   step: "press-1",
  *   row: RowKey.RowKey.make("row-1"),
  *   label: "Skip row",
- *   holds: 1,
+ *   holds: O.some(1),
  *   by: "member-1",
  *   actor: "member-1",
  *   flags: "skip",

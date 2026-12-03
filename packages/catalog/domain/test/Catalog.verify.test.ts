@@ -164,8 +164,12 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
     if (S.is(RowDecided.Event)(event)) {
       return RowDecided.Event.make({ ...event, flags: flagsOf(event.flags) })
     }
-    if (S.is(ActCounted.Event)(event) && event.holds !== 0) {
-      return ActCounted.Event.make({ ...event, flags: flagsOf(event.flags) })
+    if (S.is(ActCounted.Event)(event)) {
+      // A row that holds no decision has no flags to read.
+      return O.match(event.holds, {
+        onNone: () => event,
+        onSome: () => ActCounted.Event.make({ ...event, flags: flagsOf(event.flags) })
+      })
     }
     if (S.is(GroupDecided.Event)(event)) {
       return GroupDecided.Event.make({ ...event, patch: patchOf(event.patch), rows: rowsOf(event.rows) })

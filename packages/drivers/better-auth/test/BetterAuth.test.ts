@@ -85,15 +85,7 @@ describe("the session answer", () => {
     activeOrganizationId: O.none(),
     expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
   })
-  const answer = {
-    session: {
-      userId: session.userId,
-      activeOrganizationId: session.activeOrganizationId,
-      expiresAt: session.expiresAt
-    },
-    user: { email: session.email }
-  }
-  const wire = S.encodeEffect(AuthSessionAnswer)(O.some(answer)).pipe(
+  const wire = S.encodeEffect(AuthSessionAnswer)(O.some(session)).pipe(
     Effect.map((encoded) => {
       const present = O.fromNullishOr(encoded)
       assertTrue(O.isSome(present), "A signed-in session encodes to an answer")
@@ -138,7 +130,7 @@ describe("the session answer", () => {
       expect(emailAtLimit).toHaveLength(254)
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
-      assertSome(decoded, { ...answer, user: { email: emailAtLimit } })
+      assertSome(decoded, AuthSession.make({ ...session, email: AuthEmail.make(emailAtLimit) }))
     })
   )
 
@@ -159,7 +151,7 @@ describe("the session answer", () => {
       const userId = Str.repeat(64)("x")
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
-      assertSome(decoded, { ...answer, session: { ...answer.session, userId: AuthUserId.make(userId) } })
+      assertSome(decoded, AuthSession.make({ ...session, userId: AuthUserId.make(userId) }))
     })
   )
   it.effect(
@@ -169,17 +161,17 @@ describe("the session answer", () => {
       assertNone(nobody)
       const baseline = yield* wire
       const decoded = yield* decode(baseline)
-      assertSome(decoded, answer)
+      assertSome(decoded, session)
       for (const activeOrganizationId of [null, undefined]) {
         const decoded = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
-        assertSome(decoded, answer)
+        assertSome(decoded, session)
       }
       const activeOrganizationId = "org_prairie"
       const chosen = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
-      assertSome(chosen, {
-        ...answer,
-        session: { ...answer.session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) }
-      })
+      assertSome(
+        chosen,
+        AuthSession.make({ ...session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+      )
     })
   )
 

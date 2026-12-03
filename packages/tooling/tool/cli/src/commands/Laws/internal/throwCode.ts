@@ -22,13 +22,17 @@ import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 export const throwHelper = "@beep/test-throw"
 
 /** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
-const ThrowForm = LiteralKit(["throw", "helper"]).pipe(
+export const ThrowForm = LiteralKit(["throw", "helper"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/throwCode")
     .annoteSchema("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
 )
-type ThrowForm = typeof ThrowForm.Type
-export type { ThrowForm }
+/** The decoded value of `ThrowForm`. */
+export type ThrowForm = typeof ThrowForm.Type
+/** The encoded value of `ThrowForm`, written out. */
+export declare namespace ThrowForm {
+  export type Encoded = "throw" | "helper"
+}
 
 /** Whether a node names `throwHelper` as the module it reads from. */
 const namesHelper = (node: Node): boolean => {

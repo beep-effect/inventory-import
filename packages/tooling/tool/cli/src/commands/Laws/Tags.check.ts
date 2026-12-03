@@ -42,11 +42,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
@@ -55,9 +52,10 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
-import { readTags } from "./internal/tagsCode.ts"
+import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
@@ -105,7 +103,7 @@ export const TagsFinding = S.TaggedUnion({
   },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    how: S.String.pipe(
+    how: HowKind.pipe(
       S.annotateKey({
         description:
           'How: "===" and its kin, "switch", "argument" (a tag handed to a call), "method" (a method of a tag), "key" (a record read by a tag), "literal" (an object built with a _tag key) or "isTagged" (P.isTagged with a tag as a string)'
@@ -155,7 +153,7 @@ export declare namespace TagsFinding {
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
-      readonly how: string
+      readonly how: HowKind.Encoded
     }
   }
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
@@ -170,17 +168,19 @@ export declare namespace TagsFinding {
 }
 
 /** The words for each way a tag is told apart by hand; a comparison is said with its operator. */
-const howWords: Readonly<Record<string, string>> = {
-  switch: "switch over a _tag",
-  argument: "a _tag handed to a call",
-  method: "a method called on a _tag",
-  key: "a record read by a _tag",
-  literal: "an object built with a _tag key: use the case's own constructor or .make",
-  isTagged:
+const sayHow: (how: HowKind) => string = HowKind.match({
+  "===": (how) => `_tag ${how}`,
+  "!==": (how) => `_tag ${how}`,
+  "==": (how) => `_tag ${how}`,
+  "!=": (how) => `_tag ${how}`,
+  switch: () => "switch over a _tag",
+  argument: () => "a _tag handed to a call",
+  method: () => "a method called on a _tag",
+  key: () => "a record read by a _tag",
+  literal: () => "an object built with a _tag key: use the case's own constructor or .make",
+  isTagged: () =>
     "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
-}
-
-const sayHow = (how: string): string => O.getOrElse(R.get(howWords, how), () => `_tag ${how}`)
+})
 
 /**
  * The line each finding prints.
@@ -212,23 +212,21 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
       TagsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    ownListedFiles(Str.split("\n")(listed.success.code), Str.split("\n")(listed.success.vendor)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const code = yield* readLines(listed.success.code)
+  const vendor = yield* readLines(listed.success.vendor)
+  const files = yield* Effect.filter(ownListedFiles(code, vendor), (file) => repo.exists(repo.join(repo.root, file)), {
+    concurrency: 1
+  })
   const found = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
         const read = readTags({ file, source })
         // A file the law did not read is refused once, where it stopped, in words that say why.
-        return O.match(read.unread, {
-          onNone: () =>
-            A.map(read.found, (byHand) =>
-              TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })
-            ),
-          onSome: ({ line, unread }) =>
+        return TagsRead.match(read, {
+          Read: ({ found }) =>
+            A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
+          Stopped: ({ line, unread }) =>
             A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
         })
       }),

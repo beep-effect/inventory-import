@@ -24,7 +24,9 @@ import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { WordsFinding, words, wordsLedger, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readWords } from "../src/commands/Laws/internal/wordsCode.ts"
+import { stoppedIn } from "./support/shapes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -32,7 +34,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 /** Each place a file holds, as `line name kind`. */
 const at = (file: string) => (source: string) =>
-  A.map(readWords({ file, source }).found, ({ kind, line, name }) => `${line} ${name} ${kind}`)
+  A.map(foundIn(readWords({ file, source })), ({ kind, line, name }) => `${line} ${name} ${kind}`)
 
 /** A web package the law reads, as its workspace declares it. */
 const web = "packages/x/web"
@@ -205,8 +207,8 @@ export function rowsWords(rows: unknown): string { return String(rows) }
 
   it("names a file it cannot parse, never passing it as clean", () => {
     const read = readWords({ file: "packages/x/web/src/a.ts", source: "const = ;\n" })
-    expect(read.found).toEqual([])
-    expect(O.isSome(read.unread)).toBe(true)
+    expect(foundIn(read)).toEqual([])
+    expect(O.isSome(stoppedIn(read))).toBe(true)
   })
 })
 
@@ -468,7 +470,7 @@ layer(here)("laws words, on the pilot as it is", (it) => {
         files,
         (file) =>
           Effect.map(repo.text(repo.join(repo.root, file)), (source) =>
-            A.map(readWords({ file, source }).found, ({ kind, name }) => `${file} ${name} ${kind}`)
+            A.map(foundIn(readWords({ file, source })), ({ kind, name }) => `${file} ${name} ${kind}`)
           ),
         { concurrency: 1 }
       )
@@ -482,9 +484,9 @@ layer(here)("laws words, on the pilot as it is", (it) => {
       const repo = yield* Repo
       const read = (file: string) =>
         Effect.map(repo.text(repo.join(repo.root, file)), (source) =>
-          A.map(readWords({ file, source }).found, ({ name }) => name)
+          A.map(foundIn(readWords({ file, source })), ({ name }) => name)
         )
-      const review = yield* read("packages/review/src/ReviewWords.data.ts")
+      const review = yield* read("packages/review/src/Region/ReviewWords.data.ts")
       expect(review).not.toContain("defaultReviewWords")
       const format = yield* read("packages/catalog/web/src/internal/format.tsx")
       expect(format).toContain("importWords")

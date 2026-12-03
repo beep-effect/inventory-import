@@ -22,7 +22,7 @@ import * as Zip from "effect/encoding/Zip"
 import { XlsxAddress, XlsxRange, columnLetters } from "../XlsxAddress.schema.ts"
 import { XlsxValue } from "../XlsxCell.schema.ts"
 import type { XlsxWorkbook } from "../XlsxWorkbook.schema.ts"
-import { FIRST_CUSTOM_FORMAT } from "../XlsxWorkbook.schema.ts"
+import { FIRST_CUSTOM_FORMAT, XlsxSheetState } from "../XlsxWorkbook.schema.ts"
 
 type Sheet = XlsxWorkbook["sheets"][number]
 type Cell = Sheet["rows"][number]["cells"][number]
@@ -209,7 +209,7 @@ export const partsOf = (
       A.map(
         workbook.sheets,
         (sheet, i) =>
-          `<sheet name="${escaped(sheet.info.name, false)}" sheetId="${i + 1}"${sheet.info.state === "visible" ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
+          `<sheet name="${escaped(sheet.info.name, false)}" sheetId="${i + 1}"${XlsxSheetState.is.visible(sheet.info.state) ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
       ),
       ""
     ) +

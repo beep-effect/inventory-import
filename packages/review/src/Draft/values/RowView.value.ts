@@ -1,0 +1,221 @@
+/**
+ * `RowView`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Cells } from "../../Region/values/Cells.value.ts"
+import { Problem } from "../../Region/values/Problem.value.ts"
+import { ReviewColumn } from "../../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../../Region/values/ReviewRow.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+import { CellMark } from "./CellMark.value.ts"
+import { ColumnKey } from "./ColumnKey.value.ts"
+import { Decided } from "./Decided.value.ts"
+import { TotalCells } from "./TotalCells.value.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+/** `cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
+export const RowStatus = LiteralKit(["needs", "cannot", "ready", "out", "stored"]).pipe(
+  $I.annoteSchema("RowStatus", {
+    description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
+  })
+)
+
+/** The decoded value of `RowStatus`. */
+export type RowStatus = typeof RowStatus.Type
+/** The encoded value of `RowStatus`, written out. */
+export declare namespace RowStatus {
+  export type Encoded = "needs" | "cannot" | "ready" | "out" | "stored"
+}
+
+/** What every row view holds, whatever its status. */
+const viewFields = {
+  row: ReviewRow,
+  cells: S.suspend(() => TotalCells).pipe(S.annotateKey({ description: "Complete text for every region column" })),
+  original: S.suspend(() => TotalCells).pipe(
+    S.annotateKey({ description: "Complete original file text for drawing before and after" })
+  ),
+  written: Cells.pipe(S.annotateKey({ description: "Sparse values handed to the caller and imported unchanged" })),
+  marks: S.Record(ColumnKey, CellMark).pipe(
+    S.annotateKey({ description: "How each changed cell differs from the file, by column id" })
+  )
+}
+
+/**
+ * A row as it stands after the person's decisions: the values that would be imported and what is still open, by
+ * where it stands now. `needs`: the person can settle its problem here; `blocked` counts it under `words.cannot`
+ * (it cannot be imported as written) while it still offers its answers. `cannot`: nothing here can settle its
+ * problem. `ready`: it will be imported, and `decided` says why when something happened to it. `out`: left out, by
+ * the person or by a kept row. `stored`: already in the system. Branch with `RowView.match`, test with
+ * `RowView.guards` and `RowView.isAnyOf`.
+ *
+ * The members are plain structs, written as objects: a view is worked out again on every press, and the grid redraws
+ * a row only when its view is a new object.
+ */
+export const RowView = RowStatus.toTaggedUnion("status")({
+  needs: {
+    ...viewFields,
+    problem: S.suspend(() => Problem).pipe(S.annotateKey({ description: "What is still open on the row" })),
+    blocked: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "The row cannot be imported as written: counted and listed under `words.cannot`, with its answers (type " +
+          "the value, leave out)."
+      })
+    )
+  },
+  cannot: {
+    ...viewFields,
+    problem: S.suspend(() => Problem).pipe(S.annotateKey({ description: "What nothing on this screen can settle" }))
+  },
+  ready: {
+    ...viewFields,
+    decided: S.Option(Decided).pipe(
+      S.annotateKey({
+        description: "Why the row is ready, when something happened to it: the rules fixed it, or the person decided."
+      })
+    )
+  },
+  out: {
+    ...viewFields,
+    problem: S.Option(S.suspend(() => Problem)).pipe(
+      S.annotateKey({ description: "The problem the row had when the person left it out" })
+    ),
+    leftOut: S.Option(S.String).pipe(
+      S.annotateKey({
+        description:
+          "Why the row is left out when nobody left it out themselves: another row with its key was kept, and the " +
+          "sentence names that row. Nothing is written on such a row, so there is nothing to put back. None for a " +
+          "row the person left out."
+      })
+    ),
+    rival: S.Option(S.suspend(() => Problem)).pipe(
+      S.annotateKey({
+        description:
+          "What a row left out for a kept row still offers: the problem it shared with that row, with the kept row " +
+          "as its one rival (see the two side by side) and its column and `ask` (type another value, which makes " +
+          "it its own row again). It is not asked and not counted. None wherever `leftOut` is none."
+      })
+    )
+  },
+  stored: { ...viewFields }
+}).pipe($I.annoteSchema("RowView", { description: "A row as it stands after the person's decisions" }))
+
+/** The decoded value of `RowView`. */
+export type RowView = typeof RowView.Type
+/** The proposed mark for the column the caller is showing, if it has one. */
+export const proposedMark: {
+  (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
+  (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
+} = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
+  O.filter(
+    O.flatMap(column, (key) => R.get(view.marks, key)),
+    CellMark.guards.proposed
+  )
+)
+
+/** The current first-column value when it can name the row. */
+export const firstCellName: {
+  (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
+  (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): O.Option<string> =>
+  first.pipe(
+    O.map((column) => TotalCells.textOrEmpty(view.cells, column.id)),
+    O.filter(Str.isNonEmpty)
+  )
+)
+
+/** Each case of `RowView`, and `RowView` as it is encoded. */
+export declare namespace RowView {
+  /** The person can settle its problem here. */
+  export type Needs = Extract<RowView, { readonly status: "needs" }>
+  /** Nothing here can settle its problem. */
+  export type Cannot = Extract<RowView, { readonly status: "cannot" }>
+  /** It will be imported. */
+  export type Ready = Extract<RowView, { readonly status: "ready" }>
+  /** Left out. */
+  export type Out = Extract<RowView, { readonly status: "out" }>
+  /** Already stored. */
+  export type Stored = Extract<RowView, { readonly status: "stored" }>
+  export type Encoded = Needs.Encoded | Cannot.Encoded | Ready.Encoded | Out.Encoded | Stored.Encoded
+  interface Common {
+    readonly row: ReviewRow.Encoded
+    readonly cells: TotalCells
+    readonly original: TotalCells
+    readonly written: { readonly [column: string]: string }
+    readonly marks: { readonly [column: string]: CellMark.Encoded }
+  }
+  export namespace Needs {
+    export interface Encoded extends Common {
+      readonly status: "needs"
+      readonly problem: Problem.Encoded
+      readonly blocked: boolean
+    }
+  }
+  export namespace Cannot {
+    export interface Encoded extends Common {
+      readonly status: "cannot"
+      readonly problem: Problem.Encoded
+    }
+  }
+  export namespace Ready {
+    export interface Encoded extends Common {
+      readonly status: "ready"
+      readonly decided: O.Option<Decided.Encoded>
+    }
+  }
+  export namespace Out {
+    export interface Encoded extends Common {
+      readonly status: "out"
+      readonly problem: O.Option<Problem.Encoded>
+      readonly leftOut: O.Option<string>
+      readonly rival: O.Option<Problem.Encoded>
+    }
+  }
+  export namespace Stored {
+    export interface Encoded extends Common {
+      readonly status: "stored"
+    }
+  }
+}
+
+/** The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row. */
+export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
+  needs: (view) => O.some(view.problem),
+  cannot: (view) => O.some(view.problem),
+  ready: () => O.none(),
+  out: (view) => view.problem,
+  stored: () => O.none()
+})
+
+/** Why a ready row is ready, when something happened to it; none on any other row. */
+export const decidedOf = (view: RowView): O.Option<Decided> =>
+  RowView.matchOrElse(view, { ready: (view) => view.decided }, () => O.none())
+
+/** Why a row is left out when nobody left it out themselves (a kept row); none on any other row. */
+export const leftOutReasonOf = (view: RowView): O.Option<string> =>
+  RowView.matchOrElse(view, { out: (view) => view.leftOut }, () => O.none())
+
+/** What a row left out for a kept row still offers; none on any other row. */
+export const rivalOf = (view: RowView): O.Option<Problem> =>
+  RowView.matchOrElse(view, { out: (view) => view.rival }, () => O.none())
+
+/** True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked. */
+export const countedCannot: (view: RowView) => boolean = RowView.match({
+  needs: (view) => view.blocked,
+  cannot: () => true,
+  ready: () => false,
+  out: () => false,
+  stored: () => false
+})

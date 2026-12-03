@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/CheckedOut.service")
 
@@ -45,8 +46,10 @@ export const CheckedOutLive: Layer.Layer<CheckedOut, never, Repo> = Layer.effect
     const repo = yield* Repo
     const branchIn: CheckedOutShape["branchIn"] = (directory) =>
       repo.run("git", ["-C", directory, "symbolic-ref", "-q", "--short", "HEAD"]).pipe(
-        Effect.map((answer) =>
-          answer.code === 0 ? O.filter(O.some(Str.trim(answer.stdout)), Str.isNonEmpty) : O.none<string>()
+        Effect.flatMap((answer) =>
+          answer.code === 0
+            ? Effect.map(readLine(answer.stdout), O.liftPredicate(Str.isNonEmpty))
+            : Effect.succeed(O.none<string>())
         ),
         Effect.orElseSucceed(() => O.none<string>())
       )

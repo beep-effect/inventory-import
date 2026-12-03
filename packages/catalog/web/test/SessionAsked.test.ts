@@ -34,7 +34,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { memberKey, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"

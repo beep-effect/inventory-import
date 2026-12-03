@@ -12,8 +12,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -44,22 +43,15 @@ export const requestSourceOf = ({
     // The address the request was sent to, from the URL the runtime received and from its Host header.
     own: A.dedupe(
       A.map(
-        A.getSomes([O.liftThrowable(() => new URL(request.originalUrl))(), HttpServerRequest.toURL(request)]),
+        A.getSomes([S.decodeOption(S.URLFromString)(request.originalUrl), HttpServerRequest.toURL(request)]),
         (url) => url.origin
       )
     )
   })
 
-/** Logs a refused cross-site request with where the browser said it came from. */
+/** Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`). */
 export const logRefused = (source: RequestSource) =>
-  Effect.logWarning("Refused a write from another site").pipe(
-    Effect.annotateLogs(
-      R.getSomes({
-        "http.origin": source.origin,
-        "http.sec_fetch_site": source.fetchSite
-      })
-    )
-  )
+  Effect.logWarning("Refused a write from another site").pipe(Effect.annotateLogs(RequestSource.said(source)))
 
 /** The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read. */
 export const SameOriginLive = Layer.succeed(

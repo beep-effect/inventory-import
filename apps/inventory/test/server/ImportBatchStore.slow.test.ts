@@ -21,7 +21,6 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -48,7 +47,7 @@ import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcom
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
 import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
 import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
-import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { BatchWritten, ConfirmedPlan } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import {
   BatchCounts,
   BatchTakeBack,
@@ -56,6 +55,7 @@ import {
   TakeBackCounts
 } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { NotConfirmedResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -63,6 +63,7 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { ImportBatchStoreD1, StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { TestDatabase } from "./support/app.ts"
@@ -79,7 +80,7 @@ const walkedAt = DateTime.makeUnsafe("2026-11-30T12:06:00.000Z")
 type Imported = { readonly organizationId: string; readonly importId: ImportId; readonly plan: ConfirmId }
 
 /** One write handed to a store. */
-type Write = (store: ImportBatchStoreShape) => Effect.Effect<void>
+type Write = (store: ImportBatchStoreShape) => Effect.Effect<void, StorageUnavailable>
 
 /** What one organization holds of the case's imports, on either store, in one order. */
 type Held = {
@@ -132,7 +133,15 @@ const writesOf = (of: Imported & { readonly fileName: string; readonly after: nu
   const written =
     (done: ItemWriteTotals): Write =>
     (store) =>
-      store.written(BatchWritten.make({ place: place(3), importId: of.importId, plan: of.plan, at: writtenAt, done }))
+      store.written(
+        BatchWritten.make({
+          place: place(3),
+          importId: of.importId,
+          plan: ConfirmedPlan.make({ id: of.plan }),
+          at: writtenAt,
+          done
+        })
+      )
   const tookBack: Write = (store) =>
     store.tookBack(
       BatchTookBack.make({
@@ -524,8 +533,11 @@ const heldInMemory = (of: {
       byLine
     ),
     marks: A.sort(
-      A.filter(A.fromIterable(state.marks), (mark) =>
-        A.some(imports, (importId) => Str.startsWith(`Import/${importId}:`)(mark))
+      A.map(
+        A.filter(A.fromIterable(state.marks), (mark) =>
+          A.some(imports, (importId) => mark.stream === `Import/${importId}`)
+        ),
+        (mark) => `${mark.stream}:${mark.seq}`
       ),
       Order.String
     )
@@ -538,7 +550,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
       testCase.name,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        SqlError.SqlError | S.SchemaError,
+        SqlError.SqlError | S.SchemaError | StorageUnavailable,
         Layer.Success<typeof storeDatabase> | Scope.Scope
       > {
         const d1 = yield* ImportBatchStore
@@ -597,7 +609,11 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         const heldBy = Effect.fnUntraced(function* ({
           organizationId,
           importId
-        }: Imported): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+        }: Imported): Effect.fn.Return<
+          Held,
+          SqlError.SqlError | S.SchemaError | StorageUnavailable,
+          SqlClient.SqlClient
+        > {
           const actual = yield* heldOnD1({ organizationId, imports: [importId], lines: [importId, ...lineIds] })
           expect(actual).toEqual(heldInMemory({ state, organizationId, imports: [importId] }))
           return actual
@@ -628,7 +644,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           after: undefined,
           take: 500
         })
-        expect(crossLatest).toEqual(O.none())
+        expect(crossLatest).toEqual(NotConfirmedResult.make({}))
         expect(crossPage.entries).toEqual([])
       })
     )

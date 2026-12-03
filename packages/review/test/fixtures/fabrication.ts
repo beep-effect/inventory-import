@@ -13,18 +13,16 @@ import * as Str from "effect/String"
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import {
-  Activity,
-  ColumnCandidate,
-  ColumnMatch,
-  Fix,
-  Problem,
-  ProblemKind,
-  ReviewColumn,
-  ReviewRow
-} from "@inventory/review/ReviewTypes"
+import { ReviewText } from "@inventory/review/Draft/ReviewText.rules"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import { ColumnCandidate } from "@inventory/review/Region/values/ColumnCandidate.value"
+import { ColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
 import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
@@ -596,7 +594,7 @@ export function makeRows(input: {
       if (otherPosition >= input.size) return
       problem = Problem.makeOption({
         kind: "copy",
-        column: O.some("sku"),
+        answer: { kind: "type", column: "sku" },
         ask: O.some("Type a new SKU"),
         rivals: O.some([`r${otherPosition + 1}`])
       })
@@ -604,29 +602,41 @@ export function makeRows(input: {
     Role.match(role, {
       each: () => {
         cells.unit = rank < 6 ? "ea" : "each"
-        problem = Problem.makeOption({ kind: "unit", column: O.some("unit"), fix: O.some(eachFix(cells.unit)) })
+        problem = Problem.makeOption({
+          kind: "unit",
+          answer: { kind: "fix", column: O.some("unit"), fix: eachFix(cells.unit) }
+        })
       },
       length: () => {
         cells.unit = "length"
-        problem = Problem.makeOption({ kind: "unit", column: O.some("unit"), fix: O.some(lengthFix) })
+        problem = Problem.makeOption({ kind: "unit", answer: { kind: "fix", column: O.some("unit"), fix: lengthFix } })
       },
       cost: () => {
         cells.cost = ""
-        problem = Problem.makeOption({ kind: "cost", column: O.some("cost"), ask: O.some("Type a cost") })
+        problem = Problem.makeOption({
+          kind: "cost",
+          answer: { kind: "type", column: "cost" },
+          ask: O.some("Type a cost")
+        })
       },
       copyA: copy,
       copyB: copy,
       below: () => {
         cells.onHand = `-${(position % 9) + 3}`
-        problem = Problem.makeOption({ kind: "below", column: O.some("onHand"), ask: O.some("Type the count") })
+        problem = Problem.makeOption({
+          kind: "below",
+          answer: { kind: "type", column: "onHand" },
+          ask: O.some("Type the count")
+        })
       },
       name: () => {
         cells.name = ""
         problem = Problem.makeOption({
           kind: "name",
-          column: O.some("name"),
-          fix: O.some(
-            Fix.make({
+          answer: {
+            kind: "fix",
+            column: O.some("name"),
+            fix: Fix.make({
               column: "name",
               to: cells.sku,
               by: O.some("rule"),
@@ -637,7 +647,7 @@ export function makeRows(input: {
                 detail: O.some("Its SKU is the only label it has, so the SKU is offered as the name.")
               }
             })
-          )
+          }
         })
       },
       kg: () => {
@@ -655,22 +665,19 @@ export function makeRows(input: {
       applied = []
       problem = O.filter(problem, (value) => value.kind !== "unit")
     }
-    rows.push({ ...ReviewRow.make({ id, line, cells, applied, problem }), cells })
+    rows.push({ ...ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), cells })
   }
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
   const guessesLength = (row: ReviewRow): boolean =>
-    O.exists(
-      O.flatMap(row.problem, (problem) => problem.fix),
-      (fix) => O.contains(fix.group, "unit:length")
-    )
+    O.exists(O.flatMap(ReviewRow.problemOf(row), Problem.fixOf), (fix) => O.contains(fix.group, "unit:length"))
   const guessed = A.filter(rows, guessesLength)
   let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
     const tally = { m: 0, pcs: 0 }
     for (const row of rows) {
-      O.match(row.problem, {
+      O.match(ReviewRow.problemOf(row), {
         onNone: () => {
           const unit = row.cells.unit
           if (A.isReadonlyArrayNonEmpty(row.applied)) return
@@ -694,7 +701,12 @@ export function makeRows(input: {
     })
     withEvidence = A.map(rows, (row) =>
       guessesLength(row)
-        ? { ...row, problem: O.map(row.problem, (problem) => ({ ...problem, fix: O.some(fix) })) }
+        ? ReviewRow.withProblem(
+            row,
+            O.map(ReviewRow.problemOf(row), (problem) =>
+              Problem.make({ ...problem, answer: { kind: "fix", column: Problem.columnOf(problem), fix } })
+            )
+          )
         : row
     )
   }
@@ -702,7 +714,7 @@ export function makeRows(input: {
   const byId = MutableHashMap.fromIterable(A.map(withEvidence, (row) => [row.id, row] as const))
   return A.map(withEvidence, (row) => {
     const rival = O.flatMap(
-      O.flatMap(row.problem, (problem) => problem.rivals),
+      O.flatMap(ReviewRow.problemOf(row), (problem) => problem.rivals),
       A.head
     )
     const other = O.flatMap(rival, (id) => MutableHashMap.get(byId, id))
@@ -720,13 +732,13 @@ export function recheck(input: {
 }): O.Option<Problem> {
   const { cells } = input
   if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))
-    return Problem.makeOption({ kind: "name", column: O.some("name") })
+    return Problem.makeOption({ kind: "name", answer: { kind: "type", column: "name" } })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.some(units, (known) => known === unit)))
-    return Problem.makeOption({ kind: "unit", column: O.some("unit") })
+    return Problem.makeOption({ kind: "unit", answer: { kind: "type", column: "unit" } })
   if (!O.exists(R.get(cells, "cost"), (cost) => /^\$?\d[\d,]*(\.\d+)?$/.test(ReviewText.comparison(cost))))
-    return Problem.makeOption({ kind: "cost", column: O.some("cost") })
+    return Problem.makeOption({ kind: "cost", answer: { kind: "type", column: "cost" } })
   if (O.exists(R.get(cells, "onHand"), (onHand) => Str.startsWith("-")(ReviewText.comparison(onHand))))
-    return Problem.makeOption({ kind: "below", column: O.some("onHand") })
+    return Problem.makeOption({ kind: "below", answer: { kind: "type", column: "onHand" } })
   return O.none()
 }
 

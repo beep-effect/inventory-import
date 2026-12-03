@@ -6,17 +6,53 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
+import { readerOf } from "../../Text.schema.ts"
 
 const scratchpad = scratchpadFolder
 
 /** The install that follows a change to the scratchpad's dependencies. A test gives its own. */
 export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+
+/**
+ * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
+ *
+ * @category models
+ */
+export type ToolOutcome = Data.TaggedEnum<{
+  readonly Succeeded: {}
+  readonly Failed: { readonly output: string }
+}>
+
+/**
+ * The constructors and matcher of `ToolOutcome`.
+ *
+ * @category models
+ */
+export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
+
+/**
+ * A run's outcome, by its exit code.
+ *
+ * @example outcomeOf({ code: 1, output: "error: no lockfile" }) // ToolOutcome.Failed({ output: "error: no lockfile" })
+ */
+export const outcomeOf = ({ code, output }: { readonly code: number; readonly output: string }): ToolOutcome =>
+  code === 0 ? ToolOutcome.Succeeded() : ToolOutcome.Failed({ output })
+
+/**
+ * The last 12 lines of what a failed install said: the part that names why.
+ *
+ * @example lastLines("a\nb") // "a\nb"
+ */
+export const lastLines = (output: string): string => A.join(A.takeRight(Str.split("\n")(output), 12), "\n")
 
 /** The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script. */
 export const bunTypes: Install = Effect.gen(function* () {
@@ -28,17 +64,35 @@ export const bunTypes: Install = Effect.gen(function* () {
 /** The files the type-check reads, each absolute. A test gives its own. */
 export type Listing = Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 
+// An absolute path to a TypeScript file, as the compiler lists it.
+const AbsoluteTsPath = S.String.check(S.isPattern(/^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/))
+const isAbsoluteTsPath = S.is(AbsoluteTsPath)
+
+// What the compiler prints for `--listFilesOnly`, read as its TypeScript files; encoded, one a line.
+const ProgramFiles = S.String.pipe(
+  S.decodeTo(S.Array(AbsoluteTsPath), {
+    decode: SchemaGetter.transform((output: string) =>
+      A.filter(A.map(Str.split("\n")(output), Str.trim), isAbsoluteTsPath)
+    ),
+    encode: SchemaGetter.transform((files: ReadonlyArray<string>) =>
+      A.join(
+        A.map(files, (file) => `${file}\n`),
+        ""
+      )
+    )
+  })
+)
+
 /**
  * The TypeScript files in what the compiler prints for `--listFilesOnly`: one absolute path a line, other lines (a
  * runner's own, an error's) left out.
  *
  * @example
- * programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
+ * yield* programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
  *
  * @category rules
  */
-export const programFiles = (output: string): ReadonlyArray<string> =>
-  A.filter(A.map(Str.split("\n")(output), Str.trim), (line) => /^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/.test(line))
+export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles" })
 
 /**
  * Every file the scratchpad's type-check reads, asked of the compiler itself (`tsrs -p tsconfig.json
@@ -54,7 +108,7 @@ export const programFiles = (output: string): ReadonlyArray<string> =>
 export const bunFiles: Listing = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "types", "--listFilesOnly"], { cwd: repo.join(repo.root, scratchpad) })
-  return programFiles(answer.stdout)
+  return yield* programFiles(answer.stdout)
 })
 
 /** The test runner over the scratchpad, given the folder to run: every experiment's, or one's. */

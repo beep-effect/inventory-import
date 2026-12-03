@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -45,8 +46,12 @@ export declare namespace EarlierCopy {
 export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I`FileHistory`)(
   {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
-    head: S.String.pipe(S.annotateKey({ description: "Its blob at the branch's head" })),
-    base: S.String.pipe(S.annotateKey({ description: "Its blob at the merge base" })),
+    head: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its blob at the branch's head; none where it is not there" })
+    ),
+    base: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its blob at the merge base; none where it is not there" })
+    ),
     earlier: S.Array(EarlierCopy).pipe(S.annotateKey({ description: "The base's recent changes to it, newest first" }))
   },
   $I.annote("FileHistory", { description: "A file a branch changes, with the copies the base had of it" })
@@ -56,8 +61,8 @@ export class FileHistory extends S.Class<FileHistory, { readonly brand: unique s
 export declare namespace FileHistory {
   export interface Encoded {
     readonly file: string
-    readonly head: string
-    readonly base: string
+    readonly head: O.Option<string>
+    readonly base: O.Option<string>
     readonly earlier: ReadonlyArray<EarlierCopy.Encoded>
   }
 }

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -535,6 +536,13 @@ export declare namespace TelemetrySource {
   export type Encoded = SendsNothing.Encoded | ToCollector.Encoded
 }
 
+// The pattern admits an address no URL has (a port of 65536, a host of 999.999.999.999): the address must also parse
+// as a URL, or Cloudflare and both Workers are handed one they cannot send to. The text is kept as written.
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address)), {
+  expected: "an address that parses as a URL, its port and host among the rest"
+})
+
 /**
  * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no query,
  * and without the slashes at its end, so `/v1/traces` and `/v1/logs` are added to it once.
@@ -546,7 +554,7 @@ export declare namespace TelemetrySource {
  */
 export const CollectorAddress = S.Trim.pipe(
   S.decodeTo(
-    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/)),
+    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/), parsesAsUrl),
     SchemaTransformation.transform({
       decode: (text: string) => Str.replace(/\/+$/, "")(text),
       encode: (address: string) => address
@@ -896,11 +904,34 @@ export declare namespace StagePlan {
 
 /**
  * A source a stage's plan reads a setting from: its model key, its sign-up list or its Access list. Each is nowhere,
- * or the one variable the plan names.
+ * or the one variable the plan names. Every plan's three sources are of this union, read with its own `match`.
+ *
+ * @category schemas
+ */
+export const PlanSource = LiteralKit(["nowhere", "environment"])
+  .toTaggedUnion("from")({
+    nowhere: {},
+    environment: {
+      variable: VariableName.pipe(S.annotateKey({ description: "The variable the setting is read from" }))
+    }
+  })
+  .pipe($I.annoteSchema("PlanSource", { description: "Where a stage's plan reads one setting from" }))
+
+/**
+ * Runtime type of {@link PlanSource}.
  *
  * @category models
  */
-export type PlanSource = StagePlan["modelKey"] | StagePlan["signUp"] | StagePlan["access"]
+export type PlanSource = typeof PlanSource.Type
+
+/**
+ * `PlanSource` on the wire.
+ *
+ * @category models
+ */
+export declare namespace PlanSource {
+  export type Encoded = { readonly from: "nowhere" } | { readonly from: "environment"; readonly variable: string }
+}
 
 /** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>

@@ -7,15 +7,14 @@
  * @packageDocumentation
  */
 
-import type * as ByteSize from "effect/ByteSize"
-import * as Match from "effect/Match"
+import * as ByteSize from "effect/ByteSize"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan } from "./CsvPosition.schema.ts"
-import { CsvCell } from "./CsvTable.schema.ts"
+import { CsvCell, MAX_FIELDS } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvDiagnostic")
@@ -91,6 +90,9 @@ export declare namespace TextAfterClosingQuote {
   }
 }
 
+// A record the reader measures has at least one cell (an empty record is skipped) and no more than a record may hold.
+const recordWidth = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_FIELDS }))
+
 /**
  * A record with more or fewer cells than the first record.
  *
@@ -101,9 +103,15 @@ export class RaggedRecord extends S.Opaque<RaggedRecord, { readonly brand: uniqu
     kind: S.tag("RaggedRecord"),
     at,
     record,
-    expected: CsvIndex.pipe(S.annotateKey({ description: "Cells in the first record" })),
-    actual: CsvIndex.pipe(S.annotateKey({ description: "Cells in this record" }))
-  }).pipe($I.annoteSchema("RaggedRecord", { description: "A record wider or narrower than the first" }))
+    expected: recordWidth.pipe(S.annotateKey({ description: "Cells in the first record" })),
+    actual: recordWidth.pipe(S.annotateKey({ description: "Cells in this record" }))
+  })
+    .check(
+      S.makeFilter((ragged) => ragged.expected !== ragged.actual, {
+        expected: "a record whose width differs from the first record's"
+      })
+    )
+    .pipe($I.annoteSchema("RaggedRecord", { description: "A record wider or narrower than the first" }))
 ) {}
 
 /** `RaggedRecord` on the wire. */
@@ -117,6 +125,9 @@ export declare namespace RaggedRecord {
   }
 }
 
+// The end of the input is no line break: only two different physical breaks make the endings mixed.
+const lineBreak = CsvRecordEnd.omit(["EndOfInput"])
+
 /**
  * The file ends its records in more than one way (say CRLF, then a lone LF). Reported once, at the first change.
  *
@@ -126,9 +137,11 @@ export class MixedTerminators extends S.Opaque<MixedTerminators, { readonly bran
   S.Struct({
     kind: S.tag("MixedTerminators"),
     at,
-    first: CsvRecordEnd.pipe(S.annotateKey({ description: "How the first record ended" })),
-    other: CsvRecordEnd.pipe(S.annotateKey({ description: "The first different ending" }))
-  }).pipe($I.annoteSchema("MixedTerminators", { description: "Records end in more than one way" }))
+    first: lineBreak.pipe(S.annotateKey({ description: "How the first record ended" })),
+    other: lineBreak.pipe(S.annotateKey({ description: "The first different ending" }))
+  })
+    .check(S.makeFilter((mixed) => mixed.first !== mixed.other, { expected: "two different line breaks" }))
+    .pipe($I.annoteSchema("MixedTerminators", { description: "Records end in more than one way" }))
 ) {}
 
 /** `MixedTerminators` on the wire. */
@@ -136,8 +149,8 @@ export declare namespace MixedTerminators {
   export interface Encoded {
     readonly kind: "MixedTerminators"
     readonly at: CsvTextSpan.Encoded
-    readonly first: CsvRecordEnd.Encoded
-    readonly other: CsvRecordEnd.Encoded
+    readonly first: Exclude<CsvRecordEnd.Encoded, "EndOfInput">
+    readonly other: Exclude<CsvRecordEnd.Encoded, "EndOfInput">
   }
 }
 
@@ -190,8 +203,14 @@ export class DuplicateHeader extends S.Opaque<DuplicateHeader, { readonly brand:
     kind: S.tag("DuplicateHeader"),
     field,
     firstField: CsvIndex.pipe(S.annotateKey({ description: "Where the heading first appeared" })),
-    name: CsvCell.pipe(S.annotateKey({ description: "The heading" }))
-  }).pipe($I.annoteSchema("DuplicateHeader", { description: "A heading used twice" }))
+    name: CsvCell.check(S.isNonEmpty()).pipe(S.annotateKey({ description: "The heading, never empty" }))
+  })
+    .check(
+      S.makeFilter((duplicate) => duplicate.firstField < duplicate.field, {
+        expected: "a heading whose first use is to the left of this one"
+      })
+    )
+    .pipe($I.annoteSchema("DuplicateHeader", { description: "A heading used twice" }))
 ) {}
 
 /** `DuplicateHeader` on the wire. */
@@ -259,7 +278,13 @@ export class TooManyBytes extends S.Opaque<TooManyBytes, { readonly brand: uniqu
     kind: S.tag("TooManyBytes"),
     maximum: S.ByteSize.pipe(S.annotateKey({ description: "The cap" })),
     actual: S.ByteSize.pipe(S.annotateKey({ description: "The input's size" }))
-  }).pipe($I.annoteSchema("TooManyBytes", { description: "The input had more bytes than its cap" }))
+  })
+    .check(
+      S.makeFilter((tooMany) => ByteSize.isGreaterThan(tooMany.actual, tooMany.maximum), {
+        expected: "an input larger than its cap"
+      })
+    )
+    .pipe($I.annoteSchema("TooManyBytes", { description: "The input had more bytes than its cap" }))
 ) {}
 
 /** `TooManyBytes` on the wire. */
@@ -421,14 +446,67 @@ export declare namespace CsvDiagnostic {
 }
 
 /**
+ * Any finding a read can make, warning or fatal: the ten kinds in one closed union.
+ *
+ * @category schemas
+ */
+export const CsvFinding = LiteralKit([
+  "UnterminatedQuote",
+  "StrayQuote",
+  "TextAfterClosingQuote",
+  "RaggedRecord",
+  "MixedTerminators",
+  "InvalidUtf8",
+  "EmptyHeader",
+  "DuplicateHeader",
+  "LimitExceeded",
+  "TooManyBytes"
+])
+  .mapMembers(() =>
+    Tuple.make(
+      UnterminatedQuote,
+      StrayQuote,
+      TextAfterClosingQuote,
+      RaggedRecord,
+      MixedTerminators,
+      InvalidUtf8,
+      EmptyHeader,
+      DuplicateHeader,
+      LimitExceeded,
+      TooManyBytes
+    )
+  )
+  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvFinding", { description: "Any finding a read can make" }))
+
+/**
+ * Runtime type of {@link CsvFinding}.
+ *
+ * @category models
+ */
+export type CsvFinding = typeof CsvFinding.Type
+
+/** `CsvFinding` on the wire. */
+export declare namespace CsvFinding {
+  export type Encoded =
+    | UnterminatedQuote.Encoded
+    | StrayQuote.Encoded
+    | TextAfterClosingQuote.Encoded
+    | RaggedRecord.Encoded
+    | MixedTerminators.Encoded
+    | InvalidUtf8.Encoded
+    | EmptyHeader.Encoded
+    | DuplicateHeader.Encoded
+    | LimitExceeded.Encoded
+    | TooManyBytes.Encoded
+}
+
+/**
  * The sentence a finding is described by, with 1-based positions.
  *
  * @category utilities
  */
-export const describeFinding: (finding: CsvWarningFinding | CsvFatalFinding) => string = Match.type<
-  CsvWarningFinding | CsvFatalFinding
->().pipe(
-  Match.discriminatorsExhaustive("kind")({
+export const describeFinding = (finding: CsvFinding): string =>
+  CsvFinding.match(finding, {
     UnterminatedQuote: (f) =>
       `a quote (") opened at ${CsvTextSpan.render(f.at)} is never closed, so the rest of the file would run into one cell`,
     StrayQuote: (f) => `a quote (") inside a field that did not start with one, at ${CsvTextSpan.render(f.at)}`,
@@ -442,4 +520,3 @@ export const describeFinding: (finding: CsvWarningFinding | CsvFatalFinding) => 
     LimitExceeded: (f) => `the ${f.limit} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
     TooManyBytes: (f) => `the input has ${f.actual} bytes, over the cap of ${f.maximum}`
   })
-)

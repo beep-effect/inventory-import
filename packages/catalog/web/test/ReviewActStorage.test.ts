@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import { RequestId } from "@inventory/kernel/Ids"
-import { progressKey } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { ActSent, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import {

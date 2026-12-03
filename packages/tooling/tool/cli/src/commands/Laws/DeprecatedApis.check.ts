@@ -28,15 +28,17 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { CodeFile, collapsedLine, readerOf } from "../../Text.schema.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -47,7 +49,7 @@ const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
 const profile = ".oxlintrc.deprecated-apis.jsonc"
 
 /** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+const isCode = S.is(CodeFile)
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
@@ -90,6 +92,42 @@ const silences = silencedBy(/(?:^|\/)no-deprecated$/)
  *
  * @category schemas
  */
+
+// What `tsgolint` logs of the files it found no project for: the count its summary says, none with no summary, and
+// each file it names.
+class Unmatched extends S.Opaque<Unmatched, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Option(S.Int).pipe(S.annotateKey({ description: "The count its summary says; none with no summary" })),
+    files: S.Array(S.String).pipe(S.annotateKey({ description: "Each file it names, as it names it" }))
+  }).annotate({ description: "The files tsgolint found no project for" })
+) {}
+/** `Unmatched` written out. */
+declare namespace Unmatched {
+  export interface Encoded {
+    readonly count: O.Option<number>
+    readonly files: ReadonlyArray<string>
+  }
+}
+const UnmatchedLog = S.String.pipe(
+  S.decodeTo(S.toType(Unmatched), {
+    decode: SchemaGetter.transform((log: string) =>
+      Unmatched.make({
+        count: O.map(
+          O.flatMap(
+            Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(log),
+            (found) => A.get(found, 1)
+          ),
+          Number
+        ),
+        files: A.map(A.fromIterable(Str.matchAll(/Unmatched file: ([^\r\n]+)/g)(log)), (found) =>
+          Str.trim(`${found[1]}`)
+        )
+      })
+    ),
+    encode: SchemaGetter.forbidden(() => "tsgolint's log is only read")
+  })
+)
+const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
 export const DeprecatedApisFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
@@ -237,7 +275,7 @@ class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique sym
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
 
 /** A note as one line: its own line breaks and double spaces are the source comment's. */
-const oneLine = (note: string) => Str.trim(Str.replace(/\s+/g, " ")(note))
+const oneLine = collapsedLine
 
 /**
  * Reads every code file git would commit, from the repository's root.
@@ -279,15 +317,15 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
         { version: 2, configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }] },
         { disableChecks: true }
       )
-    ).pipe(Effect.orDie)
+    ).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the request to oxlint for the rules' owners did not encode" }))
+      )
+    )
     const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
-    const summary = Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(
-      answer.stderr
-    )
-    const named = A.map(A.fromIterable(Str.matchAll(/Unmatched file: ([^\r\n]+)/g)(answer.stderr)), (found) =>
-      repo.relative(Str.trim(`${found[1]}`), repo.root)
-    )
-    if (O.isNone(summary) || summary.value[1] !== `${A.length(named)}`) {
+    const summary = yield* readUnmatched(answer.stderr)
+    const named = A.map(summary.files, (file) => repo.relative(file, repo.root))
+    if (!O.contains(summary.count, A.length(named))) {
       return yield* RepoError.make({
         path: owners,
         message: `${owners} did not say which project each file has, so no file is known to be read with its types: ${Str.takeLeft(400)(Str.trim(answer.stderr))}`

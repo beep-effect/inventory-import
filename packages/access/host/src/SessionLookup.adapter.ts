@@ -26,8 +26,10 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { signedIn, webHeadersOf } from "./internal/signedIn.ts"
+import { sessionRefused } from "./internal/storage.ts"
 
 /** What a page names its member as in `pageMemberHeader`: the member's id and their organization's. */
 const pageKeyOf = (member: Member): string => `${member.id}/${member.organizationId}`
@@ -45,12 +47,11 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     const directory = yield* MemberDirectory
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
-    ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
-      // A Better Auth failure is no fault of the request: it ends as a 500, as before the driver typed it.
-      const session = yield* auth.session(webHeadersOf(headers)).pipe(Effect.orDie)
-      const member = yield* accessHandlers
-        .actorOf(O.map(session, signedIn))
-        .pipe(Effect.provideService(MemberDirectory, directory))
+    ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
+      // Better Auth reads the session's row: its failing is the records not reached, as the member directory's is.
+      const session = yield* auth.session(webHeadersOf(headers)).pipe(sessionRefused)
+      const user = yield* signedIn(session)
+      const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
       // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
       // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
       if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {
@@ -72,7 +73,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     }, Span.outcome())
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>> {
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
       return yield* directory.stillIn(member)
     })
     return SessionLookup.of({ verdictOf, memberNow })

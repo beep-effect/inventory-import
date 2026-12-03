@@ -12,9 +12,10 @@
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
  * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
  * kinds other packages read of it, counted at step 8 of goals/ui-grammar: their layer, `library`, opens the union, and
- * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client and the review
- * region open theirs at their steps (9 and 10; explorations/ideal-architecture, 2026-11-30), and until then they open
- * none, and every one of their keys is a line.
+ * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
+ * runtime, rules, browser and schema, counted at step 9, the one package of its layer; the review region opens value,
+ * rules, component, data, atoms, hook and browser, counted at step 10 (explorations/ideal-architecture, 2026-11-30),
+ * the one package of its layer.
  *
  * @packageDocumentation
  */
@@ -66,13 +67,10 @@ export const PatternKeysFinding = S.TaggedUnion({
     packages: S.Int.pipe(S.annotateKey({ description: "How many UI packages' exports were read" })),
     listed: S.Int.pipe(S.annotateKey({ description: "How many files the ledger lists" }))
   },
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({
-        description: "Whether a key breaks the rule, or only the ledger fails against main or the files"
-      })
-    )
-  },
+  // A key breaks the rule.
+  Broken: {},
+  // No key breaks it, but the ledger fails against main or the files.
+  Unheld: {},
   OneFileKey: {
     place,
     key,
@@ -98,9 +96,7 @@ export const PatternKeysFinding = S.TaggedUnion({
   NotAPath: { place, key },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of exact keys moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a key that breaks the rule" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
   },
   Ledger: {
@@ -120,6 +116,9 @@ export const PatternKeysFinding = S.TaggedUnion({
  */
 export type PatternKeysFinding = typeof PatternKeysFinding.Type
 
+/** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
+type LedgerStandingEncoded = Standing.Encoded
+
 /** The encoded value of `PatternKeysFinding`, written out, and each of its cases. */
 export declare namespace PatternKeysFinding {
   export type Clean = Extract<PatternKeysFinding, { readonly _tag: "Clean" }>
@@ -130,11 +129,16 @@ export declare namespace PatternKeysFinding {
       readonly listed: number
     }
   }
-  export type Refused = Extract<PatternKeysFinding, { readonly _tag: "Refused" }>
-  export namespace Refused {
+  export type Broken = Extract<PatternKeysFinding, { readonly _tag: "Broken" }>
+  export namespace Broken {
     export interface Encoded {
-      readonly _tag: "Refused"
-      readonly broken: boolean
+      readonly _tag: "Broken"
+    }
+  }
+  export type Unheld = Extract<PatternKeysFinding, { readonly _tag: "Unheld" }>
+  export namespace Unheld {
+    export interface Encoded {
+      readonly _tag: "Unheld"
     }
   }
   export type OneFileKey = Extract<PatternKeysFinding, { readonly _tag: "OneFileKey" }>
@@ -182,7 +186,7 @@ export declare namespace PatternKeysFinding {
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
-      readonly grew: boolean
+      readonly standing: LedgerStandingEncoded
       readonly words: string
     }
   }
@@ -195,7 +199,8 @@ export declare namespace PatternKeysFinding {
   }
   export type Encoded =
     | Clean.Encoded
-    | Refused.Encoded
+    | Broken.Encoded
+    | Unheld.Encoded
     | OneFileKey.Encoded
     | WrongTarget.Encoded
     | NotOpened.Encoded
@@ -214,12 +219,11 @@ export const patternKeysSentence: (finding: PatternKeysFinding) => Line = Patter
     out(
       `pattern-keys:check OK  every export key of the ${packages} UI packages is a pattern key of a kind its layer opens or a named exception, but the files the ${listed} lines of ${patternKeysLedger} list`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
-        )
-      : err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
+  Broken: () =>
+    err(
+      "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
+    ),
+  Unheld: () => err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
   OneFileKey: ({ advice, key, place, target }) =>
     err(
       `${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
@@ -231,7 +235,7 @@ export const patternKeysSentence: (finding: PatternKeysFinding) => Line = Patter
   NotOpened: ({ key, layer, opened, place, source, who }) =>
     err(
       A.isReadonlyArrayEmpty(opened)
-        ? `${place}  "${key}" opens no kind a ${layer} package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
+        ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
         : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
     ),
   NotAPath: ({ key, place }) =>
@@ -265,14 +269,14 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
   const refused = (problems: ReadonlyArray<PatternKeysFinding>) =>
     A.prepend<PatternKeysFinding, PatternKeysFinding>(
       problems,
-      PatternKeysFinding.cases.Refused.make({
-        broken: A.some(
-          problems,
-          (problem) =>
-            !PatternKeysFinding.guards.Ledger(problem) &&
-            !(PatternKeysFinding.guards.Standing(problem) && !problem.grew)
-        )
-      })
+      A.some(
+        problems,
+        (problem) =>
+          !PatternKeysFinding.guards.Ledger(problem) &&
+          !(PatternKeysFinding.guards.Standing(problem) && !Standing.guards.Grew(problem.standing))
+      )
+        ? PatternKeysFinding.cases.Broken.make({})
+        : PatternKeysFinding.cases.Unheld.make({})
     )
   const ledger = yield* readLedger(patternKeysLedger)
   if (Result.isFailure(ledger)) return refused([PatternKeysFinding.cases.Ledger.make({ said: ledger.failure })])
@@ -350,9 +354,8 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
           onNone: () => [],
           // A file that gained a key shows each key that names it, at its line, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = PatternKeysFinding.cases.Standing.make({ file, words, grew })
-            return grew ? A.prepend(keys, said) : A.of<PatternKeysFinding>(said)
+            const said = PatternKeysFinding.cases.Standing.make({ file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(keys, said) : A.of<PatternKeysFinding>(said)
           }
         })
     })
@@ -364,12 +367,10 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
     { concurrency: 1 }
   )
   const cleared = A.flatMap(listedStill, (file): ReadonlyArray<PatternKeysFinding> =>
-    O.match(
-      O.flatMap(standingOf(ledger.success, { file, now: 0 }), (standing) => standingWords(standing, partOf(file))),
-      {
-        onNone: () => [],
-        onSome: (words) => [PatternKeysFinding.cases.Standing.make({ file, words, grew: false })]
-      }
+    A.flatMap(O.toArray(standingOf(ledger.success, { file, now: 0 })), (standing) =>
+      A.map(O.toArray(standingWords(standing, partOf(file))), (words) =>
+        PatternKeysFinding.cases.Standing.make({ file, words, standing })
+      )
     )
   )
   const against = yield* ledgerAgainst({

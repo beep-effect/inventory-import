@@ -18,7 +18,7 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import type { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
 import { DraftStore } from "../Draft/DraftStore.port.ts"
@@ -42,11 +42,11 @@ import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 import { StagedReplacement } from "./values/StagedReplacement.value.ts"
 
 /** Wait for the stored draft place to cover the last committed change, for up to 10 seconds by default. */
-export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* <E, R>(input: {
+export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* <E, R, PlaceE = never>(input: {
   readonly readLastChange: Effect.Effect<Change, E, R>
-  readonly readPlace: Effect.Effect<Change>
+  readonly readPlace: Effect.Effect<Change, PlaceE>
   readonly timeout?: Duration.Input
-}): Effect.fn.Return<void, ConfirmStillSaving | E, R> {
+}): Effect.fn.Return<void, ConfirmStillSaving | E | PlaceE, R> {
   const timeout = O.match(O.fromUndefinedOr(input.timeout), {
     onNone: () => Duration.seconds(10),
     onSome: identity
@@ -70,7 +70,7 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
  */
 const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
 }): Effect.fn.Return<
   {
     readonly written: DraftRead
@@ -78,7 +78,7 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
     readonly picture: ReadonlyArray<ConfirmPictureRow>
     readonly digest: Digest
   },
-  Invariant,
+  StorageUnavailable,
   DraftStore
 > {
   const drafts = yield* DraftStore
@@ -102,8 +102,8 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
  */
 export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
-}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, Invariant, DraftStore> {
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, StorageUnavailable, DraftStore> {
   const { written, digest } = yield* readPicture(input)
   return { seen: written.place.change, shown: digest }
 })
@@ -123,12 +123,12 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly seen: Change
   readonly shown: Digest
   readonly readLastChange: Effect.Effect<Change, E, R>
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
-  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
   ConfirmImport.Command,
-  E | ConfirmStillSaving | ImportNotFound | Invariant,
+  E | ConfirmStillSaving | ImportNotFound | StorageUnavailable,
   R | DraftStore | ConfirmPlanStore | ItemRowStore
 > {
   const drafts = yield* DraftStore
@@ -139,7 +139,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     onSome: Effect.succeed,
     onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
       StagedConfirmPlan,
-      E | ConfirmStillSaving | Invariant,
+      E | ConfirmStillSaving | StorageUnavailable,
       R
     > {
       yield* waitForDraftRows({

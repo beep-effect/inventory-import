@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -20,13 +21,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { beforeEach, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { EnvLine, TakenLine, envLinesOf, envTextOf, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -1398,9 +1400,9 @@ workstationTests("infra setup: what is set outside it", (it) => {
   )
 
   it("the root env files Bun loads: .env, the one for NODE_ENV, and .env.local except under test", () => {
-    expect(envFilesFor(O.none())).toEqual([".env", ".env.development", ".env.local"])
-    expect(envFilesFor(O.some("production"))).toEqual([".env", ".env.production", ".env.local"])
-    expect(envFilesFor(O.some("test"))).toEqual([".env", ".env.test"])
+    expect(envFilesFor("development")).toEqual([".env", ".env.development", ".env.local"])
+    expect(envFilesFor("production")).toEqual([".env", ".env.production", ".env.local"])
+    expect(envFilesFor("test")).toEqual([".env", ".env.test"])
   })
 
   it.effect(
@@ -1800,34 +1802,28 @@ workstationTests("infra setup: what it reads", (it) => {
 
   it("a variable's reference is his own file's when that file has a line for it, as the stacks read them", () => {
     const committed = "A=op://v/i/f\nB=op://v/i/g\n"
-    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "A" })).toEqual({
-      state: "reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: "A=\n", name: "A" })).toEqual({
-      state: "not-a-reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "B" })).toEqual({
-      state: "reference",
-      file: opEnvFile
-    })
-    expect(referenceGiven({ committed: "", own: "", name: "B" })).toEqual({ state: "missing", file: opEnvFile })
+    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: "A=\n", name: "A" })).toEqual(
+      TakenLine.cases.NotAReference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "B" })).toEqual(
+      TakenLine.cases.Reference.make({ file: opEnvFile })
+    )
+    expect(referenceGiven({ committed: "", own: "", name: "B" })).toEqual(TakenLine.cases.Missing.make({}))
     // Within a file the last line is the one taken, as the stack takes it: a template left above his line does not
     // hide it, and one left below it does.
     const template = "A=op://<vault>/<item>/<field>"
-    expect(referenceGiven({ committed, own: `${template}\nA=op://w/j/k\n`, name: "A" })).toEqual({
-      state: "reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: `A=op://w/j/k\n${template}\n`, name: "A" })).toEqual({
-      state: "not-a-reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed: `${template}\nA=op://v/i/f\n`, own: "", name: "A" })).toEqual({
-      state: "reference",
-      file: opEnvFile
-    })
+    expect(referenceGiven({ committed, own: `${template}\nA=op://w/j/k\n`, name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: `A=op://w/j/k\n${template}\n`, name: "A" })).toEqual(
+      TakenLine.cases.NotAReference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed: `${template}\nA=op://v/i/f\n`, own: "", name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: opEnvFile })
+    )
   })
 
   it("a reference takes its commented line's place, or the end of the file, and no other line changes", () => {
@@ -1844,6 +1840,26 @@ workstationTests("infra setup: what it reads", (it) => {
       ""
     ])
     expect(withReference({ text: "# other", name: "A", reference: "op://v/i/f" })).toBe("# other\nA=op://v/i/f\n")
+  })
+
+  it("an env file is read line by line and written back the same, and an empty one takes a reference as its line", () => {
+    for (const text of [untouched, "", "A=1", "A=1\n\n# B=op://<vault>/<item>/<field>\r\n  C = 2\n"]) {
+      expect(envTextOf(envLinesOf(text))).toBe(text)
+    }
+    expect(envLinesOf("A=op://v/i/f\n  # B=x\nnote")).toEqual([
+      EnvLine.cases.Assignment.make({ name: "A", value: "op://v/i/f" }),
+      EnvLine.cases.Commented.make({ name: "B", text: "  # B=x" }),
+      EnvLine.cases.Other.make({ text: "note" })
+    ])
+    const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = S.encodeOption(S.Array(EnvLine))(
+      envLinesOf("A=op://v/i/f\n  # B=x\nnote")
+    )
+    assertSome(
+      O.flatMap(written, S.encodeOption(S.fromJsonString(S.Unknown))),
+      '[{"_tag":"Assignment","name":"A","value":"op://v/i/f"},{"_tag":"Commented","name":"B","text":"  # B=x"},{"_tag":"Other","text":"note"}]'
+    )
+    expect(withReference({ text: "", name: "A", reference: "op://v/i/f" })).toBe("A=op://v/i/f\n")
+    expect(withReference({ text: "x\n", name: "A", reference: "op://v/i/f" })).toBe("x\nA=op://v/i/f\n")
   })
 
   it("the lines of the tracked file that are neither a comment nor a reference, by number", () => {
@@ -1867,9 +1883,9 @@ workstationTests("infra setup: what it reads", (it) => {
         "Profiles (3)\n* default\n- inventory-preview: Cloudflare (oauth)\n- p2: Cloudflare (stored), GitHub (gh-cli)"
       )
     ).toEqual([
-      { name: "default", providers: "" },
-      { name: "inventory-preview", providers: "Cloudflare (oauth)" },
-      { name: "p2", providers: "Cloudflare (stored), GitHub (gh-cli)" }
+      { name: "default", providers: [] },
+      { name: "inventory-preview", providers: ["Cloudflare"] },
+      { name: "p2", providers: ["Cloudflare", "GitHub"] }
     ])
   })
 })
@@ -2329,10 +2345,9 @@ describe("ids read from cf's and op's answers, generated from their schemas", ()
       const reference = `op://${vault}/${item}/password`
       const text = withReference({ text: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD", reference })
       expect(text).toBe(`PREVIEW_TEST_ACCOUNT_PASSWORD=${reference}\n`)
-      expect(referenceGiven({ committed: text, own: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD" })).toEqual({
-        state: "reference",
-        file: opEnvFile
-      })
+      expect(referenceGiven({ committed: text, own: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD" })).toEqual(
+        TakenLine.cases.Reference.make({ file: opEnvFile })
+      )
       expect(Str.split("/")(Str.slice(5)(reference))).toEqual([vault, item, "password"])
     }
   )

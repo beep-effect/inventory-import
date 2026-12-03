@@ -63,6 +63,7 @@ import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { ActStandingFromUndoneAt } from "@inventory/catalog-domain/values/ActStanding.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import {
@@ -77,6 +78,15 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { act, changedOf } from "@inventory/review/Draft/Act.rules"
+import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
+import { saved } from "@inventory/review/Draft/DraftStart.rules"
+import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
+import { isTypedMark } from "@inventory/review/Draft/values/CellMark.value"
 // The review's model holds no "what a row's decision is now": a row's own instance holds only its own acts, and an act
 // on a group of rows is one instance of its own. What a row reads as is a fold, written here: the row's own decision,
 // then the patch of every group in force that names it and came after that decision, oldest first. A group's two
@@ -86,13 +96,19 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 // The screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one UndoGroup.Command,
 // a redo a new act naming the undone unit's own rows and patches) to the real model in memory, under `Story`, whose
 // instances are read back and folded.
-import type { DecisionFlags } from "@inventory/review/ReviewDecision"
-import { ReviewDecision, isLeftOut, toFlags } from "@inventory/review/ReviewDecision"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import { Action, act, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTypes"
-import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
+import type { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { isLeftOut } from "@inventory/review/Draft/values/RowPlace.value"
+import type { RowView } from "@inventory/review/Draft/values/RowView.value"
+import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import type { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 
 import { sample, stage } from "./support/files.ts"
 import { modelWorld } from "./support/modelWorld.ts"
@@ -229,7 +245,7 @@ const patchesFor = (input: {
     O.map(
       O.flatMap(
         O.liftPredicate(view, (view) => view.status === "needs"),
-        (view) => O.flatMap(view.problem, (problem) => problem.fix)
+        (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
       ),
       (fix) =>
         Patch.cases.accept.make({
@@ -270,7 +286,7 @@ const patchesFor = (input: {
           onNone: A.empty,
           onSome: (group) =>
             each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(view.problem, (problem) => problem.fix)
+              const fix = O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
               return O.some(typedIn(column, value))
@@ -281,7 +297,7 @@ const patchesFor = (input: {
       each([rowId], (view) =>
         view.status === "needs"
           ? O.map(
-              O.flatMap(view.problem, (problem) => problem.rivals),
+              O.flatMap(openProblem(view), (problem) => problem.rivals),
               () => Patch.cases.keep.make({ kind: "keep" })
             )
           : O.none()
@@ -307,7 +323,7 @@ const patchesFor = (input: {
     revert: ({ rowId, column }) =>
       each([rowId], (view) =>
         O.map(
-          O.filter(R.get(view.marks, column), (mark) => mark.by !== "you" && view.status !== "stored"),
+          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "stored"),
           () => Patch.cases.revert.make({ kind: "revert", column })
         )
       ),
@@ -837,7 +853,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             step,
             row: RowId.make(row),
             label: "act",
-            holds: change,
+            holds: O.some(change),
             by: actor.memberId,
             actor: actor.memberId,
             actorName: O.some(actor.name),
@@ -964,7 +980,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           step,
           row: RowId.make(row),
           label: "undo",
-          holds: level.change,
+          holds: level.change === 0 ? O.none() : O.some(level.change),
           by: level.by,
           actor: actor.memberId,
           actorName: O.some(actor.name),
@@ -1248,7 +1264,9 @@ const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn.Return
       const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
       const rows = yield* S.decodeEffect(GroupRows)(state.rows)
       const parts = A.zipWith(patches, rows, (patch, named): Part => Part.make({ patch, rows: named }))
-      return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt: state.undoneAt, parts }))
+      // The group's standing as the fold's unit says it: 0 in force, else the change that undid it.
+      const undoneAt = yield* S.encodeEffect(ActStandingFromUndoneAt)(state.standing)
+      return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt, parts }))
     }, Effect.orDie),
     { concurrency: 1 }
   )
@@ -1618,7 +1636,7 @@ const liveReview = (input: {
       } else {
         const unit = patchesFor({ views: shown.views, decisions, action })
         const out = actOn(nobody.steps, action)
-        agrees(step, unit, out.changed, out.state)
+        agrees(step, unit, changedOf(out), out.state)
         const sent = yield* send(unit, { actor, step, action, how })
         pressed = { kind: "new", sent, answer: true, undid: "taken", rows: A.map(unit, (w) => w.row) }
         const before = decisions
@@ -1782,9 +1800,15 @@ const screenReads = Effect.fnUntraced(function* (input: {
             row,
             flags
           }): Effect.fn.Return<typeof initial, S.SchemaError> {
-            if (holds === 0) return { ...held, own: R.remove(held.own, row) }
-            const decision = yield* S.decodeEffect(FlagsText)(flags)
-            return { ...held, own: R.set(held.own, row, ReviewFold.Own.make({ change: holds, decision })) }
+            // A row that holds no decision after the act has nothing of its own, and no flags to read.
+            return yield* O.match(holds, {
+              onNone: () => Effect.succeed({ ...held, own: R.remove(held.own, row) }),
+              onSome: (change) =>
+                Effect.map(S.decodeEffect(FlagsText)(flags), (decision) => ({
+                  ...held,
+                  own: R.set(held.own, row, ReviewFold.Own.make({ change, decision }))
+                }))
+            })
           }, Effect.orDie),
           GroupDecided: Effect.fnUntraced(function* ({
             step,
@@ -1893,12 +1917,13 @@ const groupedRow: {
     id,
     line,
     cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-    problem: O.some(
-      Problem.make({
-        kind: "unit",
-        column: O.some(fieldProposed),
-        fix: O.some(unitFix(fieldProposed, to, { group: "g" }))
-      })
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: "unit",
+          answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, to, { group: "g" }) }
+        })
+      )
     )
   })
 )
@@ -1949,8 +1974,8 @@ const messy = (table: StagedTable) => {
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
-    if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
-    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
+    if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
+    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
   const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
     const server = toServerDecisions(decisions)
@@ -1973,19 +1998,19 @@ const BUSY_ROWS = 12
 const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
   A.flatMap(A.take(views, BUSY_ROWS), (view): ReadonlyArray<Action> => {
     const id = view.row.id
-    const column = O.flatMap(view.problem, (problem) => problem.column)
+    const column = O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))
     return [
       ...(view.status === "needs" || view.status === "ready" ? [{ type: "leaveOut" as const, rowIds: [id] }] : []),
       ...(view.status === "out" ? [{ type: "putBack" as const, rowId: id }] : []),
       ...O.match(
-        O.flatMap(view.problem, (problem) => problem.fix),
+        O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
         {
           onNone: A.empty,
           onSome: () => (view.status === "needs" ? [{ type: "accept" as const, rowIds: [id] }] : [])
         }
       ),
       ...O.match(
-        O.flatMap(view.problem, (problem) => problem.rivals),
+        O.flatMap(openProblem(view), (problem) => problem.rivals),
         { onNone: A.empty, onSome: () => [{ type: "keep" as const, rowId: id }] }
       ),
       ...O.match(column, {
@@ -1995,8 +2020,8 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
             ? A.map(
                 A.append(
                   A.map(
-                    view.problem.pipe(
-                      O.flatMap((problem) => problem.choices),
+                    openProblem(view).pipe(
+                      O.flatMap((problem) => Problem.choicesOf(problem)),
                       O.toArray,
                       A.flatten
                     ),
@@ -2026,7 +2051,7 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const open = A.filter(busy, (view) => view.status === "needs" || view.status === "ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "needs" && O.isSome(O.flatMap(view.problem, (problem) => problem.fix))
+    (view) => view.status === "needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
   )
   return [
     ...(open.length > 1 ? [{ type: "leaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),
@@ -2647,12 +2672,13 @@ it.effect(
         id: "row-14",
         line: 14,
         cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-        problem: O.some(
-          Problem.make({
-            kind: "unit",
-            column: O.some(fieldProposed),
-            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-          })
+        standing: ReviewRow.standingOf(
+          O.some(
+            Problem.make({
+              kind: "unit",
+              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+            })
+          )
         )
       })
     ]
@@ -2758,12 +2784,13 @@ it.effect(
         line: 1,
         cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
         applied: [unitFix(fieldApplied, "X", {})],
-        problem: O.some(
-          Problem.make({
-            kind: "unit",
-            column: O.some(fieldProposed),
-            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-          })
+        standing: ReviewRow.standingOf(
+          O.some(
+            Problem.make({
+              kind: "unit",
+              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+            })
+          )
         )
       })
     ]

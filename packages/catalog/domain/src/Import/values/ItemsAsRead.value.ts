@@ -5,11 +5,7 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
@@ -54,7 +50,8 @@ export declare namespace CreatedAsRead {
 
 class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: unique symbol }>()(
   S.Struct({
-    asked: S.Literal(false),
+    kind: S.tag("skipped"),
+    asked: S.tag(false),
     keys: S.Tuple([]),
     items: S.Tuple([]),
     created: S.Tuple([]),
@@ -67,7 +64,8 @@ class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: un
 
 class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand: unique symbol }>()(
   S.Struct({
-    asked: S.Literal(true),
+    kind: S.tag("performed"),
+    asked: S.tag(true),
     keys: S.Array(S.String).annotateKey({ description: "Every SKU key the review looked up, as `skuKey` makes them" }),
     items: S.Array(ItemAsRead).annotateKey({
       description: "Every item the organization had under those keys when the review read them"
@@ -84,38 +82,25 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
   })
 ) {}
 
-type SkippedInput = Parameters<typeof SkippedComparison.make>[0]
-type PerformedInput = Parameters<typeof PerformedComparison.make>[0]
-
-// Keep the constructor's result in the case it was given, including when a host reuses a performed read.
-const makeComparison: {
-  (input: PerformedInput, options?: S.MakeOptions): PerformedComparison
-  (input: SkippedInput, options?: S.MakeOptions): SkippedComparison
-  (input: SkippedInput | PerformedInput, options?: S.MakeOptions): ItemsAsRead
-  (options: S.MakeOptions): (input: SkippedInput | PerformedInput) => ItemsAsRead
-} = dual(
-  (args) => P.hasProperty(args[0], "asked"),
-  (input: SkippedInput | PerformedInput, options?: S.MakeOptions): ItemsAsRead =>
-    input.asked ? PerformedComparison.make(input, options) : SkippedComparison.make(input, options)
-)
-
 /**
  * What a judgement read from the file's review for a match, save or confirm. The store checks a performed
  * comparison against current stock, earlier confirms and suggestions before writing the judgement.
+ *
+ * @example ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })
  */
-export const ItemsAsRead: { readonly make: typeof makeComparison } & S.Union<
-  readonly [typeof SkippedComparison, typeof PerformedComparison]
-> = S.Union([SkippedComparison, PerformedComparison])
-  .annotate({
+export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(
+  S.annotate({
     identifier: "ItemsAsRead",
     description: "Whether the review was asked, and the read set its judgement depends on"
-  })
-  .pipe(withStatics(() => ({ make: makeComparison })))
+  }),
+  S.toTaggedUnion("kind")
+)
 /** A skipped or performed comparison. */
 export type ItemsAsRead = typeof ItemsAsRead.Type
 /** `ItemsAsRead` on the wire. */
 export declare namespace ItemsAsRead {
   interface Skipped {
+    readonly kind: "skipped"
     readonly asked: false
     readonly keys: readonly []
     readonly items: readonly []
@@ -124,6 +109,7 @@ export declare namespace ItemsAsRead {
   }
 
   interface Performed {
+    readonly kind: "performed"
     readonly asked: true
     readonly keys: ReadonlyArray<string>
     readonly items: ReadonlyArray<ItemAsRead.Encoded>
@@ -135,8 +121,7 @@ export declare namespace ItemsAsRead {
 }
 
 /** A judgement that did not ask the file's review: it read nothing, so nothing can overtake it. */
-export const noItemsRead: ItemsAsRead = SkippedComparison.make({
-  asked: false,
+export const noItemsRead: ItemsAsRead = ItemsAsRead.cases.skipped.make({
   keys: [],
   items: [],
   created: [],

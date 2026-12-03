@@ -14,12 +14,15 @@ import { minimumSecretLength } from "./internal/signingSecret.ts"
 const $I = $BetterAuthId.create("BetterAuthError")
 
 /**
- * Which call into Better Auth failed: answering an /api/auth request, or looking a session up.
+ * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
  * @category schemas
  */
-export const BetterAuthOperation = LiteralKit(["handle", "session"]).pipe(
-  $I.annoteSchema("BetterAuthOperation", { description: "Answering an /api/auth request, or looking a session up" })
+export const BetterAuthOperation = LiteralKit(["start", "handle", "session"]).pipe(
+  $I.annoteSchema("BetterAuthOperation", {
+    description:
+      "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
+  })
 )
 
 /**
@@ -35,7 +38,7 @@ export type BetterAuthOperation = typeof BetterAuthOperation.Type
  * @category models
  */
 export declare namespace BetterAuthOperation {
-  export type Encoded = "handle" | "session"
+  export type Encoded = "start" | "handle" | "session"
 }
 
 /**
@@ -77,7 +80,10 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
   "BetterAuthError",
   {
     operation: BetterAuthOperation.pipe(
-      S.annotateKey({ description: "Answering an /api/auth request, or looking a session up" })
+      S.annotateKey({
+        description:
+          "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
+      })
     ),
     cause: S.Defect({ includeStack: true }).pipe(
       S.annotateKey({ description: "What Better Auth threw or rejected with" })
@@ -138,5 +144,35 @@ export declare namespace BetterAuthConfigError {
   export interface Encoded {
     readonly _tag: "BetterAuthConfigError"
     readonly problem: BetterAuthConfigProblem.Encoded
+  }
+}
+
+/**
+ * Something the driver relies on did not hold: the options it gave Better Auth did not read back, or a Worker's request
+ * was not a web request. A broken invariant, so a defect, never a refusal a person reads (`docs/standards/errors.md`,
+ * "A failure is a defect only where right code or a good deploy rules it out"). Where the kernel's `Invariant` is out
+ * of reach, the driver names the defect with its own tag. `message` says what broke, never a value.
+ *
+ * @category errors
+ */
+export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { readonly brand: unique symbol }>(
+  $I`BetterAuthInvariant`
+)(
+  "BetterAuthInvariant",
+  { message: S.String.pipe(S.annotateKey({ description: "What the driver relied on that did not hold" })) },
+  $I.annoteError<BetterAuthInvariant>("BetterAuthInvariant", {
+    description: "Something the Better Auth driver relies on did not hold: a defect"
+  })
+) {}
+
+/**
+ * `BetterAuthInvariant` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthInvariant {
+  export interface Encoded {
+    readonly _tag: "BetterAuthInvariant"
+    readonly message: string
   }
 }

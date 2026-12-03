@@ -45,6 +45,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
@@ -176,6 +177,7 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -245,6 +247,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -291,6 +294,7 @@ layer(TypedApp)("a row that waited across a match", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -340,6 +344,7 @@ layer(TypedApp)("who may send rows that waited", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -446,6 +451,7 @@ layer(TypedApp)("a row that waited across a match, an item stocked since", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -485,6 +491,7 @@ layer(TypedApp)("a row that waited across a match, no item stocked since", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -518,6 +525,7 @@ layer(TypedApp)("a row that waited across a match, its item taken back since", (
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -557,6 +565,7 @@ layer(TypedApp)("a row that waited across a match, its item still there", (it) =
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -608,6 +617,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs are kept", (i
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -640,6 +650,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -691,6 +702,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Keep-s
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -731,6 +743,7 @@ layer(TypedApp)("a row that waited across a match, a colleague's name alone sinc
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -768,6 +781,7 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Replac
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -810,6 +824,7 @@ layer(TypedApp)(
         | FileProblem
         | Forbidden
         | NotSignedIn
+        | StorageUnavailable
         | UploadNotFound
         | ImportNotFound
         | AlreadyImported
@@ -850,6 +865,7 @@ layer(TypedApp)("a row that waited, her own save not applying its Replace", (it)
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -931,6 +947,7 @@ A.forEach(
             | FileProblem
             | Forbidden
             | NotSignedIn
+            | StorageUnavailable
             | UploadNotFound
             | ImportNotFound
             | AlreadyImported
@@ -977,6 +994,7 @@ layer(TypedApp)("a row that waited, a colleague's screen behind the match since"
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1016,6 +1034,7 @@ layer(TypedApp)("a row that waited, her save sent twice", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1059,6 +1078,7 @@ layer(TypedApp)("a row that waited, her own other save of what is stored", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1095,6 +1115,7 @@ layer(TypedApp)("a row that waited, a colleague's save of what is stored on the 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1137,6 +1158,7 @@ layer(TypedApp)(
         | FileProblem
         | Forbidden
         | NotSignedIn
+        | StorageUnavailable
         | UploadNotFound
         | ImportNotFound
         | AlreadyImported
@@ -1184,6 +1206,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1232,6 +1255,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1269,6 +1293,7 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

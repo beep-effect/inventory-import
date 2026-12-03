@@ -12,6 +12,8 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -29,6 +31,9 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
 })
 
 // Logs may include both ANSI colour and turbo's package prefix. Retain the whole diagnostic sentence.
+/** A line number as a log writes it, when an integer holds it: `Number` alone would pass 9007199254740993 on. */
+const lineNumber = S.decodeUnknownOption(S.FiniteFromString.pipe(S.decodeTo(S.Int)))
+
 const clean = (text: string) =>
   Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
 // The runner's echo of the command (`$ bun ...`) and its closing `error: script "x" exited` say nothing to fix.
@@ -40,16 +45,43 @@ const verdict = (text: string) =>
 // A logger's warning, Vitest's `stdout |` and `stderr |` headings and a passing test's `✓` name a file and line but
 // report no failure.
 const quiet = (text: string) => /\bWARN\b|\bwarn(?:ing)?:|^(?:stdout|stderr) \| |^[✓√]/i.test(text)
-const rank = Order.mapInput(Num.Order, (text: string) => (verdict(text) ? 0 : quiet(text) ? 2 : 1))
-const diagnostic = (text: string) =>
-  !noise(text) &&
-  (verdict(text) ||
-    /error|FAIL|AssertionError|❯|\bholds\b|\bWrite:|\bPut\b|\bUse\b|\bexpected\b|\brefus|\bhelp:|\bhint:|\bConsider\b|\bFormat issues\b|\bRun without\b/i.test(
-      text
-    ) ||
-    /\.(?:tsx?|jsx?|mjs|cjs|py|jsonc?|mdx?|css|s[ac]ss|ya?ml|toml|sql|sh|html|graphql|ttl)(?::\d+|\(\d+|\s|$)/.test(
-      text
-    ))
+const says = (text: string) =>
+  /error|FAIL|AssertionError|❯|\bholds\b|\bWrite:|\bPut\b|\bUse\b|\bexpected\b|\brefus|\bhelp:|\bhint:|\bConsider\b|\bFormat issues\b|\bRun without\b/i.test(
+    text
+  ) ||
+  /\.(?:tsx?|jsx?|mjs|cjs|py|jsonc?|mdx?|css|s[ac]ss|ya?ml|toml|sql|sh|html|graphql|ttl)(?::\d+|\(\d+|\s|$)/.test(text)
+
+/**
+ * What a log line is: noise, a runner's verdict, a diagnostic, a diagnostic that only names a place (a warning, a
+ * passing test), or anything else. A verdict leads, a quiet diagnostic comes last.
+ */
+const LineKind = LiteralKit(["noise", "verdict", "diagnostic", "quiet", "other"])
+type LineKind = typeof LineKind.Type
+
+/** The kind of a cleaned log line. */
+const kindOf = (text: string): LineKind =>
+  noise(text) ? "noise" : verdict(text) ? "verdict" : says(text) ? (quiet(text) ? "quiet" : "diagnostic") : "other"
+
+/** Whether a line is one a person fixes from. */
+const diagnostic = (text: string): boolean =>
+  LineKind.match(kindOf(text), {
+    noise: () => false,
+    verdict: () => true,
+    diagnostic: () => true,
+    quiet: () => true,
+    other: () => false
+  })
+
+/** A verdict first, a quiet diagnostic last. */
+const rank = Order.mapInput(Num.Order, (text: string): number =>
+  LineKind.match(kindOf(text), {
+    noise: () => 1,
+    verdict: () => 0,
+    diagnostic: () => 1,
+    quiet: () => 2,
+    other: () => 1
+  })
+)
 
 /** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
 export const checkSummary = Effect.fn("Check.summary")(function* (
@@ -67,7 +99,8 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   const failures = yield* Effect.forEach(
     record.tasks,
     Effect.fnUntraced(function* (task): Effect.fn.Return<ReadonlyArray<CheckFinding>> {
-      if (O.isNone(task.execution) || task.execution.value.exitCode === 0) return A.empty<CheckFinding>()
+      // A task turbo could not start has no exit code: it failed, and turbo's error says why.
+      if (O.isNone(task.execution) || O.contains(task.execution.value.exitCode, 0)) return A.empty<CheckFinding>()
       // What this run printed for the task comes first. A task turbo never caches keeps a log file from an earlier
       // run, or none, so its file is read only when the run's own log holds nothing for it.
       const printed = A.map(
@@ -110,7 +143,8 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
                   : repo.join(task.directory, file)
             )
           ),
-          line: O.map(line, Number),
+          // A run of digits past a safe integer is no line any editor opens: the diagnostic keeps its file and text.
+          line: O.flatMap(line, lineNumber),
           text
         })
       })
@@ -118,6 +152,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         CheckFinding.cases.TaskFailed.make({
           task: task.taskId,
           exitCode: task.execution.value.exitCode,
+          error: task.execution.value.error,
           log,
           lines,
           shown: matches.length
@@ -135,11 +170,15 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
 /** Prints the final block with each task's diagnostic lines and the log holding the rest. */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
-  TaskFailed: ({ task, exitCode, log, lines, shown }) =>
+  TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>
     err(
       A.join(
         [
-          `${task} (exit ${exitCode})`,
+          `${task} (${O.match(exitCode, {
+            onNone: () =>
+              O.match(error, { onNone: () => "no exit code", onSome: (said) => `it did not start: ${said}` }),
+            onSome: (code) => `exit ${code}`
+          })})`,
           ...A.map(
             lines,
             (line) =>

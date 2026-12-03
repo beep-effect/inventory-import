@@ -1,5 +1,7 @@
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -8,12 +10,12 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { WorkflowTaskOptions } from "@alchemy.run/cloudflare/Workflows"
 import { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 import * as Domain from "@alchemy.run/domain"
 import type { MockInstance } from "vitest"
@@ -30,6 +32,7 @@ import {
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../src/ConfirmPlanSweep.host.ts"
@@ -47,9 +50,36 @@ const day = Duration.toMillis(Duration.days(1))
 
 const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
 
+/** One store call: what was asked, and of which generation (empty for a page). */
+interface Asked {
+  readonly operation: "expired" | "removeExpired"
+  readonly generation: string
+}
+
+/** A store call the fixture may make fail, with how many times that call was made before. */
+interface StoreCall extends Asked {
+  readonly attempt: number
+}
+
+/** How many times the store was asked `asked`. */
+const attemptsAt =
+  (asked: Asked) =>
+  (calls: ReadonlyArray<StoreCall>): number =>
+    A.filter(calls, (call) => call.operation === asked.operation && call.generation === asked.generation).length
+
+/** No store call fails. */
+const noFault = (_call: StoreCall): O.Option<StorageUnavailable | Invariant> => O.none()
+
+/** D1 failing in SQL, as the D1 store refuses it. */
+const inSql = StorageUnavailable.make({ during: "write" })
+const isRefused = S.is(StorageUnavailable)
+
 /** The sweep and the observations collected at its boundaries. */
 interface SweepFixture {
   readonly cache: Ref.Ref<HashMap.HashMap<string, unknown>>
+  readonly calls: Ref.Ref<ReadonlyArray<StoreCall>>
+  /** Which store calls fail, and with what: the store's refusal fails the call, anything else is a defect. */
+  readonly fault: Ref.Ref<(call: StoreCall) => O.Option<StorageUnavailable | Invariant>>
   readonly tasks: MockInstance<WorkflowStep["Service"]["do"]>
   readonly expired: MockInstance<ConfirmPlanStoreShape["expired"]>
   readonly reads: Ref.Ref<number>
@@ -68,12 +98,14 @@ const fixture = Effect.fnUntraced(function* (
   const step: WorkflowStep["Service"] = {
     do: Effect.fnUntraced(function* <T, E>({
       name,
-      effect
-    }: {
-      readonly name: string
-      readonly effect: Effect.Effect<T, E>
-    }): Effect.fn.Return<T, E> {
-      const value = yield* effect
+      effect,
+      retries
+    }: WorkflowTaskOptions<T, never, never, E>): Effect.fn.Return<T, E> {
+      // As the engine does: a typed failure runs the step again, up to its limit; a defect never does.
+      const value = yield* O.match(O.fromUndefinedOr(retries), {
+        onNone: () => effect,
+        onSome: ({ limit }) => effect.pipe(Effect.retry({ times: limit }))
+      })
       const copy = structuredClone(value)
       yield* Ref.update(cache, (saved) => HashMap.set(saved, name, copy))
       return copy
@@ -84,6 +116,19 @@ const fixture = Effect.fnUntraced(function* (
   }
   const tasks = vi.spyOn(step, "do")
   const reads = yield* Ref.make(0)
+  const calls = yield* Ref.make<ReadonlyArray<StoreCall>>([])
+  const fault = yield* Ref.make(noFault)
+  /** Records a store call and fails where `fault` says it does. */
+  const called = Effect.fnUntraced(function* (asked: Asked): Effect.fn.Return<void, StorageUnavailable> {
+    const before = yield* Ref.get(calls)
+    const call = { ...asked, attempt: attemptsAt(asked)(before) }
+    yield* Ref.set(calls, A.append(before, call))
+    const fails = yield* Ref.get(fault)
+    return yield* O.match(fails(call), {
+      onNone: () => Effect.void,
+      onSome: (failure) => (isRefused(failure) ? Effect.fail(failure) : Effect.die(failure))
+    })
+  })
   const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>(A.flatten(pages))
   const models = yield* HostedModels
   const imports = Context.get(models.catalog, Import)
@@ -97,12 +142,14 @@ const fixture = Effect.fnUntraced(function* (
   const memory = yield* ConfirmPlanStore
   const store: ConfirmPlanStoreShape = {
     ...memory,
-    expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>> {
+    expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, StorageUnavailable> {
       const index = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+      yield* called({ operation: "expired", generation: "" })
       yield* TestClock.adjust(Duration.hours(1))
       return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)
     }),
-    removeExpired: Effect.fnUntraced(function* (candidate): Effect.fn.Return<void> {
+    removeExpired: Effect.fnUntraced(function* (candidate): Effect.fn.Return<void, StorageUnavailable> {
+      yield* called({ operation: "removeExpired", generation: candidate.generation })
       yield* Ref.update(
         remaining,
         A.filter((plan) => plan.generation !== candidate.generation)
@@ -124,7 +171,22 @@ const fixture = Effect.fnUntraced(function* (
     )
     yield* run
   })
-  return { cache, tasks, expired, reads, remaining, run, replay }
+  return { cache, calls, fault, tasks, expired, reads, remaining, run, replay }
+})
+
+/** The log lines since line `since` that include `words`. */
+const linesSaying = Effect.fnUntraced(function* (said: {
+  readonly since: number
+  readonly words: string
+}): Effect.fn.Return<ReadonlyArray<unknown>> {
+  const lines = yield* TestConsole.logLines
+  return A.filter(A.drop(lines, said.since), (line) => Str.includes(said.words)(String(line)))
+})
+
+/** The lines since `mark` that say the sweep stopped on a recorded result it could not read. */
+const stoppedLines = Effect.fnUntraced(function* (mark: number): Effect.fn.Return<ReadonlyArray<unknown>> {
+  const lines = yield* TestConsole.logLines
+  return A.filter(A.drop(lines, mark), (line) => Str.includes("a step's recorded result no longer reads")(String(line)))
 })
 
 layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) => {
@@ -194,28 +256,33 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   )
 
   it.effect(
-    "rejects a malformed replayed cutoff before looking up expired plans",
+    "stops at a malformed replayed cutoff with a Warn line, before looking up expired plans",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       const sweep = yield* fixture([[first]])
+      const mark = (yield* TestConsole.logLines).length
       sweep.tasks.mockReturnValueOnce(Effect.succeed("10"))
-      const exit = yield* Effect.exit(sweep.run)
-      expect(Exit.findDefect(exit)).toMatchObject(Result.succeed(expect.any(S.SchemaError)))
+      yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff"])
       expect(sweep.expired).not.toHaveBeenCalled()
+      const stopped = yield* stoppedLines(mark)
+      expect(stopped).toHaveLength(1)
     })
   )
 
   it.effect(
-    "rejects a malformed replayed page before authorizing even its valid candidates",
+    "stops at a malformed replayed page with a Warn line, before authorizing even its valid candidates",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       const sweep = yield* fixture([[first, second]])
+      const mark = (yield* TestConsole.logLines).length
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
         .mockReturnValueOnce(Effect.succeed([first, { ...second, generation: "" }]))
-      const exit = yield* Effect.exit(sweep.run)
-      expect(Exit.isFailure(exit)).toBe(true)
-      expect(Exit.findDefect(exit)).toMatchObject(Result.succeed(expect.any(S.SchemaError)))
+      yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff", "expired page 0"])
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([first, second])
+      const stopped = yield* stoppedLines(mark)
+      expect(stopped).toHaveLength(1)
     })
   )
 
@@ -240,6 +307,87 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
         Str.includes("Confirm plan sweep will retry on a later run")(String(line))
       )
       expect(warnings).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "runs a candidate's step again when D1 fails in SQL, and sweeps it once D1 answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* TestClock.setTime(day + 10)
+      const sweep = yield* fixture([[first, second], []])
+      yield* Ref.set(sweep.fault, (call) =>
+        call.operation === "removeExpired" && call.generation === "first" && call.attempt < 2 ? O.some(inSql) : O.none()
+      )
+      const mark = (yield* TestConsole.logLines).length
+      yield* sweep.run
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([])
+      const calls = yield* Ref.get(sweep.calls)
+      expect(attemptsAt({ operation: "removeExpired", generation: "first" })(calls)).toBe(3)
+      const retried = yield* linesSaying({ since: mark, words: "failed in D1; the step tries again" })
+      expect(retried).toHaveLength(2)
+      const deferred = yield* linesSaying({ since: mark, words: "will retry on a later run" })
+      expect(deferred).toHaveLength(0)
+    })
+  )
+
+  it.effect(
+    "leaves a candidate whose D1 kept failing through its retries for a later run, and sweeps the next",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* TestClock.setTime(day + 10)
+      const sweep = yield* fixture([[first, second], []])
+      yield* Ref.set(sweep.fault, (call) =>
+        call.operation === "removeExpired" && call.generation === "first" ? O.some(inSql) : O.none()
+      )
+      const mark = (yield* TestConsole.logLines).length
+      yield* sweep.run
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([first])
+      const calls = yield* Ref.get(sweep.calls)
+      expect(attemptsAt({ operation: "removeExpired", generation: "first" })(calls)).toBe(5)
+      const deferred = yield* linesSaying({ since: mark, words: "will retry on a later run" })
+      expect(deferred).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "stops the run at a defect that is not D1 failing in SQL, without trying it again or sweeping the next",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* TestClock.setTime(day + 10)
+      // What the D1 store dies with when D1 cannot decode the rows it answered.
+      const undecoded = Invariant.make({
+        message: "ConfirmPlanStore.removeExpired: D1 could not decode the rows it answered"
+      })
+      const sweep = yield* fixture([[first, second], []])
+      yield* Ref.set(sweep.fault, (call) =>
+        call.operation === "removeExpired" && call.generation === "first" ? O.some(undecoded) : O.none()
+      )
+      const mark = (yield* TestConsole.logLines).length
+      const exit = yield* Effect.exit(sweep.run)
+      const cause = Exit.match(exit, { onSuccess: () => Cause.empty, onFailure: (failed) => failed })
+      assertTrue(Cause.hasDies(cause), "the defect must stay a defect")
+      expect(Cause.squash(cause)).toEqual(undecoded)
+      const calls = yield* Ref.get(sweep.calls)
+      expect(attemptsAt({ operation: "removeExpired", generation: "first" })(calls)).toBe(1)
+      expect(attemptsAt({ operation: "removeExpired", generation: "second" })(calls)).toBe(0)
+      const deferred = yield* linesSaying({ since: mark, words: "will retry on a later run" })
+      expect(deferred).toHaveLength(0)
+    })
+  )
+
+  it.effect(
+    "stops at a page D1 kept failing to read with a Warn line that says so, and the next run sweeps again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* TestClock.setTime(day + 10)
+      const sweep = yield* fixture([[first]])
+      yield* Ref.set(sweep.fault, (call) => (call.operation === "expired" ? O.some(inSql) : O.none()))
+      const mark = (yield* TestConsole.logLines).length
+      yield* sweep.run
+      expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff", "expired page 0"])
+      const stopped = yield* linesSaying({ since: mark, words: "D1 kept failing through the step's retries" })
+      expect(stopped).toHaveLength(1)
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([first])
     })
   )
 })

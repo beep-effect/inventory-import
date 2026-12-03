@@ -33,7 +33,9 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
+import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { pointerFor } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
@@ -47,7 +49,6 @@ import { Role } from "@inventory/kernel/Role"
 import { vocabulary as kernelTerms } from "@inventory/kernel/Terms"
 import { aboutClass, aboutPath, aboutProperty, aboutScheme, noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 import type { Triple } from "../src/Graph.schema.ts"
 import { IriNode, linesOf, link, literal, without } from "../src/Graph.schema.ts"
@@ -337,6 +338,32 @@ describe("the lift", () => {
   )
 
   it.effect(
+    "refuses a path whose field's name cannot end a node's IRI, naming the field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const { data } = yield* names
+      const path = aboutPath([
+        { property: "inv:grantedTo", node: "inv:Grant", reverse: true, fixed: [] },
+        { property: "inv:grantScope" }
+      ])
+      const spaced = memberWith({
+        "role label": S.String.annotate(aboutScheme("inv:GrantScopeKindScheme")).annotateKey(path)
+      })
+      const record = yield* S.decodeEffect(spaced)({ ...encoded, "role label": "organization" })
+      const refused = yield* Effect.result(lift(context, spaced, record))
+      assertFailure(
+        refused,
+        LiftRefused.make({
+          field: O.some("role label"),
+          reason: `the field's name cannot end the IRI of the node it makes: ${data(value.organizationId, "Member", value.id)}/role label`
+        })
+      )
+    })
+  )
+
+  it.effect(
     "writes no grant when role's mark says the field stands for no term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
@@ -406,6 +433,25 @@ describe("the lift", () => {
       assertFailure(
         refused,
         LiftRefused.make({ field: O.some("name"), reason: "inv:name is no property of the vocabulary" })
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a value longer than the graph holds, naming the field, where a schema of plain text takes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const schema = memberWith({ name: S.String.annotateKey(aboutProperty("inv:name")) })
+      const record = yield* S.decodeEffect(schema)({ ...encoded, name: Str.repeat(4001)("a") })
+      const refused = yield* Effect.result(lift(context, schema, record))
+      assertFailure(
+        refused,
+        LiftRefused.make({
+          field: O.some("name"),
+          reason: "the field's value is 4001 characters long, more than a value of the graph holds"
+        })
       )
     })
   )
@@ -518,6 +564,26 @@ describe("the lift's literals", () => {
       expect(linesOf(worded)).toStrictEqual(
         linesOf([...head, literal(entry, inv("action"), "Imported items", xsd("string"))])
       )
+    })
+  )
+
+  // Effect keeps a field's symbol key as it is; the lift read it as the string "Symbol(action)", so the value was
+  // looked up under a key the row does not have. No property of the graph is named by a symbol (decision of
+  // 2026-12-01, "symbol keys refused"), so such a field is refused, and one marked as standing for no term still lifts.
+  it.effect(
+    "refuses a symbol-keyed attribute by name, and lifts a symbol-keyed field that stands for no term",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
+      const { head } = yield* entryNames
+      const action = Symbol("action")
+      const marked = { [action]: S.String.pipe(S.annotateKey(aboutProperty("inv:action"))) }
+      const refusal = yield* Effect.flip(liftEntry(marked, { [action]: "Imported items" }))
+      expect([refusal.field, refusal.reason]).toEqual([
+        O.some("Symbol(action)"),
+        "the field's key is a symbol, which names no property of the graph: give it a string key"
+      ])
+      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("screen"))) }
+      const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
+      expect(linesOf(lifted)).toStrictEqual(linesOf(head))
     })
   )
 

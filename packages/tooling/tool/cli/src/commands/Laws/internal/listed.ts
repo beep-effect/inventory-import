@@ -22,8 +22,9 @@ import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
+import { readEntries, readLine } from "../../../Text.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadSentence, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import type { Ledger } from "./ledger.ts"
 import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
@@ -33,12 +34,11 @@ import { parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 
-/** What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. */
-export interface ListedRead {
-  /** One line for each place, so a line with two places is said twice: the ledger counts places, not lines. */
-  readonly found: ReadonlyArray<number>
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/**
+ * What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. A line
+ * with two places is said twice: the ledger counts places, not lines.
+ */
+export type ListedRead = LawRead<number>
 
 /**
  * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
@@ -100,17 +100,16 @@ export const exceptedIn =
     )
 
 /**
- * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
- * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that a place breaks the rule,
+ * that only the ledger or what it reads does not hold, that git could not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
 export const ledgerLawCases = {
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
-    )
-  },
+  // A place breaks the rule.
+  Broken: {},
+  // No place breaks it, but the ledger, or what the law reads, does not hold.
+  Unheld: {},
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
@@ -143,9 +142,7 @@ export const ListedFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -158,6 +155,9 @@ export const ListedFinding = S.TaggedUnion({
  */
 export type ListedFinding = typeof ListedFinding.Type
 
+/** The ledger's standing, named apart from the `Standing` case inside `ListedFinding`'s namespace. */
+type LedgerStandingEncoded = Standing.Encoded
+
 /** The encoded value of `ListedFinding`, written out, and each of its cases. */
 export declare namespace ListedFinding {
   export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
@@ -166,11 +166,16 @@ export declare namespace ListedFinding {
       readonly _tag: "Clean"
     }
   }
-  export type Refused = Extract<ListedFinding, { readonly _tag: "Refused" }>
-  export namespace Refused {
+  export type Broken = Extract<ListedFinding, { readonly _tag: "Broken" }>
+  export namespace Broken {
     export interface Encoded {
-      readonly _tag: "Refused"
-      readonly broken: boolean
+      readonly _tag: "Broken"
+    }
+  }
+  export type Unheld = Extract<ListedFinding, { readonly _tag: "Unheld" }>
+  export namespace Unheld {
+    export interface Encoded {
+      readonly _tag: "Unheld"
     }
   }
   export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
@@ -192,7 +197,7 @@ export declare namespace ListedFinding {
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
-      readonly grew: boolean
+      readonly standing: LedgerStandingEncoded
       readonly words: string
     }
   }
@@ -213,7 +218,8 @@ export declare namespace ListedFinding {
   }
   export type Encoded =
     | Clean.Encoded
-    | Refused.Encoded
+    | Broken.Encoded
+    | Unheld.Encoded
     | Unlisted.Encoded
     | At.Encoded
     | Standing.Encoded
@@ -226,7 +232,7 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
- * @example readListed({ file: "a.ts", source: "export const a = 1" }, () => []).found // []
+ * @example foundIn(readListed({ file: "a.ts", source: "export const a = 1" }, () => [])) // []
  */
 export const readListed: {
   (
@@ -243,24 +249,22 @@ export const readListed: {
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
   ) => {
     const lineAt = linesOf(input.source)
-    const unreadAt = (stopped: Stopped): ListedRead => ({
-      found: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-    })
+    const unreadAt = (stopped: Stopped): ListedRead =>
+      LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
     // The scan before parsing answers at its own edge: a place it stopped, or nothing.
     const refused = O.fromUndefinedOr(unreadable(input.source))
     if (O.isSome(refused)) return unreadAt(refused.value)
     const whole = parsedAs(input)
     if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
     return O.match(whole.program, {
-      onNone: () => unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }),
-      onSome: (program): ListedRead => ({
-        found: A.sort(
-          A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
-          Order.Number
-        ),
-        unread: O.none()
-      })
+      onNone: () => unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }),
+      onSome: (program): ListedRead =>
+        LawRead.Read({
+          found: A.sort(
+            A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
+            Order.Number
+          )
+        })
     })
   }
 )
@@ -274,10 +278,8 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
   const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
   return ListedFinding.match({
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
-    Refused: ({ broken }) =>
-      broken
-        ? err(`${spec.check} FAIL  not ${spec.rule}. Write what each line says instead (${notRead}):`)
-        : err(`${spec.check} FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+    Broken: () => err(`${spec.check} FAIL  not ${spec.rule}. Write what each line says instead (${notRead}):`),
+    Unheld: () => err(`${spec.check} FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
     Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ place }) => err(`${place}  ${spec.instead}`),
     Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -306,9 +308,13 @@ export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (op
 }): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  if (git.code !== 0) {
+    const said = yield* readLine(git.stderr)
+    return Result.fail(said)
+  }
+  const entries = yield* readEntries(git.stdout)
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), options.keep),
+    A.filter(entries, options.keep),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: options.concurrency }
   )
@@ -329,7 +335,10 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
       : repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
   const code = yield* git(["--", ...options.code])
   const vendor = yield* git(["--", ":(glob)packages/**/vendor.json"])
-  if (code.code !== 0 || vendor.code !== 0) return Result.fail(Str.trim(code.code !== 0 ? code.stderr : vendor.stderr))
+  if (code.code !== 0 || vendor.code !== 0) {
+    const said = yield* readLine(code.code !== 0 ? code.stderr : vendor.stderr)
+    return Result.fail(said)
+  }
   return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
@@ -417,12 +426,14 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   const refused = (problems: ReadonlyArray<ListedFinding>) =>
     A.prepend<ListedFinding, ListedFinding>(
       problems,
-      ListedFinding.cases.Refused.make({
-        broken: A.some(
-          problems,
-          (problem) => ListedFinding.guards.At(problem) || (ListedFinding.guards.Standing(problem) && problem.grew)
-        )
-      })
+      A.some(
+        problems,
+        (problem) =>
+          ListedFinding.guards.At(problem) ||
+          (ListedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+      )
+        ? ListedFinding.cases.Broken.make({})
+        : ListedFinding.cases.Unheld.make({})
     )
   const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
@@ -436,41 +447,38 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<ListedFinding> => {
         const read = readListed({ file, source }, spec.offsets)
-        if (O.isSome(read.unread)) {
-          return A.of(
-            ListedFinding.cases.Unread.make({
-              place: `${file}:${read.unread.value.line}`,
-              why: unreadSentence(read.unread.value.unread)
+        return LawRead.$match(read, {
+          Stopped: ({ line, unread }) =>
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })),
+          Read: ({ found }) => {
+            const excepted = exceptedIn(spec)(file)
+            if (A.length(found) < excepted) {
+              return A.of(
+                ListedFinding.cases.Ledger.make({
+                  said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+                })
+              )
+            }
+            return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
+              onNone: () =>
+                A.length(found) === excepted
+                  ? []
+                  : A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
+              onSome: (standing) =>
+                named && !Standing.guards.Grew(standing)
+                  ? []
+                  : O.match(
+                      standingWords(
+                        standing,
+                        O.getOrElse(spec.ledger, () => spec.check)
+                      ),
+                      {
+                        onNone: () => [],
+                        onSome: (words) => A.of(ListedFinding.cases.Standing.make({ file, words, standing }))
+                      }
+                    )
             })
-          )
-        }
-        const excepted = exceptedIn(spec)(file)
-        if (A.length(read.found) < excepted) {
-          return A.of(
-            ListedFinding.cases.Ledger.make({
-              said: `${file}  holds ${A.length(read.found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
-            })
-          )
-        }
-        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) - excepted }), {
-          onNone: () =>
-            A.length(read.found) === excepted
-              ? []
-              : A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
-          onSome: (standing) =>
-            named && !Standing.$is("Grew")(standing)
-              ? []
-              : O.match(
-                  standingWords(
-                    standing,
-                    O.getOrElse(spec.ledger, () => spec.check)
-                  ),
-                  {
-                    onNone: () => [],
-                    onSome: (words) =>
-                      A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
-                  }
-                )
+          }
         })
       }),
     { concurrency: 1 }

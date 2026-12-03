@@ -11,17 +11,26 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { JourneyFailed } from "./Journey.errors.ts"
 
 /**
  * `--expect chosen` (the default): the behaviour Benjamin chose. `--expect former`: today's group undo.
  *
- * @category constants
+ * @category schemas
  */
-export const expectations = ["chosen", "former"] as const
+export const Expectation = LiteralKit(["chosen", "former"]).annotate({
+  description: "What both screens must show after the reload"
+})
 
-/** One of {@link expectations}. */
-export type Expectation = (typeof expectations)[number]
+/** One expectation of {@link Expectation}. */
+export type Expectation = typeof Expectation.Type
+
+/** An expectation is written as itself. */
+export declare namespace Expectation {
+  export type Encoded = Expectation
+}
 
 /** A row of the group, by the names the clean sample gives it. */
 export interface GroupRow {
@@ -189,26 +198,26 @@ export const staysSentence = /Row \d+ was changed by Marcus Oyelaran and stays/
 const toldStays = (told: string): boolean => found(staysSentence)(told)
 
 /** What each expectation wants Dana's screen to say once her undo has landed. */
-const wantedTold: Readonly<Record<Expectation, boolean>> = { chosen: true, former: false }
+const wantedTold = Expectation.match({ chosen: () => true, former: () => false })
 
 /** One thing an expectation wants: the row, what is said about it, and whether it holds. */
 type Wanted = readonly ["changed" | "untouched", keyof Judged, boolean]
 
 /** What each expectation says the two rows show on both screens after the reload. */
-const wanted: Readonly<Record<Expectation, ReadonlyArray<Wanted>>> = {
-  chosen: [
+const wanted = Expectation.match({
+  chosen: (): ReadonlyArray<Wanted> => [
     ["changed", "marcusDate", true],
     ["changed", "groupFix", true],
     ["changed", "namesMarcus", true],
     ["untouched", "groupFix", false]
   ],
-  former: [
+  former: (): ReadonlyArray<Wanted> => [
     ["changed", "marcusDate", false],
     ["changed", "groupFix", false],
     ["changed", "namesMarcus", false],
     ["untouched", "groupFix", false]
   ]
-}
+})
 
 /**
  * Every way both screens differ from the expectation, after what the pages threw.
@@ -217,13 +226,13 @@ const wanted: Readonly<Record<Expectation, ReadonlyArray<Wanted>>> = {
  */
 export const differences = (input: { readonly seen: Seen; readonly expect: Expectation }): ReadonlyArray<string> => [
   ...input.seen.problems,
-  ...(toldStays(input.seen.told) === wantedTold[input.expect]
+  ...(toldStays(input.seen.told) === wantedTold(input.expect)
     ? []
     : [
-        `Dana's screen after her undo: says the changed row stays is ${!wantedTold[input.expect]}, wanted ${wantedTold[input.expect]}`
+        `Dana's screen after her undo: says the changed row stays is ${!wantedTold(input.expect)}, wanted ${wantedTold(input.expect)}`
       ]),
   ...A.flatMap(["Dana", "Marcus"] as const, (who) =>
-    A.flatMap(wanted[input.expect], ([row, key, value]) => {
+    A.flatMap(wanted(input.expect), ([row, key, value]) => {
       const shows = input.seen.after[who][row][key]
       return shows === value ? [] : [`${who}'s screen, ${row} row: ${key} is ${shows}, wanted ${value}`]
     })

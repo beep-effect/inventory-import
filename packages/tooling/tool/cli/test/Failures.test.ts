@@ -31,6 +31,7 @@ import {
   swallowSentence,
   swallowSpec
 } from "../src/commands/Laws/Failures.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import {
   causeStrings,
   globalRuns,
@@ -53,12 +54,14 @@ const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n 
 const squashed: {
   (source: string): (file: string) => ReadonlyArray<number>
   (file: string, source: string): ReadonlyArray<number>
-} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, squashes).found)
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => foundIn(readListed({ file, source }, squashes)))
 
 const stringed: {
   (source: string): (file: string) => ReadonlyArray<number>
   (file: string, source: string): ReadonlyArray<number>
-} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, causeStrings).found)
+} = dual(2, (file: string, source: string): ReadonlyArray<number> =>
+  foundIn(readListed({ file, source }, causeStrings))
+)
 
 describe("laws squash", () => {
   it("refuses Cause.squash called and passed to a pipe", () => {
@@ -108,7 +111,7 @@ export const c = \`\${count} rows\`
   })
 })
 
-const swallowed = (listed: { readonly file: string; readonly source: string }) => readListed(listed, swallows).found
+const swallowed = (listed: { readonly file: string; readonly source: string }) => foundIn(readListed(listed, swallows))
 
 describe("laws swallow", () => {
   it("refuses a bare Effect.ignore and ignoreCause, called or piped, and a .catch that does nothing", () => {
@@ -146,7 +149,7 @@ export const e = task.pipe(Effect.catch(() => Effect.void))
 
 /** The lines the reporting law refuses in one file. */
 const refused = (input: { readonly file: string; readonly source: string }) =>
-  readListed(input, undeclaredRefusals).found
+  foundIn(readListed(input, undeclaredRefusals))
 
 describe("laws reporting", () => {
   it("refuses a 4xx class that declares nothing, and one that declares the wrong level", () => {
@@ -185,7 +188,7 @@ export class Plain extends S.TaggedError<Plain>()("Plain", {}) {}
 })
 
 /** The lines the die law refuses in one file. */
-const died = (input: { readonly file: string; readonly source: string }) => readListed(input, stringDies).found
+const died = (input: { readonly file: string; readonly source: string }) => foundIn(readListed(input, stringDies))
 
 describe("laws die", () => {
   it("refuses Effect.die given a string or a template, in a test too", () => {
@@ -214,7 +217,7 @@ export const c = Other.die("not Effect's")
 })
 
 /** The lines the runs law refuses in one file. */
-const ran = (input: { readonly file: string; readonly source: string }) => readListed(input, globalRuns).found
+const ran = (input: { readonly file: string; readonly source: string }) => foundIn(readListed(input, globalRuns))
 
 describe("laws runs", () => {
   const source = `${header}import * as Effect from "effect/Effect"
@@ -301,7 +304,8 @@ describe("the failure laws over a repository", () => {
 })
 
 /** The lines the loggers law refuses in one file. */
-const replaced = (input: { readonly file: string; readonly source: string }) => readListed(input, replacedLoggers).found
+const replaced = (input: { readonly file: string; readonly source: string }) =>
+  foundIn(readListed(input, replacedLoggers))
 
 describe("laws loggers", () => {
   const source = `${header}import * as Logger from "effect/Logger"
@@ -326,7 +330,7 @@ export const d = Logger.layer([Logger.consoleJson], { mergeWithExisting: true })
 
 /** The lines the span-keys law refuses in one file. */
 const byHand = (input: { readonly file: string; readonly source: string }) =>
-  readListed(input, handWrittenAttributes).found
+  foundIn(readListed(input, handWrittenAttributes))
 
 describe("laws span-keys", () => {
   const source = `${header}import * as Effect from "effect/Effect"
@@ -353,7 +357,7 @@ export const g = Effect.void.pipe(Effect.annotateLogs({ anything: 1 }))
 })
 
 /** The lines the metrics law refuses in one file. */
-const stray = (input: { readonly file: string; readonly source: string }) => readListed(input, strayMetrics).found
+const stray = (input: { readonly file: string; readonly source: string }) => foundIn(readListed(input, strayMetrics))
 
 describe("laws metrics", () => {
   const source = `${header}import * as Metric from "effect/Metric"
@@ -378,7 +382,7 @@ export const e = Metric.value(a)
 })
 
 /** The lines the scopes law refuses in one file. */
-const open = (input: { readonly file: string; readonly source: string }) => readListed(input, openScopes).found
+const open = (input: { readonly file: string; readonly source: string }) => foundIn(readListed(input, openScopes))
 
 describe("laws scopes", () => {
   const unguarded = `${header}import * as Effect from "effect/Effect"

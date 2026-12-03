@@ -6,6 +6,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -14,7 +15,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
-import { safeRedirectPath } from "../../src/server/Security.rules.ts"
+import { SafeRedirectPath, safeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
   TestFetch,
   inMemoryApp,
@@ -182,6 +183,46 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
+  // Origin and Sec-Fetch-Site are whatever the sender wrote: a script can send any text in them. A refused request's
+  // warning writes a header only when a browser could have sent it, and "unreadable" in its place otherwise, on the
+  // API and on sign-in alike.
+  it.effect(
+    "writes a forged Origin or Sec-Fetch-Site into the warning as unreadable, never as the sender wrote it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const forged = {
+        origin: "https://someone:hunter2@elsewhere.example/steal?next=1",
+        "sec-fetch-site": "cross-site x"
+      }
+      for (const path of ["/api/v1/assistant/view", "/api/auth/sign-in/email"]) {
+        const mark = yield* logMark
+        const refused = yield* send({
+          method: "POST",
+          actingAs: O.none(),
+          path,
+          body: O.some({ email: "ada@example.test", password: "not-checked" }),
+          headers: forged
+        })
+        expect(refused.status).toBe(403)
+        const logged = yield* loggedSince(mark)
+        expect(logged).toContain("unreadable")
+        for (const said of ["hunter2", "/steal", "next=1", "cross-site x"]) expect(logged).not.toContain(said)
+      }
+      // What a browser sends is written as it came: an opaque origin, and a Fetch Metadata value.
+      const mark = yield* logMark
+      const sandboxed = yield* send({
+        method: "POST",
+        actingAs: O.none(),
+        path: "/api/auth/sign-in/email",
+        body: O.some({ email: "ada@example.test", password: "not-checked" }),
+        headers: { origin: "null", "sec-fetch-site": "cross-site" }
+      })
+      expect(sandboxed.status).toBe(403)
+      const logged = yield* loggedSince(mark)
+      expect(logged).toContain("Refused a sign-in request from another site")
+      expect(logged).not.toContain("unreadable")
+    })
+  )
+
   it.effect(
     "lists every problem in a request at once, with the message written for a missing field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
@@ -226,7 +267,7 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")
       expect(document.text).toContain("The file column's position, from 0, that fills the field; null for none")
-      expect(document.text).toContain("True when trying again later may work")
+      expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
       expect(R.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
@@ -281,6 +322,17 @@ it("sends a person back only to a path on this site", () => {
   expect(safeRedirectPath("javascript:alert(1)")).toEqual(O.none())
   expect(safeRedirectPath("imports")).toEqual(O.none())
 })
+
+it.effect(
+  "reads a redirect target as a path on this site, and refuses one that leaves it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const asserts = new TestSchema.Asserts(SafeRedirectPath)
+    yield* asserts.decoding().succeedEffect("/imports/42?tab=review#row-3", "/imports/42?tab=review#row-3")
+    yield* asserts.decoding().succeedEffect("/a/../items", "/items")
+    yield* asserts.decoding().failEffect("//elsewhere.example/", "Expected a path that starts with one slash")
+    yield* asserts.decoding().failEffect("imports", "Expected a path that starts with one slash")
+  })
+)
 
 // The warning for a refused cross-site write, as the middleware and the forwarding route (Model.route.ts) write it:
 // the message, then where the browser said the request came from, as annotations, and nothing else.

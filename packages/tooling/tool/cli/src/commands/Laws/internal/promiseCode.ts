@@ -31,13 +31,17 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
-const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+export const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/promiseCode")
     .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
 )
-type PromiseUse = typeof PromiseUse.Type
-export type { PromiseUse }
+/** The decoded value of `PromiseUse`. */
+export type PromiseUse = typeof PromiseUse.Type
+/** The encoded value of `PromiseUse`, written out. */
+export declare namespace PromiseUse {
+  export type Encoded = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+}
 
 /** The scanner's use field carried into rule findings. */
 export const useField = {
@@ -60,7 +64,7 @@ const PromiseRead = S.TaggedUnion({
   Read: { found: S.Array(PromiseAt).pipe(S.annotateKey({ description: "Promise uses ordered by line" })) },
   Unread: {
     line: S.Int.pipe(S.annotateKey({ description: "The line where the scan stopped" })),
-    unread: Unread.schema.pipe(S.annotateKey({ description: "Why the scan stopped" }))
+    unread: Unread.pipe(S.annotateKey({ description: "Why the scan stopped" }))
   }
 }).pipe($I.annoteSchema("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
@@ -250,7 +254,7 @@ export const readPromises = (input: { readonly file: string; readonly source: st
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const program = whole.program.value
   const imported = importedNames(program)
   const found: Array<PromiseAt> = []

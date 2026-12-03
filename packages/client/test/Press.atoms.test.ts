@@ -23,7 +23,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { throwInTest } from "@beep/test-throw"
 
-import { onceEnded, press } from "@inventory/client/Api"
+import { onceEnded } from "@inventory/client/Api.rules"
+import { press } from "@inventory/client/Api.runtime"
 
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {}
 class Thrown extends S.TaggedError<Thrown, { readonly brand: unique symbol }>()("Thrown", {}) {}

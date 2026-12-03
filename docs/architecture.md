@@ -138,7 +138,7 @@ whole, and then becomes an `importDraft` with the same id.
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
 
 ```mermaid
 stateDiagram-v2
@@ -342,10 +342,14 @@ packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack
                         shapes in `values/`, the bound fields in `Form.component.tsx` (the one module that reads
                         TanStack's store, the atoms lint's named exception), and TanStack's contexts and form hook in
                         `Form.hook.ts` and `FormApp.hook.ts`.
-packages/review/         @inventory/review: the review region and its saved progress.
+packages/review/         @inventory/review: the review region and its saved progress, in module folders (`Draft/`,
+                        `Grid/`, `Kept/`, `Queue/`, `Region/`, `Row/`, `SavedProgress/`, each with its `values/`),
+                        read by pattern keys (`@inventory/review/Region/ReviewRegion.component`,
+                        `@inventory/review/Draft/Act.rules`); `src/internal/` holds `identity.ts` alone.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
-                        early requests).
+                        early requests). Flat: each file one kind, read by pattern keys (`@inventory/client/Api.runtime`,
+                        `@inventory/client/SayError.rules`, `@inventory/client/Toast.browser`).
 packages/access/         The access context (who may do what), as four packages: contract/ (the session, people and
                         audit-trail schemas and their API groups), domain/ (rules, ports,
                         in-memory twins, handlers: no SQL, no HTTP), host/ (the D1 adapters, sign-in, the session
@@ -479,15 +483,18 @@ A technique that reads the same in another product fails the test. It goes to a 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
 
-Five things in the kernel fail the test today. Each has a decision that says where it goes. No file has moved yet:
+Four things in the kernel fail the test today. Each has a decision that says where it goes:
 
 | In the kernel today | Goes to | Decision |
 | --- | --- | --- |
-| `Wire.schema.ts` | `@beep/schema`, as a local file | [Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md) |
 | `Text.schema.ts` (`DisplayName`, `Sentence`, `Instant`) | `@beep/schema`, one file each | [Text](../explorations/ideal-architecture/decisions/2026-12-01-displayname-sentence-and-instant-move-to-beep-schema.md) |
 | `Invariant.errors.ts` | `@beep/schema`, as a local file | [Invariant](../explorations/ideal-architecture/decisions/2026-12-01-invariant-moves-to-beep-schema.md) |
 | `SameOrigin.middleware.ts`, with `CrossSiteRequest` | `@beep/same-origin`, the first capability package | [SameOrigin](../explorations/ideal-architecture/decisions/2026-12-01-sameorigin-moves-whole-to-a-foundation-capability-package.md), [its name](../explorations/ideal-architecture/decisions/2026-12-01-the-first-capability-package-is-beep-same-origin.md) |
 | `RequestId`, `TraceId` and `referenceHeader` of `Ids.id.ts` | `@beep/observability` | [request ids](../explorations/ideal-architecture/decisions/2026-12-01-requestid-and-traceid-move-to-beep-observability.md) |
+
+`Wire.schema.ts` (`nullAsNone`, `absentAsNone`, `emptyWhenLeftOut`, and since then `emptyAsNone`) was the fifth. It moved to `@beep/schema` as a
+local file, imported from `@beep/schema/Wire` and listed under `local` in that package's `vendor.json`
+([Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md)).
 
 No law checks this test. A review holds it until a law does.
 
@@ -512,8 +519,8 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
-| client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
-| review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | `browser`, `runtime`, `value` |
+| client | 1 | `schema` 8, `browser` 7, `atoms` 6, `rules` 6, `runtime` 5 | none |
+| review kit | 1 | `value` 74, `rules` 22, `component` 21, `atoms` 12, `data` 6, `runtime` 5, `browser` 3, `hook` 1 | none (it holds no `schema` since step 10 of goals/ui-grammar) |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
 | ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
 | tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |
@@ -593,7 +600,7 @@ rules, data and state the same way (`exportedBy`), each only once the app reads 
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
 `@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/client/Api`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

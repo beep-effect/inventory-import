@@ -238,7 +238,8 @@ export const decide: {
           step: cmd.step,
           row: cmd.row,
           label: UNDO_LABEL,
-          holds: under.change,
+          // The decision put back, or none when nothing was under the one taken back.
+          holds: under.change === 0 ? O.none() : O.some(under.change),
           by: under.by,
           actor: actor.memberId,
           actorName: O.some(actor.name),

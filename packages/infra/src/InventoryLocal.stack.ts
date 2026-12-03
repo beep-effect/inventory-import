@@ -20,6 +20,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -43,7 +44,7 @@ import {
   stackProviders
 } from "./Inventory.stack.ts"
 import { localSettingNames } from "./StagePlan.rules.ts"
-import { secretOf } from "./internal/Deployment.config.ts"
+import { refusalsAsConfig, secretOf } from "./internal/Deployment.config.ts"
 
 /**
  * The resource whose record is kept on disk: the local database, named so in the stack (`Inventory.stack.ts`).
@@ -116,22 +117,34 @@ export const devState = Layer.effect(
   })
 )
 
-/** The app's `.dev.vars` as settings: none at all when the file is not there. */
+/**
+ * The app's `.dev.vars` as settings: none at all when the file is not there. One that is there but cannot be read
+ * stops the start as a setting does, naming the file: the person fixes the file, or removes it and lets `bun run dev`
+ * write it again.
+ */
 const devVars = Effect.gen(function* () {
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
   const file = path.resolve(import.meta.dirname, "../../../apps/inventory/.dev.vars")
   const there = yield* fs.exists(file)
   return there ? yield* ConfigProvider.fromDotEnv({ path: file }) : ConfigProvider.fromDotEnvContents("")
-}).pipe(Effect.orDie)
+}).pipe(
+  Effect.mapError(
+    (unread) =>
+      new Config.ConfigError(
+        new ConfigProvider.SourceError({
+          message: `apps/inventory/.dev.vars is there but could not be read (${unread.message}). Fix the file, or delete it and run \`bun run dev\` again to write it anew.`,
+          cause: unread
+        })
+      )
+  )
+)
 
 /**
  * The sign-in secret `bun run dev` writes into the app's `.dev.vars`, if the file has one. None, and the stack mints
  * one for this start.
  */
-const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUTH_SECRET").parse(provider)).pipe(
-  Effect.orDie
-)
+const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUTH_SECRET").parse(provider))
 
 /** The other settings of `.dev.vars` the site's Worker reads (`localSettingNames`), each one that is set. */
 const devVarsSettings = Effect.flatMap(devVars, (provider) =>
@@ -140,10 +153,7 @@ const devVarsSettings = Effect.flatMap(devVars, (provider) =>
     (name) => Effect.map(secretOf(name).parse(provider), (value) => [name, value] as const),
     { concurrency: 1 }
   )
-).pipe(
-  Effect.map((settings) => R.getSomes(R.fromEntries(settings))),
-  Effect.orDie
-)
+).pipe(Effect.map((settings) => R.getSomes(R.fromEntries(settings))))
 
 /**
  * The linked worktree this checkout is, as its folder's absolute path: a linked worktree's `.git` is a file naming its
@@ -173,6 +183,7 @@ export default Alchemy.Stack(
     Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
     Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
     Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
-    Effect.provideServiceEffect(InfraStage, InfraStage.personal)
+    Effect.provideServiceEffect(InfraStage, InfraStage.personal),
+    refusalsAsConfig
   )
 )

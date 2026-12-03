@@ -16,6 +16,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -25,6 +26,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { MarkdownTableRow } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/PlanStatus.check")
 
@@ -120,23 +122,28 @@ export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStat
     out(`docs:check OK  the ${rows} status cells of ${plans} plans are each one word of ${A.join(words, ", ")}`)
 })
 
-/** The cells of a table's row, trimmed; nothing when the line is not a row. A `\|` is part of its cell. */
-const cellsOf = (line: string): O.Option<ReadonlyArray<string>> => {
-  const row = Str.trim(line)
-  if (!Str.startsWith("|")(row)) return O.none()
-  const parts = A.drop(Str.split(/(?<!\\)\|/)(row), 1)
-  return O.some(A.map(Str.endsWith("|")(row) ? A.dropRight(parts, 1) : parts, Str.trim))
-}
+/** The cells of a table's row (`MarkdownTableRow`); nothing when the line is not a row. */
+const cellsOf = S.decodeOption(MarkdownTableRow)
 
 /** The line under a table's heading: `| --- | :-: |`. */
-const isRule = (line: string): boolean => /^\|(\s*:?-+:?\s*\|)+$/.test(Str.trim(line))
+const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
+
+/** The heading of the status column, in any letter case. */
+const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
+
+/** A status cell's shape: one word, alone or followed by one link, read as its word. */
+const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/)).pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (cell: string) => A.headNonEmpty(Str.split(" ")(cell)),
+      encode: (status: string) => status
+    })
+  )
+)
 
 /** A status cell holds when it is one of the four words, alone or followed by one link. */
-export const holds = (cell: string): boolean =>
-  pipe(
-    O.fromNullishOr(/^(\S+)(?: \[[^\]]+\]\([^)\s]+\))?$/.exec(cell)),
-    O.exists((match) => S.is(PlanStatus)(match[1]))
-  )
+export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCell)(cell), S.is(PlanStatus))
 
 /**
  * Every status cell of a plan's text with the line of its row: the cells under a heading named `Status`, whatever the
@@ -150,7 +157,7 @@ export const statusCells = (text: string): ReadonlyArray<{ readonly line: number
     const heading = pipe(
       cellsOf(line),
       O.filter(() => pipe(A.get(lines, index + 1), O.exists(isRule))),
-      O.flatMap(A.findFirstIndex((cell) => Str.toLowerCase(cell) === "status"))
+      O.flatMap(A.findFirstIndex(isStatusHeading))
     )
     if (O.isNone(heading)) return []
     const rows = A.takeWhile(A.drop(lines, index + 2), (row) => O.isSome(cellsOf(row)))

@@ -36,7 +36,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { isCoveredBy } from "../../Text.schema.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -78,7 +79,7 @@ export const waitsExceptions: ReadonlyArray<WaitsException> = []
 const isExcepted =
   (exceptions: ReadonlyArray<WaitsException>) =>
   (file: string): boolean =>
-    A.some(exceptions, ({ path }) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /**
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the
@@ -99,9 +100,7 @@ export const WaitsFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -126,25 +125,24 @@ export type WaitsFinding = typeof WaitsFinding.Type
 export declare namespace WaitsFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly kind: WaitKind.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (kind: WaitKind): string => {
-  switch (kind) {
-    case "sleep":
-      return `a real wait in a test (Effect.sleep): put the test on TestClock instead. Fork the work (Effect.forkChild), move the clock with TestClock.adjust, then Fiber.join it; see ${standard}`
-    case "timer":
-      return `a real timer in a test (setTimeout): let the code under test wait on Effect's clock and move it with TestClock.adjust (fork, adjust, join); where a library reads the real clock, scope vi.useFakeTimers to the test and say which library in a comment; see ${standard}`
-    case "wall-clock":
-      return `a read of the wall clock in source (DateTime.nowUnsafe), which TestClock cannot move: yield* DateTime.now or Clock.currentTimeMillis in an Effect, so a test can set the time; see ${standard}`
-  }
-}
+const insteadOf: (kind: WaitKind) => string = WaitKind.match({
+  sleep: () =>
+    `a real wait in a test (Effect.sleep): put the test on TestClock instead. Fork the work (Effect.forkChild), move the clock with TestClock.adjust, then Fiber.join it; see ${standard}`,
+  timer: () =>
+    `a real timer in a test (setTimeout): let the code under test wait on Effect's clock and move it with TestClock.adjust (fork, adjust, join); where a library reads the real clock, scope vi.useFakeTimers to the test and say which library in a comment; see ${standard}`,
+  "wall-clock": () =>
+    `a read of the wall clock in source (DateTime.nowUnsafe), which TestClock cannot move: yield* DateTime.now or Clock.currentTimeMillis in an Effect, so a test can set the time; see ${standard}`
+})
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = (exceptions: ReadonlyArray<WaitsException>) =>
@@ -171,12 +169,11 @@ export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((find
           ? `waits:check OK  no test waits in real time and no source reads the wall clock (${notRead(exceptions)})`
           : `waits:check OK  no new real wait in a test and no new read of the wall clock in source: ${waitsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead(exceptions)})`
       ),
-    Refused: ({ broken }) =>
-      broken
-        ? err(
-            `waits:check FAIL  a test waits in real time, or source reads the wall clock. Write what each line says instead (${notRead(exceptions)}):`
-          )
-        : err(`waits:check FAIL  its ledger, or what it reads, does not hold (${notRead(exceptions)}):`),
+    Broken: () =>
+      err(
+        `waits:check FAIL  a test waits in real time, or source reads the wall clock. Write what each line says instead (${notRead(exceptions)}):`
+      ),
+    Unheld: () => err(`waits:check FAIL  its ledger, or what it reads, does not hold (${notRead(exceptions)}):`),
     Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ kind, place }) => err(`${place}  ${insteadOf(kind)}`),
     Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -192,12 +189,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        WaitsFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => WaitsFinding.guards.At(problem) || (WaitsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            WaitsFinding.guards.At(problem) ||
+            (WaitsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? WaitsFinding.cases.Broken.make({})
+          : WaitsFinding.cases.Unheld.make({})
       )
     : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -211,9 +210,8 @@ const againstLedger =
           onNone: () => A.empty<WaitsFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = WaitsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<WaitsFinding>(said)
+            const said = WaitsFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WaitsFinding>(said)
           }
         })
     })
@@ -224,9 +222,10 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
 ): Effect.fn.Return<ReadonlyArray<WaitsFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const read = readWaits({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () => A.map(read.found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
-    onSome: ({ line, unread }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
+    Stopped: ({ line, unread }) =>
       A.of<WaitsFinding>(WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
   })
 })
@@ -242,20 +241,14 @@ export const waits = Effect.fn("Waits.waits")(function* (
 ): Effect.fn.Return<ReadonlyArray<WaitsFinding>, RepoError, Repo> {
   const ledger = yield* readLedger(waitsLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      WaitsFinding.cases.Refused.make({ broken: false }),
-      WaitsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(WaitsFinding.cases.Unheld.make({}), WaitsFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const hashed = yield* hashedKitFiles()
   const listed = yield* codeFiles(
     (file) => A.some(waitsRead, (folder) => Str.startsWith(folder)(file)) && !A.contains(hashed, file)
   )
   if (Result.isFailure(listed)) {
-    return A.make(
-      WaitsFinding.cases.Refused.make({ broken: false }),
-      WaitsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(WaitsFinding.cases.Unheld.make({}), WaitsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
   const excepted = isExcepted(exceptions)

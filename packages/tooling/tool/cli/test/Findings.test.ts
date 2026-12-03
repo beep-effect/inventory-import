@@ -40,6 +40,7 @@ import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/Prop
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
 import { WordsFinding, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { Standing } from "../src/commands/Laws/internal/ledger.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
@@ -97,9 +98,13 @@ members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSent
     AtomBuildsFinding.cases.Clean.make({ listed: 2, home: "packages/client/" }),
     `out: atom-builds:check OK  no new atom built outside a .atoms.ts or a .runtime.ts, nor Atom.family outside packages/client/, which declares perKey: ledgers/atom-builds.json still lists 2 files that hold one, each at its number (${atomBuildsRead})`
   ],
-  Refused: [
-    AtomBuildsFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    AtomBuildsFinding.cases.Broken.make({}),
     `err: atom-builds:check FAIL  an atom is built outside a .atoms.ts or a .runtime.ts, or keyed with Atom.family. Do what each line says (${atomBuildsRead}):`
+  ],
+  Unheld: [
+    AtomBuildsFinding.cases.Unheld.make({}),
+    `err: atom-builds:check FAIL  its ledger, or what it reads, does not hold (${atomBuildsRead}):`
   ],
   Unlisted: [
     AtomBuildsFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -119,7 +124,11 @@ members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSent
     "err: packages/catalog/web/src/Rows.screen.tsx:12  `Atom.make` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see docs/ui.md, \"State is atoms\""
   ],
   Standing: [
-    AtomBuildsFinding.cases.Standing.make({ file: "a.screen.tsx", grew: false, words: "lower its number to 1" }),
+    AtomBuildsFinding.cases.Standing.make({
+      file: "a.screen.tsx",
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
+      words: "lower its number to 1"
+    }),
     "err: a.screen.tsx  lower its number to 1"
   ],
   Unread: [
@@ -156,9 +165,13 @@ members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence
     AtomNamesFinding.cases.Clean.make({ listed: 7 }),
     `out: atom-names:check OK  no new misnamed export in an atoms file: ledgers/atom-names.json still lists 7 files that hold one, each at its number (${atomNamesRead})`
   ],
-  Refused: [
-    AtomNamesFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    AtomNamesFinding.cases.Broken.make({}),
     `err: atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${atomNamesRead}):`
+  ],
+  Unheld: [
+    AtomNamesFinding.cases.Unheld.make({}),
+    `err: atom-names:check FAIL  its ledger, or what it reads, does not hold (${atomNamesRead}):`
   ],
   Unlisted: [
     AtomNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -178,7 +191,11 @@ members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence
     'err: packages/review/src/ReviewRegion.atoms.ts:637  `regionAtom` ends in Atom, which the file\'s ending already says: name it `region`, a noun for what it reads or a verb for what it writes; see docs/ui.md, "State is atoms"'
   ],
   Standing: [
-    AtomNamesFinding.cases.Standing.make({ file: "a.atoms.ts", grew: false, words: "lower its number to 1" }),
+    AtomNamesFinding.cases.Standing.make({
+      file: "a.atoms.ts",
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
+      words: "lower its number to 1"
+    }),
     "err: a.atoms.ts  lower its number to 1"
   ],
   Unread: [
@@ -271,7 +288,7 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
   Standing: [
     BlockFilesFinding.cases.Standing.make({
       file: "packages/review/src/internal/parts.tsx",
-      grew: false,
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
       words: "is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
     }),
     "err:   packages/review/src/internal/parts.tsx  is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
@@ -292,9 +309,13 @@ members<ComponentNamesFinding>("laws component-names", ComponentNamesFinding, co
     ComponentNamesFinding.cases.Clean.make({ listed: 3 }),
     `out: component-names:check OK  no new component is named against its file: ledgers/component-names.json still lists 3 files that hold one, each at its number (${componentNamesRead})`
   ],
-  Refused: [
-    ComponentNamesFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    ComponentNamesFinding.cases.Broken.make({}),
     `err: component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${componentNamesRead}):`
+  ],
+  Unheld: [
+    ComponentNamesFinding.cases.Unheld.make({}),
+    `err: component-names:check FAIL  its ledger, or what it reads, does not hold (${componentNamesRead}):`
   ],
   Unlisted: [
     ComponentNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -316,7 +337,7 @@ members<ComponentNamesFinding>("laws component-names", ComponentNamesFinding, co
   Standing: [
     ComponentNamesFinding.cases.Standing.make({
       file: "packages/catalog/web/src/ItemsPage.screen.tsx",
-      grew: false,
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
       words: "breaks the rule no more: take its line off"
     }),
     "err: packages/catalog/web/src/ItemsPage.screen.tsx  breaks the rule no more: take its line off"
@@ -424,7 +445,7 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   ],
   More: [StrictFinding.cases.More.make({ count: 213 }), "out:     and 213 more (--all lists them)"],
   Total: [
-    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: "1.6" }),
+    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: 1.6 }),
     "out: Total: 283, ceiling 283 (1.6 s)."
   ],
   Above: [
@@ -446,9 +467,13 @@ members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSent
     EventPropsFinding.cases.Clean.make({ listed: 0 }),
     `out: event-props:check OK  every prop named on<X> is a function (${eventPropsRead})`
   ],
-  Refused: [
-    EventPropsFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    EventPropsFinding.cases.Broken.make({}),
     `err: event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${eventPropsRead}):`
+  ],
+  Unheld: [
+    EventPropsFinding.cases.Unheld.make({}),
+    `err: event-props:check FAIL  its ledger, or what it reads, does not hold (${eventPropsRead}):`
   ],
   Unlisted: [
     EventPropsFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -464,7 +489,11 @@ members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSent
     "err: packages/review/src/internal/schema/props.ts:54  the prop onState takes an atom (Atom.Writable<unknown, ReviewState>), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see docs/standards/building-screens.md"
   ],
   Standing: [
-    EventPropsFinding.cases.Standing.make({ file: "a.ts", grew: true, words: "breaks the rule in 3 places" }),
+    EventPropsFinding.cases.Standing.make({
+      file: "a.ts",
+      standing: Standing.cases.Grew.make({ now: 3, held: 2 }),
+      words: "breaks the rule in 3 places"
+    }),
     "err: a.ts  breaks the rule in 3 places"
   ],
   Ledger: [
@@ -499,6 +528,23 @@ members<KeysFinding>("laws keys", KeysFinding, keysSentence, {
 
 members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSentence, {
   Held: [BoundariesFinding.cases.Held.make({ workspaces: 23 }), "out: check-boundaries OK  23 workspaces"],
+  UnknownFamily: [
+    BoundariesFinding.cases.UnknownFamily.make({
+      name: "@inventory/schema",
+      word: O.some("fundation"),
+      accepted: ["foundation", "kernel"]
+    }),
+    'err:   @inventory/schema names the family "fundation", which the boundaries law does not know (beep.family in its package.json): name one of foundation, kernel'
+  ],
+  UnknownLayer: [
+    BoundariesFinding.cases.UnknownLayer.make({
+      name: "@inventory/catalog-db",
+      family: "context",
+      word: O.some("database"),
+      accepted: ["contract", "domain", "host", "web"]
+    }),
+    'err:   @inventory/catalog-db names the layer "database" (beep.layer in its package.json), and a context package names one of contract, domain, host, web'
+  ],
   Refused: [BoundariesFinding.cases.Refused.make({}), "err: check-boundaries FAIL"],
   DeclaredAgainstRow: [
     BoundariesFinding.cases.DeclaredAgainstRow.make({ name: "@inventory/kernel", dependency: "@inventory/ui" }),
@@ -596,9 +642,13 @@ members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, modul
     ModuleFoldersFinding.cases.Clean.make({ listed: 1 }),
     `out: module-folders:check OK  no new file out of its module: ledgers/module-folders.json still lists 1 file out of place (${moduleFoldersRead})`
   ],
-  Refused: [
-    ModuleFoldersFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    ModuleFoldersFinding.cases.Broken.make({}),
     `err: module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${moduleFoldersRead}):`
+  ],
+  Unheld: [
+    ModuleFoldersFinding.cases.Unheld.make({}),
+    `err: module-folders:check FAIL  its ledger, or what it reads, does not hold (${moduleFoldersRead}):`
   ],
   Unlisted: [
     ModuleFoldersFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -622,7 +672,11 @@ members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, modul
     `err: packages/catalog/web/package.json  lists the module "Upload" twice: write it once; see ${moduleFoldersStandard}`
   ],
   Standing: [
-    ModuleFoldersFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "take its line off" }),
+    ModuleFoldersFinding.cases.Standing.make({
+      file: "a.ts",
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
+      words: "take its line off"
+    }),
     "err: a.ts  take its line off"
   ],
   Ledger: [
@@ -695,9 +749,13 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
     PatternKeysFinding.cases.Clean.make({ packages: 6, listed: 83 }),
     "out: pattern-keys:check OK  every export key of the 6 UI packages is a pattern key of a kind its layer opens or a named exception, but the files the 83 lines of ledgers/pattern-keys.json list"
   ],
-  Refused: [
-    PatternKeysFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    PatternKeysFinding.cases.Broken.make({}),
     "err: pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
+  ],
+  Unheld: [
+    PatternKeysFinding.cases.Unheld.make({}),
+    "err: pattern-keys:check FAIL  its ledger (ledgers/pattern-keys.json in each package) does not hold:"
   ],
   OneFileKey: [
     PatternKeysFinding.cases.OneFileKey.make({
@@ -735,7 +793,7 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
   Standing: [
     PatternKeysFinding.cases.Standing.make({
       file: "packages/client/src/Api.atoms.ts",
-      grew: false,
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
       words: "is listed in packages/client/ledgers/pattern-keys.json but breaks the rule no more: take its line off"
     }),
     "err: packages/client/src/Api.atoms.ts  is listed in packages/client/ledgers/pattern-keys.json but breaks the rule no more: take its line off"
@@ -754,9 +812,13 @@ members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSent
     PropsTypesFinding.cases.Clean.make({ listed: 36 }),
     `out: props-types:check OK  no new exported component takes props of another type: ledgers/props-types.json still lists 36 files that hold one, each at its number (${propsTypesRead})`
   ],
-  Refused: [
-    PropsTypesFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    PropsTypesFinding.cases.Broken.make({}),
     `err: props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${propsTypesRead}):`
+  ],
+  Unheld: [
+    PropsTypesFinding.cases.Unheld.make({}),
+    `err: props-types:check FAIL  its ledger, or what it reads, does not hold (${propsTypesRead}):`
   ],
   Unlisted: [
     PropsTypesFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -778,7 +840,7 @@ members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSent
   Standing: [
     PropsTypesFinding.cases.Standing.make({
       file: "packages/review/src/internal/parts.tsx",
-      grew: false,
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
       words: "breaks the rule no more: take its line off"
     }),
     "err: packages/review/src/internal/parts.tsx  breaks the rule no more: take its line off"
@@ -920,7 +982,7 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
       "    index.md files. The okf-open-knowledge-format skill has the rules; any file in docs/standards/ shows the fields."
   ],
   ScannedWrong: [
-    OkfFinding.cases.ScannedWrong.make({ bundle: "docs", scanned: "", expected: 68 }),
+    OkfFinding.cases.ScannedWrong.make({ bundle: "docs", scanned: [], expected: 68 }),
     "err: docs:check FAIL  the validator scanned no files of the 68 in docs/, so it did not run properly."
   ],
   Conformant: [
@@ -1059,9 +1121,13 @@ members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
     WordsFinding.cases.Clean.make({ listed: 27 }),
     `out: words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ledgers/words.json still lists 27 files that hold one, each at its number (${wordsRead})`
   ],
-  Refused: [
-    WordsFinding.cases.Refused.make({ broken: true }),
+  Broken: [
+    WordsFinding.cases.Broken.make({}),
     `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${wordsRead}):`
+  ],
+  Unheld: [
+    WordsFinding.cases.Unheld.make({}),
+    `err: words:check FAIL  its ledger, or what it reads, does not hold (${wordsRead}):`
   ],
   Unlisted: [
     WordsFinding.cases.Unlisted.make({ why: "not a git repository" }),
@@ -1081,7 +1147,11 @@ members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
     "err: packages/catalog/web/src/Notices/Notices.rules.ts:100  noticeWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it noticeSentence and put it in a .rules.ts; see docs/ui.md"
   ],
   Standing: [
-    WordsFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "breaks the rule no more" }),
+    WordsFinding.cases.Standing.make({
+      file: "a.ts",
+      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
+      words: "breaks the rule no more"
+    }),
     "err: a.ts  breaks the rule no more"
   ],
   Unread: [

@@ -14,8 +14,9 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 import { Line, Named, Side, Waiting } from "../Draft.state.ts"
 
@@ -91,9 +92,10 @@ const OlderHold = S.Union([
   S.Struct({ kind: S.tag("refused"), reason: S.String }),
   S.Struct({ kind: S.tag("elsewhere"), theirs: StoredDecision }),
   S.Struct({ kind: S.tag("othertab"), thisTab: StoredDecision.pipe(S.OptionFromOptionalKey) })
-])
-  .annotate({ description: "Why one of the person's rows was held, as an older page kept it" })
-  .pipe(S.toTaggedUnion("kind"))
+]).pipe(
+  S.annotate({ description: "Why one of the person's rows was held, as an older page kept it" }),
+  S.toTaggedUnion("kind")
+)
 type OlderHoldEncoded =
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "elsewhere"; readonly theirs: StoredDecisionEncoded }

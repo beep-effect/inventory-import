@@ -22,8 +22,9 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 /**
@@ -103,22 +104,59 @@ const specifiers =
 const extensions = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
 const assets = /\.(css|svg|png|woff2?)$/
 
+/** An `exports` target the walk follows: one path. A condition object or an array names no one path, so it is left out. */
+const ExportTargets = S.Record(S.String, S.Unknown).pipe(
+  S.decodeTo(S.Record(S.String, S.String), {
+    decode: SchemaGetter.transform(R.filter(P.isString)),
+    encode: SchemaGetter.passthrough()
+  })
+)
+
 /** The part of a package's `package.json` the walk reads: its exports, each a path. */
 const Manifest = S.fromJsonString(
   S.Struct({
-    exports: S.Record(S.String, S.Unknown).pipe(
-      S.annotateKey({ description: "The package's exports, by specifier" }),
+    exports: ExportTargets.pipe(
+      S.annotateKey({ description: "The package's exports that name one path, by specifier" }),
       S.OptionFromOptionalKey
     )
   })
 )
 
 /** A pattern key of `exports` (one `*`), cut at its `*`. */
-interface Pattern {
-  readonly pattern: string
-  readonly before: string
-  readonly after: string
+class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pattern: S.String.pipe(S.annotateKey({ description: "The key as written" })),
+    before: S.String.pipe(S.annotateKey({ description: "What comes before its `*`" })),
+    after: S.String.pipe(S.annotateKey({ description: "What comes after its `*`" }))
+  }).annotate({ description: "A pattern key of a package's exports" })
+) {}
+
+/** `Pattern` as written: the same three strings. */
+declare namespace Pattern {
+  export interface Encoded {
+    readonly pattern: string
+    readonly before: string
+    readonly after: string
+  }
 }
+
+/** A key of `exports` read as a pattern: it has exactly one `*`. */
+const PatternKey = S.String.pipe(
+  S.decodeTo(Pattern, {
+    decode: SchemaGetter.transformEffect((pattern: string) =>
+      A.match(Str.split("*")(pattern), {
+        onEmpty: () => Effect.fail(new SchemaIssue.InvalidValue({ message: "Not a pattern key" }, pattern)),
+        onNonEmpty: (parts) =>
+          A.length(parts) === 2
+            ? Effect.succeed({ pattern, before: A.headNonEmpty(parts), after: A.lastNonEmpty(parts) })
+            : Effect.fail(new SchemaIssue.InvalidValue({ message: "A pattern key has one *" }, pattern))
+      })
+    ),
+    encode: SchemaGetter.transform((key: Pattern.Encoded) => key.pattern)
+  })
+)
+
+const patternOf = S.decodeOption(PatternKey)
 
 /** The longest part before the `*` first, as Node picks among pattern keys. */
 const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) => Str.length(pattern.before)))
@@ -133,30 +171,21 @@ const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) 
  * // some("./test/fixtures/jobs.ts")
  */
 const exportTarget = (input: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: Readonly<Record<string, string>>
   readonly key: string
 }): O.Option<string> => {
   const { exports, key } = input
-  const asPath = O.liftPredicate(P.isString)
-  const exact = O.flatMap(R.get(exports, key), asPath)
+  const exact = R.get(exports, key)
   if (O.isSome(exact)) return exact
   const matching = A.filter(
-    A.filterMap(R.keys(exports), (pattern) =>
-      A.match(Str.split("*")(pattern), {
-        onEmpty: () => Result.failVoid,
-        onNonEmpty: (parts) =>
-          A.length(parts) === 2
-            ? Result.succeed({ pattern, before: A.headNonEmpty(parts), after: A.lastNonEmpty(parts) })
-            : Result.failVoid
-      })
-    ),
+    A.getSomes(A.map(R.keys(exports), (pattern) => patternOf(pattern))),
     ({ before, after }) =>
       Str.startsWith(before)(key) &&
       Str.endsWith(after)(key) &&
       Str.length(key) >= Str.length(before) + Str.length(after)
   )
   return O.flatMap(A.head(A.sort(matching, longestFirst)), (best) =>
-    O.map(O.flatMap(R.get(exports, best.pattern), asPath), (target) =>
+    O.map(R.get(exports, best.pattern), (target) =>
       Str.replaceAll("*", Str.slice(Str.length(best.before), Str.length(key) - Str.length(best.after))(key))(target)
     )
   )

@@ -176,7 +176,8 @@ export const infraExportCommand = Command.make(
       RepoError | DumpStopped | Config.ConfigError,
       Workstation | FileSystem.FileSystem | Path.Path
     > {
-      const home = yield* Config.String("HOME")
+      // A dry run needs no home folder; a run without one stops with a sentence before it starts anything.
+      const home = yield* Config.option(Config.String("HOME"))
       return yield* databaseDump({ ...args, home })
     },
     Effect.catchTags({

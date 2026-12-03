@@ -19,10 +19,9 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
@@ -37,10 +36,9 @@ import type { BatchStaged } from "./values/BatchStaged.value.ts"
 import type { BatchTookBack } from "./values/BatchTookBack.value.ts"
 import type { BatchWalked } from "./values/BatchWalked.value.ts"
 import type { BatchWritten } from "./values/BatchWritten.value.ts"
+import { BatchPlan } from "./values/BatchWritten.value.ts"
 import { BatchTakeBack, ImportBatch, TakeBackCounts } from "./values/ImportBatch.value.ts"
 import type { InputPlace } from "./values/InputPlace.value.ts"
-
-const isConfirmId = S.decodeUnknownOption(ConfirmId)
 
 /**
  * What the batches in memory hold: each import's staging, each confirm by its plan's key, each import's outcomes in the order written, every
@@ -55,7 +53,7 @@ export type ImportBatchesState = {
   readonly outcomes: HashMap.HashMap<string, ReadonlyArray<BatchOutcome>>
   readonly changes: ReadonlyArray<BatchChange>
   readonly lines: ReadonlyArray<BatchLine>
-  readonly marks: HashSet.HashSet<string>
+  readonly marks: HashSet.HashSet<InputPlace>
 }
 
 /**
@@ -72,9 +70,6 @@ export const emptyBatches: ImportBatchesState = {
   lines: [],
   marks: HashSet.empty()
 }
-
-/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
-const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
 
 /** `step` made once: a write whose place is marked leaves the state as it is, and any other is made and marked. */
 const once: {
@@ -93,10 +88,8 @@ const once: {
     state: ImportBatchesState,
     place: InputPlace,
     step: (state: ImportBatchesState) => ImportBatchesState
-  ): ImportBatchesState => {
-    const mark = markOf(place)
-    return HashSet.has(state.marks, mark) ? state : { ...step(state), marks: HashSet.add(state.marks, mark) }
-  }
+  ): ImportBatchesState =>
+    HashSet.has(state.marks, place) ? state : { ...step(state), marks: HashSet.add(state.marks, place) }
 )
 
 /**
@@ -180,14 +173,14 @@ export const writtenOnce: {
   return once(state, write.place, (now) =>
     O.match(
       O.zipWith(
-        O.filter(HashMap.get(now.batches, write.plan), (batch) => batch.importId === write.importId),
+        O.filter(HashMap.get(now.batches, write.plan.id), (batch) => batch.importId === write.importId),
         HashMap.get(now.files, write.importId),
         (batch, file) => ({ batch, file })
       ),
       {
         onNone: () => now,
         onSome: ({ batch, file }) => {
-          const wrote = confirmWrote({ importId: write.importId, batch: write.plan, plan, done, at: write.at })
+          const wrote = confirmWrote({ importId: write.importId, batch: write.plan.id, plan, done, at: write.at })
           const outcomes = O.match(HashMap.get(now.outcomes, write.importId), {
             onNone: () => wrote.outcomes,
             onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
@@ -209,7 +202,7 @@ export const writtenOnce: {
           )
           return {
             ...now,
-            batches: HashMap.set(now.batches, write.plan, ImportBatch.make({ ...batch, counts: O.some(counts) })),
+            batches: HashMap.set(now.batches, write.plan.id, ImportBatch.make({ ...batch, counts: O.some(counts) })),
             outcomes: HashMap.set(now.outcomes, write.importId, outcomes),
             changes,
             lines: A.appendAll(now.lines, A.fromOption(line))
@@ -378,22 +371,21 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
       })
       const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(function* (
         write: BatchWritten
-      ): Effect.fn.Return<void> {
+      ): Effect.fn.Return<void, StorageUnavailable> {
         const state = yield* Ref.get(ref)
-        const batch = HashMap.get(state.batches, write.plan)
+        const batch = HashMap.get(state.batches, write.plan.id)
         // Not recorded, or written before: only the mark, as on D1 the marker is all such a batch writes.
-        if (O.isNone(batch) || HashSet.has(state.marks, markOf(write.place))) {
+        if (O.isNone(batch) || HashSet.has(state.marks, write.place)) {
           yield* Ref.update(ref, (now) => once(now, write.place, identity))
           return
         }
         // A plan id that is not a confirm's id was never staged (a story's own ids): there is nothing to count from,
         // so the batch stays writing and only the mark is written.
-        const planId = isConfirmId(write.plan)
-        if (O.isNone(planId)) {
+        if (BatchPlan.guards.story(write.plan)) {
           yield* Ref.update(ref, (now) => once(now, write.place, identity))
           return
         }
-        const staged = yield* plans.get({ organizationId: batch.value.organizationId, commandId: planId.value })
+        const staged = yield* plans.get({ organizationId: batch.value.organizationId, commandId: write.plan.id })
         if (O.isNone(staged)) {
           return yield* Effect.die(Invariant.make({ message: "a confirm's plan is not staged under its key" }))
         }

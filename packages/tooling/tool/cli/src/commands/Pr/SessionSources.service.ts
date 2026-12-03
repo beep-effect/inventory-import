@@ -24,8 +24,10 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import { SessionKey } from "./Provenance.schema.ts"
 import type { T3Thread } from "./Sources.schema.ts"
 import {
@@ -110,12 +112,20 @@ export const codexRootQuery = (threadId: SessionKey): string =>
     "\n"
   )
 
+/**
+ * The kind of a transcript line, as Claude Code writes it. The line's word is read as any string and asked with this
+ * kit, so a kind Claude Code adds later is passed over instead of refusing the line.
+ */
+const TranscriptLineType = LiteralKit(["assistant", "user"])
+
 /** The last assistant message's model among a transcript's lines, read from the end. */
 const lastModel = (text: string): O.Option<string> =>
   A.findFirst(A.reverse(Str.split("\n")(text)), (line) =>
     Str.includes('"assistant"')(line)
       ? O.flatMap(S.decodeOption(S.fromJsonString(ClaudeTranscriptLine))(line), (record) =>
-          record.type === "assistant" ? O.flatMap(record.message, (message) => message.model) : O.none()
+          TranscriptLineType.is.assistant(record.type)
+            ? O.flatMap(record.message, (message) => message.model)
+            : O.none()
         )
       : O.none()
   )
@@ -140,7 +150,11 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         (file: string): (lookup: string) => Effect.Effect<string, LookupFailed>
         (lookup: string, file: string): Effect.Effect<string, LookupFailed>
       } = dual(2, (lookup: string, file: string) => fs.readFileString(file).pipe(Effect.mapError(failed(lookup))))
-      const exists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))
+      // An absent file is false (FileSystem.exists says so for NotFound); any other failure is the lookup's, said.
+      const exists: {
+        (file: string): (lookup: string) => Effect.Effect<boolean, LookupFailed>
+        (lookup: string, file: string): Effect.Effect<boolean, LookupFailed>
+      } = dual(2, (lookup: string, file: string) => fs.exists(file).pipe(Effect.mapError(failed(lookup))))
 
       /** The first project folder holding `name`, under `~/.claude/projects`. */
       const inAnyProject = Effect.fn("SessionSources.inAnyProject")(function* (
@@ -148,10 +162,12 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       ): Effect.fn.Return<O.Option<string>, LookupFailed> {
         const root = yield* home
         const projects = path.join(root, ".claude", "projects")
-        if (!(yield* exists(projects))) return O.none()
+        if (!(yield* exists("~/.claude/projects", projects))) return O.none()
         const slugs = yield* fs.readDirectory(projects).pipe(Effect.mapError(failed("~/.claude/projects")))
         const candidates = A.map(slugs, (slug) => path.join(projects, slug, name))
-        const found = yield* Effect.filter(candidates, (file: string) => exists(file), { concurrency: 8 })
+        const found = yield* Effect.filter(candidates, (file: string) => exists("~/.claude/projects", file), {
+          concurrency: 8
+        })
         return A.head(found)
       })
 
@@ -178,7 +194,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       ): Effect.fn.Return<O.Option<ClaudeIndex>, LookupFailed> {
         const root = yield* home
         const file = path.join(root, ".claude", "sessions", `${pid}.json`)
-        if (!(yield* exists(file))) return O.none()
+        if (!(yield* exists("~/.claude/sessions", file))) return O.none()
         const text = yield* readText("~/.claude/sessions", file)
         const index = yield* S.decodeEffect(S.fromJsonString(ClaudeIndex))(text).pipe(
           Effect.mapError(failed("~/.claude/sessions"))
@@ -216,7 +232,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       ): Effect.fn.Return<O.Option<CodexThreadRow>, LookupFailed> {
         const root = yield* home
         const database = path.join(root, ".codex", "state_5.sqlite")
-        if (!(yield* exists(database))) return O.none()
+        if (!(yield* exists("~/.codex/state_5.sqlite", database))) return O.none()
         const key = yield* S.decodeEffect(SessionKey)(threadId).pipe(Effect.mapError(failed("CODEX_THREAD_ID")))
         const answer = yield* repo
           .run("sqlite3", ["-readonly", "-json", database, codexRootQuery(key)], { stdin: "" })
@@ -238,7 +254,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         function* (threadId: string): Effect.fn.Return<O.Option<string>, LookupFailed> {
           const root = yield* home
           const file = path.join(root, ".codex", "session_index.jsonl")
-          if (!(yield* exists(file))) return O.none()
+          if (!(yield* exists("~/.codex/session_index.jsonl", file))) return O.none()
           const text = yield* readText("~/.codex/session_index.jsonl", file)
           return A.findFirst(A.reverse(Str.split("\n")(text)), (line) =>
             Str.includes(threadId)(line)
@@ -250,14 +266,22 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         }
       )
 
-      const titlesSetting: SessionSourcesShape["titlesSetting"] = repo
-        .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
-        .pipe(
-          Effect.mapBoth({
-            onFailure: failed("git config beep.provenance.titles"),
-            onSuccess: (answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())
-          })
-        )
+      // git config exits 1, saying nothing, when the key is not set: that is no setting. Any other answer that is not 0
+      // (a config file git cannot read, a checkout git does not see) is a lookup that failed, and is said.
+      const titlesSetting: SessionSourcesShape["titlesSetting"] = Effect.gen(function* (): Effect.fn.Return<
+        O.Option<string>,
+        LookupFailed
+      > {
+        const answer = yield* repo
+          .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
+          .pipe(Effect.mapError(failed("git config beep.provenance.titles")))
+        if (answer.code === 0) return yield* Effect.asSome(readLine(answer.stdout))
+        if (answer.code === 1 && Str.isEmpty(Str.trim(answer.stderr))) return O.none()
+        return yield* LookupFailed.make({
+          lookup: "git config beep.provenance.titles",
+          reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${firstLine(answer.stderr)}`}`
+        })
+      }).pipe(Effect.withSpan("SessionSources.titlesSetting"))
 
       return SessionSources.of({
         t3Thread,

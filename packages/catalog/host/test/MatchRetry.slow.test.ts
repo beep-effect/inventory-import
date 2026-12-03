@@ -20,6 +20,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { databaseServices, editor } from "./support/database.ts"
 import { startDraft } from "./support/imports.ts"
@@ -58,10 +59,10 @@ const fixture = ImportStoreD1.pipe(Layer.provideMerge(controlled), Layer.provide
 const move = { field: "sku", column: O.some(0) } as const
 layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
   it.effect(
-    "replans after a lost guard, exhausts after six guarded attempts and lets a D1 failure die once",
+    "replans after a lost guard, exhausts after six guarded attempts and refuses a D1 failure once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom | FaultControl
     > {
       const { attempts, beforeBatch } = yield* FaultControl
@@ -107,11 +108,14 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
       MutableRef.set(attempts, 0)
       const failure = D1Error.atExecution("controlled D1 failure")
       MutableRef.set(beforeBatch, failure.pipe(Effect.fail, O.some))
-      const defect = yield* imports
+      const refused = yield* imports
         .matchColumn(readFail.value, editor, move, "Must also never land", noComparison)
         .pipe(Effect.exit)
-      assertTrue(Exit.isFailure(defect), "the injected driver failure must die")
-      assertExitFailure(defect, Cause.annotate(Cause.die(failure), Cause.annotations(defect.cause)))
+      assertTrue(Exit.isFailure(refused), "the injected driver failure must be refused")
+      assertExitFailure(
+        refused,
+        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "write" })), Cause.annotations(refused.cause))
+      )
       expect(MutableRef.get(attempts)).toBe(1)
 
       const afterBusy = yield* imports.find(alwaysEdit, editor.organizationId)

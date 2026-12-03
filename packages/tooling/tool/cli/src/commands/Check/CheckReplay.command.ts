@@ -8,32 +8,15 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { readPullMerges } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
-import { ProfileInput, ProfileJob, changeProfile, documentsOnly } from "./CheckProfile.schema.ts"
+import { ProfileInput, ProfileJob, changeProfile, skipsWork } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
-
-/** One merge of a pull request on main: its number, the commit main was at, and the pull request's head. */
-interface Merged {
-  readonly pull: number
-  readonly onto: string
-  readonly head: string
-}
-
-/** A merge commit's line, `<commit> <first parent> <second parent> Merge pull request #<n> …`, as a merge. */
-const mergedOf = (line: string): O.Option<Merged> =>
-  O.flatMap(O.fromNullishOr(/^\S+ (\S+) (\S+) Merge pull request #(\d+) /.exec(line)), (found) =>
-    O.all({
-      pull: O.map(A.get(found, 3), Number),
-      onto: A.get(found, 1),
-      head: A.get(found, 2)
-    })
-  )
 
 /** Classifies each merged pull request and prints one line a job, then the pull requests to look at. */
 export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Return<void, RepoError, Repo> {
@@ -44,7 +27,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
     return answer.stdout
   })
   const log = yield* git(["log", "origin/main", "--first-parent", "--merges", "--format=%H %P %s"])
-  const merges = A.flatMap(Str.split("\n")(log), (line) => O.toArray(mergedOf(line)))
+  const merges = yield* readPullMerges(log)
   const facts = yield* profileFacts()
   // Every commit a pull request brought: each was a head CI ran on, and the red ones are among the earlier ones.
   const perPull = yield* Effect.forEach(
@@ -58,7 +41,8 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
       RepoError
     > {
       const listed = yield* git(["rev-list", `${onto}..${head}`])
-      return A.map(A.filter(Str.split("\n")(listed), Str.isNonEmpty), (commit) => ({ pull, onto, commit }))
+      const listedCommits = yield* readLines(listed)
+      return A.map(listedCommits, (commit) => ({ pull, onto, commit }))
     }),
     { concurrency: 8 }
   )
@@ -79,16 +63,16 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
       const runs = A.flatMap(pages, (page) => page.check_runs)
       if (!A.isReadonlyArrayNonEmpty(runs)) return A.empty<ReplayRow>()
       const merge = yield* git(["merge-base", onto, commit])
-      const base = Str.trim(merge)
+      const base = yield* readLine(merge)
       const diff = yield* git(["diff", "--name-only", "-z", base, commit, "--"])
-      const changedFiles = A.filter(Str.split("\0")(diff), Str.isNonEmpty)
+      const changedFiles = yield* readEntries(diff)
       return A.map(ProfileJob.literals, (job) => {
         const profile = changeProfile(ProfileInput.make({ job, base, ...facts, changedFiles }))
         return ReplayRow.make({
           pull,
           commit,
           job,
-          skips: !profile.run || (job === "rest" && documentsOnly(profile)),
+          skips: skipsWork(profile),
           conclusion: lastConclusion({ runs, job })
         })
       })

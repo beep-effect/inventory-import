@@ -92,16 +92,28 @@ import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageStep } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { HostedModel } from "@inventory/model-app/HostedModel"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { AllowanceAnswer, taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import {
+  ModelAllowanceGateway,
+  uncountedSentence,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import {
+  AllowanceAnswer,
+  taken,
+  uncounted,
+  usedUp
+} from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -218,7 +230,14 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           request,
           pageMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-          const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+          // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
+          const source = yield* HttpServerRequest.toWeb(request).pipe(
+            Effect.catch(() =>
+              Effect.die(
+                Invariant.make({ message: "The request a page sent the model's Worker was not a web request" })
+              )
+            )
+          )
           // The path past the route's prefix is the model Worker's own: `/usage/member`, or `/usage/member/<id>` for a
           // live read.
           const path = O.match(HttpServerRequest.toURL(request), {
@@ -367,11 +386,12 @@ export const inMemoryHost = () => {
  * The gateway every model call is taken through, at the hosted half of move 2: a `TakeCall` for the actor's
  * organization, sent to the usage model's server Api as the person whose request this is (the cookie and the page's
  * member header it came with). Accepted is `taken`; `DayUsedUp` is `usedUp` with the sentence a person reads
- * (`usedUpSentence`, "... They come back at midnight UTC."). Any other refusal cannot be reached from the three askers
- * (each runs for a signed-in member of the organization it names, and a viewer asks only to view) and is a defect, as
- * is a model Worker that cannot be reached or answers with a fault: none of the askers answers by its rules then, and
- * the request it answers ends as a 500, as it did when the count on D1 failed (whether they should is Benjamin's,
- * with the words they would say). Sent with the default consistency, so a take never waits on a view.
+ * (`usedUpSentence`, "... They come back at midnight UTC."). The other refusals, the command's two and the session's,
+ * cannot be reached from the three askers (each runs for a signed-in member of the organization it names, whose session
+ * the site has just read, and a viewer asks only to view) and are defects, named. A usage model's Worker that cannot be reached or answers with a fault is
+ * `uncounted` with the sentence a person reads (`uncountedSentence`), logged at Warn, and the askers answer by their
+ * rules (`decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md`). Sent with the default
+ * consistency, so a take never waits on a view.
  */
 export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
@@ -393,13 +413,33 @@ export const ModelAllowanceOverUsage = Layer.effect(
               usedUp(usedUpSentence)
             )
           ),
-          Effect.orDie
+          Effect.catchTags({
+            NotSignedIn: () =>
+              Effect.die(
+                Invariant.make({ message: "ModelAllowance.take: the usage model refused the asker's session" })
+              ),
+            NotPermitted: () =>
+              Effect.die(
+                Invariant.make({ message: "ModelAllowance.take: a signed-in asker was not permitted a call" })
+              ),
+            AllowanceNotFound: () =>
+              Effect.die(
+                Invariant.make({ message: "ModelAllowance.take: the asker's own organization has no allowance" })
+              )
+          }),
+          // Not counted: the model is not asked, and the askers answer by their rules with the sentence that says so.
+          Effect.catch((failure) =>
+            Effect.as(
+              Effect.logWarning("The day's AI calls could not be counted", { "app.ai.purpose": purpose, failure }),
+              uncounted(uncountedSentence)
+            )
+          )
         )
       },
       <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
         effect.pipe(
           Span.before({ "app.ai.purpose": purpose }),
-          Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp),
+          Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.taken(answer)),
           Effect.scoped
         )
     )
@@ -409,6 +449,21 @@ export const ModelAllowanceOverUsage = Layer.effect(
 
 /** The refusals a staging's send and a read of the import's last change are answered with; anything else is a defect. */
 const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(S.toTaggedUnion("_tag"))
+
+/**
+ * The catalog model's Worker failing on an import's command or read, unreachable or with a fault, is the records not
+ * reached (decision of 2026-12-01, "the model Worker's faults are the records not reached"): "write" for a send,
+ * "read" for a read, its failure logged at Warn beside it for whoever reads the log. A refusal the Worker already
+ * answered passes through as it was made.
+ */
+const workerFailed =
+  ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
+  (failure: unknown): Effect.Effect<never, StorageUnavailable> =>
+    S.is(StorageUnavailable)(failure)
+      ? Effect.fail(failure)
+      : Effect.logWarning("The catalog model's Worker failed", { step, failure }).pipe(
+          Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
+        )
 
 /** Sends the staging command as the current session and waits for its D1 projection before the finish answers. */
 export const StageUploadOverCatalog = Layer.effect(
@@ -439,13 +494,19 @@ export const StageUploadOverCatalog = Layer.effect(
         )
     )
     const stage: StageUploadShape["stage"] = Effect.fn("StageUpload.stage")(
-      function* ({ upload, table, actor }): Effect.fn.Return<void, Forbidden | UploadNotFound, Scope.Scope> {
+      function* ({
+        upload,
+        table,
+        actor
+      }): Effect.fn.Return<void, Forbidden | UploadNotFound | StorageUnavailable, Scope.Scope> {
         const headers = yield* carriedNow
         const server = yield* models.catalogServer
         const member = yield* models.catalogMember
         yield* namesFlow(upload.id)
         const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
-          Effect.orDie
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "The upload's field columns, matched by the app, did not encode" }))
+          )
         )
         const recorded = server
           .StageImport(
@@ -459,7 +520,11 @@ export const StageUploadOverCatalog = Layer.effect(
           )
         yield* recorded.pipe(
           Effect.asVoid,
-          Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die),
+          Effect.catchIf(
+            S.is(NotFoundOrNotPermitted),
+            Effect.fail,
+            workerFailed({ step: "StageUpload.stage", during: "write" })
+          ),
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.fail(
@@ -478,7 +543,7 @@ export const StageUploadOverCatalog = Layer.effect(
           })
         )
       },
-      staged<Forbidden | UploadNotFound, Scope.Scope>
+      staged<Forbidden | UploadNotFound | StorageUnavailable, Scope.Scope>
     )
     return StageUpload.of({ stage })
   })
@@ -549,11 +614,19 @@ export const ImportCommandsOverCatalog = Layer.effect(
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
     const storedFor: {
-      (organizationId: Member["organizationId"]): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>>
-      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>>
+      (
+        organizationId: Member["organizationId"]
+      ): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+      (
+        importId: ImportId,
+        organizationId: Member["organizationId"]
+      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
     } = dual(
       2,
-      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>> =>
+      (
+        importId: ImportId,
+        organizationId: Member["organizationId"]
+      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable> =>
         Effect.flatMap(drafts.compared({ importId }), (compared) =>
           imports.storedAmong(A.dedupe(A.map(compared.storedItems, skuKey)), organizationId)
         )
@@ -582,10 +655,14 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }: {
       readonly importId: ImportId
       readonly headers: Headers.Headers
-    }): Effect.fn.Return<number, ImportNotFound | NotPermitted, Scope.Scope> {
+    }): Effect.fn.Return<number, ImportNotFound | NotPermitted | StorageUnavailable, Scope.Scope> {
       const member = yield* models.catalogMember
       const state = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
-        Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die)
+        Effect.catchIf(
+          S.is(NotFoundOrNotPermitted),
+          Effect.fail,
+          workerFailed({ step: "ImportCommands.lastChange", during: "read" })
+        )
       )
       const held = O.filter(O.fromNullOr(state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
       if (O.isNone(held)) return yield* ImportNotFound.make({ reason: NoImportThere })
@@ -654,7 +731,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       shown
-    }): Effect.fn.Return<void, ConfirmRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, ConfirmRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       const command = yield* prepareConfirm({
@@ -673,12 +750,15 @@ export const ImportCommandsOverCatalog = Layer.effect(
       }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.provideService(ConfirmPlanStore, plans),
-        Effect.provideService(ItemRowStore, itemRows),
-        Effect.catchTag("Invariant", Effect.die)
+        Effect.provideService(ItemRowStore, itemRows)
       )
       yield* namesFlow(commandId)
       const receipt = yield* server.ConfirmImport(command, { commandId, headers }).pipe(
-        Effect.catchIf(S.is(ConfirmRefusal), Effect.fail, Effect.die),
+        Effect.catchIf(
+          S.is(ConfirmRefusal),
+          Effect.fail,
+          workerFailed({ step: "ImportCommands.confirm", during: "write" })
+        ),
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
         ),
@@ -707,7 +787,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       counts
-    }): Effect.fn.Return<void, TakeBackRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, TakeBackRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
@@ -717,9 +797,13 @@ export const ImportCommandsOverCatalog = Layer.effect(
           { commandId, headers }
         )
         .pipe(
-          Effect.catchIf(S.is(TakeBackRefusal), Effect.fail, Effect.die),
+          Effect.catchIf(
+            S.is(TakeBackRefusal),
+            Effect.fail,
+            workerFailed({ step: "ImportCommands.takeBack", during: "write" })
+          ),
           Effect.tapError((refused) =>
-            TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
+            S.is(TakeBackRefusal)(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
               ? disagreed({
                   importId,
                   press: commandId,
@@ -736,14 +820,20 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
       importId,
       commandId
-    }): Effect.fn.Return<void, ReopenRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, ReopenRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const member = yield* models.catalogMember
       const seen = yield* lastChange({ importId, headers })
       yield* namesFlow(commandId)
       const receipt = yield* member
         .ReopenImport({ importId, seen }, { commandId, headers })
-        .pipe(Effect.catchIf(S.is(ReopenRefusal), Effect.fail, Effect.die))
+        .pipe(
+          Effect.catchIf(
+            S.is(ReopenRefusal),
+            Effect.fail,
+            workerFailed({ step: "ImportCommands.reopen", during: "write" })
+          )
+        )
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
@@ -751,15 +841,19 @@ export const ImportCommandsOverCatalog = Layer.effect(
       importId,
       commandId,
       seen
-    }): Effect.fn.Return<void, RemoveRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, RemoveRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
       const receipt = yield* server.RemoveImport({ importId, seen }, { commandId, headers }).pipe(
-        Effect.catchIf(S.is(RemoveRefusal), Effect.fail, Effect.die),
+        Effect.catchIf(
+          S.is(RemoveRefusal),
+          Effect.fail,
+          workerFailed({ step: "ImportCommands.remove", during: "write" })
+        ),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
         Effect.tapError((refused) =>
-          RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
+          S.is(RemoveRefusal)(refused) && RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
             ? disagreed({
                 importId,
                 press: commandId,

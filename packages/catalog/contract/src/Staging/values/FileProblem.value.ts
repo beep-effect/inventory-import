@@ -8,7 +8,6 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -86,6 +85,31 @@ export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
   tooLarge: "This file is too large",
   unreadable: "This file could not be read",
   incomplete: "The file did not arrive whole"
+}
+
+/** Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes. */
+export const LongPart = LiteralKit(["cells", "headings"]).annotate({
+  identifier: "LongPart",
+  description: "cells: a piece of the file's rows. headings: its column names and notes"
+})
+/** The decoded value of `LongPart`. */
+export type LongPart = typeof LongPart.Type
+/** The encoded value of `LongPart`, written out. */
+export declare namespace LongPart {
+  export type Encoded = "cells" | "headings"
+}
+
+/** How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent. */
+export const Incompleteness = LiteralKit(["missing", "order", "unsent"]).annotate({
+  identifier: "Incompleteness",
+  description:
+    "missing: a piece did not reach the server. order: the pieces arrived out of order. unsent: it could not be sent"
+})
+/** The decoded value of `Incompleteness`. */
+export type Incompleteness = typeof Incompleteness.Type
+/** The encoded value of `Incompleteness`, written out. */
+export declare namespace Incompleteness {
+  export type Encoded = "missing" | "order" | "unsent"
 }
 
 const quoted = (fileName: string): string => `"${fileName}"`
@@ -226,32 +250,31 @@ export const fileProblem = {
       todo: "Delete the ones that are not about items and choose it again."
     }),
   /** A piece of rows, or the column names and notes, too long for one stored value. */
-  tooLong: (input: { readonly fileName: string; readonly part: "cells" | "headings" }) => {
-    const { fileName, part } = input
-    const copy = Match.value(part).pipe(
-      Match.when("cells", () => ({
-        problem: `${quoted(fileName)} has cells too long to store.`,
-        todo: "Shorten the longest descriptions and choose it again."
-      })),
-      Match.when("headings", () => ({
-        problem: `${quoted(fileName)} has notes or headings too long to store.`,
-        todo: "Shorten the column names and choose it again."
-      })),
-      Match.exhaustive
-    )
-    return FileProblem.make({ kind: "tooLarge", fileName, ...copy })
-  },
+  tooLong: (input: { readonly fileName: string; readonly part: LongPart }) =>
+    FileProblem.make({
+      kind: "tooLarge",
+      fileName: input.fileName,
+      ...LongPart.match(input.part, {
+        cells: () => ({
+          problem: `${quoted(input.fileName)} has cells too long to store.`,
+          todo: "Shorten the longest descriptions and choose it again."
+        }),
+        headings: () => ({
+          problem: `${quoted(input.fileName)} has notes or headings too long to store.`,
+          todo: "Shorten the column names and choose it again."
+        })
+      })
+    }),
   /** The pieces that reached the server do not make the whole file. */
-  incomplete: (input: { readonly fileName: string; readonly how: "missing" | "order" | "unsent" }) =>
+  incomplete: (input: { readonly fileName: string; readonly how: Incompleteness }) =>
     FileProblem.make({
       kind: "incomplete",
       fileName: input.fileName,
-      problem: Match.value(input.how).pipe(
-        Match.when("order", () => `The rows of ${quoted(input.fileName)} arrived out of order.`),
-        Match.when("missing", () => `Part of ${quoted(input.fileName)} did not reach the server.`),
-        Match.when("unsent", () => `${quoted(input.fileName)} could not be sent.`),
-        Match.exhaustive
-      ),
+      problem: Incompleteness.match(input.how, {
+        order: () => `The rows of ${quoted(input.fileName)} arrived out of order.`,
+        missing: () => `Part of ${quoted(input.fileName)} did not reach the server.`,
+        unsent: () => `${quoted(input.fileName)} could not be sent.`
+      }),
       todo: again
     })
 }

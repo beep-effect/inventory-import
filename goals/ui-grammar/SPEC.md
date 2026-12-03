@@ -200,6 +200,10 @@ In `explorations/module-taxonomy/decisions/`:
   [a runtime file refuses a literal constant and a schema](../../explorations/module-taxonomy/decisions/2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema.md),
   [rule holds reads the browser package's browser and runtime files](../../explorations/module-taxonomy/decisions/2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files.md),
   [a hook file also holds the React contexts its hooks read](../../explorations/module-taxonomy/decisions/2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read.md),
+  [the client's toasts live in Toast.browser.ts](../../explorations/module-taxonomy/decisions/2026-12-01-the-clients-toasts-live-in-toast-browser.md),
+  [the client's call runtime is Call.runtime.ts](../../explorations/module-taxonomy/decisions/2026-12-01-the-clients-call-runtime-is-call-runtime.md),
+  [the review region's two write props are keepState and keepAct](../../explorations/module-taxonomy/decisions/2026-12-01-the-review-regions-two-write-props-are-keepstate-and-keepact.md),
+  [an in-memory union sits in the rules file that reads it](../../explorations/module-taxonomy/decisions/2026-12-01-an-in-memory-union-sits-in-the-rules-file-that-reads-it.md),
   and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:

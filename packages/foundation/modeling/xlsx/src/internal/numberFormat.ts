@@ -219,7 +219,7 @@ export const renderNumber = (input: {
   const { kind, value } = input
   const sign = value < 0 ? "-" : ""
   const size = Math.abs(value)
-  if (kind.kind === "ZeroPadded") {
+  if (RawFormatKind.guards.ZeroPadded(kind)) {
     const whole = Math.round(size)
     return whole < 1e21 ? O.some(`${sign}${Str.padStart(kind.width, "0")(String(whole))}`) : O.none()
   }
@@ -363,8 +363,8 @@ const resolveMinutes = (tokens: Array<DateToken>): void => {
   let after = ""
   for (let k = tokens.length - 1; k >= 0; k -= 1) {
     const token = tokens[k]
-    if (token === undefined || token.t === "text" || token.t === "ampm") continue
-    if (token.t === "m" && after === "s") tokens[k] = DateToken.cases.M.make({ n: token.n })
+    if (token === undefined || DateToken.isAnyOf(["text", "ampm"])(token)) continue
+    if (DateToken.guards.m(token) && after === "s") tokens[k] = DateToken.cases.M.make({ n: token.n })
     else after = token.t
   }
 }
@@ -424,8 +424,8 @@ export const renderDate = (input: {
   const parsed = dateTokens(section)
   if (O.isNone(parsed)) return O.none()
   const tokens = parsed.value
-  const timed = A.some(tokens, (token) => token.t === "h" || token.t === "M" || token.t === "s")
-  const twelve = A.some(tokens, (token) => token.t === "ampm")
+  const timed = A.some(tokens, DateToken.isAnyOf(["h", "M", "s"]))
+  const twelve = A.some(tokens, DateToken.guards.ampm)
   const exact = partsOf({ serial, date1904 })
   const parts = timed ? roundedParts({ parts: exact, date1904 }) : exact
   // What one token shows, or None for a run this package does not render (three or more of h, m or s).

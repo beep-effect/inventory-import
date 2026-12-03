@@ -29,10 +29,11 @@ import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.val
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
@@ -59,7 +60,7 @@ layer(stores)("D1 confirm", (it) => {
     "reports all four outcomes and preserves flat change columns and historical attribution",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
@@ -235,14 +236,18 @@ layer(stores)("D1 confirm", (it) => {
           audit: line
         })
       )
-      expect(outcome).toEqual(tookBack)
+      expect(outcome).toEqual(TookBack.cases.tookBack.make({}))
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
     })
   )
   it.effect(
     "records a ready row that loses a SKU conflict as already there without a change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | SecureRandom.SecureRandom> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      ImportStore | SecureRandom.SecureRandom
+    > {
       const imports = yield* ImportStore
       const org = editor.organizationId
       const item = ItemFields.make({ ...existing, sku: "CNF-0001" })
@@ -318,7 +323,11 @@ layer(stores)("D1 confirm", (it) => {
 
   it.effect(
     "keeps changes on edited creations and replacements in force after take-back",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | ItemStore | SecureRandom.SecureRandom> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      ImportStore | ItemStore | SecureRandom.SecureRandom
+    > {
       const imports = yield* ImportStore
       const items = yield* ItemStore
       const org = editor.organizationId
@@ -382,7 +391,7 @@ layer(stores)("D1 confirm", (it) => {
       const stored = yield* imports.items(org)
       yield* Effect.forEach(
         [originalId, keptId],
-        Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void> {
+        Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void, StorageUnavailable> {
           const found = A.findFirst(stored, (row) => row.id === id)
           assertTrue(O.isSome(found), "the edit target must exist")
           const edited = yield* items.edit(id, editor, ItemEdit.make({ ...found.value, name: "Edited bracket" }))
@@ -401,7 +410,7 @@ layer(stores)("D1 confirm", (it) => {
           audit: auditLine
         })
       )
-      expect(reversed).toEqual(tookBack)
+      expect(reversed).toEqual(TookBack.cases.tookBack.make({}))
       const changes = yield* imports.changes(org)
       expect(
         A.map(

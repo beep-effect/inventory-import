@@ -12,6 +12,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -26,22 +27,27 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { recheckRow, review, ruleFixes, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+import { totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
+import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { press, registryOf } from "@inventory/client/Api"
-import { member } from "@inventory/client/MemberAtoms"
-import { toastCause } from "@inventory/client/SayError"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { press } from "@inventory/client/Api.runtime"
+import { member } from "@inventory/client/Member.atoms"
+import { toastCause } from "@inventory/client/Toast.browser"
 import { hasRole } from "@inventory/kernel/Role"
-import { rowName } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { Problem, ReviewColumn } from "@inventory/review/ReviewTypes"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { Activity } from "@inventory/review/ReviewTypes"
+import { rowName } from "@inventory/review/Draft/DraftWords.rules"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import type { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -77,6 +83,7 @@ import {
   settleLiveReview
 } from "./LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
+import { replacingSentence } from "./Review/ReplacedItems.rules.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import {
   ReviewLocal,
@@ -102,7 +109,6 @@ import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
-import { totalText } from "./internal/itemText.ts"
 import type { LineGroup } from "./internal/leftOver.ts"
 import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
@@ -110,20 +116,29 @@ import { importAddress } from "./internal/route.ts"
 const whole = new Intl.NumberFormat("en-US")
 
 /** The two cells that hold JSON are fixed in a form of their own, not as raw text in one box. */
+const fieldOf = S.decodeUnknownOption(Field)
+
 const cellEditor = (input: { readonly row: ReviewRow; readonly column: string; readonly value: string }) =>
-  input.column === "dimensions"
-    ? O.some({
-        label: "Fix dimensions",
-        title: `Dimensions, row ${rowName(input.row)}`,
-        render: (save: (value: string) => void) => <DimensionsForm value={input.value} onSave={save} />
-      })
-    : input.column === "vendors"
-      ? O.some({
-          label: "Fix vendors",
-          title: `Vendors, row ${rowName(input.row)}`,
-          render: (save: (value: string) => void) => <VendorsForm value={input.value} onSave={save} />
-        })
-      : O.none()
+  O.flatMap(fieldOf(input.column), (field) =>
+    Field.matchOrElse(
+      field,
+      {
+        dimensions: () =>
+          O.some({
+            label: "Fix dimensions",
+            title: `Dimensions, row ${rowName(input.row)}`,
+            render: (save: (value: string) => void) => <DimensionsForm value={input.value} onSave={save} />
+          }),
+        vendors: () =>
+          O.some({
+            label: "Fix vendors",
+            title: `Vendors, row ${rowName(input.row)}`,
+            render: (save: (value: string) => void) => <VendorsForm value={input.value} onSave={save} />
+          })
+      },
+      () => O.none()
+    )
+  )
 
 /** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
 const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
@@ -216,8 +231,10 @@ const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
-        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
+        if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
+          return ReviewRow.problemOf(asked.row)
+        // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
+        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
       }
     })
   )
@@ -334,6 +351,16 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewStepSkeleton title={`Review ${view.fileName}`} />
   const { current } = worked.value
   const { sums, counts, fixed } = current
+  // What a confirm would write over stored items, as Items holds them now: said beside a refusal for a changed item.
+  const replacing = A.getSomes(
+    A.map(
+      A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
+      (row) =>
+        O.map(row.item, (item) =>
+          replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom) })
+        )
+    )
+  )
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
   // Rows are what the person finds in the file, items what they decide on: two counts when a row holds several.
   const read =
@@ -348,11 +375,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = A.filter(
-    view.suggestions,
-    (suggestion): suggestion is Extract<Suggestion, { readonly kind: "column" }> =>
-      suggestion.kind === "column" &&
-      A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
+  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.column), (suggestion) =>
+    A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
@@ -439,7 +463,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             onSettle={(picks) => (modeled ? settleModel(picks) : happened(DraftEvent.cases.Settled.make({ picks })))}
           />
           {modeled ? <ReviewRefusals id={view.id} /> : null}
-          <NotImportedYet why={heldBack} />
+          <NotImportedYet why={heldBack} replacing={replacing} />
           <NotSavedYet
             rows={notSaved}
             onSaveAgain={() => (modeled ? retryModel() : happened(DraftEvent.cases.SaveAgain.make({})))}
@@ -458,20 +482,28 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
         decisions={modeled ? liveReviewState(view.id) : given.decisions}
-        onState={modeled ? liveReviewState(view.id) : given.decisions}
-        {...(modeled ? { onAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
+        keepState={modeled ? liveReviewState(view.id) : given.decisions}
+        {...(modeled ? { keepAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
         unticked={given.unticked}
         problemKinds={kindsAtom}
         words={wordsAtom}
         summary={summary}
         summaryAction={summaryAction}
-        // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
-        // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
-        // added). The same value over every row of the file is in the activity.
-        totals={[
-          { label: "Stock value", value: totalText(sums.readyStockValue) },
-          ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
-        ]}
+        mode={RegionMode.Standalone({
+          onImport: commit,
+          // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
+          // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
+          // added). The same value over every row of the file is in the activity.
+          totals: [
+            { label: "Stock value", value: totalText(sums.readyStockValue) },
+            ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
+          ],
+          importNote:
+            "Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it.",
+          // Reopened after it created its items: with nothing more to add, the person can still close it again.
+          ...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {}),
+          importing: committing
+        })}
         activity={activity}
         recheck={given.recheck}
         cellEditor={cellEditor}
@@ -479,17 +511,13 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         ruleFixes={ruleFixesAtom}
         readOnly={modeled ? modelLookingOnly(view.id) : lookingOnly}
         readOnlyNote="View only. An editor can import."
-        importNote="Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it."
-        // Reopened after it created its items: with nothing more to add, the person can still close it again.
-        {...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {})}
-        importing={committing}
         {...(canMatch
           ? {
               onMatchColumn: dual(2, (columnId: string, source: string): void => {
                 O.map(
                   O.all({
                     column: A.findFirst(table.columns, (candidate) => candidate.label === source),
-                    field: A.findFirst(fields, (candidate) => candidate === columnId)
+                    field: fieldOf(columnId)
                   }),
                   ({ column, field }) => {
                     const working = toast.loading(`Matching ${column.label}`)
@@ -509,7 +537,6 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             Choose another file
           </Button>
         }
-        onImport={commit}
       />
     </AboveReview>
   )
@@ -745,15 +772,27 @@ function MatchTakeBacks(props: {
  * Said above the review when a confirm was not made because the import had changed on another screen: nothing was
  * imported, the review below already shows the import as it is now, and the person confirms again.
  */
-function NotImportedYet(props: { readonly why: O.Option<HeldBack> }) {
+function NotImportedYet(props: { readonly why: O.Option<HeldBack>; readonly replacing: ReadonlyArray<string> }) {
   const narrow = useAtomValue(isNarrow)
   if (O.isNone(props.why)) return null
+  // Refused for a changed item: what the confirm would replace, as Items holds it now beside the file's value.
+  const replacing = O.isSome(props.why.value.said) ? props.replacing : []
   return (
     <Alert role="alert" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
       <TriangleAlertIcon aria-hidden />
       <AlertTitle>Nothing was imported</AlertTitle>
       <AlertDescription>
         <p>{heldBackSentence({ why: props.why.value, accepts: acceptsWords(props.why.value.accepts) })}</p>
+        {A.isReadonlyArrayNonEmpty(replacing) ? (
+          <>
+            <p>Importing would replace:</p>
+            <ul className="list-disc pl-5">
+              {A.map(replacing, (line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </AlertDescription>
     </Alert>
   )

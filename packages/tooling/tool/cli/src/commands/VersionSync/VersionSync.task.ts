@@ -26,15 +26,18 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -42,7 +45,6 @@ import { Repo } from "../../Repo.service.ts"
 import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
 import {
   blankComments,
-  decodeJsonc,
   entriesOf,
   lineAt,
   literally,
@@ -52,10 +54,69 @@ import {
 } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, mergePlans, settle } from "../../Sync.schema.ts"
+import { decodeJsonc, readLine } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
 
 const versions = S.Record(S.String, S.String)
+
+/**
+ * A version as a `package.json` writes it: what leads it (`^`, `~`, `>=`, spaces, or nothing) and the version.
+ *
+ * @category schemas
+ */
+export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    lead: S.String.pipe(S.annotateKey({ description: "What leads the version: ^, ~, a comparison or spaces" })),
+    version: S.String.pipe(S.annotateKey({ description: "The version itself, its numbers first" }))
+  }).pipe($I.annoteSchema("WrittenVersion", { description: "A version as written, read into its lead and version" }))
+) {}
+
+/** The encoded value of `WrittenVersion`, written out. */
+export declare namespace WrittenVersion {
+  export interface Encoded {
+    readonly lead: string
+    readonly version: string
+  }
+}
+
+/** A version as written, read into its lead and the version: `^4.1.5` is `^` and `4.1.5`. */
+const writtenVersionOf = (text: string): WrittenVersion => {
+  const version = Str.replace(/^[\^~<>=\s]+/, "")(text)
+  return WrittenVersion.make({ lead: Str.slice(0, text.length - version.length)(text), version })
+}
+
+/**
+ * A version as a `package.json` writes it, read into its lead and version; written back as the same text.
+ *
+ * @example S.decodeOption(VersionSpec)(">=22") // Some({ lead: ">=", version: "22" })
+ * @category schemas
+ */
+export const VersionSpec = S.String.pipe(
+  S.decodeTo(S.toType(WrittenVersion), {
+    decode: SchemaGetter.transform(writtenVersionOf),
+    encode: SchemaGetter.transform((written: WrittenVersion.Encoded) => `${written.lead}${written.version}`)
+  }),
+  $I.annoteSchema("VersionSpec", { description: "A version as written, read into its lead and version" })
+)
+
+/** The decoded value of `VersionSpec`. */
+export type VersionSpec = typeof VersionSpec.Type
+
+/** The encoded value of `VersionSpec`, written out. */
+export declare namespace VersionSpec {
+  export type Encoded = string
+}
+
+/** What leads a version `bun add` writes: `^`, `~` or nothing. */
+const TypesLead = LiteralKit(["^", "~", ""]).pipe(
+  $I.annoteSchema("TypesLead", { description: "What leads a version bun add writes" })
+)
+
+/** A spec that names no registry version: a workspace's own package, or the catalog's. */
+const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pipe(
+  $I.annoteSchema("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" })
+)
 
 /**
  * The parts of a `package.json` a version is read from.
@@ -68,7 +129,7 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   {
     name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
     version: S.String.pipe(S.annotateKey({ description: "The package's own version" }), S.OptionFromOptionalKey),
-    engines: S.Struct({ node: S.OptionFromOptionalKey(S.String) }).pipe(
+    engines: S.Struct({ node: S.OptionFromOptionalKey(VersionSpec) }).pipe(
       S.annotateKey({ description: "The runtimes it needs: the root states the oldest Node" }),
       S.OptionFromOptionalKey
     ),
@@ -144,8 +205,23 @@ interface PackageText extends SyncText {
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
 const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
-const numbered = (spec: string) => Str.replace(/^[\^~<>=\s]+/, "")(spec)
-const isRegistryVersion = (spec: string) => !Str.startsWith("workspace:")(spec) && !Str.startsWith("catalog:")(spec)
+const numbered = (spec: string) => writtenVersionOf(spec).version
+const isRegistryVersion = (spec: string) => !S.is(ReferenceSpec)(spec)
+
+/**
+ * The one version the package.json files state for a dependency: the spec they agree on, the problem of their
+ * disagreement, or nothing when none asks for it.
+ */
+type Stated = Data.TaggedEnum<{
+  readonly Agreed: { readonly spec: string }
+  readonly Disagreed: { readonly problem: Problem }
+  readonly Unasked: {}
+}>
+const Stated = Data.taggedEnum<Stated>()
+
+/** What a dependency with no one stated version comes to: nothing checked, and its disagreement said. */
+const unstatedPlan = (source: Exclude<Stated, { readonly _tag: "Agreed" }>): Plan =>
+  Plan.make({ checked: 0, problems: Stated.$is("Disagreed")(source) ? [source.problem] : [] })
 
 /**
  * The places of one file where a pattern's capture, which ends the match, states a value, each compared with what
@@ -332,24 +408,26 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       )
     )
   /** The one version the package.json files state for a dependency: the root's catalog first, else what all agree on. */
-  const stated = (name: string): { readonly spec: O.Option<string>; readonly problems: ReadonlyArray<Problem> } => {
+  const stated = (name: string): Stated => {
     const all = asked(name)
     const catalogued = A.findFirst(all, (one) => one.block === "catalog")
-    if (O.isSome(catalogued)) return { spec: O.some(catalogued.value.found.value), problems: [] }
+    if (O.isSome(catalogued)) return Stated.Agreed({ spec: catalogued.value.found.value })
     const bySpec = R.toEntries(A.groupBy(all, (one) => one.found.value))
-    if (bySpec.length <= 1) return { spec: A.head(A.map(bySpec, ([spec]) => spec)), problems: [] }
-    return {
-      spec: O.none(),
-      problems: [
-        Problem.make({
-          file: "package.json",
-          message: `\`${name}\` is asked for at more than one version (${A.join(
-            A.map(bySpec, ([spec, uses]) => `${spec} in ${A.join(A.dedupe(A.map(uses, (use) => use.at.file)), ", ")}`),
-            "; "
-          )}): nothing can follow it until they agree. \`bun run deps:lint\` names them`
-        })
-      ]
+    if (bySpec.length <= 1) {
+      return O.match(A.head(bySpec), {
+        onNone: () => Stated.Unasked(),
+        onSome: ([spec]) => Stated.Agreed({ spec })
+      })
     }
+    return Stated.Disagreed({
+      problem: Problem.make({
+        file: "package.json",
+        message: `\`${name}\` is asked for at more than one version (${A.join(
+          A.map(bySpec, ([spec, uses]) => `${spec} in ${A.join(A.dedupe(A.map(uses, (use) => use.at.file)), ", ")}`),
+          "; "
+        )}): nothing can follow it until they agree. \`bun run deps:lint\` names them`
+      })
+    })
   }
   // The catalog: a dependency it names has its version there and nowhere else. One written as a version in a
   // package.json beside it would be installed as a second copy, and nothing that follows the catalog would say so.
@@ -441,7 +519,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   const bunPlan = Effect.fn("VersionSync.bun")(function* (): Effect.fn.Return<Plan, RepoError> {
     const source = yield* readIfThere(repo.join(repo.root, ".bun-version"))
     if (O.isNone(source)) return nothing
-    const version = Str.trim(source.value.text)
+    const version = yield* readLine(source.value.text)
     const same = () => version
     return mergePlans(
       A.flatten([
@@ -466,7 +544,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   const nodePlan = Effect.fn("VersionSync.node")(function* (): Effect.fn.Return<Plan, RepoError> {
     const major = O.flatMap(
       O.flatMap(rootPackage.decoded.engines, (engines) => engines.node),
-      (range) => O.fromNullishOr(/\d+/.exec(range)?.[0])
+      (range) => O.map(Str.match(/^\d+/)(range.version), (found) => found[0])
     )
     if (O.isNone(major)) return nothing
     const pinned = yield* readIfThere(repo.join(repo.root, ".tool-versions"))
@@ -490,8 +568,12 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     // of that major is newest only the registry knows, so a wrong major is a problem, not a repair.
     const types = asked("@types/node")
     const typesProblems = A.flatMap(types, ({ at, found }) => {
-      const typesMajor = /^[\^~]?(\d+)\./.exec(found.value)?.[1]
-      return typesMajor === major.value
+      // Their major is read from a version led by `^`, `~` or nothing, as `bun add` writes one.
+      const written = writtenVersionOf(found.value)
+      const typesMajor = S.is(TypesLead)(written.lead)
+        ? O.map(Str.match(/^(\d+)\./)(written.version), (parts) => `${parts[1]}`)
+        : O.none()
+      return O.contains(typesMajor, major.value)
         ? []
         : [
             Problem.make({
@@ -520,17 +602,16 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     (label: string, name: string, names: ReadonlyArray<string>): Plan
   } = dual(3, (label: string, name: string, names: ReadonlyArray<string>): Plan => {
     const source = stated(name)
-    return O.match(source.spec, {
-      onNone: () => Plan.make({ checked: 0, problems: source.problems }),
-      onSome: (spec) => inDocuments(label, names, numbered(spec), `the \`${name}\` the package.json files state`)
-    })
+    return Stated.$is("Agreed")(source)
+      ? inDocuments(label, names, numbered(source.spec), `the \`${name}\` the package.json files state`)
+      : unstatedPlan(source)
   })
 
   // Effect: the packages released with it, the documents, and what `vendor sync` writes.
   const effectPlan = Effect.fn("VersionSync.effect")(function* (): Effect.fn.Return<Plan, RepoError> {
     const source = stated("effect")
-    if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
-    const spec = source.spec.value
+    if (!Stated.$is("Agreed")(source)) return unstatedPlan(source)
+    const spec = source.spec
     const family = A.filter(dependencyNames, (name) => Str.startsWith("@effect/")(name) && !A.contains(apart, name))
     const cli = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, "@beep/repo-cli"))
     const vendorSync = yield* O.match(cli, {
@@ -544,16 +625,13 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
         A.map(pinnedInCode, (name) => {
           // An Effect package follows `effect`, as the same plan moves it in every package.json: read from the
           // files before the write, it would lag one run behind.
-          const own = movesWithEffect(name) ? { spec: O.some(spec), problems: [] } : stated(name)
-          return O.match(own.spec, {
-            onNone: () => Plan.make({ checked: 0, problems: own.problems }),
-            onSome: (ownSpec) =>
-              places({
-                at: at,
-                what: `the \`${name}\` a vendored package is given, from the package.json files`,
-                expected: () => ownSpec
-              })(new RegExp(`\\["${literally(name)}",\\s*"([^"]+)(?=")`, "g"))
-          })
+          const own = movesWithEffect(name) ? Stated.Agreed({ spec }) : stated(name)
+          if (!Stated.$is("Agreed")(own)) return unstatedPlan(own)
+          return places({
+            at: at,
+            what: `the \`${name}\` a vendored package is given, from the package.json files`,
+            expected: () => own.spec
+          })(new RegExp(`\\["${literally(name)}",\\s*"([^"]+)(?=")`, "g"))
         })
     })
     // `vendor sync` gives a vendored package type-fest at the version the packages ask for.
@@ -561,15 +639,13 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const typeFestInVendorSync = O.match(vendorSync, {
       onNone: () => A.empty<Plan>(),
       onSome: (at) => [
-        O.match(typeFest.spec, {
-          onNone: () => Plan.make({ checked: 0, problems: typeFest.problems }),
-          onSome: (wanted) =>
-            places({
+        Stated.$is("Agreed")(typeFest)
+          ? places({
               at,
               what: "the `type-fest` a vendored package is given, from the package.json files",
-              expected: () => wanted
+              expected: () => typeFest.spec
             })(/name === "type-fest" \? "([^"]+)(?=")/g)
-        })
+          : unstatedPlan(typeFest)
       ]
     })
     return mergePlans(
@@ -588,8 +664,8 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const family = A.filter(dependencyNames, Str.startsWith("@alchemy.run/"))
     if (O.isNone(record)) {
       const source = stated("alchemy")
-      if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
-      const spec = source.spec.value
+      if (!Stated.$is("Agreed")(source)) return unstatedPlan(source)
+      const spec = source.spec
       return mergePlans(
         A.append(
           A.map(family, (name) => following(name, spec, "an Alchemy package's version, from `alchemy`")),

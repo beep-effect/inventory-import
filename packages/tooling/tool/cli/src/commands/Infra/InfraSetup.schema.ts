@@ -5,9 +5,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -88,6 +92,8 @@ export const Step = S.TaggedUnion({
 }).pipe($I.annoteSchema("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
 export type Step = typeof Step.Type
 export declare namespace Step {
+  /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
+  export type Profile = Extract<Step, { readonly _tag: "Profile" }>
   export type Encoded =
     | { readonly _tag: "PreviewPassword" }
     | { readonly _tag: "Cloudflare"; readonly roles: ReadonlyArray<Role.Encoded> }
@@ -95,6 +101,19 @@ export declare namespace Step {
     | { readonly _tag: "StateStore"; readonly role: Role.Encoded }
     | { readonly _tag: "GitHubLogin" }
     | { readonly _tag: "Deploy"; readonly target: Target.Encoded }
+}
+
+/**
+ * A provider an Alchemy profile connects to, as `alchemy profile` names it.
+ *
+ * @category schemas
+ */
+export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
+  $I.annoteSchema("Provider", { description: "A provider an Alchemy profile connects to" })
+)
+export type Provider = typeof Provider.Type
+export declare namespace Provider {
+  export type Encoded = "Cloudflare" | "GitHub" | "1Password"
 }
 
 /** What the owner asked for on the command line. */
@@ -155,6 +174,216 @@ export declare namespace ReferenceState {
   export type Encoded = "missing" | "reference" | "not-a-reference"
 }
 
+const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
+
+/**
+ * The line a stack takes for a variable of `op.env` and `op.env.local`, without what it holds: none, an `op://`
+ * reference, or a line that is something else, the last two with the file the line is in.
+ *
+ * @category schemas
+ */
+export const TakenLine = S.TaggedUnion({
+  Missing: {},
+  Reference: { file: takenFrom },
+  NotAReference: { file: takenFrom }
+}).pipe($I.annoteSchema("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
+
+/**
+ * The decoded value of `TakenLine`.
+ *
+ * @category models
+ */
+export type TakenLine = typeof TakenLine.Type
+
+/** The cases of `TakenLine` and their encoded values, written out. */
+export declare namespace TakenLine {
+  export type Missing = Extract<TakenLine, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+    }
+  }
+  export type Reference = Extract<TakenLine, { readonly _tag: "Reference" }>
+  export namespace Reference {
+    export interface Encoded {
+      readonly _tag: "Reference"
+      readonly file: string
+    }
+  }
+  export type NotAReference = Extract<TakenLine, { readonly _tag: "NotAReference" }>
+  export namespace NotAReference {
+    export interface Encoded {
+      readonly _tag: "NotAReference"
+      readonly file: string
+    }
+  }
+  export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
+}
+
+const development = "development"
+
+/**
+ * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
+ *
+ * @category schemas
+ */
+export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
+  S.Struct({
+    NODE_ENV: S.String.pipe(
+      S.decodeTo(S.NonEmptyString, {
+        decode: SchemaGetter.transform((mode: string) => (Str.isEmpty(mode) ? development : mode)),
+        encode: SchemaGetter.passthrough()
+      }),
+      S.withDecodingDefaultKey(Effect.succeed(development)),
+      S.annotateKey({ description: "The mode Bun loads its files for" })
+    )
+  }).pipe($I.annoteSchema("BunEnv", { description: "NODE_ENV as Bun reads it" }))
+) {}
+
+/** The encoded value of `BunEnv`, written out. */
+export declare namespace BunEnv {
+  export interface Encoded {
+    readonly NODE_ENV?: string
+  }
+}
+
+/**
+ * The one mode Bun loads no `.env.local` for.
+ *
+ * @category schemas
+ */
+export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
+
+/** The decoded value of `TestMode`. */
+export type TestMode = typeof TestMode.Type
+
+/** The encoded value of `TestMode`, written out. */
+export declare namespace TestMode {
+  export type Encoded = "test"
+}
+
+/**
+ * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
+ * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
+ *
+ * @category models
+ */
+export const EnvLine = S.TaggedUnion({
+  Assignment: {
+    name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
+    value: S.String.pipe(S.annotateKey({ description: "What it is given, as written" }))
+  },
+  Commented: {
+    name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
+    text: S.String.pipe(S.annotateKey({ description: "The line as written" }))
+  },
+  Other: { text: S.String.pipe(S.annotateKey({ description: "The line as written" })) }
+}).pipe($I.annoteSchema("EnvLine", { description: "One line of an env file" }))
+
+/**
+ * The decoded value of `EnvLine`.
+ *
+ * @category models
+ */
+export type EnvLine = typeof EnvLine.Type
+
+/** The cases of `EnvLine` and their encoded values, written out. */
+export declare namespace EnvLine {
+  export type Assignment = Extract<EnvLine, { readonly _tag: "Assignment" }>
+  export namespace Assignment {
+    export interface Encoded {
+      readonly _tag: "Assignment"
+      readonly name: string
+      readonly value: string
+    }
+  }
+  export type Commented = Extract<EnvLine, { readonly _tag: "Commented" }>
+  export namespace Commented {
+    export interface Encoded {
+      readonly _tag: "Commented"
+      readonly name: string
+      readonly text: string
+    }
+  }
+  export type Other = Extract<EnvLine, { readonly _tag: "Other" }>
+  export namespace Other {
+    export interface Encoded {
+      readonly _tag: "Other"
+      readonly text: string
+    }
+  }
+  export type Encoded = Assignment.Encoded | Commented.Encoded | Other.Encoded
+}
+
+/** One line read: a variable given, one commented out (`#`, spaces allowed around), or another line. */
+const envLineOf = (text: string): EnvLine => {
+  const given = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(text)
+  if (given !== null) return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: given[2] ?? "" })
+  const commented = /^#\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(Str.trim(text))
+  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text })
+  return EnvLine.cases.Other.make({ text })
+}
+
+/**
+ * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
+ * text. `EnvFile` decodes through it.
+ *
+ * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: "1" }, Other { text: "" }]
+ * @category readers
+ */
+export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
+
+/**
+ * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
+ *
+ * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: "1" })]) // "A=1"
+ * @category readers
+ */
+export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
+  A.join(
+    A.map(
+      lines,
+      EnvLine.match({
+        Assignment: ({ name, value }) => `${name}=${value}`,
+        Commented: ({ text }) => text,
+        Other: ({ text }) => text
+      })
+    ),
+    "\n"
+  )
+
+/**
+ * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
+ *
+ * @category schemas
+ */
+export const EnvFile = S.String.pipe(
+  S.decodeTo(EnvLine.pipe(S.toType, S.Array), {
+    decode: SchemaGetter.transform(envLinesOf),
+    encode: SchemaGetter.transform(envTextOf)
+  }),
+  $I.annoteSchema("EnvFile", { description: "An env file, line by line" })
+)
+
+/** The decoded value of `EnvFile`. */
+export type EnvFile = typeof EnvFile.Type
+
+/** The encoded value of `EnvFile`, written out. */
+export declare namespace EnvFile {
+  export type Encoded = string
+}
+
+/**
+ * What a taken line says of its variable, as `ReferenceState` words it.
+ *
+ * @category models
+ */
+export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
+  Missing: (): ReferenceState => "missing",
+  Reference: (): ReferenceState => "reference",
+  NotAReference: (): ReferenceState => "not-a-reference"
+})
+
 /**
  * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written
  * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
@@ -167,6 +396,20 @@ export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
 )
 export type CloudflareId = typeof CloudflareId.Type
 export declare namespace CloudflareId {
+  export type Encoded = string
+}
+
+/**
+ * A stage's name, as the stack takes it: lower-case letters, digits, `-` and `_`, starting with a letter or a digit.
+ * `infra setup`'s test stage and `infra dump` both take it.
+ *
+ * @category schemas
+ */
+export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
+  $I.annoteSchema("StageName", { description: "A stage's name, as the stack takes it" })
+)
+export type StageName = typeof StageName.Type
+export declare namespace StageName {
   export type Encoded = string
 }
 
@@ -232,11 +475,69 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
   }).pipe($I.annoteSchema("HeldAccounts", { description: "Account ids found in existing profiles" }))
 ) {}
 
+/**
+ * The previews' account, as the steps know it: named by a token and an id in the person's own file (no login to it is
+ * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
+ *
+ * @category schemas
+ */
+export const PreviewAccount = S.TaggedUnion({
+  ByToken: {
+    subdomain: S.Option(S.String).pipe(S.annotateKey({ description: "The previews' workers.dev subdomain when known" }))
+  },
+  Chosen: {
+    account: Account.pipe(S.annotateKey({ description: "The chosen preview account" }))
+  },
+  Unchosen: {}
+}).pipe($I.annoteSchema("PreviewAccount", { description: "How the previews' account is known, if it is" }))
+
+/** The decoded value of `PreviewAccount`. */
+export type PreviewAccount = typeof PreviewAccount.Type
+
+/** The encoded value of `PreviewAccount` and of each member, written out. */
+export declare namespace PreviewAccount {
+  export type ByToken = Extract<PreviewAccount, { readonly _tag: "ByToken" }>
+  export namespace ByToken {
+    export interface Encoded {
+      readonly _tag: "ByToken"
+      readonly subdomain: O.Option<string>
+    }
+  }
+  export type Chosen = Extract<PreviewAccount, { readonly _tag: "Chosen" }>
+  export namespace Chosen {
+    export interface Encoded {
+      readonly _tag: "Chosen"
+      readonly account: Account.Encoded
+    }
+  }
+  export type Unchosen = Extract<PreviewAccount, { readonly _tag: "Unchosen" }>
+  export namespace Unchosen {
+    export interface Encoded {
+      readonly _tag: "Unchosen"
+    }
+  }
+  export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
+}
+
+/** The previews' account when one was chosen; one named by a token is not among cf's, so it is none here. */
+export const previewChosen: (preview: PreviewAccount) => O.Option<Account> = PreviewAccount.match({
+  ByToken: () => O.none(),
+  Chosen: ({ account }) => O.some(account),
+  Unchosen: () => O.none()
+})
+
+/** The previews' workers.dev subdomain, when cf said it for an account named by a token. */
+export const previewSubdomain: (preview: PreviewAccount) => O.Option<string> = PreviewAccount.match({
+  ByToken: ({ subdomain }) => subdomain,
+  Chosen: () => O.none(),
+  Unchosen: () => O.none()
+})
+
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
-    preview: S.Option(Account).pipe(
-      S.annotateKey({ description: "The chosen preview account" }),
-      S.withConstructorDefault(Effect.succeedNone)
+    preview: PreviewAccount.pipe(
+      S.annotateKey({ description: "How the previews' account is known, if it is" }),
+      S.withConstructorDefault(Effect.sync(() => PreviewAccount.cases.Unchosen.make({})))
     ),
     production: S.Option(Account).pipe(
       S.annotateKey({ description: "The chosen production account" }),
@@ -246,16 +547,8 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The login who approves production" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    previewByToken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether credentials for previews are already named" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
     zoneHolder: S.Option(Account).pipe(
       S.annotateKey({ description: "The account holding the production zone" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    previewSubdomain: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The previews’ workers.dev subdomain when known" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
     held: HeldAccounts.pipe(
@@ -275,7 +568,7 @@ export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOption
 export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)
 
 /** The state before the first step, including any account already read using a token. */
-export const initialFound = (input: Pick<Found, "previewByToken" | "previewSubdomain">) => Found.make(input)
+export const initialFound = (input: Pick<Found, "preview">) => Found.make(input)
 
 /** Reconstructs the discovered state after one setup step. */
 export const updateFound: {

@@ -23,9 +23,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage.browser"
 
-import { apiNow } from "@inventory/client/Api"
-import { thisTab } from "@inventory/client/TabAtoms"
-import { progressKey } from "@inventory/review/SavedProgress"
+import { apiNow } from "@inventory/client/Api.runtime"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import type * as DraftState from "../Draft.state.ts"
 import { noticesOf } from "./Notices.atoms.ts"

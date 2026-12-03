@@ -38,20 +38,26 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import {
   envFilesFor,
   failedInOnePassword,
+  fileSaid,
   gitHubRepository,
   has,
+  isOwnReference,
   localEnvFile,
   modelKeyName,
   namesIn,
@@ -72,9 +78,19 @@ import {
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
-import type { Call, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { initialFound, toolCall } from "./InfraSetup.schema.ts"
-import { Account, CloudflareId, OnePasswordId, SetupSize, Step, Target } from "./InfraSetup.schema.ts"
+import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
+import { BunEnv, PreviewAccount, initialFound, previewChosen, takenState, toolCall } from "./InfraSetup.schema.ts"
+import {
+  Account,
+  CloudflareId,
+  OnePasswordId,
+  Role,
+  SetupSize,
+  StageName,
+  Step,
+  TakenLine,
+  Target
+} from "./InfraSetup.schema.ts"
 import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
@@ -118,19 +134,57 @@ export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from ".
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 
-class WhoAmI extends S.Opaque<WhoAmI, { readonly brand: unique symbol }>()(
+/** Whether cf is logged in, and the accounts it then sees. */
+const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })
+type CfLogin = typeof CfLogin.Type
+
+// cf says it is logged in when it is authenticated and its token is not known to be invalid (`tokenValid` is left out
+// when cf did not check it).
+class WhoAmIAnswer extends S.Opaque<WhoAmIAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     authenticated: S.Boolean,
     tokenValid: S.optionalKey(S.Boolean),
     accounts: S.Array(Account)
-  }).pipe($I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" }))
+  }).pipe($I.annoteSchema("WhoAmIAnswer", { description: "What `cf auth whoami` answers, as cf writes it" }))
 ) {}
+
+const WhoAmI = WhoAmIAnswer.pipe(
+  S.decodeTo(S.toType(CfLogin), {
+    decode: SchemaGetter.transform((answer) =>
+      answer.authenticated && answer.tokenValid !== false
+        ? CfLogin.cases.LoggedIn.make({ accounts: answer.accounts })
+        : CfLogin.cases.LoggedOut.make({})
+    ),
+    encode: SchemaGetter.transform(
+      CfLogin.match({
+        LoggedIn: ({ accounts }) => WhoAmIAnswer.make({ authenticated: true, accounts }),
+        LoggedOut: () => WhoAmIAnswer.make({ authenticated: false, accounts: [] })
+      })
+    )
+  }),
+  $I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" })
+)
 
 // Cloudflare's published schema of a zone gives its account an id and a name, both optional; one with no id names
 // no account and is not read, one with no name is called by its id.
+class ZoneAccountAnswer extends S.Opaque<ZoneAccountAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) }).pipe(
+    $I.annoteSchema("ZoneAccountAnswer", { description: "A zone's account as cf writes it: its id, maybe its name" })
+  )
+) {}
+
+const ZoneAccount = ZoneAccountAnswer.pipe(
+  S.decodeTo(S.toType(Account), {
+    decode: SchemaGetter.transform(({ id, name }: ZoneAccountAnswer) =>
+      Account.make({ id, name: P.isString(name) ? name : id })
+    ),
+    encode: SchemaGetter.transform(({ id, name }: Account) => ZoneAccountAnswer.make({ id, name }))
+  })
+)
+
 class Zone extends S.Opaque<Zone, { readonly brand: unique symbol }>()(
   S.Struct({
-    account: S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) })
+    account: ZoneAccount
   }).pipe(
     $I.annoteSchema("Zone", {
       description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
@@ -207,11 +261,14 @@ const outside = Effect.fn("InfraSetup.outside")(function* (
   const repo = yield* Repo
   const names = outranking(options.sizes)
   const shell = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const nodeEnv = yield* Config.String("NODE_ENV")
-    .pipe(Config.option)
+  const bunEnv = yield* Config.schema(BunEnv)
     .parse(shell)
-    .pipe(Effect.orElseSucceed(() => O.none<string>()))
-  const files = envFilesFor(nodeEnv)
+    .pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "NODE_ENV", message: `NODE_ENV could not be read: ${cause.message}` })
+      )
+    )
+  const files = envFilesFor(bunEnv.NODE_ENV)
   const inFiles = yield* Effect.forEach(
     files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<
@@ -262,8 +319,7 @@ const ownerOnly = Effect.gen(function* () {
   }
 })
 
-const loggedIn = (who: O.Option<WhoAmI>) =>
-  O.filter(who, (answer) => answer.authenticated && answer.tokenValid !== false)
+const loggedIn = (who: O.Option<CfLogin>) => O.filter(who, CfLogin.guards.LoggedIn)
 
 const named = (accounts: ReadonlyArray<Account>) =>
   A.join(
@@ -285,7 +341,7 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   const workstation = yield* Workstation
   const { role, wanted, accounts } = input
   const holds = (account: Account) => O.exists(input.holder, (holder) => holder.id === account.id)
-  const shared = (account: Account) => role === "preview" && holds(account)
+  const shared = (account: Account) => Role.is.preview(role) && holds(account)
   const note = ` It holds the zone ${productionZone}, so it is production's account: a test stage here shares it.`
   const [only, ...others] = accounts
   if (O.isNone(wanted) && !A.isReadonlyArrayNonEmpty(others)) {
@@ -349,12 +405,13 @@ const cloudflare: {
     found: Found
   ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
     const workstation = yield* Workstation
-    if (found.previewByToken) {
+    const byToken = PreviewAccount.guards.ByToken(found.preview)
+    if (byToken) {
       yield* workstation.say(
         `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
       )
     }
-    const roles = found.previewByToken ? A.filter(wantedRoles, (role) => role !== "preview") : wantedRoles
+    const roles = byToken ? A.filter(wantedRoles, (role) => !Role.is.preview(role)) : wantedRoles
     // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
     const whoAmI = heard(WhoAmI, {
       call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
@@ -366,9 +423,7 @@ const cloudflare: {
       pipe(
         Result.getSuccess(asked),
         O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
-        O.map(({ account }) =>
-          Account.make({ id: account.id, name: O.getOrElse(O.fromNullishOr(account.name), () => account.id) })
-        )
+        O.map(({ account }) => account)
       )
     const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
       O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
@@ -454,11 +509,16 @@ const cloudflare: {
           "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
         )
       }
-      return { ...found, preview: O.some(previews), production: holder, zoneHolder: holder }
+      return {
+        ...found,
+        preview: PreviewAccount.cases.Chosen.make({ account: previews }),
+        production: holder,
+        zoneHolder: holder
+      }
     }
     const preview = A.contains(roles, "preview")
       ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
-      : found.preview
+      : previewChosen(found.preview)
     const production = A.contains(roles, "production")
       ? yield* pick({ role: "production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
       : found.production
@@ -477,7 +537,15 @@ const cloudflare: {
       )
       if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
     }
-    return { ...found, preview, production, zoneHolder: holder }
+    return {
+      ...found,
+      preview: O.match(preview, {
+        onNone: () => found.preview,
+        onSome: (account) => PreviewAccount.cases.Chosen.make({ account })
+      }),
+      production,
+      zoneHolder: holder
+    }
   })
 )
 
@@ -486,6 +554,18 @@ class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
     $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
   )
 ) {}
+
+/**
+ * A token's status, as Cloudflare writes it. The answer is decoded as any string and asked with this kit, so a word
+ * Cloudflare adds later is said as it is, not as a refusal of the whole answer.
+ */
+const TokenStatus = LiteralKit(["active", "disabled", "expired"])
+
+/**
+ * What a token's policy does with its permission groups, as Cloudflare writes it. The answer is decoded as any string
+ * and asked with this kit, so a word Cloudflare adds later allows nothing instead of refusing the whole answer.
+ */
+const PolicyEffect = LiteralKit(["allow", "deny"])
 
 class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -601,7 +681,7 @@ const tokenChecked = Effect.gen(function* () {
       `The token ${localEnvFile} names for the previews' account was not verified: ${verified.failure}. That decides nothing about the token: if cf's words are about it, check ${previewTokenName} and ${previewAccountIdName} there; if they are about the network or cf itself, run this again. Nothing was changed.`
     )
   }
-  if (verified.success.status !== "active") {
+  if (!TokenStatus.is.active(verified.success.status)) {
     return yield* stop(
       `cf says the token ${localEnvFile} names for the previews' account is "${verified.success.status}", not active (\`cf accounts tokens verify\`). Check ${previewTokenName} there, or the token in the dashboard. Nothing was changed.`
     )
@@ -612,7 +692,7 @@ const tokenChecked = Effect.gen(function* () {
   const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
   const lacking = Result.map(permitted, (token) => {
     const allowed = A.flatMap(token.policies, (policy) =>
-      policy.effect === "allow" ? A.map(policy.permission_groups, (group) => group.name) : []
+      PolicyEffect.is.allow(policy.effect) ? A.map(policy.permission_groups, (group) => group.name) : []
     )
     return A.filter(previewTokenNeeds, (need) => !A.contains(allowed, need))
   })
@@ -649,7 +729,9 @@ const opFailed: {
   (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
   (what: string, said: string): Effect.Effect<never, SetupStopped, never>
 } = dual(2, (what: string, said: string): Effect.Effect<never, SetupStopped, never> =>
-  stop(`1Password: ${what} failed: ${Str.trim(said)}. Nothing was written to ${opEnvFile}.`)
+  Effect.flatMap(readLine(said), (line) =>
+    stop(`1Password: ${what} failed: ${line}. Nothing was written to ${opEnvFile}.`)
+  )
 )
 
 /** The owner's own references file as it stands, or nothing when he has none. */
@@ -674,13 +756,13 @@ const previewPassword: {
     const text = yield* repo.text(file)
     const mine = yield* ownText
     const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
-    if (given.state === "reference") {
+    if (TakenLine.guards.Reference(given)) {
       yield* workstation.say(
         `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
       )
       return found
     }
-    if (given.state === "not-a-reference") {
+    if (TakenLine.guards.NotAReference(given)) {
       return yield* stop(
         `${given.file} has a line for ${previewPasswordName} that is not an op:// reference. That file holds references only: put the line right, or remove it, and run this again. The line was not printed.`
       )
@@ -795,7 +877,8 @@ const gitHubLogin: {
     const workstation = yield* Workstation
     const login = Effect.gen(function* () {
       const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
-      return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
+      const line = yield* readLine(answer.stdout)
+      return answer.code === 0 && Str.isNonEmpty(line) ? O.some(line) : O.none()
     })
     const first = yield* login
     if (O.isNone(first)) {
@@ -817,25 +900,25 @@ const gitHubLogin: {
 
 const deployModelKey = Effect.fnUntraced(function* (
   target: Target
-): Effect.fn.Return<ReturnType<typeof referenceGiven>["state"], RepoError | SetupStopped, Workstation | Repo> {
+): Effect.fn.Return<ReferenceState, RepoError | SetupStopped, Workstation | Repo> {
   const workstation = yield* Workstation
   const repo = yield* Repo
-  const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
-  const own = target === "test-stage" ? "" : yield* ownText
+  const onStage = Target.is["test-stage"](target)
+  const committed = onStage ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
+  const own = onStage ? "" : yield* ownText
   const key = referenceGiven({ committed, own, name: modelKeyName })
-  const modelKey = key.state
-  if (target !== "test-stage") {
+  if (!onStage) {
     yield* workstation.say(
-      modelKey === "reference"
+      TakenLine.guards.Reference(key)
         ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
-        : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
+        : `Model key: ${fileSaid(key)} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
     )
     const password = referenceGiven({ committed, own, name: previewPasswordName })
-    if (target === "repository" && password.state !== "reference") {
-      return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
+    if (Target.is.repository(target) && !TakenLine.guards.Reference(password)) {
+      return yield* stop(`${fileSaid(password)} names no reference for ${previewPasswordName}.`)
     }
   }
-  return modelKey
+  return takenState(key)
 })
 
 const deploy: {
@@ -929,18 +1012,17 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   const workstation = yield* Workstation
   // A dry run with no size prints the steps of all three, so the command the agents' rule names prints steps.
   const unsized = !A.isReadonlyArrayNonEmpty(given.sizes)
-  const stageName = /^[a-z0-9][-_a-z0-9]*$/
   // Nobody asked for a test stage, so a name this machine's user does not make is shown as the placeholder.
   const options: SetupOptions =
     unsized && given.dryRun
-      ? { ...given, sizes: SetupSize.literals, user: stageName.test(given.user) ? given.user : "<user>" }
+      ? { ...given, sizes: SetupSize.literals, user: S.is(StageName)(given.user) ? given.user : "<user>" }
       : given
   if (!A.isReadonlyArrayNonEmpty(options.sizes)) {
     return yield* stop(
       "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
     )
   }
-  if (has(options.sizes, "test-stage") && !stageName.test(options.user) && !(unsized && options.dryRun)) {
+  if (has(options.sizes, "test-stage") && !S.is(StageName)(options.user) && !(unsized && options.dryRun)) {
     return yield* stop(
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )
@@ -952,11 +1034,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
   const token = referenceGiven({ committed, own, name: previewTokenName })
   const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
-  const previewByToken =
-    token.state === "reference" &&
-    accountId.state === "reference" &&
-    token.file === localEnvFile &&
-    accountId.file === localEnvFile
+  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
   const access = referenceGiven({ committed, own, name: previewAccessName })
   const signUp = referenceGiven({ committed, own, name: signUpName })
   const stopsBefore = filesStop({ committed, token, accountId, access, signUp, previewByToken, sizes: options.sizes })
@@ -972,11 +1050,13 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   if (O.isSome(stopsBefore)) return yield* stop(stopsBefore.value)
   yield* Effect.forEach(runMap(options.sizes), workstation.say, { concurrency: 1, discard: true })
   // Before the first step, so a token that will not do is said before anything is made with it or beside it.
-  const previewSubdomain = previewByToken ? yield* tokenChecked : O.none<string>()
+  const preview = previewByToken
+    ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked })
+    : PreviewAccount.cases.Unchosen.make({})
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,
-    () => initialFound({ previewByToken, previewSubdomain }),
+    () => initialFound({ preview }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
         Effect.andThen(perform(found, options)(step)),

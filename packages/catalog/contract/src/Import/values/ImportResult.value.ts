@@ -83,7 +83,11 @@ type ImportResultShape = S.Struct.Type<typeof ImportResultWire.fields>
 
 const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResultWire)
 
-/** True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows. */
+/**
+ * True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows: rows and
+ * values fixed are none together (a fixed value sits in a row), and only a row that was written was fixed (both stores
+ * count fixed rows among the created and updated ones).
+ */
 const addsUp = (result: ImportResultShape): boolean => {
   const counted = resultCounts(result.rows)
   return (
@@ -92,11 +96,14 @@ const addsUp = (result: ImportResultShape): boolean => {
     result.already === counted.already &&
     result.notImported === counted.notImported &&
     result.takenBack === counted.takenBack &&
-    result.fixed.rows <= result.fixed.cells
+    result.fixed.rows <= result.fixed.cells &&
+    (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
+    result.fixed.rows <= result.created + result.updated
   )
 }
 
-// Draw two counts and put the smaller one first so fixed cells always cover fixed rows.
+// Draw two counts and put the smaller one first so fixed cells always cover fixed rows, the rows no more than were
+// written, and no cells when no row was fixed.
 class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: unique symbol }>()(
   S.Struct({
     importedBy: resultFields.importedBy,
@@ -110,21 +117,23 @@ class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: 
 const CountedResult = S.declare((input: unknown): input is ImportResultShape => isWire(input) && addsUp(input), {
   identifier: "CountedResult",
   description: "A result whose five counts are the rows of their outcomes",
-  expected: "a result whose counts are the rows of each outcome, and whose fixed cells are at least its fixed rows",
+  expected:
+    "a result whose counts are the rows of each outcome, whose fixed cells are at least its fixed rows and none when no row was fixed, and whose fixed rows were written",
   toCodecArbitrary: () =>
     S.link<ImportResultShape>()(
       ImportResultSource,
       SchemaTransformation.transform({
-        decode: (source) => ({
-          importedBy: source.importedBy,
-          importedAt: source.importedAt,
-          ...resultCounts(source.rows),
-          fixed: {
-            rows: Num.min(source.fixedRows, source.fixedCells),
-            cells: Num.max(source.fixedRows, source.fixedCells)
-          },
-          rows: source.rows
-        }),
+        decode: (source) => {
+          const counted = resultCounts(source.rows)
+          const fixedRows = Num.min(Num.min(source.fixedRows, source.fixedCells), counted.created + counted.updated)
+          return {
+            importedBy: source.importedBy,
+            importedAt: source.importedAt,
+            ...counted,
+            fixed: { rows: fixedRows, cells: fixedRows === 0 ? 0 : Num.max(source.fixedRows, source.fixedCells) },
+            rows: source.rows
+          }
+        },
         encode: (result) =>
           ImportResultSource.make({
             importedBy: result.importedBy,

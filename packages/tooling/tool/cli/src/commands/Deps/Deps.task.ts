@@ -28,7 +28,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -41,14 +43,16 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
 import { Line, err, out } from "../../Report.schema.ts"
 import { syncSpan } from "../../Sync.rules.ts"
-import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
+import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
@@ -217,21 +221,36 @@ const DependencyVersion = VersionText.pipe(
 /** Dependency version codecs for comparable parts and the text accepted in manifests. */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
-const numeric = /^\d+$/
-const byIdentifier = Order.make<string>((a, b) => {
-  if (a === b) return 0
-  if (numeric.test(a) && numeric.test(b)) return Order.Number(Number(a), Number(b))
-  return numeric.test(a) ? -1 : numeric.test(b) ? 1 : Order.String(a, b)
-})
+/** An identifier of a pre-release that is all digits. */
+const NumericIdentifier = S.String.check(S.isPattern(/^\d+$/)).pipe(
+  $I.annoteSchema("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
+)
+
+/** One identifier of a pre-release, read once: a number when it is all digits, its text otherwise. */
+type Identifier = Data.TaggedEnum<{
+  readonly Numeric: { readonly value: number }
+  readonly Text: { readonly text: string }
+}>
+const Identifier = Data.taggedEnum<Identifier>()
+
+/** A pre-release's identifiers, in order: `beta.4` is the text `beta`, then the number 4. */
+const identifiersOf = (pre: string): ReadonlyArray<Identifier> =>
+  A.map(Str.split(".")(pre), (part) =>
+    S.is(NumericIdentifier)(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
+  )
+
+/** Numbers by their value, before any text; texts by their characters. */
+const byIdentifier = Order.make<Identifier>((a, b) =>
+  Identifier.$match(a, {
+    Numeric: ({ value }) =>
+      Identifier.$match(b, { Numeric: (other) => Order.Number(value, other.value), Text: () => -1 as const }),
+    Text: ({ text }) =>
+      Identifier.$match(b, { Numeric: () => 1 as const, Text: (other) => Order.String(text, other.text) })
+  })
+)
 const byIdentifiers = A.makeOrder(byIdentifier)
 const byPre = Order.make<O.Option<string>>((a, b) =>
-  O.isNone(a)
-    ? O.isNone(b)
-      ? 0
-      : 1
-    : O.isNone(b)
-      ? -1
-      : byIdentifiers(Str.split(".")(a.value), Str.split(".")(b.value))
+  O.isNone(a) ? (O.isNone(b) ? 0 : 1) : O.isNone(b) ? -1 : byIdentifiers(identifiersOf(a.value), identifiersOf(b.value))
 )
 
 /** Versions in the order they are released: by their numbers, and a pre-release before the version it leads to. */
@@ -253,16 +272,48 @@ export const newerThan =
   (candidate: Version): boolean =>
     Order.isGreaterThan(byRelease)(candidate, current)
 
+/** What leads a dependency's version: `^`, `~`, or nothing for an exact one. */
+const Lead = LiteralKit(["^", "~", ""])
+type Lead = typeof Lead.Type
+
 /**
  * How a dependency is written: what leads its version (`^`, `~`, or nothing for an exact one) and the version.
  * A workspace or catalog reference, an address, a tag and a range of several parts are none.
  *
  * @category rules
  */
-export const writtenAs = (spec: string): O.Option<{ readonly lead: string; readonly version: Version }> =>
-  O.flatMap(O.fromNullishOr(/^(\^|~)?(.+)$/.exec(spec)), (match) =>
-    O.map(versionOf(match[2] ?? ""), (version) => ({ lead: match[1] ?? "", version }))
-  )
+export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> => {
+  const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
+  return O.map(versionOf(Str.slice(lead.length)(spec)), (version) => ({ lead, version }))
+}
+
+/**
+ * What a dependency's spec is, read once: a workspace or catalog reference, which the registry is never asked about;
+ * a version with what leads it; or anything else (an address, a file, a tag, a range of several parts).
+ */
+type DependencySpec = Data.TaggedEnum<{
+  readonly Reference: {}
+  readonly Versioned: { readonly lead: Lead; readonly version: Version }
+  readonly Uncomparable: {}
+}>
+const DependencySpec = Data.taggedEnum<DependencySpec>()
+
+/** A dependency's spec read into what it is. */
+const specOf = (spec: string): DependencySpec =>
+  Str.startsWith("workspace:")(spec) || Str.startsWith("catalog:")(spec)
+    ? DependencySpec.Reference()
+    : O.match(writtenAs(spec), {
+        onNone: () => DependencySpec.Uncomparable(),
+        onSome: ({ lead, version }) => DependencySpec.Versioned({ lead, version })
+      })
+
+/** A spec's lead and version, when it is written as a version. */
+const versionedOf = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> =>
+  DependencySpec.$match(specOf(spec), {
+    Reference: () => O.none(),
+    Versioned: ({ lead, version }) => O.some({ lead, version }),
+    Uncomparable: () => O.none()
+  })
 
 const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's name" }))
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))
@@ -487,7 +538,6 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
 
 export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
 
-const isReference = (spec: string) => Str.startsWith("workspace:")(spec) || Str.startsWith("catalog:")(spec)
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
 
@@ -505,12 +555,27 @@ export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   A.sort(
     A.dedupe(
       A.map(
-        A.filter(asks, (ask) => O.isSome(writtenAs(ask.spec.value))),
+        A.filter(asks, (ask) => DependencySpec.$is("Versioned")(specOf(ask.spec.value))),
         (ask) => ask.name
       )
     ),
     Order.String
   )
+
+/**
+ * What one dependency came to: held by the held list, skipped (with why), or compared with the registry's newest
+ * version, with the uses that move to it.
+ */
+type Judgement = Data.TaggedEnum<{
+  readonly Held: { readonly name: string; readonly hold: Hold; readonly said: DepsFinding }
+  readonly Skipped: { readonly name: string; readonly said: DepsFinding }
+  readonly Compared: {
+    readonly name: string
+    readonly moves: ReadonlyArray<{ readonly ask: Ask; readonly to: string }>
+    readonly newest: string
+  }
+}>
+const Judgement = Data.taggedEnum<Judgement>()
 
 /**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
@@ -519,83 +584,63 @@ export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
-  const asks = A.filter(input.asks, (ask) => !isReference(ask.spec.value))
+  const asks = A.filter(input.asks, (ask) => !DependencySpec.$is("Reference")(specOf(ask.spec.value)))
   const byName = A.sort(
     R.toEntries(A.groupBy(asks, (ask) => ask.name)),
     Order.mapInput(Order.String, (entry: readonly [string, ReadonlyArray<Ask>]) => entry[0])
   )
-  const judged = A.map(byName, ([name, uses]) => {
+  const judged = A.map(byName, ([name, uses]): Judgement => {
     const specs = A.dedupe(A.map(uses, (use) => use.spec.value))
     const spec = A.join(specs, ", ")
     const hold = holdOf(input.holds)(name)
     if (O.isSome(hold)) {
-      return {
+      return Judgement.Held({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.some(hold.value),
-        said: A.of<DepsFinding>(DepsFinding.cases.Held.make({ name, spec, latest: R.get(input.latest, name) }))
-      }
+        hold: hold.value,
+        said: DepsFinding.cases.Held.make({ name, spec, latest: R.get(input.latest, name) })
+      })
     }
     const newest = O.flatMap(R.get(input.latest, name), (text) =>
       O.map(versionOf(text), (version) => ({ text, version }))
     )
-    const comparable = A.getSomes(A.map(uses, (ask) => O.map(writtenAs(ask.spec.value), (now) => ({ ask, now }))))
+    const comparable = A.getSomes(A.map(uses, (ask) => O.map(versionedOf(ask.spec.value), (now) => ({ ask, now }))))
     if (A.isReadonlyArrayEmpty(comparable)) {
-      return {
+      return Judgement.Skipped({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.none<Hold>(),
-        said: A.of<DepsFinding>(
-          DepsFinding.cases.Skipped.make({
-            name,
-            spec,
-            why: "not written as a version the registry can be asked about"
-          })
-        )
-      }
+        said: DepsFinding.cases.Skipped.make({
+          name,
+          spec,
+          why: "not written as a version the registry can be asked about"
+        })
+      })
     }
     if (O.isNone(newest)) {
-      return {
+      return Judgement.Skipped({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.none<Hold>(),
-        said: A.of<DepsFinding>(
-          DepsFinding.cases.Skipped.make({ name, spec, why: "the registry named no newest version for it" })
-        )
-      }
+        said: DepsFinding.cases.Skipped.make({ name, spec, why: "the registry named no newest version for it" })
+      })
     }
     const moves = A.flatMap(comparable, ({ ask, now }) =>
       newerThan(now.version)(newest.value.version) ? [{ ask, to: `${now.lead}${newest.value.text}` }] : []
     )
-    return {
-      name,
-      uses,
-      moves,
-      newest: O.some(newest.value.text),
-      held: O.none<Hold>(),
-      said: A.empty<DepsFinding>()
-    }
+    return Judgement.Compared({ name, moves, newest: newest.value.text })
   })
+  const compared = A.filter(judged, Judgement.$is("Compared"))
+  const heldOnes = A.filter(judged, Judgement.$is("Held"))
 
   // Effect and the packages released with it move to one version, or not at all.
-  const family = A.filter(judged, (one) => movesWithEffect(one.name) && O.isSome(one.newest))
-  const newestOfFamily = A.dedupe(A.flatMap(family, (one) => O.toArray(one.newest)))
+  const family = A.filter(compared, (one) => movesWithEffect(one.name))
+  const newestOfFamily = A.dedupe(A.map(family, (one) => one.newest))
   const split = newestOfFamily.length > 1
   const waiting: ReadonlyArray<DepsFinding> = split
     ? [
         DepsFinding.cases.Together.make({
           family: "effect and the @effect/* packages released with it",
-          versions: A.map(family, (one) => `${one.name} ${O.getOrElse(one.newest, () => "")}`)
+          versions: A.map(family, (one) => `${one.name} ${one.newest}`)
         })
       ]
     : []
-  const moving = A.flatMap(judged, (one) => (split && movesWithEffect(one.name) ? [] : one.moves))
+  const moving = A.flatMap(compared, (one) => (split && movesWithEffect(one.name) ? [] : one.moves))
   // A patch is made for one version: a patched dependency that would move stops every move, so the lockfile is
   // never made from a tree in which bun leaves a patch out.
   const stops = A.flatMap(input.patched, (patched) =>
@@ -636,27 +681,20 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   )
   // A group's dependencies together, then once why they are held and what moves them.
   const heldGroups = A.sort(
-    R.toEntries(
-      A.groupBy(
-        A.flatMap(judged, (one) =>
-          O.match(one.held, { onNone: () => [], onSome: (hold) => [{ hold, said: one.said }] })
-        ),
-        (one) => String(one.hold.group)
-      )
-    ),
+    R.toEntries(A.groupBy(heldOnes, (one) => String(one.hold.group))),
     Order.mapInput(Order.Number, (entry: readonly [string, unknown]) => Number(entry[0]))
   )
   const heldSaid = A.flatMap(heldGroups, ([, members]) => {
     const first = A.headNonEmpty(members).hold
     return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
-      A.flatMap(members, (member) => member.said),
+      A.map(members, (member) => member.said),
       [DepsFinding.cases.HeldBecause.make({ reason: first.reason })],
       O.match(first.move, { onNone: () => [], onSome: (how) => [DepsFinding.cases.HeldMoves.make({ how })] })
     ])
   })
   const said = A.appendAll(
     heldSaid,
-    A.flatMap(judged, (one) => (O.isSome(one.held) ? [] : one.said))
+    A.map(A.filter(judged, Judgement.$is("Skipped")), (one) => one.said)
   )
   const summary = DepsFinding.cases.Summary.make({
     packages: A.dedupe(A.map(input.asks, (ask) => ask.file)).length,
@@ -860,35 +898,49 @@ export const depsUpdate: {
 
     // Every file is written before the one install, so the lockfile is made from what the files finally say: the
     // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
-    // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
-    // moves, not a tree half moved.
-    const kept = MutableHashMap.empty<string, string>()
+    // before its first write is kept, absent too, and if anything after the first write does not finish (an install
+    // that fails or cannot start, a version-sync that fails, an interruption) all of it goes back, the lockfile too: a
+    // second run then finds the same moves, not a tree half moved.
+    const kept = MutableHashMap.empty<string, O.Option<string>>()
     const keep = Effect.fn("Deps.keep")(function* (file: string): Effect.fn.Return<void, RepoError> {
       const absolute = repo.join(repo.root, file)
-      if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
+      if (MutableHashMap.has(kept, absolute)) return
+      if (!(yield* repo.exists(absolute))) {
+        MutableHashMap.set(kept, absolute, O.none())
+        return
+      }
       const text = yield* repo.text(absolute)
-      MutableHashMap.set(kept, absolute, text)
+      MutableHashMap.set(kept, absolute, O.some(text))
     })
-    yield* keep("bun.lock")
-    yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
-      command: "deps:update",
-      repair: "bun run deps:update",
-      mode
-    })
-    const following = yield* versionSyncPlan()
-    yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    const synced = yield* settle(following, {
-      command: "version-sync",
-      repair: "bun run version-sync -- --write",
-      mode: "write"
-    })
-    const install = yield* packages.install
-    if (install.code !== 0) {
-      yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
-        concurrency: 1,
-        discard: true
+    // Read when it runs: by then `kept` holds every file written.
+    const putBack = Effect.suspend(() =>
+      Effect.forEach(
+        A.fromIterable(kept),
+        ([absolute, before]) =>
+          O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
+        { concurrency: 1, discard: true }
+      )
+    )
+    const moved = Effect.gen(function* () {
+      yield* keep("bun.lock")
+      yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+      yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
+        command: "deps:update",
+        repair: "bun run deps:update",
+        mode
       })
+      const following = yield* versionSyncPlan()
+      yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+      const synced = yield* settle(following, {
+        command: "version-sync",
+        repair: "bun run version-sync -- --write",
+        mode: "write"
+      })
+      const install = yield* packages.install
+      return { synced, install }
+    }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) && exit.value.install.code === 0 ? Effect.void : putBack)))
+    const { synced, install } = yield* moved
+    if (install.code !== 0) {
       const lines = Str.split("\n")(install.output)
       return A.append<DepsFinding, DepsFinding>(
         plan.findings,

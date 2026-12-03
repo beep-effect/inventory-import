@@ -9,11 +9,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries } from "../../Text.schema.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
 /** The paths changed since a commit, the working tree's and untracked ones included, from the repository's root. */
@@ -28,7 +28,7 @@ export const changedSince = Effect.fn("Check.changedSince")(function* (
       path: "git",
       message: `Cannot read changed files: ${diff.stderr}${untracked.stderr}`
     })
-  return A.filter(Str.split("\0")(`${diff.stdout}${untracked.stdout}`), Str.isNonEmpty)
+  return yield* readEntries(`${diff.stdout}${untracked.stdout}`)
 })
 
 /** Every named workspace: its folder from the root, its script names and every dependency it lists. */

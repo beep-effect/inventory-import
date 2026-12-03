@@ -48,6 +48,7 @@ import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestore
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
@@ -238,7 +239,13 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
     "a create, a replace, its take-back and the first import's take-back leave the rows their events say",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ConsistencyTimeout | ItemNotFound | ChangedSince | RpcClientError.RpcClientError,
+      | NotSignedIn
+      | NotPermitted
+      | ConsistencyTimeout
+      | ItemNotFound
+      | ChangedSince
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { client, sent } = yield* hosted

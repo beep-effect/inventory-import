@@ -99,13 +99,15 @@ describe("a staged file's notes", () => {
       Arbitrary.schema(StagedTable),
       Arbitrary.schema(LayoutKinds),
       Arbitrary.schema(Message),
-      Arbitrary.schema(StagedNote.fields.rows),
+      // As a reader writes them: a note names each row once, and each column sits at its own place with its letter.
+      Arbitrary.schema(StagedNote.fields.rows.check(S.isUnique())),
       Arbitrary.schema(Aim),
       Arbitrary.schema(Counts),
       Arbitrary.schema(Shift),
-      Arbitrary.schema(Tier)
+      Arbitrary.schema(Tier),
+      Arbitrary.schema(UploadHead.fields.columns)
     ],
-    ([table, staged, kinds, message, totalRows, aim, drawn, shift, only]) => {
+    ([table, staged, kinds, message, totalRows, aim, drawn, shift, only, columns]) => {
       const counts = countsOf(aim, drawn, shift, only)
       const kindAt = (n: number): LayoutKind => O.getOrThrow(A.get(kinds, n % kinds.length))
       const warnings: ReadonlyArray<Note> = A.map(
@@ -121,7 +123,7 @@ describe("a staged file's notes", () => {
           ...table,
           fileName: staged.fileName,
           headerRowNumber: staged.headerRowNumber,
-          columns: A.map(staged.columns, (column) => Column.make({ ...column, header: column.label })),
+          columns: A.map(columns, (column) => Column.make({ ...column, header: column.label })),
           rows: A.map(staged.rows, (row) =>
             Row.make({
               rowNumber: row.rowNumber,

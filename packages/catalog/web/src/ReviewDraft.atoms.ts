@@ -37,26 +37,34 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { apiNow, nextMicrotask, onceEnded, registryOf } from "@inventory/client/Api"
-import { askWhoIsSignedIn, member, onceSignedInKnown } from "@inventory/client/MemberAtoms"
-import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
-import { thisTab } from "@inventory/client/TabAtoms"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
+import { apiNow, fitsPastThePage, outlivesThePage } from "@inventory/client/Api.runtime"
+import { member } from "@inventory/client/Member.atoms"
+import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
+import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { toastError } from "@inventory/client/Toast.browser"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { hasRole } from "@inventory/kernel/Role"
-import { restored, saved } from "@inventory/review/ReviewDraft"
-import { ReviewState } from "@inventory/review/ReviewTypes"
-import type { ProgressScope, UntickedRows } from "@inventory/review/SavedProgress"
-import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
-import { dropFile, progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { dropFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { restoredReview, storedReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import type { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
@@ -90,7 +98,15 @@ import {
   notSaved
 } from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
-import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
+import {
+  changeView,
+  importReviewOf,
+  importTable,
+  importView,
+  importViewShown,
+  putConfirmed,
+  viewWith
+} from "./Imports.atoms.ts"
 import { linesShown, shown } from "./internal/draftHolds.ts"
 import { waiting } from "./internal/draftSends.ts"
 import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
@@ -104,6 +120,9 @@ const HeldReviewState = ReviewState.pipe(
     })
   )
 )
+
+/** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
+const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
 /**
  * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
@@ -216,7 +235,7 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => taken.kind === "accept")
+  A.every(accepts, (taken) => TakenBackKind.is.accept(taken.kind))
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
@@ -462,7 +481,14 @@ const perform = (input: {
             { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
             { disableChecks: true }
           )
-          yield* call((api) => api.imports.commit({ params: { id }, payload })).pipe(
+          // Sent so that it reaches the server even when the page is left right after the press, while its body is
+          // small enough for the browser to keep (`fitsPastThePage`): a confirm carrying many decisions not saved yet
+          // is sent as before.
+          const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+          yield* call((api) => {
+            const commit = api.imports.commit({ params: { id }, payload })
+            return kept ? outlivesThePage(commit) : commit
+          }).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {
@@ -486,7 +512,22 @@ const perform = (input: {
                   O.match(failureOf(cause), {
                     onNone: () => happened(DraftEvent.cases.ConfirmFailed.make({ id: sent })),
                     onSome: (error) => {
-                      if (S.is(DraftMoved)(error)) return happened(DraftEvent.cases.ConfirmMoved.make({ id: sent }))
+                      if (S.is(DraftMoved)(error)) {
+                        // Refused because the import or a stored item it compares with changed since this screen read
+                        // it: the import, and the catalog's review of it where the screen reads that, are read anew,
+                        // whatever reads this screen holds. A stored item edited on Items changes no answer this screen
+                        // waited on, so a read bounded by the last write it was answered would ask nothing, and the
+                        // review would keep the item as it was.
+                        importView(id).askAgain(registry, O.none())
+                        if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
+                        return happened(
+                          DraftEvent.cases.ConfirmMoved.make({
+                            id: sent,
+                            revision: error.revision,
+                            reason: error.reason
+                          })
+                        )
+                      }
                       if (S.is(AcceptsTakenBack)(error)) {
                         return happened(DraftEvent.cases.ConfirmStale.make({ id: sent, accepts: error.accepts }))
                       }
@@ -514,7 +555,7 @@ const arrivedFrom: {
     {
       revision: view.revision,
       decisions: view.decisions,
-      open: view.status === "open",
+      open: ImportStatus.is.open(view.status),
       // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,

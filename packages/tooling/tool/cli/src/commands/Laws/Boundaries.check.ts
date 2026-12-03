@@ -42,29 +42,48 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
+import { ContextLayer, FamilyName, UiSystemLayer, scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier, relativePathOf } from "../../Specifier.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
+
+/** A TypeScript module the boundaries law reads in a package's `src/` and `test/`: `.ts`, `.mts` or `.tsx`. */
+const ModuleFile = S.String.check(S.isPattern(/\.(m?ts|tsx)$/, { expected: "a .ts, .mts or .tsx file" })).pipe(
+  $I.annoteSchema("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" })
+)
+
+/** A code file at the repository's root: JavaScript or TypeScript, of any module kind. */
+const RootCodeFile = S.String.check(
+  S.isPattern(/\.(c?m?[jt]s|tsx)$/, { expected: "a JavaScript or TypeScript file" })
+).pipe($I.annoteSchema("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
+
+/** A code file beside a package's `src/`, in its `scripts/` or at its root: `.js`, `.mjs`, `.ts`, `.mts` or `.tsx`. */
+const BesideCodeFile = S.String.check(
+  S.isPattern(/\.(m?[jt]s|tsx)$/, { expected: "a .js, .mjs, .ts, .mts or .tsx file" })
+).pipe($I.annoteSchema("BesideCodeFile", { description: "A code file in a package's scripts/ or at its root" }))
 
 /**
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
@@ -130,6 +149,17 @@ export const BoundariesFinding = S.TaggedUnion({
   IntoScratchpad: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     specifier: S.String.pipe(S.annotateKey({ description: "What it imports: the scratchpad's name or a path into it" }))
+  },
+  UnknownFamily: {
+    name: S.String.pipe(S.annotateKey({ description: "The workspace whose beep.family the law does not know" })),
+    word: S.Option(S.String).pipe(S.annotateKey({ description: "The family it names, or none when it names none" })),
+    accepted: S.Array(S.String).pipe(S.annotateKey({ description: "The families the law knows" }))
+  },
+  UnknownLayer: {
+    name: S.String.pipe(S.annotateKey({ description: "The workspace whose beep.layer its family does not take" })),
+    family: S.String.pipe(S.annotateKey({ description: "Its family" })),
+    word: S.Option(S.String).pipe(S.annotateKey({ description: "The layer it names, or none when it names none" })),
+    accepted: S.Array(S.String).pipe(S.annotateKey({ description: "The layers its family takes, none for most" }))
   }
 }).pipe(
   $I.annoteSchema("BoundariesFinding", { description: "Every workspace within its row, or each import against it" })
@@ -261,6 +291,25 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
+  export namespace UnknownFamily {
+    export interface Encoded {
+      readonly _tag: "UnknownFamily"
+      readonly name: string
+      readonly word: O.Option<string>
+      readonly accepted: ReadonlyArray<string>
+    }
+  }
+  export type UnknownLayer = Extract<BoundariesFinding, { readonly _tag: "UnknownLayer" }>
+  export namespace UnknownLayer {
+    export interface Encoded {
+      readonly _tag: "UnknownLayer"
+      readonly name: string
+      readonly family: string
+      readonly word: O.Option<string>
+      readonly accepted: ReadonlyArray<string>
+    }
+  }
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -276,6 +325,8 @@ export declare namespace BoundariesFinding {
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
     | IntoScratchpad.Encoded
+    | UnknownFamily.Encoded
+    | UnknownLayer.Encoded
 }
 
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
@@ -319,27 +370,160 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   IntoScratchpad: ({ where, specifier }) =>
     err(
       `  ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+    ),
+  UnknownFamily: ({ name, word, accepted }) =>
+    err(
+      `  ${name} ${O.match(word, { onNone: () => "names no family", onSome: (family) => `names the family "${family}", which the boundaries law does not know` })} (beep.family in its package.json): name one of ${A.join(accepted, ", ")}`
+    ),
+  UnknownLayer: ({ name, family, word, accepted }) =>
+    err(
+      `  ${name} ${O.match(word, { onNone: () => "names no layer", onSome: (layer) => `names the layer "${layer}"` })} (beep.layer in its package.json), ${A.match(
+        accepted,
+        {
+          onEmpty: () => `and a ${family} package names none: take it out`,
+          onNonEmpty: (layers) => `and a ${family} package names one of ${A.join(layers, ", ")}`
+        }
+      )}`
     )
 })
 
-interface Kind {
-  readonly family: string
-  readonly context: string | undefined
-  readonly layer: string | undefined
+/**
+ * The families with no layer and nothing of their own to tell apart: the foundation, the kernel, a driver, the web kit,
+ * the repository's tools, its infrastructure and its ontology.
+ */
+const PlainFamily = FamilyName.pick(["foundation", "kernel", "drivers", "web-kit", "tooling", "infra", "ontology"])
+type PlainFamily = typeof PlainFamily.Type
+
+/**
+ * What a workspace is, for the table: an app, a layer of a context (with the context it belongs to), a package of the
+ * design system (with its layer when it names one), or a package of one of the plain families.
+ *
+ * @category schemas
+ */
+const WorkspaceKind = S.TaggedUnion({
+  App: {},
+  Context: {
+    context: S.Option(S.String).pipe(S.annotateKey({ description: "The context it belongs to, as beep.context says" })),
+    layer: ContextLayer.pipe(S.annotateKey({ description: "Its layer of the context" }))
+  },
+  UiSystem: {
+    layer: S.Option(UiSystemLayer).pipe(S.annotateKey({ description: "Its layer of the design system, when named" }))
+  },
+  Plain: {
+    family: PlainFamily.pipe(S.annotateKey({ description: "Its family" }))
+  }
+}).pipe($I.annoteSchema("WorkspaceKind", { description: "What a workspace is, for the boundaries table" }))
+
+/** The decoded value of `WorkspaceKind`. */
+type WorkspaceKind = typeof WorkspaceKind.Type
+
+/** The encoded value of `WorkspaceKind` and of each member, written out. */
+declare namespace WorkspaceKind {
+  export type Context = Extract<WorkspaceKind, { readonly _tag: "Context" }>
+  export namespace App {
+    export interface Encoded {
+      readonly _tag: "App"
+    }
+  }
+  export namespace Context {
+    export interface Encoded {
+      readonly _tag: "Context"
+      readonly context: O.Option<string>
+      readonly layer: ContextLayer.Encoded
+    }
+  }
+  export namespace UiSystem {
+    export interface Encoded {
+      readonly _tag: "UiSystem"
+      readonly layer: O.Option<UiSystemLayer.Encoded>
+    }
+  }
+  export namespace Plain {
+    export interface Encoded {
+      readonly _tag: "Plain"
+      readonly family: Exclude<FamilyName.Encoded, "app" | "context" | "ui-system">
+    }
+  }
+  export type Encoded = App.Encoded | Context.Encoded | UiSystem.Encoded | Plain.Encoded
 }
 
-/** What a workspace is, for the table: its family, and for a context package its context and layer. */
-const kindOf = (workspace: Workspace): Kind =>
-  Str.includes("/apps/")(workspace.dir)
-    ? { family: "app", context: undefined, layer: undefined }
-    : {
-        family: O.getOrElse(
-          O.flatMap(workspace.manifest.beep, (block) => block.family),
-          () => "unknown"
-        ),
-        context: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.context)),
-        layer: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.layer))
-      }
+/** The family a kind is, as `beep.family` names it. */
+const familyOf: (kind: WorkspaceKind) => FamilyName = WorkspaceKind.match({
+  App: (): FamilyName => "app",
+  Context: (): FamilyName => "context",
+  UiSystem: (): FamilyName => "ui-system",
+  Plain: ({ family }): FamilyName => family
+})
+
+/** The layer of a context a kind is, when it is a context's package. */
+const contextLayerOf = (kind: WorkspaceKind): O.Option<ContextLayer> =>
+  WorkspaceKind.guards.Context(kind) ? O.some(kind.layer) : O.none()
+
+/** Why a workspace's `beep` block is not one the table knows: its family, or its layer for that family. */
+type Unknown = Data.TaggedEnum<{
+  readonly Family: { readonly word: O.Option<string> }
+  readonly Layer: {
+    readonly family: FamilyName
+    readonly word: O.Option<string>
+    readonly accepted: ReadonlyArray<string>
+  }
+}>
+const Unknown = Data.taggedEnum<Unknown>()
+
+/**
+ * What a workspace is, for the table: an app by its folder, or what its `beep` block says. A family the table does not
+ * know, a layer its family does not take, or a context's package with no layer is refused, each with the words that
+ * would do (part 12 of step 7, the orchestrator's choice of 2026-12-01).
+ */
+const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => {
+  if (Str.includes("/apps/")(workspace.dir)) return Result.succeed(WorkspaceKind.cases.App.make({}))
+  const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
+  const context = O.flatMap(workspace.manifest.beep, (block) => block.context)
+  const layer = O.flatMap(workspace.manifest.beep, (block) => block.layer)
+  // None of the plain families takes a layer: one named is refused.
+  const plainOf = (named: PlainFamily): Result.Result<WorkspaceKind, Unknown> =>
+    O.isSome(layer)
+      ? Result.fail(Unknown.Layer({ family: named, word: layer, accepted: [] }))
+      : Result.succeed(WorkspaceKind.cases.Plain.make({ family: named }))
+  return O.match(O.filter(family, S.is(FamilyName)), {
+    onNone: () => Result.fail(Unknown.Family({ word: family })),
+    onSome: (named) =>
+      FamilyName.match(named, {
+        app: () => Result.succeed(WorkspaceKind.cases.App.make({})),
+        context: () =>
+          O.match(O.filter(layer, S.is(ContextLayer)), {
+            onNone: () => Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
+            onSome: (contextLayer) => Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
+          }),
+        "ui-system": () =>
+          O.match(layer, {
+            onNone: () => Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.none() })),
+            onSome: (word) =>
+              S.is(UiSystemLayer)(word)
+                ? Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.some(word) }))
+                : Result.fail(Unknown.Layer({ family: named, word: layer, accepted: UiSystemLayer.literals }))
+          }),
+        foundation: () => plainOf("foundation"),
+        kernel: () => plainOf("kernel"),
+        drivers: () => plainOf("drivers"),
+        "web-kit": () => plainOf("web-kit"),
+        tooling: () => plainOf("tooling"),
+        infra: () => plainOf("infra"),
+        ontology: () => plainOf("ontology")
+      })
+  })
+}
+
+/** The finding a workspace's unknown word gives, under its name. */
+const unknownFinding: {
+  (name: string): (unknown: Unknown) => BoundariesFinding
+  (unknown: Unknown, name: string): BoundariesFinding
+} = dual(2, (unknown: Unknown, name: string): BoundariesFinding =>
+  Unknown.$match(unknown, {
+    Family: ({ word }) => BoundariesFinding.cases.UnknownFamily.make({ name, word, accepted: FamilyName.literals }),
+    Layer: ({ family, word, accepted }) => BoundariesFinding.cases.UnknownLayer.make({ name, family, word, accepted })
+  })
+)
 
 /**
  * A context package's row. Neither a domain nor a host reads another context's domain, where that domain's aggregates and
@@ -348,26 +532,28 @@ const kindOf = (workspace: Workspace): Kind =>
  * model's Worker, an app, which may import both (host-09).
  */
 const contextMay: {
-  (b: Kind): (a: Kind) => boolean
-  (a: Kind, b: Kind): boolean
-} = dual(2, (a: Kind, b: Kind): boolean => {
-  const own = a.context === b.context
-  if (b.family === "kernel") return true
-  if (a.layer === "contract") return false
-  if (a.layer === "domain") return own && b.layer === "contract"
-  if (a.layer === "host") {
-    return (own && (b.layer === "domain" || b.layer === "contract")) || b.layer === "contract" || b.family === "drivers"
-  }
-  if (a.layer === "web") {
-    return (
-      (own && (b.layer === "contract" || b.layer === "domain")) ||
-      b.family === "ui-system" ||
-      b.family === "web-kit" ||
+  (b: WorkspaceKind): (a: WorkspaceKind.Context) => boolean
+  (a: WorkspaceKind.Context, b: WorkspaceKind): boolean
+} = dual(2, (a: WorkspaceKind.Context, b: WorkspaceKind): boolean => {
+  const to = familyOf(b)
+  const toLayer = contextLayerOf(b)
+  // Two packages of one context: the same context, or both of none, as the table read it before it was typed.
+  const own = WorkspaceKind.guards.Context(b) && O.makeEquivalence(Str.Equivalence)(a.context, b.context)
+  const ownLayerIs = (layers: ReadonlyArray<ContextLayer>): boolean =>
+    own && O.exists(toLayer, (layer) => A.contains(layers, layer))
+  if (FamilyName.is.kernel(to)) return true
+  return ContextLayer.match(a.layer, {
+    contract: () => false,
+    domain: () => ownLayerIs(["contract"]),
+    host: () =>
+      ownLayerIs(["domain", "contract"]) || O.exists(toLayer, ContextLayer.is.contract) || FamilyName.is.drivers(to),
+    web: () =>
+      ownLayerIs(["contract", "domain"]) ||
+      FamilyName.is["ui-system"](to) ||
+      FamilyName.is["web-kit"](to) ||
       // A driver's browser half (Better Auth's client as Effects, `@beep/better-auth/Client`): Benjamin, 2026-11-26.
-      b.family === "drivers"
-    )
-  }
-  return false
+      FamilyName.is.drivers(to)
+  })
 })
 
 /**
@@ -387,19 +573,29 @@ const contextMay: {
  * @category rules
  */
 export const allowed =
-  (a: Kind) =>
-  (b: Kind): boolean => {
-    if (b.family === "tooling" || b.family === "infra") return false
-    if (b.family === "ontology") return false
-    if (a.family === "app") return true
-    if (b.family === "app") return false
-    if (b.family === "foundation") return true
-    if (a.family === "ontology") return b.family === "kernel" || (b.family === "context" && b.layer === "contract")
-    if (a.family === "drivers") return b.family === "drivers"
-    if (a.family === "ui-system") return b.family === "ui-system"
-    if (a.family === "web-kit") return b.family === "kernel"
-    if (a.family === "context") return contextMay(a, b)
-    return false
+  (a: WorkspaceKind) =>
+  (b: WorkspaceKind): boolean => {
+    const to = familyOf(b)
+    if (FamilyName.is.tooling(to) || FamilyName.is.infra(to)) return false
+    if (FamilyName.is.ontology(to)) return false
+    if (WorkspaceKind.guards.App(a)) return true
+    if (FamilyName.is.app(to)) return false
+    if (FamilyName.is.foundation(to)) return true
+    return WorkspaceKind.match(a, {
+      App: () => true,
+      Context: (context) => contextMay(context, b),
+      UiSystem: () => FamilyName.is["ui-system"](to),
+      Plain: ({ family }) =>
+        PlainFamily.match(family, {
+          ontology: () => FamilyName.is.kernel(to) || O.exists(contextLayerOf(b), ContextLayer.is.contract),
+          drivers: () => FamilyName.is.drivers(to),
+          "web-kit": () => FamilyName.is.kernel(to),
+          foundation: () => false,
+          kernel: () => false,
+          tooling: () => false,
+          infra: () => false
+        })
+    })
   }
 
 /**
@@ -433,8 +629,12 @@ export const workerEntry = "Worker"
 export const modelApp = "@inventory/model-app"
 
 /** Who a workspace is to the registry of kinds: the app, a layer of a context, or nobody it has a row for. */
-const importerOf = (kind: Kind): O.Option<Importer> =>
-  kind.family === "app" ? O.some<Importer>("app") : S.decodeUnknownOption(Importer)(kind.layer)
+const importerOf: (kind: WorkspaceKind) => O.Option<Importer> = WorkspaceKind.match({
+  App: () => O.some<Importer>("app"),
+  Context: ({ layer }) => O.some<Importer>(layer),
+  UiSystem: () => O.none<Importer>(),
+  Plain: () => O.none<Importer>()
+})
 
 /**
  * Whether the registry closes the file an entry of a context's package names to an importer: the finding's parts when
@@ -457,12 +657,34 @@ const closedTo = ({
     )
   )
 
+/** A pattern key of `exports`: what comes before its one `*`, and after. */
+class KeyPattern extends S.Opaque<KeyPattern, { readonly brand: unique symbol }>()(
+  S.Struct({
+    prefix: S.String.pipe(S.annotateKey({ description: "What the key holds before its *" })),
+    suffix: S.String.pipe(S.annotateKey({ description: "What the key holds after its *" }))
+  }).pipe($I.annoteSchema("KeyPattern", { description: "A pattern key of exports, split at its one *" }))
+) {}
+/** `KeyPattern` as it is written. */
+declare namespace KeyPattern {
+  export interface Encoded {
+    readonly prefix: string
+    readonly suffix: string
+  }
+}
+
+/** A key of `exports` written as a pattern, read at its one `*`; a key with no `*`, or two, is no pattern. */
+const PatternKeyText = S.String.check(S.isPattern(/^[^*]*\*[^*]*$/, { expected: "a key with one *" })).pipe(
+  S.decodeTo(S.toType(KeyPattern), {
+    decode: SchemaGetter.transform((key: string) => {
+      const parts = Str.split("*")(key)
+      return KeyPattern.make({ prefix: A.headNonEmpty(parts), suffix: A.lastNonEmpty(parts) })
+    }),
+    encode: SchemaGetter.transform(({ prefix, suffix }: KeyPattern.Encoded) => `${prefix}*${suffix}`)
+  })
+)
+
 /** A key of `exports` written as a pattern, split at its one `*`. */
-const patternOf = (key: string): O.Option<{ readonly prefix: string; readonly suffix: string }> =>
-  O.flatMap(
-    O.liftPredicate(Str.split("*")(key), (parts) => A.length(parts) === 2),
-    (parts) => O.all({ prefix: A.get(parts, 0), suffix: A.get(parts, 1) })
-  )
+const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternKeyText)(key)
 
 /**
  * The target an entry of `exports` gives a subpath, as node resolves it: the key as written, else the pattern whose
@@ -545,22 +767,6 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
   S.Struct({ dependencies: Declared, devDependencies: Declared })
 ) {}
 
-const packageOf = (specifier: string): string =>
-  Str.startsWith("@")(specifier)
-    ? A.join(A.take(Str.split("/")(specifier), 2), "/")
-    : A.head(Str.split("/")(specifier)).pipe(O.getOrElse(() => specifier))
-
-// A package's name as npm allows it, with or without a scope and a path inside it: the app's own `@/` alias and a
-// path are not one.
-const packageName = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*(?:\/[A-Za-z0-9._~@/-]*)?(?:\?[a-z]+)?$/
-
-/**
- * True for a specifier that names a package to install: not a path, not a built-in of the runtime, not one of the
- * build's own modules.
- */
-const isThirdParty = (specifier: string): boolean =>
-  packageName.test(specifier) && !/^(node|bun|virtual|cloudflare):/.test(specifier)
-
 /**
  * Checks every workspace under `apps` and `packages`.
  *
@@ -574,7 +780,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(
-    A.map(workspaces, (workspace) => [O.getOrElse(workspace.manifest.name, () => "undefined"), workspace] as const)
+    A.flatMap(workspaces, (workspace) =>
+      A.map(O.toArray(workspace.manifest.name), (name) => [name, workspace] as const)
+    )
   )
   // The workspace a path is in: the deepest whose folder holds it.
   const ownerOf = (path: string): O.Option<string> =>
@@ -596,7 +804,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const files = yield* repo.files(dir)
-    return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && /\.(m?ts|tsx)$/.test(file))
+    return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && S.is(ModuleFile)(file))
   })
   // The scratchpad: its folder, and its package's name when it is there.
   const scratchDir = repo.join(repo.root, scratchpadFolder)
@@ -611,13 +819,20 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     (specifier: string): (file: string) => boolean
     (file: string, specifier: string): boolean
   } = dual(2, (file: string, specifier: string): boolean => {
-    const path = Str.replace(/^!/, "")(specifier)
-    if (O.contains(scratchName, packageOf(path))) return true
-    if (Str.startsWith(".")(path)) {
-      return Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`)
+    const climbs = (path: string): boolean => {
+      const parts = Str.split("/")(path)
+      return A.contains(parts, "..") && A.contains(parts, scratchpadFolder)
     }
-    const parts = Str.split("/")(path)
-    return !packageName.test(path) && A.contains(parts, "..") && A.contains(parts, scratchpadFolder)
+    return O.exists(
+      readModuleSpecifier(specifier),
+      ModuleSpecifierParts.match({
+        package: ({ name }) => O.contains(scratchName, name),
+        relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
+        alias: ({ path }) => climbs(path),
+        absolute: ({ written }) => climbs(written),
+        builtin: () => false
+      })
+    )
   })
   // What a file names besides its imports: the paths of `import.meta.glob`, and in a stylesheet, `@import` and
   // `@source`. Either pulls files into a build.
@@ -668,7 +883,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   // The repository's own files at its root (alchemy.run.ts is what a deploy runs) and its own package.json.
   const rootEntries = yield* repo.entries(repo.root)
   const rootFiles = A.map(
-    A.filter(rootEntries, (entry) => !entry.directory && /\.(c?m?[jt]s|tsx)$/.test(entry.name)),
+    A.filter(rootEntries, (entry) => !entry.directory && S.is(RootCodeFile)(entry.name)),
     (entry) => entry.path
   )
   const fromRootFiles = yield* Effect.forEach(
@@ -690,9 +905,19 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const perWorkspace = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
-      const name = O.getOrElse(workspace.manifest.name, () => "undefined")
-      const kind = kindOf(workspace)
-      const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))
+      // A workspace with no name is named by its folder, never as "undefined".
+      const name = O.getOrElse(workspace.manifest.name, () => repo.relative(workspace.dir, repo.root))
+      // A word the table does not know is refused once, on this workspace's own line. Nothing is asked of its row
+      // here, and no row is asked against it elsewhere: an import of it is not refused a second time.
+      const known = kindOf(workspace)
+      const kind = Result.getSuccess(known)
+      const fromKind = Result.match(known, {
+        onFailure: (unknown) => A.of(unknownFinding(unknown, name)),
+        onSuccess: () => A.empty<BoundariesFinding>()
+      })
+      const kindIn = (other: string): O.Option<WorkspaceKind> =>
+        O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
+      const may = (other: string): boolean => !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
       const forCode = R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })
@@ -700,20 +925,14 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const declared = A.filter(forTests, (dependency) => R.has(byName, dependency))
       // The stack test's exception (`localStackEntry`): an infra package, declared by an app for its tests only.
       const isInfra = (other: string): boolean =>
-        R.get(byName, other).pipe(
-          O.map(kindOf),
-          O.exists((other) => other.family === "infra")
-        )
+        O.exists(kindIn(other), (found) => FamilyName.is.infra(familyOf(found)))
       const forStackTest = (dependency: string): boolean =>
-        kind.family === "app" && isInfra(dependency) && !A.contains(forCode, dependency)
+        O.exists(kind, WorkspaceKind.guards.App) && isInfra(dependency) && !A.contains(forCode, dependency)
       // The model Worker's exception (`workerEntry`): the one app it names, declared by an infra package.
       const forStack = (dependency: string): boolean =>
-        kind.family === "infra" &&
+        O.exists(kind, (own) => FamilyName.is.infra(familyOf(own))) &&
         dependency === modelApp &&
-        R.get(byName, dependency).pipe(
-          O.map(kindOf),
-          O.exists((other) => other.family === "app")
-        )
+        O.exists(kindIn(dependency), WorkspaceKind.guards.App)
       // The registry's question, of an import the row allows: what kind of file the entry names in a context's
       // package, and whether this workspace is one the kind is for.
       const closedKind = ({
@@ -726,9 +945,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         readonly where: string
       }): ReadonlyArray<BoundariesFinding> =>
         O.all({
-          from: importerOf(kind),
+          from: O.flatMap(kind, importerOf),
           target: R.get(byName, imported).pipe(
-            O.filter((other) => kindOf(other).family === "context"),
+            O.filter((other) => O.exists(Result.getSuccess(kindOf(other)), WorkspaceKind.guards.Context)),
             O.flatMap((other) =>
               resolveExport({
                 exports: { ...other.manifest.exports },
@@ -763,13 +982,13 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const underScripts = yield* repo.files(repo.join(workspace.dir, "scripts"))
       const inScripts = A.filter(
         underScripts,
-        (file) => !Str.includes("/node_modules/")(file) && /\.(m?[jt]s|tsx)$/.test(file)
+        (file) => !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file)
       )
       const atRoot = yield* repo.entries(workspace.dir)
       const beside = A.appendAll(
         inScripts,
         A.map(
-          A.filter(atRoot, (entry) => !entry.directory && /\.(m?[jt]s|tsx)$/.test(entry.name)),
+          A.filter(atRoot, (entry) => !entry.directory && S.is(BesideCodeFile)(entry.name)),
           (entry) => entry.path
         )
       )
@@ -789,18 +1008,15 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const manifestFile = repo.join(workspace.dir, "package.json")
       const manifestText = yield* repo.text(manifestFile)
       const fromImportsMap = mappedInto(manifestFile, manifestText)
-      const fromExports =
-        kind.family === "context"
-          ? O.match(S.decodeUnknownOption(Layer)(kind.layer), {
-              onNone: () => A.empty<BoundariesFinding>(),
-              onSome: (layer) =>
-                keysAgainstKinds({
-                  where: repo.relative(manifestFile, repo.root),
-                  layer,
-                  exports: { ...workspace.manifest.exports }
-                })
-            })
-          : A.empty<BoundariesFinding>()
+      const fromExports = O.match(O.flatMap(kind, contextLayerOf), {
+        onNone: () => A.empty<BoundariesFinding>(),
+        onSome: (layer) =>
+          keysAgainstKinds({
+            where: repo.relative(manifestFile, repo.root),
+            layer,
+            exports: { ...workspace.manifest.exports }
+          })
+      })
       const fromFiles = yield* Effect.forEach(
         A.appendAll(
           A.map(inSrc, (file) => ({ file, code: true })),
@@ -825,10 +1041,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                   return O.some(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
                 }
                 if (!Str.startsWith(".")(specifier)) return O.none()
-                if (kind.family !== "app" && Str.includes("apps/")(specifier)) {
+                if (!O.exists(kind, WorkspaceKind.guards.App) && Str.includes("apps/")(specifier)) {
                   return O.some(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
                 }
-                const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
+                const reached = O.flatMap(relativePathOf(specifier), (path) =>
+                  ownerOf(repo.resolve(repo.dirname(file), path))
+                )
                 return O.isSome(reached) && reached.value !== workspace.dir
                   ? O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
                   : O.none()
@@ -842,11 +1060,13 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
                   const byPath = pathFinding(specifier)
                   if (O.isSome(byPath)) return A.of(byPath.value)
-                  const imported = packageOf(specifier)
+                  // A path, a built-in or an alias names no package: what a path breaks is asked above.
+                  const packageNamed = packageNameOf(specifier)
+                  if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
+                  const imported = packageNamed.value
                   if (imported === name) return A.empty<BoundariesFinding>()
                   if (!R.has(byName, imported)) {
-                    if (!isThirdParty(specifier) || A.contains(thirdParty, imported))
-                      return A.empty<BoundariesFinding>()
+                    if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
                     // Declared by the workspace for its tests only: said as that, with where to move it.
                     return A.contains(forTests, imported)
                       ? testOnlyFinding(imported)
@@ -873,7 +1093,14 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
           ),
         { concurrency: 1 }
       )
-      return A.flatten([fromManifest, fromExports, A.flatten(fromFiles), A.flatten(fromBeside), fromImportsMap])
+      return A.flatten([
+        fromKind,
+        fromManifest,
+        fromExports,
+        A.flatten(fromFiles),
+        A.flatten(fromBeside),
+        fromImportsMap
+      ])
     }),
     { concurrency: 1 }
   )

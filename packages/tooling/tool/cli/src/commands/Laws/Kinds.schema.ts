@@ -26,10 +26,13 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { RepoPath } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Kinds.schema")
 
@@ -84,6 +87,27 @@ export declare namespace Layer {
     | "app"
     | "library"
 }
+
+/**
+ * A layer as a refusal names it: "a domain", "an app", "the kernel".
+ *
+ * @category models
+ */
+export const layerWords: (layer: Layer) => string = Layer.match({
+  contract: () => "a contract",
+  domain: () => "a domain",
+  host: () => "a host",
+  web: () => "a web",
+  kernel: () => "the kernel",
+  driver: () => "a driver",
+  client: () => "the client",
+  review: () => "the review kit",
+  infra: () => "the infrastructure",
+  ontology: () => "the ontology",
+  tool: () => "a tool",
+  app: () => "an app",
+  library: () => "a library"
+})
 
 /**
  * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
@@ -297,14 +321,34 @@ const outside: ReadonlyArray<Layer> = [
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
+ * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values
+ * (explorations/module-taxonomy, 2026-11-29, a UI shape is a file for each exported shape), and the review region's
+ * are since step 10 of goals/ui-grammar.
+ */
+const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
+/**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
  * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
  * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
  * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
  * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
- * (`opensToOthers`); the app's web folder opens none.
+ * (`opensToOthers`), the client at step 9 (`opensFromTheClient`), the review region at step 10 (`opensFromTheReview`);
+ * the app's web folder opens none.
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
+/**
+ * The client opens the kinds other packages read of it, counted at step 9 of goals/ui-grammar: atoms, runtime, rules,
+ * browser and schema (catalog-web reads `Commit` and `PredictAt`, two wire shapes). It is the one package of its layer,
+ * so the layer's row is its row.
+ */
+const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
+/**
+ * The review region opens the kinds other packages read of it, counted at step 10 of goals/ui-grammar: value, rules,
+ * component (`ReviewRegion`), data (`defaultReviewWords`, read by catalog-web's tests), atoms (`kept`, `progressOf`),
+ * hook (`useSavedProgress`) and browser (`dropFile`). Its runtime files stay closed. It is the one package of its layer,
+ * so the layer's row is its row.
+ */
+const opensFromTheReview: ReadonlyArray<Layer> = ["review"]
 /**
  * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
  * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
@@ -392,14 +436,15 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: [...words, "web", "review", "app", "library"],
     elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
-    exportedBy: [...words, ...opensToOthers],
+    exportedBy: [...words, ...opensToOthers, ...opensFromTheReview],
     folder: O.some("values"),
     uiHolds: O.some("shape")
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
-    heldBy: plain,
-    importedBy: everyone
+    heldBy: plainButTheReview,
+    importedBy: everyone,
+    exportedBy: opensFromTheClient
   }),
   read: Kind.make({
     declares: "what an endpoint answers",
@@ -481,7 +526,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: [...words, ...opensToTheApp, ...opensToOthers],
+    exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("functions")
   }),
   aggregate: Kind.make({
@@ -622,7 +667,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("atoms")
   }),
   runtime: Kind.make({
@@ -639,7 +684,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
         "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
     importedBy: screens,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
     uiHolds: O.some("runtime")
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
@@ -680,7 +725,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a table of constants",
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     uiHolds: O.some("constants")
   }),
   vocab: Kind.make({
@@ -701,7 +746,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
     heldBy: ["web", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     extension: "tsx",
     uiHolds: O.some("components")
   }),
@@ -711,14 +756,14 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "driver", "review", "app", "library"],
     elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
     importedBy: everyone,
-    exportedBy: opensToOthers,
+    exportedBy: [...opensToOthers, ...opensFromTheReview],
     uiHolds: O.some("hooks")
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToOthers,
+    exportedBy: [...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("browser")
   }),
   check: Kind.make({
@@ -746,6 +791,64 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
   `./*.${kind}`,
   `./src/*.${kind}.${O.match(R.get(kinds, kind), { onNone: () => "ts", onSome: (known) => known.extension })}`
 ]
+
+/**
+ * A package's pattern key read for the kind it names: `component` of `./*.component`. Encoded, the key `patternKey`
+ * writes for the kind. Any other form is refused.
+ *
+ * @example S.decodeOption(KindKey)("./*.component") // Some("component")
+ * @category schemas
+ */
+export const KindKey = S.String.check(
+  S.isPattern(/^\.\/\*\.[a-z-]+$/, { expected: "a key of the form ./*.<kind>" })
+).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.slice(4)),
+    encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
+  }),
+  $I.annoteSchema("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+)
+
+/** The decoded value of `KindKey`. */
+export type KindKey = typeof KindKey.Type
+
+/** The encoded value of `KindKey`, written out. */
+export declare namespace KindKey {
+  export type Encoded = string
+}
+
+/** The word an import specifier ends in before any extension: `view` of `./X.view.ts`, `./X.view.js` and `./X.view`. */
+const specifierEnding = (written: string): O.Option<string> => {
+  const specifier = Str.replace(/\.jsx?$/, "")(written)
+  return O.orElse(endingOf(specifier), () =>
+    O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))
+  )
+}
+
+/**
+ * The kind an import specifier names by its ending, when the registry knows it: `view` of `./X.view.ts`, `./X.view.js`
+ * and `./X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
+ * kind.
+ *
+ * @category schemas
+ */
+export const SpecifierKind = S.String.pipe(
+  S.decodeTo(S.Option(S.String), {
+    decode: SchemaGetter.transform((written: string) =>
+      O.filter(specifierEnding(written), (ending) => R.has(kinds, ending))
+    ),
+    encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
+  }),
+  $I.annoteSchema("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+)
+
+/** The decoded value of `SpecifierKind`. */
+export type SpecifierKind = typeof SpecifierKind.Type
+
+/** The encoded value of `SpecifierKind`, written out. */
+export declare namespace SpecifierKind {
+  export type Encoded = string
+}
 
 /**
  * Endings that say what a kind above says, each with that kind's ending: a file with one is renamed.
@@ -876,12 +979,13 @@ export declare namespace Placement {
 }
 
 /**
- * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`.
+ * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`, read
+ * through `RepoPath`.
  *
  * @category rules
  */
 export const endingOf = (file: string): O.Option<string> =>
-  O.flatMap(Str.match(/\.([a-z-]+)\.(m|c)?tsx?$/)(A.lastNonEmpty(Str.split("/")(file))), (found) => A.get(found, 1))
+  O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
@@ -903,7 +1007,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
  *
- * @example place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true }) // Placement.cases.Internal
+ * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
  */
 export const place = ({

@@ -9,7 +9,8 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
-import type * as PlatformError from "effect/PlatformError"
+import * as Random from "effect/Random"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -20,30 +21,65 @@ import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
+/**
+ * Where a run's log goes: a file of this run's own, which it removes after; the file `--log-file` names; or, for a
+ * bare `--log-file`, the newest of turbo's own logs, the named file (or this run's own) when there is none.
+ */
+const LogChoice = S.TaggedUnion({
+  Owned: { path: S.String.pipe(S.annotateKey({ description: "This run's own log, removed after" })) },
+  Given: { path: S.String.pipe(S.annotateKey({ description: "The log --log-file names" })) },
+  Latest: { fallback: S.String.pipe(S.annotateKey({ description: "The log read when turbo kept none" })) }
+})
+type LogChoice = typeof LogChoice.Type
+
+/** Where the arguments put the log, `--log-file=<path>` before `--log-file <path>`; `own` when they name none. */
+const logChoiceOf = ({ args, own }: { readonly args: ReadonlyArray<string>; readonly own: string }): LogChoice => {
+  const supplied = O.map(
+    A.findFirst(args, (arg) => Str.startsWith("--log-file=")(arg)),
+    Str.slice(11)
+  )
+  const bare = A.findFirstIndex(args, (arg) => arg === "--log-file")
+  const barePath = O.flatMap(bare, (index) => A.get(args, index + 1).pipe(O.filter((arg) => !Str.startsWith("-")(arg))))
+  const given = O.orElse(supplied, () => barePath)
+  if (O.isSome(bare) && O.isNone(barePath)) {
+    return LogChoice.cases.Latest.make({ fallback: O.getOrElse(supplied, () => own) })
+  }
+  return O.match(given, {
+    onNone: () => LogChoice.cases.Owned.make({ path: own }),
+    onSome: (path) => LogChoice.cases.Given.make({ path })
+  })
+}
+
+/** The log's path as the arguments name it, or this run's own. */
+const pathOf: (choice: LogChoice) => string = LogChoice.match({
+  Owned: ({ path }) => path,
+  Given: ({ path }) => path,
+  Latest: ({ fallback }) => fallback
+})
+
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
 export const checkRun = Effect.fn("Check.run")(function* (
   args: ReadonlyArray<string>
-): Effect.fn.Return<
-  void,
-  RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
-> {
+): Effect.fn.Return<void, RepoError | CheckRunFailed, Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope> {
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
     return yield* RepoError.make({ path: "check run", message: "Supply a command, for example turbo run check" })
-  const suppliedLog = A.findFirst(args, (arg) => Str.startsWith("--log-file=")(arg))
-  const bareLog = A.findFirstIndex(args, (arg) => arg === "--log-file")
-  const barePath = O.flatMap(bareLog, (index) =>
-    A.get(args, index + 1).pipe(O.filter((arg) => !Str.startsWith("-")(arg)))
+  // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
+  const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
+  const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
+  const ownsLog = LogChoice.guards.Owned(choice)
+  const structuredPath = pathOf(choice)
+  // The records before the run, to know which one is this run's. Without them the check still runs and keeps its exit
+  // code: only the attribution of a record, and so its diagnostics, is given up.
+  const before = yield* checkRuns().pipe(
+    Effect.asSome,
+    Effect.catchTag("RepoError", (error) =>
+      Console.error(
+        `Check summary unavailable: the run records could not be listed before the run (${error.message}), so no record is taken as this run's. The check runs.`
+      ).pipe(Effect.as(O.none<ReadonlyArray<{ readonly name: string }>>()))
+    )
   )
-  const ownsLog = O.isNone(suppliedLog) && O.isNone(bareLog)
-  const structuredPath = O.getOrElse(
-    O.orElse(O.map(suppliedLog, Str.slice(11)), () => barePath),
-    () => ".turbo/check-output.json"
-  )
-  if (ownsLog) yield* repo.remove(repo.resolve(repo.root, structuredPath))
-  const before = yield* checkRuns()
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -76,16 +112,30 @@ export const checkRun = Effect.fn("Check.run")(function* (
         RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
       )
     )
-  const code = yield* handle.exitCode
+  // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
+  const code = yield* handle.exitCode.pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({
+        path: command.value,
+        message: `${command.value} ended without an exit code, stopped by a signal: ${cause.message}`
+      })
+    )
+  )
   const after = yield* checkRuns().pipe(
     Effect.catchTag("RepoError", (error) =>
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
     )
   )
-  const fresh = A.findFirst(after, (entry) => !A.some(before, (old) => old.name === entry.name))
+  // This run's record is the one new record. Two or more mean another check ran here at the same time, and turbo's
+  // records say nothing that tells which is this run's: none is taken, rather than one that may be the other's.
+  const appeared = O.map(before, (known) =>
+    A.filter(after, (entry) => !A.some(known, (old) => old.name === entry.name))
+  )
+  const fresh = O.flatMap(appeared, (records) => (records.length === 1 ? A.head(records) : O.none()))
+  const overlapped = O.filter(appeared, (records) => records.length > 1)
   if (O.isSome(fresh)) {
     let output = repo.resolve(repo.root, structuredPath)
-    if (O.isSome(bareLog) && O.isNone(barePath)) {
+    if (LogChoice.guards.Latest(choice)) {
       const logs = yield* repo.entries(repo.join(repo.root, ".turbo/logs")).pipe(Effect.orElseSucceed(() => []))
       const latest = A.head(
         A.sort(logs, (a: { readonly name: string }, b: { readonly name: string }) =>
@@ -104,10 +154,19 @@ export const checkRun = Effect.fn("Check.run")(function* (
   }
   if (code !== 0) {
     yield* Console.error("\nCheck failures")
+    if (O.isSome(overlapped)) {
+      yield* Console.error(
+        `Another check ran in this worktree at the same time: ${overlapped.value.length} new run records appeared, and none can be told to be this run's, so no failure summary is printed. This run's log is ${structuredPath}.`
+      )
+    }
     yield* (
       O.isSome(fresh)
         ? checkSummary(fresh.value.path)
-        : Effect.succeed([CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })])
+        : Effect.succeed(
+            O.isSome(before) && O.isNone(overlapped)
+              ? [CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })]
+              : []
+          )
     ).pipe(
       Effect.flatMap((findings) =>
         Effect.forEach(findings, (finding) => Console.error(checkSentence(finding).text), {
@@ -117,6 +176,12 @@ export const checkRun = Effect.fn("Check.run")(function* (
       ),
       Effect.catchTag("RepoError", (error) => Console.error(`Check summary unavailable: ${error.message}`))
     )
+  }
+  // Kept only where a failure could not be summarized: the sentence above names it.
+  if (ownsLog && !(O.isSome(overlapped) && code !== 0)) {
+    yield* repo
+      .remove(repo.resolve(repo.root, structuredPath))
+      .pipe(Effect.ignore({ log: "Debug", message: "This run's own log could not be removed" }))
   }
   yield* Effect.forEach(
     A.drop(after, 10),

@@ -14,6 +14,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import {
   reasonShown,
@@ -23,40 +24,30 @@ import {
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
 import { leftToDecide } from "@inventory/catalog-web/ImportWords"
-import {
-  costText,
-  countText,
-  dimensionsCellText,
-  totalText,
-  vendorsCellText,
-  vendorsText
-} from "@inventory/catalog-web/ItemText"
-import {
-  Primary,
-  act,
-  confirmLine,
-  count,
-  decisionsLeft,
-  emptyState,
-  fixableBy,
-  heldCsv,
-  heldLine,
-  kindsOf,
-  primary,
-  reasonOf,
-  restored,
-  viewRows,
-  visible
-} from "@inventory/review/ReviewDraft"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
+import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
+import { act, labelOf } from "@inventory/review/Draft/Act.rules"
+import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { emptyState, restored } from "@inventory/review/Draft/DraftStart.rules"
+import { kindsOf, reasonOf } from "@inventory/review/Draft/DraftWords.rules"
+import { visible } from "@inventory/review/Draft/Groups.rules"
+import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
-// own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
+// own (`packages/review/test/Grid/ReviewLayout.test.ts`, "the table fits at 1440").
 import { sample, stage } from "./support/files.ts"
 
 type SampleRows = {
@@ -92,7 +83,7 @@ describe("who is behind a suggestion", () => {
     Effect.map(sampleRows("items_messy.csv", []), ({ rows }) => {
       const fixes = A.flatMap(rows, (row) => [
         ...row.applied,
-        ...O.toArray(O.flatMap(row.problem, (problem) => problem.fix))
+        ...O.toArray(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem)))
       ])
       const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "low"))
       expect(questions.length).toBeGreaterThan(0)
@@ -148,7 +139,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
       expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
         161, 18, 21, 0, 0, 200
       ])
-      const words = reviewWords({ stored: "Already there" })
+      const words = ReviewWords.make({ stored: "Already there" })
       expect(heldLine(counts, words)).toBe(
         "200 won't be imported: Needs a decision 18, Cannot import 21, Already there 161"
       )
@@ -185,7 +176,9 @@ describe("every row says why", () => {
       const open = A.filter(views, (view) => view.status === "needs")
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
-      const noFix = A.filter(open, (view) => O.isNone(O.flatMap(view.problem, (problem) => problem.fix)))
+      const noFix = A.filter(open, (view) =>
+        O.isNone(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+      )
       expect(noFix.length).toBeGreaterThan(0)
       for (const view of open) {
         const expectedSome1 = A.findFirst(current.rows, (row) => row.id === view.row.id)
@@ -221,7 +214,9 @@ const row: {
 )
 const unknownItem = (line: number) =>
   row(line, {
-    problem: O.some(Problem.make({ kind: "unknown", reason: O.some(`Item ${line} is not in the system yet.`) }))
+    standing: ReviewRow.standingOf(
+      O.some(Problem.make({ kind: "unknown", reason: O.some(`Item ${line} is not in the system yet.`) }))
+    )
   })
 
 describe("rows that cannot be fixed here", () => {
@@ -229,7 +224,9 @@ describe("rows that cannot be fixed here", () => {
     row(2, {}),
     unknownItem(3),
     unknownItem(4),
-    row(5, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) })
+    row(5, {
+      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+    })
   ]
   const fixable = fixableBy(kinds)
   const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: emptyState, fixable })
@@ -246,15 +243,17 @@ describe("rows that cannot be fixed here", () => {
       O.some("Item 3 is not in the system yet.")
     )
     expect(
-      act({
-        columns,
-        recheck: O.none(),
-        rejects: false,
-        rows,
-        state: emptyState,
-        action: { type: "leaveOut" as const, rowIds: ["row-3"] },
-        fixable
-      }).label
+      labelOf(
+        act({
+          columns,
+          recheck: O.none(),
+          rejects: false,
+          rows,
+          state: emptyState,
+          action: { type: "leaveOut" as const, rowIds: ["row-3"] },
+          fixable
+        })
+      )
     ).toBe("")
     expect(heldLine(counts, defaultReviewWords)).toBe("3 won't be imported: Needs a decision 1, Cannot import 2")
   })
@@ -276,7 +275,13 @@ describe("a button that could do nothing is never offered", () => {
         recheck: O.none(),
         fixable: fixableBy([]),
         rejects: false,
-        rows: [row(2, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) })],
+        rows: [
+          row(2, {
+            standing: ReviewRow.standingOf(
+              O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } }))
+            )
+          })
+        ],
         state: emptyState
       })
     )
@@ -322,11 +327,13 @@ describe("a button that could do nothing is never offered", () => {
 
 describe("status words", () => {
   it("are set once by the caller and said everywhere they show", () => {
-    const words = reviewWords({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
+    const words = ReviewWords.make({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
     const rows = [
-      row(2, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) }),
+      row(2, {
+        standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+      }),
       row(3, {}),
-      row(4, { stored: true })
+      row(4, { standing: { kind: "stored" } })
     ]
     const left = act({
       columns,
@@ -348,7 +355,7 @@ describe("status words", () => {
   it("keep the current words as defaults, each said once", () => {
     const values = R.values(defaultReviewWords)
     expect(A.dedupe(values)).toHaveLength(values.length)
-    expect(reviewWords({})).toEqual(defaultReviewWords)
+    expect(ReviewWords.make({})).toEqual(defaultReviewWords)
   })
 })
 

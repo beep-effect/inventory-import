@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -32,8 +33,9 @@ import {
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
@@ -50,9 +52,9 @@ import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/F
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { plural } from "../Words.rules.ts"
-import { RowStatus } from "../values/RowStatus.value.ts"
 import {
   canonicalTags,
+  compared,
   emptyText,
   itemText,
   named,
@@ -67,6 +69,7 @@ import {
 } from "./CellReading.rules.ts"
 import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
+import { costText, countText } from "./ValueText.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
 import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
 import { fault } from "./internal/faults.ts"
@@ -76,6 +79,7 @@ import { ProblemKindId } from "./values/ProblemKindId.value.ts"
 import { Proposal } from "./values/Proposal.value.ts"
 import { RowItem } from "./values/RowItem.value.ts"
 import { RowPart } from "./values/RowPart.value.ts"
+import { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
 export { ProblemKindId, problemKinds } from "./values/ProblemKindId.value.ts"
 export { Proposal } from "./values/Proposal.value.ts"
@@ -87,7 +91,7 @@ export { RowPart } from "./values/RowPart.value.ts"
  * a date written out, tags in capitals, a category in capitals) wait for the person ("propose") or arrive in force,
  * listed and undoable ("apply"). One line to switch: the review screen and the server both read it.
  */
-export const ruleFixes: "propose" | "apply" = "apply"
+export const ruleFixes: RuleFixMode = "apply"
 
 /**
  * Where an item is, as a sentence names it after "row": the row's number, and the file's word for the item when
@@ -175,19 +179,15 @@ export declare namespace Problem {
 }
 
 /**
- * The outcome of a row in the brief's words: Ready, Needs a decision (a proposal or a choice is open), Cannot import
- * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
- * be imported: offering a fix beside a blocker does not change that.
+ * The outcome of a row in the brief's words: the contract's `ReviewOutcome` (Ready, Needs a decision, Cannot import,
+ * left out by the person, or already there), which the screens read without this package.
  */
-export const RowOutcome = LiteralKit(["ready", "decision", "cannot", "out", "already"]).annotate({
-  identifier: "RowOutcome",
-  description: "The five outcomes a reviewed row can have."
-})
+export const RowOutcome = ReviewOutcome
 /** The decoded outcome of a reviewed row. */
-export type RowOutcome = typeof RowOutcome.Type
+export type RowOutcome = ReviewOutcome
 /** A row outcome on the wire. */
 export declare namespace RowOutcome {
-  export type Encoded = "ready" | "decision" | "cannot" | "out" | "already"
+  export type Encoded = ReviewOutcome.Encoded
 }
 
 /** One field where the stored item and the file's row say different things, each as the text a cell would hold. */
@@ -206,6 +206,56 @@ export declare namespace StoredDifference {
     readonly file: string
   }
 }
+
+/**
+ * One field where Items and the file differ, in words: the value Items holds beside the file's.
+ *
+ * @example differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })
+ * // "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ */
+export const differenceLine = (difference: {
+  readonly field: Field
+  readonly stored: string
+  readonly file: string
+}): string =>
+  `${fieldLabels[difference.field]} is ${compared(difference.stored)} in Items, ${compared(difference.file)} in this file`
+
+/** One side of a difference as Items shows it: money as dollars and cents, a count with its separators and unit. */
+const shownSide = (input: { readonly field: Field; readonly text: string; readonly uom: string }): string => {
+  const { field, text, uom } = input
+  if (Field.is.unitCost(field)) return costText(text)
+  if ((Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)) && /^\s*\d+\s*$/.test(text))
+    return `${countText(text)} ${uom}`
+  if (Field.is.isActive(field) || Field.is.lotTracked(field))
+    return text === "true" ? "Yes" : text === "false" ? "No" : text
+  return text
+}
+
+/**
+ * The differences of a row as Items shows their values, for the sentences that put Items beside the file: a cost
+ * "$9.50" (not the "9.5" the review compares), a quantity "300 BX" in its own side's unit, true and false as Yes and
+ * No. Dates, names and the rest read as they are. The review still compares the plain text (`differences`).
+ *
+ * @example shownDifferences([{ field: "unitCost", stored: "9.5", file: "8.03" }], "EA")
+ * // [{ field: "unitCost", stored: "$9.50", file: "$8.03" }]
+ */
+export const shownDifferences: {
+  (fileUom: string): (differences: ReadonlyArray<StoredDifference>) => ReadonlyArray<StoredDifference>
+  (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference>
+} = dual(2, (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference> => {
+  // Items' unit is the file's unless the unit of measure is one of the differences.
+  const storedUom = O.match(
+    A.findFirst(differences, (difference) => Field.is.uom(difference.field)),
+    { onNone: () => fileUom, onSome: (difference) => difference.stored }
+  )
+  return A.map(differences, (difference) =>
+    StoredDifference.make({
+      field: difference.field,
+      stored: shownSide({ field: difference.field, text: difference.stored, uom: storedUom }),
+      file: shownSide({ field: difference.field, text: difference.file, uom: fileUom })
+    })
+  )
+})
 
 /** One item of the file as the review reads it: a row of the file, or one of the items a row holds. */
 const reviewedFields = {
@@ -490,7 +540,7 @@ export declare namespace RivalStanding {
  * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "undecided": an accepted fix is no decision on the row
  */
 export const standingOf = (decision: RowDecision): RivalStanding =>
-  isLeftOut(decision)
+  RowPlace.guards.leftOut(decision.place)
     ? "leftOut"
     : hasKeep(decision)
       ? "kept"
@@ -734,6 +784,16 @@ const stockValue = (rows: ReadonlyArray<ReviewedRow>): string =>
     })
   )
 
+// Where a reviewed row stands before its record is made: left out, already there, waiting on the person, or ready with
+// the item it reads as. Made and read in memory only.
+type Standing = Data.TaggedEnum<{
+  readonly out: {}
+  readonly already: {}
+  readonly waiting: {}
+  readonly ready: { readonly item: ItemFields }
+}>
+const Standing = Data.taggedEnum<Standing>()
+
 /**
  * Why a row is left out when another row with its SKU was kept: the sentence names the kept row, and the SKU where
  * the two rows say different things (Benjamin, 2026-11-29: "Reason names the kept row").
@@ -853,7 +913,7 @@ export const review = (input: {
       already,
       mine,
       keptStored: differs && StoredChoice.guards.keep(decision.stored),
-      out: isLeftOut(decision)
+      out: RowPlace.guards.leftOut(decision.place)
     }
   })
 
@@ -879,10 +939,12 @@ export const review = (input: {
             kind: "changed",
             tone: "decision",
             field: O.some("sku"),
-            message: `SKU ${named(sku)} is already there with other values (${A.join(
-              A.map(entry.stored, (difference) => fieldLabels[difference.field]),
-              ", "
-            )}). Keep the stored item, or replace it with this row.`,
+            // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
+            // writes over before choosing.
+            message: `SKU ${named(sku)} is already there with other values: ${A.join(
+              A.map(shownDifferences(entry.stored, entry.values.uom), differenceLine),
+              "; "
+            )}. Keep the stored item, or replace it with this row.`,
             ask: O.none(),
             choices: ["keep", "replace"],
             note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)
@@ -904,40 +966,41 @@ export const review = (input: {
     )
     const twice = (problem: Problem): boolean => problem.kind === "duplicate" || problem.kind === "clash"
     const problems = A.filter(all, (problem) => !twice(problem) || A.isReadonlyArrayNonEmpty(among.contenders))
-    const open: RowStatus =
+    const standing: Standing =
       entry.out || O.isSome(keeper)
-        ? "out"
+        ? Standing.out()
         : entry.already
-          ? "already"
+          ? Standing.already()
           : A.isReadonlyArrayNonEmpty(problems)
-            ? "needs"
-            : "ready"
-    const item = RowStatus.is.ready(open) ? entry.item : O.none<ItemFields>()
-    const status: RowStatus = RowStatus.is.ready(open) && O.isNone(item) ? "needs" : open
-    // A row that waits with no problem left still has a reason: one that does not read as an item.
-    const waiting = (): O.Option<string> =>
-      O.orElse(
-        O.map(A.head(problems), (problem) => problem.message),
-        () => (O.isNone(item) ? O.some(unreadReason) : O.none())
-      )
-    const reason = RowStatus.is.out(status)
-      ? O.some(
+            ? Standing.waiting()
+            : O.match(entry.item, { onNone: () => Standing.waiting(), onSome: (item) => Standing.ready({ item }) })
+    const reason = Standing.$match(standing, {
+      out: () =>
+        O.some(
           O.match(keeper, {
             onNone: () => "You left this row out.",
             onSome: (kept) =>
               leftOutForKept({ sku, kept: placeOf(kept.row), copy: sameValues(entry.values, kept.values) })
           })
-        )
-      : RowStatus.is.already(status)
-        ? O.some(
-            entry.mine
-              ? "This row was imported from this file earlier."
-              : entry.keptStored
-                ? `SKU ${named(sku)} is already there with other values. You kept the stored item.`
-                : `SKU ${named(sku)} is already there. It is skipped, not changed.`
-          )
-        : waiting()
-    const shown = RowStatus.is.needs(status) ? problems : []
+        ),
+      already: () =>
+        O.some(
+          entry.mine
+            ? "This row was imported from this file earlier."
+            : entry.keptStored
+              ? `SKU ${named(sku)} is already there with other values. You kept the stored item.`
+              : `SKU ${named(sku)} is already there. It is skipped, not changed.`
+        ),
+      // A row that waits with no problem left still has a reason: one that does not read as an item.
+      waiting: () =>
+        O.orElse(
+          O.map(A.head(problems), (problem) => problem.message),
+          () => O.some(unreadReason)
+        ),
+      ready: () => O.none()
+    })
+    const waits = Standing.$is("waiting")(standing)
+    const shown = waits ? problems : []
     const fields = {
       rowNumber: entry.row.rowNumber,
       part: entry.row.part,
@@ -954,23 +1017,22 @@ export const review = (input: {
       reason,
       // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
       reasons:
-        RowStatus.is.needs(status) && A.isReadonlyArrayNonEmpty(problems)
+        waits && A.isReadonlyArrayNonEmpty(problems)
           ? A.dedupe(A.map(problems, (problem) => problem.message))
           : A.fromOption(reason)
     }
+    const item = Standing.$is("ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
     if (O.isSome(item)) {
       return ReviewedReady.make({ ...fields, item, update: entry.replace }, { disableChecks: true })
     }
     const blocked = { ...fields, item }
-    if (RowStatus.is.out(status)) return ReviewedOut.make(blocked, { disableChecks: true })
-    if (RowStatus.is.already(status)) return ReviewedAlready.make(blocked, { disableChecks: true })
+    if (Standing.$is("out")(standing)) return ReviewedOut.make(blocked, { disableChecks: true })
+    if (Standing.$is("already")(standing)) return ReviewedAlready.make(blocked, { disableChecks: true })
     return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "blocker")
       ? ReviewedCannot.make(blocked, { disableChecks: true })
       : ReviewedDecision.make(blocked, { disableChecks: true })
   })
 
-  const count = (status: RowStatus): number => A.countBy(rows, (row) => row.status === status)
-  const outcome = (wanted: RowOutcome): number => A.countBy(rows, (row) => row.outcome === wanted)
   const ready = A.filter(rows, ReviewedRow.guards.ready)
   const readyItems = A.map(ready, (row) => row.item.value)
   const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
@@ -984,9 +1046,8 @@ export const review = (input: {
           )
         )
   })
-  const byRule = A.map(
-    A.filter(rows, (row) => RowStatus.is.ready(row.status) || RowStatus.is.needs(row.status)),
-    (row) => A.countBy(row.changes, Change.guards.appliedByRule)
+  const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["ready", "decision", "cannot"])), (row) =>
+    A.countBy(row.changes, Change.guards.appliedByRule)
   )
 
   return Review.make(
@@ -998,12 +1059,12 @@ export const review = (input: {
       counts: {
         rows: rows.length,
         fileRows: ctx.fileRows,
-        ready: count("ready"),
-        needs: count("needs"),
-        decision: outcome("decision"),
-        cannot: outcome("cannot"),
-        out: count("out"),
-        already: count("already"),
+        ready: A.countBy(rows, ReviewedRow.guards.ready),
+        needs: A.countBy(rows, ReviewedRow.isAnyOf(["decision", "cannot"])),
+        decision: A.countBy(rows, ReviewedRow.guards.decision),
+        cannot: A.countBy(rows, ReviewedRow.guards.cannot),
+        out: A.countBy(rows, ReviewedRow.guards.out),
+        already: A.countBy(rows, ReviewedRow.guards.already),
         updates: A.countBy(rows, (row) => row.update)
       },
       fixed: {
@@ -1072,10 +1133,10 @@ export const recheckRow = (input: {
 export const firstDecisions = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
-  readonly mode: "propose" | "apply"
+  readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
 }): SavedDecisions => {
-  if (input.mode === "apply") return {}
+  if (RuleFixMode.is.apply(input.mode)) return {}
   const current = review({ ...input, decisions: {}, storedItems: [], createdIds: [], suggestions: [] })
   return R.fromEntries(
     keepSome(current.rows, (row) => {
@@ -1119,7 +1180,7 @@ export const carryDecisions = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
-  readonly mode: "propose" | "apply"
+  readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
 }): SavedDecisions => {
   const fresh = firstDecisions(input)

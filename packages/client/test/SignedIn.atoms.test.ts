@@ -30,18 +30,15 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { onTestFinished } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import { keptOfMember, ofMember } from "@inventory/client/Member.atoms"
+import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import {
   NotSentElsewhere,
-  answeredFor,
-  askedOfAnswer,
-  keptOfMember,
-  memberOfAnswer,
   notSentElsewhere,
-  ofMember,
   provideMember,
   provideWhoIsSignedInAsked
-} from "@inventory/client/MemberAtoms"
+} from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -299,7 +296,7 @@ describe("a session's answer, as a page takes it", () => {
 
   it("defaults a constructed refusal and preserves an explicit reason", () => {
     expect(notSentElsewhere().reason).toBe(
-      "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+      "You opened another organization before it was saved, so nothing was changed. Switch back to do it there."
     )
     expect(NotSentElsewhere.make({ reason: "Explicit reason." }).reason).toBe("Explicit reason.")
   })

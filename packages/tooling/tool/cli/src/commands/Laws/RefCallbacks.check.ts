@@ -50,7 +50,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -63,9 +62,10 @@ import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine, readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
-import { readScreen } from "./internal/refCallbacksCode.ts"
+import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 
@@ -151,8 +151,21 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 })
 
 /**
- * The modules of the repository whose `use…` exports are hooks, each by the exact specifier a screen imports it by:
- * an export of a package whose file is a `*.hook.ts` (`@inventory/review/SavedProgressHook`) or sits in the package's
+ * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one under `src/hooks/`.
+ *
+ * @category schemas
+ */
+const HookTarget = S.String.check(S.isPattern(/\.hook\.tsx?$|^\.\/src\/hooks\//)).pipe(
+  $I.annoteSchema("HookTarget", { description: "A package export's target that is a hook module" })
+)
+
+/** Whether an export's target, of any shape, is a hook module. */
+const isHookTarget = S.is(HookTarget)
+
+/**
+ * The modules of the repository whose `use…` exports are hooks, each by the specifier a screen imports it by:
+ * an export of a package whose file is a `*.hook.ts` (an exact key, or a pattern key such as `@inventory/review/*.hook`,
+ * which `isHookModule` matches by its start and end) or sits in the package's
  * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
@@ -162,9 +175,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>
   A.flatMap(workspaces, ({ manifest }) =>
     A.flatMap(R.toEntries(manifest.exports), ([entry, target]) =>
-      P.isString(target) &&
-      O.isSome(manifest.name) &&
-      (/\.hook\.tsx?$/.test(target) || Str.startsWith("./src/hooks/")(target))
+      isHookTarget(target) && O.isSome(manifest.name)
         ? [entry === "." ? manifest.name.value : `${manifest.name.value}/${Str.slice(2)(entry)}`]
         : []
     )
@@ -184,24 +195,22 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const listed = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...screens])
   // A list git could not give is not an empty list: nothing was checked, and the law says so.
   if (listed.code !== 0) {
+    const why = yield* readLine(listed.stderr)
     return A.make<[RefCallbacksFinding, RefCallbacksFinding]>(
       RefCallbacksFinding.cases.Refused.make({}),
-      RefCallbacksFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      RefCallbacksFinding.cases.Unlisted.make({ why })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const lines = yield* readLines(listed.stdout)
+  const files = yield* Effect.filter(lines, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
   const workspaces = yield* repo.workspaces
   const hookModules = hookModulesOf(workspaces)
-  const read = yield* Effect.forEach(
+  const scanned = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source) => ({
         file,
-        ...readScreen({ file, source, hookModules })
+        screen: readScreen({ file, source, hookModules })
       })),
     { concurrency: 1 }
   )
@@ -212,14 +221,18 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
     RefCallbacksFinding.cases.At.make({ place: `${file}:${handed.line}`, why })
   )
   // A screen the law did not read is refused once, where it stopped, in words that say why.
-  const unread = A.flatMap(read, (screen) =>
-    A.map(O.toArray(screen.unread), ({ line, unread }) =>
-      RefCallbacksFinding.cases.At.make({ place: `${screen.file}:${line}`, why: unreadSentence(unread) })
-    )
+  const unread = A.flatMap(scanned, ({ file, screen }) =>
+    ScreenRefs.guards.Stopped(screen)
+      ? [RefCallbacksFinding.cases.At.make({ place: `${file}:${screen.line}`, why: unreadSentence(screen.unread) })]
+      : []
+  )
+  // The screens it read, each with its refs and its other attributes.
+  const read = A.flatMap(scanned, ({ file, screen }) =>
+    ScreenRefs.guards.Read(screen) ? [{ file, refs: screen.refs, attributes: screen.attributes }] : []
   )
   const direct = A.flatMap(read, (screen) =>
     A.flatMap(screen.refs, (handed) =>
-      handed.verdict.kind === "refused" ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
+      Verdict.guards.refused(handed.verdict) ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
     )
   )
   // A prop handed to a ref is steady only if every caller hands it something steady: the names of such props, those
@@ -227,7 +240,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const handedDown = (names: HashSet.HashSet<string>): HashSet.HashSet<string> => {
     const more = A.flatMap(read, (screen) =>
       A.flatMap(screen.attributes, (handed) =>
-        handed.verdict.kind === "prop" && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
+        Verdict.guards.prop(handed.verdict) && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
           ? [handed.verdict.name]
           : []
       )
@@ -237,13 +250,13 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const carried = handedDown(
     HashSet.fromIterable(
       A.flatMap(read, (screen) =>
-        A.flatMap(screen.refs, (handed) => (handed.verdict.kind === "prop" ? [handed.verdict.name] : []))
+        A.flatMap(screen.refs, (handed) => (Verdict.guards.prop(handed.verdict) ? [handed.verdict.name] : []))
       )
     )
   )
   const through = A.flatMap(read, (screen) =>
     A.flatMap(screen.attributes, (handed) =>
-      handed.verdict.kind === "refused" && HashSet.has(carried, handed.as)
+      Verdict.guards.refused(handed.verdict) && HashSet.has(carried, handed.as)
         ? [at(screen.file, handed, `${handed.as} is handed down to a ref: ${handed.verdict.why}`)]
         : []
     )

@@ -23,12 +23,18 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode } from "./tryCode.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/failuresCode")
 
 /** A plain member (`x.name`, `x?.name`) whose property is one of `names`. */
 const isMemberNamed: {
@@ -70,11 +76,30 @@ const browserFolders: ReadonlyArray<RegExp> = [
 ]
 
 /**
+ * A file whose code runs in the browser, by its folder (`browserFolders`).
+ *
+ * @category schemas
+ */
+export const BrowserCode = S.String.check(
+  S.makeFilter((file: string) => A.some(browserFolders, (folder) => folder.test(file)), {
+    expected: "a file whose code runs in the browser"
+  })
+).pipe($I.annoteSchema("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
+
+/** The decoded value of `BrowserCode`. */
+export type BrowserCode = typeof BrowserCode.Type
+
+/** The encoded value of `BrowserCode`, written out. */
+export declare namespace BrowserCode {
+  export type Encoded = string
+}
+
+/**
  * True for a file whose code runs in the browser, by its folder.
  *
  * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
  */
-export const isBrowserCode = (file: string): boolean => A.some(browserFolders, (folder) => folder.test(file))
+export const isBrowserCode = (file: string): boolean => S.is(BrowserCode)(file)
 
 /** Effect's runners on the default runtime: the page's own runtime, its loggers and its reporter, are not behind them. */
 const globalRunners: ReadonlyArray<string> = [
@@ -162,7 +187,9 @@ export const replacedLoggers: {
 })
 
 /** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
-const spanHelpers = /^packages\/foundation\/primitive\/observability\/src\//
+const SpanHelpers = S.String.check(
+  S.isPattern(/^packages\/foundation\/primitive\/observability\/src\//, { expected: "a file of the span helpers" })
+).pipe($I.annoteSchema("SpanHelpers", { description: "A file of @beep/observability, where the span helpers live" }))
 
 /** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
 const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
@@ -205,7 +232,7 @@ export const handWrittenAttributes: {
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || spanHelpers.test(read.file)) return []
+  if (isTest(read.file) || S.is(SpanHelpers)(read.file)) return []
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
     if (node.type !== "CallExpression") return []
     const callee = bare(node["callee"])
@@ -229,10 +256,14 @@ const metricMakers: ReadonlyArray<string> = [
 ]
 
 /** A file of the kind that declares instruments. */
-const metricsFile = /\.metrics\.ts$/
+const MetricsFile = S.String.check(S.isPattern(/\.metrics\.ts$/, { expected: "a .metrics.ts file" })).pipe(
+  $I.annoteSchema("MetricsFile", { description: "A file of the kind that declares instruments" })
+)
 
 /** The one module that labels a metric, under the allowed subset's type. */
-const meterHelpers = /^packages\/foundation\/primitive\/observability\/src\/Meter\.rules\.ts$/
+const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/Meter.rules.ts").pipe(
+  $I.annoteSchema("MeterHelpers", { description: "The one module that labels a metric" })
+)
 
 /**
  * The offset of each metric made or labelled out of place, outside a test: a `Metric.counter`, `Metric.histogram`
@@ -250,8 +281,8 @@ export const strayMetrics: {
     if (node.type !== "CallExpression") return []
     const callee = bare(node["callee"])
     if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
-    const made = isMemberNamed(callee, metricMakers) && !metricsFile.test(read.file)
-    const labelled = isMemberNamed(callee, ["withAttributes"]) && !meterHelpers.test(read.file)
+    const made = isMemberNamed(callee, metricMakers) && !S.is(MetricsFile)(read.file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !S.is(MeterHelpers)(read.file)
     return made || labelled ? [node.start] : []
   })
 })
@@ -376,12 +407,17 @@ const literalOf = (value: unknown): O.Option<unknown> => {
   return isNode(node) && node.type === "Literal" ? O.some(node["value"]) : O.none()
 }
 
+/** A refusal's status: a whole number from 400 to 499. */
+const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).pipe(
+  $I.annoteSchema("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
+)
+
 /** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
 const refusalStatus = (heritage: unknown): O.Option<number> =>
   isNode(heritage)
     ? A.findFirst(nodesOf(heritage), (node) =>
         node.type === "Property" && isNamed(node["key"], ["httpApiStatus"])
-          ? O.filter(O.filter(literalOf(node["value"]), P.isNumber), (status) => status >= 400 && status < 500)
+          ? O.flatMap(literalOf(node["value"]), S.decodeUnknownOption(RefusalStatus))
           : O.none()
       )
     : O.none()
@@ -405,13 +441,19 @@ const declaredLevel = (body: unknown): O.Option<string> =>
       )
     : O.none()
 
+/** The levels a refusal may declare under `[ErrorReporter.severity]`. */
+const ReportLevel = LiteralKit(["Warn", "Info"]).pipe(
+  $I.annoteSchema("ReportLevel", { description: "The level a refusal's status asks it to declare" })
+)
+type ReportLevel = typeof ReportLevel.Type
+
 /**
  * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
  * Warn for a 409 and a 429, Info for the rest.
  *
  * @example levelFor(409) // "Warn"
  */
-export const levelFor = (status: number): "Warn" | "Info" => (status === 409 || status === 429 ? "Warn" : "Info")
+export const levelFor = (status: number): ReportLevel => (status === 409 || status === 429 ? "Warn" : "Info")
 
 /**
  * The offset of each class whose annotations give a 4xx `httpApiStatus` and whose body does not declare

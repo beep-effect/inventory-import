@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
@@ -35,6 +36,7 @@ import {
   ModelName,
   ModelUsage,
   ReportedTokenTotals,
+  isFallbackOf,
   isTransient,
   troubleOf
 } from "../OpenRouter.schema.ts"
@@ -130,6 +132,19 @@ export const ask = Effect.fnUntraced(
         prompt.maxOutputTokens
       )
       .pipe(
+        // The client reads the reply's `created` seconds as a date and dies when no date can hold them: that reply is
+        // malformed, so it is the invalid output it is (a bad answer, logged like any other), not a crash.
+        Effect.catchDefect((defect) =>
+          Cause.isIllegalArgumentError(defect)
+            ? Effect.fail(
+                AiError.make({
+                  module: "OpenRouter",
+                  method: "generateObject",
+                  reason: AiError.InvalidOutputError.make({ description: defect.message })
+                })
+              )
+            : Effect.die(defect)
+        ),
         Effect.timeoutOrElse({ duration: policy.attemptTimeout, orElse: () => Effect.fail(AttemptTimedOut.make({})) }),
         Effect.tapError((error) => {
           // The attempt's failure by its name alone: the provider's reason, or the timeout.
@@ -154,8 +169,7 @@ export const ask = Effect.fnUntraced(
       Effect.withExecutionPlan(plan),
       Effect.mapError((error): ModelUnavailable => {
         if (AiError.isAiError(error)) {
-          const { trouble, retryable } = troubleOf(error)
-          return ModelUnavailable.make({ trouble, retryable })
+          return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
         }
         return ModelUnavailable.make({ trouble: "down", retryable: true })
       }),
@@ -175,12 +189,18 @@ export const ask = Effect.fnUntraced(
     const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
       inputTokens: response.usage.inputTokens.total,
       outputTokens: response.usage.outputTokens.total
-    }).pipe(Effect.orDie)
+    }).pipe(
+      // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
+      // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
+      Effect.catchTag("SchemaError", () =>
+        Effect.fail(ModelUnavailable.make({ trouble: "badAnswer", retryable: false }))
+      )
+    )
     return {
       value: response.value,
       answered: ModelAnswered.make({
         model,
-        fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
+        fallback: isFallbackOf(model, { model: options.model, fallbackModels: options.fallbackModels }),
         usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
       })
     }

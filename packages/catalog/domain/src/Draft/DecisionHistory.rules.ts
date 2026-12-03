@@ -170,7 +170,7 @@ export const decisionHistoryOf = ({
       return decided({ ...replay, groups: HashMap.set(replay.groups, act.step, act) }, act)
     }
     const current = HashMap.get(replay.rows, act.row)
-    if (act.act === act.holds) {
+    if (O.contains(act.holds, act.act)) {
       const before = O.match(
         O.map(current, (row) => row.state),
         {

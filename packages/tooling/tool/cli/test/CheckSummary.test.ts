@@ -1,5 +1,5 @@
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -24,7 +24,7 @@ import {
 } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json } from "./support/tree.ts"
 
 type TaskOptions = { readonly directory?: string; readonly logFile?: string }
 
@@ -38,7 +38,7 @@ const task: {
       taskId,
       directory,
       logFile: O.some(logFile),
-      execution: TurboExecution.makeOption({ exitCode })
+      execution: TurboExecution.makeOption({ exitCode: O.some(exitCode), error: O.none() })
     })
 )
 const companion = (lines: ReadonlyArray<TurboLogLine>) =>
@@ -58,6 +58,37 @@ const record: {
 )
 
 describe("check summary", () => {
+  it.effect("names a task turbo could not start, which it records with no exit code, and reads the record", () =>
+    inTree(
+      {
+        // As turbo writes it when a task's command is not found: `"exitCode": null` and its error beside.
+        ".turbo/runs/001.json": json({
+          execution: { command: "turbo run check", exitCode: 1, attempted: 2, failed: 1, cached: 0, success: 1 },
+          tasks: [
+            {
+              taskId: "//#dual:check",
+              directory: "",
+              execution: {
+                startTime: 1796124426651,
+                endTime: 1796124426651,
+                error: "No such file or directory (os error 2)",
+                exitCode: null
+              }
+            },
+            { taskId: "@x/pass#test", directory: "packages/pass", execution: { exitCode: 0 } }
+          ]
+        })
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failures = A.filter(findings, CheckFinding.guards.TaskFailed)
+        expect(A.map(failures, (failure) => A.head(Str.split("\n")(checkSentence(failure).text)))).toEqual([
+          O.some("//#dual:check (it did not start: No such file or directory (os error 2))")
+        ])
+      })
+    )
+  )
+
   it.effect(
     "keeps both laws' refusals, locates tsrs and oxlint errors, and ignores passing and never-started logs",
     () =>
@@ -75,7 +106,7 @@ describe("check summary", () => {
                 taskId: "@x/pass#test",
                 directory: "packages/pass",
                 logFile: O.none(),
-                execution: TurboExecution.makeOption({ exitCode: 0 })
+                execution: TurboExecution.makeOption({ exitCode: O.some(0), error: O.none() })
               }),
               TurboTask.make({
                 taskId: "@x/blocked#check",
@@ -173,6 +204,25 @@ describe("check summary", () => {
     )
   )
 
+  it.effect("keeps a diagnostic whose line number no integer holds, with its file and without the line", () =>
+    inTree(
+      {
+        ".turbo/runs/001.json": record([task("lint", 1, { directory: "packages/model" })], 1, 1),
+        ".turbo/lint.log": "src/Words.ts:9007199254740993:2  error  a rule broke"
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failure = O.getOrUndefined(A.head(A.filter(findings, CheckFinding.guards.TaskFailed)))
+        assertDefined(failure)
+        const location = O.getOrUndefined(A.head(failure.lines))
+        assertDefined(location)
+        assertSome(location.file, "packages/model/src/Words.ts")
+        assertNone(location.line)
+        expect(location.text).toBe("src/Words.ts:9007199254740993:2  error  a rule broke")
+      })
+    )
+  )
+
   it.effect("puts the failing test before logged warnings, and a failure printed twice once", () =>
     inTree(
       {
@@ -235,7 +285,7 @@ describe("check summary", () => {
               taskId: "//#missing",
               directory: "",
               logFile: O.none(),
-              execution: TurboExecution.makeOption({ exitCode: 1 })
+              execution: TurboExecution.makeOption({ exitCode: O.some(1), error: O.none() })
             })
           ],
           1,
@@ -295,7 +345,9 @@ describe("check summary", () => {
         ])
         const repo = yield* Repo
         const received = yield* repo.text(repo.join(repo.root, "received.txt"))
-        expect(received).toBe("same\nsame\n--continue\n--summarize\n--log-file=.turbo/check-output.json\n")
+        expect(received).toMatch(
+          /^same\nsame\n--continue\n--summarize\n--log-file=\.turbo\/check-output\.[0-9a-z]+\.json\n$/
+        )
       })
     )
   )
@@ -415,7 +467,7 @@ describe("check summary", () => {
               taskId: "//#defaults:check",
               directory: "",
               logFile: O.none(),
-              execution: TurboExecution.makeOption({ exitCode: 1 })
+              execution: TurboExecution.makeOption({ exitCode: O.some(1), error: O.none() })
             })
           ],
           1,
@@ -492,6 +544,69 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
       })
     )
   )
+  // The run's own log is the argument after `--summarize`; the script writes turbo's structured lines there, as turbo
+  // would, and the given number of new run records.
+  const writesLogAndRecords = (records: number) =>
+    `log="\${4#--log-file=}"; printf "%s" "$1" > "$log"; for n in $(seq 1 ${records}); do printf "%s" "$0" > .turbo/runs/00$((n + 1)).json; done; exit 7`
+  const fresh = record(
+    [
+      TurboTask.make({
+        taskId: "//#fresh",
+        directory: "",
+        logFile: O.none(),
+        execution: TurboExecution.makeOption({ exitCode: O.some(7), error: O.none() })
+      })
+    ],
+    1,
+    1
+  )
+  const ownLines = companion([TurboLogLine.make({ source: "//#fresh", text: "Error: own diagnostic" })])
+
+  it.effect("takes the one new record as this run's, saves its own log beside it and removes the log", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mark = yield* consoleMark
+        const result = yield* Effect.result(checkRun(["sh", "-c", writesLogAndRecords(1), fresh, ownLines]))
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const [, errors] = yield* linesSince(mark)
+        const said = A.join(A.map(errors, String), "\n")
+        expect(said).toContain("//#fresh")
+        expect(said).toContain("Error: own diagnostic")
+        expect(said).not.toContain("Another check ran")
+        const saved = yield* repo.text(repo.join(repo.root, ".turbo/runs/002.log"))
+        expect(saved).toBe(ownLines)
+        const turboFiles = yield* repo.entries(repo.join(repo.root, ".turbo"))
+        const leftLogs = A.filter(turboFiles, (entry) => Str.startsWith("check-output.")(entry.name))
+        expect(leftLogs).toEqual([])
+      })
+    )
+  )
+
+  it.effect("takes neither of two new records as this run's, says another check ran, and keeps its own log", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mark = yield* consoleMark
+        const result = yield* Effect.result(checkRun(["sh", "-c", writesLogAndRecords(2), fresh, ownLines]))
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const [logs, errors] = yield* linesSince(mark)
+        expect(logs).toEqual([])
+        expect(A.map(errors, String)).toEqual([
+          "\nCheck failures",
+          expect.stringMatching(
+            /^Another check ran in this worktree at the same time: 2 new run records appeared, and none can be told to be this run's, so no failure summary is printed\. This run's log is \.turbo\/check-output\.[0-9a-z]+\.json\.$/
+          )
+        ])
+        const turboFiles = yield* repo.entries(repo.join(repo.root, ".turbo"))
+        const kept = A.filter(turboFiles, (entry) => Str.startsWith("check-output.")(entry.name))
+        expect(kept).toHaveLength(1)
+      })
+    )
+  )
+
   it.effect("reports the missing fresh record instead of attributing an old failure", () =>
     inTree(
       oldRun,

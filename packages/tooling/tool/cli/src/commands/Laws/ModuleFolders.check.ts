@@ -46,8 +46,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import type { Layer } from "./Kinds.schema.ts"
-import { layerOf } from "./Kinds.schema.ts"
+import { readFolderPath } from "../../Text.schema.ts"
+import { Layer, layerOf } from "./Kinds.schema.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
   Standing,
@@ -72,7 +72,7 @@ import {
   readsTest
 } from "./internal/moduleFoldersCode.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isVendoredUi, uiPackages } from "./internal/uiPackages.ts"
+import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ModuleFolders.rules")
 
@@ -108,9 +108,7 @@ export const ModuleFoldersFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose standing moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether it gained a place, which a path cannot: always false" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   }
 }).pipe(
@@ -135,7 +133,8 @@ export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
 export declare namespace ModuleFoldersFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -146,7 +145,7 @@ export declare namespace ModuleFoldersFinding {
         readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
 }
 
@@ -162,20 +161,16 @@ const atWords = (at: {
   const among = at.listsNone
     ? `once you make that module's folder and list it in beep.modules of ${at.manifest}, which lists none yet`
     : `one of ${listedIn}`
-  switch (at.fault) {
-    case "root":
-      return `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${at.goes}, ${among}; see ${standard}`
-    case "stray":
-      return `sits in a folder that is not one of ${listedIn}: move it ${at.goes}, or list its module there; see ${standard}`
-    case "deep":
-      return `sits below its module's folder, where only values/ sits: move it ${at.goes}; see ${standard}`
-    case "loose-value":
-      return `is a value outside values/: move it ${at.goes}; see ${standard}`
-    case "not-a-value":
-      return `sits in values/, which holds .value.ts files only: move it ${at.goes}; see ${standard}`
-    case "test":
-      return `is a test outside the test folder of a listed module: move it ${at.goes}, ${among}; see ${standard}`
-  }
+  return ModuleFault.match(at.fault, {
+    root: () =>
+      `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${at.goes}, ${among}; see ${standard}`,
+    stray: () =>
+      `sits in a folder that is not one of ${listedIn}: move it ${at.goes}, or list its module there; see ${standard}`,
+    deep: () => `sits below its module's folder, where only values/ sits: move it ${at.goes}; see ${standard}`,
+    "loose-value": () => `is a value outside values/: move it ${at.goes}; see ${standard}`,
+    "not-a-value": () => `sits in values/, which holds .value.ts files only: move it ${at.goes}; see ${standard}`,
+    test: () => `is a test outside the test folder of a listed module: move it ${at.goes}, ${among}; see ${standard}`
+  })
 }
 
 /** What the law reads, and what it leaves, as the output names them each time. */
@@ -193,12 +188,11 @@ export const moduleFoldersSentence: (finding: ModuleFoldersFinding) => Line = Mo
         ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
         : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
-        )
-      : err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
   List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
@@ -214,12 +208,12 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        ModuleFoldersFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => ModuleFoldersFinding.guards.At(problem) || ModuleFoldersFinding.guards.List(problem)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) => ModuleFoldersFinding.guards.At(problem) || ModuleFoldersFinding.guards.List(problem)
+        )
+          ? ModuleFoldersFinding.cases.Broken.make({})
+          : ModuleFoldersFinding.cases.Unheld.make({})
       )
     : A.of(ModuleFoldersFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -236,9 +230,7 @@ const againstLedger =
         O.match(standingWords(standing, moduleFoldersLedger), {
           onNone: () => A.empty<ModuleFoldersFinding>(),
           onSome: (words) =>
-            A.of<ModuleFoldersFinding>(
-              ModuleFoldersFinding.cases.Standing.make({ file: at.file, words, grew: Standing.$is("Grew")(standing) })
-            )
+            A.of<ModuleFoldersFinding>(ModuleFoldersFinding.cases.Standing.make({ file: at.file, words, standing }))
         })
     })
 
@@ -261,14 +253,14 @@ const modulePackageOf = ({
   readonly declared: Declared
   readonly modules: ReadonlyArray<string>
 }): ModulePackage => {
-  const sourceRoot = ui.layer === "app" ? ui.folder : `${ui.dir}src/`
+  const sourceRoot = sourceRootOf(ui)
   return ModulePackage.make({
     dir: ui.dir,
     sourceRoot,
     testRoot: `${ui.dir}test/${Str.slice(`${ui.dir}src/`.length)(sourceRoot)}`,
     modules,
     rootStems: O.toArray(O.map(declared.context, contextStem)),
-    entry: ui.layer === "app" ? appEntry : []
+    entry: Layer.is.app(ui.layer) ? appEntry : []
   })
 }
 
@@ -286,25 +278,29 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   const ledger = yield* readLedger(moduleFoldersLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      ModuleFoldersFinding.cases.Refused.make({ broken: false }),
+      ModuleFoldersFinding.cases.Unheld.make({}),
       ModuleFoldersFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  const declared: ReadonlyArray<Declared> = A.map(workspaces, (workspace): Declared => {
-    const rel = repo.relative(workspace.dir, repo.root)
-    const dir = Str.endsWith("/")(rel) ? rel : `${rel}/`
-    const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
-    const layer = O.flatMap(workspace.manifest.beep, (block) => block.layer)
-    return {
-      dir,
-      manifest: `${dir}package.json`,
-      layer: layerOf({ dir: rel, family, layer }),
-      context: O.flatMap(workspace.manifest.beep, (block) => block.context),
-      modules: O.flatMap(workspace.manifest.beep, (block) => block.modules)
-    }
-  })
+  const declared: ReadonlyArray<Declared> = yield* Effect.forEach(
+    workspaces,
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<Declared> {
+      const rel = repo.relative(workspace.dir, repo.root)
+      const dir = yield* readFolderPath(rel)
+      const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
+      const layer = O.flatMap(workspace.manifest.beep, (block) => block.layer)
+      return {
+        dir,
+        manifest: `${dir}package.json`,
+        layer: layerOf({ dir: rel, family, layer }),
+        context: O.flatMap(workspace.manifest.beep, (block) => block.context),
+        modules: O.flatMap(workspace.manifest.beep, (block) => block.modules)
+      }
+    }),
+    { concurrency: 1 }
+  )
   const byDir = R.fromEntries(A.map(declared, (one) => [one.dir, one] as const))
   const ui = yield* uiPackages()
   const modular = A.filter(ui, hasModuleFolders)
@@ -345,7 +341,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   )
   if (Result.isFailure(listed)) {
     return A.make(
-      ModuleFoldersFinding.cases.Refused.make({ broken: false }),
+      ModuleFoldersFinding.cases.Unheld.make({}),
       ModuleFoldersFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }

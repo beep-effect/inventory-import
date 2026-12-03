@@ -12,7 +12,12 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { closeFrom, indexedFrom, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import {
+  closeFrom,
+  indexedFrom,
+  likeBytes,
+  maxSearchWords
+} from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 const edges = /^[,;]+|[,;]+$/g
 
 const everyWord = (text: string): ReadonlyArray<string> => {
@@ -42,6 +47,9 @@ export const wordsLeftOut = (text: string): number => Math.max(0, everyWord(text
 
 /** A word's length in characters, as the index and LIKE count them (an accented letter is one). */
 export const characters = (word: string): number => A.fromIterable(word).length
+
+/** A LIKE pattern's length as the database counts it against `likeBytes`: bytes of UTF-8. */
+const bytes = (pattern: string): number => new TextEncoder().encode(pattern).byteLength
 
 /**
  * A word as one FTS5 string: in double quotes, a double quote inside doubled. Whatever the word holds (`*`, `^`,
@@ -132,6 +140,8 @@ export const wordsToCheck = (words: ReadonlyArray<string>): ReadonlyArray<string
 /**
  * How each word is compared, given which words the organization's items contain as typed (`found`, from the
  * index). A word the items contain is never read as a typo, so a correctly typed word never brings in near misses.
+ * A word whose near spellings would not fit in `likeBytes` is looked up as typed: it finds what holds it, or nothing,
+ * and never fails the search.
  *
  * @example
  * plan({ words: ["m8", "washr"], found: [] })
@@ -145,5 +155,8 @@ export const plan = (input: {
     const n = characters(word)
     if (n < indexedFrom) return Contains.make({ word, patterns: [contains(word)] })
     if (n < closeFrom || A.contains(input.found, word)) return Indexed.make({ word, phrase: phrase(word) })
-    return Close.make({ word, patterns: closeMatches(word) })
+    const patterns = closeMatches(word)
+    return A.every(patterns, (pattern) => bytes(pattern) <= likeBytes)
+      ? Close.make({ word, patterns })
+      : Indexed.make({ word, phrase: phrase(word) })
   })

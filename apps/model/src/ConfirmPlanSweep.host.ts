@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
@@ -22,6 +21,8 @@ import {
   ConfirmPlanExpiryPage,
   ExpiringConfirmPlan
 } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
+import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { HostedModels } from "./Models.host.ts"
 
@@ -30,40 +31,119 @@ const pageSize = 100
 const ExpiryCutoff = ConfirmPlanExpiryPage.fields.before
 const ExpiryCandidates = S.Array(ExpiringConfirmPlan)
 
+/** Said when a step's recorded result no longer reads: the run stops, and the next hour's sweeps again. */
+const stoppedUnread = "Confirm plan sweep stopped: a step's recorded result no longer reads; the next run sweeps again"
+
+/** Said when a step's D1 statements kept failing through its retries: the run stops, and the next hour's sweeps again. */
+const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step's retries; the next run sweeps again"
+
+/**
+ * A D1 statement failed in SQL during one of the sweep's steps. The step's attempt fails with it, where Alchemy's
+ * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
+ * failure as data; the whole cause is logged where it is made.
+ */
+export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>()(
+  "SweepStepFailed",
+  {
+    step: S.String,
+    failure: S.String
+  }
+) {}
+
+/** The encoded form of `SweepStepFailed`. */
+export declare namespace SweepStepFailed {
+  export interface Encoded {
+    readonly _tag: "SweepStepFailed"
+    readonly step: string
+    readonly failure: string
+  }
+}
+
+/**
+ * The store refusing because D1 failed in SQL (`StorageUnavailable`), which a later attempt may not meet, fails the
+ * attempt as `SweepStepFailed`; caught by its tag where a step runs. A statement the store could not encode or decode
+ * fails the same way on every attempt: the store names it as a defect, and it stays one, as does every other defect.
+ */
+const d1Failed = (step: string) => (refused: StorageUnavailable) =>
+  Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again", {
+    step,
+    during: refused.during
+  }).pipe(
+    Effect.andThen(Effect.fail(SweepStepFailed.make({ step, failure: `D1 failed in SQL on a ${refused.during}` })))
+  )
+
+/** Said when one candidate is left for a later run, with the step and why. */
+const deferred = (left: { readonly step: string; readonly why: string }) =>
+  Effect.logWarning("Confirm plan sweep will retry on a later run", left)
+
 /** Build the sweep body from the stores and catalog model hosted by the Worker. */
 export const makeConfirmPlanSweep = Effect.gen(function* () {
   const plans = yield* ConfirmPlanStore
   const { catalog } = yield* HostedModels
   const services = Context.add(catalog, ConfirmPlanStore, plans)
   return Effect.fn("ConfirmPlanSweep.run")(function* (): Effect.fn.Return<void, never, WorkflowStep> {
-    const before = yield* Cloudflare.Workflows.task(
+    const cutoff = yield* Cloudflare.Workflows.task(
       "expiry cutoff",
       Clock.currentTimeMillis.pipe(
         Effect.map((now) => Math.max(0, now - retention)),
         Effect.flatMap(S.encodeEffect(ExpiryCutoff)),
-        Effect.orDie
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "The sweep's expiry cutoff, a time it worked out, did not encode" }))
+        )
       )
-    ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCutoff)), Effect.orDie)
+    ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCutoff)), Effect.option)
+    // A step's result is read back from what the run recorded, which a deploy since may no longer read: the run stops,
+    // and the next hour's run starts afresh.
+    if (O.isNone(cutoff)) return yield* Effect.logWarning(stoppedUnread, { step: "expiry cutoff" })
+    const before = cutoff.value
     let after = O.none<ExpiringConfirmPlan>()
     for (let index = 0; ; index += 1) {
       const page = ConfirmPlanExpiryPage.make({ before, after, take: pageSize })
-      const candidates = yield* Cloudflare.Workflows.task(
-        `expired page ${index}`,
-        Effect.suspend(() => plans.expired(page)).pipe(Effect.flatMap(S.encodeEffect(ExpiryCandidates)), Effect.orDie)
-      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)), Effect.orDie)
+      const step = `expired page ${index}`
+      const read = yield* Cloudflare.Workflows.task(
+        step,
+        Effect.suspend(() => plans.expired(page)).pipe(
+          Effect.catchTag("StorageUnavailable", d1Failed(step)),
+          Effect.flatMap(S.encodeEffect(ExpiryCandidates)),
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(
+              Invariant.make({ message: "A page of expiring confirm plans, as the store read them, did not encode" })
+            )
+          )
+        )
+      ).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)),
+        Effect.asSome,
+        Effect.catchTags({
+          SchemaError: () => Effect.logWarning(stoppedUnread, { step }).pipe(Effect.as(O.none())),
+          SweepStepFailed: () => Effect.logWarning(stoppedD1, { step }).pipe(Effect.as(O.none()))
+        })
+      )
+      if (O.isNone(read)) return
+      const candidates = read.value
       if (A.isReadonlyArrayEmpty(candidates)) return
       yield* Effect.forEach(
         candidates,
-        (candidate) =>
-          Cloudflare.Workflows.task(
-            `authorize and sweep ${candidate.generation}`,
-            sweepConfirmPlan(candidate).pipe(Effect.provideContext(services), Effect.asVoid),
+        (candidate) => {
+          const step = `authorize and sweep ${candidate.generation}`
+          // Only the import's two refusals and D1 failing through every retry leave the plan for a later run. A defect
+          // or an interruption reaches the workflow, which stops the run where it is seen.
+          return Cloudflare.Workflows.task(
+            step,
+            sweepConfirmPlan(candidate).pipe(
+              Effect.provideContext(services),
+              Effect.asVoid,
+              Effect.catchTag("StorageUnavailable", d1Failed(step))
+            ),
             { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
           ).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Confirm plan sweep will retry on a later run", Cause.pretty(cause))
-            )
-          ),
+            Effect.catchTags({
+              ImportNotFound: (refused) => deferred({ step, why: refused.message }),
+              NotPermitted: (refused) => deferred({ step, why: refused.message }),
+              SweepStepFailed: (failed) => deferred({ step, why: failed.failure })
+            })
+          )
+        },
         { concurrency: 1, discard: true }
       )
       after = A.last(candidates)

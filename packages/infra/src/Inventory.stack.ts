@@ -42,8 +42,7 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
-import type { PlanSource } from "./Stage.schema.ts"
-import { TelemetrySource, TestPassword } from "./Stage.schema.ts"
+import { PlanSource, StagePlan, TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
@@ -56,7 +55,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, redactedTextOf, refusedDies, secretOf, textOf } from "./internal/Deployment.config.ts"
+import {
+  exactTrueOf,
+  inWorkflow,
+  redactedTextOf,
+  refusalsAsConfig,
+  secretOf,
+  textOf
+} from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -68,7 +74,10 @@ const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "
 const settingFrom =
   <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
   (source: PlanSource) =>
-    source.from === "nowhere" ? Config.succeed(O.none<A>()) : read(source.variable)
+    PlanSource.match(source, {
+      nowhere: () => Config.succeed(O.none<A>()),
+      environment: ({ variable }) => read(variable)
+    })
 
 const redactedTextFrom = settingFrom(redactedTextOf)
 const secretFrom = settingFrom(secretOf)
@@ -142,7 +151,7 @@ export const inventory = Effect.gen(function* () {
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
   // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
   // has to keep one; a deployed stage never takes one given.
-  const givenSecret = plan.deployed ? O.none() : yield* GivenSignInSecret
+  const givenSecret = StagePlan.guards.personal(plan) ? yield* GivenSignInSecret : O.none()
   const signInSecret = O.isSome(givenSecret)
     ? givenSecret.value
     : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
@@ -150,7 +159,7 @@ export const inventory = Effect.gen(function* () {
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = yield* secretFrom(plan.modelKey)
   const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
-  const modelKey = yield* refusedDies(
+  const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
@@ -159,7 +168,7 @@ export const inventory = Effect.gen(function* () {
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
-  const mayOpen = yield* refusedDies(
+  const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
@@ -170,7 +179,7 @@ export const inventory = Effect.gen(function* () {
     nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
   })
-  const sendsTo = yield* refusedDies(
+  const sendsTo = yield* Effect.fromResult(
     telemetryFor({
       stage: plan.stage,
       source: plan.telemetry,
@@ -204,7 +213,7 @@ export const inventory = Effect.gen(function* () {
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
-  const inWorkflow = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
+  const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
   // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
@@ -217,7 +226,7 @@ export const inventory = Effect.gen(function* () {
       Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
         Effect.map((minted) => ({
           secret: O.some(minted.text),
-          shown: inWorkflow
+          shown: workflow
             ? "minted for this stage; not shown in a workflow's log"
             : hidden
               ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
@@ -226,7 +235,7 @@ export const inventory = Effect.gen(function* () {
       ),
     given: () =>
       secretOf(previewPasswordVariable).pipe(
-        Effect.flatMap((given) => refusedDies(givenTestPassword({ stage: plan.stage, given }))),
+        Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
       )
   })
@@ -247,8 +256,9 @@ export const inventory = Effect.gen(function* () {
   // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
-  const kept = plan.deployed ? false : yield* KeptAcrossRestarts
-  const localSettings = plan.deployed ? {} : yield* GivenLocalSettings
+  const personal = StagePlan.guards.personal(plan)
+  const kept = personal ? yield* KeptAcrossRestarts : false
+  const localSettings = personal ? yield* GivenLocalSettings : {}
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()
@@ -360,5 +370,5 @@ export default Alchemy.Stack(
     ]
   },
   // The stack is the entry point the CLI runs: this is where the plan of its stage is given.
-  inventory.pipe(InfraStage.provided)
+  inventory.pipe(InfraStage.provided, refusalsAsConfig)
 )

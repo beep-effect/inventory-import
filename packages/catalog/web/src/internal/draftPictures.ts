@@ -154,7 +154,7 @@ const following: {
             : draft.confirm === ConfirmPhase.Enum.waiting
               ? A.isReadonlyArrayNonEmpty(apart)
                 ? // A newer picture from elsewhere holds the confirm back: it is the newer picture, read.
-                  holdingBack(after, { until: picture.revision, accepts: [] })
+                  holdingBack(after, { until: picture.revision, accepts: [], said: O.none() })
                 : // Nothing shown changed: it may be the picture the person's own save leaves. Its answer tells.
                   { ...after, seenWhileWaiting: O.some(picture.revision) }
               : after,

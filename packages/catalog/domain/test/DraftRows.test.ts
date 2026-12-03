@@ -50,7 +50,7 @@ import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActiv
 import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { ActedWrite, DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
@@ -81,6 +81,7 @@ import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/De
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -141,7 +142,7 @@ const counted = (input: {
     step: `s${given.change}`,
     row: RowId.make(given.row),
     label: given.label,
-    holds: given.holds,
+    holds: given.holds === 0 ? O.none() : O.some(given.holds),
     by: given.by,
     actor: given.actor,
     flags: given.flags,
@@ -343,7 +344,9 @@ describe("DraftRows, through the handler its Layer builds", () => {
           })
         ])
       )
-      expect(state.marks).toEqual(HashSet.fromIterable([`${importStream}:1`, `${importStream}:2`, `${importStream}:3`]))
+      expect(state.marks).toEqual(
+        HashSet.fromIterable(A.map([1, 2, 3], (seq) => InputPlace.make({ stream: importStream, seq })))
+      )
     })
   )
 
@@ -392,7 +395,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(O.map(historyOf(state), (rows) => rows.length)).toEqual(O.some(1))
       // The staging's mark and the act's: one each, however many times either was handed.
       expect(HashSet.size(state.marks)).toBe(2)
-      expect(HashSet.has(state.marks, `${importStream}:2`)).toBe(true)
+      expect(HashSet.has(state.marks, InputPlace.make({ stream: importStream, seq: 2 }))).toBe(true)
       // The facts the act added are written once.
       expect(O.map(HashMap.get(state.facts, id), (facts) => facts.length)).toEqual(O.some(4))
     })
@@ -436,6 +439,18 @@ describe("DraftRows, through the handler its Layer builds", () => {
         const both = yield* handed(before, [counts], [rows])
         expect(rowsOf(both)).toEqual(O.some(expected))
         expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      })
+    )
+
+    it.effect(
+      "two group acts counted, neither's rows come: the place waits before the earlier, whichever was counted first",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const later = ofImport(groupCounted(3, 2), 4)
+        const waiting = O.some(DraftPlace.make({ change: 1, standing: "open" }))
+        const laterFirst = yield* handed(before, [later, counts])
+        const earlierFirst = yield* handed(before, [counts, later])
+        expect(placeOf(laterFirst)).toEqual(waiting)
+        expect(placeOf(earlierFirst)).toEqual(waiting)
       })
     )
 
@@ -495,9 +510,9 @@ describe("DraftRows, through the handler its Layer builds", () => {
         )
       ).toEqual(
         O.some([
-          [1, 1, "dana", "dana"],
-          [2, 2, "ana", "ana"],
-          [3, 1, "dana", "ana"]
+          [1, O.some(1), "dana", "dana"],
+          [2, O.some(2), "ana", "ana"],
+          [3, O.some(1), "dana", "ana"]
         ])
       )
       expect(O.flatMap(historyOf(state), A.last)).toEqual(
@@ -507,7 +522,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             step: "s3",
             row: RowId.make("row-12"),
             label: "undo",
-            holds: 1,
+            holds: O.some(1),
             by: "dana",
             actor: "ana",
             flags: typed,
@@ -686,7 +701,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             importId: id,
             place: InputPlace.make({ stream: importStream, seq: 99 }),
             at: DraftPlace.make({ change: 4, standing: "open" }),
-            start: O.none(),
+            kind: ActedWrite.make({}),
             matched: lines,
             facts: [],
             decisions: [],
@@ -829,7 +844,8 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       | NoLongerThere
       | UndoneSince
       | StepTaken
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { client, sent } = yield* hosted

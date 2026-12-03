@@ -4,21 +4,20 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
-import { D1Error } from "@beep/d1/D1Error"
-
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, startDraft } from "./support/imports.ts"
@@ -28,7 +27,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "returns only the new suggestion when another entry in the batch conflicts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
+      StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom
     > {
       const store = yield* SuggestionStore
@@ -70,10 +69,56 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     })
   )
   it.effect(
+    "leaves out a stored suggestion that breaks a rule written since, and lists the others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const store = yield* SuggestionStore
+      const sql = yield* SqlClient.SqlClient
+      const draft = yield* startDraft
+      const kept = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000011"),
+        rowId: RowId.make("row-2"),
+        rowNumber: 2,
+        from: "",
+        to: "Kept name",
+        by: suggestedByModel("test/model"),
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const longModel = Suggestion.cases.name.make({
+        ...kept,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000012"),
+        rowId: RowId.make("row-3"),
+        rowNumber: 3,
+        to: "Long model name"
+      })
+      const column = Suggestion.cases.column.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000013"),
+        field: "unitCost",
+        column: 4,
+        heading: "Price",
+        by: suggestedByRule,
+        confidence: "low",
+        basis: "Its values read as money."
+      })
+      const line = yield* audit("Asked for suggestions")
+      yield* store.store(StoreSuggestions.make({ draft, suggestions: [kept, longModel, column], audit: line }))
+      // As rows stored before the rules: a model's name over 200 characters, and a column before the first.
+      yield* sql`UPDATE importSuggestion SET model = ${Str.repeat(201)("m")} WHERE id = ${longModel.id}`
+      yield* sql`UPDATE importSuggestion SET columnIndex = -1 WHERE id = ${column.id}`
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(stored).toEqual([kept])
+    })
+  )
+
+  it.effect(
     "rolls back the audit and earlier suggestion when a later suggestion fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const store = yield* SuggestionStore
@@ -109,9 +154,10 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const written = yield* Effect.exit(
         store.store(StoreSuggestions.make({ draft, suggestions: [first, collision], audit: line }))
       )
-      const defect = Exit.findDefect(written)
-      assertTrue(Result.isSuccess(defect), "the failed batch must die")
-      expect(S.is(D1Error)(defect.success)).toBe(true)
+      // The failed batch is the person's refusal, a write: nothing of it was saved.
+      const refused = Exit.findError(written)
+      assertTrue(Result.isSuccess(refused), "the failed batch must be refused")
+      expect(refused.success).toEqual(StorageUnavailable.make({ during: "write" }))
       const activities =
         yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
       expect(activities).toEqual([])
@@ -124,7 +170,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "does not store a fresh suggestion after its draft is confirmed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
+      StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom
     > {
       const store = yield* SuggestionStore

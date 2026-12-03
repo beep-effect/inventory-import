@@ -31,7 +31,7 @@ import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
+import { ShownForm, shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
 import { authSentence } from "./internal/authWords.ts"
 import { createOrganization } from "./internal/firstOrganization.ts"
 import { reportFormPress } from "./internal/forms.ts"
@@ -47,10 +47,10 @@ const preloadAuth = Atom.fn((_: void) =>
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
 const membershipsOf = (account: TestAccount) =>
-  A.map(account.memberships, (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`)
+  A.map(account.memberships, (membership) => `${roleWords(membership.role)}, ${membership.organizationName}`)
 
-/** Which of the page's two forms is shown: signing in, or making an account. */
-const shownForm = Atom.make<"sign-in" | "sign-up">("sign-in")
+/** Which of the page's two forms is shown. */
+const shownForm = Atom.make<ShownForm>("sign-in")
 
 /**
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
@@ -104,36 +104,44 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
     onSome: (features) => features.signUp
   })
 
-  const signUp = current === "sign-up"
   const pending = signingIn || signingUp
-  const ownPress = (signUp ? signingUp : signingIn) && O.isNone(pressed)
+  const ownPress =
+    ShownForm.match(current, { "sign-in": () => signingIn, "sign-up": () => signingUp }) && O.isNone(pressed)
+  const shownBoxes = ShownForm.match(current, { "sign-in": () => signInBoxes, "sign-up": () => signUpBoxes })
 
   /**
    * To the other form, with the email and password typed here; what the other form held of its own (a name, an
    * organization) is still there. A refusal said here, and an attempt on its way, are let go.
    */
   const switchForm = () => {
-    if (signUp) {
-      signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
-      signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
-    } else {
-      signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
-      signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
-    }
+    const other = ShownForm.match(current, {
+      "sign-in": () => {
+        signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
+        signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
+        return ShownForm.Enum["sign-up"]
+      },
+      "sign-up": () => {
+        signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
+        signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
+        return ShownForm.Enum["sign-in"]
+      }
+    })
     sendSignIn(Atom.Reset)
     resetSignUp(Atom.Reset)
-    signInForm.put(signInBoxes, "onSubmit", noProblems)
-    signUpForm.put(signUpBoxes, "onSubmit", noProblems)
-    setShown(signUp ? "sign-in" : "sign-up")
+    signInForm.put(signInBoxes, "onServer", noProblems)
+    signUpForm.put(signUpBoxes, "onServer", noProblems)
+    setShown(other)
   }
 
   // Offered only where an account can be made: closed, the page is sign-in alone.
-  const switchButton =
-    offer === SignUpOffer.Enum.closed ? null : (
-      <Button type="button" variant="ghost" onClick={switchForm}>
-        {signUp ? "I already have an account" : "Create an account"}
-      </Button>
-    )
+  const switchButton = SignUpOffer.is.closed(offer) ? null : (
+    <Button type="button" variant="ghost" onClick={switchForm}>
+      {ShownForm.match(current, {
+        "sign-in": () => "Create an account",
+        "sign-up": () => "I already have an account"
+      })}
+    </Button>
+  )
 
   return (
     <div
@@ -144,16 +152,27 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 className="text-xl font-semibold tracking-tight">{signUp ? "Create an account" : "Sign in"}</h1>
+            <h1 className="text-xl font-semibold tracking-tight">
+              {ShownForm.match(current, { "sign-in": () => "Sign in", "sign-up": () => "Create an account" })}
+            </h1>
           </CardTitle>
           <CardDescription>
-            {signUp
-              ? offer === SignUpOffer.Enum.invited
-                ? "For an email that has been invited. You will be the admin of a new organization."
-                : "You will be the admin of a new organization."
-              : offer === SignUpOffer.Enum.closed
-                ? "Use your email and password. New accounts are added by the person who runs this app."
-                : "Use your email and password."}
+            {ShownForm.match(current, {
+              "sign-in": () =>
+                SignUpOffer.matchOrElse(
+                  offer,
+                  {
+                    closed: () => "Use your email and password. New accounts are added by the person who runs this app."
+                  },
+                  () => "Use your email and password."
+                ),
+              "sign-up": () =>
+                SignUpOffer.matchOrElse(
+                  offer,
+                  { invited: () => "For an email that has been invited. You will be the admin of a new organization." },
+                  () => "You will be the admin of a new organization."
+                )
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -162,75 +181,83 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
             onSubmit={(event) => {
               event.preventDefault()
               setPressed(O.none())
-              press(signUp ? signUpBoxes : signInBoxes)
+              press(shownBoxes)
             }}
           >
-            {signUp ? (
-              <signUpBoxes.AppForm>
-                <FieldGroup>
-                  <signUpBoxes.AppField name="name">
-                    {(field) => <field.TextField label="Your name" autoComplete="name" required maxLength={100} />}
-                  </signUpBoxes.AppField>
-                  <signUpBoxes.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
-                  </signUpBoxes.AppField>
-                  <signUpBoxes.AppField name="password">
-                    {(field) => (
-                      <field.TextField
-                        label="Password"
-                        type="password"
-                        autoComplete="new-password"
-                        required
-                        maxLength={128}
-                        hint={`At least ${shortestPassword} characters.${
-                          O.exists(props.features, (features) => features.pwnedPasswordCheck)
-                            ? " Checked against passwords from known data breaches; only the start of its hash leaves the app."
-                            : ""
-                        }`}
-                      />
-                    )}
-                  </signUpBoxes.AppField>
-                  <signUpBoxes.AppField name="organization">
-                    {(field) => (
-                      <field.TextField label="Organization name" autoComplete="organization" required maxLength={100} />
-                    )}
-                  </signUpBoxes.AppField>
-                  <signUpBoxes.FormProblem />
-                  <Field>
-                    <signUpBoxes.SubmitButton waiting={pending} spinner={ownPress}>
-                      Create account
-                    </signUpBoxes.SubmitButton>
-                    {switchButton}
-                  </Field>
-                </FieldGroup>
-              </signUpBoxes.AppForm>
-            ) : (
-              <signInBoxes.AppForm>
-                <FieldGroup>
-                  <signInBoxes.AppField name="email">
-                    {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
-                  </signInBoxes.AppField>
-                  <signInBoxes.AppField name="password">
-                    {(field) => (
-                      <field.TextField
-                        label="Password"
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        maxLength={128}
-                      />
-                    )}
-                  </signInBoxes.AppField>
-                  <signInBoxes.FormProblem />
-                  <Field>
-                    <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
-                      Sign in
-                    </signInBoxes.SubmitButton>
-                    {switchButton}
-                  </Field>
-                </FieldGroup>
-              </signInBoxes.AppForm>
-            )}
+            {ShownForm.match(current, {
+              "sign-up": () => (
+                <signUpBoxes.AppForm>
+                  <FieldGroup>
+                    <signUpBoxes.AppField name="name">
+                      {(field) => <field.TextField label="Your name" autoComplete="name" required maxLength={100} />}
+                    </signUpBoxes.AppField>
+                    <signUpBoxes.AppField name="email">
+                      {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+                    </signUpBoxes.AppField>
+                    <signUpBoxes.AppField name="password">
+                      {(field) => (
+                        <field.TextField
+                          label="Password"
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          maxLength={128}
+                          hint={`At least ${shortestPassword} characters.${
+                            O.exists(props.features, (features) => features.pwnedPasswordCheck)
+                              ? " Checked against passwords from known data breaches; only the start of its hash leaves the app."
+                              : ""
+                          }`}
+                        />
+                      )}
+                    </signUpBoxes.AppField>
+                    <signUpBoxes.AppField name="organization">
+                      {(field) => (
+                        <field.TextField
+                          label="Organization name"
+                          autoComplete="organization"
+                          required
+                          maxLength={100}
+                        />
+                      )}
+                    </signUpBoxes.AppField>
+                    <signUpBoxes.FormProblem />
+                    <Field>
+                      <signUpBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                        Create account
+                      </signUpBoxes.SubmitButton>
+                      {switchButton}
+                    </Field>
+                  </FieldGroup>
+                </signUpBoxes.AppForm>
+              ),
+              "sign-in": () => (
+                <signInBoxes.AppForm>
+                  <FieldGroup>
+                    <signInBoxes.AppField name="email">
+                      {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+                    </signInBoxes.AppField>
+                    <signInBoxes.AppField name="password">
+                      {(field) => (
+                        <field.TextField
+                          label="Password"
+                          type="password"
+                          autoComplete="current-password"
+                          required
+                          maxLength={128}
+                        />
+                      )}
+                    </signInBoxes.AppField>
+                    <signInBoxes.FormProblem />
+                    <Field>
+                      <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                        Sign in
+                      </signInBoxes.SubmitButton>
+                      {switchButton}
+                    </Field>
+                  </FieldGroup>
+                </signInBoxes.AppForm>
+              )
+            })}
           </form>
         </CardContent>
       </Card>
@@ -275,7 +302,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
                             // shown, as it always was.
                             sendSignIn({
                               values: { email: account.email, password: testAccounts.password },
-                              form: signUp ? signUpBoxes : signInBoxes
+                              form: shownBoxes
                             })
                           }}
                         >

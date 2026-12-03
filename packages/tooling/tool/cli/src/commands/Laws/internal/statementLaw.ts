@@ -10,14 +10,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { unreadSentence } from "./budget.ts"
+import { isCoveredBy } from "../../../Text.schema.ts"
+import { LawRead, unreadSentence } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
 import type { StatementAt, StatementsRead } from "./tryCode.ts"
@@ -30,7 +29,7 @@ import type { StatementAt, StatementsRead } from "./tryCode.ts"
 export const isLeftOutBy =
   (leftOut: ReadonlyArray<string>) =>
   (file: string): boolean =>
-    A.some(leftOut, (path) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(leftOut, (path) => isCoveredBy(path)(file))
 
 /**
  * The paths not read, as a law's output names them each time.
@@ -101,9 +100,9 @@ const findingsIn: {
     )
     const statements = law.read(read)
     // A file the law did not read is refused once, where it stopped, in words that say why.
-    const said = O.match(statements.unread, {
-      onNone: (): ReadonlyArray<Finding> => A.flatMap(statements.found, (statement) => law.found({ file, statement })),
-      onSome: ({ line, unread }): ReadonlyArray<Finding> =>
+    const said = LawRead.$match(statements, {
+      Read: ({ found }): ReadonlyArray<Finding> => A.flatMap(found, (statement) => law.found({ file, statement })),
+      Stopped: ({ line, unread }): ReadonlyArray<Finding> =>
         A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
     })
     return A.appendAll(comments, said)

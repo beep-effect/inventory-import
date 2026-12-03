@@ -22,7 +22,8 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
-import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
@@ -140,7 +141,7 @@ export declare namespace AiCheck {
 /** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
 export class SystemApi extends HttpApiGroup.make("system")
   .add(
-    HttpApiEndpoint.get("status", "/status", { success: SystemStatus })
+    HttpApiEndpoint.get("status", "/status", { success: SystemStatus, error: StorageUnavailable })
       .annotate(OpenApi.Summary, "Database health and what will answer a model call")
       .annotate(
         OpenApi.Description,
@@ -148,7 +149,7 @@ export class SystemApi extends HttpApiGroup.make("system")
       ),
     HttpApiEndpoint.post("checkAi", "/ai-check", {
       success: AiCheck,
-      error: [AiUnavailable, Forbidden, ModelCallsUsedUp]
+      error: [AiUnavailable, Forbidden, ModelCallsUsedUp, ModelCallsUncounted]
     })
       .annotate(OpenApi.Summary, "Ask the model for a short reply, to see the key works")
       .annotate(

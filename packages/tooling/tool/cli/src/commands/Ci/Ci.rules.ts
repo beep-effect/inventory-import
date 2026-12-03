@@ -15,18 +15,24 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type {
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import { CacheSettings } from "./Ci.schema.ts"
+import {
   BaseCandidate,
-  CacheSettings,
-  IssueComment,
-  OpenIssue,
-  ReferenceFacts,
-  RobotPin,
-  SecurityReport
+  LedgerBase,
+  MainHead,
+  MainHeadSaid,
+  ReferenceMove,
+  ReleaseHead,
+  RunnerLine
 } from "./Ci.schema.ts"
-import { LedgerBase, MainHead, ReferenceMove, ReleaseHead, RunnerLine } from "./Ci.schema.ts"
+
+const $I = $RepoCliId.create("commands/Ci/Ci.rules")
 
 /** A plain line for the runner. */
 const plain = (line: { readonly name: string; readonly value: string }): RunnerLine => RunnerLine.cases.Plain.make(line)
@@ -35,18 +41,23 @@ const plain = (line: { readonly name: string; readonly value: string }): RunnerL
  * The candidates for the ledgers' base, in the order they are tried: on main the last passing push and then the
  * push's `before`; on any other branch the last passing push alone. A value left empty is no candidate.
  *
- * @example baseCandidates({ branch: "main", passed: O.some("a1"), before: "b2" }) // ["a1", "b2"]
+ * @example baseCandidates({ branch: O.some("main"), passed: O.some("a1"), before: O.some("b2") }) // ["a1", "b2"]
  * @category rules
  */
 export const baseCandidates = (input: {
-  readonly branch: string
+  readonly branch: O.Option<string>
   readonly passed: O.Option<string>
-  readonly before: string
-}): ReadonlyArray<string> => {
-  const passed = O.getOrElse(input.passed, () => "")
-  const words = input.branch === "main" ? `${passed} ${input.before}` : passed
-  return A.filter(Str.split(/\s+/)(words), Str.isNonEmpty)
-}
+  readonly before: O.Option<string>
+}): ReadonlyArray<string> =>
+  A.filter(
+    A.map(
+      O.contains(input.branch, "main")
+        ? [...O.toArray(input.passed), ...O.toArray(input.before)]
+        : O.toArray(input.passed),
+      Str.trim
+    ),
+    Str.isNonEmpty
+  )
 
 /**
  * The base the ledgers are compared with: the first candidate that holds the ledgers and that HEAD holds; else the
@@ -56,11 +67,11 @@ export const baseCandidates = (input: {
  */
 export const ledgerBase = (candidates: ReadonlyArray<BaseCandidate>): LedgerBase =>
   pipe(
-    A.findFirst(candidates, (candidate) => candidate.holds && candidate.ancestor),
+    A.findFirst(candidates, BaseCandidate.guards.InHistory),
     O.map((candidate): LedgerBase => LedgerBase.cases.Candidate.make({ commit: candidate.commit })),
     O.orElse(() =>
       A.findFirst(candidates, (candidate) =>
-        candidate.holds
+        BaseCandidate.guards.Apart(candidate)
           ? O.map(candidate.joined, (joined) =>
               LedgerBase.cases.Joined.make({ commit: joined, candidate: candidate.commit })
             )
@@ -107,8 +118,15 @@ export const ghWarning =
  *
  * @category rules
  */
-export const sharedCache = (settings: CacheSettings): O.Option<CacheSettings> =>
-  A.every([settings.api, settings.team, Redacted.value(settings.token)], Str.isNonEmpty) ? O.some(settings) : O.none()
+export const sharedCache = (settings: {
+  readonly api: O.Option<string>
+  readonly team: O.Option<string>
+  readonly token: O.Option<string>
+  readonly mode: string
+}): O.Option<CacheSettings> =>
+  O.map(O.all({ api: settings.api, team: settings.team, token: settings.token }), ({ api, team, token }) =>
+    CacheSettings.make({ api, team, token: Redacted.make(token), mode: settings.mode })
+  )
 
 /**
  * The four variables turbo reads, for GITHUB_ENV; the token is a secret, never printed.
@@ -134,13 +152,21 @@ export const sharedCacheSentence = (shared: O.Option<CacheSettings>): string =>
   })
 
 /** A pin's value is plain when it is letters, digits and dots only, as the job's keys and paths need. */
-const plainValue = /^[A-Za-z0-9.]+$/
+const PlainValue = S.String.check(S.isPattern(/^[A-Za-z0-9.]+$/))
 
 /** The pin's three values as text, each plain. */
-interface PlainPin {
-  readonly release: string
-  readonly sha256: string
-  readonly javaMajor: string
+class PlainPin extends S.Opaque<PlainPin, { readonly brand: unique symbol }>()(
+  S.Struct({ release: PlainValue, sha256: PlainValue, javaMajor: PlainValue }).pipe(
+    $I.annoteSchema("PlainPin", { description: "The pin's release, hash and Java version, each plain" })
+  )
+) {}
+/** `PlainPin` as it is written. */
+declare namespace PlainPin {
+  export interface Encoded {
+    readonly release: string
+    readonly sha256: string
+    readonly javaMajor: string
+  }
 }
 
 /** One value of the pin as text, when it is plain; the key's name when it is not, or is not there. */
@@ -150,7 +176,7 @@ const plainOf = (pin: {
 }): Result.Result<string, string> =>
   pipe(
     O.map(pin.value, (one) => `${one}`),
-    O.filter((text) => plainValue.test(text)),
+    O.filter(S.is(PlainValue)),
     Result.fromOption(() => pin.key)
   )
 
@@ -161,11 +187,14 @@ const plainOf = (pin: {
  * @category rules
  */
 export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
-  Result.all({
-    release: plainOf({ key: "release", value: pin.release }),
-    sha256: plainOf({ key: "sha256", value: pin.sha256 }),
-    javaMajor: plainOf({ key: "javaMajor", value: pin.javaMajor })
-  })
+  Result.map(
+    Result.all({
+      release: plainOf({ key: "release", value: pin.release }),
+      sha256: plainOf({ key: "sha256", value: pin.sha256 }),
+      javaMajor: plainOf({ key: "javaMajor", value: pin.javaMajor })
+    }),
+    PlainPin.make
+  )
 
 /**
  * What the pin step says when a value of the pin is not plain, on standard error.
@@ -249,16 +278,17 @@ export const mainHeadOutput: (head: MainHead) => ReadonlyArray<RunnerLine> = Mai
  *
  * @category rendering
  */
-export const mainHeadSaid: (head: MainHead) => O.Option<{ readonly to: "out" | "err"; readonly text: string }> =
-  MainHead.match({
-    Unknown: () => O.some({ to: "err" as const, text: "git could not say where main is, so nothing is deployed." }),
-    AtHead: () => O.none(),
-    Moved: ({ checked, main }) =>
-      O.some({
-        to: "out" as const,
+export const mainHeadSaid: (head: MainHead) => O.Option<MainHeadSaid> = MainHead.match({
+  Unknown: () =>
+    O.some(MainHeadSaid.cases.Stops.make({ text: "git could not say where main is, so nothing is deployed." })),
+  AtHead: () => O.none(),
+  Moved: ({ checked, main }) =>
+    O.some(
+      MainHeadSaid.cases.Says.make({
         text: `Not deploying ${checked}: main is at ${main} now, and that commit's own CI run deploys staging.`
       })
-  })
+    )
+})
 
 /**
  * The reference point: the branch only a passing push run of main moves (docs/reference.md), which the ruleset in

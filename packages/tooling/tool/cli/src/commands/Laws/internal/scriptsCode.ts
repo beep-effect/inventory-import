@@ -23,12 +23,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -73,8 +75,23 @@ export declare namespace ScriptsKind {
     | "long-run"
 }
 
-/** The endings of a script file: a program for an interpreter, or a type file written for one. */
-const scriptEnding = /\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/
+/**
+ * A script file, by its ending: a program for an interpreter, or a type file written for one.
+ *
+ * @example S.is(ScriptFile)("tools/x.mjs") // true
+ * @category schemas
+ */
+export const ScriptFile = S.String.check(
+  S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
+).pipe($I.annoteSchema("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
+
+/** The decoded value of `ScriptFile`. */
+export type ScriptFile = typeof ScriptFile.Type
+
+/** The encoded value of `ScriptFile`, written out. */
+export declare namespace ScriptFile {
+  export type Encoded = string
+}
 
 /** The folder name that makes every file in it a script's. */
 export const scriptsFolderName = "scripts"
@@ -85,7 +102,7 @@ export const scriptsFolderName = "scripts"
  * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("scripts-folder")
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
-  if (scriptEnding.test(path)) return O.some("script-file")
+  if (S.is(ScriptFile)(path)) return O.some("script-file")
   return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some("scripts-folder") : O.none()
 }
 
@@ -166,8 +183,17 @@ export const lineRuns = (line: string): O.Option<string> =>
 /** A `package.json` as far as the law reads it: its scripts, each a name and the line it runs. */
 const Manifest = S.fromJsonString(
   S.Struct({
-    scripts: S.optionalKey(S.Record(S.String, S.Unknown)).pipe(
-      S.annotateKey({ description: "The package's scripts, name to command" })
+    scripts: S.Record(S.String, S.Unknown).pipe(
+      S.decodeTo(S.Record(S.String, S.String), {
+        decode: SchemaGetter.transform((scripts: { readonly [name: string]: unknown }) =>
+          R.filter(scripts, P.isString)
+        ),
+        encode: SchemaGetter.transform((scripts: { readonly [name: string]: string }) => scripts)
+      }),
+      S.withDecodingDefaultKey(Effect.succeed({})),
+      S.annotateKey({
+        description: "The package's scripts, name to command; a value that is not a command is left out"
+      })
     )
   }).pipe($I.annoteSchema("ScriptsManifest", { description: "The scripts of a package.json" }))
 )
@@ -200,8 +226,8 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
         ),
         () => block + 1
       )
-    return A.filterMap(R.toEntries(manifest.scripts ?? {}), ([name, value]) =>
-      O.match(P.isString(value) ? lineRuns(value) : O.none(), {
+    return A.filterMap(R.toEntries(manifest.scripts), ([name, value]) =>
+      O.match(lineRuns(value), {
         onNone: () => Result.failVoid,
         onSome: (runs) => Result.succeed<ScriptLine>({ line: lineOf(name), name, runs })
       })

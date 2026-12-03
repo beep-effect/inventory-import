@@ -1,0 +1,104 @@
+/**
+ * `ProblemAnswer`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+import { Choice } from "./Choice.value.ts"
+import { Fix } from "./Fix.value.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+/**
+ * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
+ * screen (the person leaves the row out).
+ */
+export const AnswerKind = LiteralKit(["fix", "pick", "type", "none"]).pipe(
+  $I.annoteSchema("AnswerKind", {
+    description: "What settles a problem: a fix to accept, a pick between choices, a value to type, or none"
+  })
+)
+
+/** The decoded value of `AnswerKind`. */
+export type AnswerKind = typeof AnswerKind.Type
+/** The encoded value of `AnswerKind`, written out. */
+export declare namespace AnswerKind {
+  export type Encoded = "fix" | "pick" | "type" | "none"
+}
+
+/**
+ * What would settle a problem, as the caller offers it. `fix`: a change to accept (`column` is the cell the problem is
+ * in, when it is in one). `pick`: equal buttons for the values in `choices`, none proposed in the cell; picking one is
+ * the person's own value for `column`. `type`: a value to type into `column`. `none`: nothing on this screen; the
+ * person leaves the row out. Branch with `ProblemAnswer.match`.
+ */
+export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
+  fix: {
+    fix: S.suspend(() => Fix).pipe(S.annotateKey({ description: "The change that would settle it" })),
+    column: S.Option(ColumnKey).pipe(S.annotateKey({ description: "The cell the problem is in, when it is in one" }))
+  },
+  pick: {
+    column: ColumnKey.pipe(S.annotateKey({ description: "The cell the picked value is written to" })),
+    choices: S.Array(Choice)
+      .check(S.isMinLength(1))
+      .pipe(
+        S.annotateKey({
+          description:
+            "The values the person chooses between, as equal buttons, none proposed. Never empty: a picker with no " +
+            "answers would leave the person nothing to press (Benjamin, 2026-12-01)."
+        })
+      )
+  },
+  type: {
+    column: ColumnKey.pipe(S.annotateKey({ description: "The cell the person types a value into" }))
+  },
+  none: {}
+}).pipe($I.annoteSchema("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
+
+/** The decoded value of `ProblemAnswer`. */
+export type ProblemAnswer = typeof ProblemAnswer.Type
+/** Each case of `ProblemAnswer`, and `ProblemAnswer` as it is encoded. */
+export declare namespace ProblemAnswer {
+  /** A change to accept. */
+  export type Proposal = Extract<ProblemAnswer, { readonly kind: "fix" }>
+  /** A pick between equal choices. */
+  export type Pick = Extract<ProblemAnswer, { readonly kind: "pick" }>
+  /** A value to type. */
+  export type Type = Extract<ProblemAnswer, { readonly kind: "type" }>
+  /** Nothing on this screen. */
+  export type None = Extract<ProblemAnswer, { readonly kind: "none" }>
+  export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded
+  export namespace Proposal {
+    export interface Encoded {
+      readonly kind: "fix"
+      readonly fix: Fix.Encoded
+      readonly column: O.Option<ColumnKey.Encoded>
+    }
+  }
+  export namespace Pick {
+    export interface Encoded {
+      readonly kind: "pick"
+      readonly column: ColumnKey.Encoded
+      readonly choices: ReadonlyArray<Choice.Encoded>
+    }
+  }
+  export namespace Type {
+    export interface Encoded {
+      readonly kind: "type"
+      readonly column: ColumnKey.Encoded
+    }
+  }
+  export namespace None {
+    export interface Encoded {
+      readonly kind: "none"
+    }
+  }
+}

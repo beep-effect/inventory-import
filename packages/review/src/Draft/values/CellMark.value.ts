@@ -1,0 +1,137 @@
+/**
+ * `CellMark`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Fix } from "../../Region/values/Fix.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+import { AppliedHow } from "./AppliedHow.value.ts"
+import { MarkSource } from "./MarkSource.value.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+/** The two ways a cell differs from the file: a change that waits, or one in force. */
+export const CellMarkState = LiteralKit(["proposed", "applied"]).pipe(
+  $I.annoteSchema("CellMarkState", { description: "A change that waits for the person, or one in force" })
+)
+
+/** The decoded value of `CellMarkState`. */
+export type CellMarkState = typeof CellMarkState.Type
+/** The encoded value of `CellMarkState`, written out. */
+export declare namespace CellMarkState {
+  export type Encoded = "proposed" | "applied"
+}
+
+const ProposedMark = S.Struct({
+  state: S.tag("proposed"),
+  from: S.String.pipe(S.annotateKey({ description: "The file's value" })),
+  to: S.String.pipe(S.annotateKey({ description: "The value proposed" })),
+  by: MarkSource.pipe(S.annotateKey({ description: "Who prepared the fix" })),
+  fix: Fix
+}).pipe($I.annoteSchema("ProposedMark", { description: "A change that waits for the person" }))
+
+const AppliedMark = S.Struct({
+  state: S.tag("applied"),
+  from: S.String.pipe(S.annotateKey({ description: "The file's value" })),
+  to: S.String.pipe(S.annotateKey({ description: "The value in force" })),
+  how: AppliedHow.pipe(S.annotateKey({ description: "How it came into force: typed, accepted or a rule's" }))
+}).pipe($I.annoteSchema("AppliedMark", { description: "A change in force" }))
+
+/**
+ * How one cell differs from the file. `proposed` waits for the person; `applied` is in force. Branch with
+ * `CellMark.match`.
+ */
+export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, AppliedMark)).pipe(
+  S.toTaggedUnion("state"),
+  $I.annoteSchema("CellMark", { description: "How one cell differs from the file" })
+)
+
+/** The decoded value of `CellMark`. */
+export type CellMark = typeof CellMark.Type
+/** The mark a fix leaves when it is in force, retaining the original fix as evidence. */
+export const appliedMark: {
+  (from: string, accepted: boolean): (fix: Fix) => CellMark.Applied
+  (fix: Fix, from: string, accepted: boolean): CellMark.Applied
+} = dual(3, (fix: Fix, from: string, accepted: boolean): CellMark.Applied => ({
+  state: "applied",
+  from,
+  to: fix.to,
+  how: accepted
+    ? { kind: "accepted", by: fixSourceOrUnknown(fix), fix }
+    : { kind: "ruled", by: fixSourceOrUnknown(fix), fix }
+}))
+
+const typedHow: AppliedHow = { kind: "typed" }
+
+/** The mark a value the person typed or picked leaves. */
+export const typedMark: {
+  (to: string): (from: string) => CellMark.Applied
+  (from: string, to: string): CellMark.Applied
+} = dual(2, (from: string, to: string): CellMark.Applied => ({ state: "applied", from, to, how: typedHow }))
+
+/** True when the person typed or picked the value in force: no fix stands behind it. */
+export const isTypedMark = (mark: CellMark): boolean =>
+  CellMark.guards.applied(mark) && AppliedHow.guards.typed(mark.how)
+
+/** Who a mark's change came from: a fix's source; none on a value the person typed or picked. */
+export const markSourceOf = (mark: CellMark): O.Option<MarkSource> =>
+  CellMark.match(mark, {
+    proposed: (mark) => O.some(mark.by),
+    applied: (mark) =>
+      AppliedHow.match(mark.how, {
+        typed: () => O.none(),
+        accepted: (how) => O.some(how.by),
+        ruled: (how) => O.some(how.by)
+      })
+  })
+
+/** The mark a fix that waits for the person leaves on its cell. */
+export const proposalMark: {
+  (from: string): (fix: Fix) => CellMark.Proposed
+  (fix: Fix, from: string): CellMark.Proposed
+} = dual(2, (fix: Fix, from: string): CellMark.Proposed => ({
+  state: "proposed",
+  from,
+  to: fix.to,
+  by: fixSourceOrUnknown(fix),
+  fix
+}))
+
+/** The source a mark shows when a fix has no named author. */
+export const fixSourceOrUnknown = (fix: Fix): MarkSource =>
+  O.match(fix.by, { onNone: (): MarkSource => "unknown", onSome: (by) => by })
+
+/** Each case of `CellMark`, and `CellMark` as it is encoded. */
+export declare namespace CellMark {
+  /** A change that waits for the person. */
+  export type Proposed = Extract<CellMark, { readonly state: "proposed" }>
+  /** A change in force. */
+  export type Applied = Extract<CellMark, { readonly state: "applied" }>
+  export type Encoded = Proposed.Encoded | Applied.Encoded
+  export namespace Proposed {
+    export interface Encoded {
+      readonly state: "proposed"
+      readonly from: string
+      readonly to: string
+      readonly by: MarkSource.Encoded
+      readonly fix: Fix.Encoded
+    }
+  }
+  export namespace Applied {
+    export interface Encoded {
+      readonly state: "applied"
+      readonly from: string
+      readonly to: string
+      readonly how: AppliedHow.Encoded
+    }
+  }
+}

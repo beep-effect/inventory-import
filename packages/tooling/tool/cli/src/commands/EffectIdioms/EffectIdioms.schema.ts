@@ -9,7 +9,9 @@
 import type * as A from "effect/Array"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import type * as SemVer from "effect/SemVer"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -299,3 +301,118 @@ export declare namespace EffectPackageManifest {
     readonly cpu?: ReadonlyArray<string>
   }
 }
+
+/**
+ * An exports-map key with one `*`, taken apart: what comes before the star and what after.
+ *
+ * @category schemas
+ */
+export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    base: S.String.pipe(S.annotateKey({ description: "The key before its star" })),
+    trailer: S.String.pipe(S.annotateKey({ description: "The key after its star" }))
+  }).pipe($I.annoteSchema("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
+) {}
+
+/** The encoded value of `ExportPatternParts`, written out. */
+export declare namespace ExportPatternParts {
+  export interface Encoded {
+    readonly base: string
+    readonly trailer: string
+  }
+}
+
+/** A pattern key taken apart, once its one star is checked. */
+const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
+  const [base = "", trailer = ""] = Str.split("*")(key)
+  return { base, trailer }
+}
+
+/**
+ * An exports-map key with exactly one `*` (`./*`, `./internal/*.js`), decoded into its base and trailer; encoded, the
+ * key as written. A key with no star, or two, is an exact key, not one of these.
+ *
+ * @example S.decodeOption(ExportPattern)("./*.js") // Some({ base: "./", trailer: ".js" })
+ * @category schemas
+ */
+export const ExportPattern = S.String.check(
+  S.isPattern(/^[^*]*\*[^*]*$/, { expected: "an exports key with exactly one star" })
+).pipe(
+  S.decodeTo(ExportPatternParts, {
+    decode: SchemaGetter.transform(patternPartsOf),
+    encode: SchemaGetter.transform(({ base, trailer }: ExportPatternParts.Encoded) => `${base}*${trailer}`)
+  }),
+  $I.annoteSchema("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
+)
+
+/** The decoded value of `ExportPattern`. */
+export type ExportPattern = typeof ExportPattern.Type
+
+/** The encoded value of `ExportPattern`, written out. */
+export declare namespace ExportPattern {
+  export type Encoded = string
+}
+
+const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import specifier the problem names" }))
+
+/**
+ * One way the curated tables disagree with the installed modules: a module neither table places, a module both do, a
+ * needs or exclusion key that is not installed, or an overlay key the index does not list.
+ *
+ * @category models
+ */
+export const TableProblem = S.TaggedUnion({
+  Unplaced: { specifier: tableSpecifier },
+  Doubled: { specifier: tableSpecifier },
+  Stale: { specifier: tableSpecifier },
+  StaleOverlay: { specifier: tableSpecifier }
+}).pipe($I.annoteSchema("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
+
+/** The decoded value of `TableProblem`. */
+export type TableProblem = typeof TableProblem.Type
+
+/** The encoded value of `TableProblem`, written out, and each of its cases. */
+export declare namespace TableProblem {
+  export type Unplaced = Extract<TableProblem, { readonly _tag: "Unplaced" }>
+  export namespace Unplaced {
+    export interface Encoded {
+      readonly _tag: "Unplaced"
+      readonly specifier: string
+    }
+  }
+  export type Doubled = Extract<TableProblem, { readonly _tag: "Doubled" }>
+  export namespace Doubled {
+    export interface Encoded {
+      readonly _tag: "Doubled"
+      readonly specifier: string
+    }
+  }
+  export type Stale = Extract<TableProblem, { readonly _tag: "Stale" }>
+  export namespace Stale {
+    export interface Encoded {
+      readonly _tag: "Stale"
+      readonly specifier: string
+    }
+  }
+  export type StaleOverlay = Extract<TableProblem, { readonly _tag: "StaleOverlay" }>
+  export namespace StaleOverlay {
+    export interface Encoded {
+      readonly _tag: "StaleOverlay"
+      readonly specifier: string
+    }
+  }
+  export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded
+}
+
+/**
+ * The line a table problem is said in.
+ *
+ * @example tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+ * @category formatting
+ */
+export const tableProblemSentence = TableProblem.match({
+  Unplaced: ({ specifier }) => `unplaced: ${specifier} is in neither the needs nor the exclusion table`,
+  Doubled: ({ specifier }) => `doubled: ${specifier} is in both the needs and the exclusion table`,
+  Stale: ({ specifier }) => `stale: ${specifier} is not installed`,
+  StaleOverlay: ({ specifier }) => `stale overlay: ${specifier} is not a listed module`
+})

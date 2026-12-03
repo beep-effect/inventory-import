@@ -27,8 +27,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { readLine } from "../../Text.schema.ts"
+import { StageName } from "./InfraSetup.schema.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -61,11 +64,16 @@ export const dumpFolder = "inventory-dumps"
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
 export const exportMinutes = 15
 
-/** D1 loads no statement longer than this back (its limit on one SQL statement), so a longer row is not restored. */
+/**
+ * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
+ * restored. The bytes are UTF-8's: a row of accented or other non-ASCII text reaches the limit in fewer characters.
+ */
 export const longestStatement = 100_000
 
-/** A stage's name, as the stack takes it. */
-const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/))
+const utf8 = new TextEncoder()
+
+/** A line's length as D1 counts it: its UTF-8 bytes, not its characters. */
+const bytesOf = (line: string): number => utf8.encode(line).length
 
 /** A name SQLite and wrangler take without quoting: a database's or a table's. */
 const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/))
@@ -155,6 +163,13 @@ export declare namespace TableListing {
 /** The statement that lists a database's tables with the statement each was made by. */
 export const tablesQuery = "select name, sql from sqlite_master where type = 'table' order by name"
 
+/**
+ * What a listed table is: the app's rows; a full-text index or a table SQLite keeps for one; SQLite's or Cloudflare's
+ * own; or the migrations' ledger. Only the app's are dumped.
+ */
+const TableKind = LiteralKit(["app", "searchIndex", "system", "ledger"])
+type TableKind = typeof TableKind.Type
+
 const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
@@ -175,15 +190,17 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
-  const kept = (name: string) =>
-    !A.contains(virtual, name) &&
-    !A.some(virtual, (index) => Str.startsWith(`${index}_`)(name)) &&
-    !Str.startsWith("sqlite_")(name) &&
-    !Str.startsWith("_cf_")(name) &&
-    name !== "d1_migrations"
+  const kindOf = (name: string): TableKind =>
+    A.contains(virtual, name) || A.some(virtual, (index) => Str.startsWith(`${index}_`)(name))
+      ? "searchIndex"
+      : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
+        ? "system"
+        : name === "d1_migrations"
+          ? "ledger"
+          : "app"
   return A.filter(
     A.map(listed, (table) => table.name),
-    kept
+    (name) => TableKind.is.app(kindOf(name))
   )
 }
 
@@ -197,7 +214,7 @@ const insertInto = /^INSERT INTO "([^"]+)"/
 export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> =>
   pipe(
     Str.split("\n")(dump),
-    A.filter((line) => Str.length(line) > longestStatement),
+    A.filter((line) => bytesOf(line) > longestStatement),
     A.map((line) =>
       pipe(
         Str.match(insertInto)(line),
@@ -210,28 +227,40 @@ export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: 
   )
 
 /**
- * What a dump is asked for.
+ * A request for a dump, its stage's name checked.
  *
- * @category models
+ * @category schemas
  */
-export interface DumpOptions {
-  readonly stage: string
-  readonly dryRun: boolean
-  readonly previewProfile: string
-  readonly productionProfile: string
-  /** His home folder: dumps go under it and nowhere else. */
-  readonly home: string
-}
-
-class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
+export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     stage: StageName.pipe(S.annotateKey({ description: "The stage whose database is exported" })),
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
     previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
-    home: S.String.pipe(S.annotateKey({ description: "The home folder under which the dump is written" }))
+    home: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
+    )
   }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
+
+/** `DumpRequest` as a command hands it in: the stage's name not yet checked. */
+export declare namespace DumpRequest {
+  export interface Encoded {
+    readonly stage: string
+    readonly dryRun: boolean
+    readonly previewProfile: string
+    readonly productionProfile: string
+    /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
+    readonly home: O.Option<string>
+  }
+}
+
+/**
+ * What a dump is asked for: `DumpRequest` as it is handed in, before its stage's name is checked.
+ *
+ * @category models
+ */
+export type DumpOptions = DumpRequest.Encoded
 
 /** Production's own account has its own profile; every other stage is in the previews' account. */
 const profileFor = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) =>
@@ -278,7 +307,9 @@ const failed: {
   (said: string): (what: string) => Effect.Effect<never, DumpStopped, never>
   (what: string, said: string): Effect.Effect<never, DumpStopped, never>
 } = dual(2, (what: string, said: string): Effect.Effect<never, DumpStopped, never> =>
-  stop(`${what} did not answer as expected. Nothing was written. It said: ${Str.trim(said)}`)
+  Effect.flatMap(readLine(said), (line) =>
+    stop(`${what} did not answer as expected. Nothing was written. It said: ${line}`)
+  )
 )
 
 /**
@@ -298,6 +329,12 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   if (options.dryRun) {
     return yield* Effect.forEach(dumpDryRun(options), workstation.say, { concurrency: 1, discard: true })
   }
+  if (O.isNone(options.home)) {
+    return yield* stop(
+      "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
+    )
+  }
+  const home = options.home.value
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
@@ -338,7 +375,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
 
   const now = yield* DateTime.now
   const time = pipe(DateTime.formatIso(now), Str.replace(/[:.]/g, ""), Str.slice(0, 17))
-  const folder = path.join(options.home, dumpFolder)
+  const folder = path.join(home, dumpFolder)
   const file = path.join(folder, `${options.stage}-${time}Z.sql`)
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(
     Effect.andThen(fs.chmod(folder, 0o700)),
@@ -349,6 +386,21 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     )
   )
 
+  // The file is kept only once the export ended well and the file is readable by its owner alone. Otherwise it is
+  // removed, and the sentence says it was removed only when the removal succeeded: a file that could not be removed
+  // may hold some of the rows, so it is named for him to delete.
+  const unfinished: (said: { readonly removed: string; readonly why: string }) => Effect.Effect<never, DumpStopped> = (
+    said
+  ) =>
+    fs.remove(file, { force: true }).pipe(
+      Effect.matchEffect({
+        onSuccess: () => stop(said.removed),
+        onFailure: (error) =>
+          stop(
+            `${said.why}, and the unfinished file could not be removed (${error.message}). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
+          )
+      })
+    )
   const exported = yield* workstation
     .hand(
       "env",
@@ -365,22 +417,43 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
         accountId
       )
     )
-    .pipe(Effect.timeoutOption(Duration.minutes(exportMinutes)))
-  const finished = O.exists(exported, (code) => code === 0)
-  if (!finished) {
-    yield* fs
-      .remove(file, { force: true })
-      .pipe(Effect.ignore({ log: "Warn", message: "The unfinished dump file could not be removed" }))
-    return yield* stop(
+    .pipe(
+      Effect.timeoutOption(Duration.minutes(exportMinutes)),
+      // Stopped from outside (Ctrl-C): no sentence can follow, so the file goes without one.
+      Effect.onInterrupt(() =>
+        fs
+          .remove(file, { force: true })
+          .pipe(Effect.ignore({ log: "Warn", message: "The dump file of an interrupted export could not be removed" }))
+      ),
+      Effect.catchTag("RepoError", (error) =>
+        unfinished({
+          removed: `wrangler could not be run (${error.message}) and the unfinished file was removed. No dump was taken.`,
+          why: `wrangler could not be run (${error.message})`
+        })
+      )
+    )
+  if (!O.exists(exported, (code) => code === 0)) {
+    return yield* unfinished(
       O.match(exported, {
-        onNone: () => `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
-        onSome: (code) => `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`
+        onNone: () => ({
+          removed: `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
+          why: `The export was stopped after ${exportMinutes} minutes`
+        }),
+        onSome: (code) => ({
+          removed: `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`,
+          why: `wrangler ended with ${code}`
+        })
       })
     )
   }
-  yield* fs
-    .chmod(file, 0o600)
-    .pipe(Effect.ignore({ log: "Warn", message: "The dump file could not be made readable by its owner only" }))
+  yield* fs.chmod(file, 0o600).pipe(
+    Effect.catchTag("PlatformError", (error) =>
+      unfinished({
+        removed: `The dump could not be made readable by you alone (${error.message}), so its file was removed. No dump was taken.`,
+        why: `The dump could not be made readable by you alone (${error.message})`
+      })
+    )
+  )
   const dump = yield* fs
     .readFileString(file)
     .pipe(

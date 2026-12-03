@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Count } from "./Count.value.ts"
 import { UnitCost } from "./UnitCost.value.ts"

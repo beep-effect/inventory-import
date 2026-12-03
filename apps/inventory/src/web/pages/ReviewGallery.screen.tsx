@@ -18,10 +18,16 @@ import * as Atom from "effect/reactivity/Atom"
 import { LayoutGridIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { proposing } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   activity,
   columns,
@@ -43,45 +49,59 @@ import { AppShell } from "@/components/app/AppShell.component"
 
 import { JobsReview } from "./gallery/JobsReview.screen.tsx"
 
-const states = [
-  ["default", "Default: 178 rows"],
-  ["stored", "Some already there"],
-  ["elsewhere", "Some can't be fixed here"],
-  ["settled", "Every row already there"],
-  ["unmatched", "A column to match"],
-  ["readonly", "Read only"],
-  ["loading", "Loading"],
-  ["empty", "Empty file"],
-  ["clear", "All clear"],
-  ["error", "Error"],
-  ["big", "5,000 rows"],
-  ["parent", "Records with a parent"],
-  ["months", "One line, several records"]
-] as const
+/** The gallery's cases, one at a time in the region. */
+const GalleryState = LiteralKit([
+  "default",
+  "stored",
+  "elsewhere",
+  "settled",
+  "unmatched",
+  "readonly",
+  "loading",
+  "empty",
+  "clear",
+  "error",
+  "big",
+  "parent",
+  "months"
+]).annotate({ description: "A case of the review gallery" })
 
-type GalleryState = (typeof states)[number][0]
+/** One of the gallery's cases. */
+type GalleryState = typeof GalleryState.Type
+
+/** Each case as the menu names it. */
+const stateLabel = GalleryState.match({
+  default: () => "Default: 178 rows",
+  stored: () => "Some already there",
+  elsewhere: () => "Some can't be fixed here",
+  settled: () => "Every row already there",
+  unmatched: () => "A column to match",
+  readonly: () => "Read only",
+  loading: () => "Loading",
+  empty: () => "Empty file",
+  clear: () => "All clear",
+  error: () => "Error",
+  big: () => "5,000 rows",
+  parent: () => "Records with a parent",
+  months: () => "One line, several records"
+})
 
 /** The selected gallery case, including the existing starting view for an absent or unknown URL state. */
 class GallerySelection extends S.Opaque<GallerySelection, { readonly brand: unique symbol }>()(
   S.Struct({
-    state: S.Literals(A.map(states, ([id]) => id)).pipe(
+    state: GalleryState.pipe(
       S.annotateKey({ description: "The gallery case selected by its address" }),
       S.withConstructorDefault(Effect.succeed<GalleryState>("default"))
     )
   }).annotate({ description: "The gallery's selected example" })
 ) {}
 
-const readState = (): GalleryState => {
-  const wanted = new URLSearchParams(window.location.search).get("state")
-  return GallerySelection.make(
+const readState = (): GalleryState =>
+  GallerySelection.make(
     R.getSomes({
-      state: O.map(
-        A.findFirst(states, ([id]) => id === wanted),
-        ([id]) => id
-      )
+      state: S.decodeUnknownOption(GalleryState)(new URLSearchParams(window.location.search).get("state"))
     })
   ).state
-}
 
 /** Rows whose items are in stock already: nothing is written for them and nothing is asked. */
 const storedRows: ReadonlyArray<ReviewRow> = [
@@ -89,19 +109,19 @@ const storedRows: ReadonlyArray<ReviewRow> = [
     id: "stored-1",
     line: 180,
     cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-2",
     line: 181,
     cells: { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", onHand: "60" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-3",
     line: 182,
     cells: { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", onHand: "15" },
-    stored: true
+    standing: { kind: "stored" }
   })
 ]
 
@@ -131,12 +151,14 @@ const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sk
     id: `elsewhere-${index + 1}`,
     line: 183 + index,
     cells: { name, sku, unit: "pcs", onHand: "10", supplier },
-    problem: O.some(
-      Problem.make({
-        kind: newSupplier.id,
-        column: O.some("supplier"),
-        reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
-      })
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: newSupplier.id,
+          answer: { kind: "type", column: "supplier" },
+          reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
+        })
+      )
     )
   })
 )
@@ -192,7 +214,7 @@ const belowZero: {
   O.exists(readMonthComparison(onHand), Str.startsWith("-"))
     ? Problem.makeOption({
         kind: "below",
-        column: O.some("onHand"),
+        answer: { kind: "type", column: "onHand" },
         reason: O.some(`On hand "${onHand}" for ${month} is below zero.`)
       })
     : O.none()
@@ -208,7 +230,7 @@ const monthRows: ReadonlyArray<ReviewRow> = A.flatMap(monthItems, (item, index) 
       line,
       label: O.some(`${line} · ${month}`),
       cells: { name: item.name, sku: item.sku, month, unit: item.unit, onHand },
-      problem
+      standing: ReviewRow.standingOf(problem)
     })
   })
 )
@@ -231,29 +253,38 @@ const galleryState = Atom.make<GalleryState>(readState())
 
 /** The made-up rows of the state shown, made once per state. */
 const galleryRows = Atom.map(galleryState, (state): ReadonlyArray<ReviewRow> =>
-  state === "empty" || state === "loading" || state === "error" || state === "parent" || state === "months"
-    ? []
-    : state === "settled"
-      ? storedRows
-      : [
-          ...makeRows({
-            size: state === "big" ? 5000 : 178,
-            clean: state === "clear",
-            withoutUnit: state === "unmatched"
-          }),
-          ...(state === "stored" ? storedRows : []),
-          ...(state === "elsewhere" ? elsewhereRows : [])
-        ]
+  GalleryState.matchOrElse(
+    state,
+    {
+      empty: () => [],
+      loading: () => [],
+      error: () => [],
+      parent: () => [],
+      months: () => [],
+      settled: () => storedRows
+    },
+    () => [
+      ...makeRows({
+        size: GalleryState.is.big(state) ? 5000 : 178,
+        clean: GalleryState.is.clear(state),
+        withoutUnit: GalleryState.is.unmatched(state)
+      }),
+      ...(GalleryState.is.stored(state) ? storedRows : []),
+      ...(GalleryState.is.elsewhere(state) ? elsewhereRows : [])
+    ]
+  )
 )
 
 // What the regions are given, as the atoms they follow.
-const galleryColumns = Atom.map(galleryState, (state) => (state === "unmatched" ? columnsUnmatched : columns))
+const galleryColumns = Atom.map(galleryState, (state) =>
+  GalleryState.is.unmatched(state) ? columnsUnmatched : columns
+)
 const galleryRecheck = Atom.make(O.some(recheck))
 const galleryKinds = Atom.map(galleryState, (state): ReadonlyArray<ProblemKind> =>
-  state === "elsewhere" ? elsewhereKinds : problemKinds
+  GalleryState.is.elsewhere(state) ? elsewhereKinds : problemKinds
 )
 const monthKinds = Atom.make<ReadonlyArray<ProblemKind>>(problemKinds)
-const galleryLooking = Atom.map(galleryState, (state) => state === "readonly")
+const galleryLooking = Atom.map(galleryState, GalleryState.is.readonly)
 const monthColumnsAtom = Atom.make(monthColumns)
 const monthRowsAtom = Atom.make(monthRows)
 const monthRecheck = Atom.make(
@@ -307,16 +338,11 @@ export default function ReviewGallery() {
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
               value={state}
-              onValueChange={(next) =>
-                O.map(
-                  A.findFirst(states, ([id]) => id === next),
-                  ([id]) => choose(id)
-                )
-              }
+              onValueChange={(next) => O.map(S.decodeUnknownOption(GalleryState)(next), choose)}
             >
-              {A.map(states, ([id, label]) => (
+              {A.map(GalleryState.literals, (id) => (
                 <DropdownMenuRadioItem key={id} value={id}>
-                  {label}
+                  {stateLabel(id)}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -324,52 +350,72 @@ export default function ReviewGallery() {
         </DropdownMenu>
       }
     >
-      {state === "parent" ? (
-        <JobsReview />
-      ) : state === "months" ? (
-        <ReviewRegion
-          title="Review stock by month.csv"
-          noun={["record", "records"]}
-          columns={monthColumnsAtom}
-          rows={monthRowsAtom}
-          decisions={monthDecisions}
-          onState={monthDecisions}
-          problemKinds={monthKinds}
-          summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
-          recheck={monthRecheck}
-          rowAction={leaveItemOut}
-          onImport={(result) => toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)}
-        />
-      ) : (
-        <ReviewRegion
-          key={state}
-          title="Review items.csv"
-          noun={["item", "items"]}
-          columns={galleryColumns}
-          rows={galleryRows}
-          decisions={galleryDecisions}
-          onState={galleryDecisions}
-          problemKinds={galleryKinds}
-          summary={[]}
-          activity={activity(rows.length)}
-          recheck={galleryRecheck}
-          state={state === "loading" ? "loading" : state === "error" ? "error" : "ready"}
-          error="The file could not be read: the first sheet has no header row. Check the file and upload it again."
-          onRetry={() => choose("default")}
-          readOnly={galleryLooking}
-          importNote="Each row becomes a new item; nothing already in stock is updated."
-          readOnlyNote="View only. An editor can import."
-          emptyAction={
-            <Button variant="outline" size="sm" onClick={() => choose("default")}>
-              Choose another file
-            </Button>
-          }
-          onMatchColumn={dual(2, (columnId: string, source: string): void => {
-            toast(`${source} matched to ${columnId}`)
-            choose("default")
-          })}
-          onImport={(result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`)}
-        />
+      {GalleryState.matchOrElse(
+        state,
+        {
+          parent: () => <JobsReview />,
+          months: () => (
+            <ReviewRegion
+              title="Review stock by month.csv"
+              noun={["record", "records"]}
+              columns={monthColumnsAtom}
+              rows={monthRowsAtom}
+              decisions={monthDecisions}
+              keepState={monthDecisions}
+              problemKinds={monthKinds}
+              summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
+              recheck={monthRecheck}
+              rowAction={leaveItemOut}
+              mode={RegionMode.Standalone({
+                onImport: (result) =>
+                  toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)
+              })}
+            />
+          )
+        },
+        () => (
+          <ReviewRegion
+            key={state}
+            title="Review items.csv"
+            noun={["item", "items"]}
+            columns={galleryColumns}
+            rows={galleryRows}
+            decisions={galleryDecisions}
+            keepState={galleryDecisions}
+            problemKinds={galleryKinds}
+            summary={[]}
+            activity={activity(rows.length)}
+            recheck={galleryRecheck}
+            load={GalleryState.matchOrElse(
+              state,
+              {
+                loading: () => LoadState.Loading(),
+                error: () =>
+                  LoadState.Failed({
+                    error:
+                      "The file could not be read: the first sheet has no header row. Check the file and upload it again.",
+                    onRetry: O.some(() => choose("default"))
+                  })
+              },
+              () => LoadState.Ready()
+            )}
+            readOnly={galleryLooking}
+            readOnlyNote="View only. An editor can import."
+            emptyAction={
+              <Button variant="outline" size="sm" onClick={() => choose("default")}>
+                Choose another file
+              </Button>
+            }
+            onMatchColumn={dual(2, (columnId: string, source: string): void => {
+              toast(`${source} matched to ${columnId}`)
+              choose("default")
+            })}
+            mode={RegionMode.Standalone({
+              onImport: (result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`),
+              importNote: "Each row becomes a new item; nothing already in stock is updated."
+            })}
+          />
+        )
       )}
     </AppShell>
   )

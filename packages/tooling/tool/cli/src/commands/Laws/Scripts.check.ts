@@ -44,6 +44,7 @@ import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
+import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
@@ -74,13 +75,21 @@ export const scriptsExceptions: ReadonlyArray<ScriptsException> = [
 const isExcepted =
   (exceptions: ReadonlyArray<ScriptsException>) =>
   (file: string): boolean =>
-    A.some(exceptions, ({ path }) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /** A workflow, by its path from the root. */
-const isWorkflow = (file: string): boolean => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file)
+const WorkflowFile = S.String.check(
+  S.isPattern(/^\.github\/workflows\/[^/]+\.ya?ml$/, { expected: "a workflow of .github/workflows" })
+).pipe($I.annoteSchema("WorkflowFile", { description: "A workflow, by its path from the root" }))
+
+const isWorkflow = (file: string): boolean => S.is(WorkflowFile)(file)
 
 /** A `package.json`, wherever it is. */
-const isManifest = (file: string): boolean => file === "package.json" || Str.endsWith("/package.json")(file)
+const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expected: "a package.json" })).pipe(
+  $I.annoteSchema("ManifestFile", { description: "A package.json, wherever it is" })
+)
+
+const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
 
 /**
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
@@ -143,22 +152,19 @@ export declare namespace ScriptsFinding {
 const writeACommand = `write a command: a *.command.ts on the owning CLI's bin.main.ts (apps/inventory/cli for the app, packages/tooling/tool/cli for the repository, the package's own src/bin.main.ts otherwise); see ${standard}`
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (kind: ScriptsKind): string => {
-  switch (kind) {
-    case "script-file":
-      return `a script file: ${writeACommand}`
-    case "scripts-folder":
-      return `a file in a scripts folder: ${writeACommand}; a module other code imports goes in the package's src/`
-    case "package-script":
-      return `a package.json line may name only a command (bun <path>/bin.main.ts <command>), another line (bun run <name>) or a tool's own binary: ${writeACommand}`
-    case "github-script":
-      return `a step that uses actions/github-script: let the step run a command (bun run beep ci <step>); ${writeACommand}`
-    case "inline-eval":
-      return `a run: with inline code for an interpreter: let the step run a command (bun run beep ci <step>); ${writeACommand}`
-    case "long-run":
-      return `a run: block of more than ${runLinesAllowed} lines, blank lines and comments not counted: keep at most ${runLinesAllowed} lines of glue and let them run a command (bun run beep ci <step>); ${writeACommand}`
-  }
-}
+const insteadOf: (kind: ScriptsKind) => string = ScriptsKind.match({
+  "script-file": () => `a script file: ${writeACommand}`,
+  "scripts-folder": () =>
+    `a file in a scripts folder: ${writeACommand}; a module other code imports goes in the package's src/`,
+  "package-script": () =>
+    `a package.json line may name only a command (bun <path>/bin.main.ts <command>), another line (bun run <name>) or a tool's own binary: ${writeACommand}`,
+  "github-script": () =>
+    `a step that uses actions/github-script: let the step run a command (bun run beep ci <step>); ${writeACommand}`,
+  "inline-eval": () =>
+    `a run: with inline code for an interpreter: let the step run a command (bun run beep ci <step>); ${writeACommand}`,
+  "long-run": () =>
+    `a run: block of more than ${runLinesAllowed} lines, blank lines and comments not counted: keep at most ${runLinesAllowed} lines of glue and let them run a command (bun run beep ci <step>); ${writeACommand}`
+})
 
 /** What the law leaves, as the output names it each time. */
 const notRead = (exceptions: ReadonlyArray<ScriptsException>) =>
@@ -303,8 +309,8 @@ export declare namespace ScriptsHookInput {
 const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(ScriptsHookInput))
 
 /** The nearest folder at or above `dir` that is there: a file about to be written may be in a folder not made yet. */
-const nearestFolder: (dir: string) => Effect.Effect<string, never, Repo> = Effect.fn("Scripts.nearestFolder")(
-  function* (dir: string): Effect.fn.Return<string, never, Repo> {
+const nearestFolder: (dir: string) => Effect.Effect<string, RepoError, Repo> = Effect.fn("Scripts.nearestFolder")(
+  function* (dir: string): Effect.fn.Return<string, RepoError, Repo> {
     const repo = yield* Repo
     if (yield* repo.exists(dir)) return dir
     const parent = repo.dirname(dir)
@@ -318,7 +324,8 @@ export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const top = yield* repo.run("git", ["-C", dir, "rev-parse", "--show-toplevel"])
-  return top.code === 0 ? O.some(Str.trim(top.stdout)) : O.none()
+  if (top.code !== 0) return O.none()
+  return yield* Effect.asSome(readLine(top.stdout))
 })
 
 /**
@@ -342,7 +349,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
     const root = yield* checkoutOf(folder)
     if (O.isNone(root)) return none
     const path = repo.relative(root.value)(file)
-    if (Str.startsWith("..")(path) || Str.startsWith("/")(path)) return none
+    if (!S.is(InsideCheckout)(path)) return none
     const kind = scriptFileKind(path)
     if (O.isNone(kind) || isExcepted(input.exceptions)(path)) return none
     const ignored = yield* repo.run("git", ["-C", root.value, "check-ignore", "-q", "--", path])

@@ -1,0 +1,157 @@
+/**
+ * `Act`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
+import { $ReviewId } from "../../internal/identity.ts"
+import { ActPart } from "./ActPart.value.ts"
+import { Count } from "./Count.value.ts"
+import { ReviewDecision } from "./ReviewDecision.value.ts"
+import { RowKey } from "./RowKey.value.ts"
+import { Step } from "./Step.value.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+/** A press is handed on as one row's decision, or as one act on a group of rows. */
+export const ActType = LiteralKit(["row", "group"]).pipe(
+  $I.annoteSchema("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
+)
+
+/** The decoded value of `ActType`. */
+export type ActType = typeof ActType.Type
+/** The encoded value of `ActType`, written out. */
+export declare namespace ActType {
+  export type Encoded = "row" | "group"
+}
+
+const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
+const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
+
+const groupActFields = {
+  step: actStep,
+  parts: S.Array(ActPart)
+    .check(S.isMinLength(1))
+    .pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
+  label: actLabel
+}
+const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
+  A.reduce(parts, 0, (sum, part) => sum + part.rows.length)
+
+/** No row is named twice across a group act's parts: a press writes one patch per row. */
+const eachRowOnce = (parts: ReadonlyArray<ActPart>): boolean => {
+  const rows = A.flatMap(parts, (part) => part.rows)
+  return HashSet.size(HashSet.fromIterable(rows)) === rows.length
+}
+
+/** The parts with each row kept in the first part that names it, and a part left with no row dropped. */
+const firstPartEach = (parts: ReadonlyArray<ActPart>): ReadonlyArray<ActPart> => {
+  const seen = MutableHashSet.empty<RowKey>()
+  return A.filterMap(parts, (part) => {
+    const rows = A.filter(part.rows, (row) => {
+      if (MutableHashSet.has(seen, row)) return false
+      MutableHashSet.add(seen, row)
+      return true
+    })
+    return A.isReadonlyArrayNonEmpty(rows) ? Result.succeed(ActPart.make({ patch: part.patch, rows })) : Result.failVoid
+  })
+}
+
+const ActShape = ActType.toTaggedUnion("type")({
+  row: {
+    step: actStep,
+    row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
+    decision: ReviewDecision,
+    label: actLabel
+  },
+  group: {
+    ...groupActFields,
+    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" }))
+  }
+})
+const GroupActData = ActShape.cases.group.check(
+  S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
+    identifier: "GroupActCount",
+    title: "Group act row count",
+    description: "The count equals the number of rows in the patches"
+  }),
+  S.makeFilter(({ parts }) => eachRowOnce(parts), {
+    identifier: "GroupActRowsOnce",
+    title: "Group act rows once",
+    description: "No row is named in two parts, or twice in one: a press writes one patch per row"
+  })
+)
+type GroupActData = typeof GroupActData.Type
+
+const GroupAct = GroupActData.pipe(
+  S.decodeTo(
+    S.declare(S.is(GroupActData), {
+      "~sentinels": [{ key: "type", literal: ActType.Enum.group }],
+      toCodecArbitrary: () =>
+        S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.group), ...groupActFields }), {
+          decode: SchemaGetter.transform((group) => {
+            const parts = firstPartEach(group.parts)
+            return { ...group, parts, count: groupRowCount(parts) }
+          }),
+          encode: SchemaGetter.forbiddenEncoding
+        })
+    })
+  )
+)
+
+/**
+ * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
+ * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
+ * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
+ * `Act.match`.
+ */
+export const Act = S.Union([ActShape.cases.row, GroupAct]).pipe(
+  S.toTaggedUnion("type"),
+  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
+  withStatics((schema) => ({
+    /** Builds one group act with the count derived from its ordered parts. */
+    group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>
+      schema.cases.group.make({ type: ActType.Enum.group, ...input, count: groupRowCount(input.parts) })
+  }))
+)
+
+/** The decoded value of `Act`. */
+export type Act = typeof Act.Type
+/** Each case of `Act`, and `Act` as it is encoded. */
+export declare namespace Act {
+  /** One row's whole decision after the press. */
+  export type Row = Extract<Act, { readonly type: "row" }>
+  /** One act on several rows, split by the exact patch each got. */
+  export type Group = Extract<Act, { readonly type: "group" }>
+  export type Encoded = Row.Encoded | Group.Encoded
+  export namespace Row {
+    export interface Encoded {
+      readonly type: "row"
+      readonly step: Step.Encoded
+      readonly row: RowKey.Encoded
+      readonly decision: ReviewDecision.Encoded
+      readonly label: string
+    }
+  }
+  export namespace Group {
+    export interface Encoded {
+      readonly type: "group"
+      readonly step: Step.Encoded
+      readonly parts: ReadonlyArray<ActPart.Encoded>
+      readonly count: number
+      readonly label: string
+    }
+  }
+}

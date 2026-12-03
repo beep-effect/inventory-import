@@ -41,16 +41,19 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
@@ -107,48 +110,85 @@ export declare namespace NameFault {
   export type Encoded = "second" | "constant" | "nested" | "unnamed" | "missing" | "prefix"
 }
 
-/** A file the law reads: its ending's kind and its stem. */
-export interface NamedFile {
-  readonly kind: NamedFileKind
-  readonly stem: string
+/**
+ * A file the law reads: its ending's kind and its stem.
+ *
+ * @category schemas
+ */
+export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: NamedFileKind.pipe(S.annotateKey({ description: "The file's ending: screen or component" })),
+    stem: S.String.pipe(
+      S.annotateKey({ description: "The file's name before its ending, the name its components hold" })
+    )
+  }).pipe($I.annoteSchema("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
+) {}
+
+/** The encoded value of `NamedFile`, written out. */
+export declare namespace NamedFile {
+  export interface Encoded {
+    readonly kind: NamedFileKind.Encoded
+    readonly stem: string
+  }
 }
 
-/** One component whose name breaks the rule: its line, from 1, the name at fault ("" for none), and the fault. */
-export interface ComponentNamesAt {
-  readonly line: number
-  readonly component: string
-  readonly fault: NameFault
+/** A path's base name taken apart, once its form is checked: a `.screen.tsx` or a `.component.tsx` file. */
+const namedPartsOf = (file: string): NamedFile.Encoded => {
+  const base = A.lastNonEmpty(Str.split("/")(file))
+  const kind: NamedFileKind = Str.endsWith(".screen.tsx")(base) ? "screen" : "component"
+  return { kind, stem: Str.slice(0, Str.length(base) - Str.length(`.${kind}.tsx`))(base) }
 }
 
-/** What reading one file gives: its stem, the places, or where and why the law stopped. */
-export interface ComponentNamesRead {
-  /** The file's stem, the name its components are held to. */
-  readonly stem: string
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<ComponentNamesAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
+/**
+ * A path the component-names law reads, by its ending (`.screen.tsx` or `.component.tsx`, after a name of its own),
+ * decoded into its kind and stem. Read one way: a file is not written back from its stem.
+ *
+ * @example S.decodeOption(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx") // Some({ kind: "screen", stem: "ItemsPage" })
+ * @category schemas
+ */
+export const NamedFilePath = S.String.check(
+  S.isPattern(/(?:^|\/)[^/]+\.(?:screen|component)\.tsx$/, { expected: "a .screen.tsx or .component.tsx file" })
+).pipe(
+  S.decodeTo(NamedFile, {
+    decode: SchemaGetter.transform(namedPartsOf),
+    encode: SchemaGetter.forbidden(() => "a file is not written back from its stem")
+  }),
+  $I.annoteSchema("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
+)
+
+/** The decoded value of `NamedFilePath`. */
+export type NamedFilePath = typeof NamedFilePath.Type
+
+/** The encoded value of `NamedFilePath`, written out. */
+export declare namespace NamedFilePath {
+  export type Encoded = string
 }
 
-/** The endings the law reads, each with its kind. */
-const endings: ReadonlyArray<readonly [string, NamedFileKind]> = [
-  [".screen.tsx", "screen"],
-  [".component.tsx", "component"]
-]
+/**
+ * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
+ * name is at fault, with that name ("" for a default export with none) and the fault.
+ */
+export type ComponentNamesAt = Data.TaggedEnum<{
+  readonly Missing: { readonly line: number }
+  readonly Named: { readonly line: number; readonly component: string; readonly fault: Exclude<NameFault, "missing"> }
+}>
+
+/**
+ * The constructors, guards and match of `ComponentNamesAt`.
+ *
+ * @category models
+ */
+export const ComponentNamesAt = Data.taggedEnum<ComponentNamesAt>()
+
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type ComponentNamesRead = LawRead<ComponentNamesAt>
 
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
  *
  * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
  */
-export const namedFileOf = (file: string): O.Option<NamedFile> => {
-  const base = O.getOrElse(A.last(Str.split("/")(file)), () => file)
-  return A.findFirst(endings, ([ending, kind]) =>
-    Str.endsWith(ending)(base) && Str.length(base) > Str.length(ending)
-      ? O.some({ kind, stem: Str.slice(0, Str.length(base) - Str.length(ending))(base) })
-      : O.none()
-  )
-}
+export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption(NamedFilePath)(file)
 
 /** The names a component leaves its file under: the names it is exported as, its default export none. */
 const exportedNames = (component: UiComponent): ReadonlyArray<string> =>
@@ -165,11 +205,12 @@ const startsWithStem =
 const byLine: Order.Order<ComponentNamesAt> = Order.mapInput(Order.Number, (at: ComponentNamesAt) => at.line)
 
 /** A second component in a screen: a constant the file draws is `constant`, any other `second`. */
-const secondOf = (component: UiComponent): ComponentNamesAt => ({
-  line: component.line,
-  component: component.name,
-  fault: component.declared === "value" ? "constant" : "second"
-})
+const secondOf = (component: UiComponent): ComponentNamesAt =>
+  ComponentNamesAt.Named({
+    line: component.line,
+    component: component.name,
+    fault: component.declared === "value" ? "constant" : "second"
+  })
 
 /** What a screen's components break: one named for the stem and nothing else. */
 const screenFaults = ({
@@ -179,7 +220,7 @@ const screenFaults = ({
   readonly stem: string
   readonly components: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> => {
-  if (A.isReadonlyArrayEmpty(components)) return [{ line: 1, component: "", fault: "missing" }]
+  if (A.isReadonlyArrayEmpty(components)) return [ComponentNamesAt.Missing({ line: 1 })]
   // The screen's one component is the one named for the stem; failing that the first it exports, failing that its first.
   const one = O.orElse(
     O.orElse(
@@ -190,13 +231,15 @@ const screenFaults = ({
   )
   return A.flatMap(components, (component): ReadonlyArray<ComponentNamesAt> => {
     if (!O.exists(one, (chosen) => chosen === component)) return [secondOf(component)]
-    if (component.name !== stem) return [{ line: component.line, component: component.name, fault: "unnamed" }]
+    if (component.name !== stem) {
+      return [ComponentNamesAt.Named({ line: component.line, component: component.name, fault: "unnamed" })]
+    }
     // Named for the stem, it still leaves the file under that name alone.
     return O.match(
       A.findFirst(exportedNames(component), (as) => as !== stem),
       {
         onNone: () => [],
-        onSome: (as) => [{ line: component.line, component: as, fault: "unnamed" }]
+        onSome: (as) => [ComponentNamesAt.Named({ line: component.line, component: as, fault: "unnamed" })]
       }
     )
   })
@@ -216,7 +259,7 @@ const componentFaults = ({
       (component) =>
         O.map(
           A.findFirst(A.prepend(exportedNames(component), component.name), (name) => !startsWithStem(stem)(name)),
-          (name): ComponentNamesAt => ({ line: component.line, component: name, fault: "prefix" })
+          (name): ComponentNamesAt => ComponentNamesAt.Named({ line: component.line, component: name, fault: "prefix" })
         )
     )
   )
@@ -299,14 +342,12 @@ export const namesFaultsOf = (input: {
   readonly nested: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> =>
   A.sort(
-    input.kind === "screen"
+    NamedFileKind.is.screen(input.kind)
       ? A.appendAll(
           screenFaults(input),
-          A.map(input.nested, (component): ComponentNamesAt => ({
-            line: component.line,
-            component: component.name,
-            fault: "nested"
-          }))
+          A.map(input.nested, (component): ComponentNamesAt =>
+            ComponentNamesAt.Named({ line: component.line, component: component.name, fault: "nested" })
+          )
         )
       : componentFaults(input),
     byLine
@@ -321,20 +362,17 @@ export const namesFaultsOf = (input: {
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
   const { file, source } = input
   const named = namedFileOf(file)
-  if (O.isNone(named)) return { stem: "", found: [], unread: O.none() }
+  if (O.isNone(named)) return LawRead.Read({ found: [] })
   const { kind, stem } = named.value
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): ComponentNamesRead => ({
-    stem,
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): ComponentNamesRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const components = uiComponentsOf({ program: whole.program.value, source, depth: "top" })
   // A screen is read at every depth; a component file's rule binds its exports, which are at the top.
   const nested =
@@ -345,5 +383,5 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
           wrapped: wrappedIn({ program: whole.program.value, source })
         })
       : A.empty<UiComponent>()
-  return { stem, found: namesFaultsOf({ kind, stem, components, nested }), unread: O.none() }
+  return LawRead.Read({ found: namesFaultsOf({ kind, stem, components, nested }) })
 }

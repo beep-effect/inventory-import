@@ -49,17 +49,20 @@ prop(
   ([candidates]) => {
     LedgerBase.match(ledgerBase(candidates), {
       Candidate: ({ commit }) => {
-        expect(A.some(candidates, (one) => one.commit === commit && one.holds && one.ancestor)).toBe(true)
+        expect(A.some(candidates, (one) => one.commit === commit && BaseCandidate.guards.InHistory(one))).toBe(true)
       },
       Joined: ({ candidate, commit }) => {
-        expect(A.some(candidates, (one) => one.holds && one.ancestor)).toBe(false)
-        expect(A.some(candidates, (one) => one.commit === candidate && one.holds)).toBe(true)
+        expect(A.some(candidates, BaseCandidate.guards.InHistory)).toBe(false)
         expect(
-          A.some(candidates, (one) => one.commit === candidate && A.contains(A.fromOption(one.joined), commit))
+          A.some(
+            A.filter(candidates, BaseCandidate.guards.Apart),
+            (one) => one.commit === candidate && A.contains(A.fromOption(one.joined), commit)
+          )
         ).toBe(true)
       },
       LawsOwn: () => {
-        expect(A.some(candidates, (one) => one.holds && (one.ancestor || O.isSome(one.joined)))).toBe(false)
+        expect(A.some(candidates, BaseCandidate.guards.InHistory)).toBe(false)
+        expect(A.some(A.filter(candidates, BaseCandidate.guards.Apart), (one) => O.isSome(one.joined))).toBe(false)
       }
     })
   }

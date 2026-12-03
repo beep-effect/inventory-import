@@ -32,8 +32,8 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { provideApi } from "@inventory/client/Api"
-import { provideMember } from "@inventory/client/MemberAtoms"
+import { provideApi } from "@inventory/client/Api.runtime"
+import { provideMember } from "@inventory/client/Member.runtime"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -44,6 +44,11 @@ type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 interface ModelWorld {
   readonly memberAs: (who: Member) => Effect.Effect<MemberClient, never, Scope.Scope>
   readonly registryAs: (who: Member) => Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope>
+  /** A page of `who` whose requests go through `client`: a member client the test wraps, to see how it is asked. */
+  readonly registryOver: (page: {
+    readonly who: Member
+    readonly client: MemberClient
+  }) => Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope>
   readonly drain: Effect.Effect<void>
 }
 
@@ -111,10 +116,13 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     Effect.provideService(Session, sessionBy(input.owner)),
     Effect.provideContext(model)
   )
-  const registryAs: ModelWorld["registryAs"] = Effect.fn("ModelWorld.registryAs")(function* (
-    who: Member
-  ): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
-    const client = yield* memberAs(who)
+  const registryOver: ModelWorld["registryOver"] = Effect.fn("ModelWorld.registryOver")(function* ({
+    who,
+    client
+  }: {
+    readonly who: Member
+    readonly client: MemberClient
+  }): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
     const api = Layer.succeedContext(Context.make(CatalogMemberApi.Client, client))
     const registry = yield* Layer.build(
       AtomRegistry.layerOptions({
@@ -123,6 +131,8 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     )
     return Context.get(registry, AtomRegistry.AtomRegistry)
   })
+  const registryAs: ModelWorld["registryAs"] = (who) =>
+    Effect.flatMap(memberAs(who), (client) => registryOver({ who, client }))
   const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([])).pipe(Effect.orDie)
   yield* server
     .StageImport({
@@ -133,5 +143,5 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     })
     .pipe(Effect.orDie)
   yield* memory.control.drain
-  return { memberAs, registryAs, drain: memory.control.drain }
+  return { memberAs, registryAs, registryOver, drain: memory.control.drain }
 })

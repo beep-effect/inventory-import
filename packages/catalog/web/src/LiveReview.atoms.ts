@@ -9,7 +9,6 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -36,15 +35,22 @@ import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
-import { apiRuntime, registryOf, press as submit } from "@inventory/client/Api"
-import { heldLocks, holdLock } from "@inventory/client/Locks"
-import { member } from "@inventory/client/MemberAtoms"
-import { sayError, toastCause } from "@inventory/client/SayError"
-import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
+import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
+import { member } from "@inventory/client/Member.atoms"
+import { sayError } from "@inventory/client/SayError.rules"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { lockOf, takingOf } from "@inventory/client/Tab.rules"
+import { toastCause } from "@inventory/client/Toast.browser"
 import { RequestId } from "@inventory/kernel/Ids"
-import { restored } from "@inventory/review/ReviewDraft"
-import type { HistoryPress, Act as ReviewAct, ReviewState } from "@inventory/review/ReviewTypes"
-import { Act, HistoryStep, ReviewHistory } from "@inventory/review/ReviewTypes"
+import { restored } from "@inventory/review/Draft/DraftStart.rules"
+import type { Act as ReviewAct } from "@inventory/review/Draft/values/Act.value"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogModel } from "./Catalog.runtime.ts"
@@ -136,35 +142,33 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
     R.fromEntries(A.map(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision])),
     (decisions, entry) => {
       if (isRefused(entry)) return decisions
-      return Match.value(entry.act.command).pipe(
-        Match.tagsExhaustive({
-          DecideRow: ({ row, flags }) =>
-            O.match(S.decodeOption(FlagsText)(flags), {
-              onNone: () => decisions,
-              onSome: (decision) => ({ ...decisions, [row]: decision })
+      return QueuedCommand.match(entry.act.command, {
+        DecideRow: ({ row, flags }) =>
+          O.match(S.decodeOption(FlagsText)(flags), {
+            onNone: () => decisions,
+            onSome: (decision) => ({ ...decisions, [row]: decision })
+          }),
+        DecideGroup: ({ patch, rows }) =>
+          O.match(
+            O.all({
+              patches: S.decodeOption(GroupPatches)(patch),
+              rows: S.decodeOption(GroupRows)(rows)
             }),
-          DecideGroup: ({ patch, rows }) =>
-            O.match(
-              O.all({
-                patches: S.decodeOption(GroupPatches)(patch),
-                rows: S.decodeOption(GroupRows)(rows)
-              }),
-              {
-                onNone: () => decisions,
-                onSome: ({ patches, rows }) =>
-                  A.reduce(patches, decisions, (next, patch, index) =>
-                    A.reduce(
-                      O.match(A.get(rows, index), { onNone: () => [], onSome: (part) => part }),
-                      next,
-                      (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) })
-                    )
+            {
+              onNone: () => decisions,
+              onSome: ({ patches, rows }) =>
+                A.reduce(patches, decisions, (next, patch, index) =>
+                  A.reduce(
+                    O.match(A.get(rows, index), { onNone: () => [], onSome: (part) => part }),
+                    next,
+                    (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) })
                   )
-              }
-            ),
-          UndoRowStep: () => decisions,
-          UndoGroup: () => decisions
-        })
-      )
+                )
+            }
+          ),
+        UndoRowStep: () => decisions,
+        UndoGroup: () => decisions
+      })
     }
   )
 
@@ -629,20 +633,18 @@ const runQueue = apiRuntime.fn<Input>()(
             const refused = sent.failure
             const said = sayError(refused.rejection, { fields: {} })
             if (stillHere()) void toast.error(said.title, { description: said.sentence })
-            if (Outcome.is.NamedAndDropped(refused.outcome) || Outcome.is.PressAgain(refused.outcome)) {
-              return keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
-            }
             const refusal = O.some(refused)
-            return keep({
-              key,
-              registry,
-              queue: setEntry({
-                queue,
-                entry: Outcome.is.NotSaved(refused.outcome)
-                  ? ActNotSaved.make({ act, refusal })
-                  : ActHeld.make({ act, refusal })
-              })
-            })
+            const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
+            const dropped = () => keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
+            return Outcome.matchOrElse(
+              refused.outcome,
+              {
+                NamedAndDropped: dropped,
+                PressAgain: dropped,
+                NotSaved: () => kept(ActNotSaved.make({ act, refusal }))
+              },
+              () => kept(ActHeld.make({ act, refusal }))
+            )
           }).pipe(
             Effect.tapError(() =>
               Effect.sync(() => {

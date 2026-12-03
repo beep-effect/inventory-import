@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -28,22 +28,40 @@ import {
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields, onePreferredAtMost } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowNumber as ContractRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { said, saidParts } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { PlannedRow, oneItemPart } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { piece } from "./pieces.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
-export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
+export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, actor: MemberId, name: S.String }).annotate({
+    description: "Who acts, as a statement binds them: their organization, their member id and their name"
+  })
+) {
+  /** The member who acts, under the names the statements bind. */
+  static readonly ofMember = (member: Member): Acting =>
+    Acting.make({ org: member.organizationId, actor: member.id, name: member.name })
+}
+/** `Acting` as a statement binds it. */
+export declare namespace Acting {
+  export interface Encoded {
+    readonly org: string
+    readonly actor: string
+    readonly name: string
+  }
+}
 
 /**
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
@@ -51,7 +69,7 @@ export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
  */
 export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: ImportId,
     key: UploadKey,
     fileName: S.String,
@@ -132,7 +150,8 @@ export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique sy
   S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String })
     .pipe(
       S.decodeTo(
-        S.toType(S.Struct({ ...itemInsertFields, stocking })),
+        // At most one preferred vendor is checked as the item is written (`onePreferredAtMost`), as its tags are.
+        S.toType(S.Struct({ ...itemInsertFields, stocking }).check(onePreferredAtMost)),
         SchemaTransformation.transform({
           decode: (row) => ({
             ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),
@@ -519,28 +538,6 @@ export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
     notImported: ({ reason, decidedBy }) => NotImportedOutcome.make({ ...at, reason, decidedBy })
   })
 }
-
-/** Reads the part of a split row. SQL uses zero for a row that is one item. */
-export const optionalPart = (part: S.Codec<number, number>) =>
-  part.pipe(
-    S.decodeTo(
-      part.pipe(
-        S.toType,
-        S.check(
-          S.makeFilter((value: number) => value !== oneItemPart, {
-            identifier: "SplitPart",
-            title: "Split row part",
-            description: "A part number other than the unsplit row sentinel"
-          })
-        ),
-        S.Option
-      ),
-      SchemaTransformation.transform({
-        decode: (value) => (value === oneItemPart ? O.none() : O.some(value)),
-        encode: O.match({ onNone: () => oneItemPart, onSome: identity })
-      })
-    )
-  )
 
 const OutcomePart = optionalPart(Part)
 

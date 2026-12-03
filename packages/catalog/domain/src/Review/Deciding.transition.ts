@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -197,7 +198,8 @@ export const OnTheRowToo: Rule = ({ before, after, command }) =>
 export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, events }) =>
   A.every(
     events,
-    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.holds === after.row.change
+    (e) =>
+      !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || O.contains(e.holds, after.row.change)
   )
 
 /**

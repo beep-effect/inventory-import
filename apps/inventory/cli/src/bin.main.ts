@@ -22,6 +22,8 @@ import * as Command from "effect/cli/Command"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { App } from "./App.service.ts"
 import { passedThrough } from "./Cli.rules.ts"
 import { rootCommand } from "./Root.command.ts"
@@ -43,9 +45,21 @@ const Manifest = S.fromJsonString(
 const version = Effect.gen(function* () {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const text = yield* fs.readFileString(app.file("package.json"))
-  return (yield* S.decodeEffect(Manifest)(text)).version
-}).pipe(Effect.orDie)
+  // The app's own manifest, beside the CLI in every copy of it: a good install rules out its absence.
+  const text = yield* fs
+    .readFileString(app.file("package.json"))
+    .pipe(
+      Effect.catchTag("PlatformError", () =>
+        Effect.die(Invariant.make({ message: "The app's own package.json could not be read" }))
+      )
+    )
+  const manifest = yield* S.decodeEffect(Manifest)(text).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Invariant.make({ message: "The app's own package.json has no version" }))
+    )
+  )
+  return manifest.version
+})
 
 /** The command line run with the app's version: the arguments, passed through, and the command they name. */
 const run = Effect.gen(function* () {

@@ -21,6 +21,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
 const pictureStart = { row: RowId }
@@ -115,8 +116,11 @@ export const confirmPicture = (input: {
       row: row.id,
       sku: row.values.sku,
       name: row.values.name,
+      // A row still waiting for a decision is compared too: a Replace sent with the press replaces the item the screen
+      // showed, so an edit of it on the Items page since then must change what the press names (decisions/2026-12-01-
+      // confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
       compared:
-        row.update || ReviewedRow.guards.already(row)
+        row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
           ? O.map(
               O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
               (item) =>
@@ -142,23 +146,23 @@ export const confirmPicture = (input: {
 
 /**
  * SHA-256 hex of rows sorted by row id (including part), with the reviewed SKU and name, outcome, replacement flag, every field
- * of the item to be written, reasons and the row kept instead, if any. For a replacement or an already-there
- * comparison, it also covers the compared item's id, revision and every item field. Rows already imported by
+ * of the item to be written, reasons and the row kept instead, if any. For a replacement, an already-there
+ * comparison or a row still waiting for a decision, it also covers the compared item's id, revision and every item field. Rows already imported by
  * this import are identified by their row id and already-there outcome. Author names and storage timestamps
  * are outside the digest.
  */
-export const digestOf = Effect.fn("Confirm.digestOf")(function* (
-  plan: ConfirmPicture
-): Effect.fn.Return<Digest, Invariant> {
+export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
+  // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No
+  // caller can recover, so each is a defect named at its place, never an error a caller is asked to handle.
   const json = yield* encodePicture(A.sort(plan, byRow)).pipe(
-    Effect.mapError(() => Invariant.make({ message: "The confirm picture could not be encoded" }))
+    ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const bytes = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)),
-    catch: () => Invariant.make({ message: "The confirm picture could not be hashed" })
-  })
+    catch: () => Invariant.make({ message: "Confirm.digestOf: the confirm picture could not be hashed" })
+  }).pipe(Effect.catchTag("Invariant", (invariant) => Effect.die(invariant)))
   const hex = yield* encodeHex(new Uint8Array(bytes)).pipe(
-    Effect.mapError(() => Invariant.make({ message: "The confirm hash could not be encoded as hex" }))
+    ownValue("Confirm.digestOf: the confirm hash could not be encoded as hex")
   )
   return Digest.make(hex)
 })

@@ -1,0 +1,22 @@
+/**
+ * The table's row height, kept in this browser. Its own file, with no screen in it, so the rule is tested without one.
+ *
+ * @packageDocumentation
+ */
+
+import * as Atom from "effect/reactivity/Atom"
+
+import { keptRuntime } from "../Kept/Kept.runtime.ts"
+import { Density } from "./values/Density.value.ts"
+
+/**
+ * Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress. The atom is
+ * the browser's own record of it (`Atom.kvs`): read from storage when first read, written there with every choice,
+ * and held for the visit where the browser keeps nothing.
+ */
+export const density = Atom.kvs({
+  runtime: keptRuntime,
+  key: "review-density",
+  schema: Density,
+  defaultValue: (): Density => "compact"
+})

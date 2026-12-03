@@ -37,6 +37,14 @@
  * empty, what stays on purpose is read in one list, and the same code in any other file is still refused. A file an
  * exemption names that is not there fails the run over the whole tree.
  *
+ * A split, or a move git does not see as one, is carried by hand, as the ledgers carry it (`internal/ledger.ts`): the
+ * new file's line names the files main's baseline lists that its places came from, `{ "held": [2, 0, 0, 0], "from":
+ * ["packages/x/src/Big.tsx"] }`. Against main, each path in `from` must be one main's baseline names, and the new
+ * files carried from them may hold together no more of each kind than main's lines for them, less what those files
+ * still hold. Once main names the new file, its line is held to main's like any other and its `from` is not read.
+ * (2026-12-01: #487 split five files that #482's baseline named while #482 was in CI, and main went red, since the
+ * baseline had no way to say the move.)
+ *
  * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
  * arguments and files, not the business's data).
  *
@@ -51,6 +59,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -60,9 +69,10 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { complaintOf, defaultsFindingFields, placesIn, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
@@ -96,7 +106,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "stringify is the synchronous edge a component's draw needs; its Effect.runSync encodes a value the codec cannot refuse (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/client/src/Api.atoms.ts",
+    file: "packages/client/src/Api.runtime.ts",
     kinds: ["fallback"],
     why: "The one Reactivity is made at module level, where atoms are made; its Effect.runSync runs an Effect that cannot fail (Benjamin, 2026-11-26)"
   },
@@ -106,17 +116,17 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "The workbook writer is the synchronous edge a download needs; its Effect.runSync is the codec's own run (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/atomContext.adapter.ts",
+    file: "packages/review/src/Region/AtomContext.rules.ts",
     kinds: ["fallback"],
     why: "AtomContext.get.self has no prior value on its first read; each owner supplies the exact original initial value (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/tanstackTable.adapter.ts",
+    file: "packages/review/src/Region/TanStackTable.rules.ts",
     kinds: ["fallback"],
     why: "TanStack leaf columns can be empty; the hook copy then retains the supplied table as its owner (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/tanstackVirtual.adapter.ts",
+    file: "packages/review/src/Grid/TanStackVirtual.rules.ts",
     kinds: ["fallback", "unwrap"],
     why: "TanStack virtual items may be empty while counts catch up, and getScrollElement explicitly requires a nullable DOM element (Benjamin, 2026-11-26)"
   },
@@ -222,6 +232,11 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "how a reviewed cell's number, vendors and tags are shown: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/catalog/domain/src/Review/ValueText.rules.ts",
+    kinds: ["normalise"],
+    why: "how a cost, a count and a total are shown, moved from itemText.ts so the review's question reads them as Items does: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
+  },
+  {
     file: "packages/catalog/web/src/internal/WhyFlagged.tsx",
     kinds: ["normalise"],
     why: "the file's own name and SKU shown beside why a row was flagged: the trim is for display of a reviewed cell (Benjamin, 2026-11-26)"
@@ -275,6 +290,68 @@ const Held = S.Tuple([Count, Count, Count, Count])
 type Held = typeof Held.Type
 const none: Held = [0, 0, 0, 0]
 
+/** The paths a carried line came from: one at least, each a path main's baseline names. */
+const FromPaths = S.NonEmptyArray(
+  S.NonEmptyString.pipe(S.annotateKey({ description: "One path main's baseline names" }))
+)
+
+/** A file's line carried from files main's baseline names: a split, or a move git does not see as one. */
+class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
+  S.Struct({
+    held: Held.pipe(
+      S.annotateKey({ description: "How many of each kind the file may hold, in the order of `counts`" })
+    ),
+    from: FromPaths.pipe(S.annotateKey({ description: "The files main's baseline names that its places came from" }))
+  }).pipe($I.annoteSchema("DefaultsCarried", { description: "A baseline line carried from files main names" }))
+) {}
+declare namespace Carried {
+  export interface Encoded {
+    readonly held: readonly [number, number, number, number]
+    readonly from: A.NonEmptyReadonlyArray<string>
+  }
+}
+
+/** A file's line as the law reads it: its four counts alone, or carried from files main's baseline names. */
+const StoredLine = S.TaggedUnion({
+  Alone: { held: Held.pipe(S.annotateKey({ description: "How many of each kind the file may hold" })) },
+  Carried: {
+    held: Held.pipe(S.annotateKey({ description: "How many of each kind the file may hold" })),
+    from: FromPaths.pipe(S.annotateKey({ description: "The files main's baseline names that its places came from" }))
+  }
+})
+
+/** A line stored as its four counts alone, read as `Alone`; written back as the counts. */
+const AloneLine = Held.pipe(
+  S.decodeTo(
+    S.toType(StoredLine.cases.Alone),
+    SchemaTransformation.transform({
+      decode: (held: Held) => StoredLine.cases.Alone.make({ held }),
+      encode: (line): Held => line.held
+    })
+  )
+)
+
+/** A line stored carried, read as `Carried`; written back as it was stored. */
+const CarriedLine = Carried.pipe(
+  S.decodeTo(
+    S.toType(StoredLine.cases.Carried),
+    SchemaTransformation.transform({
+      decode: (carried: Carried) => StoredLine.cases.Carried.make({ held: carried.held, from: carried.from }),
+      encode: (line) => Carried.make({ held: line.held, from: line.from })
+    })
+  )
+)
+
+/** A file's line: its four counts alone, or carried from files main's baseline names; stored as it always was. */
+const BaselineLine = S.Union([AloneLine, CarriedLine]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annoteSchema("DefaultsLine", { description: "A file's four counts, alone or carried from files main names" })
+)
+type BaselineLine = typeof BaselineLine.Type
+
+/** What a line lets its file hold. */
+const heldOf = (line: BaselineLine): Held => line.held
+
 /**
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
  */
@@ -289,8 +366,10 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
       }),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     ),
-    files: S.Record(S.String, Held).pipe(
-      S.annotateKey({ description: "Each file that still holds a place, from the root, with its four counts" }),
+    files: S.Record(S.String, BaselineLine).pipe(
+      S.annotateKey({
+        description: "Each file that still holds a place, from the root, with its four counts, alone or carried"
+      }),
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     )
   }).pipe(
@@ -305,7 +384,9 @@ export declare namespace DefaultsBaseline {
   export interface Encoded {
     readonly counts: readonly ["fallback", "absence", "unwrap", "normalise"]
     readonly reads?: ReadonlyArray<string>
-    readonly files?: { readonly [x: string]: readonly [number, number, number, number] }
+    readonly files?: {
+      readonly [x: string]: readonly [number, number, number, number] | Carried.Encoded
+    }
   }
 }
 
@@ -558,6 +639,16 @@ const sum: {
   (b: Held): (a: Held) => Held
   (a: Held, b: Held): Held
 } = dual(2, (a: Held, b: Held): Held => [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]])
+// What a file held on main and no longer holds here, kind by kind: what its carried lines may take.
+const leftOf: {
+  (still: Held): (was: Held) => Held
+  (was: Held, still: Held): Held
+} = dual(2, (was: Held, still: Held): Held => [
+  Math.max(0, was[0] - still[0]),
+  Math.max(0, was[1] - still[1]),
+  Math.max(0, was[2] - still[2]),
+  Math.max(0, was[3] - still[3])
+])
 const isTest = (file: string): boolean => Str.includes("/test/")(file) || Str.includes(".test.")(file)
 
 // The places a file's committed version does not have: each old place takes one new place with the same code away,
@@ -592,11 +683,13 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
   const repo = yield* Repo
   const empty = yield* repo.run("git", ["hash-object", "-t", "tree", "--stdin"], { cwd: repo.root, stdin: "" })
   if (empty.code !== 0) {
-    const unlisted: Result.Result<ReadonlyArray<string>, string> = Result.fail(Str.trim(empty.stderr))
+    const said = yield* readLine(empty.stderr)
+    const unlisted: Result.Result<ReadonlyArray<string>, string> = Result.fail(said)
     return unlisted
   }
+  const emptyTree = yield* readLine(empty.stdout)
   const listedAt = (pathspec: ReadonlyArray<string>) =>
-    Effect.map(
+    Effect.flatMap(
       repo.run(
         "git",
         [
@@ -606,15 +699,21 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
           "--no-renames",
           "--no-color",
           "--no-relative",
-          Str.trim(empty.stdout),
+          emptyTree,
           commit,
           "--",
           ...pathspec
         ],
         { cwd: repo.root }
       ),
-      (answer): Result.Result<ReadonlyArray<string>, string> =>
-        answer.code === 0 ? Result.succeed(Str.split("\0")(answer.stdout)) : Result.fail(Str.trim(answer.stderr))
+      Effect.fnUntraced(function* (answer): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>> {
+        if (answer.code !== 0) {
+          const said = yield* readLine(answer.stderr)
+          return Result.fail(said)
+        }
+        const entries = yield* readEntries(answer.stdout)
+        return Result.succeed(entries)
+      })
     )
   const listed = yield* listedAt(ownCode)
   const vendored = yield* listedAt([":(glob)packages/**/vendor.json"])
@@ -636,7 +735,8 @@ const Said = DefaultsFinding.cases.Ledger
  * push that widens the reader.
  */
 const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
-  readonly now: DefaultsBaseline["files"]
+  readonly now: Readonly<Record<string, Held>>
+  readonly carried: Readonly<Record<string, Carried["from"]>>
   readonly write: boolean
   readonly base: AtBase
   readonly inScope: ReadonlyArray<string>
@@ -695,10 +795,12 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   const heldThere = Effect.fn("Defaults.heldThere")(function* (
     old: string
   ): Effect.fn.Return<O.Option<Held>, RepoError> {
-    if (sameReader) return R.get(was.value.files, old)
+    if (sameReader) return O.map(R.get(was.value.files, old), heldOf)
     if (!A.contains(scopeThere.success, old)) return O.none<Held>()
     const shown = yield* repo.run("git", ["show", `${base.commit}:${old}`], { cwd: repo.root })
-    return shown.code === 0 ? O.some(countOf(readDefaults({ file: old, source: shown.stdout }).found)) : O.none<Held>()
+    return shown.code === 0
+      ? O.some(countOf(placesIn(readDefaults({ file: old, source: shown.stdout }))))
+      : O.none<Held>()
   })
   const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
   const compared = yield* Effect.forEach(
@@ -707,17 +809,20 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
       // A file renamed since then is held at what main held it under its old name.
       const there = yield* heldThere(O.getOrElse(R.get(base.renamed, file), () => file))
       return O.match(there, {
-        onNone: () => [
-          Said.make({
-            said: O.match(R.get(base.retaken, file), {
-              onNone: () =>
-                `${file}  is in ${baselineFile} but not on main: a baseline only loses files. Fix the file instead`,
-              onSome: (old) =>
-                `${file}  is in ${baselineFile} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
-            }),
-            grew: true
-          })
-        ],
+        onNone: () =>
+          R.has(input.carried, file)
+            ? []
+            : [
+                Said.make({
+                  said: O.match(R.get(base.retaken, file), {
+                    onNone: () =>
+                      `${file}  is in ${baselineFile} but not on main: a baseline only loses files. Fix the file instead`,
+                    onSome: (old) =>
+                      `${file}  is in ${baselineFile} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
+                  }),
+                  grew: true
+                })
+              ],
         onSome: (may) =>
           A.some(A.zip(counts, may), ([held, mainHolds]) => held > mainHolds)
             ? [
@@ -733,7 +838,58 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     }),
     { concurrency: 1 }
   )
-  return A.appendAll(missing, A.flatten(compared))
+  // The lines main does not name that say where their places came from: together they take no more of each kind than
+  // main's lines for those files held, less what those files still hold here.
+  const newlyCarried = yield* Effect.filter(
+    A.filter(R.toEntries(input.carried), ([file]) => R.has(now, file)),
+    ([file]) => Effect.map(heldThere(O.getOrElse(R.get(base.renamed, file), () => file)), O.isNone),
+    { concurrency: 1 }
+  )
+  const sources = A.dedupe(A.flatMap(newlyCarried, ([, from]) => from))
+  const sourceHeld = yield* Effect.forEach(
+    sources,
+    (from) => Effect.map(heldThere(from), (there) => ({ from, there })),
+    { concurrency: 1 }
+  )
+  const unnamed = A.flatMap(sourceHeld, ({ from, there }) =>
+    O.isNone(there)
+      ? [
+          Said.make({
+            said: `${from}  is named in a carried line's from in ${baselineFile}, but main's baseline does not name it: carry places only from files main lists, or fix the file instead`,
+            grew: true
+          })
+        ]
+      : []
+  )
+  const holdsNow = (file: string): Held => O.getOrElse(R.get(now, file), () => none)
+  // A source still holds its own line here, and the line of each file git sees as renamed from it, which takes the
+  // source's allowance already: neither is lent again.
+  const stillHeld = (from: string): Held =>
+    A.reduce(
+      A.filter(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, was]) => was === from && to !== from),
+      holdsNow(from),
+      (total, [to]) => sum(total, holdsNow(to))
+    )
+  const credit = A.reduce(sourceHeld, none, (total, { from, there }) =>
+    O.match(there, {
+      onNone: () => total,
+      onSome: (mainHeld) => sum(total, leftOf(mainHeld, stillHeld(from)))
+    })
+  )
+  const demand = A.reduce(newlyCarried, none, (total, [file]) => sum(total, holdsNow(file)))
+  const overCredit =
+    A.isReadonlyArrayNonEmpty(newlyCarried) && A.some(A.zip(demand, credit), ([want, has]) => want > has)
+      ? [
+          Said.make({
+            said: `${A.join(
+              A.map(newlyCarried, ([file]) => file),
+              ", "
+            )}  are carried at ${told(demand)} in ${baselineFile}, above the ${told(credit)} main's lines for ${A.join(sources, ", ")} leave: a carried line takes no more than its files held`,
+            grew: true
+          })
+        ]
+      : []
+  return A.flatten([missing, A.flatten(compared), unnamed, overCredit])
 })
 
 /**
@@ -768,7 +924,9 @@ export const defaults: {
       )
     }
     if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
-    const inScope = ownListedFiles(Str.split("\0")(listed.success.code), Str.split("\0")(listed.success.vendor))
+    const code = yield* readEntries(listed.success.code)
+    const vendor = yield* readEntries(listed.success.vendor)
+    const inScope = ownListedFiles(code, vendor)
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
@@ -776,7 +934,11 @@ export const defaults: {
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
-    const baseline = O.match(stored, { onNone: () => ({}), onSome: (one) => one.files })
+    const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
+    const baseline: Readonly<Record<string, Held>> = R.map(lines, heldOf)
+    const carried: Readonly<Record<string, Carried["from"]>> = R.filterMap(lines, (line) =>
+      BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
+    )
     // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for
     // code nobody touched. `--write` records the tree anew, as it does with no baseline, and until then the run says so.
     const stale = O.exists(stored, (one) => !readsAsNow(one.reads))
@@ -788,7 +950,7 @@ export const defaults: {
       !kept || A.isReadonlyArrayNonEmpty(only)
         ? []
         : !stale
-          ? yield* againstMain({ now: baseline, write, base, inScope, present })
+          ? yield* againstMain({ now: baseline, carried, write, base, inScope, present })
           : write
             ? []
             : [
@@ -817,7 +979,11 @@ export const defaults: {
       (file) =>
         Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
           const one = readDefaults({ file, source })
-          return { file, unread: one.unread, found: A.filter(one.found, (place) => !isExempt(file, place.kind)) }
+          return {
+            file,
+            unread: complaintOf(one),
+            found: A.filter(placesIn(one), (place) => !isExempt(file, place.kind))
+          }
         }),
       { concurrency: 1 }
     )
@@ -849,7 +1015,7 @@ export const defaults: {
       Effect.fnUntraced(function* (one): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError> {
         // What the file held when it was last committed says which places are new; a file never committed has none.
         const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
-        const before = committed.code === 0 ? readDefaults({ file: one.file, source: committed.stdout }).found : []
+        const before = committed.code === 0 ? placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
         const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
           if (now <= may) return []
           const ofKind = A.filter(one.found, (place) => place.kind === kind)
@@ -909,7 +1075,15 @@ export const defaults: {
           (one) => one.file,
           (a, b) => (a < b ? -1 : a > b ? 1 : 0)
         ),
-        (one) => Effect.map(encodeKey(one.file), (key) => `    ${key}: [${A.join(A.map(one.count, String), ", ")}]`),
+        Effect.fnUntraced(function* (one): Effect.fn.Return<string, S.SchemaError> {
+          const key = yield* encodeKey(one.file)
+          const counts = `[${A.join(A.map(one.count, String), ", ")}]`
+          const from = R.get(carried, one.file)
+          if (O.isNone(from)) return `    ${key}: ${counts}`
+          const paths = yield* Effect.forEach(from.value, (path) => encodeKey(path), { concurrency: 1 })
+          // As the formatter lays it out, so a written baseline passes the format check.
+          return `    ${key}: {\n      "held": ${counts},\n      "from": [${A.join(paths, ", ")}]\n    }`
+        }),
         { concurrency: 1 }
       )
       const reads = yield* Effect.forEach(whatIsCounted, (one) => encodeKey(one), { concurrency: 1 })

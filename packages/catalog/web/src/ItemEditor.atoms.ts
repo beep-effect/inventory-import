@@ -25,9 +25,10 @@ import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { invalidate } from "@inventory/client/Api"
-import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
+import { fitsPastThePage, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
+import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
+import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
+import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { Problems, noProblems } from "@inventory/form/values/Problems.value"
 import { navigate } from "@inventory/ui/Route.browser"
 
@@ -227,6 +228,9 @@ const editAgain = (input: {
   }
 }
 
+/** An edit as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
+const editOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ItemEdit)))
+
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
   Effect.fnUntraced(function* (
@@ -239,8 +243,14 @@ const sendEdit = (id: StoredItem["id"]) =>
         return next > 0 ? HashMap.set(out, id, next) : HashMap.remove(out, id)
       })
     count(1)
+    // Sent so that it reaches the server even when the page is left right after Save, while the browser can keep it:
+    // a description may be long enough (32,767 characters) to weigh more than that, and is then sent as before.
+    const kept = O.exists(editOnTheWire(save.edit), fitsPastThePage)
     return yield* catalogApi
-      .send((api) => api.items.edit({ params: { id }, payload: save.edit }))
+      .send((api) => {
+        const edit = api.items.edit({ params: { id }, payload: save.edit })
+        return kept ? outlivesThePage(edit) : edit
+      })
       .pipe(Effect.ensuring(Effect.sync(() => count(-1))))
   })
 

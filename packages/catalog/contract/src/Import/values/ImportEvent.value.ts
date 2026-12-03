@@ -23,10 +23,10 @@ export const ImportEvent = S.TaggedUnion({
     batchId: ConfirmId.annotateKey({ description: "The confirm's id: what a take-back names in `confirms`" }),
     by: personName("Who confirmed"),
     at: Instant.pipe(S.annotateKey({ description: "When" })),
-    created: S.Int.annotateKey({ description: "Items this confirm created" }),
-    updated: S.Int.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
-    already: S.Int.annotateKey({ description: "Rows it found already there" }),
-    notImported: S.Int.annotateKey({ description: "Rows it left out" })
+    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
+    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
+    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
+    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
   },
   TakenBack: {
     batchId: ConfirmId.annotateKey({
@@ -34,14 +34,14 @@ export const ImportEvent = S.TaggedUnion({
     }),
     by: personName("Who took it back"),
     at: Instant.pipe(S.annotateKey({ description: "When" })),
-    removed: S.Int.annotateKey({
+    removed: S.Natural.annotateKey({
       description: "Every item the take-back removed, across all the confirms it reversed"
     }),
-    restored: S.Int.annotateKey({
+    restored: S.Natural.annotateKey({
       description:
         "Every stored item those confirms had replaced that the take-back put back to its values from before the replace"
     }),
-    kept: S.Int.annotateKey({
+    kept: S.Natural.annotateKey({
       description:
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
     })

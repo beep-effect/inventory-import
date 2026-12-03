@@ -58,6 +58,16 @@ them. The code around them follows Benjamin's shape rules (`docs/standards/shape
 (`docs/verify.md`) or a patch's test may hold an exception listed in `ShapeRules.check.ts`; adding one is
 Benjamin's decision.
 
+A set of cases follows SF-6 of `docs/standards/schema-first.md`: a domain's state, outcome or kind that is decoded,
+stored, sent or named in an event or the Api is a schema union (`LiteralKit` members closed by
+`S.toTaggedUnion("kind")`, or `S.TaggedUnion` for `_tag` cases), branched with its `.match`, `.guards` or
+`.isAnyOf`; one made and read only in memory may be a `Data.TaggedEnum`. A text with parts (a key, a mark, an id) is
+read by its schema (`S.TemplateLiteralParser` or a `S.decodeTo` codec), a trim or a change of case is the schema's
+(SF-3), and a pure function over a schema's values lives in that schema's file (SF-8). `unions:check` refuses a
+`switch`, a discriminator compared by hand with a word a schema declares, and an `S.Union` of structs left open; the
+edit hook (`hook shapes`) names a new one at once. A block's own union (a decision's rejections, an aggregate's
+events) keeps the form the library gives it.
+
 ## The whole library on one page
 
 **Where a file lives is the registry's word, not this page's and not the brief's** (his answer of 2026-11-28,
@@ -304,7 +314,7 @@ not installed until move 2).
 | `optimisticWrite`, `catalogApi.ask`, `useSavedProgress`, the review region's queue | `predict`, `View.evolve`, client-chosen `commandId` | The brief's "Local-first" row |
 | `Draft.state.ts` (`flight`, `unsent`, `strays`, `Send { delta }`, `deltaOf`, a `revision` in `SaveAnswered`); `Waited.rules.ts`, `SaveRequest.over` | One ordered queue of acts, each with a step and a `commandId`; the stream `ImportActs` brings the rest; the refusals become Rejections (`DecidedSince`, `PutBackSince`, `UndoneSince`, `MatchedSince`) | The brief's table "What becomes of `Draft.state.ts` and the atoms" says which parts stay: the machine stays, smaller |
 | `Tab.atoms.ts`, `internal/storedWaiting.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
-| The review region's undo and redo stacks and `act` (`packages/review/src/ReviewDraft.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
+| The review region's undo and redo stacks and `act` (`packages/review/src/Draft/Act.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
 | `Conversation.state.ts` (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
 | `Upload.state.ts`, `Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
 | A follow-up after a write: a mail, a notice, a second write | Policy | It is not atomic with the write |
@@ -314,7 +324,7 @@ not installed until move 2).
 | A sweep of rows no instance owns (unused confirm plans) | Open: decision 56 (a workflow on the Worker that has D1, or only the sagas) | Name 56 under "Blocked by" |
 | `servicesWith` in `App.layer.ts`, group Layers in `App.handlers.ts` | `Model.layer(handlers)` and the platform Layer | Decisions 27, 29 |
 | A stack with one Worker and one D1 (`Inventory.stack.ts`, `InventoryDev.stack.ts`) | A second, Effect-native Worker with `layerDurableObjects` and `providers()`; a backfill as a resource of the stack | Decisions 27, 29, 30; an object class is `Model.Name`; hosting is his |
-| A read asked again when the connection returns, a request started early (`Connection.atoms.ts`, `Early.browser.ts`), the contract-derived client (`Api.atoms.ts`) | `Api.client` with `protocolWebSocket` (8 reconnects) and a view's `watch` | Decision 31; `sayError` keeps the words |
+| A read asked again when the connection returns, a request started early (`Connection.atoms.ts`, `Early.browser.ts`), the contract-derived client (`makeApiAtoms`, `Api.runtime.ts`) | `Api.client` with `protocolWebSocket` (8 reconnects) and a view's `watch` | Decision 31; `sayError` keeps the words |
 | `send(...)` test support, `*.slow.test.ts` for a rule | Story; `clientInProcess` on `Domain.InMemory` | A D1 rule stays a slow test |
 | `it.prop` on a rule of one record, a hand list of rule names | `Prove`, the lock | No list of rule names by hand (the brief's Proof 2) |
 | The table assistant's tool loop | `toToolkit` (what it exposes: decision 50, open) | Decisions 50, 51 |

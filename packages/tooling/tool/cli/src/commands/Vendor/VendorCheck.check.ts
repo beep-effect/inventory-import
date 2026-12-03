@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -228,7 +229,7 @@ export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = Vendor
 })
 
 const decoder = new TextDecoder()
-const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
+const asJson = S.encodeEffect(S.fromJsonString(S.Json))
 
 interface Checked {
   readonly problems: ReadonlyArray<VendorCheckFinding>
@@ -251,9 +252,7 @@ const patchHashProblems = ({
   const cases = VendorCheckFinding.cases
   return [
     ...(entry.sha256 === entry.sourceSha256 ? [cases.PatchEqualsUpstream.make({ file: name })] : []),
-    ...(!A.every(patches, (patch) => O.exists(patch.reason, Str.isNonEmpty))
-      ? [cases.PatchWithoutReason.make({ file: name })]
-      : []),
+    ...(!A.every(patches, (patch) => O.isSome(patch.reason)) ? [cases.PatchWithoutReason.make({ file: name })] : []),
     ...(!Str.includes("Patched on purpose")(first) ? [cases.PatchUnsaid.make({ file: name })] : [])
   ]
 }
@@ -379,10 +378,20 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
       )
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
-      const ownExports = yield* asJson(own.exports).pipe(Effect.orDie)
-      const recorded = yield* asJson(manifest.exports).pipe(Effect.orDie)
-      const exportsDiffer =
-        ownExports === recorded ? nothing : problem(VendorCheckFinding.cases.ExportsDiffer.make({ where }))
+      // Compared as written, since key order matters; a package.json with no exports key differs from any record.
+      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
+        )
+      )
+      const recorded = yield* asJson(manifest.exports).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Unencodable.make({ message: "the exports vendor.json records did not encode" }))
+        )
+      )
+      const exportsDiffer = O.contains(ownExports, recorded)
+        ? nothing
+        : problem(VendorCheckFinding.cases.ExportsDiffer.make({ where }))
       return merge([
         ...files,
         { problems: A.flatten(strays), patched: A.empty<VendorCheckFinding>(), counted: 0 },

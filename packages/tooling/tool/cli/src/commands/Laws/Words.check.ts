@@ -35,7 +35,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { kinds } from "./Kinds.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -85,9 +85,7 @@ export const WordsFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -113,7 +111,8 @@ export type WordsFinding = typeof WordsFinding.Type
 export declare namespace WordsFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -122,7 +121,7 @@ export declare namespace WordsFinding {
         readonly kind: WordsKind.Encoded
         readonly tables: boolean
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -131,22 +130,21 @@ export declare namespace WordsFinding {
 const asSentence = (name: string): string => `${Str.slice(0, name.length - "Words".length)(name)}Sentence`
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readonly tables: boolean }): string => {
-  switch (at.kind) {
-    case "function-words":
-      return `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`
-    case "value-words":
-      return at.tables
+const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readonly tables: boolean }): string =>
+  WordsKind.match(at.kind, {
+    "function-words": () =>
+      `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`,
+    "value-words": () =>
+      at.tables
         ? `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds, or write the table as an object literal in a .data.ts; see ${standard}`
-        : `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see ${standard}`
-    case "table-outside-data":
-      return at.tables
+        : `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see ${standard}`,
+    "table-outside-data": () =>
+      at.tables
         ? `${at.name} is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see ${standard}`
-        : `${at.name} is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see ${standard}`
-    case "sentence-outside-rules":
-      return `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
-  }
-}
+        : `${at.name} is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see ${standard}`,
+    "sentence-outside-rules": () =>
+      `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
@@ -164,12 +162,11 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
         ? `words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
         : `words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ${wordsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
-        )
-      : err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
+    ),
+  Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -199,12 +196,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        WordsFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => WordsFinding.guards.At(problem) || (WordsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            WordsFinding.guards.At(problem) ||
+            (WordsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? WordsFinding.cases.Broken.make({})
+          : WordsFinding.cases.Unheld.make({})
       )
     : A.of(WordsFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -218,9 +217,8 @@ const againstLedger =
           onNone: () => A.empty<WordsFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = WordsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
+            const said = WordsFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
           }
         })
     })
@@ -247,12 +245,12 @@ const placesIn = Effect.fn("Words.placesIn")(function* (at: {
   const { file, tables } = at
   const repo = yield* Repo
   const read = readWords({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ kind, line, name }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ kind, line, name }) =>
         WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind, tables })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<WordsFinding>(WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
   })
 })
@@ -270,18 +268,12 @@ export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
 > {
   const ledger = yield* readLedger(wordsLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      WordsFinding.cases.Refused.make({ broken: false }),
-      WordsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(WordsFinding.cases.Unheld.make({}), WordsFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const packages = yield* uiPackages()
   const listed = yield* codeFiles(isWordsRead(packages))
   if (Result.isFailure(listed)) {
-    return A.make(
-      WordsFinding.cases.Refused.make({ broken: false }),
-      WordsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(WordsFinding.cases.Unheld.make({}), WordsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
   const found = yield* Effect.forEach(

@@ -6,13 +6,14 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {
@@ -23,6 +24,7 @@ import {
   ViewChange
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
+import { answerByRules } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { checkCommand, readByRules } from "@inventory/catalog-domain/Assistant/TableView.rules"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
   CatalogColumn.make({
@@ -177,11 +179,12 @@ describe("the fixed rules", () => {
     expect(Result.isFailure(checkCommand({ changes: searched, columns: items, searchable: false }))).toBe(true)
     // Past the bound on purpose: `checkCommand` is what refuses it.
     const tooLong = [SearchChange.make({ text: Str.repeat(201)("x") }, { disableChecks: true })]
-    const unknownColumn = Result.fail(
-      "The answer named a column this table does not have (“undefined”), so nothing was changed."
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: true })).toEqual(
+      Result.fail("A search can be at most 200 characters, so nothing was changed.")
     )
-    expect(checkCommand({ changes: tooLong, columns: items, searchable: true })).toEqual(unknownColumn)
-    expect(checkCommand({ changes: tooLong, columns: items, searchable: false })).toEqual(unknownColumn)
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: false })).toEqual(
+      Result.fail("This table has no search box; ask for a filter on a column instead, so nothing was changed.")
+    )
     const limit = Str.repeat(200)("x")
     const maximum = [SearchChange.make({ text: limit })]
     expect(checkCommand({ changes: maximum, columns: items, searchable: true })).toEqual(Result.succeed(maximum))
@@ -189,6 +192,22 @@ describe("the fixed rules", () => {
       Result.fail("This table has no search box; ask for a filter on a column instead, so nothing was changed.")
     )
     expect(read("nonsense xyz then nonsense abc")).toEqual(Result.fail("The rules could not read “nonsense xyz”."))
+  })
+
+  it("refuse a search of 201 characters asked of the rules with the length sentence, and take one of 200", () => {
+    const ask = (words: string) =>
+      answerByRules({
+        request: ViewRequest.make({ prompt: `find ${words}`, table: "Items", columns: items, searchable: true }),
+        why: "The model is turned off."
+      })
+    assertFailure(
+      Result.mapError(ask(Str.repeat(201)("x")), (refusal) => refusal.reason),
+      "A search can be at most 200 characters, so nothing was changed."
+    )
+    assertSuccess(
+      Result.map(ask(Str.repeat(200)("x")), (answer) => answer.changes),
+      [SearchChange.make({ text: Str.repeat(200)("x") })]
+    )
   })
 
   it("read 'only' and a yes-or-no column by its heading, its first words, or after 'not'", () => {

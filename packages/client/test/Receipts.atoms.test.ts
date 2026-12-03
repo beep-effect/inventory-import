@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -28,9 +29,10 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import { provideMember } from "@inventory/client/MemberAtoms"
-import { Commit, makeModelAtoms } from "@inventory/client/Model"
+import { serverAnswered } from "@inventory/client/Connection.browser"
+import { provideMember } from "@inventory/client/Member.runtime"
+import { makeModelAtoms } from "@inventory/client/Model.runtime"
+import { Commit } from "@inventory/client/Receipt.schema"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -318,3 +320,35 @@ it.effect(
     expect(queried.receiptsOf(registry)).toEqual([])
   })
 )
+
+describe("a write that answers after the person switched", () => {
+  it.effect(
+    "keeps its receipt for nobody: the read of whoever is signed in now owes it nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const memory = InMemory.make({ manual: true })
+      const host = yield* Layer.build(Layer.mergeAll(countingOn(memory.layer), judging(O.none()).layer, signing(true)))
+      const api = Layer.mergeAll(
+        CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
+        Layer.succeedContext(host)
+      )
+      const signedIn = Atom.make(memberOf("mem_dana"))
+      const page = yield* registryOnTestClock({ api, initialValues: [provideMember(signedIn)], idleTTL: O.none() })
+      // The bump is written at once; its answer reaches the page only when the test lets it.
+      const answerHeld = yield* Deferred.make<void>()
+      const heldBump = counting.command<BumpInput>()(
+        (client, input, sent) => client.Bump(input, sent).pipe(Effect.tap(() => Deferred.await(answerHeld))),
+        { reactivityKeys: O.some(counterRows), shows: O.none() }
+      )
+      page.mount(heldBump)
+      page.mount(rowElsewhere)
+      page.set(heldBump, { counterId: counter, by: 1 })
+      yield* settle
+      // Dana switches before the answer arrives; then it arrives.
+      page.set(signedIn, memberOf("mem_lee"))
+      yield* settle
+      yield* Deferred.succeed(answerHeld, undefined)
+      yield* answer(page, heldBump)
+      expect(rowElsewhere.receiptsOf(page)).toEqual([])
+    }, Effect.scoped)
+  )
+})

@@ -46,7 +46,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -55,11 +54,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
 
@@ -109,13 +108,8 @@ export declare namespace AtomNameAt {
   }
 }
 
-/** What reading one file gives: the places, or where and why the law stopped. */
-export interface AtomNamesRead {
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<AtomNameAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type AtomNamesRead = LawRead<AtomNameAt>
 
 /**
  * Whether a file, by its name, is an atoms file: its ending is `atoms` (`X.atoms.ts`, `X.atoms.tsx`).
@@ -172,20 +166,6 @@ interface Makers {
   /** Names bound only as types: by `import type` or `import { type A }`. */
   readonly types: ReadonlyArray<string>
 }
-
-/** A module specifier's text, or "" when the node holds none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) => (named.type === "Literal" && P.isString(named["value"]) ? named["value"] : nameOf(named))
-  })
 
 /** What one import declaration binds, as the makers read it. */
 const importedBy = (statement: Node): Makers => {
@@ -343,11 +323,20 @@ export const faultOf = (input: {
   // The bare name `Atom` (a namespace handed on) has no stem to keep, and is no misnamed atom.
   const suffixed = Str.endsWith("Atom")(name) && name !== "Atom"
   const stem = suffixed ? Str.slice(0, name.length - "Atom".length)(name) : name
-  if (maker === "keyed" && !Str.endsWith("Of")(name))
-    return O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` })
-  if (maker === "scoped" && !Str.endsWith("Scope")(name))
-    return O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` })
-  return suffixed ? O.some({ fault: "suffix", instead: stem }) : O.none()
+  const bySuffix: O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> = suffixed
+    ? O.some({ fault: "suffix", instead: stem })
+    : O.none()
+  return Maker.match(maker, {
+    keyed: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+      Str.endsWith("Of")(name)
+        ? bySuffix
+        : O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` }),
+    scoped: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+      Str.endsWith("Scope")(name)
+        ? bySuffix
+        : O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` }),
+    other: () => bySuffix
+  })
 }
 
 const byLine: Order.Order<AtomNameAt> = Order.mapInput(Order.Number, (found: AtomNameAt) => found.line)
@@ -480,15 +469,13 @@ const idOf = (node: Node): string => O.match(child(node, "id"), { onNone: () => 
 export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): AtomNamesRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): AtomNamesRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
-  return { found: atomNamesOf({ program: whole.program.value, source }), unread: O.none() }
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
+  return LawRead.Read({ found: atomNamesOf({ program: whole.program.value, source }) })
 }

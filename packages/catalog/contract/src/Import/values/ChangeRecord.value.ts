@@ -7,10 +7,13 @@
 
 import * as S from "effect/Schema"
 
-import { Instant } from "@inventory/kernel/Text"
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 
+import { Instant } from "@inventory/kernel/Text"
+
+import { maxPart } from "../../Staging/Staged.read.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
+import { RowNumber } from "../../values/RowNumber.value.ts"
 import { Change } from "./Change.value.ts"
 
 /** One changed value of an imported row as the activity view shows it: the file it came from, when, and who. */
@@ -18,8 +21,8 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
   S.Struct({
     importId: ImportId.annotateKey({ description: "The import that wrote the value" }),
     fileName: S.String.annotateKey({ description: "That import's file" }),
-    rowNumber: S.Int.annotateKey({ description: "The row of the file, as Excel numbers it" }),
-    part: S.Int.pipe(
+    rowNumber: RowNumber.annotateKey({ description: "The row of the file, as Excel numbers it" }),
+    part: S.Int.check(S.isBetween({ minimum: 1, maximum: maxPart })).pipe(
       absentAsNone({
         description:
           "Which of its row's items the value went into (1, 2, ...), when the row holds several; left out for a row that is one item"

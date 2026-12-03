@@ -69,6 +69,7 @@ import {
   MemOutcome,
   MemReplaced,
   MemSuggestion,
+  MemUpdate,
   MemUpload
 } from "./internal/memoryRows.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
@@ -147,11 +148,14 @@ const numberOf: {
   (item: StoredItem, column: ItemFilter["id"]): O.Option<number>
   (column: ItemFilter["id"]): (item: StoredItem) => O.Option<number>
 } = dual(2, (item: StoredItem, column: ItemFilter["id"]): O.Option<number> =>
-  column === "quantityOnHand"
-    ? O.some(item.quantityOnHand)
-    : column === "unitCost"
-      ? O.some(Number(costDigits(item.unitCost)))
-      : O.none()
+  ItemFilterColumn.matchOrElse(
+    column,
+    {
+      quantityOnHand: () => O.some(item.quantityOnHand),
+      unitCost: () => O.some(Number(costDigits(item.unitCost)))
+    },
+    () => O.none()
+  )
 )
 
 const listOf = (value: ItemFilter["value"]): ReadonlyArray<string> => (P.isString(value) ? [value] : value)
@@ -174,48 +178,40 @@ const passes: {
   const values = listOf(filter.value)
   const typed = O.filter(A.head(values), Str.isNonEmpty)
   const filled = O.isSome(has)
-  if (filter.operator === "isEmpty") return O.some(!filled)
-  if (filter.operator === "isNotEmpty") return O.some(filled)
   const text = O.match(has, { onNone: () => leftOutText, onSome: Str.toLowerCase })
-  return FilterOperator.matchOrElse(
-    filter.operator,
-    {
-      iLike: () => O.map(typed, (first) => Str.includes(Str.toLowerCase(first))(text)),
-      notILike: () => O.map(typed, (first) => !Str.includes(Str.toLowerCase(first))(text)),
-      inArray: () =>
-        A.isReadonlyArrayEmpty(values) ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
-      notInArray: () =>
-        A.isReadonlyArrayEmpty(values) ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text))
-    },
-    (operator) => {
-      const number = numberOf(item, filter.id)
-      if (O.isNone(number)) {
-        if (operator === "eq") return O.map(typed, (first) => Str.toLowerCase(first) === text)
-        if (operator === "ne") return O.map(typed, (first) => Str.toLowerCase(first) !== text)
-        return O.none()
-      }
-      const n = number.value
-      if (operator === "isBetween") {
+  const number = numberOf(item, filter.id)
+  // On a column of numbers each comparison reads the typed value as a number; on any other only eq and ne compare, as
+  // text.
+  const asNumbers = (compare: (n: number, wanted: number) => boolean): O.Option<boolean> =>
+    O.flatMap(number, (n) => O.map(O.flatMap(typed, asNumber), (wanted) => compare(n, wanted)))
+  const equal = (same: boolean): O.Option<boolean> =>
+    O.match(number, {
+      onNone: () => O.map(typed, (first) => (Str.toLowerCase(first) === text) === same),
+      onSome: (n) => O.map(O.flatMap(typed, asNumber), (wanted) => (n === wanted) === same)
+    })
+  return FilterOperator.match(filter.operator, {
+    isEmpty: () => O.some(!filled),
+    isNotEmpty: () => O.some(filled),
+    iLike: () => O.map(typed, (first) => Str.includes(Str.toLowerCase(first))(text)),
+    notILike: () => O.map(typed, (first) => !Str.includes(Str.toLowerCase(first))(text)),
+    inArray: () =>
+      A.isReadonlyArrayEmpty(values) ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
+    notInArray: () =>
+      A.isReadonlyArrayEmpty(values) ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text)),
+    eq: () => equal(true),
+    ne: () => equal(false),
+    lt: () => asNumbers((n, wanted) => n < wanted),
+    lte: () => asNumbers((n, wanted) => n <= wanted),
+    gt: () => asNumbers((n, wanted) => n > wanted),
+    gte: () => asNumbers((n, wanted) => n >= wanted),
+    isBetween: () =>
+      O.flatMap(number, (n) => {
         const low = O.flatMap(A.get(values, 0), asNumber)
         const high = O.flatMap(A.get(values, 1), asNumber)
         if (O.isNone(low) && O.isNone(high)) return O.none()
         return O.some(!O.exists(low, (min) => n < min) && !O.exists(high, (max) => n > max))
-      }
-      return O.map(O.flatMap(typed, asNumber), (wanted) =>
-        FilterOperator.matchOrElse(
-          operator,
-          {
-            eq: () => n === wanted,
-            ne: () => n !== wanted,
-            lt: () => n < wanted,
-            lte: () => n <= wanted,
-            gt: () => n > wanted
-          },
-          () => n >= wanted
-        )
-      )
-    }
-  )
+      })
+  })
 })
 
 /** Where an item that leaves a sorted value out goes: before every value, as SQLite orders an empty column first. */
@@ -328,8 +324,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
     const decide: ImportStoreShape["decide"] = drafts.decide
     const choices: ImportStoreShape["choices"] = drafts.choices
-    const moves: ImportStoreShape["moves"] = drafts.moves
-    const takenBack: ImportStoreShape["takenBack"] = drafts.takenBack
     const matchColumn: ImportStoreShape["matchColumn"] = drafts.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
     const reopen: ImportStoreShape["reopen"] = drafts.reopen
@@ -360,8 +354,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       decisions,
       decide,
       choices,
-      moves,
-      takenBack,
       matchColumn,
       createdRows,
       reopen,
@@ -448,7 +440,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
               ...state,
               items: A.map(state.items, (entry) =>
                 entry === found.value
-                  ? { ...entry, item, updatedBy: O.some<string>(actor.name), updatedAt: O.some(at) }
+                  ? { ...entry, item, updated: O.some(MemUpdate.make({ by: actor.name, at })) }
                   : entry
               ),
               activity: A.append(

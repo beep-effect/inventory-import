@@ -13,15 +13,16 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import {
+  Change,
   changeBasis,
   changeConfidence,
-  changeDecidedBy,
   changeHowWords,
   changeSource
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
+import { answerOf, registryOf } from "@inventory/client/Api.atoms"
+import { apiNow } from "@inventory/client/Api.runtime"
 import { Code } from "@inventory/ui/Code.component"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
@@ -37,7 +38,7 @@ const sourceWords = { rule: "Rule", model: "Model", person: "Person" } as const
 
 const proposedBy = (record: ChangeRecord): string => sourceWords[changeSource(record.change)]
 const decidedBy = (record: ChangeRecord): string =>
-  changeDecidedBy(record.change) === "rule"
+  Change.guards.appliedByRule(record.change)
     ? "Rule"
     : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
 /** How sure the proposal's source was, when the value came from a proposal. */

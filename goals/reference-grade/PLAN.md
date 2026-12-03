@@ -22,8 +22,8 @@ own pull request.
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
-| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | todo |
-| 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | todo |
+| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | doing |
+| 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
 | 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | todo |
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | todo |
@@ -190,10 +190,18 @@ The last row is a defect of #479's workflow, fixed in the follow-up: the job che
 so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
 failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
 
-**Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
-run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
-here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a
-bypass on a repository a person owns is seen there first; a person's push refused is written here after it.
+**Waits** for Benjamin's deploy of the GitHub stack, which he chose on 2026-12-01 to make later
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-reference-points-ruleset-is-deployed-later.md)).
+Until then CI moves `reference` forward only, and nothing refuses a person's push to it. A push run of `main` that
+failed, rather than one cancelled, is added to the table above when one happens.
+
+- The deploy, his, from a workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`. It also
+  shows whether GitHub takes its own app (GitHub Actions, 15368) as the only bypass on a repository a person owns; a
+  refusal there names the ruleset.
+- Then the check, the agent's, once: `gh api repos/kriegcloud/inventory-import/rulesets` lists "reference point", and
+  a push from a workstation, `git push origin origin/reference^:refs/heads/reference` (a move back, which git would
+  also call a rewrite), and `git push origin origin/main:refs/heads/reference` (a move forward), are both refused by
+  the ruleset, with what GitHub said written here. Neither is tried before the deploy.
 
 ## Step 5, unchecked values
 
@@ -224,6 +232,222 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-disablechecks-law-lands-before-unions-check.md)).
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
+
+## Step 6, defects
+
+The census, at `main` e11164a9 (2026-12-01), is [defects-census.md](defects-census.md): 222 matches of `Effect.orDie`
+or `Effect.die` in code that is not a test (209 at the baseline of 2026-11-30), of which 16 only name the words in a
+comment or a string. The 206 places, in 75 files, each read where it stands:
+
+| Failure made a defect | Places | A person sees it | Only a developer or CI | In the background |
+| --- | ---: | ---: | ---: | ---: |
+| `storage`: a database error reading or writing | 73 | 70 | 0 | 3 |
+| `invariant`: a case right code rules out | 29 | 22 | 3 | 4 |
+| `encode`: encoding our own value | 29 | 12 | 15 | 2 |
+| `external`: the model's Worker, a platform call, the file system | 19 | 12 | 7 | 0 |
+| `config`: a setting missing or wrong at start | 15 | 4 | 11 | 0 |
+| `stored-decode`: a stored row that no longer decodes | 12 | 5 | 5 | 2 |
+| `own-decode`: decoding a value our own code just made | 12 | 10 | 2 | 0 |
+| `rejection`: a refusal the domain declares | 6 | 1 | 1 | 4 |
+| `input-decode`: data from outside | 6 | 5 | 1 | 0 |
+| `never`: an error that cannot happen | 3 | 2 | 1 | 0 |
+| `timeout` | 2 | 0 | 0 | 2 |
+
+By kind of file: 96 in adapters and their internal modules (73 of them `storage`, all of `catalog-host`'s 58 and
+`access-host`'s 15), 25 in services (14 `external`, 8 of them calls to the model's Worker in `Models.service.ts`), 18
+in the CLI's checks, tasks, commands and the stacks (11 `encode`, 7 `config`), 11 in sagas, a view and a projection
+(4 `rejection`, 4 `invariant`, 2 `timeout`, 1 `own-decode`), 10 in the in-memory stores, and 46 elsewhere (atoms,
+rules, handlers, routes, layers, runtimes).
+
+The rule, decided for Benjamin by the orchestrator on 2026-12-01 (he had delegated the night's decisions), as
+recommended: a failure is a defect only where right code or a good deploy rules it out, a broken invariant, encoding or
+decoding our own value, a setting at start
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-failure-may-be-a-defect-only-where-right-code-or-a-good-deploy-rules-it-out.md)).
+Every other failure a person can meet becomes a typed failure the screen words through `sayError`. An allowed defect is
+named at its place, the error caught by its tag and answered with `Effect.die(Invariant.make({ message }))`, never
+`Effect.orDie` ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-defect-is-named-at-its-place.md)).
+The standard is [errors.md](../../docs/standards/errors.md), "A failure is a defect only where right code or a good
+deploy rules it out".
+
+`bun run or-die:check` refuses `Effect.orDie` and `Effect.orDieWith` in code under `apps/` and `packages/` that is not a
+test, read from the syntax tree. Its ledger landed with the places of 2026-12-01, 158 in 56 files:
+
+| Package | Files | Places |
+| --- | ---: | ---: |
+| `catalog/host` | 19 | 67 |
+| `access/host` | 6 | 19 |
+| `catalog/domain` | 8 | 18 |
+| `apps/inventory` | 7 | 12 |
+| `tooling/tool/cli` | 5 | 11 |
+| `catalog/web` | 1 | 7 |
+| `infra` | 3 | 7 |
+| `ontology` | 1 | 6 |
+| `apps/model` | 2 | 5 |
+| `drivers/better-auth` | 1 | 3 |
+| `access/web`, `drivers/d1`, `drivers/openrouter` | 1 each | 1 each |
+
+Then the ledger is emptied a package a pull request, each place rewritten by its kind in the census: a typed failure
+with its words where a person can meet it, seen on screen where a person does; a named defect where right code or a
+good deploy rules it out; the `never` ones removed. The 47 places that are an `Effect.die` already name what broke
+(`die:check`); the 8 of them whose kind the rule does not allow (6 `external`, 1 `input-decode`, 1 `rejection`) are
+rewritten in their package's pull request too.
+
+Emptied so far:
+
+- `tooling/tool/cli`, 11 places, all the CLI encoding a value it made (a request to oxlint, the provenance footer, the
+  Effect plugin's options, a vendored package's files): each catches its `SchemaError` and dies with the CLI's own
+  `Unencodable` (`src/Cli.errors.ts`), saying which value, as the kernel's `Invariant` is out of the tooling's reach.
+  Only a developer meets these, so nothing was looked at on screen.
+- `apps/inventory`, 11 of its 12 places. Named at the place, each with the kernel's `Invariant`: the 403 and the 429
+  bodies, whether the browser's telemetry is on, and the upload's field columns, each encoded from a value the app made;
+  the model route's path parameters, each a string or absent; the request a page sends the model's Worker, a web
+  `Request` in a Worker; the CLI's own module address and its own `package.json`. Removed, as `never`: the OTLP
+  exporters' build and the CLI's trim of what a dev server said. Typed: the CLI's write to standard error fails the
+  command with `CommandFailed`. The one left is the allowance's take (`Models.service.ts`, `ModelAllowanceOverUsage`):
+  when the usage model cannot count, the askers are to answer by their rules
+  ([decision](../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)), built with the
+  catalog's ports. So are the six `Effect.die` of the model's Worker failing on the catalog's Apis
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-model-workers-faults-are-typed-in-the-catalog-lane.md)):
+  in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
+  (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
+  places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
+- `apps/model`, 5 places. Named with the kernel's `Invariant`: the sweep's expiry cutoff and a page of expiring
+  plans, each encoded from a value the sweep made, and the site's sign-in secret this Worker reads (a setting that
+  cannot be read, or one too short, is the deploy's). Typed: a step's recorded result is read back from what the run
+  stored, which a deploy since may no longer read; the sweep then stops with a Warn line ("Confirm plan sweep stopped:
+  a step's recorded result no longer reads; the next run sweeps again") instead of dying, and the next hour's run
+  starts afresh. Nobody but the logs meets it, so nothing was looked at on screen. The sweep's own retries and its
+  handling of a candidate's failure are part 18 of quality-shortlist-build, untouched here.
+- `drivers/d1`, 1 place: the test layer's release of its D1 proxy. A finalizer cannot fail and the tests it ends have
+  run, so a dispose that fails is dropped by name at Warn ("The D1 test proxy could not be disposed"), never made a
+  defect. Only the tests meet it, so nothing was looked at on screen.
+- `drivers/better-auth`, 3 places, and its hook's `Effect.die`. Named with the driver's own `BetterAuthInvariant` (the
+  kernel is out of its reach): the options it gave Better Auth reading back, and a Worker's /api/auth request being a
+  web request. Typed: a Better Auth handler that rejects (its database failing, say) is answered as an empty 503 and
+  logged with the cause, which the sign-in form says as it said the 500 before ("Something went wrong. Try again."). A
+  hook's refusal now fails with Better Auth's own `APIError("FORBIDDEN")` rather than dying with it; the Promise
+  rejects with the same error, so Better Auth answers the same 403.
+- `drivers/openrouter`, 1 place: token totals the provider sent that are not counts are a malformed reply,
+  `ModelUnavailable` with `badAnswer`, as decided for malformed replies
+  ([decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md)).
+- `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
+  ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
+  removed, which keeps the schema the slug is read through.
+- `access/host`, 18 of its 19 places. Typed: every read and write of `MemberDirectory`, `PeopleStore` and
+  `AuditTrailStore`, and Better Auth's session read in the session lookup and the session answer, fail with the
+  kernel's `StorageUnavailable` (503, `packages/kernel/src/Storage.errors.ts`), a read as "read" and a `PeopleStore`
+  batch as "write" ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-failure-is-one-kernel-refusal.md)).
+  The ports, the handlers, the access contract's endpoints, the system status, the `/api/v1` `Identity` middleware and
+  both models' `Session` middlewares declare it, and `sayError` says it: "The records could not be reached", then
+  "Nothing could be loaded just now." or "Nothing was saved."
+  ([decision](../../decisions/2026-12-01-when-the-records-cannot-be-reached-the-person-is-told-what-was-not-done.md)).
+  Named at the place: a request or stored rows a Schema refuses, and the cross-site 403's encode, each `Invariant`; a
+  sign-in request whose method or origin cannot be read is refused as from another site. The one left is
+  `SessionLookup.memberNow` (the kernel port answers no failure; catalog's guarded reads call it), for the catalog
+  lane, as is the test header lookup's twin of it. Checked by tests, not on screen.
+- `infra`, 7 places, with part 17 of quality-shortlist-build in the same pull request
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-infras-defects-lane-builds-quality-shortlist-part-17.md)).
+  Typed until the stack: the plan rules' refusals (`refusedDies` is gone; each is `Effect.fromResult`), `InfraStage`'s
+  unknown stage, personal stage and `NotOnThisMachine` (the census's `rejection`), 1Password refusing
+  (`SecretReferencesError`, now with words that name the step) and a references file that is there but cannot be read
+  (`ReferenceFileUnreadable`: only a file that is not there counts as absent). Each stack hands them to Alchemy as a
+  `ConfigError` with the refusal's words whole (`refusalsAsConfig`, at each `Alchemy.Stack`). The process settings the
+  references entry reads stay `ConfigError`, and an unreadable `.dev.vars` is one, naming the file. The flag's text is
+  the flag schema's encode as a plain function, as it cannot fail. Only an operator or a developer meets these, so
+  nothing was looked at on screen; nothing was deployed, and the refusals are checked by tests only.
+- `ontology`, 6 places, all in `ReasonMachine.service.ts`, done with part 20's finding on the machine's failures
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-ontologys-defects-lane-builds-the-machines-typed-failures.md)).
+  Typed: no cache folder (`CacheFolderUnset`, the machine is not built) and a run's work folder or document not
+  written (`WorkFileNotWritten`, ROBOT not started), each a refusal of gate 9 with its sentence; the pin's decoding
+  error stays typed through the machine's layer, and the `reason` command says each as a refusal. Named with the
+  kernel's `Invariant`: a Java probe's version that does not read (both decodes are total) and the process's
+  environment not read for `JAVA_HOME`. Seen in a terminal: `bun src/bin.main.ts reason` with neither `HOME` nor
+  `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
+  the bare `ConfigError`.
+
+- `catalog/host`, part 1: 9 of its 67 places, those no port change reaches
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-catalog-hosts-defects-lane-splits-at-its-ports.md)).
+  Named with the kernel's `Invariant` (`src/internal/ownValue.ts`): a model question as OpenRouter's prompt, at
+  `askModel` and `Answerer.ask`; the file's headings encoded for storage; a filter's and a search's lists of values
+  encoded for SQL; an import's stored choices, column moves and taken-back matches read back. Removed, as `never`:
+  `beginUpload`'s decode of the upload key, which the port hands it already read. The question the model's prompt
+  refuses is tested at both entry points (it dies named, and nothing is sent). Only a developer meets these, so
+  nothing was looked at on screen. The 58 left are all storage, and wait for part 2 with the ports.
+- `catalog/host`, part 2: its 58 storage places, and `catalog/domain`'s 18. Typed: every store method's SQL failing
+  is the kernel's `StorageUnavailable` (a read as "read", a method that writes as "write", as one D1 batch saves
+  nothing of itself), said once by `storageRefused` (`packages/catalog/host/src/internal/storage.ts`) with the driver's
+  error logged at Warn beside it and never on the wire. The 11 catalog storage ports declare it, and so do the
+  handlers, the queries' and the stream's rejects, the confirm and take-back commands, and `apps/inventory`'s and
+  `apps/model`'s callers; every catalog endpoint carries it through the `/api/v1` `Identity` middleware, and `sayError`
+  says it as the access context does: "The records could not be reached", then "Nothing could be loaded just now. Try
+  again in a moment." or "Nothing was saved. Try again in a moment." Named at the place, each with `Invariant`: a
+  statement D1 could not encode, rows it could not decode, a request or stored rows our own Schema refuses, a count
+  with no row; in `catalog/domain` our own values that fail their Schema (`ownValue`, the domain's twin of the
+  host's) and a saga step's failure (`stepDefect`, the step and the failure's tag). Where no person waits (the
+  `DraftRows`, `ImportBatches` and `ItemRows` projections, the two sagas' reads), the refusal stays a defect named by
+  itself, as the runtime gives the batch or the step again
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-refusal-where-no-person-waits-stays-a-named-defect.md)).
+  The confirm-plan sweep turns the refusal into its retried step. Checked by tests: a store over a D1 that fails
+  answers the refusal (`MatchRetry`, `Suggestions`, `UploadTiming`), and the open imports' list over a database
+  that fails every statement answers it through the app (`StorageRefused.slow.test.ts`). Not seen on screen: no
+  stored row was broken by hand to reach it, and the words are the access context's, unchanged. Catalog's lock did
+  not change.
+
+- The catalog lane, part 3: `apps/inventory`'s last place and its six `Effect.die`, and `access/host`'s last place.
+  Typed: `SessionLookup.memberNow` answers the kernel's `StorageUnavailable` ("read") where the member directory
+  cannot be read, and the catalog's guarded reads that call it declare it (`ImportStatus` and `AllowanceToday`
+  views reject it). The model's Worker failing on the catalog's Apis, unreachable or with a fault, is the records not
+  reached, "write" for the staging's send and the sends of Confirm, Take back, Reopen and Remove, "read" for
+  `lastChange`, with the failure logged at Warn beside it ("The catalog model's Worker failed"); a refusal the Worker
+  answered passes through as it was made
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-model-workers-faults-are-the-records-not-reached.md)).
+  Where a person read "Something went wrong on our side", they read "The records could not be reached", then
+  "Nothing was saved. Try again in a moment." (a send) or "Nothing could be loaded just now. Try again in a moment."
+  (the read). The allowance's take that cannot count answers a third allowance answer, `uncounted`
+  ([decision](../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)): the model is not
+  asked, the suggestions and the table assistant answer by their rules with the sentence "The AI calls could not be
+  counted just now, so the model was not asked. Try again in a moment.", and the check that the key works refuses
+  with it (`ModelCallsUncounted`, 503). The usage model refusing the asker's session, a signed-in asker not
+  permitted, and the asker's own organization with no allowance are named with `Invariant`. Checked by tests: the
+  gateway over a binding that cannot be reached or answers 500 answers `uncounted` and logs it, the staging's send
+  over the same bindings refuses with a write (`ModelGateway.test.ts`), the suggestions and the assistant answer by
+  their rules with the sentence (`Suggestions.test.ts`, catalog/domain's `Endpoints.test.ts`). Not seen on screen: the
+  model's Worker runs in the same local runtime under `bun run dev`, so its failure cannot be provoked without changing
+  code. Both packages' ledger files are gone.
+
+What is left, 7 places in 1 file, for the session that takes each package as it frees up (the orchestrator's
+plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
+kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
+the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
+package's source on 2026-12-01 goes first; the lane starts once it merges.
+
+| Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
+| --- | ---: | ---: | --- | --- | --- |
+| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k (#596) |
+
+In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
+person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place
+(`Effect.die(Invariant.make({ message }))`, or the package's own tagged error where the kernel is out of reach, as the
+CLI's `Unencodable`); a `never` is removed; the package's ledger file goes.
+
+## Step 7, checks turned off
+
+`bun run silenced:check` (`beep laws silenced`) refuses every comment that turns a linter's rule off (`oxlint-disable`
+or `eslint-disable`) or the compiler's (`@ts-ignore`, `@ts-nocheck`) in code under `apps/` and `packages/`, tests
+included; `@ts-expect-error` passes, as a test of the types. The one folder it leaves out, by name, is the components
+copied into `packages/foundation/ui-system/ui/src/components/` (its 20 comments stay as their registry wrote them).
+It read 1,987 files on 2026-12-01 and found none.
+
+- The two comments of ours are gone. `PlanCheck.check.ts` builds its colour-code pattern from
+  `String.fromCharCode(27)`, so no control character is written in a regular expression. `Form.component.tsx`'s
+  import of `useSelector` is let through by an `overrides` entry of `@inventory/form`'s `.oxlintrc.json`
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-form-reads-tanstacks-store-by-an-override.md),
+  delegated to the orchestrator the night of 2026-12-01). Two more that the census of 2026-11-30 left out, as it read
+  no test, went the same way: `@inventory/review`'s two tests that import `@tanstack/store`.
+  `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one exception.
+- The kit's eight `as unknown as` (`Id.ts` 3, `LiteralKit.schema.ts` 4, `Predicate.ts` 1) are rows of
+  [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md), "The kit's casts". The
+  copied components' seven stay, as oxlint's assertion ban lets them.
 
 ## What waits on other goals
 

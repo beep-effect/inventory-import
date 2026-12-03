@@ -38,6 +38,7 @@ import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.v
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -61,6 +62,7 @@ layer(TypedApp)("an import of items", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -309,6 +311,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportKept
       | ImportNotFound

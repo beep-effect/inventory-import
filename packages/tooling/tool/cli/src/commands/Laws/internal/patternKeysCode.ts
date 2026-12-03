@@ -25,7 +25,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
+import { KindKey, Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
 import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/patternKeysCode")
@@ -79,8 +79,7 @@ export declare namespace PatternReading {
 }
 
 /** The kind a key of the form `./*.<kind>` names; none for any other form. */
-const kindOfKey = (key: string): O.Option<string> =>
-  O.flatMap(Str.match(/^\.\/\*\.([a-z-]+)$/)(key), (found) => A.get(found, 1))
+const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key)
 
 /**
  * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,
@@ -393,7 +392,7 @@ export const openerOf = ({
 
 /**
  * What to write instead of an exact key whose target is `target`, in the package in `dir`, of layer `layer`: the
- * pattern key of the kind its ending names when the package opens it; otherwise why no key may name it yet.
+ * pattern key of the kind its ending names when the package opens it; otherwise why no key may name it.
  *
  * @example exactAdvice({ target: "./src/Upload.atoms.ts", dir: "packages/catalog/web", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
  * @category rules
@@ -410,7 +409,7 @@ export const exactAdvice = ({
   const opened = openedIn({ dir, layer })
   const { who, source } = openerOf({ dir, layer })
   if (A.isReadonlyArrayEmpty(opened))
-    return `a ${layer} package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package`
+    return `the ${layer} layer opens no kind (Kinds.schema.ts, exportedBy): add no key, and import the file inside the package`
   return O.match(endingOf(target), {
     onNone: () =>
       `the file has no kind's ending: give it the ending of a kind ${who} opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,

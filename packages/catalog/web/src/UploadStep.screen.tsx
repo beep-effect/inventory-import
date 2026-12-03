@@ -22,12 +22,13 @@ import { data, droppedFiles, inputInPicker, query } from "@beep/browser/Dom.brow
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { apiNow, registryOf } from "@inventory/client/Api"
-import { request } from "@inventory/client/Http"
-import { member, ofMember } from "@inventory/client/MemberAtoms"
-import { fileNotKept, sayError } from "@inventory/client/SayError"
-import { StoredFile } from "@inventory/review/SavedProgress"
-import { useSavedProgress } from "@inventory/review/SavedProgressHook"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiNow } from "@inventory/client/Api.runtime"
+import { request } from "@inventory/client/Http.browser"
+import { member, ofMember } from "@inventory/client/Member.atoms"
+import { fileNotKept, sayError } from "@inventory/client/SayError.rules"
+import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
+import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
 import { when, whenShort } from "@inventory/ui/Dates.rules"
 import { ListTable } from "@inventory/ui/ListTable.component"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
@@ -65,7 +66,7 @@ import {
 } from "./Upload.state.ts"
 import { leftToDecide } from "./internal/format.tsx"
 import { resultOf } from "./internal/result.ts"
-import { importAddress } from "./internal/route.ts"
+import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -421,7 +422,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   // A file whose upload stopped with the page. Not offered once an import of it exists: a reload while the server
   // was preparing it still finished it, and it is in the list above.
   const stopped = O.flatMap(progress.saved, (saved) =>
-    saved.step === "upload" ? O.map(saved.file, (file) => ({ file, savedAt: saved.savedAt })) : O.none()
+    ImportStep.is.upload(saved.step) ? O.map(saved.file, (file) => ({ file, savedAt: saved.savedAt })) : O.none()
   )
   const landed = O.exists(stopped, ({ file, savedAt }) =>
     A.some(views, (view) => view.fileName === file.name && DateTime.isGreaterThanOrEqualTo(view.createdAt, savedAt))
@@ -672,7 +673,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               onSome: (message) => (
                 <Alert variant="destructive">
                   <AlertTitle>
-                    {O.exists(failed, (failure) => failure.step === "save")
+                    {O.exists(failed, (failure) => UploadFailureStep.is.save(failure.step))
                       ? "The file was not saved"
                       : "The file was not read"}
                   </AlertTitle>

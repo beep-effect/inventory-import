@@ -8,7 +8,7 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 /** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */
 export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique symbol }>()(

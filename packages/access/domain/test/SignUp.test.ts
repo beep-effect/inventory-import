@@ -75,7 +75,9 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const open = SignUpOpen.make({})
     const closed = SignUpInvited.make({ emails: [] })
-    const invited = SignUpInvited.make({ emails: ["ada@example.com", "bo@example.com"] })
+    const invited = SignUpInvited.make({
+      emails: [SignUpEmail.make("ada@example.com"), SignUpEmail.make("bo@example.com")]
+    })
     yield* setting.decoding().succeedEffect(" OPEN ", open)
     yield* setting.decoding().succeedEffect("closed", closed)
     yield* setting.decoding().succeedEffect("Ada@Example.com, ADA@example.com BO@example.com", invited)
@@ -88,16 +90,20 @@ it.effect(
 it.effect("refuses to encode an invitation as unrestricted sign-up", () =>
   setting
     .encoding()
-    .failEffect(SignUpInvited.make({ emails: ["open"] }), "Invitations must be lowercase SIGN_UP email tokens")
-)
-
-it.effect("refuses to encode an invitation whose email changes under normalization", () =>
-  setting
-    .encoding()
     .failEffect(
-      SignUpInvited.make({ emails: ["ADA@example.com"] }),
+      SignUpInvited.make({ emails: [SignUpEmail.make("open")] }),
       "Invitations must be lowercase SIGN_UP email tokens"
     )
+)
+
+it.effect(
+  "an invitation written in upper case or with spaces is read as its key and admits the person it names",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const rule = yield* S.decodeEffect(SignUpInvited)({ kind: "invited", emails: [" Ada@Example.COM "] })
+    expect(rule.emails).toEqual(["ada@example.com"])
+    const typed = yield* S.decodeEffect(SignUpEmail)("ada@example.com")
+    expect(mayCreateAccount(rule, typed)).toBe(true)
+  })
 )
 
 it.effect.prop("encodes every generated sign-up setting", [Arbitrary.schema(SignUpSetting)], ([rule]) =>
@@ -108,7 +114,7 @@ it.effect(
   "accepts a 254-character invitation and refuses a 255-character invitation",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const email = `${Str.repeat(252)("a")}@b`
-    yield* setting.decoding().succeedEffect(email, SignUpInvited.make({ emails: [email] }))
+    yield* setting.decoding().succeedEffect(email, SignUpInvited.make({ emails: [SignUpEmail.make(email)] }))
     const refused = yield* Effect.isFailure(S.decodeEffect(SignUpSetting)(`${email}c`))
     assertTrue(refused)
   })

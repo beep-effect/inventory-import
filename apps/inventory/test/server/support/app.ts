@@ -79,6 +79,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -405,6 +406,15 @@ export const TypedApp = testAppWith(noAi)
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
   handlersOn({ ai: noAi, around: O.none(), models })
 
+/** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
+export const testAppWithOn = <E, R, ME, MR>({
+  ai,
+  models
+}: {
+  readonly ai: Layer.Layer<OpenRouter, E, R>
+  readonly models: Layer.Layer<Models, ME, MR>
+}) => handlersOn({ ai, around: O.none(), models })
+
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
  * D1 store over a D1 whose batches a test can step into): a test that puts another person's request between the
@@ -444,7 +454,7 @@ export const heldStores = () => {
       const read: DraftStoreShape["read"] = real.read
       // A batch that holds an act on a group's rows (a write whose place is in the group's stream) waits for
       // `groupRows`, whole: the projection worked out each write's place from the batch as it was handed.
-      const inOrder = (writes: ReadonlyArray<DraftWrite>): Effect.Effect<void> =>
+      const inOrder = (writes: ReadonlyArray<DraftWrite>): Effect.Effect<void, StorageUnavailable> =>
         A.some(writes, (one) => Str.startsWith("Group/")(one.place.stream))
           ? Effect.andThen(groupRows.await, real.write(writes))
           : real.write(writes)

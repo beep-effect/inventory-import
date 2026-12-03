@@ -33,34 +33,21 @@ import type * as Reactivity from "effect/reactivity/Reactivity"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { apiRuntime, invalidate } from "./Api.atoms.ts"
+import { apiRuntime, invalidate } from "./Api.runtime.ts"
 import { memberKey } from "./Member.atoms.ts"
-import { toastCause } from "./SayError.rules.ts"
-import { SavedPress } from "./internal/savedPress.schema.ts"
-
-/** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
-interface Pending<S> {
-  readonly press: number
-  readonly apply: (value: S) => S
-}
-
-/**
- * A read the screen shows through optimistic writes: the read's own value with every change still on its way applied
- * on top, marked waiting while there is one. Screens read this atom; a refresh of it asks the read again.
- */
-export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
-  /** The read underneath, which a write reads again once its last change has been answered. */
-  readonly source: Atom.Atom<AsyncResult.AsyncResult<S, E>>
-  /** The changes on their way, oldest first. */
-  readonly pending: Atom.Writable<ReadonlyArray<Pending<S>>>
-}
+import type { OptimisticChange, Pending, Shown } from "./Optimistic.rules.ts"
+import { SavedPress } from "./SavedPress.schema.ts"
+import { toastCause } from "./Toast.browser.ts"
 
 /** Wraps a read so optimistic writes can show their changes on it. */
 export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Shown<S, E> => {
   const pending = Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive)
   const atom = Atom.readable(
     (get) => {
-      const changes = get(pending)
+      // Only the changes pressed by whoever is signed in now: one still on its way from the organization the person
+      // left is not drawn on the new one's screen.
+      const signedIn = get(memberKey)
+      const changes = A.filter(get(pending), (change) => change.member === signedIn)
       const value = get(read)
       if (A.isReadonlyArrayEmpty(changes)) return value
       return value.pipe(
@@ -72,39 +59,6 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
   )
   return Object.assign(atom, { source: read, pending })
 }
-
-/** What one write does to one shown read before the server answers. */
-export interface OptimisticChange<Input> {
-  /** Puts this press's change on its read. */
-  readonly put: {
-    (press: number, input: Input): (registry: AtomRegistry.AtomRegistry) => void
-    (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void
-  }
-  /** Takes the changes of these presses off its read. */
-  readonly takeOff: {
-    (presses: ReadonlyArray<number>): (registry: AtomRegistry.AtomRegistry) => void
-    (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void
-  }
-  /** The read underneath, read again once the last write has answered. */
-  readonly source: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
-}
-
-/** One shown read and how a write changes it at once. */
-export const optimisticChange: {
-  <S, Input>(apply: (value: S, input: Input) => S): <E>(target: Shown<S, E>) => OptimisticChange<Input>
-  <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input>
-} = dual(2, <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input> => ({
-  put: dual(3, (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void =>
-    registry.update(target.pending, A.append({ press, apply: (value: S) => apply(value, input) }))
-  ),
-  takeOff: dual(2, (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void =>
-    registry.update(
-      target.pending,
-      A.filter((change) => !A.contains(presses, change.press))
-    )
-  ),
-  source: target.source
-}))
 
 /**
  * What one optimistic write is. `send` is the request, from the package's `send` (it carries the write retries, and
@@ -215,7 +169,7 @@ export const optimisticWrite = <Input, A, E, R>(
     // Who the press is for: the request carries no name, the session does.
     const pressedAs = registry.get(memberKey)
     registry.update(inFlight, (n) => n + 1)
-    for (const change of spec.changes) change.put(registry, press, input)
+    for (const change of spec.changes) change.put(registry, { press, member: pressedAs }, input)
     const exit = yield* spec.send(input).pipe(Effect.interruptible, Effect.exit)
     if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
     registry.update(inFlight, (n) => n - 1)

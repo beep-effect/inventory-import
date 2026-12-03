@@ -5,14 +5,13 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { AffectsInput, AffectsPackage, affectsVerdict } from "./CheckAffects.schema.ts"
+import { readLine } from "../../Text.schema.ts"
+import { AffectsInput, affectsRun, affectsSentence, affectsVerdict } from "./CheckAffects.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
 /** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */
@@ -28,11 +27,10 @@ export const checkAffects = Effect.fn("Check.affects")(function* (options: {
       path: base,
       message: `Cannot find a merge base of HEAD with ${base}: fetch it (CI needs fetch-depth: 0), then retry.`
     })
-  const from = Str.trim(merge.stdout)
+  const from = yield* readLine(merge.stdout)
   const changedFiles = yield* changedSince(from)
-  const workspaces = yield* workspacePackages()
-  const packages = A.map(workspaces, ({ name, dir, dependencies }) => AffectsPackage.make({ name, dir, dependencies }))
+  const packages = yield* workspacePackages()
   const verdict = affectsVerdict(AffectsInput.make({ base: from, subjects, packages, changedFiles }))
-  yield* Console.log(`check:affects: ${verdict.sentence}`)
-  yield* Console.log(`run=${verdict.run}`)
+  yield* Console.log(`check:affects: ${affectsSentence(verdict)}`)
+  yield* Console.log(`run=${affectsRun(verdict)}`)
 })

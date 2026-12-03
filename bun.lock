@@ -199,6 +199,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/access-contract": "workspace:*",
         "@inventory/client": "workspace:*",
@@ -324,6 +325,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/browser": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
         "sonner": "catalog:",
@@ -553,6 +555,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
@@ -602,6 +605,7 @@
         "vaul": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
@@ -750,6 +754,7 @@
       },
       "devDependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

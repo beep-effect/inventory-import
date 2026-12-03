@@ -19,6 +19,7 @@ import * as Str from "effect/String"
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
 import {
   ClearChange,
   FilterChange,
@@ -29,6 +30,7 @@ import {
   ViewChange,
   maxSearchText
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 const nothing = "so nothing was changed."
 const quoted = (text: string) => `“${text}”`
 
@@ -42,6 +44,10 @@ const findColumn: {
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
 const isSearchText = S.is(SearchChange.fields.text)
+
+// A search by its `kind` alone: `ViewChange.guards.search` checks the whole value, so a search past the length bound
+// failed it and was refused as a column named “undefined” instead of with the length sentence.
+const isSearch = ViewChange.isAnyOf(["search"])
 
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
@@ -61,7 +67,7 @@ export const checkCommand = (input: {
     if (ViewChange.guards.clear(change)) {
       return Result.succeed(change)
     }
-    if (ViewChange.guards.search(change)) {
+    if (isSearch(change)) {
       if (!input.searchable)
         return Result.fail(`This table has no search box; ask for a filter on a column instead, ${nothing}`)
       const text = Str.trim(change.text)
@@ -90,13 +96,13 @@ export const checkCommand = (input: {
     if (!allowed) {
       return Result.fail(`${column.label} cannot be compared that way (${quoted(change.operator)}), ${nothing}`)
     }
-    const needsNone = change.operator === "isEmpty" || change.operator === "isNotEmpty"
+    const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
     if (needsNone) {
       return Result.succeed({ ...change, values: [] })
     }
     const head = A.head(change.values)
     if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
-    if (column.type === "select") {
+    if (ColumnType.is.select(column.type)) {
       const spelled = Result.all(
         Iterable.map(change.values, (value) =>
           Result.fromOption(
@@ -108,10 +114,10 @@ export const checkCommand = (input: {
       return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
     }
     const first = Str.trim(head.value)
-    if (column.type === "boolean" && first !== "true" && first !== "false") {
+    if (ColumnType.is.boolean(column.type) && first !== "true" && first !== "false") {
       return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
     }
-    if (column.type === "number" && !isNumber(first)) {
+    if (ColumnType.is.number(column.type) && !isNumber(first)) {
       return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
     }
     return Result.succeed({ ...change, values: [first] })
@@ -173,7 +179,7 @@ const flagNamed: {
     if (Str.isEmpty(name)) return O.none()
     const flag = A.findFirst(
       columns,
-      (column) => column.type === "boolean" && A.contains(column.operators, "eq") && headedBy(column, name)
+      (column) => ColumnType.is.boolean(column.type) && A.contains(column.operators, "eq") && headedBy(column, name)
     )
     if (O.isSome(flag)) {
       return O.some(
@@ -187,7 +193,7 @@ const flagNamed: {
     const listed = A.findFirst(
       columns,
       (column) =>
-        column.type === "select"
+        ColumnType.is.select(column.type)
         && A.contains(column.operators, "inArray")
         && headedBy(column, name)
         && A.some(column.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
@@ -279,7 +285,7 @@ const readClause: {
   const valued = A.findFirst(
     columns,
     (column) =>
-      column.type === "select"
+      ColumnType.is.select(column.type)
       && A.contains(column.operators, "inArray")
       && A.some(column.values, (value) => Str.toLowerCase(value) === wanted)
   )

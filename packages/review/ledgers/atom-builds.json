@@ -1,9 +1,0 @@
-{
-  "packages/review/src/ReviewRegion.component.tsx": 8,
-  "packages/review/src/SavedProgress.hook.ts": 5,
-  "packages/review/src/internal/ReviewQueue.tsx": 6,
-  "packages/review/src/internal/WorkList.tsx": 1,
-  "packages/review/src/internal/atoms/regionTable.ts": 10,
-  "packages/review/src/internal/keptStore.ts": 1,
-  "packages/review/src/internal/parts.tsx": 4
-}

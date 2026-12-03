@@ -8,7 +8,7 @@
 
 import * as S from "effect/Schema"
 
-import { Change } from "../../values/Change.value.ts"
+import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
@@ -30,7 +30,9 @@ export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique sy
     step: Step.pipe(S.annotateKey({ description: "The step it was pressed in" })),
     row: RowKey.pipe(S.annotateKey({ description: "The row acted on" })),
     label: Label.pipe(S.annotateKey({ description: "What the act was called on screen" })),
-    holds: Change.pipe(S.annotateKey({ description: "The change of the decision the row holds after it; 0 for none" })),
+    holds: HeldChange.pipe(
+      S.annotateKey({ description: "The change of the decision the row holds after it, or none; 0 on the wire" })
+    ),
     by: S.String.pipe(S.annotateKey({ description: "The member who made that decision" })),
     actor: S.String.pipe(S.annotateKey({ description: "The member who pressed the act" })),
     flags: Flags.pipe(S.annotateKey({ description: "That decision, as its flags' text" })),

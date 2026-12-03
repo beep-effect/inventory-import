@@ -68,10 +68,14 @@ const Report = S.fromJsonString(
       S.Struct({
         title: S.String.pipe(S.annotateKey({ description: "What the audit checks" })),
         score: S.NullOr(S.Finite).pipe(S.annotateKey({ description: "From 0 to 1, or null when it is not scored" })),
-        displayValue: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The measured value, as shown" })),
-        details: S.optionalKey(
+        displayValue: S.OptionFromOptionalKey(S.String).pipe(
+          S.annotateKey({ description: "The measured value, as shown" })
+        ),
+        details: S.OptionFromOptionalKey(
           S.Struct({
-            items: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "What the audit found, one item each" }))
+            items: S.OptionFromOptionalKey(S.Unknown).pipe(
+              S.annotateKey({ description: "What the audit found, one item each" })
+            )
           })
         ).pipe(S.annotateKey({ description: "The audit's findings" }))
       })
@@ -85,25 +89,21 @@ const Report = S.fromJsonString(
  */
 const itemsOf = S.decodeUnknownOption(
   S.Struct({
-    node: S.optionalKey(
+    node: S.OptionFromOptionalKey(
       S.Struct({
-        snippet: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
+        snippet: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
       })
     ).pipe(S.annotateKey({ description: "The element the item names" }))
   }).pipe(S.Array)
 )
 
 /** The HTML of the first element an audit's items name, or nothing when they name none. */
-const elementOf = (items: unknown): string =>
-  O.match(
-    A.findFirst(
-      O.match(itemsOf(items), { onNone: A.empty, onSome: A.fromIterable }),
-      (item) => item.node !== undefined
-    ),
-    {
-      onNone: () => "",
-      onSome: (item) => (item.node?.snippet === undefined ? "" : item.node.snippet)
-    }
+const elementOf = (items: O.Option<unknown>): string =>
+  items.pipe(
+    O.flatMap(itemsOf),
+    O.flatMap((list) => A.findFirst(list, (item) => O.isSome(item.node))),
+    O.flatMap((item) => O.flatMap(item.node, (node) => node.snippet)),
+    O.getOrElse(() => "")
   )
 
 /** Whether an audit weighs in its category and scored below 90. */
@@ -114,10 +114,10 @@ const isBelow = (input: { readonly weight: number; readonly score: number | null
 const auditLine = (input: {
   readonly category: string
   readonly title: string
-  readonly shown: string | undefined
-  readonly items: unknown
+  readonly shown: O.Option<string>
+  readonly items: O.Option<unknown>
 }): string =>
-  `  ${input.category}: ${input.title} ${input.shown === undefined ? "" : input.shown} ${Str.slice(0, 120)(elementOf(input.items))}`
+  `  ${input.category}: ${input.title} ${input.shown.pipe(O.getOrElse(() => ""))} ${input.items.pipe(elementOf, Str.slice(0, 120))}`
 
 /** A score from 0 to 1 as a whole number from 0 to 100, as `Math.round(score * 100)` reads one (null is 0). */
 const hundred = (score: number | null): number => Math.round((score === null ? 0 : score) * 100)
@@ -154,7 +154,7 @@ export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (inpu
                   category: category.title,
                   title: audit.title,
                   shown: audit.displayValue,
-                  items: audit.details?.items
+                  items: O.flatMap(audit.details, (details) => details.items)
                 })
               ]
             : []

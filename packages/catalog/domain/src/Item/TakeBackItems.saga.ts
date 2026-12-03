@@ -13,7 +13,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -23,6 +22,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
@@ -31,6 +31,8 @@ import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -41,7 +43,9 @@ import { ItemRows } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
-import { ItemInstance } from "./values/ItemInstance.value.ts"
+import { CreateVersion } from "./values/CreateVersion.value.ts"
+import { ItemInstance, ItemInstanceId } from "./values/ItemInstance.value.ts"
+import type { ItemRow } from "./values/ItemRow.value.ts"
 
 // One item to walk: a create to take out, or a replace to put back. `after` is the version the import's write made,
 // which the item must still hold; `row` names the file's row it came from, as `CreateItems` names a row it skips.
@@ -135,10 +139,27 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         role: "editor",
         agent: O.none()
       })
-      const prefix = itemKeyOf({ organizationId, sku: "" })
-      const skuOf = (item: string): string => Str.slice(prefix.length)(item)
+      // The SKU's key of an item the import reached: its instance read as the organization's id and the key.
+      const skuOf = (item: string): Effect.Effect<string> =>
+        S.decodeUnknownEffect(ItemInstanceId)(item).pipe(
+          Effect.map(([, , sku]) => sku),
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An item the import reached has no organization's id and SKU's key" }))
+          )
+        )
 
-      const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<ReadonlyArray<Step>> {
+      // The version the create gave an item the import created: `CreateVersion`, as `CreateItems` wrote it.
+      const versionOf = (row: ItemRow): Effect.Effect<string> =>
+        S.encodeUnknownEffect(CreateVersion)({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An item the import created has no confirm, row and part" }))
+          )
+        )
+
+      const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<
+        ReadonlyArray<Step>,
+        StorageUnavailable
+      > {
         const state = yield* imports.get(Import.ref(importId))
         if (
           ImportState.guards.Unstaged(state) ||
@@ -185,10 +206,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
               onNone: () =>
                 Effect.die(Invariant.make({ message: "A replacement of the import has no row in its confirm's plan" })),
               onSome: (planned) =>
-                Effect.succeed(
+                Effect.map(skuOf(copy.item), (sku) =>
                   Step.cases.Restore.make({
                     item: copy.item,
-                    sku: skuOf(copy.item),
+                    sku,
                     after: copy.replacedBy,
                     fields: copy.fields,
                     version: copy.version,
@@ -199,16 +220,18 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           },
           { concurrency: 1 }
         )
-        const removals = A.map(
+        const removals = yield* Effect.forEach(
           A.filter(reached.created, (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen >= change)),
           (row) =>
-            Step.cases.Remove.make({
-              item: row.item,
-              sku: skuOf(row.item),
-              // The version the create made: `CreateItems` writes each row under `${confirm}/${row}/${part}`.
-              after: `${row.confirm}/${row.row}/${row.part}`,
-              row: rowId({ rowNumber: row.row, part: O.some(row.part) })
-            })
+            Effect.zipWith(skuOf(row.item), versionOf(row), (sku, after) =>
+              Step.cases.Remove.make({
+                item: row.item,
+                sku,
+                after,
+                row: rowId({ rowNumber: row.row, part: O.some(row.part) })
+              })
+            ),
+          { concurrency: 1 }
         )
         return [...restores, ...removals]
       })
@@ -261,7 +284,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             receipt: answered
           }
         },
-        Effect.orDie,
+        stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" }),
         Effect.provideService(CurrentActor, actor)
       )
       // A piece: its items sent side by side, the steps of one item one after another in the walk's order (a removal
@@ -288,11 +311,17 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           A.getSomes(A.map(sent, ([, one]) => one.receipt)),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
-        ).pipe(Effect.orDie)
+        ).pipe(
+          stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
+        )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
-      const toWalk = yield* Activity.make({ name: "TakeBackItems.read", success: steps, execute: read() })
+      const toWalk = yield* Activity.make({
+        name: "TakeBackItems.read",
+        success: steps,
+        execute: read().pipe(storageInBackground)
+      })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
         (piece, index) =>
@@ -337,7 +366,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             })
           ),
           Effect.provideService(CurrentActor, actor),
-          Effect.orDie,
+          stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
           Effect.asVoid
         )
       })

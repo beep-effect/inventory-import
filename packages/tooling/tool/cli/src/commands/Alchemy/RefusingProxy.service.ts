@@ -20,6 +20,8 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as NetAddress from "effect/net/NetAddress"
@@ -87,8 +89,45 @@ const pumped = ({ from, to }: { readonly from: Socket.Reader; readonly to: Socke
     )
   )
 
-/** Whether a host is the registry or under it. */
-const isRegistry = (host: string): boolean => host === registryHost || Str.endsWith(`.${registryHost}`)(host)
+/** A host the proxy refuses: the registry, or a host under it. */
+const RegistryHost = S.String.check(
+  S.makeFilter((host: string) => host === registryHost || Str.endsWith(`.${registryHost}`)(host), {
+    expected: `${registryHost} or a host under it`
+  })
+)
+const isRegistry = S.is(RegistryHost)
+
+/** A port as a request writes it: digits with an optional sign, spaces around them allowed, read as a whole number. */
+const PortText = S.String.check(S.isPattern(/^\s*[+-]?\d+\s*$/)).pipe(
+  S.decodeTo(
+    S.Int,
+    SchemaTransformation.transform({
+      decode: (text: string) => Number.parseInt(text, 10),
+      encode: (port: number) => `${port}`
+    })
+  )
+)
+
+/**
+ * What a client asked for, read from its request's first line: a tunnel to a host and port (`CONNECT host:port`), or
+ * any other request, by its target. A port that is not a whole number is none: the tunnel is not opened.
+ */
+const Request = S.TaggedUnion({
+  Connect: { host: S.String, port: S.Option(S.Int) },
+  Plain: { target: S.String }
+})
+
+/** The request a head's first line asks for; a `CONNECT` target without a colon has no host. */
+const requestOf = (head: string) => {
+  const words = Str.split(A.headNonEmpty(Str.split(head, "\r\n")), " ")
+  const target = O.getOrElse(A.get(words, 1), () => "")
+  if (A.headNonEmpty(words) !== "CONNECT") return Request.cases.Plain.make({ target })
+  const colon = Str.lastIndexOf(":")(target)
+  return Request.cases.Connect.make({
+    host: O.match(colon, { onNone: () => "", onSome: (at) => Str.slice(0, at)(target) }),
+    port: S.decodeOption(PortText)(Str.slice(O.match(colon, { onNone: () => 0, onSome: (at) => at + 1 }))(target))
+  })
+}
 
 /**
  * The proxy that refuses the library's registry.
@@ -120,27 +159,21 @@ export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyS
           const writer = yield* client.writer
           const request = yield* headOf({ reader, read: new Uint8Array(0) })
           if (O.isNone(request)) return
-          const words = Str.split(
-            O.getOrElse(A.head(Str.split(request.value.head, "\r\n")), () => ""),
-            " "
-          )
-          const target = O.getOrElse(A.get(words, 1), () => "")
-          if (!O.contains(A.head(words), "CONNECT")) {
-            yield* remember("refused, plain HTTP", target)
+          const asks = requestOf(request.value.head)
+          if (Request.guards.Plain(asks)) {
+            yield* remember("refused, plain HTTP", asks.target)
             return yield* writer.write(refusal)
           }
-          const colon = O.getOrElse(Str.lastIndexOf(":")(target), () => -1)
-          const host = colon === -1 ? "" : Str.slice(0, colon)(target)
+          const { host } = asks
           if (isRegistry(host)) {
             yield* remember("refused", host)
             return yield* writer.write(refusal)
           }
           yield* remember("reached", host)
-          const port = Str.slice(colon + 1)(target)
-          if (!/^\s*[+-]?\d+\s*$/.test(port)) return
+          if (O.isNone(asks.port)) return
           const upstream = yield* BunSocket.makeNet({
             host,
-            port: Number.parseInt(port, 10),
+            port: asks.port.value,
             openTimeout: Duration.seconds(60)
           })
           const upstreamReader = yield* upstream.reader

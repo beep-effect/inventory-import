@@ -16,8 +16,10 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { outlivesThePage } from "@inventory/client/Api.runtime"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
+import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
+import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
@@ -84,7 +86,9 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   const memberId = input.person.memberId
   registry.update(savingRoles, HashSet.add(memberId))
   return yield* accessApi
-    .send((api) => api.people.setRole({ params: { memberId }, payload: ChangeRole.make({ role: input.role }) }))
+    .send((api) =>
+      outlivesThePage(api.people.setRole({ params: { memberId }, payload: ChangeRole.make({ role: input.role }) }))
+    )
     .pipe(Effect.ensuring(Effect.sync(() => registry.update(savingRoles, HashSet.remove(memberId)))))
 })
 
@@ -104,7 +108,8 @@ export const setRole = optimisticWrite({
 
 /** A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin). */
 export const remove = optimisticWrite({
-  send: (person: Person) => accessApi.send((api) => api.people.remove({ params: { memberId: person.memberId } })),
+  send: (person: Person) =>
+    accessApi.send((api) => outlivesThePage(api.people.remove({ params: { memberId: person.memberId } }))),
   changes: [
     optimisticChange(people, (list: ReadonlyArray<Person>, person: Person) =>
       A.filter(list, (entry) => entry.memberId !== person.memberId)

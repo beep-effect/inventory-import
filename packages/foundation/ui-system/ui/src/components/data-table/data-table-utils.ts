@@ -4,6 +4,7 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
@@ -153,7 +154,16 @@ export function getColumnId<TData extends RowData>(column: ColumnDef<DataTableFe
 }
 
 export function getFilterVariant(meta: DataTableColumnMeta | undefined): FilterVariant {
-  const variant = meta?.variant
+  return filterVariantNamed(meta?.variant)
+}
+
+/** The filter variant a column's meta names, read from meta of any shape, or text when it names none. */
+export function filterVariantOfMeta(meta: unknown): FilterVariant {
+  return filterVariantNamed(P.isObject(meta) && P.hasProperty(meta, "variant") ? meta.variant : undefined)
+}
+
+/** The filter variant a column names, or text when it names none the kit knows. */
+export function filterVariantNamed(variant: unknown): FilterVariant {
   return O.getOrElse(
     A.findFirst(FILTER_VARIANTS, (item) => item === variant),
     (): FilterVariant => "text"
@@ -347,11 +357,28 @@ export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   return value
 }
 
-// The feature's `setColumnFilters` turns every filter into a
-// `ColumnFilterItem` on the way in, so the state only holds items.
-export function asFilterItems(filters: ColumnFilter[]) {
-  return filters as ColumnFilterItem[]
-}
+const isFilterItemShape = S.is(
+  S.Struct({
+    id: S.String,
+    value: S.Union([S.String, S.Array(S.String)]),
+    variant: FilterVariants,
+    operator: FilterOperators,
+    filterId: S.String
+  })
+)
+const isFilterItem = (filter: ColumnFilter): filter is ColumnFilterItem => isFilterItemShape(filter)
+
+/**
+ * The filters as the kit's items. The feature's `setColumnFilters` makes every filter an item on the way in, but
+ * TanStack also takes filters straight from `initialState`. Local change: an entry that is not an item yet (no operator,
+ * variant or filter id) is made one by its column's variant here, before anything reads it, in place of a cast.
+ */
+export const asFilterItems: {
+  (variantOf: (columnId: string) => FilterVariant): (filters: ColumnFilter[]) => ColumnFilterItem[]
+  (filters: ColumnFilter[], variantOf: (columnId: string) => FilterVariant): ColumnFilterItem[]
+} = dual(2, (filters: ColumnFilter[], variantOf: (columnId: string) => FilterVariant): ColumnFilterItem[] =>
+  A.map(filters, (filter) => (isFilterItem(filter) ? filter : normalizeColumnFilter(filter, variantOf(filter.id))))
+)
 
 export function getIsActiveFilter(filter: ColumnFilterItem) {
   return (

@@ -43,18 +43,14 @@ import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
-import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk"
-import { FileMoved } from "@inventory/client/File"
-import { request } from "@inventory/client/Http"
-import {
-  askWhoIsSignedIn,
-  beforeOwnSwitch,
-  keptOfMember,
-  memberKey,
-  onceSignedInKnown
-} from "@inventory/client/MemberAtoms"
-import { failureOf, sayError } from "@inventory/client/SayError"
+import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
+import { invalidate } from "@inventory/client/Api.runtime"
+import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
+import { FileMoved } from "@inventory/client/File.browser"
+import { request } from "@inventory/client/Http.browser"
+import { beforeOwnSwitch, keptOfMember, memberKey } from "@inventory/client/Member.atoms"
+import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
+import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
@@ -132,7 +128,9 @@ const staged = <A, E>(answer: Effect.Effect<Result.Result<A, FileProblem>, E>): 
 const inFlight = 3
 
 /** Errors that say something about the request itself; sending it again would get the same answer. */
-const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind, FileMoved, ChunkNotLoaded])
+const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind, FileMoved, ChunkNotLoaded]).pipe(
+  S.toTaggedUnion("_tag")
+)
 const transient = (error: unknown): boolean => !S.is(final)(error)
 
 /** A request that failed on the network or with a server error is tried three more times, waiting longer each time. */

@@ -6,12 +6,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { readLine } from "../../Text.schema.ts"
 import {
   accountIn,
   connected,
@@ -28,44 +29,73 @@ import {
   stop,
   theApp
 } from "./InfraSetup.rules.ts"
-import type { Account, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { updateFound } from "./InfraSetup.schema.ts"
+import type { Account, Found, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
+import { PreviewAccount, Provider, Role, updateFound } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 
+/**
+ * What the comparison of a profile's account with the id `op.env` names answered. Its script exits 0 for the same
+ * account or 3 for another, so any other code is 1Password's: op ran nothing, or could not fill the id.
+ */
+type Compared = Data.TaggedEnum<{
+  readonly Same: {}
+  readonly Differs: {}
+  readonly OpFailed: {}
+}>
+const Compared = Data.taggedEnum<Compared>()
+
+/** The comparison's answer, by the code its script exited with. */
+const comparedBy = (code: number): Compared =>
+  code === 0 ? Compared.Same() : code === 3 ? Compared.Differs() : Compared.OpFailed()
+
+/**
+ * What the person picks when Alchemy's login asks for a provider; the account named for Cloudflare's.
+ */
+const providerPick: (picked: { readonly account: string; readonly role: Role }) => (provider: Provider) => string = ({
+  account,
+  role
+}) =>
+  Provider.match({
+    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${role} account)`,
+    GitHub: () => "; for GitHub pick gh-cli",
+    "1Password": () =>
+      '; for 1Password pick the desktop app and your account (in the app, Settings, Developer, "Integrate with other apps" must be on)'
+  })
 const profileConnected: {
   (
     options: SetupOptions,
     found: Found
-  ): (step: {
-    readonly role: Role
-    readonly github: boolean
-    readonly onePassword: boolean
-  }) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
-  (
-    step: { readonly role: Role; readonly github: boolean; readonly onePassword: boolean },
-    options: SetupOptions,
-    found: Found
-  ): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  ): (step: Step.Profile) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  (step: Step.Profile, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
 } = dual(
   3,
   Effect.fn("InfraSetup.profileConnected")(function* (
-    step: { readonly role: Role; readonly github: boolean; readonly onePassword: boolean },
+    step: Step.Profile,
     options: SetupOptions,
     found: Found
   ): Effect.fn.Return<Found, SetupStopped | RepoError, Workstation> {
     const { role, github } = step
     const workstation = yield* Workstation
     const name = profileOf(options, role)
-    const wanted = ["Cloudflare", ...(github ? ["GitHub"] : []), ...(step.onePassword ? ["1Password"] : [])]
+    const wanted = A.filter(
+      Provider.literals,
+      Provider.match({
+        Cloudflare: () => true,
+        GitHub: () => github,
+        "1Password": () => step.onePassword
+      })
+    )
     const listed = Effect.gen(function* () {
       const answer = yield* workstation.ask("bunx", ["alchemy", "profile", "list"])
       if (answer.code !== 0) {
-        return yield* stop(`\`bunx alchemy profile list\` failed: ${Str.trim(answer.stderr)}.`)
+        const said = yield* readLine(answer.stderr)
+        return yield* stop(`\`bunx alchemy profile list\` failed: ${said}.`)
       }
       return A.findFirst(profilesOf(answer.stdout), (one) => one.name === name)
     })
-    const missing = (providers: string) => A.filter(wanted, (provider) => !connected(providers, provider))
+    const missing = (profile: O.Option<{ readonly providers: ReadonlyArray<string> }>) =>
+      A.filter(wanted, (provider) => !O.exists(profile, (one) => connected(one.providers, provider)))
     const before = yield* listed
     if (O.isNone(before)) {
       yield* workstation.say(
@@ -73,18 +103,19 @@ const profileConnected: {
       )
       const made = yield* workstation.ask("bunx", ["alchemy", "profile", "create", name])
       if (made.code !== 0) {
-        return yield* stop(`\`bunx alchemy profile create ${name}\` failed: ${Str.trim(made.stderr)}.`)
+        const said = yield* readLine(made.stderr)
+        return yield* stop(`\`bunx alchemy profile create ${name}\` failed: ${said}.`)
       }
     }
-    const toConnect = missing(O.match(before, { onNone: () => "", onSome: (one) => one.providers }))
+    const toConnect = missing(before)
     if (!A.isReadonlyArrayNonEmpty(toConnect)) {
       yield* workstation.say(
         `Alchemy: profile "${name}" is there and connected to ${A.join(wanted, " and ")}. Left as it is.`
       )
       return found
     }
-    const byToken = role === "preview" && found.previewByToken
-    if (byToken && A.contains(toConnect, "Cloudflare")) {
+    const byToken = Role.is.preview(role) && PreviewAccount.guards.ByToken(found.preview)
+    if (byToken && A.contains(toConnect, Provider.Enum.Cloudflare)) {
       yield* workstation.say(
         `Alchemy: connecting profile "${name}" to the previews' account with the token and id ${localEnvFile} names. 1Password fills them for that one command; Alchemy then keeps the token in its profile store on this machine.`
       )
@@ -117,24 +148,19 @@ const profileConnected: {
         )
       }
       const now = yield* listed
-      if (!O.exists(now, (one) => connected(one.providers, "Cloudflare"))) {
+      if (!O.exists(now, (one) => connected(one.providers, Provider.Enum.Cloudflare))) {
         return yield* stop(`Profile "${name}" is still not connected to Cloudflare. Run this again.`)
       }
     }
     // By his token the profile needs no login to Cloudflare; whatever else it must reach is connected the usual way.
-    const remaining = byToken ? A.filter(toConnect, (provider) => provider !== "Cloudflare") : toConnect
+    const remaining = byToken ? A.filter(toConnect, (provider) => !Provider.is.Cloudflare(provider)) : toConnect
     if (!A.isReadonlyArrayNonEmpty(remaining)) return found
     const account = O.match(accountOf(found, role), { onNone: () => "", onSome: (one) => ` "${one.name}"` })
     yield* workstation.say(
-      `Alchemy: connecting profile "${name}" to ${A.join(remaining, " and ")}. Yours to do: approve the login in the browser${
-        A.contains(remaining, "Cloudflare")
-          ? `, and if Alchemy asks which account, pick${account} (the ${role} account)`
-          : ""
-      }${A.contains(remaining, "GitHub") ? "; for GitHub pick gh-cli" : ""}${
-        A.contains(remaining, "1Password")
-          ? '; for 1Password pick the desktop app and your account (in the app, Settings, Developer, "Integrate with other apps" must be on)'
-          : ""
-      }.`
+      `Alchemy: connecting profile "${name}" to ${A.join(remaining, " and ")}. Yours to do: approve the login in the browser${A.join(
+        A.map(remaining, providerPick({ account, role })),
+        ""
+      )}.`
     )
     const code = yield* workstation.hand("bunx", [
       "alchemy",
@@ -146,7 +172,7 @@ const profileConnected: {
     ])
     if (code !== 0) return yield* stop(`Connecting profile "${name}" did not finish. Run this again.`)
     const after = yield* listed
-    const still = missing(O.match(after, { onNone: () => "", onSome: (one) => one.providers }))
+    const still = missing(after)
     if (A.isReadonlyArrayNonEmpty(still)) {
       return yield* stop(`Profile "${name}" is still not connected to ${A.join(still, " and ")}. Run this again.`)
     }
@@ -187,7 +213,7 @@ const profileAccountChecked: {
         `Could not read which Cloudflare account profile "${name}" deploys into (\`bunx alchemy profile show --profile ${name}\`), so nothing is made with it.`
       )
     }
-    const byToken = role === "preview" && found.previewByToken
+    const byToken = Role.is.preview(role) && PreviewAccount.guards.ByToken(found.preview)
     // The id is compared inside the one process 1Password fills it for: this command never holds it. Alchemy keeps an
     // id trimmed and in lower case, so the field is compared the same way. Exit 3 is "they differ"; anything else is
     // the comparison itself failing (1Password locked or declined), which is not a wrong account.
@@ -205,15 +231,16 @@ const profileAccountChecked: {
         "sh",
         id
       ])
-      // The script exits 0 or 3 only, so any other code is 1Password's: op ran nothing, or could not fill the id.
-      if (same.code !== 0 && same.code !== 3) {
-        return yield* onePasswordFailed(
-          `the comparison of profile "${name}"'s account with the id ${localEnvFile} names`,
-          same.stderr,
-          referencesRefused
-        )
-      }
-      return same.code === 0
+      return yield* Compared.$match(comparedBy(same.code), {
+        Same: () => Effect.succeed(true),
+        Differs: () => Effect.succeed(false),
+        OpFailed: () =>
+          onePasswordFailed(
+            `the comparison of profile "${name}"'s account with the id ${localEnvFile} names`,
+            same.stderr,
+            referencesRefused
+          )
+      })
     })
     if (byToken && !(yield* tokenAccountIs(held.value))) {
       return yield* stop(
@@ -231,13 +258,13 @@ const profileAccountChecked: {
       "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account."
     // A run with `--staging` or `--production` has production's account already, the one that holds the zone (the
     // Cloudflare step stops when cf cannot name it), so the previews' profile is held against that account.
-    if (strict && role === "preview" && O.exists(found.production, (production) => production.id === held.value)) {
+    if (strict && Role.is.preview(role) && O.exists(found.production, (production) => production.id === held.value)) {
       return yield* stop(
         `Profile "${name}" deploys into the account ${held.value}, which is production's: it holds the zone ${productionZone}. ${twoAccounts} Give the previews an account of their own, then run this again.`
       )
     }
     // By his token nothing asked cf about this account, so it is asked here whether it is production's.
-    if (role === "preview" && O.exists(found.zoneHolder, (holder) => holder.id === held.value)) {
+    if (Role.is.preview(role) && O.exists(found.zoneHolder, (holder) => holder.id === held.value)) {
       if (byToken) {
         const yes = yield* workstation.confirm(
           `The previews' account by your token is ${held.value}. It holds the zone ${productionZone}, so it is production's account: a test stage here shares it. Use it?`
@@ -250,7 +277,7 @@ const profileAccountChecked: {
         `Cloudflare: nothing here could say whether the account ${held.value} holds the zone ${productionZone}. If it is production's account, stop at the next question.`
       )
     }
-    const otherName = profileOf(options, role === "preview" ? "production" : "preview")
+    const otherName = profileOf(options, Role.is.preview(role) ? "production" : "preview")
     if (strict) {
       const listing = yield* workstation.ask("bunx", ["alchemy", "profile", "list"])
       if (listing.code !== 0) {
@@ -260,16 +287,21 @@ const profileAccountChecked: {
       }
       const otherThere = A.some(
         profilesOf(listing.stdout),
-        (one) => one.name === otherName && connected(one.providers, "Cloudflare")
+        (one) => one.name === otherName && connected(one.providers, Provider.Enum.Cloudflare)
       )
       // Production's profile with no previews' profile beside it is held against the previews' account his own file
       // names instead: the previews' profile may be under another name, or not made yet.
-      if (!otherThere && role === "production" && found.previewByToken && (yield* tokenAccountIs(held.value))) {
+      if (
+        !otherThere &&
+        role === "production" &&
+        PreviewAccount.guards.ByToken(found.preview) &&
+        (yield* tokenAccountIs(held.value))
+      ) {
         return yield* stop(
           `Profile "${name}" deploys into the account ${held.value}, the one ${localEnvFile} names for the previews. ${twoAccounts} ${reconnect}`
         )
       }
-      if (!otherThere && role === "production" && !found.previewByToken) {
+      if (!otherThere && role === "production" && !PreviewAccount.guards.ByToken(found.preview)) {
         yield* workstation.say(
           `Alchemy: no profile "${otherName}" is connected to Cloudflare and ${localEnvFile} names no previews' account, so production's account is held against no previews' account here.`
         )
@@ -287,10 +319,10 @@ const profileAccountChecked: {
       }
     }
     const checked = updateFound(found, {
-      held: role === "preview" ? { ...found.held, preview: held } : { ...found.held, production: held }
+      held: Role.is.preview(role) ? { ...found.held, preview: held } : { ...found.held, production: held }
     })
     yield* workstation.say(
-      `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${role === "preview" ? "the previews" : "production"}.`
+      `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${Role.is.preview(role) ? "the previews" : "production"}.`
     )
     return checked
   })
@@ -300,20 +332,12 @@ export const profile: {
   (
     options: SetupOptions,
     found: Found
-  ): (step: {
-    readonly role: Role
-    readonly github: boolean
-    readonly onePassword: boolean
-  }) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
-  (
-    step: { readonly role: Role; readonly github: boolean; readonly onePassword: boolean },
-    options: SetupOptions,
-    found: Found
-  ): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  ): (step: Step.Profile) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  (step: Step.Profile, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
 } = dual(
   3,
   Effect.fn("InfraSetup.profile")(function* (
-    step: { readonly role: Role; readonly github: boolean; readonly onePassword: boolean },
+    step: Step.Profile,
     options: SetupOptions,
     found: Found
   ): Effect.fn.Return<Found, SetupStopped | RepoError, Workstation> {

@@ -80,6 +80,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
@@ -647,7 +648,13 @@ describe("ImportReview, who may read it", () => {
     "another organization's member, an import never staged, and a member removed since read the same",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { asAna, clientsAs, remove, receipt } = yield* staged
@@ -666,7 +673,13 @@ describe("ImportReview, who may read it", () => {
     "nobody signed in is refused before the import is looked at",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { clientsAs } = yield* staged

@@ -27,7 +27,6 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Shape, Pending } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -48,6 +47,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -183,8 +183,6 @@ const Around = Layer.effect(
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
-    const moves: ImportStoreShape["moves"] = inner.moves
-    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
     const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
@@ -215,8 +213,6 @@ const Around = Layer.effect(
       decisions,
       decide,
       choices,
-      moves,
-      takenBack,
       matchColumn,
       createdRows,
       reopen,
@@ -239,13 +235,8 @@ const Around = Layer.effect(
 
 const App = testAppAround(Around)
 
-/** The stage of the D1 failure an exit dies with: what the caller receives when the batch itself failed. */
-const stageOf = <A, E>(exit: Exit.Exit<A, E>) =>
-  Exit.findDefect(exit).pipe(
-    Result.getSuccess,
-    O.filter(S.is(D1Error)),
-    O.map((error) => error.stage)
-  )
+/** The refusal an exit fails with: what the caller receives when the batch itself failed in D1. */
+const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(S.is(StorageUnavailable)))
 
 /** A new press of Confirm on what `view` shows, naming `revision`. */
 const confirmOf: {
@@ -264,6 +255,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -286,8 +278,8 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const exit = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
-      // The person still gets the failure: the batch's own defect, as before this line existed, nothing in its place.
-      expect(stageOf(exit)).toEqual(O.some("execute"))
+      // The person still gets the failure: the write's refusal, nothing in its place.
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
       expect(MutableRef.get(nextBatch)).toEqual(O.none())
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
@@ -322,6 +314,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | BadRequestProblem
@@ -364,6 +357,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -387,7 +381,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const itemsBefore = yield* client.items.list().pipe(marcus)
       yield* arm({ at: "takeBack", how: "midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
-      expect(stageOf(exit)).toEqual(O.some("execute"))
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
       expect(A.map(failed, (line) => [line.detail, line.actorName, O.isSome(line.reference)])).toEqual([
@@ -408,6 +402,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound

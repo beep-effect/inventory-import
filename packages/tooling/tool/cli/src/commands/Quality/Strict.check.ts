@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -30,11 +31,12 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { jsoncOf } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Quality/Strict.rules")
 
@@ -91,7 +93,7 @@ export const StrictFinding = S.TaggedUnion({
   Total: {
     total: S.Int.pipe(S.annotateKey({ description: "Every counted finding" })),
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded ceiling" })),
-    seconds: S.String.pipe(S.annotateKey({ description: "How long the count took, to one decimal" }))
+    seconds: S.Finite.pipe(S.annotateKey({ description: "How long the count took, in seconds" }))
   },
   Above: { by: S.Int.pipe(S.annotateKey({ description: "How many findings are above the ceiling" })) },
   Below: {
@@ -166,7 +168,7 @@ export declare namespace StrictFinding {
       readonly _tag: "Total"
       readonly total: number
       readonly ceiling: number
-      readonly seconds: string
+      readonly seconds: number
     }
   }
   export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
@@ -213,7 +215,8 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   RuleCount: ({ rule, count }) => out(`  ${rule}: ${count}`),
   At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
   More: ({ count }) => out(`    and ${count} more (--all lists them)`),
-  Total: ({ total, ceiling, seconds }) => out(`Total: ${total}, ceiling ${ceiling} (${seconds} s).`),
+  Total: ({ total, ceiling, seconds }) =>
+    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(seconds, 1).toFixed(1)} s).`),
   Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })
@@ -224,34 +227,14 @@ class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol 
   }).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
 ) {}
 
-/**
- * JSON with comments and trailing commas (a tsconfig) as plain JSON text. Strings are kept as they are.
- *
- * @category rules
- */
-export const stripJsonc = (text: string): string => {
-  let stripped = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i]
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      stripped += Str.slice(i, j + 1)(text)
-      i = j
-    } else if (c === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i += 1
-      stripped += "\n"
-    } else if (c === "/" && text[i + 1] === "*") {
-      i += 2
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1
-      i += 1
-    } else {
-      stripped += c
-    }
-    i += 1
-  }
-  return Str.replace(/,(\s*[}\]])/g, "$1")(stripped)
+/** At most this many characters of a tool's standard error go into a refusal. */
+const stderrShown = 500
+
+/** What a tool said on standard error, trimmed and cut short, as a clause: nothing when it said nothing. */
+const saidOnError = (stderr: string): string => {
+  const said = Str.trim(stderr)
+  if (Str.isEmpty(said)) return ""
+  return Str.length(said) > stderrShown ? `: ${Str.slice(0, stderrShown)(said)}...` : `: ${said}`
 }
 
 const byCountThenName = Order.combine(
@@ -265,10 +248,7 @@ const byCountThenName = Order.combine(
  * @category rules
  */
 export const groupFindings = (findings: ReadonlyArray<Finding>) => {
-  const once = A.dedupeWith(
-    findings,
-    (a, b) => a.file === b.file && a.line === b.line && a.column === b.column && a.name === b.name
-  )
+  const once = A.dedupeWith(findings, S.toEquivalence(Finding))
   return { total: once.length, rules: A.sort(R.toEntries(A.groupBy(once, (finding) => finding.name)), byCountThenName) }
 }
 
@@ -288,21 +268,22 @@ class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique sym
   }).pipe($I.annoteSchema("StrictProject", { description: "The plugin and inheritance read from a tsconfig" }))
 ) {}
 
-const StrictProjectJson = S.Unknown.pipe(
-  S.decodeTo(
-    StrictProject,
-    SchemaTransformation.transform({
-      decode: (config) => ({
-        plugin: A.findFirst(
-          A.filter(list(field(field(config, "compilerOptions"), "plugins")), P.isObject),
-          (plugin) => plugin["name"] === "@effect/language-service"
-        ),
-        parent: O.liftPredicate(field(config, "extends"), P.isString)
-      }),
-      encode: identity
-    })
-  ),
-  S.fromJsonString
+const StrictProjectJson = jsoncOf(
+  S.Unknown.pipe(
+    S.decodeTo(
+      StrictProject,
+      SchemaTransformation.transform({
+        decode: (config) => ({
+          plugin: A.findFirst(
+            A.filter(list(field(field(config, "compilerOptions"), "plugins")), P.isObject),
+            (plugin) => plugin["name"] === "@effect/language-service"
+          ),
+          parent: O.liftPredicate(field(config, "extends"), P.isString)
+        }),
+        encode: identity
+      })
+    )
+  )
 )
 
 type PluginWithoutLedger = { readonly overrides: ReadonlyArray<unknown> }
@@ -337,28 +318,56 @@ export const strict: {
     const repo = yield* Repo
     const started = yield* Clock.currentTimeMillis
 
-    /** The plugin options a project resolves to: its own, or the first found up its `extends` chain. */
-    const pluginOf: (tsconfig: string) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn(
-      "Strict.pluginOf"
-    )(function* (tsconfig: string): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
+    /**
+     * The plugin options a project resolves to: its own, or the first found up its `extends` chain. `seen` holds the
+     * configs already read on this chain, so a chain that comes back to one is refused instead of read forever.
+     */
+    const pluginUp: (chain: {
+      readonly tsconfig: string
+      readonly seen: HashSet.HashSet<string>
+    }) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn("Strict.pluginOf")(function* ({
+      tsconfig,
+      seen
+    }: {
+      readonly tsconfig: string
+      readonly seen: HashSet.HashSet<string>
+    }): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
+      if (HashSet.has(seen, tsconfig)) {
+        return yield* RepoError.make({
+          path: tsconfig,
+          message: `${tsconfig} extends itself, directly or through another tsconfig: break the cycle in its "extends"`
+        })
+      }
       const text = yield* repo.text(tsconfig)
-      const config = yield* S.decodeEffect(StrictProjectJson)(stripJsonc(text)).pipe(
+      const config = yield* S.decodeEffect(StrictProjectJson)(text).pipe(
         Effect.mapError((cause) =>
           RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
         )
       )
       if (O.isSome(config.plugin)) return config.plugin
       if (O.isNone(config.parent)) return O.none()
-      return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), config.parent.value))
+      return yield* pluginUp({
+        tsconfig: repo.resolve(repo.dirname(tsconfig), config.parent.value),
+        seen: HashSet.add(seen, tsconfig)
+      })
     })
+    const pluginOf = (tsconfig: string) => pluginUp({ tsconfig, seen: HashSet.empty() })
 
     const own = yield* pluginOf(repo.join(repo.cwd, "tsconfig.base.json"))
     const root = yield* pluginOf(repo.join(repo.root, "tsconfig.base.json"))
     if (O.isNone(own) || O.isNone(root)) {
       return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
     }
-    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(Effect.orDie)
-    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(Effect.orDie)
+    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "this package's Effect plugin options did not encode" }))
+      )
+    )
+    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the root's Effect plugin options did not encode" }))
+      )
+    )
     const drift =
       ownText === rootText ? A.empty<StrictFinding>() : A.of<StrictFinding>(StrictFinding.cases.Drift.make({}))
 
@@ -372,7 +381,11 @@ export const strict: {
         message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
       })
     }
-    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(Effect.orDie)
+    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the language server's options did not encode" }))
+      )
+    )
     // The command exits 1 when it finds an error; its report is still on standard output.
     const answer = yield* repo.run("node", [
       tsgo,
@@ -384,13 +397,18 @@ export const strict: {
       "--lspconfig",
       lspconfig
     ])
-    const report = Str.isEmpty(Str.trim(answer.stdout))
-      ? { diagnostics: A.empty<Finding>() }
-      : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
-          Effect.mapError((cause) =>
-            RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
-          )
-        )
+    // A clean project still prints a report with no diagnostics: no report at all means the tool could not check.
+    if (Str.isEmpty(Str.trim(answer.stdout))) {
+      return yield* RepoError.make({
+        path: tsgo,
+        message: `the diagnostics tool printed no report (exit ${answer.code})${saidOnError(answer.stderr)}, so the findings are not known: fix what it says and run it again`
+      })
+    }
+    const report = yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
+      )
+    )
     const inOwn = (finding: Finding): boolean => {
       const path = repo.relative(finding.file, repo.cwd)
       return (
@@ -416,7 +434,7 @@ export const strict: {
       ])
     })
     const finished = yield* Clock.currentTimeMillis
-    const seconds = Num.round((finished - started) / 1000, 1).toFixed(1)
+    const seconds = (finished - started) / 1000
     return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
       drift,
       [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],

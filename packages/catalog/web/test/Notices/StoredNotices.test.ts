@@ -131,7 +131,7 @@ describe("a notice left for another tab", () => {
           return R.keys(kept).length
         }
       } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
-      const tab: Record<string, string> = { "inventory:tab": "tab-here" }
+      const tab: Record<string, string> = { "inventory:tab": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f" }
       vi.stubGlobal("window", {
         localStorage: storage,
         sessionStorage: {

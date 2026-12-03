@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -25,7 +26,7 @@ import {
   patchPreparation,
   patchReadGuards
 } from "../src/commands/Patches/Patches.schema.ts"
-import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
+import { PatchKey, patchKeyText, readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
 import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
@@ -154,33 +155,41 @@ const packed: {
 const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesCheckSentence)(findings)))
 
 describe("a patch's header", () => {
-  it("is the fields above the diff, a line that starts with a space continuing the one above", () => {
-    const read = readPatch(patch("1.0.0"))
-    expect(patchReadGuards.Complete(read)).toBe(true)
-    expect(O.getOrUndefined(patchHeader(read))).toMatchObject({
-      package: "left",
-      appliesTo: "1.0.0",
-      upstream: "not yet reported",
-      why: "It says a, and the app needs b: nothing else says b.",
-      removeWhen: "The library says b.",
-      test: "test/left/SaysB.test.ts"
+  it.effect(
+    "is the fields above the diff, a line that starts with a space continuing the one above",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const read = yield* readPatch(patch("1.0.0"))
+      expect(patchReadGuards.Complete(read)).toBe(true)
+      expect(O.getOrUndefined(patchHeader(read))).toMatchObject({
+        package: "left",
+        appliesTo: "1.0.0",
+        upstream: "not yet reported",
+        why: "It says a, and the app needs b: nothing else says b.",
+        removeWhen: "The library says b.",
+        test: "test/left/SaysB.test.ts"
+      })
+      expect(read.touched).toEqual(["index.js"])
     })
-    expect(read.touched).toEqual(["index.js"])
-  })
+  )
 
-  it("names each field that is missing or empty, and says when there is no header at all", () => {
-    const partly = readPatch(`Package: left\nWhy:\n${diff("a", "b")}`)
-    expect(patchReadGuards.Incomplete(partly)).toBe(true)
-    expect(partly).toMatchObject({ missing: ["Applies-to", "Upstream", "Why", "Remove-when", "Test"] })
-    expect(patchReadGuards.Absent(readPatch(diff("a", "b")))).toBe(true)
-  })
+  it.effect(
+    "names each field that is missing or empty, and says when there is no header at all",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const partly = yield* readPatch(`Package: left\nWhy:\n${diff("a", "b")}`)
+      expect(patchReadGuards.Incomplete(partly)).toBe(true)
+      expect(partly).toMatchObject({ missing: ["Applies-to", "Upstream", "Why", "Remove-when", "Test"] })
+      const none = yield* readPatch(diff("a", "b"))
+      expect(patchReadGuards.Absent(none)).toBe(true)
+    })
+  )
 
   it("is carried to another resolution by its one line", () => {
     expect(withAppliesTo("vendor/left-bbb.tgz")(patch("vendor/left-aaa.tgz"))).toBe(patch("vendor/left-bbb.tgz"))
   })
 
   it("is compared with every resolution bun.lock holds for the package, and no other package's", () => {
-    const lock = '"left": ["left@1.0.0", "", {}], "x/left": ["left@1.2.0", "", {}], "left-pad": ["left-pad@3.0.0"]'
+    const lock =
+      '{ "packages": { "left": ["left@1.0.0", "", {}], "x/left": ["left@1.2.0", "", {}], "left-pad": ["left-pad@3.0.0"], } }'
     expect(resolutionsOf("left")(lock)).toEqual(["1.0.0", "1.2.0"])
   })
 })
@@ -483,6 +492,12 @@ describe("patches installed", () => {
     expect([packageOf("left@1.0.0"), packageOf("@x/left@vendor/x-left-aaa.tgz")]).toEqual(["left", "@x/left"])
   })
 
+  it("reads a key of patchedDependencies into its package and resolution, and writes it back", () => {
+    const key = "@x/left@vendor/x-left-aaa.tgz"
+    expect(O.map(S.decodeOption(PatchKey)(key), patchKeyText)).toEqual(O.some(key))
+    expect(S.decodeOption(PatchKey)("left")).toEqual(O.none())
+  })
+
   it.effect(
     "passes when what is installed holds what each registered file writes, reading no header",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -547,6 +562,29 @@ describe("patches prove", () => {
         'err: packages/patches/left/02-second.patch: its test packages/patches/test/left/SaysB.test.ts passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch"); if not, the test does not test this patch',
         "err: patches:prove failed: 1 patch not shown to be needed"
       ])
+    })
+  )
+
+  it.effect(
+    "works in a folder of its own and removes only that, leaving another run's copies where they are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const left = yield* inTree(
+        two(header("1.0.0", {}) + otherDiff("x", "y"), {
+          "node_modules/left/other.js": otherSays("y"),
+          "packages/patches/test/left/SaysB.test.ts": expects("b", {}),
+          // Another run of the proof, still going: its copy is in a folder of its own beside this run's.
+          ".scratch/patch-proof/run-other/left/01-says-b/kept.txt": "another run's copy"
+        }),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const lines = yield* proved
+          const folder = repo.join(repo.root, ".scratch/patch-proof")
+          const entries = yield* repo.entries(folder)
+          return { lines, names: A.map(entries, (entry) => entry.name) }
+        })
+      )
+      expect(left.lines).toContain("err: patches:prove failed: 1 patch not shown to be needed")
+      expect(left.names).toEqual(["run-other"])
     })
   )
 

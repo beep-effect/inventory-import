@@ -19,15 +19,18 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
+import { KeptRef, keptRef } from "./PrHook.schema.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
 import { stampContext, twinState } from "./Provenance.rules.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
 import type { Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
-import { Place, PrNumber } from "./Provenance.schema.ts"
+import { NamedPlace, PrNumber } from "./Provenance.schema.ts"
 import { revertedMessage } from "./Reverts.rules.ts"
 import { revertedOnto } from "./Reverts.task.ts"
 import type { Detected } from "./Session.task.ts"
@@ -35,7 +38,7 @@ import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 import type { PullRequest } from "./Sources.schema.ts"
 
-const decodePlace = S.decodeOption(Place)
+const decodePlace = S.decodeOption(NamedPlace)
 
 /** git in the repository; its trimmed output, or a `RepoError` naming the step. */
 const git = Effect.fn("Pr.git")(function* (call: {
@@ -45,9 +48,10 @@ const git = Effect.fn("Pr.git")(function* (call: {
   const repo = yield* Repo
   const answer = yield* repo.run("git", call.args, { stdin: "" })
   if (answer.code !== 0) {
-    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${Str.trim(answer.stderr)}` })
+    const said = yield* readLine(answer.stderr)
+    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${said}` })
   }
-  return Str.trim(answer.stdout)
+  return yield* readLine(answer.stdout)
 })
 
 /** The branch checked out; a detached head is refused. */
@@ -57,15 +61,15 @@ const currentBranch = git({ step: "Reading the branch", args: ["symbolic-ref", "
   )
 )
 
-/** The clone's name: the folder its git directory sits in, the same for every worktree of it. */
-const workspaceName: Effect.Effect<Place, RepoError, Repo> = Effect.gen(function* () {
+/** The clone's name: the folder its git directory sits in, the same for every worktree of it; none when it is not one. */
+const workspaceName: Effect.Effect<O.Option<NamedPlace>, RepoError, Repo> = Effect.gen(function* () {
   const repo = yield* Repo
   const common = yield* git({
     step: "Reading the clone",
     args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
   })
-  const name = A.last(A.filter(Str.split("/")(repo.dirname(common)), Str.isNonEmpty))
-  return O.match(O.flatMap(name, decodePlace), { onNone: () => "unknown", onSome: (place) => place })
+  const clone = yield* readRepoPath(repo.dirname(common))
+  return decodePlace(clone.name)
 })
 
 /** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
@@ -80,19 +84,15 @@ const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
   const answer = yield* repo
     .run("git", ["diff", "--name-only", `origin/${base}...HEAD`], { stdin: "" })
     .pipe(Effect.option)
-  return O.match(
-    O.filter(answer, (said) => said.code === 0),
-    {
-      onNone: () => ({
-        packets: O.none(),
-        notes: [`provenance: the diff against origin/${base} was not read: the footer keeps the packets it had`]
-      }),
-      onSome: (said) => ({
-        packets: O.some(packetsOf(A.filter(Str.split("\n")(said.stdout), Str.isNonEmpty))),
-        notes: A.empty<string>()
-      })
+  const said = O.filter(answer, (one) => one.code === 0)
+  if (O.isNone(said)) {
+    return {
+      packets: O.none(),
+      notes: [`provenance: the diff against origin/${base} was not read: the footer keeps the packets it had`]
     }
-  )
+  }
+  const files = yield* readLines(said.value.stdout)
+  return { packets: O.some(packetsOf(files)), notes: A.empty<string>() }
 })
 
 const $I = $RepoCliId.create("commands/Pr/Pr.task")
@@ -159,11 +159,10 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   const workspace = yield* workspaceName
   const diff = yield* packetsAgainst(target.base)
   const now = yield* DateTime.now
-  const branch = O.match(decodePlace(target.branch), { onNone: () => "unknown", onSome: (place) => place })
   return {
     context: stampContext({
       pr: target.pr,
-      branch,
+      branch: decodePlace(target.branch),
       workspace,
       packets: diff.packets,
       facts: detected.facts,
@@ -192,7 +191,11 @@ const stampLive = Effect.fn("Pr.stampLive")(function* (target: {
     base: target.pr.baseRefName,
     role: target.role
   })
-  const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(Effect.orDie)
+  const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Unencodable.make({ message: "the pull request's body with its provenance footer did not encode" }))
+    )
+  )
   if (stamped.changed) yield* github.setBody(bodyUpdate({ number: target.pr.number, body: stamped.body }))
   return { changed: stamped.changed, twin: stamped.twin, notes }
 })
@@ -201,7 +204,7 @@ const pushLine = (branch: string) => `git push -u origin ${branch}`
 
 /** The refusal when the branch is not one a pull request comes from, or its head is not on origin. */
 const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Return<void, RepoError, Repo> {
-  if (branch === "main" || Str.startsWith("release/")(branch)) {
+  if (O.exists(keptRef(branch), (ref) => !KeptRef.guards.Tag(ref))) {
     return yield* RepoError.make({
       path: branch,
       message: `pr open: a pull request comes from a work branch, never ${branch}. Make one (\`git switch -c <name>\`), then run \`git push -u origin <name>\`.`
@@ -212,7 +215,8 @@ const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Retu
     step: "Asking origin for the branch",
     args: ["ls-remote", "origin", `refs/heads/${branch}`]
   })
-  const there = A.head(A.filter(Str.split(/\s+/)(remote), Str.isNonEmpty))
+  const refs = yield* readRemoteRefs(remote)
+  const there = O.map(A.head(refs), ({ commit }) => commit)
   if (O.isNone(there)) {
     return yield* RepoError.make({
       path: branch,
@@ -372,6 +376,10 @@ export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
   const branch = yield* currentBranch
   const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "opened" })
-  const footer = yield* renderFooter(merged(O.none(), context)).pipe(Effect.orDie)
+  const footer = yield* renderFooter(merged(O.none(), context)).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Unencodable.make({ message: "the provenance footer did not encode" }))
+    )
+  )
   return [...notes, Str.trimEnd(footer)]
 })

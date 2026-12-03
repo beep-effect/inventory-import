@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -572,7 +573,7 @@ mutantTests("beep mutants <package>", (it) => {
         ...printed(limit.report)
       ]).toEqual([
         "err: choose one of --all, --sample, --only <keys> or --list",
-        "err: choose one of --all, --sample, --only <keys> or --list",
+        "err: --all and --sample each choose the mutants: choose one of --all, --sample, --only <keys> or --list",
         "err: unknown keys: sell-gone",
         "err: --proof-limit must be below --timeout: a run stopped from outside leaves no result"
       ])
@@ -908,6 +909,21 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
         "out: sell-negative                        error        #s  error       the proof's time limit is found 0 times in test/Shop.prove.test.ts, where it must be once"
       ])
       expect(none.report.failed).toBe(true)
+    })
+  )
+
+  it.effect(
+    "each trial claims a folder of its own, so another run's copy of the same mutant is never removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      // Another run of the same mutant, started in the same millisecond, still at work in its copy.
+      const other = ".scratch/mutants-packages-shop-domain/sell-negative.0"
+      const result = yield* run({ sample: true, jobs: 1 }, { files: { ...tree, [`${other}/kept.txt`]: "its copy" } })
+      expect(result.report.failed).toBe(false)
+      expect(result.copies.length).toBe(3)
+      // A copy's own folder is mktemp's `sell-negative.XXXXXX`, whose random part may start with 0: it is the other
+      // run's folder only when it is that folder or inside it.
+      expect(A.every(result.copies, (copy) => copy !== other && !Str.startsWith(`${other}/`)(copy))).toBe(true)
+      expect(A.sort(result.left, Order.String)).toEqual(["results.tsv", "sell-negative.0"])
     })
   )
 

@@ -5,12 +5,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { StrictCeiling } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
+import { JsoncText } from "../src/Text.schema.ts"
+import type { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
+import { Finding, groupFindings, strict, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const finding: {
@@ -23,9 +26,13 @@ const plugin = (extra: Record<string, unknown>) =>
 
 describe("quality strict", () => {
   it("reads a tsconfig with comments and trailing commas, and leaves strings alone", () => {
-    expect(stripJsonc('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')).toBe(
-      '{\n  \n  "a": "// not one",  "b": [1, 2]\n}'
-    )
+    expect(
+      S.decodeOption(JsoncText)('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')
+    ).toStrictEqual(O.some({ a: "// not one", b: [1, 2] }))
+  })
+
+  it("keeps a comma and a bracket inside a string, so two plugin settings that differ there are not read alike", () => {
+    expect(S.decodeOption(JsoncText)('{ "a": "x,}", "b": ["y,]",], }')).toStrictEqual(O.some({ a: "x,}", b: ["y,]"] }))
   })
 
   it("groups findings by rule, most first then by name, each finding once", () => {
@@ -111,6 +118,44 @@ describe("quality strict", () => {
     )
   })
 
+  it.effect.each([
+    {
+      case: "naming what it said on standard error",
+      stderr: "No files to check. Please provide an existing .ts file or a project tsconfig.json",
+      said: ": No files to check. Please provide an existing .ts file or a project tsconfig.json"
+    },
+    { case: "cutting a long standard error short", stderr: Str.repeat(800)("x"), said: `: ${Str.repeat(500)("x")}...` }
+  ])(
+    "refuses a run of the diagnostics tool that printed no report, $case",
+    Effect.fnUntraced(function* ({ stderr, said }): Effect.fn.Return<void, ReadonlyArray<StrictFinding> | RepoError> {
+      const ceiling = S.encodeResult(S.fromJsonString(StrictCeiling))(
+        StrictCeiling.make({
+          project: "tsconfig.json",
+          own: ["src/"],
+          vendored: [],
+          rules: ["preferEffectString"],
+          ceiling: 0
+        })
+      ).pipe(Result.getOrThrow)
+      const refused = yield* inTree(
+        {
+          "tsconfig.base.json": plugin({ strict: true }),
+          "packages/ui/package.json": json({ name: "@x/ui" }),
+          "packages/ui/tsconfig.base.json": plugin({ strict: true }),
+          "packages/ui/strict-ceiling.json": ceiling,
+          // A setup error: nothing on standard output, the reason on standard error, exit 1.
+          "node_modules/@effect/tsgo/dist/effect-tsgo.cjs": `process.stderr.write(${json(stderr)}); process.exitCode = 1`
+        },
+        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        "packages/ui"
+      )
+      expect(refused.path).toMatch(/node_modules\/@effect\/tsgo\/dist\/effect-tsgo\.cjs$/)
+      expect(refused.message).toBe(
+        `the diagnostics tool printed no report (exit 1)${said}, so the findings are not known: fix what it says and run it again`
+      )
+    })
+  )
+
   it.effect(
     "says so when no tsconfig up the chain has the plugin",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -126,6 +171,34 @@ describe("quality strict", () => {
       expect(printed(report)).toEqual([
         "err: check:strict FAIL  no @effect/language-service plugin in tsconfig.base.json"
       ])
+    })
+  )
+
+  it.effect.each([
+    { case: "itself", tree: { "packages/ui/tsconfig.base.json": json({ extends: "./tsconfig.base.json" }) } },
+    {
+      case: "another that extends it",
+      tree: {
+        "packages/ui/tsconfig.base.json": json({ extends: "./tsconfig.shared.json" }),
+        "packages/ui/tsconfig.shared.json": json({ extends: "./tsconfig.base.json" })
+      }
+    }
+  ])(
+    "refuses a tsconfig that extends $case, naming the config the chain came back to",
+    Effect.fnUntraced(function* ({ tree }): Effect.fn.Return<void, ReadonlyArray<StrictFinding> | RepoError> {
+      const refused = yield* inTree(
+        {
+          "tsconfig.base.json": json({ compilerOptions: {} }),
+          "packages/ui/package.json": json({ name: "@x/ui" }),
+          ...tree
+        },
+        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        "packages/ui"
+      )
+      expect(refused.path).toMatch(/packages\/ui\/tsconfig\.base\.json$/)
+      expect(refused.message).toBe(
+        `${refused.path} extends itself, directly or through another tsconfig: break the cycle in its "extends"`
+      )
     })
   )
 })

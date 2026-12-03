@@ -48,6 +48,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
@@ -296,6 +297,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -348,6 +350,7 @@ layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -385,6 +388,7 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -426,6 +430,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -464,6 +469,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -516,6 +522,7 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -560,6 +567,7 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -602,6 +610,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -685,6 +694,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -738,6 +748,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -790,6 +801,7 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -839,6 +851,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -930,6 +943,7 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -995,6 +1009,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -1099,6 +1114,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

@@ -37,9 +37,16 @@ import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
-import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
+import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
-import { AuthDriverOptions, AuthEndpoint, AuthSecret, authSessionOf, resolveAuthSecret } from "./BetterAuth.schema.ts"
+import {
+  AuthDriverOptions,
+  AuthEndpoint,
+  AuthSecret,
+  RoutePath,
+  authSessionOf,
+  resolveAuthSecret
+} from "./BetterAuth.schema.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuth")
@@ -97,9 +104,9 @@ const endpointTemplate: {
       O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
       O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
       O.filter((suffix) => !Str.includes("//")(suffix)),
-      O.flatMap((suffix) => {
+      O.flatMap((suffix) => O.map(S.decodeOption(RoutePath)(suffix), (path) => ({ suffix, path }))),
+      O.flatMap(({ suffix, path }) => {
         const trailingSlash = Str.endsWith("/")(suffix)
-        const path = Str.replace(/\/$/, "")(suffix)
         const segments = Str.split("/")(path)
         const candidates = A.filter(routes, ({ methods }) => A.contains(methods, request.method))
         return A.findFirst(candidates, (route) => route.path === path).pipe(
@@ -146,22 +153,23 @@ export interface BetterAuthShape {
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I`BetterAuth`) {
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
-   * `BetterAuthConfigError`; in development a random one is made and a warning logged.
+   * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
+   * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `start`.
    */
   static readonly layer: {
     (
       settings: BetterAuthSettings,
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError>
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
     (
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError>
+    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
   } = dual(
     2,
     (
       settings: BetterAuthSettings,
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError> =>
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError> =>
       Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
@@ -181,11 +189,17 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               })
             })
           )
+          // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
+          // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("start") })
+          // The options read back are the ones `options(...)` gave it just above.
           const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
-            Effect.orDie
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
+            )
           )
           const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-            O.map(({ pathname }) => Str.replace(/\/+$/, "")(pathname)),
+            O.flatMap(({ pathname }) => S.decodeOption(RoutePath)(pathname)),
             O.filter(Str.isNonEmpty),
             O.match({ onNone: () => basePath, onSome: identity })
           )
@@ -199,16 +213,13 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             )
               return []
             const { method } = routing
-            const path = Str.replace(/\/+$/, "")(endpoint.path)
-            return [
-              {
-                template: endpoint.path,
-                methods: A.isArray(method) ? method : [method],
-                trailingSlash: Str.endsWith("/")(endpoint.path),
-                path,
-                segments: Str.split("/")(path)
-              }
-            ]
+            return A.map(A.fromOption(S.decodeOption(RoutePath)(endpoint.path)), (path) => ({
+              template: endpoint.path,
+              methods: A.isArray(method) ? method : [method],
+              trailingSlash: Str.endsWith("/")(endpoint.path),
+              path,
+              segments: Str.split("/")(path)
+            }))
           })
 
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
@@ -272,9 +283,23 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
             const refused = yield* options.guard(request, auth.publicOrigin)
             if (O.isSome(refused)) return refused.value
-            const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-            const response = yield* auth.handle(web).pipe(Effect.orDie)
-            return HttpServerResponse.fromWeb(response)
+            // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
+            const web = yield* HttpServerRequest.toWeb(request).pipe(
+              Effect.catch(() =>
+                Effect.die(BetterAuthInvariant.make({ message: "An /api/auth request was not a web request" }))
+              )
+            )
+            // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
+            // a 503 with no body, which the sign-in form says in its own words, and logged with the cause.
+            return yield* auth.handle(web).pipe(
+              Effect.map(HttpServerResponse.fromWeb),
+              Effect.catchTag("BetterAuthError", (failed) =>
+                Effect.as(
+                  Effect.logError("Better Auth could not answer an /api/auth request", failed.cause),
+                  HttpServerResponse.empty({ status: 503 })
+                )
+              )
+            )
           })
         )
       })

@@ -31,6 +31,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -44,13 +45,13 @@ import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
-import type { Expectation, GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
+import type { GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
 import {
+  Expectation,
   changed,
   differWords,
   differences,
   draftText,
-  expectations,
   headerLine,
   judge,
   lateWords,
@@ -246,7 +247,7 @@ const toldAfterUndo = Effect.fn("journey.twoReviewers.toldAfterUndo")(function* 
   readonly expect: Expectation
 }): Effect.fn.Return<string> {
   const sentence = input.dana.getByText(staysSentence).first()
-  const timeout = input.expect === "chosen" ? 60_000 : 5_000
+  const timeout = Expectation.match(input.expect, { chosen: () => 60_000, former: () => 5_000 })
   return yield* Effect.tryPromise({ try: () => sentence.waitFor({ timeout }), catch: threw }).pipe(
     Effect.andThen(Effect.tryPromise({ try: () => sentence.innerText(), catch: threw })),
     Effect.map(spaced),
@@ -324,15 +325,20 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
         .makeTempDirectoryScoped({ prefix: "two-reviewers-" })
         .pipe(Effect.mapError((cause) => JourneyFailed.make({ message: cause.message })))
       const file = yield* drafted(folder)
-      const origin = yield* input.expect === "chosen"
-        ? journey.servedCatalog
-        : Effect.gen(function* () {
-            const port = yield* journey.freePort
-            const state = `${folder}/state`
-            yield* migrated(state)
-            yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
-            return `http://localhost:${port}`
-          })
+      const origin = yield* Expectation.match(input.expect, {
+        chosen: () => journey.servedCatalog,
+        former: Effect.fn("journey.twoReviewers.formerServer")(function* (): Effect.fn.Return<
+          string,
+          StepThrew | JourneyFailed | ServerStopped | ServerLate | CommandFailed | ToolUnstarted,
+          App | Scope.Scope
+        > {
+          const port = yield* journey.freePort
+          const state = `${folder}/state`
+          yield* migrated(state)
+          yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
+          return `http://localhost:${port}`
+        })
+      })
       const browser = yield* journey.launched(input.executablePath)
       yield* Console.log(
         headerLine({ executablePath: input.executablePath, version: browser.version(), origin, expect: input.expect })
@@ -375,7 +381,7 @@ export const twoReviewers = Effect.fn("journey.twoReviewers")(function* (input: 
   )
 })
 
-const expect = Flag.Literals("expect", expectations).pipe(
+const expect = Flag.Literals("expect", Expectation.literals).pipe(
   Flag.withDescription("What both screens must show after the reload: chosen (the rule), or former (today's undo)"),
   Flag.withDefault("chosen" as const)
 )

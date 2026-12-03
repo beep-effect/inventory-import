@@ -19,11 +19,8 @@ import type * as Statement from "effect/sql/Statement"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -36,16 +33,20 @@ import {
   withTakeBacks
 } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
-import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
-import { storedItem } from "./itemRow.ts"
+import { Acting } from "./importRows.ts"
+import { ownValue } from "./ownValue.ts"
 import { piece } from "./pieces.ts"
+import { storageRefused } from "./storage.ts"
 
 class MatchContention extends S.TaggedError<MatchContention, { readonly brand: unique symbol }>()(
   "MatchContention",
@@ -65,7 +66,6 @@ export const columnsOf = (
     batch,
     random,
     now,
-    acting,
     Scope,
     Ids,
     DecisionEntry,
@@ -92,19 +92,7 @@ export const columnsOf = (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
-  }, Effect.orDie)
-
-  const moves = Effect.fn("Imports.moves")(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
-    return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-  }, Effect.orDie)
-
-  const takenBack = Effect.fn("Imports.takenBack")(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
-    return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-  }, Effect.orDie)
+  }, ownValue("Imports.choices: the import's stored choices did not read as ChoicesJson"))
 
   // The audit line, written only while the import is open at the revision and with the choices the match was worked
   // out from, and the stored items its review read are as read. It is the match's own row: every statement after it
@@ -154,114 +142,123 @@ export const columnsOf = (
 
   const matchColumn: ImportStoreShape["matchColumn"] = dual(
     5,
-    Effect.fn("Imports.matchColumn")(function* (
-      draft: Draft,
-      actor: Member,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error> {
-      const org = actor.organizationId
-      // Worked out from the draft, its decisions and the stored items its review read, and written in one atomic batch
-      // only while all of them are still as read: a save, a match or an item change that lands in between makes the
-      // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
-      const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
-        ChoicesSaved,
-        MatchContention | S.SchemaError | SqlError.SqlError | D1Error
-      > {
-        const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
-        if (O.isNone(found) || found.value.status !== "open") return "closed" as const
-        const current = found.value
-        const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
-        // Choices that are already so are not a change: no audit line and no new revision.
-        if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-          return "same" as const
-        }
-        const head = yield* S.decodeEffect(StagedHeadJson)(current.headJson)
-        const stored = yield* decisions(draft.id, org)
-        const kept = yield* takenBack(current)
-        const plan = yield* planMatch({
-          head,
-          choices: before,
-          moves: yield* moves(current),
-          decisions: stored.decisions,
-          savedAt: stored.savedAt,
-          choice,
-          revision: current.revision,
-          compare
+    Effect.fn("Imports.matchColumn")(
+      function* (
+        draft: Draft,
+        actor: Member,
+        choice: { readonly field: Field; readonly column: O.Option<number> },
+        detail: string,
+        compare: CompareAtMatch
+      ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable> {
+        const org = actor.organizationId
+        // Worked out from the draft, its decisions and the stored items its review read, and written in one atomic batch
+        // only while all of them are still as read: a save, a match or an item change that lands in between makes the
+        // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
+        const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
+          ChoicesSaved,
+          MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable
+        > {
+          const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
+          if (O.isNone(found) || !DraftStatus.is.open(found.value.status)) return "closed" as const
+          const current = found.value
+          const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
+          // Choices that are already so are not a change: no audit line and no new revision.
+          if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
+            return "same" as const
+          }
+          const head = yield* Draft.stagedHead(current)
+          const stored = yield* decisions(draft.id, org)
+          const kept = current.takenBack
+          const plan = yield* planMatch({
+            head,
+            choices: before,
+            moves: current.moves,
+            decisions: stored.decisions,
+            savedAt: stored.savedAt,
+            choice,
+            revision: current.revision,
+            compare
+          })
+          const took = takenBackOfMatch({
+            revision: plan.at,
+            by: actor.name,
+            matched: choice.field,
+            reads: plan.reads,
+            savedAt: stored.savedAt,
+            notApplied: plan.notApplied
+          })
+          const at = yield* now
+          const activity = yield* random.uuidV4()
+          const request = {
+            ...Acting.ofMember(actor),
+            id: draft.id,
+            revision: current.revision,
+            before: current.choicesJson,
+            activity,
+            detail: `${detail}${takenBackWords(took)}`,
+            at
+          }
+          // A match that compared nothing read nothing: its guard holds over the empty read.
+          const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
+          const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
+          const rewrites = yield* decisionPieces(plan.rewrites)
+          const answers = yield* batch([
+            ...reads,
+            matchedLine({ ...request, ...guardOf(activity, read) }),
+            saveChoice({
+              ...request,
+              choices: plan.choices,
+              moves: plan.moves,
+              takenBack: withTakeBacks({ kept, added: took })
+            }),
+            ...A.map(rewrites, (entries) => rewriteDecisions({ org, id: draft.id, activity, entries })),
+            dropLists({ org, write: activity })
+          ])
+          // Only the draft's own update answers a row, and only when this batch was the match.
+          if (A.some(answers, A.isReadonlyArrayNonEmpty)) return "saved" as const
+          return yield* MatchContention.make({})
         })
-        const took = takenBackOfMatch({
-          revision: plan.at,
-          by: actor.name,
-          matched: choice.field,
-          reads: plan.reads,
-          savedAt: stored.savedAt,
-          notApplied: plan.notApplied
-        })
-        const at = yield* now
-        const activity = yield* random.uuidV4()
-        const request = {
-          ...acting(actor),
-          id: draft.id,
-          revision: current.revision,
-          before: current.choicesJson,
-          activity,
-          detail: `${detail}${takenBackWords(took)}`,
-          at
-        }
-        // A match that compared nothing read nothing: its guard holds over the empty read.
-        const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
-        const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
-        const rewrites = yield* decisionPieces(plan.rewrites)
-        const answers = yield* batch([
-          ...reads,
-          matchedLine({ ...request, ...guardOf(activity, read) }),
-          saveChoice({
-            ...request,
-            choices: plan.choices,
-            moves: plan.moves,
-            takenBack: withTakeBacks({ kept, added: took })
-          }),
-          ...A.map(rewrites, (entries) => rewriteDecisions({ org, id: draft.id, activity, entries })),
-          dropLists({ org, write: activity })
-        ])
-        // Only the draft's own update answers a row, and only when this batch was the match.
-        if (A.some(answers, A.isReadonlyArrayNonEmpty)) return "saved" as const
-        return yield* MatchContention.make({})
-      })
-      return yield* attempt().pipe(
-        Effect.retry({ schedule: Schedule.recurs(draftTries - 1), while: S.is(MatchContention) }),
-        Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
-      )
-    }, Effect.orDie)
+        return yield* attempt().pipe(
+          Effect.retry({ schedule: Schedule.recurs(draftTries - 1), while: S.is(MatchContention) }),
+          Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
+        )
+      },
+      storageRefused({ step: "Imports.matchColumn", during: "write" })
+    )
   )
 
   const createdRows: ImportStoreShape["createdRows"] = dual(
     2,
-    Effect.fn("Imports.createdRows")(function* (
-      importId: string,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<
-      ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
-      S.SchemaError | SqlError.SqlError
-    > {
-      return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
-    }, Effect.orDie)
+    Effect.fn("Imports.createdRows")(
+      function* (
+        importId: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<
+        ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
+        S.SchemaError | SqlError.SqlError
+      > {
+        return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+      },
+      storageRefused({ step: "Imports.createdRows", during: "read" })
+    )
   )
 
   const storedAmong: ImportStoreShape["storedAmong"] = dual(
     2,
-    Effect.fn("Imports.storedAmong")(function* (
-      keys: ReadonlyArray<string>,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<StoredItem>, S.SchemaError | SqlError.SqlError> {
-      // The keys travel as one JSON value per piece, each piece its own statement of two bound values.
-      const pieces = yield* textPieces(keys)
-      const found = yield* Effect.forEach(pieces, (some) => findStored({ org: organizationId, keys: some }), {
-        concurrency: 1
-      })
-      return A.map(A.flatten(found), storedItem)
-    }, Effect.orDie)
+    Effect.fn("Imports.storedAmong")(
+      function* (
+        keys: ReadonlyArray<string>,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<StoredItem>, S.SchemaError | SqlError.SqlError> {
+        // The keys travel as one JSON value per piece, each piece its own statement of two bound values.
+        const pieces = yield* textPieces(keys)
+        const found = yield* Effect.forEach(pieces, (some) => findStored({ org: organizationId, keys: some }), {
+          concurrency: 1
+        })
+        return A.flatten(found)
+      },
+      storageRefused({ step: "Imports.storedAmong", during: "read" })
+    )
   )
 
   // Only the changes of the confirm in force, the newest (the outcome rows are its): a confirm taken back and made
@@ -279,5 +276,5 @@ export const columnsOf = (
               ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`
   })
 
-  return { choices, moves, takenBack, matchColumn, createdRows, storedAmong, findFixed }
+  return { choices, matchColumn, createdRows, storedAmong, findFixed }
 }

@@ -15,9 +15,10 @@ import { toast } from "sonner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { restored, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   JobReview,
   lineColumns,
@@ -52,8 +53,16 @@ const jobs = makeJobs()
 const whole = new Intl.NumberFormat("en-US")
 // The page's words, once: its own tabs and pills and the region's tabs say these (`words` on the region).
 const pageWords = { needs: "Waiting on you", ready: "Ready", out: "Left out", all: "All" } as const
-const statusWords = { ready: pageWords.ready, waiting: pageWords.needs, out: pageWords.out } as const
-const statusTone = { ready: "info", waiting: "warning", out: "neutral" } as const
+const statusWords = JobStatus.match({
+  ready: () => pageWords.ready,
+  waiting: () => pageWords.needs,
+  out: () => pageWords.out
+})
+const statusTone = JobStatus.match({
+  ready: () => "info" as const,
+  waiting: () => "warning" as const,
+  out: () => "neutral" as const
+})
 
 /** Which view is open, which jobs it lists, the region's decisions and the jobs left out. */
 const jobsView = Atom.make<View>("jobs")
@@ -194,7 +203,7 @@ export function JobsReview() {
                       <ItemDescription>{review.reason}</ItemDescription>
                     </ItemContent>
                     <ItemActions className="flex-col items-end">
-                      <StatusPill tone={statusTone[review.status]}>{statusWords[review.status]}</StatusPill>
+                      <StatusPill tone={statusTone(review.status)}>{statusWords(review.status)}</StatusPill>
                       {JobStatus.match(review.status, {
                         waiting: () => (
                           <Button variant="outline" size="touch" onClick={() => setView("questions")}>
@@ -254,19 +263,18 @@ export function JobsReview() {
         questions: () => (
           <div className="min-h-0 flex-1">
             <ReviewRegion
-              embedded
+              mode={RegionMode.Embedded()}
               title="Lines waiting on you"
               noun={["line", "lines"]}
               columns={lineColumnsAtom}
               rows={jobQuestionRows}
               decisions={jobState}
-              onState={jobState}
+              keepState={jobState}
               problemKinds={jobLineKinds}
               summary={[]}
               recheck={lineRecheck}
               words={lineWords}
               rowAction={leaveJobAction}
-              onImport={() => undefined}
             />
           </div>
         )
@@ -340,9 +348,9 @@ function jobColumns(actions: {
       id: "status",
       label: "Status",
       width: 150,
-      cell: (review) => <StatusPill tone={statusTone[review.status]}>{statusWords[review.status]}</StatusPill>,
-      title: (review) => statusWords[review.status],
-      sort: (review) => statusWords[review.status]
+      cell: (review) => <StatusPill tone={statusTone(review.status)}>{statusWords(review.status)}</StatusPill>,
+      title: (review) => statusWords(review.status),
+      sort: (review) => statusWords(review.status)
     },
     // One line in a 36 px row; the whole sentence on hover.
     {

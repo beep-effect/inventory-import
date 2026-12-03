@@ -9,8 +9,9 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Category } from "../values/Category.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
@@ -34,7 +35,15 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       examples: [1],
       messageMissingKey: "Send the revision of the item the change was made on."
     }),
-    name: ItemFields.fields.name.annotateKey({ messageMissingKey: "Give the item a name." }),
+    // Trimmed before it is checked, so a name typed with spaces round it is stored without them; the length and
+    // not-only-spaces rules are the stored name's (Benjamin, 2026-12-01: "Item edits trim the name").
+    name: S.String.pipe(
+      S.decodeTo(ItemFields.fields.name.check(S.isTrimmed()), SchemaTransformation.trim())
+    ).annotateKey({
+      description: "The item's name, 1 to 120 characters; spaces round it are trimmed",
+      examples: ["Oak Foam Insert"],
+      messageMissingKey: "Give the item a name."
+    }),
     description: S.String.check(S.isMaxLength(maxDescriptionLength)).pipe(
       nullAsNone({
         description: "Free text about the item; null for none",

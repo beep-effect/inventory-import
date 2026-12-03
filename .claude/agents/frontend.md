@@ -53,9 +53,10 @@ writing anything similar.
 The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
 `SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
-The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
-nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
-`@inventory/client/ApiRuntime` (one write per press), and the kit's skeletons
+The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgress/SavedProgress.hook` (a refresh loses
+nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
+`@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
+(one write per press), and the kit's skeletons
 (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/TablePageSkeleton.component`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
@@ -84,6 +85,18 @@ a lead on what it is for and the one thing a reader must not break, then `@packa
 may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check`,
 `module-headers:check` and `native-arrays:check` refuse a new break, and the edit hook says so at once with the line.
 
+## Cases, unions and words a screen branches on
+
+A screen branches on the contract's own schemas (`docs/standards/schema-first.md`, SF-6 and SF-8): a row's outcome,
+a status, a kind or a step is told apart with the union's or the `LiteralKit`'s `.match`, `.matchOrElse`, `.guards`
+or `.is.<word>`, so a new case is a compile error at every screen that draws it. Never a `switch`, never
+`x.kind === "word"` or `x.status !== "word"`, never a lookup record keyed by the word or `Match.value` over the tag:
+`unions:check` refuses the first two, and the edit hook (`hook shapes`) says so at once with the line; the other two
+are the same hand branch and clear nothing. A screen's own state that carries data and lives only in memory may be a
+`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. A word the
+person reads comes from the schema's file (`defaultReviewWords`, `importWords`), never a second
+table in the screen.
+
 ## What the design lints fail
 
 - A raw element where a component exists.
@@ -107,9 +120,9 @@ may go without one, but a header it has is JSDoc, and its `"use client"` comes a
 
 Server data comes through the typed client as atoms (`docs/building.md`, "Adding a feature: follow the Items example",
 step 5). A read is an atom, made once in the module's `.atoms.ts`: `catalogApi.query((api) => api.group.endpoint(...), {
-reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api`),
+reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api.runtime`),
 read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
-optimistic through `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx`); a write
+optimistic through `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx`); a write
 whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its progress. A screen's
 own state is an atom too (`docs/ui.md`, "State is atoms"): no `useState`, `useMemo` or `useEffect`. Never `fetch` by
 hand. Show the typed error the endpoint returns, in words.

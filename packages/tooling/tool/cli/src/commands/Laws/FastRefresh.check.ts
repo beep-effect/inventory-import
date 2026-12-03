@@ -33,6 +33,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -46,7 +47,7 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 /** The ledger's file, from the root. */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+const isCode = S.is(CodeFile)
 
 const isRead = (file: string): boolean =>
   isCode(file) &&
@@ -280,15 +281,13 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
   if (Result.isFailure(ledger)) return refused([FastRefreshFinding.cases.Ledger.make({ said: ledger.failure })])
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) {
-    return refused([
-      FastRefreshFinding.cases.Unreadable.make({ why: `git could not list the files: ${Str.trim(git.stderr)}` })
-    ])
+    const said = yield* readLine(git.stderr)
+    return refused([FastRefreshFinding.cases.Unreadable.make({ why: `git could not list the files: ${said}` })])
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), isRead),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const entries = yield* readEntries(git.stdout)
+  const files = yield* Effect.filter(A.filter(entries, isRead), (file) => repo.exists(repo.join(repo.root, file)), {
+    concurrency: 1
+  })
   const comments = yield* Effect.forEach(
     files,
     (file) =>
@@ -314,7 +313,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
         O.match(standingWords(standing, fastRefreshLedger), {
           onNone: () => [],
           onSome: (words) =>
-            A.of(FastRefreshFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+            A.of(FastRefreshFinding.cases.Standing.make({ file, words, grew: Standing.guards.Grew(standing) }))
         })
     })
   })

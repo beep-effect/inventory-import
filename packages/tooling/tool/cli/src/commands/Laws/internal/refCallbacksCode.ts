@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -24,7 +25,7 @@ import { parseSync } from "oxc-parser"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanEvidence, unreadable } from "./budget.ts"
+import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
@@ -50,7 +51,7 @@ const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionEx
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** How a file binds a name. */
-type Binding =
+type Binding = Data.TaggedEnum<{
   /**
    * At the file's top level, or imported: made once. `hooks` says it is imported from a module of hooks
    * (`isHookModule`), `fn` is the function a top-level declaration is, `init` what a declaration gives it and `prop`
@@ -59,39 +60,39 @@ type Binding =
    * (`refs[id] ??= …` writes into the whole record, `[]`; `big.a[id] = …` into `["a"]`): a cache by hand, whose
    * entries a draw made.
    */
-  | {
-      readonly kind: "module"
-      readonly hooks: boolean
-      readonly fn: O.Option<Node>
-      readonly init: O.Option<Node>
-      readonly prop: O.Option<string>
-      readonly reassigned: boolean
-      readonly filled: ReadonlyArray<ReadonlyArray<string>>
-    }
+  readonly Module: {
+    readonly hooks: boolean
+    readonly fn: O.Option<Node>
+    readonly init: O.Option<Node>
+    readonly prop: O.Option<string>
+    readonly reassigned: boolean
+    readonly filled: ReadonlyArray<ReadonlyArray<string>>
+  }
   /** A parameter of a function (a component's props), or a name taken out of one in the parameter list. */
-  | { readonly kind: "param"; readonly prop: O.Option<string> }
+  readonly Param: { readonly prop: O.Option<string> }
   /**
    * The first parameter of a function handed to a list's `map`, `forEach`, `filter` or their kin: one element of
    * `list`, which is read in `listScopes`, the scopes the call is written in. `prop` is the key it is taken out by.
    */
-  | {
-      readonly kind: "element"
-      readonly list: Node
-      readonly listScopes: ReadonlyArray<Scope>
-      readonly prop: O.Option<string>
-    }
+  readonly Element: {
+    readonly list: Node
+    readonly listScopes: ReadonlyArray<Scope>
+    readonly prop: O.Option<string>
+  }
   /** A function declared inside another function: made again each time that one runs. */
-  | { readonly kind: "inner-function" }
+  readonly InnerFunction: {}
   /**
    * A `const`, `let` or `var` inside a function: `init` is what it is given, `prop` the key when it is taken out of it,
    * `also` what the function assigns it afterwards (`r = refs`).
    */
-  | {
-      readonly kind: "inner"
-      readonly init: O.Option<Node>
-      readonly prop: O.Option<string>
-      readonly also: ReadonlyArray<Node>
-    }
+  readonly Inner: {
+    readonly init: O.Option<Node>
+    readonly prop: O.Option<string>
+    readonly also: ReadonlyArray<Node>
+  }
+}>
+const Binding = Data.taggedEnum<Binding>()
+const isModule = Binding.$is("Module")
 
 /** The names one function (or the file) binds. */
 type Scope = Readonly<Record<string, Binding>>
@@ -178,9 +179,9 @@ const scopeOf: {
         index === 0 && O.isSome(element)
           ? [
               found.name,
-              { kind: "element", list: element.value.list, listScopes: element.value.listScopes, prop: found.prop }
+              Binding.Element({ list: element.value.list, listScopes: element.value.listScopes, prop: found.prop })
             ]
-          : [found.name, { kind: "param", prop: found.prop }]
+          : [found.name, Binding.Param({ prop: found.prop })]
       )
     ),
     ...O.match(child(fn, "body"), {
@@ -190,7 +191,7 @@ const scopeOf: {
           if (declaration.type === "FunctionDeclaration") {
             return O.match(child(declaration, "id"), {
               onNone: () => [],
-              onSome: (id) => [[nameOf(id), { kind: "inner-function" }] as const]
+              onSome: (id) => [[nameOf(id), Binding.InnerFunction()] as const]
             })
           }
           return A.flatMap(nodes(declaration["declarations"]), (declarator) =>
@@ -202,12 +203,11 @@ const scopeOf: {
                   (found) =>
                     [
                       found.name,
-                      {
-                        kind: "inner",
+                      Binding.Inner({
                         init: child(declarator, "init"),
                         prop: found.prop,
                         also: assignedTo(found.name)
-                      }
+                      })
                     ] as const
                 )
             })
@@ -288,15 +288,22 @@ const hookLibraries = ["react", "react-dom", "@effect/atom-react"]
 
 /**
  * The modules whose `use…` exports are hooks: React's, the atoms' bindings, a module the repository names as one of
- * hooks (`hookModules`, each by its exact specifier: the vendored kit's hooks, a package's `*.hook.ts` export), and a
- * file of ours named `*.hook.ts` imported by its path. A `use…` name from anywhere else, a module that merely sits in
- * a `hooks` or `components` folder among them, is only a name: what it gives is judged as any other call's answer.
+ * hooks (`hookModules`, each by its exact specifier: the vendored kit's hooks, a package's `*.hook.ts` export; or by
+ * a package's pattern key of hooks, `@inventory/review/*.hook`, which every specifier with its start and its end
+ * matches), and a file of ours named `*.hook.ts` imported by its path. A `use…` name from anywhere else, a module that
+ * merely sits in a `hooks` or `components` folder among them, is only a name: what it gives is judged as any other
+ * call's answer.
  */
 const isHookModule =
   (hookModules: ReadonlyArray<string>) =>
   (source: string): boolean =>
     A.contains(hookLibraries, source) ||
-    A.contains(hookModules, source) ||
+    A.some(hookModules, (module) => {
+      const [start = "", end, ...more] = Str.split("*")(module)
+      return P.isUndefined(end) || A.isReadonlyArrayNonEmpty(more)
+        ? module === source
+        : source.length >= start.length + end.length && Str.startsWith(start)(source) && Str.endsWith(end)(source)
+    }) ||
     (Str.startsWith(".")(source) && /\.hook(\.tsx?)?$/.test(source))
 
 /**
@@ -318,13 +325,13 @@ const isHookCall: {
         root,
         (name) =>
           name.type === "Identifier" &&
-          O.exists(lookUp(scopes, nameOf(name)), (binding) => binding.kind === "module" && binding.hooks)
+          O.exists(lookUp(scopes, nameOf(name)), (binding) => isModule(binding) && binding.hooks)
       )
     })
 )
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
-const Verdict = S.Union([
+export const Verdict = S.Union([
   S.Struct({ kind: S.tag("steady") }),
   S.Struct({ kind: S.tag("prop"), name: S.String }),
   S.Struct({ kind: S.tag("refused"), why: S.String })
@@ -332,10 +339,18 @@ const Verdict = S.Union([
   S.toTaggedUnion("kind"),
   $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
-type Verdict = typeof Verdict.Type
+/** The decoded value of `Verdict`. */
+export type Verdict = typeof Verdict.Type
+/** The encoded value of `Verdict`, written out. */
+export declare namespace Verdict {
+  export type Encoded =
+    | { readonly kind: "steady" }
+    | { readonly kind: "prop"; readonly name: string }
+    | { readonly kind: "refused"; readonly why: string }
+}
 
-const steady: Verdict = { kind: "steady" }
-const refused = (why: string): Verdict => ({ kind: "refused", why })
+const steady: Verdict = Verdict.cases.steady.make({})
+const refused = (why: string): Verdict => Verdict.cases.refused.make({ why })
 
 /** How many names deep a value is followed; past it, nothing is shown steady, so it is refused. */
 const maxDepth = 8
@@ -407,7 +422,7 @@ const judgeNow: {
       // Not bound in the file: a global.
       onNone: () => steady,
       onSome: ({ at, binding }): Verdict => {
-        if (binding.kind === "module") {
+        if (isModule(binding)) {
           if (binding.reassigned) {
             return refused(`${name} is a module variable a function sets again: it holds what the last draw gave it`)
           }
@@ -416,19 +431,21 @@ const judgeNow: {
             ? refused(`${name} is a module record a function fills in place: a cache by hand, holding what a draw made`)
             : steady
         }
-        if (binding.kind === "inner-function") {
+        if (Binding.$is("InnerFunction")(binding)) {
           return refused(`${name} is a function declared inside the component: made again on every draw`)
         }
-        if (binding.kind === "param") {
+        if (Binding.$is("Param")(binding)) {
           // What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged.
           const prop = O.getOrElse(binding.prop, () => path[0] ?? "")
-          return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path) ? { kind: "prop", name: prop } : steady
+          return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path)
+            ? Verdict.cases.prop.make({ name: prop })
+            : steady
         }
         if (depth > maxDepth) return tooDeep
-        if (binding.kind === "element") {
+        if (Binding.$is("Element")(binding)) {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
           const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
-          return from.kind === "refused" ? refused(`${name} is an element of a list: ${from.why}`) : from
+          return Verdict.guards.refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
         }
         if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
         const init = unwrapped(binding.init.value)
@@ -446,8 +463,8 @@ const judgeNow: {
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
-          return from.kind === "prop" && O.isSome(binding.prop) && init.type === "Identifier"
-            ? { kind: "prop", name: binding.prop.value }
+          return Verdict.guards.prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
+            ? Verdict.cases.prop.make({ name: binding.prop.value })
             : from
         }
         if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
@@ -458,7 +475,7 @@ const judgeNow: {
         }
         if (init.type === "CallExpression" && isLocalHelperCall(init, where)) {
           const from = judgeCall(init, where, depth + 1)
-          return from.kind === "refused" ? refused(`${name} is given ${from.why}`) : from
+          return Verdict.guards.refused(from) ? refused(`${name} is given ${from.why}`) : from
         }
         return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
       }
@@ -484,7 +501,7 @@ const localFunction: {
   O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
     if (callee.type !== "Identifier") return O.none()
-    return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (binding.kind === "module" ? binding.fn : O.none()))
+    return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (isModule(binding) ? binding.fn : O.none()))
   })
 )
 
@@ -528,7 +545,7 @@ const judgeCallNow: {
       ),
     onSome: (fn) => {
       const from = depth > maxDepth ? tooDeep : judgeReturns(fn, scopes, depth + 1)
-      return from.kind === "refused" ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
+      return Verdict.guards.refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
     }
   })
 })
@@ -557,10 +574,10 @@ const judgeReturnsNow: {
   })
   const verdicts = A.map(answers, (answer) => judge(answer, own, { depth: depth }))
   const first = O.getOrElse(
-    A.findFirst(verdicts, (verdict) => verdict.kind !== "steady"),
+    A.findFirst(verdicts, (verdict) => !Verdict.guards.steady(verdict)),
     () => steady
   )
-  return first.kind === "prop" ? refused("it hands back what it is given") : first
+  return Verdict.guards.prop(first) ? refused("it hands back what it is given") : first
 })
 
 /**
@@ -591,15 +608,14 @@ const topLevel: {
           const name = O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
           return [
             name,
-            {
-              kind: "module",
+            Binding.Module({
               hooks,
               fn: O.none(),
               init: O.none(),
               prop: O.none(),
               reassigned: false,
               filled: filled(name)
-            }
+            })
           ] as const
         })
       }
@@ -611,15 +627,14 @@ const topLevel: {
             onSome: (id) =>
               A.map(namesIn(id), (found): readonly [string, Binding] => [
                 found.name,
-                {
-                  kind: "module",
+                Binding.Module({
                   hooks: false,
                   fn: O.filter(O.map(child(declarator, "init"), unwrapped), isFunction),
                   init: child(declarator, "init"),
                   prop: found.prop,
                   reassigned: !constant && A.contains(written.reassigned, found.name),
                   filled: filled(found.name)
-                }
+                })
               ])
           })
         )
@@ -629,15 +644,14 @@ const topLevel: {
         onSome: (id) => [
           [
             nameOf(id),
-            {
-              kind: "module",
+            Binding.Module({
               hooks: false,
               fn: O.liftPredicate(declared, isFunction),
               init: O.none(),
               prop: O.none(),
               reassigned: false,
               filled: filled(nameOf(id))
-            }
+            })
           ] as const
         ]
       })
@@ -813,7 +827,7 @@ const resolved: {
           // A name already followed on this path (`cache = cache ?? make()`) adds nothing new: following it again would
           // branch once per such assignment at every step, which grew without bound on a lazily filled module variable.
           const key = `${at}:${place.root}`
-          if (depth > maxAliases || A.contains(followed, key)) return binding.kind === "module" ? [place] : []
+          if (depth > maxAliases || A.contains(followed, key)) return isModule(binding) ? [place] : []
           const where = A.take(scopes, at + 1)
           const through: {
             (sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>): (source: Node) => ReadonlyArray<Place>
@@ -826,7 +840,7 @@ const resolved: {
               })
             )
           )
-          if (binding.kind === "module") {
+          if (isModule(binding)) {
             const given = A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop))
             const assigned = A.flatMap(
               A.filter(topAssigned, (each) => each.name === place.root),
@@ -834,7 +848,7 @@ const resolved: {
             )
             return A.prepend(A.appendAll(given, assigned), place)
           }
-          if (binding.kind !== "inner") return []
+          if (!Binding.$is("Inner")(binding)) return []
           return A.appendAll(
             A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop)),
             A.flatMap(binding.also, (value) => through(value, where, O.none()))
@@ -942,25 +956,63 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("Handed", { description: "A value handed to a ref, another attribute or a subscription" }))
 ) {}
 
-/** What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look. */
-class ScreenRefs extends S.Opaque<ScreenRefs, { readonly brand: unique symbol }>()(
-  S.Struct({
+/**
+ * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
+ * where and why the law stopped. What it spent either way.
+ */
+export const ScreenRefs = S.TaggedUnion({
+  Read: {
     refs: S.Array(Handed).pipe(S.annotateKey({ description: "The refs and subscriptions in the screen" })),
     attributes: S.Array(Handed).pipe(
       S.annotateKey({ description: "Other JSX attributes for inspection by their consumers" })
     ),
-    ...scanEvidence
-  }).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
-) {}
+    ...scanSpent
+  },
+  Stopped: { ...scanStopped, ...scanSpent }
+}).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
-export type { Handed, ScreenRefs }
+/** The decoded value of `ScreenRefs`. */
+export type ScreenRefs = typeof ScreenRefs.Type
+
+/** The encoded value of `ScreenRefs`, written out, and each of its cases. */
+export declare namespace ScreenRefs {
+  export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly refs: ReadonlyArray<{ readonly line: number; readonly as: string; readonly verdict: Verdict.Encoded }>
+      readonly attributes: ReadonlyArray<{
+        readonly line: number
+        readonly as: string
+        readonly verdict: Verdict.Encoded
+      }>
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
+  export namespace Stopped {
+    export interface Encoded {
+      readonly _tag: "Stopped"
+      readonly line: number
+      readonly unread: Unread.Encoded
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Encoded = Read.Encoded | Stopped.Encoded
+}
+
+export type { Handed }
 
 /**
  * Reads one screen. A file too large or too deep for the parser, or one it reads with errors, gives nothing but why.
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }).refs[0]?.verdict.kind // "refused"
+ * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "refused", ... } }], ... }
  */
 export const readScreen = (input: {
   readonly file: string
@@ -990,10 +1042,9 @@ export const readScreen = (input: {
         steps = 0
       }: { readonly steps?: number; readonly deepest?: number; readonly nestedMost?: number }
     ): ScreenRefs =>
-      ScreenRefs.make({
-        refs: [],
-        attributes: [],
-        unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+      ScreenRefs.cases.Stopped.make({
+        line: lineAt(stopped.at),
+        unread: stopped.unread,
         steps,
         deepest,
         nestedMost
@@ -1005,7 +1056,7 @@ export const readScreen = (input: {
   const failed = parseFailure(parsed.errors)
   if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(
@@ -1059,6 +1110,6 @@ export const readScreen = (input: {
   const deepest = budget.deepest()
   const nestedMost = budget.nestedMost()
   return stopped === undefined
-    ? ScreenRefs.make({ refs, attributes, unread: O.none(), steps, deepest, nestedMost })
+    ? ScreenRefs.cases.Read.make({ refs, attributes, steps, deepest, nestedMost })
     : unreadAt(stopped, { steps, deepest, nestedMost })
 }

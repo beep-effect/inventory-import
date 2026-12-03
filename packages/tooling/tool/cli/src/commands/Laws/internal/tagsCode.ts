@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -28,6 +29,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Budget, Stopped } from "./budget.ts"
 import {
@@ -36,7 +38,8 @@ import {
   maxDepth,
   maxNesting,
   parseFailure,
-  scanEvidence,
+  scanSpent,
+  scanStopped,
   tagsStepsPerCharacter,
   unreadable
 } from "./budget.ts"
@@ -59,8 +62,43 @@ const tick = (options: { readonly count?: number; readonly at?: number }): boole
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
+/**
+ * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
+ * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
+ *
+ * @category schemas
+ */
+export const HowKind = LiteralKit([
+  "===",
+  "!==",
+  "==",
+  "!=",
+  "switch",
+  "argument",
+  "method",
+  "key",
+  "literal",
+  "isTagged"
+]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/tagsCode")
+    .annoteSchema("HowKind", { description: "How a _tag is told apart or built by hand" })
+)
+
+/**
+ * The decoded value of `HowKind`.
+ *
+ * @category models
+ */
+export type HowKind = typeof HowKind.Type
+
+/** The encoded value of `HowKind`, written out. */
+export declare namespace HowKind {
+  export type Encoded = "===" | "!==" | "==" | "!=" | "switch" | "argument" | "method" | "key" | "literal" | "isTagged"
+}
+
 /** The comparisons that tell one case from another. */
-const comparisons = ["===", "!==", "==", "!="]
+const Comparison = HowKind.pick(["===", "!==", "==", "!="])
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
@@ -139,7 +177,20 @@ interface Fields {
  * tags joined), `P.isTagged` under another name (`const { isTagged } = P`, `const is = P.isTagged`), a list or a record
  * of these (`const o = { k: x._tag }`, `const t = [x._tag]`), or none of them.
  */
-type Held = "tag" | "reader" | "sentence" | "isTagged" | "neither" | Fields
+type Held = Data.TaggedEnum<{
+  readonly Tag: {}
+  readonly Reader: {}
+  readonly Sentence: {}
+  readonly IsTagged: {}
+  readonly Neither: {}
+  readonly Fields: Fields
+}>
+const Held = Data.taggedEnum<Held>()
+const tagHeld: Held = Held.Tag()
+const readerHeld: Held = Held.Reader()
+const sentenceHeld: Held = Held.Sentence()
+const isTaggedHeld: Held = Held.IsTagged()
+const neither: Held = Held.Neither()
 
 /**
  * The place of a list no position names: what a spread put in it, and everything after the spread (`[...tags]`,
@@ -147,7 +198,7 @@ type Held = "tag" | "reader" | "sentence" | "isTagged" | "neither" | Fields
  */
 const anyPlace = "…"
 
-const isFields = (held: Held): held is Fields => P.isObject(held)
+const isFields = Held.$is("Fields")
 const fieldOf: {
   (key: string): (held: Held) => Held
   (held: Held, key: string): Held
@@ -155,18 +206,18 @@ const fieldOf: {
   isFields(held)
     ? O.getOrElse(
         O.orElse(R.get(held.fields, key), () => R.get(held.fields, anyPlace)),
-        (): Held => "neither"
+        (): Held => neither
       )
-    : "neither"
+    : neither
 )
 /** True for a tag, or a list or a record with one somewhere in it. */
-const holdsTag = (held: Held): boolean => held === "tag" || (isFields(held) && held.tag)
+const holdsTag = (held: Held): boolean => Held.$is("Tag")(held) || (isFields(held) && held.tag)
 /** True for a sentence that names a tag, or a list or a record with one somewhere in it. */
-const holdsSentence = (held: Held): boolean => held === "sentence" || (isFields(held) && held.sentence)
-const fieldsOf = (places: ReadonlyArray<readonly [string, Held]>): Fields => {
+const holdsSentence = (held: Held): boolean => Held.$is("Sentence")(held) || (isFields(held) && held.sentence)
+const fieldsOf = (places: ReadonlyArray<readonly [string, Held]>): Held => {
   const fields = R.fromEntries(places)
   const held = R.values(fields)
-  return { fields, tag: A.some(held, holdsTag), sentence: A.some(held, holdsSentence) }
+  return Held.Fields({ fields, tag: A.some(held, holdsTag), sentence: A.some(held, holdsSentence) })
 }
 
 /**
@@ -185,7 +236,11 @@ interface Pass {
 }
 
 /** What a name is bound to from one point of its function on: what it holds, or the function declared under it. */
-type Bound = { readonly from: number; readonly held: Held } | { readonly from: number; readonly declaration: Node }
+type Bound = Data.TaggedEnum<{
+  readonly Holds: { readonly from: number; readonly held: Held }
+  readonly Declares: { readonly from: number; readonly declaration: Node }
+}>
+const Bound = Data.taggedEnum<Bound>()
 
 /** The names one function (or the file) binds, read in one place: each with what it holds, in the order written. */
 interface Names {
@@ -258,30 +313,30 @@ const namesInNow: {
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: (left) => namesIn(left, held) })
   }
   if (pattern.type === "RestElement") {
-    return O.match(child(pattern, "argument"), { onNone: () => [], onSome: (rest) => namesIn(rest, "neither") })
+    return O.match(child(pattern, "argument"), { onNone: () => [], onSome: (rest) => namesIn(rest, neither) })
   }
   if (pattern.type === "ArrayPattern") {
     // By position, holes counted: `const [, t] = [n, x._tag]` takes the second.
     const elements: ReadonlyArray<unknown> = A.isArray(pattern["elements"]) ? pattern["elements"] : []
     return A.flatMap(elements, (each, index) =>
-      isNode(each) ? namesIn(each, held === "tag" ? "tag" : fieldOf(held, `${index}`)) : []
+      isNode(each) ? namesIn(each, Held.$is("Tag")(held) ? held : fieldOf(held, `${index}`)) : []
     )
   }
   if (pattern.type === "ObjectPattern") {
     return A.flatMap(nodes(pattern["properties"]), (property) =>
       property.type === "RestElement"
-        ? namesIn(property, "neither")
+        ? namesIn(property, neither)
         : O.match(child(property, "value"), {
             onNone: () => [],
             onSome: (value) =>
               namesIn(
                 value,
                 isTagKey(property, "key")
-                  ? "tag"
+                  ? tagHeld
                   : isTaggedKey(property, "key")
-                    ? "isTagged"
+                    ? isTaggedHeld
                     : O.match(keyOf(property, "key"), {
-                        onNone: (): Held => "neither",
+                        onNone: (): Held => neither,
                         onSome: (key) => fieldOf(held, key)
                       })
               )
@@ -303,12 +358,15 @@ const heldBy: {
       A.findLast(all, (each) => each.from <= at)
     )
     if (O.isSome(bound)) {
-      if ("held" in bound.value) return bound.value.held
-      return declaredReads(bound.value.declaration, here.start ?? here) ? "reader" : "neither"
+      const start = here.start ?? here
+      return Bound.$match(bound.value, {
+        Holds: ({ held }) => held,
+        Declares: ({ declaration }): Held => (declaredReads(declaration, start) ? readerHeld : neither)
+      })
     }
     here = here.names.outer
   }
-  return "neither"
+  return neither
 })
 
 /** Every node under `body`, not looking inside the functions written in it, that `keep` holds. */
@@ -363,10 +421,10 @@ const memberHeld: {
   (member: Node, env: Env): Held
 } = dual(2, (member: Node, env: Env): Held =>
   O.match(keyOf(member, "property"), {
-    onNone: (): Held => "neither",
+    onNone: (): Held => neither,
     onSome: (key) =>
       O.match(child(member, "object"), {
-        onNone: (): Held => "neither",
+        onNone: (): Held => neither,
         onSome: (object) => fieldOf(heldOf(object, env), key)
       })
   })
@@ -410,7 +468,7 @@ const carriesNow: {
 } = dual(2, (node: Node, env: Env): boolean => {
   if (isTagRead(node)) return true
   if (isJoin(node)) return A.some(joinedLists(node), (list) => holdsTag(heldOf(list, env)))
-  if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "tag"
+  if (node.type === "Identifier") return Held.$is("Tag")(heldBy(env, nameOf(node)))
   if (node.type === "LogicalExpression") return carriesIn(node, "left", env) || carriesIn(node, "right", env)
   if (node.type === "BinaryExpression") {
     return node["operator"] === "+" && (carriesIn(node, "left", env) || carriesIn(node, "right", env))
@@ -424,7 +482,7 @@ const carriesNow: {
   if (node.type === "SequenceExpression") {
     return O.exists(A.last(nodes(node["expressions"])), (inner) => carriesTag(inner, env))
   }
-  if (node.type === "MemberExpression") return carriesIn(node, "object", env) || memberHeld(node, env) === "tag"
+  if (node.type === "MemberExpression") return carriesIn(node, "object", env) || Held.$is("Tag")(memberHeld(node, env))
   if (node.type !== "CallExpression") return false
   const callee = O.map(child(node, "callee"), unwrapped)
   if (O.isNone(callee)) return false
@@ -497,8 +555,8 @@ const namesNow: {
   (node: Node, env: Env): boolean
 } = dual(2, (node: Node, env: Env): boolean => {
   if (node.type === "TemplateLiteral") return templateHoldsTag(node, env)
-  if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "sentence"
-  if (node.type === "MemberExpression") return memberHeld(node, env) === "sentence"
+  if (node.type === "Identifier") return Held.$is("Sentence")(heldBy(env, nameOf(node)))
+  if (node.type === "MemberExpression") return Held.$is("Sentence")(memberHeld(node, env))
   const any = (key: string): boolean => O.exists(child(node, key), (inner) => namesTag(inner, env))
   if (node.type === "LogicalExpression") return any("left") || any("right")
   if (node.type === "ConditionalExpression") return any("consequent") || any("alternate")
@@ -521,8 +579,8 @@ const readsTagOut: {
   (value: Node, env: Env): boolean
 } = dual(2, (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
-  if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "reader"
-  if (node.type === "MemberExpression") return memberHeld(node, env) === "reader"
+  if (node.type === "Identifier") return Held.$is("Reader")(heldBy(env, nameOf(node)))
+  if (node.type === "MemberExpression") return Held.$is("Reader")(memberHeld(node, env))
   return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
 })
 
@@ -531,7 +589,7 @@ const heldOf: {
   (env: Env): (value: Node) => Held
   (value: Node, env: Env): Held
 } = dual(2, (value: Node, env: Env): Held =>
-  counted(value, "neither", () => {
+  counted(value, neither, () => {
     const node = unwrapped(value)
     const judged = judgedOf(node, env)
     if (judged.held === undefined) {
@@ -547,10 +605,10 @@ const heldNow: {
   (env: Env): (node: Node) => Held
   (node: Node, env: Env): Held
 } = dual(2, (node: Node, env: Env): Held => {
-  if (carriesTag(node, env)) return "tag"
-  if (readsTagOut(node, env)) return "reader"
-  if (namesTag(node, env)) return "sentence"
-  if (node.type === "MemberExpression" && isTaggedKey(node, "property")) return "isTagged"
+  if (carriesTag(node, env)) return tagHeld
+  if (readsTagOut(node, env)) return readerHeld
+  if (namesTag(node, env)) return sentenceHeld
+  if (node.type === "MemberExpression" && isTaggedKey(node, "property")) return isTaggedHeld
   if (node.type === "Identifier") return heldBy(env, nameOf(node))
   if (node.type === "MemberExpression") return memberHeld(node, env)
   if (node.type === "ArrayExpression") {
@@ -570,7 +628,7 @@ const heldNow: {
     return fieldsOf(
       A.appendAll(
         A.flatMap(known, (each, index) => (isNode(each) ? [[`${index}`, heldOf(each, env)] as const] : [])),
-        unplaced ? [[anyPlace, "tag"] as const] : []
+        unplaced ? [[anyPlace, tagHeld] as const] : []
       )
     )
   }
@@ -578,7 +636,7 @@ const heldNow: {
     const entries = A.flatMap(nodes(node["properties"]), (property): ReadonlyArray<readonly [string, Held]> => {
       if (property.type === "SpreadElement") {
         const spread = O.match(child(property, "argument"), {
-          onNone: (): Held => "neither",
+          onNone: (): Held => neither,
           onSome: (inner) => heldOf(inner, env)
         })
         return isFields(spread) ? R.toEntries(spread.fields) : []
@@ -595,7 +653,7 @@ const heldNow: {
     tick({ count: entries.length })
     return fieldsOf(entries)
   }
-  return "neither"
+  return neither
 })
 
 /** True for a function whose answer a tag flows into, read among its own names over the ones it is written in. */
@@ -666,7 +724,7 @@ const declared: {
       onSome: (id) =>
         namesIn(
           id,
-          O.match(child(declarator, "init"), { onNone: (): Held => "neither", onSome: (init) => heldOf(init, env) })
+          O.match(child(declarator, "init"), { onNone: (): Held => neither, onSome: (init) => heldOf(init, env) })
         )
     })
   )
@@ -686,10 +744,10 @@ const assigned: {
     onSome: (left) => {
       if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
       const held = O.match(child(assignment, "right"), {
-        onNone: (): Held => "neither",
+        onNone: (): Held => neither,
         onSome: (right) => heldOf(right, env)
       })
-      return A.filter(namesIn(left, held), ([, each]) => each !== "neither")
+      return A.filter(namesIn(left, held), ([, each]) => !Held.$is("Neither")(each))
     }
   })
 )
@@ -702,7 +760,7 @@ const iterated: {
   (env: Env): (loop: Node) => ReadonlyArray<readonly [string, Held]>
   (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]>
 } = dual(2, (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]> => {
-  const held: Held = O.exists(child(loop, "right"), (list) => holdsTagIn(list, env)) ? "tag" : "neither"
+  const held: Held = O.exists(child(loop, "right"), (list) => holdsTagIn(list, env)) ? tagHeld : neither
   return O.match(child(loop, "left"), {
     onNone: () => [],
     onSome: (left) =>
@@ -745,7 +803,7 @@ const namesOf: {
     else MutableHashMap.set(names.bound, name, [...all, bound])
   })
   for (const param of nodes(holder["params"])) {
-    for (const [name, held] of namesIn(param, "neither")) bind(name, { from: 0, held })
+    for (const [name, held] of namesIn(param, neither)) bind(name, Bound.Holds({ from: 0, held }))
   }
   const body = holder.type === "Program" ? O.some(holder) : child(holder, "body")
   const found = O.match(body, {
@@ -760,7 +818,7 @@ const namesOf: {
   const loopHeads = new WeakSet<Node>()
   for (const node of found) {
     if (node.type === "FunctionDeclaration") {
-      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), { from: 0, declaration: node })
+      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), Bound.Declares({ from: 0, declaration: node }))
     }
     if (node.type === "ForOfStatement") {
       for (const left of O.toArray(child(node, "left"))) loopHeads.add(left)
@@ -778,7 +836,7 @@ const namesOf: {
           : declared(node, env)
     if (!A.isReadonlyArrayNonEmpty(given)) continue
     const from = env.at + 1
-    for (const [name, held] of given) bind(name, { from, held })
+    for (const [name, held] of given) bind(name, Bound.Holds({ from, held }))
     env = envOf(names, pass, from, start)
   }
   return env
@@ -817,24 +875,54 @@ const expectations = (): ((callee: Node) => boolean) => {
 class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
-    how: S.String.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
+    how: HowKind.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
   }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
-/** What reading one file gives: the places, or where and why the law stopped; and what it spent. */
-class TagsRead extends S.Opaque<TagsRead, { readonly brand: unique symbol }>()(
-  S.Struct({
-    found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found, or none when the scan stopped" })),
-    ...scanEvidence
-  }).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
-) {}
+/** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
+export const TagsRead = S.TaggedUnion({
+  Read: {
+    found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found" })),
+    ...scanSpent
+  },
+  Stopped: { ...scanStopped, ...scanSpent }
+}).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
-export type { ByHand, TagsRead }
+/** The decoded value of `TagsRead`. */
+export type TagsRead = typeof TagsRead.Type
+
+/** The encoded value of `TagsRead`, written out, and each of its cases. */
+export declare namespace TagsRead {
+  export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly found: ReadonlyArray<{ readonly line: number; readonly how: HowKind }>
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
+  export namespace Stopped {
+    export interface Encoded {
+      readonly _tag: "Stopped"
+      readonly line: number
+      readonly unread: Unread.Encoded
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Encoded = Read.Encoded | Stopped.Encoded
+}
+
+export type { ByHand }
 
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
  *
- * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }).found // [{ line: 1, how: "===" }]
+ * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }) // Read { found: [{ line: 1, how: "===" }], ... }
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)
@@ -842,9 +930,9 @@ export const readTags = (input: { readonly file: string; readonly source: string
     (options: { readonly budget?: Budget }): (stopped: Stopped) => TagsRead
     (stopped: Stopped, options: { readonly budget?: Budget }): TagsRead
   } = dual(2, (stopped: Stopped, { budget }: { readonly budget?: Budget }): TagsRead =>
-    TagsRead.make({
-      found: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+    TagsRead.cases.Stopped.make({
+      line: lineAt(stopped.at),
+      unread: stopped.unread,
       steps: budget === undefined ? 0 : budget.steps(),
       deepest: budget === undefined ? 0 : budget.deepest(),
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
@@ -856,7 +944,7 @@ export const readTags = (input: { readonly file: string; readonly source: string
   const failed = parseFailure(parsed.errors)
   if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()
@@ -870,9 +958,8 @@ export const readTags = (input: { readonly file: string; readonly source: string
     const stopped = budget.stopped()
     if (stopped !== undefined) return unreadAt(stopped, { budget })
     if (!pass.again.current) {
-      return TagsRead.make({
+      return TagsRead.cases.Read.make({
         found,
-        unread: O.none(),
         steps: budget.steps(),
         deepest: budget.deepest(),
         nestedMost: budget.nestedMost()
@@ -904,9 +991,10 @@ const placesIn: {
     const carries = (inner: Node): boolean => holdsTagIn(inner, here)
     // A side that names a tag compares by it, words or none (`${x._tag}:${n}` === "Idle:1").
     const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
-    if (node.type === "BinaryExpression" && A.contains(comparisons, node["operator"])) {
+    const operator = node["operator"]
+    if (node.type === "BinaryExpression" && S.is(Comparison)(operator)) {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: String(node["operator"]) }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
@@ -929,7 +1017,7 @@ const placesIn: {
       }
       // `P.isTagged(x, "Text")` is handed `unknown`, so a misspelled tag compiles: the type's own guards, match or
       // `Match.valueTags` check the name against its cases.
-      if (O.exists(child(node, "callee"), (called) => heldOf(called, here) === "isTagged")) {
+      if (O.exists(child(node, "callee"), (called) => Held.$is("IsTagged")(heldOf(called, here)))) {
         found.push(ByHand.make({ line: lineAt(node.start), how: "isTagged" }))
       }
       // What an expectation compares: the value `expect` is handed (its second argument is the message said when it

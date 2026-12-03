@@ -11,14 +11,17 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { vi } from "vitest"
@@ -99,8 +102,11 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
     readonly madeOn: Readonly<Record<string, number>>
     readonly answer: Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>
   }> = []
-  const confirms: Array<{ readonly payload: ConfirmRequest; readonly answer: Deferred.Deferred<ImportView, Refusal> }> =
-    []
+  const confirms: Array<{
+    readonly payload: ConfirmRequest
+    readonly answer: Deferred.Deferred<ImportView, Refusal>
+    readonly keptAlive: boolean
+  }> = []
   return registryOnTime({
     ...registryStart,
     time,
@@ -118,11 +124,14 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           saves.push({ delta, madeOn, answer })
           return Deferred.await(answer)
         },
-        commit: (request: { readonly payload: ConfirmRequest }) => {
-          const answer = Deferred.makeUnsafe<ImportView, Refusal>()
-          confirms.push({ payload: request.payload, answer })
-          return Deferred.await(answer)
-        }
+        // Whether it went as the browser keeps it when the page is left (`keepalive`) is kept beside it.
+        commit: (request: { readonly payload: ConfirmRequest }) =>
+          Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+            const answer = Deferred.makeUnsafe<ImportView, Refusal>()
+            const keptAlive = O.exists(init, (given) => given.keepalive === true)
+            confirms.push({ payload: request.payload, answer, keptAlive })
+            return Deferred.await(answer)
+          })
       }
     }
   }).pipe(
@@ -143,6 +152,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         sent: () =>
           A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
         pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
+        keptAlive: () => A.map(confirms, (confirm) => confirm.keptAlive),
         decide: (rowId: string) => happened(DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
         press: () => happened(DraftEvent.cases.ConfirmPressed.make({})),
         confirming: () => registry.get(confirmingImport(id)),
@@ -194,6 +204,30 @@ describe("a confirm", () => {
       const press = A.head(t.pressed())
       assertTrue(O.isSome(press), "expected the confirm's press")
       expect([S.is(ConfirmId)(press.value.commandId), press.value.seen, press.value.shown]).toEqual([true, 0, ""])
+      // Sent as the browser keeps it when the page is left: a person who leaves right after pressing still has it.
+      expect(t.keptAlive()).toEqual([true])
+    })
+  )
+
+  it.effect(
+    "carrying more decisions not saved yet than the browser can keep past the page is sent as before, whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(37)
+      const t = yield* world(id)
+      yield* settle
+      // 2,000 rows left out, and their save fails: they wait, and ride with the confirm, far over the 32 KiB kept.
+      const rows = A.map(A.range(1, 2000), (n) => `row-${n}`)
+      t.registry.set(
+        draftEvents(id),
+        DraftEvent.cases.Decided.make({ changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const)) })
+      )
+      yield* settle
+      for (const save of t.saves) yield* Deferred.fail(save.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      t.press()
+      yield* settle
+      expect(A.map(t.sent(), ({ set }) => R.size(set))).toEqual([2000])
+      expect(t.keptAlive()).toEqual([false])
     })
   )
 
@@ -220,7 +254,7 @@ describe("a confirm", () => {
       // waits while the newer picture is read.
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
         true,
-        O.some({ read: false, apart: 0, accepts: [] }),
+        O.some({ read: false, apart: 0, accepts: [], said: O.none() }),
         [],
         []
       ])
@@ -235,7 +269,7 @@ describe("a confirm", () => {
       yield* settle
       expect([t.shown(), t.heldBack(), t.confirming()]).toEqual([
         { "row-7": kept, "row-5": out },
-        O.some({ read: true, apart: 1, accepts: [] }),
+        O.some({ read: true, apart: 1, accepts: [], said: O.none() }),
         false
       ])
 
@@ -271,6 +305,37 @@ describe("a confirm", () => {
         {}
       ])
       expect(page.went).toEqual([`/?import=${id}&step=result`])
+    })
+  )
+
+  it.effect(
+    "refused at the revision it named, because a stored item changed, says the server's words and waits for nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(38)
+      const t = yield* world(id)
+      yield* settle
+      t.press()
+      yield* settle
+      const asked = t.gets.length
+      const first = yield* Effect.fromOption(A.get(t.confirms, 0))
+      const reason =
+        "SHH-9574 (Oak Foam Insert, edited) changed since this review, so nothing was changed. Look at it again before you confirm."
+      yield* Deferred.fail(first.answer, DraftMoved.make({ reason, revision: 10 }))
+      yield* settle
+      // The import is still at revision 10: no newer picture is waited for, the button is free, and the import is asked
+      // again so the review shows the item as it is now.
+      expect([t.confirming(), t.heldBack(), t.gets.length]).toEqual([
+        false,
+        O.some({ read: true, apart: 0, accepts: [], said: O.some(reason) }),
+        asked + 1
+      ])
+      const again = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(again, t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      yield* settle
+      // The person looks again and confirms: on the same revision, and the words are gone.
+      t.press()
+      yield* settle
+      expect([A.map(t.sent(), (sent) => sent.revision), t.heldBack()]).toEqual([[10, 10], O.none()])
     })
   )
 
@@ -366,7 +431,12 @@ describe("a confirm", () => {
       // the screen already holds the picture the confirm named and the button is free at once. The row goes without
       // the accept, and the import is asked for.
       expect([t.heldBack(), t.confirming(), t.gets.length]).toEqual([
-        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        O.some({
+          read: true,
+          apart: 0,
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          said: O.none()
+        }),
         false,
         asked + 1
       ])
@@ -376,7 +446,12 @@ describe("a confirm", () => {
       yield* Deferred.succeed(expectedSome4.value, t.atRevision({ revision: 11, decisions: { "row-7": kept } }))
       yield* settle
       expect([t.heldBack(), t.confirming()]).toEqual([
-        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        O.some({
+          read: true,
+          apart: 0,
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          said: O.none()
+        }),
         false
       ])
       // The row's only decision was the accept: without it, it is a decision the person never made, and nothing is

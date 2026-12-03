@@ -31,10 +31,11 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { beforeEach, vi } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-import { provideMember } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
+import { provideMember } from "@inventory/client/Member.runtime"
+import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
+import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -450,6 +451,25 @@ describe("an optimistic edit whose row leaves the screen", () => {
 })
 
 describe("an optimistic edit that answers after the person switched organization", () => {
+  it.effect(
+    "is not drawn on the new organization's screen while it is still on its way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world({})
+      yield* settle
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      yield* settle
+      expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: true })
+      t.switchTo("org_lakeside")
+      yield* settle
+      // Lakeside's own item, not waiting: the press is Prairie's.
+      expect(t.seen()).toEqual({ item: { name: "Washer", unit: "bag" }, waiting: false })
+      t.switchTo("org_prairie")
+      yield* settle
+      // Back in Prairie while the press is still out: it shows there again.
+      expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: true })
+    })
+  )
+
   it.effect(
     "takes its change off and reads nothing again: the reads on screen are the other organization's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {

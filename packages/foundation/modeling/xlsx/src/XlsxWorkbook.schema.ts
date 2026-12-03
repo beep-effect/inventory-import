@@ -164,14 +164,36 @@ export const findSheetByName: {
   return A.findFirst(sheets, (sheet) => Eq.equals(S.decodeOption(XlsxSheetNameKey)(nameOf(sheet)), comparison))
 })
 
-const forbiddenInName = /[:\\/?*[\]]/
+/**
+ * A sheet name Excel itself would take: a {@link XlsxSheetName} of at most 31 characters and none of `: \ / ? * [ ]`.
+ *
+ * @category schemas
+ */
+export const XlsxExcelSheetName = XlsxSheetName.check(
+  S.isMaxLength(31),
+  S.isPattern(/^[^:\\/?*[\]]*$/, {
+    expected: "a name without any of : \\ / ? * [ ]"
+  })
+).pipe($I.annoteSchema("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
+
+/**
+ * Runtime type of {@link XlsxExcelSheetName}.
+ *
+ * @category models
+ */
+export type XlsxExcelSheetName = typeof XlsxExcelSheetName.Type
+
+/** `XlsxExcelSheetName` on the wire. */
+export declare namespace XlsxExcelSheetName {
+  export type Encoded = string
+}
 
 /**
  * Whether Excel itself would accept a sheet name: at most 31 characters and none of `: \ / ? * [ ]`.
  *
  * @category utilities
  */
-export const fitsExcel = (name: XlsxSheetName): boolean => name.length <= 31 && !forbiddenInName.test(name)
+export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetName)(name)
 
 /**
  * Runtime type of {@link XlsxSheetName}.
@@ -299,7 +321,7 @@ const byRowNumber = Order.mapInput(Order.Number, (row: { readonly number: number
 const byColumn = Order.mapInput(Order.Number, (cell: { readonly column: number }) => cell.column)
 
 const isWritten = (cell: Pick<XlsxCell, "value" | "formula">): boolean =>
-  cell.value.kind !== "Blank" || O.isSome(cell.formula)
+  !XlsxValue.guards.Blank(cell.value) || O.isSome(cell.formula)
 
 const boundsOf: {
   (includes: (cell: XlsxRow["cells"][number]) => boolean): (sheet: Pick<XlsxWorksheet, "rows">) => O.Option<XlsxRange>
@@ -567,7 +589,7 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
 
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>
-    A.filter(workbook.sheets, (sheet) => sheet.info.state === "visible")
+    A.filter(workbook.sheets, (sheet) => XlsxSheetState.is.visible(sheet.info.state))
 }
 
 /** `XlsxWorkbook` on the wire. */

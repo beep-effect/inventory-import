@@ -13,9 +13,11 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import { constant } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -23,12 +25,12 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
+import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types"
 import { vi } from "vitest"
 import { getPlatformProxy } from "wrangler"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
+import { D1BatchMismatch, D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { throwInTest } from "@beep/test-throw"
 
@@ -196,6 +198,33 @@ it.effect(
   })
 )
 
+// Two statements sent, one answer back: the binding acknowledged only the first.
+const shortBinding = binding()
+const firstAnswer: D1Result<never> = {
+  results: [],
+  success: true,
+  meta: { duration: 0, size_after: 0, rows_read: 0, rows_written: 0, last_row_id: 0, changed_db: false, changes: 0 }
+}
+shortBinding.batch.mockResolvedValue([firstAnswer])
+
+layer(D1.layer({ db: shortBinding }))((it) => {
+  it.effect(
+    "dies naming both counts when a batch is answered for fewer statements than it sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, D1 | SqlClient.SqlClient> {
+      const sql = yield* SqlClient.SqlClient
+      const d1 = yield* D1
+      const statement = D1.statement({ Request: S.Void, Result: NoRows, execute: () => sql`SELECT 1` })
+      const exit = yield* d1.batch([statement(undefined), statement(undefined)]).pipe(Effect.exit)
+      const defects = Exit.match(exit, {
+        onSuccess: () => [],
+        onFailure: (cause) => A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect)
+      })
+      expect(defects).toEqual([D1BatchMismatch.make({ statements: 2, answers: 1 })])
+      expect(shortBinding.batch).toHaveBeenCalledTimes(1)
+    })
+  )
+})
+
 it.effect(
   "returns a typed seed error when prepare throws",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Context.Context<never>> {
@@ -343,19 +372,19 @@ it.effect(
 )
 
 it.effect(
-  "disposes once at scope exit and reports a rejection as a cleanup defect",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+  "disposes once at scope exit and drops a rejection by name at Warn",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
     const db = binding()
     const cause = new Cause.UnknownError("fixture", "Shutdown rejected")
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockRejectedValue(cause)
     vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    const log = vi.fn<(level: string, message: unknown) => void>()
     const layer = D1Test.layer(D1TestOptions.make({ migrations }))
-    const failure = yield* Effect.gen(function* () {
+    yield* Effect.gen(function* () {
       yield* Layer.build(layer)
       expect(dispose).not.toHaveBeenCalled()
-    }).pipe(Effect.scoped, Effect.sandbox, Effect.flip)
+    }).pipe(Effect.scoped, Effect.withLogger(Logger.make(({ logLevel, message }) => log(logLevel, message))))
     expect(dispose).toHaveBeenCalledTimes(1)
-    const reasons = A.filter(failure.reasons, Cause.isDieReason)
-    expect(reasons).toMatchObject([{ defect: { message: "Failed to dispose the D1 test proxy", cause } }])
+    expect(log).toHaveBeenCalledWith("Warn", expect.arrayContaining(["The D1 test proxy could not be disposed"]))
   })
 )

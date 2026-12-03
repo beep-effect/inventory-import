@@ -1,6 +1,7 @@
 /**
  * The Items page's read: the question the address asks the server, and the page of items it answers, one atom that the
- * page draws and that an item's edit (`ItemEditor.screen.tsx`) shows its save through before the server answers.
+ * page draws and that an item's edit (`ItemEditor.screen.tsx`) shows its save through before the server answers; and
+ * the table assistant's one request, which the assistant on the page sends (`TableAssistant.screen.tsx`).
  *
  * @packageDocumentation
  */
@@ -14,17 +15,20 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { parameter } from "@beep/browser/Dom.browser"
 
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { shown } from "@inventory/client/OptimisticAtoms"
+import { apiRuntime } from "@inventory/client/Api.runtime"
+import { shown } from "@inventory/client/Optimistic.atoms"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
 
 /**
  * What the Items table can be sorted and filtered by, and how its state reads in the address
@@ -113,6 +117,9 @@ export const itemsPage = shown(
   catalogApi.query(
     (api, get) => {
       const asked = get(itemsQuestion).query
+      // A search or a filter longer than the server takes is never asked: the page says the limit instead.
+      if (O.isSome(O.orElse(searchTooLongSentence(asked.globalFilter), () => filterTooLongSentence(asked.filters))))
+        return Effect.never
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           api.items.page({
@@ -135,4 +142,12 @@ export const itemsPage = shown(
     },
     { keep: "unwatched", reactivityKeys: O.some(catalogKeys.items) }
   )
+)
+
+/**
+ * One request to the table assistant, sent once: a model's answer is not asked for twice. The request comes built, as
+ * the person typed it (`TableAssistant.screen.tsx`).
+ */
+export const askAssistant = apiRuntime.fn<ViewRequest>()((payload: ViewRequest) =>
+  catalogApi.ask((api) => api.assistant.view({ payload }))
 )

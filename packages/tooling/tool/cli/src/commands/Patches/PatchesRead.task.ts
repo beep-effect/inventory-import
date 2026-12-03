@@ -10,15 +10,22 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import { literally } from "../../Sync.rules.ts"
+import { jsoncOf, readLine } from "../../Text.schema.ts"
 import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
+
+const $I = $RepoCliId.create("commands/Patches/PatchesRead.task")
 
 export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
 
@@ -55,12 +62,13 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
         files,
         Effect.fnUntraced(function* (entry): Effect.fn.Return<PatchFile, RepoError> {
           const text = yield* repo.text(entry.path)
+          const read = yield* readPatch(text)
           return patchInventory.file({
             name: entry.name,
             file: `${patchesFolder}/${folder.name}/${entry.name}`,
             absolute: entry.path,
             text,
-            read: readPatch(text)
+            read
           })
         }),
         { concurrency: 1 }
@@ -117,23 +125,46 @@ export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
  */
 export const isKeptFile = (appliesTo: string): boolean => Str.endsWith(".tgz")(appliesTo)
 
+/** The packages `bun.lock` resolves: each entry's first item is the package and its resolution, `name@resolution`. */
+class BunLock extends S.Opaque<BunLock, { readonly brand: unique symbol }>()(
+  S.Struct({
+    packages: S.Record(S.String, S.TupleWithRest(S.Tuple([S.String]), [S.Unknown])).pipe(
+      S.annotateKey({ description: "Each resolved package, its entry first naming it as name@resolution" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
+  }).pipe($I.annoteSchema("BunLock", { description: "The packages bun.lock resolves" }))
+) {}
+/** `BunLock` as it is written. */
+declare namespace BunLock {
+  export interface Encoded {
+    readonly packages?: { readonly [key: string]: readonly [string, ...ReadonlyArray<unknown>] }
+  }
+}
+
+/** `bun.lock` as it is written: JSON with trailing commas. */
+const BunLockText = jsoncOf(BunLock)
+
 /**
- * Every resolution `bun.lock` holds for a package, from the lockfile's text: what follows `name@` at the start of
- * a package's entry.
+ * Every resolution `bun.lock` holds for a package, from the lockfile's text: what follows `name@` in the first item
+ * of a package's entry. A lockfile that does not read holds none.
  *
  * @example
- * resolutionsOf("effect")('"effect": ["effect@4.1.5", "", {}, "sha512-…"],') // ["4.1.5"]
+ * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // ["4.1.5"]
  *
  * @category rules
  */
 export const resolutionsOf =
   (name: string) =>
-  (lock: string): ReadonlyArray<string> =>
-    A.dedupe(
-      A.flatMap(A.fromIterable(Str.matchAll(new RegExp(`\\["${literally(name)}@([^"]+)"`, "g"))(lock)), (match) =>
-        O.toArray(O.fromNullishOr(match[1]))
+  (lock: string): ReadonlyArray<string> => {
+    const named = `${name}@`
+    return A.dedupe(
+      A.flatMap(O.toArray(S.decodeOption(BunLockText)(lock)), ({ packages }) =>
+        A.filterMap(R.values(packages), ([resolved]) =>
+          Str.startsWith(named)(resolved) ? Result.succeed(Str.slice(named.length)(resolved)) : Result.failVoid
+        )
       )
     )
+  }
 
 /** What a tool wrote, as one line a person can read beside a path: its first line that says something. */
 export const firstLine = (said: string): string =>
@@ -161,7 +192,7 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
   return yield* Effect.acquireUseRelease(
     Effect.gen(function* () {
       const made = yield* repo.run("mktemp", ["-d"])
-      const dir = Str.trim(made.stdout)
+      const dir = yield* readLine(made.stdout)
       if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
       return dir
     }),

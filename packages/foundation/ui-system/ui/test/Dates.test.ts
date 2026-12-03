@@ -4,8 +4,6 @@
  */
 
 import * as DateTime from "effect/DateTime"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { afterAll, expect, it, vi } from "vitest"
 
@@ -20,19 +18,17 @@ it.each([
   { name: "whenShort", format: whenShort }
 ])("$name shows the year only for a date outside the current local year", ({ format }) => {
   const now = DateTime.makeUnsafe("2026-01-01T09:00:00Z")
-  const current = "2026-01-01T08:15:00Z"
-  const previous = "2026-01-01T07:45:00Z"
-  const read = S.decodeResult(S.DateTimeUtcFromString)
+  const current = DateTime.makeUnsafe("2026-01-01T08:15:00Z")
+  const previous = DateTime.makeUnsafe("2026-01-01T07:45:00Z")
 
   const currentLabel = format(current, now)
   const previousLabel = format(previous, now)
   const currentDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
   const previousDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
-  expect(currentLabel).toContain(currentDay.format(DateTime.toDateUtc(DateTime.makeUnsafe(current))))
+  expect(currentLabel).toContain(currentDay.format(DateTime.toDateUtc(current)))
   expect(currentLabel).not.toContain("2026")
-  expect(previousLabel).toContain(previousDay.format(DateTime.toDateUtc(DateTime.makeUnsafe(previous))))
-  expect(format(now)(Result.getOrThrow(read(current)))).toBe(currentLabel)
-  expect(format(now)(Result.getOrThrow(read(previous)))).toBe(previousLabel)
-  expect(format(current, DateTime.makeUnsafe(previous))).toContain("2026")
-  expect(format("unreadable date", now)).toBe("unreadable date")
+  expect(previousLabel).toContain(previousDay.format(DateTime.toDateUtc(previous)))
+  expect(format(now)(current)).toBe(currentLabel)
+  expect(format(now)(previous)).toBe(previousLabel)
+  expect(format(current, previous)).toContain("2026")
 })

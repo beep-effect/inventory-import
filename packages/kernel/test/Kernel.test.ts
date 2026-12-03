@@ -58,7 +58,9 @@ describe("requireRole", () => {
       const refused = yield* attempt("admin", O.some(run), "editor")
       expect(S.is(Forbidden)(refused)).toBe(true)
       expect(refused.required).toBe("editor")
-      expect(refused.reason).toBe("Proposer acts for you with at most the viewer role. This needs the editor role.")
+      expect(refused.reason).toBe(
+        "Proposer acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue."
+      )
     })
   )
 
@@ -190,6 +192,55 @@ describe("RequestSource codec", () => {
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: ["method"] }])
     })
   )
+})
+
+// What a refused request's warning says about where it came from. Both headers are the sender's text: one a browser
+// could have sent is written as it came, any other as "unreadable", so a forged header never reaches the log.
+describe("RequestSource.said", () => {
+  // The headers as a request carries them: either may be absent.
+  const said = ({ origin, fetchSite }: { readonly origin?: string; readonly fetchSite?: string }) =>
+    RequestSource.said(
+      RequestSource.make({
+        method: "POST",
+        own: [],
+        origin: O.fromUndefinedOr(origin),
+        fetchSite: O.fromUndefinedOr(fetchSite)
+      })
+    )
+
+  it.each(["https://elsewhere.example", "http://localhost:5320", "https://elsewhere.example:8443", "null"])(
+    "writes the origin %s as it came",
+    (origin) => {
+      expect(said({ origin })).toStrictEqual({ "http.origin": origin })
+    }
+  )
+
+  it.each([
+    "https://someone:secret@elsewhere.example",
+    "https://elsewhere.example/path",
+    "https://elsewhere.example?next=1",
+    "https://elsewhere.example#top",
+    "https://elsewhere.example/",
+    "javascript:alert(1)",
+    "file://elsewhere",
+    "HTTPS://ELSEWHERE.EXAMPLE",
+    "not an origin",
+    `https://${Str.repeat(300)("a")}.example`
+  ])("writes the origin %s as unreadable", (origin) => {
+    expect(said({ origin })).toStrictEqual({ "http.origin": "unreadable" })
+  })
+
+  it.each(["same-origin", "same-site", "cross-site", "none"])("writes the fetch site %s as it came", (fetchSite) => {
+    expect(said({ fetchSite })).toStrictEqual({ "http.sec_fetch_site": fetchSite })
+  })
+
+  it.each(["Cross-Site", "cross-site x", "", "elsewhere"])("writes the fetch site '%s' as unreadable", (fetchSite) => {
+    expect(said({ fetchSite })).toStrictEqual({ "http.sec_fetch_site": "unreadable" })
+  })
+
+  it("leaves out a header the request did not carry", () => {
+    expect(said({})).toStrictEqual({})
+  })
 })
 
 // Which requests may write. The claim that would hurt most if wrong: a write that a page on another site made the

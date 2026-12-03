@@ -40,16 +40,16 @@ const facts = (fields: Partial<Parameters<typeof SessionFacts.make>[0]> = {}) =>
     threadTitle: O.some("Session Title in PR Provenance Footer"),
     sessionName: O.some("Session Title in PR Provenance Footer"),
     harness: "claude-code",
-    entrypoint: "t3-code",
-    model: "claude-fable-5-2",
+    entrypoint: O.some("t3-code"),
+    model: O.some("claude-fable-5-2"),
     ...fields
   })
 
 const context = (fields: Partial<StampContext> = {}): StampContext =>
   stampContext({
     pr: O.some(42),
-    branch: "quality/step-5-transitions",
-    workspace: "inventory-import",
+    branch: O.some("quality/step-5-transitions"),
+    workspace: O.some("inventory-import"),
     packets: O.some(packetsOf(["goals/quality/PLAN.md"])),
     facts: facts(),
     role: "opened",
@@ -66,8 +66,8 @@ const footerOf: {
 } = dual(2, (sessions: ReadonlyArray<Session>, { fields = {} }: FooterOfOptions): Footer =>
   Footer.make({
     pr: O.some(42),
-    branch: "quality/step-5-transitions",
-    workspace: "inventory-import",
+    branch: O.some("quality/step-5-transitions"),
+    workspace: O.some("inventory-import"),
     packets: packetsOf(["goals/quality/PLAN.md"]),
     sessions,
     ...fields
@@ -105,7 +105,7 @@ describe("the visible footer", () => {
         threadId: O.some("thread-0"),
         threadTitle: O.some("Quality step 5: transitions"),
         sessionName: O.some("quality-5"),
-        model: "claude-opus-5-5"
+        model: O.some("claude-opus-5-5")
       },
       "opened",
       0
@@ -123,15 +123,15 @@ describe("the visible footer", () => {
     const lines = visibleLines(
       footerOf(
         [
-          line({ threadId: O.none(), threadTitle: O.none(), sessionName: O.none(), model: "unknown" }, "opened", 2),
+          line({ threadId: O.none(), threadTitle: O.none(), sessionName: O.none(), model: O.none() }, "opened", 2),
           line(
             {
               threadId: O.none(),
               threadTitle: O.none(),
               sessionName: O.some("refactor"),
               harness: "codex",
-              entrypoint: "codex-tui",
-              model: "gpt-6.2-sol"
+              entrypoint: O.some("codex-tui"),
+              model: O.some("gpt-6.2-sol")
             },
             "pushed",
             1
@@ -313,14 +313,14 @@ describe("merging the current session", () => {
       context({
         role: "pushed",
         now: at(9),
-        facts: facts({ threadTitle: O.some("Renamed"), model: "claude-opus-5-5" })
+        facts: facts({ threadTitle: O.some("Renamed"), model: O.some("claude-opus-5-5") })
       })
     )
     expect(A.length(after.sessions)).toBe(1)
     const only = A.getUnsafe(after.sessions, 0)
     expect(only.role).toBe("opened")
     assertSome(only.threadTitle, "Renamed")
-    expect(only.model).toBe("claude-opus-5-5")
+    assertSome(only.model, "claude-opus-5-5")
     expect(DateTime.toEpochMillis(only.stampedAt)).toBe(9000)
   })
 
@@ -343,7 +343,7 @@ describe("merging the current session", () => {
     const before = footerOf([line({}, "opened", 0)], {})
     const after = merged(
       O.some(before),
-      context({ now: at(5), facts: facts({ threadTitle: O.none(), sessionName: O.none(), model: "unknown" }) })
+      context({ now: at(5), facts: facts({ threadTitle: O.none(), sessionName: O.none(), model: O.none() }) })
     )
     expect(S.toEquivalence(Footer)(after, before)).toBe(true)
   })

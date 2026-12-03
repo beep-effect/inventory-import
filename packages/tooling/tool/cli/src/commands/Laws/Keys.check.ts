@@ -13,11 +13,11 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -87,9 +87,8 @@ export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
 export const keys = Effect.fn("Keys.keys")(function* (): Effect.fn.Return<ReadonlyArray<KeysFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", pattern, "--", "."])
-  const found = A.map(A.filter(Str.split("\n")(answer.stdout), Str.isNonEmpty), (line) =>
-    A.join(A.take(Str.split(":")(line), 2), ":")
-  )
+  const hits = yield* readGrepHits(answer.stdout)
+  const found = A.map(hits, ({ file, line }) => `${file}:${line}`)
   return A.isArrayNonEmpty(found)
     ? A.prepend<KeysFinding, KeysFinding>(
         A.map(found, (place) => KeysFinding.cases.At.make({ place })),

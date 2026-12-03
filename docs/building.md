@@ -35,9 +35,9 @@ Design in this order. Do not start from the UI.
    `src/server/App.layer.ts`.
 5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once in the module's `.atoms.ts`:
    `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
-   `makeApiAtoms` in `@inventory/client/Api`), read with `useAtomValue`, with loading, empty and error states; what a
+   `makeApiAtoms` in `@inventory/client/Api.runtime`), read with `useAtomValue`, with loading, empty and error states; what a
    write changed is said with `invalidate(keys)`. A write of a value the person chose is optimistic through
-   `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx` or the People page's role
+   `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx` or the People page's role
    change); a write whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its
    progress instead. A screen's own state is an atom too ("UI" in [ui](ui.md), "State is atoms"). A new page is one line in
    `appPages` and one branch in `Workspace.component.tsx`.
@@ -185,7 +185,7 @@ Sign-in is Better Auth: `@inventory/access-host/SessionIdentity` turns the sessi
 ([docs/auth.md](auth.md)). `HeaderIdentity` in `@inventory/access-host/AccessTest` (a header names the member) is
 for tests only. The browser
 asks who is signed in once (the `session` atom of `@inventory/access-web/Session`, `GET /api/v1/identity/session`; a
-screen reads `member` from `@inventory/client/MemberAtoms`). Every read is kept per member and organization, so
+screen reads `member` from `@inventory/client/Member.atoms`). Every read is kept per member and organization, so
 another account or another organization starts from nothing, and a sign-out lets every read go. What must stay real
 in every new endpoint:
 

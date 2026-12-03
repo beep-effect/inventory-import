@@ -404,7 +404,7 @@ const fromRecords: {
       cells: A.getSomes(
         A.map(headings, (heading, column) =>
           O.map(
-            O.filter(R.get(record, heading), (value) => value.kind !== "Blank"),
+            O.filter(R.get(record, heading), (value) => !XlsxValue.guards.Blank(value)),
             (value) => XlsxCell.make({ column, value })
           )
         )

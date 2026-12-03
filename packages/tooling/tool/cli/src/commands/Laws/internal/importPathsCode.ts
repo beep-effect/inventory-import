@@ -35,6 +35,7 @@ import {
   walkTree as walk
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
+import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
 import { nameOf, nodes, typeIs } from "./tryCode.ts"
 
@@ -194,7 +195,7 @@ const exportedAs: {
 /**
  * The name a consumer imports a package's file by, when the package exports it (IM-4).
  *
- * @example exportName({ owner, file: "packages/review/src/Kept.atoms.ts" }) // O.some("@inventory/review/Kept")
+ * @example exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // O.some("@inventory/review/Kept/Kept.atoms")
  */
 export const exportName = (input: { readonly owner: Owner; readonly file: string }): O.Option<string> =>
   exportedAs(input.owner, input.file)
@@ -346,7 +347,7 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
     const type = A.every(specifiers, (specifier) => specifier.type)
     const write = reactLine(name, source, type)
     return A.flatMap(specifiers, (specifier): ReadonlyArray<Hit> => {
-      if (specifier.kind === "namespace") {
+      if (BoundName.guards.Namespace(specifier)) {
         return specifier.local === name
           ? []
           : [
@@ -357,19 +358,17 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
               }
             ]
       }
-      return O.contains(
-        A.findFirst(specifiers, (one) => one.kind !== "namespace"),
-        specifier
+      const picked = A.filter(
+        specifiers,
+        (one): one is BoundName.Default | BoundName.Named => !BoundName.guards.Namespace(one)
       )
+      return A.isReadonlyArrayNonEmpty(picked) && O.contains(A.head(picked), specifier)
         ? [
             {
               offset: node.start,
               inComment: false,
               fault: ImportFault.cases.ReactNamed.make({
-                imported: A.map(
-                  A.filter(specifiers, (one) => one.kind !== "namespace"),
-                  (one) => (one.kind === "default" ? "default" : one.imported)
-                ),
+                imported: A.map(picked, (one) => (BoundName.guards.Default(one) ? "default" : one.imported)),
                 source,
                 write,
                 name
@@ -502,7 +501,7 @@ const reactEdits: {
       const from = O.getOrElse(sourceOf(declaration), () => "")
       return A.some(
         specifiersOf(declaration),
-        (specifier) => specifier.kind !== "namespace" || specifier.local !== reactNames[from]
+        (specifier) => !BoundName.guards.Namespace(specifier) || specifier.local !== reactNames[from]
       )
     })
     if (A.isReadonlyArrayEmpty(wrong)) return { edits: [], left: [] }
@@ -517,7 +516,7 @@ const reactEdits: {
         const from = O.getOrElse(sourceOf(declaration), () => "")
         const name = reactNames[from] ?? ""
         return A.flatMap(specifiersOf(declaration), (specifier) =>
-          specifier.kind === "named"
+          BoundName.guards.Named(specifier)
             ? [[specifier.local, `${name}.${specifier.imported}`] as const]
             : specifier.local !== name
               ? [[specifier.local, name] as const]

@@ -55,8 +55,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsSaved } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
@@ -66,6 +65,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -76,7 +76,10 @@ import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
-type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }
+type Around = {
+  readonly before: O.Option<Effect.Effect<unknown, StorageUnavailable>>
+  readonly after: O.Option<Effect.Effect<unknown, StorageUnavailable>>
+}
 
 /** One entry per coming batch of the D1 store, in order; an empty entry lets that batch go as it is. */
 const coming = MutableRef.make<ReadonlyArray<Around>>([])
@@ -91,13 +94,17 @@ const around = (entries: ReadonlyArray<Around>) =>
     MutableRef.set(sent, 0)
   })
 
-const runInside = (effect: O.Option<Effect.Effect<unknown>>): Effect.Effect<void> =>
+const runInside = (effect: O.Option<Effect.Effect<unknown, StorageUnavailable>>): Effect.Effect<void> =>
   O.match(effect, {
     onNone: () => Effect.void,
     onSome: (effect) =>
       Effect.suspend(() => {
         MutableRef.set(inside, true)
-        return Effect.asVoid(effect).pipe(Effect.ensuring(Effect.sync(() => MutableRef.set(inside, false))))
+        return Effect.asVoid(effect).pipe(
+          // A refusal from a test's own write is that test failing.
+          Effect.catchTag("StorageUnavailable", Effect.die),
+          Effect.ensuring(Effect.sync(() => MutableRef.set(inside, false)))
+        )
       })
   })
 
@@ -127,7 +134,10 @@ const SteppedD1 = Layer.effect(
 )
 
 type Step = "decide"
-type Between = { readonly before: Step; readonly run: (store: ImportStore["Service"]) => Effect.Effect<unknown> }
+type Between = {
+  readonly before: Step
+  readonly run: (store: ImportStore["Service"]) => Effect.Effect<unknown, StorageUnavailable>
+}
 
 /** What runs once, just before the store's next save. */
 const between = MutableRef.make(O.none<Between>())
@@ -201,8 +211,6 @@ const Around = Layer.effect(
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const choices: ImportStoreShape["choices"] = inner.choices
-    const moves: ImportStoreShape["moves"] = inner.moves
-    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
     const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
@@ -230,7 +238,7 @@ const Around = Layer.effect(
       ) => {
         const perform = Effect.fn("Around.decide")(function* (
           ...args: Parameters<ImportStoreShape["decide"]>
-        ): Effect.fn.Return<Decided, never> {
+        ): Effect.fn.Return<Decided, StorageUnavailable> {
           yield* first("decide")
           return yield* inner.decide(...args)
         })
@@ -250,8 +258,6 @@ const Around = Layer.effect(
       remove,
       decisions,
       choices,
-      moves,
-      takenBack,
       matchColumn,
       createdRows,
       reopen,
@@ -298,19 +304,19 @@ const marcusSaves: {
   (
     id: string,
     set: Readonly<Record<string, RowDecisionFlags.Encoded>>
-  ): (store: ImportStore["Service"]) => Effect.Effect<Decided>
+  ): (store: ImportStore["Service"]) => Effect.Effect<Decided, StorageUnavailable>
   (
     store: ImportStore["Service"],
     id: string,
     set: Readonly<Record<string, RowDecisionFlags.Encoded>>
-  ): Effect.Effect<Decided>
+  ): Effect.Effect<Decided, StorageUnavailable>
 } = dual(
   3,
   (
     store: ImportStore["Service"],
     id: string,
     set: Readonly<Record<string, RowDecisionFlags.Encoded>>
-  ): Effect.Effect<Decided> =>
+  ): Effect.Effect<Decided, StorageUnavailable> =>
     Effect.flatMap(store.find(id, prairie), (draft) => {
       const valueOption = draft
       assertTrue(O.isSome(valueOption), "expected value to be present")
@@ -397,14 +403,14 @@ interface SuggestionPlacement {
 
 /** A suggestion for row 2 of the import, stored through the suggestion store with its audit line. */
 const suggestionStored: {
-  (options: SuggestionPlacement): (suggestions: SuggestionStore["Service"]) => Effect.Effect<void>
-  (suggestions: SuggestionStore["Service"], options: SuggestionPlacement): Effect.Effect<void>
+  (options: SuggestionPlacement): (suggestions: SuggestionStore["Service"]) => Effect.Effect<void, StorageUnavailable>
+  (suggestions: SuggestionStore["Service"], options: SuggestionPlacement): Effect.Effect<void, StorageUnavailable>
 } = dual(
   2,
   Effect.fn("suggestionStored")(function* (
     suggestions: SuggestionStore["Service"],
     { importId, ids }: SuggestionPlacement
-  ): Effect.fn.Return<void, never> {
+  ): Effect.fn.Return<void, StorageUnavailable> {
     const at = yield* DateTime.now
     yield* suggestions.store(
       StoreSuggestions.make({
@@ -498,6 +504,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -561,6 +568,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -614,6 +622,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -678,6 +687,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -749,6 +759,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -840,6 +851,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -919,6 +931,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1009,6 +1022,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -1051,6 +1065,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1092,6 +1107,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1137,6 +1153,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1244,6 +1261,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1287,6 +1305,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1340,6 +1359,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1417,6 +1437,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1501,6 +1522,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1592,6 +1614,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1634,6 +1657,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1666,6 +1690,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | {
@@ -1706,6 +1731,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1758,6 +1784,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1779,7 +1806,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const saved = yield* client.imports.decide({ params, payload: waited(view) }).pipe(as("mem_dana"))
       // Two batches: the first found another save since its comparison, though the draft's revision had not moved.
       expect([first, MutableRef.get(sent), saved.decidedSince, saved.changed]).toEqual([
-        decisionsSaved({ revision: view.revision + 1, changed: true }),
+        Decided.cases.saved.make({ revision: view.revision + 1, changed: true }),
         2,
         [],
         true
@@ -1813,6 +1840,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

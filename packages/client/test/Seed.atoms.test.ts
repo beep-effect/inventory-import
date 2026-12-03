@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -30,8 +30,8 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { Query } from "@inventory/client/Api"
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import type { Query } from "@inventory/client/Api.runtime"
+import { makeApiAtoms, provideApi } from "@inventory/client/Api.runtime"
 
 import {
   answersAfter,
@@ -401,6 +401,48 @@ describe("a read let go after the screen left it", () => {
   )
 })
 
+describe("a read two registries show for the same member", () => {
+  it.effect(
+    "stays readable and can be asked again in the one still showing it when the other is disposed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world({})
+      const second = yield* registryOnTestClock({ api: t.layer, initialValues: [], idleTTL: O.some(50) })
+      second.mount(t.rows)
+      t.registry.mount(t.rows)
+      yield* pass("50 millis")
+      assertSome(t.rows.peek(second), "server's rows 1")
+      t.registry.dispose()
+      yield* settle
+      const asked = t.reads()
+      assertSome(t.rows.peek(second), "server's rows 1")
+      t.rows.askAgain(second, O.none())
+      yield* pass("50 millis")
+      expect(t.reads()).toBe(asked + 1)
+    })
+  )
+
+  it.effect(
+    "keeps each registry's hold when the other's screen leaves after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* libraryClockFaked
+      const t = yield* world({})
+      const second = yield* registryOnTestClock({ api: t.layer, initialValues: [], idleTTL: O.some(50) })
+      const leaveFirst = t.registry.mount(t.rows)
+      const leaveSecond = second.mount(t.rows)
+      yield* pass("10 millis")
+      leaveFirst()
+      leaveSecond()
+      // The library's clock, past the idle sweep (50 ms) twice: once for the screens' atoms, whose leave takes each
+      // registry's five-minute hold, and once for anything a hold let go of. Each hold keeps its own registry's read.
+      yield* libraryTimePasses("300 millis")
+      yield* libraryTimePasses("300 millis")
+      assertSome(t.rows.peek(t.registry), "server's rows 1")
+      assertSome(t.rows.peek(second), "server's rows 2")
+      expect(t.reads()).toBe(2)
+    })
+  )
+})
+
 describe("asking again for an answer no older than a write", () => {
   it.effect(
     "with no request out, the server is asked now",
@@ -494,7 +536,9 @@ it.effect(
       leave()
       t.rows.letGo(t.registry)
       yield* libraryTimePasses("200 millis")
-      expect(t.registry.getNodes().size).toBeLessThanOrEqual(5)
+      // What stays for the registry's life, whatever the count of reads let go: among them each query's held
+      // answers given to it and its holds for reads nobody looks at (`givenHeld`, `keptIn`).
+      expect(t.registry.getNodes().size).toBeLessThanOrEqual(6)
     }
   })
 )

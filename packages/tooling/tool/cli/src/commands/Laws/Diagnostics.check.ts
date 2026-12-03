@@ -212,7 +212,7 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Ef
           return O.match(standingWords(standing.value, diagnosticsLedger), {
             onNone: () => [],
             onSome: (words) =>
-              A.of(DiagnosticsFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing.value) }))
+              A.of(DiagnosticsFinding.cases.Standing.make({ file, words, grew: Standing.guards.Grew(standing.value) }))
           })
         }
         return A.map(A.dedupe(lines), (line) => DiagnosticsFinding.cases.At.make({ place: `${file}:${line}` }))

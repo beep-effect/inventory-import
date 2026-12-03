@@ -98,9 +98,10 @@ export declare namespace Removed {
  * @category models
  * @since 0.0.0
  */
-export const State = S.Union([Absent, Stored, Removed])
-  .annotate({ description: "What one item of one organization holds" })
-  .pipe(S.toTaggedUnion("status"))
+export const State = S.Union([Absent, Stored, Removed]).pipe(
+  S.annotate({ description: "What one item of one organization holds" }),
+  S.toTaggedUnion("status")
+)
 /**
  * The decoded value of `State`: `Absent`, `Stored` or `Removed`, told apart by `status`.
  *

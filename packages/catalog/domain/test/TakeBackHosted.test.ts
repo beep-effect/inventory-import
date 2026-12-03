@@ -52,6 +52,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TakeBackItems } from "../src/Item/TakeBackItems.saga.ts"
 import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
@@ -96,7 +97,9 @@ type Edit = "none" | "inModel" | "inD1Only"
  * Confirms the plan on the hosted `Catalog` (the bolt stored first, as the replace expects), lets the items be written,
  * edits the created item when asked, presses Take back, lets the walk run, and reopens.
  */
-const takenBackThenReopened = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Ran, never, Scope.Scope> {
+const takenBackThenReopened = Effect.fnUntraced(function* (
+  edit: Edit
+): Effect.fn.Return<Ran, StorageUnavailable, Scope.Scope> {
   const warned: Array<{ readonly message: unknown; readonly said: unknown }> = []
   const keepingWarnings = Logger.layer([
     Logger.make(({ logLevel, message }) => {
@@ -229,7 +232,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (edit: Edit): Effect.f
 describe("a take-back on the hosted Catalog", () => {
   it.effect(
     "walks the items, records ItemsTakenBack, and the import is then reopened",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* takenBackThenReopened("none")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
@@ -244,7 +247,7 @@ describe("a take-back on the hosted Catalog", () => {
 
   it.effect(
     "an item edited since the confirm is counted kept and named by its row, and the reopen still goes through",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* takenBackThenReopened("inModel")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
@@ -264,7 +267,7 @@ describe("a take-back on the hosted Catalog", () => {
 
   it.effect(
     "an item D1 kept and the model never saw changed is removed by the walk, and the disagreement is logged once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* takenBackThenReopened("inD1Only")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({ result: { removed: 1, restored: 1, kept: 0, keptRows: [] } })

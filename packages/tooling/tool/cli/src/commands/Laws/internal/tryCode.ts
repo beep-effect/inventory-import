@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -26,7 +27,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, parseFailure, unreadable } from "./budget.ts"
+import { LawRead, Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */
@@ -48,6 +49,33 @@ export const child: {
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 /** The `name` of a node (an identifier's), or "" when it has none. */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
+/** A node that holds a text `value`: a string literal, an import's source. */
+class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
+  S.Struct({ value: S.String }).pipe(
+    $RepoCliId
+      .create("commands/Laws/internal/tryCode")
+      .annoteSchema("StringValued", { description: "A node of the syntax tree whose value is a text" })
+  )
+) {}
+
+const decodeStringValued = S.decodeUnknownOption(StringValued)
+
+/**
+ * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
+ * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ */
+export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
+
+/** A module specifier's text, or "" when the node holds none. */
+export const sourceOf = (statement: Node): string =>
+  O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
+
+/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
+export const specifierName = (node: O.Option<Node>): string =>
+  O.match(node, {
+    onNone: () => "",
+    onSome: (named) => (named.type === "Literal" ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named))
+  })
 /** Whether a node is of one of these types. */
 export const typeIs: {
   (types: ReadonlyArray<string>): (node: Node) => boolean
@@ -60,13 +88,17 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+export const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tryCode")
     .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
 )
-type TryForm = typeof TryForm.Type
-export type { TryForm }
+/** The decoded value of `TryForm`. */
+export type TryForm = typeof TryForm.Type
+/** The encoded value of `TryForm`, written out. */
+export declare namespace TryForm {
+  export type Encoded = "catch" | "finally" | "both"
+}
 
 /** The scanner's form field carried into rule findings. */
 export const formField = {
@@ -82,13 +114,8 @@ export interface StatementAt<Form> {
   readonly inExample: boolean
 }
 
-/** What reading one file gives: the statements, or where and why the law stopped. */
-export interface StatementsRead<Form> {
-  /** The statements, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<StatementAt<Form>>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`). */
+export type StatementsRead<Form> = LawRead<StatementAt<Form>>
 
 /** One statement found in a piece of code: its offset there, and its form. */
 export interface Statement<Form> {
@@ -240,6 +267,24 @@ const closesFence: {
   })
 )
 
+/** Where a line outside a fence is: in prose, or in an `@example`. */
+type Section = Data.TaggedEnum<{
+  readonly Prose: {}
+  readonly Example: {}
+}>
+const Section = Data.taggedEnum<Section>()
+
+/**
+ * Where the scan of a doc comment is: in prose, in an `@example`, or in a fence (its mark, whether it holds code, and
+ * the section it returns to when it closes).
+ */
+type ScanState = Data.TaggedEnum<{
+  readonly Prose: {}
+  readonly Example: {}
+  readonly Fence: { readonly mark: string; readonly code: boolean; readonly after: Section }
+}>
+const ScanState = Data.taggedEnum<ScanState>()
+
 /**
  * The code examples of one doc comment, whose text (what is between its opening and closing marks) starts on `line`:
  * each fenced block of code (three or more backticks or tildes, its language the first word after them, an attribute
@@ -253,9 +298,7 @@ const examplesOf: {
   const examples: Array<Example> = []
   let lines: Array<string> = []
   let first = 0
-  // Outside a fence: in prose, or in an `@example`. In a fence: its mark, whether it holds code, and where it returns.
-  let outside: "prose" | "example" = "prose"
-  let fence: O.Option<{ readonly mark: string; readonly code: boolean }> = O.none()
+  let state: ScanState = ScanState.Prose()
   const close = (): void => {
     if (A.some(lines, (text) => Str.isNonEmpty(Str.trim(text)))) {
       examples.push({ code: A.join(lines, "\n"), line: first })
@@ -265,35 +308,41 @@ const examplesOf: {
   A.forEach(Str.split("\n")(value), (raw, index) => {
     const text = Str.replace(/^\s*\*? ?/, "")(raw)
     const here = line + index
-    if (O.isSome(fence)) {
-      if (closesFence(text, fence.value.mark)) {
+    /** One line outside a fence, in `section`: a fence opens, a tag starts a section, or an example goes on. */
+    const outside = (section: Section): ScanState => {
+      const opening = fenceOpening(text)
+      if (O.isSome(opening)) {
         close()
-        fence = O.none()
-      } else if (fence.value.code) lines.push(text)
-      return
-    }
-    const opening = fenceOpening(text)
-    if (O.isSome(opening)) {
-      close()
-      fence = opening
-      first = here + 1
-      return
-    }
-    const tag = Str.match(/^\s*@(\w+)/)(text)
-    if (O.isSome(tag) && (outside === "prose" || A.contains(blockTags, `${tag.value[1]}`))) {
-      close()
-      outside = tag.value[1] === "example" ? "example" : "prose"
-      if (outside === "example") {
+        first = here + 1
+        return ScanState.Fence({ ...opening.value, after: section })
+      }
+      const tag = Str.match(/^\s*@(\w+)/)(text)
+      if (O.isSome(tag) && (Section.$is("Prose")(section) || A.contains(blockTags, `${tag.value[1]}`))) {
+        close()
+        if (tag.value[1] !== "example") return ScanState.Prose()
         lines.push(Str.replace(/^\s*@example\s?/, "")(text))
         first = here
+        return ScanState.Example()
       }
-      return
+      if (Section.$is("Example")(section)) {
+        // Code after a fence, under the same `@example`, is an example of its own, from its first line.
+        if (A.isArrayEmpty(lines)) first = here
+        lines.push(text)
+      }
+      return section
     }
-    if (outside === "example") {
-      // Code after a fence, under the same `@example`, is an example of its own, from its first line.
-      if (A.isArrayEmpty(lines)) first = here
-      lines.push(text)
-    }
+    state = ScanState.$match(state, {
+      Fence: (fence): ScanState => {
+        if (closesFence(text, fence.mark)) {
+          close()
+          return fence.after
+        }
+        if (fence.code) lines.push(text)
+        return fence
+      },
+      Prose: (): ScanState => outside(Section.Prose()),
+      Example: (): ScanState => outside(Section.Example())
+    })
   })
   close()
   return examples
@@ -553,16 +602,16 @@ export const readStatements = <Form>(input: {
   const unreadAt: {
     (options: { readonly line?: number }): (stopped: Stopped) => StatementsRead<Form>
     (stopped: Stopped, options: { readonly line?: number }): StatementsRead<Form>
-  } = dual(2, (stopped: Stopped, { line = lineAt(stopped.at) }: { readonly line?: number }): StatementsRead<Form> => ({
-    found: [],
-    unread: O.some({ line, unread: stopped.unread })
-  }))
+  } = dual(2, (stopped: Stopped, { line = lineAt(stopped.at) }: { readonly line?: number }): StatementsRead<Form> =>
+    LawRead.Stopped({ line, unread: stopped.unread })
+  )
   const refused = unreadable(source)
   if (refused !== undefined) return unreadAt(refused, {})
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value, {})
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (O.isNone(whole.program))
+    return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
@@ -590,7 +639,7 @@ export const readStatements = <Form>(input: {
       for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
     }
   }
-  return { found: A.sort(found, byLine<Form>()), unread: O.none() }
+  return LawRead.Read({ found: A.sort(found, byLine<Form>()) })
 }
 
 /**

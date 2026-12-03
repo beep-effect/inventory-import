@@ -7,11 +7,15 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type * as Tracer from "effect/Tracer"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
-import { MetricLabel, Outcome, SpanKey } from "@beep/observability/Keys"
+import { MetricLabel, Outcome, SpanKey, SpanKind } from "@beep/observability/Keys"
+import { LogFormat } from "@beep/observability/Logging"
 
 describe("the key registry", () => {
   it("counts rows by the five outcome words the screens use, then by what a confirm stores", () => {
@@ -55,4 +59,17 @@ describe("the key registry", () => {
     expect(S.is(SpanKey)("import.row")).toBe(false)
     expect([attributes, nested].length).toBe(2)
   })
+
+  it.effect(
+    "names a span's kind as Effect's tracer does, and a log format as the setting writes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const kinds: ReadonlyArray<Tracer.SpanKind> = SpanKind.literals
+      expect(kinds).toEqual(["internal", "server", "client", "producer", "consumer"])
+      yield* new TestSchema.Asserts(SpanKind).decoding().succeedEffect("server")
+      yield* new TestSchema.Asserts(LogFormat).decoding().succeedEffect("logfmt")
+      yield* new TestSchema.Asserts(LogFormat)
+        .decoding()
+        .failEffect("xml", "Expected @beep/observability/Logging/LogFormat")
+    })
+  )
 })

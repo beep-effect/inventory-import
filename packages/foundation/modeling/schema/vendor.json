@@ -18,7 +18,8 @@
     "./SchemaUtils/toEquivalence": "./src/SchemaUtils/toEquivalence.ts",
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
-    "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts"
+    "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
+    "./Wire": "./src/Wire.schema.ts"
   },
   "files": [
     {
@@ -160,6 +161,9 @@
     }
   ],
   "local": [
+    "src/Wire.schema.ts",
+    "test/Wire.openapi.test.ts",
+    "test/Wire.test.ts",
     "test/support/fcRuns.ts"
   ]
 }

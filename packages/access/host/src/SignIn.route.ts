@@ -29,6 +29,7 @@ import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
@@ -92,7 +93,11 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
     reason: "This request came from another site, so it was refused. Open the app itself and try again there."
   }),
   { status: 403 }
-).pipe(Effect.orDie)
+).pipe(
+  Effect.catchTag("HttpBodyError", () =>
+    Effect.die(Invariant.make({ message: "The 403 for a cross-site sign-in request did not encode" }))
+  )
+)
 
 /** Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. */
 export const SignInRoute = BetterAuth.route({
@@ -111,10 +116,18 @@ export const SignInRoute = BetterAuth.route({
         }),
         own: [...O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin)), ...O.toArray(publicOrigin)]
       }
-      const source = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.orDie)
+      // The method and the headers are the sender's: one the source's schema refuses (a method of over 16
+      // characters, say) is refused as a request from another site, never answered as our fault.
+      const read = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.option)
+      if (O.isNone(read)) {
+        yield* Effect.logWarning("Refused a sign-in request whose method or origin could not be read")
+        const unread = yield* refused
+        return O.some(unread)
+      }
+      const source = read.value
       if (RequestSource.allows(source)) return O.none()
       yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
-        Effect.annotateLogs(R.getSomes({ "http.origin": source.origin, "http.sec_fetch_site": source.fetchSite }))
+        Effect.annotateLogs(RequestSource.said(source))
       )
       const answer = yield* refused
       return O.some(answer)

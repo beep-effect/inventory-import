@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -21,13 +20,14 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { atomNames, atomNamesLedger, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { faultOf, isAtomsFile, readAtomNames } from "../src/commands/Laws/internal/atomNamesCode.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** Each refused name of a source in `file`, as `line name fault instead`. */
 const namedIn = (file: string) => (source: string) =>
   A.map(
-    readAtomNames({ file, source }).found,
+    foundIn(readAtomNames({ file, source })),
     ({ fault, instead, line, name }) => `${line} ${name} ${fault} ${instead}`
   )
 
@@ -122,9 +122,9 @@ export const { cellAtom, cells } = perKey((id: string) => Atom.make(id))
     expect(
       named(`import * as Atom from "effect/reactivity/Atom"
 import { perKey as keyedBy } from "./Api.atoms.ts"
-import * as Api from "@inventory/client/Api"
+import * as PerKey from "@beep/browser/PerKey.runtime"
 export const a = keyedBy((id: string) => Atom.make(id))
-export const b = Api.perKey((id: string) => Atom.make(id))
+export const b = PerKey.perKey((id: string) => Atom.make(id))
 export const c = (keyedBy((id: string) => Atom.make(id)).pipe(Atom.keepAlive) as never)
 `)
     ).toEqual(["4 a keyed aOf", "5 b keyed bOf", "6 c keyed cOf"])
@@ -233,28 +233,31 @@ export { Atom }
   })
 })
 
-/** A refused name as `name fault instead`, its line left out. */
-const withoutLine = (said: string): string => A.join(A.drop(Str.split(" ")(said), 1), " ")
-
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("laws atom-names, this repository's files", (it) => {
   it.effect(
-    "passes the pilot's atoms, and finds in the review region its two Atom names but not its scopes",
+    "passes the pilot's atoms, and finds in the review region no Atom name and not its scopes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const read = (path: string) => Effect.map(repo.text(repo.join(repo.root, path)), namedIn(path))
       const notices = yield* read("packages/catalog/web/src/Notices/Notices.atoms.ts")
       expect(notices).toEqual([])
-      const region = yield* read("packages/review/src/ReviewRegion.atoms.ts")
-      expect(A.map(region, withoutLine)).toEqual(["regionAtom suffix region", "regionTableAtom suffix regionTable"])
-      const grid = yield* read("packages/review/src/internal/ReviewGrid.atoms.ts")
-      expect(A.map(grid, withoutLine)).toEqual(["gridAtom suffix grid"])
-      // The client's helpers that end in Of are plain functions, and Model.atoms.ts calls perKey only inside one.
+      const region = yield* read("packages/review/src/Region/ReviewRegion.atoms.ts")
+      expect(region).toEqual([])
+      const table = yield* read("packages/review/src/Region/RegionTable.atoms.ts")
+      expect(table).toEqual([])
+      const grid = yield* read("packages/review/src/Grid/ReviewGrid.atoms.ts")
+      expect(grid).toEqual([])
+      // The client's helper that ends in Of (`answerOf`) is a plain function, and Model.atoms.ts makes its atoms
+      // inside one (`watchOne`). The client's perKey calls are in Model.runtime.ts, a runtime file the law never opens.
       const tab = yield* read("packages/client/src/Tab.atoms.ts")
+      const api = yield* read("packages/client/src/Api.atoms.ts")
       const model = yield* read("packages/client/src/Model.atoms.ts")
       expect(tab).toEqual([])
+      expect(api).toEqual([])
       expect(model).toEqual([])
+      expect(isAtomsFile("packages/client/src/Model.runtime.ts")).toBe(false)
       // The other two files of the pilot are no atoms files: the law never opens them.
       expect(isAtomsFile("packages/foundation/ui-system/ui/src/PageHeader.component.tsx")).toBe(false)
       expect(isAtomsFile("packages/foundation/ui-system/ui/src/Views.component.tsx")).toBe(false)

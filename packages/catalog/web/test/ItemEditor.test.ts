@@ -21,7 +21,9 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -152,6 +154,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
     readonly registry: AtomRegistry.AtomRegistry
     readonly out: () => Deferred.Deferred<StoredItem, Refusal>
     readonly requests: ReadonlyArray<ItemEdit>
+    readonly keptAlive: ReadonlyArray<boolean>
     readonly server: MutableRef.MutableRef<StoredItem>
   },
   never,
@@ -159,17 +162,21 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const answers: Array<Deferred.Deferred<StoredItem, Refusal>> = []
   const requests: Array<ItemEdit> = []
+  // Whether each save went as the browser keeps it when the page is left (`keepalive`).
+  const keptAlive: Array<boolean> = []
   const server = MutableRef.make(item)
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
       items: {
-        edit: ({ payload }) => {
-          requests.push(payload)
-          const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
-          answers.push(answer)
-          return Deferred.await(answer)
-        },
+        edit: ({ payload }) =>
+          Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+            requests.push(payload)
+            keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+            const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
+            answers.push(answer)
+            return Deferred.await(answer)
+          }),
         page: () => Effect.succeed(ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 })),
         facets: () => Effect.succeed(emptyFacets)
       }
@@ -182,7 +189,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
     assertTrue(O.isSome(expectedSome1), "expected A.last(answers)")
     return expectedSome1.value
   }
-  return { registry, out, requests, server }
+  return { registry, out, requests, keptAlive, server }
 })
 
 /** Opens the same form and connects the same submit and editor atoms as the dialog. */
@@ -213,7 +220,7 @@ describe("Save, Edit again, then Save", () => {
   it.effect(
     "rolls back the pending row, reopens on the typed values and a refused box, then keeps the corrected edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { registry, out, server } = yield* world()
+      const { registry, out, keptAlive, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditor(itemId))
       registry.mount(itemEditForm.submit)
@@ -281,6 +288,27 @@ describe("Save, Edit again, then Save", () => {
       expect(registry.get(saveOut(itemId))).toBe(false)
       expect(shown()).toEqual(server.pipe(MutableRef.get, O.some))
       expect(EditorState.guards.Closed(registry.get(itemEditor(itemId)))).toBe(true)
+      // Each Save went as the browser keeps it when the page is left: one pressed just before leaving still lands.
+      expect(keptAlive).toEqual([true, true])
+    })
+  )
+})
+
+describe("a save of an item and the page being left", () => {
+  it.effect(
+    "goes as the browser keeps it, unless its description weighs more than the browser can keep: then as before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world()
+      t.registry.mount(editItem(itemId))
+      t.registry.set(editItem(itemId), save)
+      yield* settle
+      yield* Deferred.succeed(t.out(), { ...item, revision: 4 })
+      yield* settle
+      // 20,000 characters of "é" are 40,000 bytes on the wire, over the 32 KiB a kept request is given here.
+      const long = ItemEdit.make({ ...edit, revision: 4, description: O.some(Str.repeat(20_000)("é")) })
+      t.registry.set(editItem(itemId), ItemSave.make({ ...save, base: { ...item, revision: 4 }, edit: long }))
+      yield* settle
+      expect(t.keptAlive).toEqual([true, false])
     })
   )
 })

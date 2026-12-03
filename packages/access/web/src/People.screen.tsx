@@ -22,7 +22,7 @@ import * as React from "react"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { failureOf, sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Role, hasRole } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates.rules"
@@ -68,16 +68,9 @@ import { actor as signedIn } from "./Session.atoms.ts"
 import type { PersonRow } from "./internal/People.atoms.ts"
 import { changeRole, people, peopleRows, remove, setRole } from "./internal/People.atoms.ts"
 import { reportFormPress } from "./internal/forms.ts"
-import { roleWords } from "./internal/roleWords.ts"
+import { roleCapabilities, roleWords } from "./internal/roleWords.ts"
 
-/** The capabilities shown beside each role in the selectors. */
-const roleCapabilities: Record<Role, string> = {
-  viewer: "can look",
-  editor: "can import",
-  admin: "can manage people"
-}
-
-const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilities[role]}`
+const roleChoice = (role: Role): string => `${roleWords(role)}: ${roleCapabilities(role)}`
 
 const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
   value,
@@ -195,7 +188,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       label: "Role",
       width: O.some(260),
       // Admin, Editor, Viewer: in the order of what each may do, and alphabetical too.
-      value: O.some(({ person }) => roleWords[person.role]),
+      value: O.some(({ person }) => roleWords(person.role)),
       facet: true,
       cell: O.some(({ person, saving }) =>
         admin && O.isSome(person.email) ? (
@@ -217,7 +210,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
             ))}
           </NativeSelect>
         ) : (
-          roleWords[person.role]
+          roleWords(person.role)
         )
       )
     },

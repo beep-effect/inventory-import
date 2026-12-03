@@ -20,7 +20,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { arrayOf, fits, renderArray, stringsIn } from "../../Sync.rules.ts"
 import { syncSentence } from "../../Sync.schema.ts"
-import { hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
+import { ModuleName, hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
 import { uiPackageOf } from "../Laws/internal/uiPackages.ts"
 import type { PackageRequest, PackageRuns } from "./CreatePackage.schema.ts"
 import {
@@ -33,7 +33,6 @@ import {
   FamilyName,
   FoundationKind,
   FoundationPackage,
-  ModuleName,
   PackageName,
   PackageTarget,
   ToolingPackage,
@@ -202,8 +201,15 @@ export const moduleDataPathOf = (module: string): string => `src/${module}/${mod
 /** The most bytes one file name holds on Linux's file systems (`NAME_MAX`, ext4's limit). */
 const nameBytes = 255
 
-/** Whether a module's name, and the name of its data file (`<Module>.data.ts`), each fit one file name. */
-const fitsAFileName = (module: string): boolean => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes
+/**
+ * A first module's name `create-package` takes: one `laws module-folders` reads (`ModuleName`) whose data file
+ * (`<Module>.data.ts`, which the shell writes) also fits one file name.
+ */
+const NewModuleName = ModuleName.check(
+  S.makeFilter((module: string) => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes, {
+    expected: `a name whose data file fits ${nameBytes} bytes`
+  })
+)
 
 /** The flags that name a package's family, as a person writes them: `--family context --layer web`. */
 const flagsOf: (target: PackageTarget) => string = PackageTarget.match({
@@ -243,7 +249,7 @@ const placeModule =
               ? Result.fail(
                   `--module "${name}" cannot name a module's folder, and laws module-folders would refuse it in beep.modules: write one name with no slash, dot or space, never values or internal (Notices, Items)`
                 )
-              : fitsAFileName(name)
+              : S.is(NewModuleName)(name)
                 ? Result.succeed(withModule(name)(target))
                 : Result.fail(
                     `--module "${name}" is too long for the module's first file: ${moduleDataPathOf(name)} needs a file name of at most ${nameBytes} bytes, so write a shorter name (Notices, Items)`

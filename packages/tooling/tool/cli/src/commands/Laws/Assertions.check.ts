@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -27,7 +28,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { blankComments } from "../../Sync.rules.ts"
+import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -57,12 +58,15 @@ export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/un
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1)))))
 
-// Source imports (including TypeScript's .js spelling) must not bypass package-import accounting.
-const isUnsafeModule = (specifier: unknown): boolean =>
-  P.isString(specifier) &&
-  (specifier === "@beep/unsafe-assert" ||
-    /(?:^|\/)unsafe-assert(?:\/|$)/.test(specifier) ||
-    /\/unsafeAssert(?:\.[cm]?[jt]s)?$/.test(specifier))
+/**
+ * A specifier that names the unsafe-assert module: the package, a path through its folder, or its file, TypeScript's
+ * `.js` spelling included, so a source import cannot bypass the package's accounting.
+ */
+const UnsafeModuleSpecifier = S.String.check(
+  S.isPattern(/(?:^@beep\/unsafe-assert$|(?:^|\/)unsafe-assert(?:\/|$)|\/unsafeAssert(?:\.[cm]?[jt]s)?$)/)
+).pipe($I.annoteSchema("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
+
+const isUnsafeModule = S.is(UnsafeModuleSpecifier)
 
 /** Every node under `root`, depth first, with the parent of each. */
 const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
@@ -81,11 +85,27 @@ const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly par
   return { nodes, parents }
 }
 
+/**
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
+ *
+ * @category models
+ */
+export type UnsafeCall = Data.TaggedEnum<{
+  readonly Literal: { readonly reason: string }
+  readonly Indirect: {}
+}>
+
+/**
+ * The constructors and guards of `UnsafeCall`.
+ *
+ * @category models
+ */
+export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
+const indirectCall: UnsafeCall = UnsafeCall.Indirect()
+
 /** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
-export const unsafeCalls = (input: {
-  readonly file: string
-  readonly source: string
-}): ReadonlyArray<{ readonly reason: string; readonly literal: boolean }> => {
+export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
@@ -183,13 +203,13 @@ export const unsafeCalls = (input: {
         reason.type === "Literal" &&
         P.isString(reason["value"]) &&
         Str.isNonEmpty(Str.trim(reason["value"]))
-        ? { reason: reason["value"], literal: true }
-        : { reason: "", literal: false }
+        ? UnsafeCall.Literal({ reason: reason["value"] })
+        : indirectCall
     )
   })
   return A.appendAll(
     calls,
-    A.map(indirect, () => ({ reason: "", literal: false }))
+    A.map(indirect, () => indirectCall)
   )
 }
 
@@ -292,7 +312,7 @@ class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol 
  * folders not read as written here, and three lists. A path added to `ignorePatterns`, a rule changed or a fourth list
  * would let a file go unread, so any of them refuses the whole.
  */
-const Profile = S.fromJsonString(
+const Profile = jsoncOf(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
@@ -534,7 +554,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const refused = (problems: ReadonlyArray<AssertionsFinding>) =>
     A.prepend<AssertionsFinding, AssertionsFinding>(problems, AssertionsFinding.cases.Refused.make({}))
   const text = yield* repo.text(repo.join(repo.root, assertionsConfig))
-  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(blankComments(text))
+  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(text)
   if (O.isNone(config)) {
     return refused([
       AssertionsFinding.cases.Unreadable.make({
@@ -577,15 +597,12 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   )
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) {
-    return refused([
-      AssertionsFinding.cases.Unreadable.make({ why: `git could not list the files: ${Str.trim(git.stderr)}` })
-    ])
+    const said = yield* readLine(git.stderr)
+    return refused([AssertionsFinding.cases.Unreadable.make({ why: `git could not list the files: ${said}` })])
   }
+  const entries = yield* readEntries(git.stdout)
   const code = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(leftOut, (path) => Str.startsWith(path)(file))
-    ),
+    A.filter(entries, (file) => isCode(file) && !A.some(leftOut, (path) => Str.startsWith(path)(file))),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )
@@ -670,17 +687,21 @@ const unsafeCallCounts = ({
   calls
 }: {
   readonly file: string
-  readonly calls: ReturnType<typeof unsafeCalls>
+  readonly calls: ReadonlyArray<UnsafeCall>
 }): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
   const invalid: Array<string> = []
   let counts: Record<string, number> = {}
-  for (const call of calls) {
-    if (!call.literal)
-      invalid.push(
-        `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-      )
-    else counts = { ...counts, [call.reason]: O.getOrElse(R.get(counts, call.reason), () => 0) + 1 }
-  }
+  for (const call of calls)
+    UnsafeCall.$match(call, {
+      Indirect: () => {
+        invalid.push(
+          `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
+        )
+      },
+      Literal: ({ reason }) => {
+        counts = { ...counts, [reason]: O.getOrElse(R.get(counts, reason), () => 0) + 1 }
+      }
+    })
   return { counts, invalid }
 }
 

@@ -1,0 +1,49 @@
+/**
+ * The check runner says why a child ended without an exit code: a child stopped by a signal is a `RepoError` naming the
+ * child, which the CLI prints, never a platform error it does not render.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
+import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { inTree } from "./support/tree.ts"
+
+describe("the check runner", () => {
+  it.effect("runs the check and keeps its exit code when the run records cannot be listed before it", () =>
+    inTree(
+      // `.turbo/runs` is a file, not a folder: listing the records fails before the child starts.
+      { ".turbo/runs": "not a folder\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const refused = yield* Effect.flip(checkRun(["sh", "-c", "touch ran; exit 3"]))
+        assertTrue(S.is(CheckRunFailed)(refused), "expected the check's own failure, with its code")
+        expect(refused).toMatchObject({ code: 3 })
+        const ran = yield* repo.exists(repo.join(repo.root, "ran"))
+        expect(ran).toBe(true)
+      })
+    )
+  )
+
+  it.effect("says a child that a signal stopped ended without an exit code, naming the child", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        // A child that exits is CheckRunFailed with its code; one a signal stopped has no code to keep.
+        const refused = yield* Effect.flip(checkRun(["sh", "-c", "kill -TERM $$"]))
+        assertTrue(S.is(RepoError)(refused), "expected a RepoError, which the CLI prints")
+        expect(refused).toMatchObject({
+          path: "sh",
+          message: expect.stringMatching(/^sh ended without an exit code, stopped by a signal: /)
+        })
+      })
+    )
+  )
+})

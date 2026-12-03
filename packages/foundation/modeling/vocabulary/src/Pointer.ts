@@ -19,6 +19,9 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import type { Curie, VocabShape } from "@beep/identity/Vocab"
@@ -220,15 +223,40 @@ export declare namespace FixedConceptRead {
   }
 }
 
-/** A node step of a lift, as read: a missing `reverse` reads as none, and a missing `fixed` as no concept. */
+/** Which end of a node step's triple the new node is: its object (`forward`) or its subject (`reverse`). */
+export const Direction = LiteralKit(["forward", "reverse"]).pipe(
+  $I.annoteSchema("Direction", { description: "Whether a node step's new node is the object or the subject" })
+)
+/** Runtime type of {@link Direction}. */
+export type Direction = typeof Direction.Type
+/** `Direction` on the wire. */
+export declare namespace Direction {
+  export type Encoded = "forward" | "reverse"
+}
+
+// A mark writes `reverse: true` or leaves the key out; the step reads a direction, and writes `reverse` back only for
+// a reverse step, so a mark encodes to the bytes it was written in.
+const DirectionFromReverse = S.Literal(true).pipe(
+  S.annotateKey({ description: "The new node is the triple's subject; absent, its object" }),
+  S.optionalKey,
+  S.decodeTo(Direction, {
+    decode: SchemaGetter.transformOptional((reverse: O.Option<true>) =>
+      O.some(O.match(reverse, { onNone: () => Direction.Enum.forward, onSome: () => Direction.Enum.reverse }))
+    ),
+    encode: SchemaGetter.transformOptional((direction: O.Option<Direction>) =>
+      O.flatMap(direction, Direction.match({ forward: () => O.none<true>(), reverse: () => O.some<true>(true) }))
+    )
+  })
+)
+
+/** A node step of a lift, as read: a missing `reverse` reads as `forward`, and a missing `fixed` as no concept. */
 export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: unique symbol }>()(
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property joining the new node to the one before" })),
     node: MarkedName.pipe(S.annotateKey({ description: "The class of the new node" })),
-    reverse: S.Literal(true).pipe(
-      S.annotateKey({ description: "The new node is the triple's subject; absent, its object" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
+    direction: DirectionFromReverse.pipe(
+      S.annotateKey({ description: "Whether the new node is the triple's object or its subject" }),
+      S.withConstructorDefault(Effect.succeed(Direction.Enum.forward))
     ),
     // Rewrap the annotated member because Opaque rebuilds as its underlying struct.
     fixed: S.Array(
@@ -238,7 +266,10 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
-  }).pipe($I.annoteSchema("NodeStepRead", { description: "A step of a lift that makes a node" }))
+  }).pipe(
+    S.encodeKeys({ direction: "reverse" }),
+    $I.annoteSchema("NodeStepRead", { description: "A step of a lift that makes a node" })
+  )
 ) {}
 
 /** `NodeStepRead` on the wire. */
@@ -282,6 +313,61 @@ export type LiftPathRead = typeof LiftPathRead.Type
 /** `LiftPathRead` on the wire. */
 export declare namespace LiftPathRead {
   export type Encoded = readonly [...ReadonlyArray<NodeStepRead.Encoded>, ValueStepRead.Encoded]
+}
+
+/** A lift path read whole: its node steps, then the one value step that gives the field's value. */
+export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symbol }>()(
+  S.Struct({
+    nodes: S.Array(
+      NodeStepRead.annotateKey({ description: "A step that makes a node" }).pipe(S.Opaque<NodeStepRead>())
+    ).pipe(S.annotateKey({ description: "The node steps, in the order the path takes them" })),
+    value: ValueStepRead.annotateKey({ description: "The last step, which gives the field's value" }).pipe(
+      S.Opaque<ValueStepRead>()
+    )
+  }).pipe($I.annoteSchema("LiftRoute", { description: "A lift's node steps and its value step" }))
+) {}
+
+/** `LiftRoute` before the path is split. */
+export declare namespace LiftRoute {
+  export interface Encoded {
+    readonly nodes: ReadonlyArray<NodeStepRead.Encoded>
+    readonly value: ValueStepRead.Encoded
+  }
+}
+
+const isNodeStep = S.is(NodeStepRead)
+
+/**
+ * A lift path as a mark writes it, read as its node steps and its value step. The tuple has decoded each step, so
+ * every step before the last is a node step; the last is rebuilt as the value step it decoded as. Direct decoders
+ * pass `onExcessProperty: "error"`, as for {@link LiftPathRead}.
+ */
+export const LiftRouteFromPath = LiftPathRead.pipe(
+  S.decodeTo(
+    S.toType(LiftRoute),
+    SchemaTransformation.transformEffect({
+      decode: (path: LiftPathRead) =>
+        O.match(A.last(path), {
+          onNone: () =>
+            Effect.fail(new SchemaIssue.InvalidValue({ message: "a lift path ends in one value step" }, path)),
+          onSome: (last) =>
+            Effect.succeed(
+              LiftRoute.make({
+                nodes: A.filter(A.dropRight(path, 1), isNodeStep),
+                value: ValueStepRead.make({ property: last.property })
+              })
+            )
+        }),
+      encode: (route: LiftRoute) => Effect.succeed<LiftPathRead>([...route.nodes, route.value])
+    })
+  ),
+  $I.annoteSchema("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" })
+)
+/** Runtime type of {@link LiftRouteFromPath}. */
+export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
+/** `LiftRouteFromPath` on the wire. */
+export declare namespace LiftRouteFromPath {
+  export type Encoded = LiftPathRead.Encoded
 }
 
 // The reasons of the closed list, and `deferred`. The list is written once; a reason added to it still needs its
@@ -455,7 +541,7 @@ export declare namespace TermReading {
 export class PathReading extends S.Opaque<PathReading, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("path"),
-    path: LiftPathRead.pipe(S.annotateKey({ description: "The lift, node steps then one value step" }))
+    path: LiftRouteFromPath.pipe(S.annotateKey({ description: "The lift, node steps then one value step" }))
   }).pipe($I.annoteSchema("PathReading", { description: "A position reached by a lift" }))
 ) {}
 
@@ -483,12 +569,22 @@ export declare namespace NoTermReading {
   }
 }
 
+// Each key after the first comes later in `MarkKey`'s order than the one before it: the order the reader finds them in.
+const inMarkKeyOrder = (keys: ReadonlyArray<MarkKey>): boolean => {
+  const ordered = A.filter(MarkKey.literals, (literal) => A.contains(keys, literal))
+  return ordered.length === keys.length && A.every(A.zip(ordered, keys), ([wanted, found]) => wanted === found)
+}
+
 /** The position carries more than one of the three keys, which a mark never does. */
 export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("several"),
     keys: S.Array(MarkKey.annotateKey({ description: "One annotation key found at the position" })).pipe(
-      S.check(S.isMinLength(2), S.isUnique()),
+      S.check(
+        S.isMinLength(2),
+        S.isUnique(),
+        S.makeFilter(inMarkKeyOrder, { expected: "keys in the order term, path, noTerm, each once" })
+      ),
       S.annotateKey({ description: "The keys found together, in the order term, path, noTerm" })
     )
   }).pipe($I.annoteSchema("SeveralMarks", { description: "A position with more than one mark" }))
@@ -600,7 +696,7 @@ const readOne: {
         onSuccess: (term) => TermReading.make({ term })
       }),
     path: () =>
-      Result.match(S.decodeUnknownResult(LiftPathRead, strict)(value), {
+      Result.match(S.decodeUnknownResult(LiftRouteFromPath, strict)(value), {
         onFailure: malformed(key),
         onSuccess: (path) => PathReading.make({ path })
       }),

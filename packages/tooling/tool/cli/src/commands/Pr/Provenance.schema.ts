@@ -12,7 +12,9 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -133,6 +135,31 @@ export declare namespace SessionKey {
   export type Encoded = string
 }
 
+/** The word the footer writes for a branch, a workspace, an entrypoint or a model it does not know. */
+const UNKNOWN = "unknown"
+
+/**
+ * A footer word read for what it says: `unknown` is none, any other text is itself. The one rule of the word, which
+ * `KnownPlace` and `KnownSlug` decode with.
+ *
+ * @category rules
+ */
+export const knownWord = (text: string): O.Option<string> => (Str.Equivalence(text, UNKNOWN) ? O.none() : O.some(text))
+
+/**
+ * A footer word as it is written: none is `unknown`. The encode side of `KnownPlace` and `KnownSlug`, and what the
+ * visible list prints.
+ *
+ * @category rules
+ */
+export const footerWord = (word: O.Option<string>): string => O.getOrElse(word, () => UNKNOWN)
+
+const unknownAsNone = SchemaTransformation.transform({ decode: knownWord, encode: footerWord })
+
+const named = S.makeFilter((text: string) => !Str.Equivalence(text, UNKNOWN), {
+  description: "a name other than the word unknown, which the footer writes for one it does not know"
+})
+
 /**
  * A model's or an entrypoint's name: a short slug, or `unknown`.
  *
@@ -159,6 +186,57 @@ export declare namespace Slug {
 }
 
 /**
+ * A model or an entrypoint the footer knows: a `Slug` other than `unknown`.
+ *
+ * @category schemas
+ */
+export const NamedSlug = Slug.check(named).pipe(
+  $I.annoteSchema("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
+)
+
+/**
+ * The decoded value of `NamedSlug`.
+ *
+ * @category models
+ */
+export type NamedSlug = typeof NamedSlug.Type
+
+/**
+ * `NamedSlug` as it is written.
+ *
+ * @category models
+ */
+export declare namespace NamedSlug {
+  export type Encoded = string
+}
+
+/**
+ * A model or an entrypoint as the footer writes it: its name, or `unknown`, read as none.
+ *
+ * @category schemas
+ */
+export const KnownSlug = S.String.pipe(
+  S.decodeTo(S.Option(NamedSlug), unknownAsNone),
+  $I.annoteSchema("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" })
+)
+
+/**
+ * The decoded value of `KnownSlug`.
+ *
+ * @category models
+ */
+export type KnownSlug = typeof KnownSlug.Type
+
+/**
+ * `KnownSlug` as it is written.
+ *
+ * @category models
+ */
+export declare namespace KnownSlug {
+  export type Encoded = string
+}
+
+/**
  * A branch or a workspace as the footer names it: one printable line.
  *
  * @category schemas
@@ -181,6 +259,57 @@ export type Place = typeof Place.Type
  * @category models
  */
 export declare namespace Place {
+  export type Encoded = string
+}
+
+/**
+ * A branch or a workspace the footer knows: a `Place` other than `unknown`.
+ *
+ * @category schemas
+ */
+export const NamedPlace = Place.check(named).pipe(
+  $I.annoteSchema("NamedPlace", { description: "A branch or a workspace name other than unknown" })
+)
+
+/**
+ * The decoded value of `NamedPlace`.
+ *
+ * @category models
+ */
+export type NamedPlace = typeof NamedPlace.Type
+
+/**
+ * `NamedPlace` as it is written.
+ *
+ * @category models
+ */
+export declare namespace NamedPlace {
+  export type Encoded = string
+}
+
+/**
+ * A branch or a workspace as the footer writes it: its name, or `unknown`, read as none.
+ *
+ * @category schemas
+ */
+export const KnownPlace = S.String.pipe(
+  S.decodeTo(S.Option(NamedPlace), unknownAsNone),
+  $I.annoteSchema("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" })
+)
+
+/**
+ * The decoded value of `KnownPlace`.
+ *
+ * @category models
+ */
+export type KnownPlace = typeof KnownPlace.Type
+
+/**
+ * `KnownPlace` as it is written.
+ *
+ * @category models
+ */
+export declare namespace KnownPlace {
   export type Encoded = string
 }
 
@@ -233,6 +362,17 @@ export type Harness = typeof Harness.Type
 export declare namespace Harness {
   export type Encoded = "claude-code" | "codex" | "unknown"
 }
+
+/**
+ * What a harness calls its own session, in a footer line.
+ *
+ * @category models
+ */
+export const harnessOwnName: (harness: Harness) => string = Harness.match({
+  "claude-code": () => "Claude session",
+  codex: () => "Codex thread",
+  unknown: () => "Session"
+})
 
 /**
  * A session's part in the pull request: it opened it, or it pushed to it (or replaced its body) after.
@@ -310,6 +450,54 @@ export declare namespace Packet {
   }
 }
 
+/** The first two folders of a path, as a packet is named by them: `goals` and `x` of `goals/x/PLAN.md`. */
+class PathHead extends S.Opaque<PathHead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    root: S.String.pipe(S.annotateKey({ description: "The path's first folder" })),
+    slug: S.String.pipe(S.annotateKey({ description: "The folder under it" }))
+  }).pipe($I.annoteSchema("PathHead", { description: "The first two folders of a path inside a folder" }))
+) {}
+
+/** The encoded value of `PathHead`, written out. */
+declare namespace PathHead {
+  export interface Encoded {
+    readonly root: string
+    readonly slug: string
+  }
+}
+
+/**
+ * A changed path read for the packet it is in: `goals/<slug>/…` or `explorations/<slug>/…`, with something under the
+ * packet's folder. Read one way: a packet is not written back as a path.
+ *
+ * @example S.decodeOption(PacketFromPath)("goals/x/PLAN.md") // Some(Packet { root: "goals", slug: "x" })
+ * @category schemas
+ */
+export const PacketFromPath = S.String.check(
+  S.isPattern(/^[^/]+\/[^/]+\/./, { expected: "a path inside a folder's folder" })
+).pipe(
+  S.decodeTo(PathHead, {
+    decode: SchemaGetter.transform((path: string) => {
+      const [root = "", slug = ""] = Str.split("/")(path)
+      return { root, slug }
+    }),
+    encode: SchemaGetter.forbidden(() => "a packet is not written back as a path")
+  }),
+  S.decodeTo(Packet, {
+    decode: SchemaGetter.passthrough({ strict: false }),
+    encode: SchemaGetter.passthrough({ strict: false })
+  }),
+  $I.annoteSchema("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
+)
+
+/** The decoded value of `PacketFromPath`. */
+export type PacketFromPath = typeof PacketFromPath.Type
+
+/** The encoded value of `PacketFromPath`, written out. */
+export declare namespace PacketFromPath {
+  export type Encoded = string
+}
+
 const sessionFacts = {
   threadId: SessionKey.pipe(
     S.annotateKey({ description: "The T3 thread at the root of the session, when it runs under T3" }),
@@ -325,8 +513,8 @@ const sessionFacts = {
     S.OptionFromOptionalKey
   ),
   harness: Harness.pipe(S.annotateKey({ description: "The tool that ran the session" })),
-  entrypoint: Slug.pipe(S.annotateKey({ description: "How the session was started (t3-code, cli, codex-exec…)" })),
-  model: Slug.pipe(S.annotateKey({ description: "The model the session ran last, or unknown" }))
+  entrypoint: KnownSlug.pipe(S.annotateKey({ description: "How the session was started (t3-code, cli, codex-exec…)" })),
+  model: KnownSlug.pipe(S.annotateKey({ description: "The model the session ran last, or unknown" }))
 }
 
 /**
@@ -398,8 +586,8 @@ export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>(
   S.Struct({
     schemaVersion: S.tag(1).pipe(S.annotateKey({ description: "Version 1 of this repository's footer" })),
     pr: PrNumber.pipe(S.annotateKey({ description: "The pull request it is on" }), S.OptionFromOptionalKey),
-    branch: Place.pipe(S.annotateKey({ description: "The pull request's branch" })),
-    workspace: Place.pipe(S.annotateKey({ description: "The clone the work was done in, by its folder's name" })),
+    branch: KnownPlace.pipe(S.annotateKey({ description: "The pull request's branch" })),
+    workspace: KnownPlace.pipe(S.annotateKey({ description: "The clone the work was done in, by its folder's name" })),
     packets: S.Array(Packet).pipe(S.annotateKey({ description: "Every goal and exploration the diff touches" })),
     sessions: S.Array(Session).pipe(S.annotateKey({ description: "The sessions that opened or pushed, newest first" }))
   }).pipe($I.annoteSchema("Footer", { description: "A pull request's provenance footer, version 1" }))

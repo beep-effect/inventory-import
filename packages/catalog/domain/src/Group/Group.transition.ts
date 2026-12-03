@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { ActStanding } from "../values/ActStanding.value.ts"
 import * as GroupState from "./Group.state.ts"
 
 /** One step of a group: the states around what a decision recorded on it. */
@@ -68,7 +69,7 @@ export const AGroupKeepsItsMaker: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.by === before.by
 
 /**
- * A decided group stays decided: no step makes it untouched again, and taking it back only sets `undoneAt`.
+ * A decided group stays decided: no step makes it untouched again, and taking it back only sets its `standing`.
  *
  * @category rules
  * @since 0.0.0
@@ -77,7 +78,7 @@ export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || GroupState.guards.Decided(after)
 
 /**
- * A group taken back stays so: once `undoneAt` names a change, no step changes it.
+ * A group taken back stays so: once its `standing` is undone at a change, no step changes it.
  *
  * @category rules
  * @since 0.0.0
@@ -85,8 +86,8 @@ export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
 export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before)
   || !GroupState.guards.Decided(after)
-  || before.undoneAt === 0
-  || after.undoneAt === before.undoneAt
+  || ActStanding.guards.inForce(before.standing)
+  || (ActStanding.guards.undone(after.standing) && after.standing.at === before.standing.at)
 
 /**
  * A group an act was decided for keeps its import and its organization: no step between two decided states changes

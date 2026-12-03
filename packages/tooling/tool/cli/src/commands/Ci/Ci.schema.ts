@@ -67,34 +67,88 @@ export declare namespace RunnerLine {
 }
 
 /**
- * What git answered of one candidate for the bans' ledgers' base: whether it is fetched and holds every ledger, whether
- * HEAD holds it, and where it and HEAD meet when that commit holds the ledgers too.
+ * What git answered of one candidate for the bans' ledgers' base. `Missing`: it is not fetched, or does not hold every
+ * ledger and the defaults' baseline. `InHistory`: it holds them and HEAD's history holds it. `Apart`: it holds them,
+ * HEAD's history does not hold it, and where it and HEAD meet, when that commit holds the ledgers too.
  *
  * @category schemas
  */
-export class BaseCandidate extends S.Opaque<BaseCandidate, { readonly brand: unique symbol }>()(
-  S.Struct({
+export const BaseCandidate = S.TaggedUnion({
+  Missing: {
+    commit: S.String.pipe(S.annotateKey({ description: "The candidate, as the run or the push named it" }))
+  },
+  InHistory: {
+    commit: S.String.pipe(S.annotateKey({ description: "The candidate, as the run or the push named it" }))
+  },
+  Apart: {
     commit: S.String.pipe(S.annotateKey({ description: "The candidate, as the run or the push named it" })),
-    holds: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether it is fetched and holds every ledger and the defaults' baseline" })
-    ),
-    ancestor: S.Boolean.pipe(S.annotateKey({ description: "Whether HEAD's history holds it" })),
     joined: S.String.pipe(
       S.annotateKey({ description: "Where it and HEAD meet, when that commit holds the ledgers too" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
+      S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
-) {}
+  }
+}).pipe($I.annoteSchema("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
+
+/** What git said of one candidate for the ledgers' base. */
+export type BaseCandidate = typeof BaseCandidate.Type
 
 /** `BaseCandidate` on the wire. */
 export declare namespace BaseCandidate {
-  export interface Encoded {
-    readonly commit: string
-    readonly holds: boolean
-    readonly ancestor: boolean
-    readonly joined?: string
+  export type Missing = Extract<BaseCandidate, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly commit: string
+    }
   }
+  export type InHistory = Extract<BaseCandidate, { readonly _tag: "InHistory" }>
+  export namespace InHistory {
+    export interface Encoded {
+      readonly _tag: "InHistory"
+      readonly commit: string
+    }
+  }
+  export type Apart = Extract<BaseCandidate, { readonly _tag: "Apart" }>
+  export namespace Apart {
+    export interface Encoded {
+      readonly _tag: "Apart"
+      readonly commit: string
+      readonly joined?: string
+    }
+  }
+  export type Encoded = Missing.Encoded | InHistory.Encoded | Apart.Encoded
+}
+
+/**
+ * What staging's step says, and where: a sentence on standard output, or one on standard error that stops the job.
+ *
+ * @category schemas
+ */
+export const MainHeadSaid = S.TaggedUnion({
+  Says: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard output" })) },
+  Stops: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard error; the job stops" })) }
+}).pipe($I.annoteSchema("MainHeadSaid", { description: "What staging's step says, and whether it stops" }))
+
+/** What staging's step says, and whether it stops. */
+export type MainHeadSaid = typeof MainHeadSaid.Type
+
+/** `MainHeadSaid` on the wire. */
+export declare namespace MainHeadSaid {
+  export type Says = Extract<MainHeadSaid, { readonly _tag: "Says" }>
+  export namespace Says {
+    export interface Encoded {
+      readonly _tag: "Says"
+      readonly text: string
+    }
+  }
+  export type Stops = Extract<MainHeadSaid, { readonly _tag: "Stops" }>
+  export namespace Stops {
+    export interface Encoded {
+      readonly _tag: "Stops"
+      readonly text: string
+    }
+  }
+  export type Encoded = Says.Encoded | Stops.Encoded
 }
 
 /**
@@ -153,9 +207,9 @@ export declare namespace LedgerBase {
  */
 export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: unique symbol }>()(
   S.Struct({
-    api: S.String.pipe(S.annotateKey({ description: "The cache's address (TURBO_CACHE_API)" })),
-    team: S.String.pipe(S.annotateKey({ description: "The cache's team (TURBO_CACHE_TEAM)" })),
-    token: S.Redacted(S.String).pipe(S.annotateKey({ description: "The read or write token for this run" })),
+    api: S.NonEmptyString.pipe(S.annotateKey({ description: "The cache's address (TURBO_CACHE_API)" })),
+    team: S.NonEmptyString.pipe(S.annotateKey({ description: "The cache's team (TURBO_CACHE_TEAM)" })),
+    token: S.Redacted(S.NonEmptyString).pipe(S.annotateKey({ description: "The read or write token for this run" })),
     mode: S.String.pipe(S.annotateKey({ description: "TURBO_CACHE: what this run may read and write" }))
   }).pipe($I.annoteSchema("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
 ) {}

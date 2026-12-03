@@ -40,8 +40,9 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
+import { readRemoteRefs, readStatusEntries } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
+import { CommitSha, Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
 import { alchemyCheck, integrityOf, readPin, workspaceManifests } from "./AlchemyCheck.check.ts"
 import { inTerminal, installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import {
@@ -444,10 +445,9 @@ const uncommitted = Effect.fn("AlchemyRepin.uncommitted")(function* (
   const repo = yield* Repo
   const listed = yield* repo.run("git", ["status", "--porcelain", "-z", "--", ...paths])
   if (listed.code !== 0) return yield* stop(`git status failed: ${Str.trim(listed.stderr)}`)
+  const entries = yield* readStatusEntries(listed.stdout)
   return A.sort(
-    A.filterMap(Str.split(listed.stdout, "\0"), (entry) =>
-      entry.length > 3 ? Result.succeed(Str.slice(3)(entry)) : Result.failVoid
-    ),
+    A.map(entries, (entry) => entry.path),
     Order.String
   )
 })
@@ -457,8 +457,8 @@ const headOfMain = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["ls-remote", library, "refs/heads/main"])
   if (answer.code !== 0) return yield* stop(`git ls-remote ${library} failed: ${Str.trim(answer.stderr)}`)
-  const words = A.filter(Str.split(Str.trim(answer.stdout), /\s+/), Str.isNonEmpty)
-  return yield* Effect.fromOption(A.head(words)).pipe(
+  const refs = yield* readRemoteRefs(answer.stdout)
+  return yield* Effect.fromOption(O.map(A.head(refs), (ref) => ref.commit)).pipe(
     Effect.mapError(() => stop(`${library}: no main branch was listed`))
   )
 })
@@ -569,7 +569,7 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   const sourcesFile = repo.join(repo.root, vendorFolder, "sources.json")
   const pinned = (yield* repo.exists(sourcesFile)) ? O.some((yield* readPin).commit) : O.none()
   const named = asked === "main" ? yield* headOfMain : asked
-  if (!/^[0-9a-f]{7,40}$/.test(named))
+  if (!S.is(CommitSha)(named))
     return yield* stop(`${pythonRepr(named)} is not a commit: give at least its first seven characters, or "main"`)
   const commit = Str.slice(0, 7)(named)
   if (O.isSome(pinned) && pinned.value !== commit)

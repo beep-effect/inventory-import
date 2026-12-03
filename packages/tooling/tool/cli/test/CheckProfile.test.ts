@@ -25,6 +25,7 @@ import {
   ChangeKind,
   ChangeProfile,
   DocumentsTable,
+  JobRule,
   ProfileInput,
   ProfileJob,
   ProfilePackage,
@@ -282,7 +283,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 layer(here)("on this repository", (it) => {
   it.effect(
     "each file and folder on the list is here, so a renamed path never leaves the list silently",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Repo> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       for (const entry of alwaysRun) {
         if (AlwaysRunPath.guards.Named(entry)) continue
@@ -318,6 +319,7 @@ layer(here)("on this repository", (it) => {
       const names = A.map(packages, (each) => each.name)
       for (const job of every) {
         const rule = jobs[job]
+        if (!JobRule.guards.Reaches(rule)) continue
         for (const subject of rule.subjects) expect(A.contains(names, subject), `${job}: ${subject}`).toBe(true)
         for (const script of rule.scripts) {
           expect(

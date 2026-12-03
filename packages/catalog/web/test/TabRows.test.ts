@@ -34,7 +34,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { holdLock } from "@inventory/client/Locks"
+import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -221,8 +221,8 @@ const tab: {
               catch: notLoaded("../src/Draft.state.ts")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/client/TabAtoms"),
-              catch: notLoaded("@inventory/client/TabAtoms")
+              try: () => import("@inventory/client/Tab.atoms"),
+              catch: notLoaded("@inventory/client/Tab.atoms")
             }),
             Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
             Effect.tryPromise({
@@ -862,14 +862,18 @@ describe("a step drawn before this tab's id is its own", () => {
       // Another tab is in the middle of taking up what this one kept for some import: its id waits for that.
       const over = yield* Deferred.make<void>()
       const holding = yield* Deferred.make<void>()
-      yield* holdLock({ locks: navigator.locks, name: "inventory-taking:tab-early", options: { mode: "shared" } }).pipe(
+      yield* holdLock({
+        locks: navigator.locks,
+        name: "inventory-taking:5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+        options: { mode: "shared" }
+      }).pipe(
         Effect.andThen(Deferred.succeed(holding, undefined)),
         Effect.andThen(Deferred.await(over)),
         Effect.scoped,
         Effect.forkChild
       )
       yield* Deferred.await(holding)
-      const early = yield* tab({ "inventory:tab": "tab-early" }, dana)
+      const early = yield* tab({ "inventory:tab": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e" }, dana)
       early.open(id)
       yield* settle
       early.decide(id, "row-2", out)
@@ -877,7 +881,7 @@ describe("a step drawn before this tab's id is its own", () => {
       expect([early.id, R.keys(entriesOf(id))]).toEqual(["", []])
       yield* Deferred.succeed(over, undefined)
       yield* settle
-      expect(early.id).toBe("tab-early")
+      expect(early.id).toBe("5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e")
       const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(early.id)(key))
       expect(A.map(own, ([, text]) => Str.includes('"row-2"')(text))).toEqual([true])
     })

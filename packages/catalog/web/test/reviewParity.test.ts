@@ -31,23 +31,23 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import type { Outcome } from "@inventory/review/ReviewDraft"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import {
-  Action,
-  act,
-  columnFor,
-  count,
-  restored,
-  result,
-  saved,
-  viewRows,
-  waitingGroups
-} from "@inventory/review/ReviewDraft"
-import type { RowView } from "@inventory/review/ReviewTypes"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
+import type { Outcome } from "@inventory/review/Draft/Act.rules"
+import { act, changedOf, labelOf } from "@inventory/review/Draft/Act.rules"
+import { result } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import type { RowView } from "@inventory/review/Draft/values/RowView.value"
+import { leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { cost } from "./support/cost.ts"
 // The server applies the person's decisions with `review` (src/domain); the screen applies them with the review
@@ -80,8 +80,8 @@ const screen: {
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
-    if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
-    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
+    if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
+    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
   // As the review step holds them: the server's shape, and the region's state restored from the region's shape.
   let decisions: SavedDecisions = firstDecisions({ table, choices: [], mode, itemsOf: itemsOfRow })
@@ -168,7 +168,10 @@ describe("the screen and the server apply decisions the same way", () => {
         const left = A.filter(s.derive().views, (view) => view.status === "needs")
         expect(left.length).toBeGreaterThan(0)
         const typed = A.findFirst(left, (view) =>
-          O.exists(view.problem, (problem) => O.contains(problem.column, "sku") && O.isNone(problem.rivals))
+          O.exists(
+            openProblem(view),
+            (problem) => O.contains(Problem.columnOf(problem), "sku") && O.isNone(problem.rivals)
+          )
         )
         O.match(typed, {
           onNone: () => {},
@@ -181,17 +184,20 @@ describe("the screen and the server apply decisions the same way", () => {
           s.derive().views,
           (view) =>
             view.status === "needs" &&
-            O.exists(view.problem, (problem) => O.isSome(problem.choices) && O.isSome(problem.column))
+            O.exists(
+              openProblem(view),
+              (problem) => O.isSome(Problem.choicesOf(problem)) && O.isSome(Problem.columnOf(problem))
+            )
         )
         O.map(
           O.flatMap(picked, (picked) =>
             O.all({
               rowId: O.some(picked.row.id),
               choice: O.flatMap(
-                O.flatMap(picked.problem, (problem) => problem.choices),
+                O.flatMap(openProblem(picked), (problem) => Problem.choicesOf(problem)),
                 A.head
               ),
-              column: O.flatMap(picked.problem, (problem) => problem.column)
+              column: O.flatMap(openProblem(picked), (problem) => Problem.columnOf(problem))
             })
           ),
           ({ rowId, choice, column }) => {
@@ -201,7 +207,7 @@ describe("the screen and the server apply decisions the same way", () => {
         )
         const rivals = A.findFirst(
           s.derive().views,
-          (view) => view.status === "needs" && O.exists(view.problem, (problem) => O.isSome(problem.rivals))
+          (view) => view.status === "needs" && O.exists(openProblem(view), (problem) => O.isSome(problem.rivals))
         )
         O.match(rivals, {
           onNone: () => {},
@@ -210,12 +216,12 @@ describe("the screen and the server apply decisions the same way", () => {
             const kept = s.press({ type: "keep" as const, rowId: rivals.row.id })
             const after = s.agree()
             // The keep is the kept row's decision alone: no rival's decision changed, and the rule leaves them out.
-            expect(kept.changed).toEqual([rivals.row.id])
+            expect(changedOf(kept)).toEqual([rivals.row.id])
             expect(R.remove(s.decisions, rivals.row.id)).toEqual(R.remove(before, rivals.row.id))
             const leftOut = A.filter(after.current.rows, (row) => O.contains(row.leftOutFor, rivals.row.id))
             expect(leftOut.length).toBeGreaterThan(0)
             // The toast counts the rows the screen then shows left out for the kept row.
-            expect(kept.label).toBe(
+            expect(labelOf(kept)).toBe(
               `Row kept, ${leftOut.length} ${leftOut.length === 1 ? "other row" : "other rows"} left out`
             )
             // Each says the review's own sentence, which names the kept row, on the screen as on the server.
@@ -224,7 +230,7 @@ describe("the screen and the server apply decisions the same way", () => {
               expect(
                 O.flatMap(
                   A.findFirst(after.views, (view) => view.row.id === row.id),
-                  (view) => view.leftOut
+                  (view) => leftOutReasonOf(view)
                 )
               ).toEqual(row.reason)
             }
@@ -232,25 +238,25 @@ describe("the screen and the server apply decisions the same way", () => {
             // question had ("Type another SKU"), and holds no question of its own.
             for (const row of leftOut) {
               const view = A.findFirst(after.views, (view) => view.row.id === row.id)
-              expect(O.map(view, (view) => [view.status, view.problem])).toEqual(O.some(["out", O.none()]))
-              const offer = O.flatMap(view, (view) => view.rival)
-              expect(O.map(offer, (offer) => [offer.rivals, offer.column])).toEqual(
+              expect(O.map(view, (view) => [view.status, openProblem(view)])).toEqual(O.some(["out", O.none()]))
+              const offer = O.flatMap(view, (view) => rivalOf(view))
+              expect(O.map(offer, (offer) => [offer.rivals, Problem.columnOf(offer)])).toEqual(
                 O.some([O.some([rivals.row.id]), O.some("sku")])
               )
               expect(O.flatMap(offer, (offer) => offer.ask)).toEqual(
-                O.flatMap(rivals.problem, (problem) => problem.ask)
+                O.flatMap(openProblem(rivals), (problem) => problem.ask)
               )
             }
             // Another SKU typed on one of them makes it its own row again, here and on the server; the kept row
             // stays kept and nothing is dropped. Undo leaves it out again.
             O.map(A.head(leftOut), (row) => {
               const typed = s.press({ type: "edit" as const, rowId: row.id, column: "sku", value: "PARITY-NEW-1" })
-              expect(typed.changed).toEqual([row.id])
+              expect(changedOf(typed)).toEqual([row.id])
               const own = s.agree()
               const standing = (id: string) =>
                 O.map(
                   A.findFirst(own.views, (view) => view.row.id === id),
-                  (view) => [view.status === "out", view.leftOut, view.rival]
+                  (view) => [view.status === "out", leftOutReasonOf(view), rivalOf(view)]
                 )
               // Its own row: whatever else it still asks, it is no longer left out, and the kept row is not either.
               expect(standing(row.id)).toEqual(O.some([false, O.none(), O.none()]))
@@ -274,7 +280,7 @@ describe("the screen and the server apply decisions the same way", () => {
             // Two keeps of one SKU are a clash on both rows: neither is ready, here or on the server.
             O.map(
               O.flatMap(
-                O.flatMap(rivals.problem, (problem) => problem.rivals),
+                O.flatMap(openProblem(rivals), (problem) => problem.rivals),
                 A.head
               ),
               (rival) => {
@@ -403,7 +409,7 @@ describe("a row discontinued yet active, on the screen", () => {
         const s = screen(table, "apply", [])
         const proposed = O.flatMap(
           A.findFirst(s.derive().views, (candidate) => candidate.row.id === "row-45"),
-          (view) => O.flatMap(view.problem, (problem) => problem.fix)
+          (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
         )
         expect(O.map(proposed, (fix) => fix.why.labels)).toEqual(O.some(["Not active", "No discontinued date"]))
         expect(O.map(proposed, (fix) => fix.why.alternatives)).toEqual(O.some([""]))
@@ -445,19 +451,21 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
       const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
       const current = review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
       const rows = toRegionRows(current, decisions)
-      const picks = A.filter(rows, (row) => O.exists(row.problem, (problem) => O.contains(problem.column, "category")))
+      const picks = A.filter(rows, (row) =>
+        O.exists(ReviewRow.problemOf(row), (problem) => O.contains(Problem.columnOf(problem), "category"))
+      )
       expect(picks.length).toBe(1)
       for (const row of picks) {
-        expect(O.flatMap(row.problem, (problem) => problem.fix)).toEqual(O.none())
+        expect(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem))).toEqual(O.none())
         expect(
           O.map(
-            O.flatMap(row.problem, (problem) => problem.choices),
+            O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.choicesOf(problem)),
             (choices) => A.map(choices, (choice) => choice.value)
           )
         ).toEqual(O.some(["raw-materials", "components", "finished-goods", "packaging", "supplies"]))
         expect(
           O.exists(
-            O.flatMap(row.problem, (problem) => problem.choices),
+            O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.choicesOf(problem)),
             (choices) => A.some(choices, (choice) => choice.suggested)
           )
         ).toBe(false)
@@ -476,8 +484,8 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         waitingGroups({ kind: O.none(), views: s.derive().views }),
         (group) => group.kind === "spaces"
       )
-      expect(A.map(groups, (group) => [group.id, group.label, group.rowIds.length > 1])).toEqual([
-        ["sku:trim", O.some("the value without its spaces"), true]
+      expect(A.map(groups, (group) => [group.id, group.heading, group.rowIds.length > 1])).toEqual([
+        ["sku:trim", { kind: "labelled", label: "the value without its spaces" }, true]
       ])
       const group = groups[0]
       assertDefined(group)
@@ -518,12 +526,12 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         const view = opened.views[0]
         assertDefined(view)
         expect(view.status).toBe("needs")
-        expect(O.flatMap(view.problem, (problem) => problem.column)).toEqual(O.some(storedChoice))
+        expect(O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))).toEqual(O.some(storedChoice))
         // The button says what the choice is, not the SKU column the problem sits on.
-        expect(O.flatMap(view.problem, (problem) => problem.ask)).toEqual(O.some("Keep or replace"))
+        expect(O.flatMap(openProblem(view), (problem) => problem.ask)).toEqual(O.some("Keep or replace"))
         expect(
           O.map(
-            O.flatMap(view.problem, (problem) => problem.choices),
+            O.flatMap(openProblem(view), (problem) => Problem.choicesOf(problem)),
             (choices) => A.map(choices, (choice) => choice.value)
           )
         ).toEqual(O.some(["keep", "replace"]))

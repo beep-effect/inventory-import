@@ -20,11 +20,12 @@ import { portalTarget } from "@beep/browser/Dom.browser"
 import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { loadChunk } from "@inventory/client/Chunk"
-import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
-import { member } from "@inventory/client/MemberAtoms"
-import { isTransient, sayError } from "@inventory/client/SayError"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
+import { member } from "@inventory/client/Member.atoms"
+import { isTransient, sayError } from "@inventory/client/SayError.rules"
 import { hasRole } from "@inventory/kernel/Role"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
@@ -158,7 +159,7 @@ export function ImportPage() {
   const table = openedOf({ read: tableRead, isGone })
   const wanted = stepInAddress(params)
   // Confirmed, or confirmed and taken back: either way the result screen is where it stands.
-  const imported = O.exists(view.data, (value) => value.status !== "open")
+  const imported = O.exists(view.data, (value) => !ImportStatus.is.open(value.status))
   const step: ImportStep =
     // An address that names something that is no import is said so on the step it asked for, not answered
     // with the upload screen as if it named none.
@@ -192,14 +193,19 @@ export function ImportPage() {
     })
 
   const waiting = O.isSome(importId) && (O.isNone(view.data) || O.isNone(table.data))
-  const skeleton =
-    step === "review" ? (
+  const resultSkeleton = () => (
+    <TablePageSkeleton line action views={4} caption="What happened to each row" columns={someColumns(7)} />
+  )
+  const skeleton = ImportStep.match(step, {
+    review: () => (
       <ReviewStepSkeleton {...(O.isNone(view.data) ? {} : { title: `Review ${view.data.value.fileName}` })} />
-    ) : step === "match" ? (
+    ),
+    match: () => (
       <TablePageSkeleton title="Match columns" line action caption="Fields and columns" columns={someColumns(4)} />
-    ) : (
-      <TablePageSkeleton line action views={4} caption="What happened to each row" columns={someColumns(7)} />
-    )
+    ),
+    upload: resultSkeleton,
+    result: resultSkeleton
+  })
   const refused = O.orElse(view.refused, () => table.refused)
   const gone = view.gone || table.gone
   const behind = O.orElse(view.behind, () => table.behind)

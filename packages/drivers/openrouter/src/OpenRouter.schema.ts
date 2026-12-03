@@ -5,12 +5,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type * as AiError from "effect/ai/AiError"
 
@@ -73,12 +76,40 @@ export declare namespace ModelName {
 }
 
 /**
- * Why AI is off: no key is set, or it was turned off with a key set.
+ * Whether the model that answered is one of the fallbacks. A provider reports a dated variant of the model asked
+ * (`vendor/model-2026-01-01`), so the longest id the reported name starts with says which one answered, and the model
+ * asked wins a tie: a name that is the model asked, or a dated variant of it, is never a fallback, even when a
+ * fallback's id is the start of it (`openai/gpt-4o-mini` asked, `openai/gpt-4o` its fallback).
+ *
+ * @category behaviour
+ */
+export const isFallbackOf: {
+  (asked: {
+    readonly model: ModelId
+    readonly fallbackModels: ReadonlyArray<ModelId>
+  }): (answered: ModelName) => boolean
+  (answered: ModelName, asked: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }): boolean
+} = dual(
+  2,
+  (
+    answered: ModelName,
+    { model, fallbackModels }: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }
+  ): boolean => {
+    const matched = (id: ModelId): number => (Str.startsWith(id)(answered) ? Str.length(id) : -1)
+    const asked = matched(model)
+    return A.some(fallbackModels, (fallback) => matched(fallback) > asked)
+  }
+)
+
+/**
+ * Why AI is off: it was turned off (with a key set or not: turning it off wins), or no key is set.
  *
  * @category schemas
  */
 export const OffReason = LiteralKit(["noKey", "disabled"]).pipe(
-  $I.annoteSchema("OffReason", { description: "noKey: no key is set. disabled: turned off with a key set" })
+  $I.annoteSchema("OffReason", {
+    description: "noKey: no key is set, and AI is not turned off. disabled: AI is turned off, with or without a key"
+  })
 )
 
 /**
@@ -264,13 +295,13 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   })
 
 /**
- * The five ways a model call can fail that a product can word: no key (or AI off), refused (the key or its credit),
+ * The six ways a model call can fail that a product can word: no key, AI turned off, refused (the key or its credit),
  * busy (rate-limited), a bad answer (one that did not fit), and down (anything else).
  *
  * @category schemas
  */
-export const ModelTrouble = LiteralKit(["noKey", "refused", "busy", "badAnswer", "down"]).pipe(
-  $I.annoteSchema("ModelTrouble", { description: "noKey, refused, busy, badAnswer or down" })
+export const ModelTrouble = LiteralKit(["noKey", "off", "refused", "busy", "badAnswer", "down"]).pipe(
+  $I.annoteSchema("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
 /**
@@ -286,30 +317,57 @@ export type ModelTrouble = typeof ModelTrouble.Type
  * @category models
  */
 export declare namespace ModelTrouble {
-  export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
+  export type Encoded = "noKey" | "off" | "refused" | "busy" | "badAnswer" | "down"
+}
+
+/**
+ * A model failure as its kind, and whether asking again could help: the fields `ModelUnavailable` carries.
+ *
+ * @category models
+ */
+export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }>()(
+  S.Struct({
+    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the six troubles it is" })),
+    retryable: S.Boolean.pipe(
+      S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
+    )
+  }).pipe($I.annoteSchema("Trouble", { description: "A model failure as its kind, and whether to ask again" }))
+) {}
+
+/**
+ * `Trouble` on the wire.
+ *
+ * @category models
+ */
+export declare namespace Trouble {
+  export interface Encoded {
+    readonly trouble: ModelTrouble.Encoded
+    readonly retryable: boolean
+  }
 }
 
 const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
-  Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble => ({ trouble: "refused", retryable: false })),
-  Match.tag("RateLimitError", (): Trouble => ({ trouble: "busy", retryable: true })),
+  Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble =>
+    Trouble.make({ trouble: "refused", retryable: false })
+  ),
+  Match.tag("RateLimitError", (): Trouble => Trouble.make({ trouble: "busy", retryable: true })),
   Match.tag(
     "StructuredOutputError",
     "InvalidOutputError",
     "InvalidResponseError",
     "UnsupportedSchemaError",
-    (): Trouble => ({ trouble: "badAnswer", retryable: false })
+    (): Trouble => Trouble.make({ trouble: "badAnswer", retryable: false })
   ),
   Match.tag("UnknownError", (reason): Trouble =>
     reason.http?.response?.status === 402
-      ? { trouble: "refused", retryable: false }
-      : { trouble: "down", retryable: false }
+      ? Trouble.make({ trouble: "refused", retryable: false })
+      : Trouble.make({ trouble: "down", retryable: false })
   ),
-  Match.tag("InternalProviderError", (): Trouble => ({ trouble: "down", retryable: true })),
-  Match.tag("NetworkError", (reason): Trouble => ({
-    trouble: "down",
-    retryable: reason.reason === "TransportError"
-  })),
-  Match.orElse((): Trouble => ({ trouble: "down", retryable: false }))
+  Match.tag("InternalProviderError", (): Trouble => Trouble.make({ trouble: "down", retryable: true })),
+  Match.tag("NetworkError", (reason): Trouble =>
+    Trouble.make({ trouble: "down", retryable: reason.reason === "TransportError" })
+  ),
+  Match.orElse((): Trouble => Trouble.make({ trouble: "down", retryable: false }))
 )
 
 /**
@@ -328,9 +386,6 @@ export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(e
  * @category behaviour
  */
 export const isTransient = (error: AiError.AiError): boolean => troubleOf(error).retryable
-
-/** A model failure as its kind, and whether asking again could help. */
-type Trouble = { readonly trouble: ModelTrouble; readonly retryable: boolean }
 
 /**
  * One structured question: its name (the object the model is asked for), an optional system message, the prompt, and

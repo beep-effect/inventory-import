@@ -373,7 +373,7 @@ describe("a confirm", () => {
     // Not made, and said so; the newer picture is asked for, and the button waits for it.
     expect([world.current.draft.confirm, world.current.draft.heldBack, O.isSome(world.current.read)]).toEqual([
       "idle",
-      O.some({ read: false, apart: 0, accepts: [] }),
+      O.some({ read: false, apart: 0, accepts: [], said: O.none() }),
       true
     ])
     run(world, Command.cases.PressConfirm.make({}))
@@ -383,7 +383,7 @@ describe("a confirm", () => {
     // Their row is on screen now, counted, and the region was started again from it.
     expect([shown(world.current.draft), world.current.draft.heldBack, world.current.restarts]).toEqual([
       { a: out, b: kept },
-      O.some({ read: true, apart: 1, accepts: [] }),
+      O.some({ read: true, apart: 1, accepts: [], said: O.none() }),
       1
     ])
     run(world, Command.cases.PressConfirm.make({}))
@@ -461,12 +461,12 @@ describe("a confirm", () => {
       world.current.draft.heldBack,
       O.isNone(world.current.confirm),
       O.isSome(world.current.read)
-    ]).toEqual(["idle", O.some({ read: false, apart: 0, accepts: [] }), true, true])
+    ]).toEqual(["idle", O.some({ read: false, apart: 0, accepts: [], said: O.none() }), true, true])
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect([shown(world.current.draft), world.current.draft.heldBack]).toEqual([
       { a: out, b: kept },
-      O.some({ read: true, apart: 1, accepts: [] })
+      O.some({ read: true, apart: 1, accepts: [], said: O.none() })
     ])
   })
 
@@ -480,7 +480,7 @@ describe("a confirm", () => {
     run(world, Command.cases.ReadArrives.make({}))
     expect([world.current.draft.confirm, world.current.draft.heldBack]).toEqual([
       "idle",
-      O.some({ read: true, apart: 1, accepts: [] })
+      O.some({ read: true, apart: 1, accepts: [], said: O.none() })
     ])
     run(world, Command.cases.ServerTakesSave.make({ which: "last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "last" }))
@@ -1023,7 +1023,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
     )
     expect([A.some(answered.effects, DraftEffect.guards.Confirm), answered.draft.heldBack]).toEqual([
       false,
-      O.some({ read: true, apart: 0, accepts: [] })
+      O.some({ read: true, apart: 0, accepts: [], said: O.none() })
     ])
   })
 
@@ -1044,7 +1044,12 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
     // The server checked the revision before the accepts: the screen holds the picture the confirm named, so there is
     // nothing newer to read and the button is free at once (it stayed waiting for a picture nobody would bring).
     expect([stale.draft.heldBack, A.some(stale.effects, DraftEffect.guards.Ask)]).toEqual([
-      O.some({ read: true, apart: 0, accepts: [{ rowId: "r", field: "unitCost", kind: "accept" as const }] }),
+      O.some({
+        read: true,
+        apart: 0,
+        accepts: [{ rowId: "r", field: "unitCost", kind: "accept" as const }],
+        said: O.none()
+      }),
       true
     ])
     expect(step(stale.draft, DraftEvent.cases.ConfirmPressed.make({})).draft.confirm).not.toBe("idle")

@@ -77,6 +77,7 @@ import {
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
+import { orDie, orDieSentence } from "./OrDie.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
@@ -102,11 +103,13 @@ import {
   serviceShapes
 } from "./ShapeRules.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
+import { unions, unionsSentence } from "./Unions.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 
@@ -628,6 +631,20 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   ])
 )
 
+/** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
+export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
+  Command.withDescription(
+    "No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`or-die:check`",
+      does: "No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`)"
+    })
+  ])
+)
+
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   Effect.flatMap(ontologyTerms(), emit(ontologyTermsSentence))
@@ -996,6 +1013,22 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   ])
 )
 
+/** `laws silenced`: no comment turns a linter's or the compiler's check off in code of ours. */
+export const silencedCommand = Command.make("silenced", {}, () =>
+  Effect.flatMap(silenced(), emit(silencedSentence))
+).pipe(
+  Command.withDescription(
+    "No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, but the copied components"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`silenced:check`",
+      does: "No comment turns a linter's or the compiler's check off in `apps/` and `packages/`, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`)"
+    })
+  ])
+)
+
 /** `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names. */
 export const uncheckedCommand = Command.make("unchecked", {}, () =>
   Effect.flatMap(unchecked(), emit(uncheckedSentence))
@@ -1008,6 +1041,20 @@ export const uncheckedCommand = Command.make("unchecked", {}, () =>
       table: "check",
       command: "`unchecked:check`",
       does: "No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11)"
+    })
+  ])
+)
+
+/** `laws unions`: no union is told apart by hand or left open, but in the files its ledger names. */
+export const unionsCommand = Command.make("unions", {}, () => Effect.flatMap(unions(), emit(unionsSentence))).pipe(
+  Command.withDescription(
+    "No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6)"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`unions:check`",
+      does: "No `switch`, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no `S.Union` of structs left without `S.toTaggedUnion`, in code that is not a test (`docs/standards/schema-first.md`, SF-6)"
     })
   ])
 )
@@ -1146,6 +1193,7 @@ export const lawsCommand = Command.make("laws").pipe(
     ontologyTermsCommand,
     opaqueStructsCommand,
     optionIdentityCommand,
+    orDieCommand,
     patternKeysCommand,
     placesCommand,
     privatePathsCommand,
@@ -1163,6 +1211,7 @@ export const lawsCommand = Command.make("laws").pipe(
     scriptsHookCommand,
     serviceShapeCommand,
     shapesCommand,
+    silencedCommand,
     spanKeysCommand,
     squashCommand,
     swallowCommand,
@@ -1172,6 +1221,7 @@ export const lawsCommand = Command.make("laws").pipe(
     throwCommand,
     tryCommand,
     uncheckedCommand,
+    unionsCommand,
     waitsCommand,
     wordsCommand
   ])

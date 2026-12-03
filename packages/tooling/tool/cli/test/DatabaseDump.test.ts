@@ -27,7 +27,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import type { DumpStopped } from "../src/commands/Infra/DatabaseDump.task.ts"
 import {
   ListedTable,
@@ -70,7 +70,8 @@ const listedAsWrangler = json([
   }
 ])
 
-const longRow = `INSERT INTO "importChunk" ("id","rows") VALUES('c1','${Str.repeat(longestStatement)("x")}');`
+/** Over D1's limit in UTF-8 bytes ("é" is two) while under it in characters: the warning counts what D1 counts. */
+const longRow = `INSERT INTO "importChunk" ("id","rows") VALUES('c1','${Str.repeat(longestStatement / 2)("é")}');`
 const dumpText = A.join(
   [
     "PRAGMA defer_foreign_keys=TRUE;",
@@ -89,8 +90,9 @@ interface World {
   readonly tables: Answer
   /** What the export does: its exit code, or never ending. */
   readonly ends: O.Option<number>
-  /** Run when the export has been handed the terminal and has written its file. */
-  readonly onExport: Effect.Effect<void>
+  /** Run when the export has been handed the terminal and has written its file, given the file; it may fail as a tool
+   * that could not be started does. */
+  readonly onExport: (file: string) => Effect.Effect<void, RepoError>
 }
 
 const world = (over: Partial<World> = {}) =>
@@ -100,7 +102,7 @@ const world = (over: Partial<World> = {}) =>
     state: workstationAnswer({ stdout: record, stderr: "", code: 0 }),
     tables: workstationAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
     ends: O.some(0),
-    onExport: Effect.void,
+    onExport: () => Effect.void,
     ...over
   })
 
@@ -142,12 +144,12 @@ const standIn: {
   )
   const hand: WorkstationShape["hand"] = dual(
     (args) => P.isString(args[0]),
-    Effect.fnUntraced(function* (self: string, args: ReadonlyArray<string>): Effect.fn.Return<number> {
+    Effect.fnUntraced(function* (self: string, args: ReadonlyArray<string>): Effect.fn.Return<number, RepoError> {
       said(w, `hand: ${line(self, args)}`)
       const file = A.last(args)
       assertSome(file, A.lastNonEmpty(["", ...args]))
       yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
-      yield* w.current.onExport
+      yield* w.current.onExport(file.value)
       return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
     })
   )
@@ -197,7 +199,7 @@ const run: {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
+    const stopped = yield* databaseDump({ ...options, ...over, home: O.some(home) }).pipe(
       Effect.provideService(Workstation, standIn(w, fs)),
       Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
     )
@@ -235,6 +237,20 @@ describe("the tables a dump names", () => {
       tooLongToRestore(A.join([atLimit, longRow, longRow, `INSERT INTO "user" ("id") VALUES('u');`], "\n"))
     ).toEqual([{ table: "importChunk", rows: 2 }])
   })
+
+  it("a row of multibyte text is measured in UTF-8 bytes, as D1 counts it, not in characters", () => {
+    const [open, close] = [`INSERT INTO "item" ("name") VALUES('`, "');"]
+    const room = longestStatement - Str.length(open) - Str.length(close)
+    // "é" is two bytes in UTF-8: the body fills the room exactly, with one "x" when the room is odd.
+    const body = `${Str.repeat(Math.floor(room / 2))("é")}${Str.repeat(room % 2)("x")}`
+    const atLimit = `${open}${body}${close}`
+    const oneOver = `${open}${body}x${close}`
+    expect(new TextEncoder().encode(atLimit).length).toBe(longestStatement)
+    expect(new TextEncoder().encode(oneOver).length).toBe(longestStatement + 1)
+    expect(Str.length(oneOver)).toBeLessThan(longestStatement)
+    expect(tooLongToRestore(atLimit)).toEqual([])
+    expect(tooLongToRestore(A.join([atLimit, oneOver], "\n"))).toEqual([{ table: "item", rows: 1 }])
+  })
 })
 
 layer(NodeServices.layer)("a dump of a stage's database", (it) => {
@@ -245,7 +261,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const result = yield* run(w, { dryRun: true })
       assertNone(result.stopped)
       expect(w.current.log).toEqual(
-        A.map(dumpDryRun({ ...options, dryRun: true, home: result.home }), (text) => `say: ${text}`)
+        A.map(dumpDryRun({ ...options, dryRun: true, home: O.some(result.home) }), (text) => `say: ${text}`)
       )
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
@@ -278,7 +294,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world()
       const result = yield* Effect.gen(function* () {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-        yield* databaseDump({ ...options, home }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+        yield* databaseDump({ ...options, home: O.some(home) }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
         const folder = path.join(home, "inventory-dumps")
         const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
         return {
@@ -405,7 +421,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     "an export that never ends is stopped after its minutes and leaves no file behind",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const exporting = yield* Deferred.make<void>()
-      const w = world({ ends: O.none(), onExport: Deferred.succeed(exporting, undefined) })
+      const w = world({ ends: O.none(), onExport: () => Deferred.succeed(exporting, undefined) })
       const fiber = yield* Effect.forkChild(run(w, {}))
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
@@ -416,6 +432,90 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`
       )
       expect(result.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "an export that cannot be started removes its file, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world({
+        onExport: () => Effect.fail(RepoError.make({ path: "env", message: "env could not be started: ENOENT" }))
+      })
+      const result = yield* run(w, {})
+      assertSome(
+        result.stopped,
+        "wrangler could not be run (env could not be started: ENOENT) and the unfinished file was removed. No dump was taken."
+      )
+      expect(result.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "an unfinished file that cannot be removed is named for its owner to delete, never said removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      // A folder with a file in it where the dump was: a removal of one file cannot take it.
+      const w = world({
+        ends: O.some(1),
+        onExport: (file) =>
+          fs
+            .remove(file)
+            .pipe(Effect.andThen(fs.makeDirectory(path.join(file, "part"), { recursive: true })), Effect.orDie)
+      })
+      const result = yield* run(w, {})
+      // The one entry left is the unfinished file; its time is the test clock's, which other tests move.
+      expect(A.map(result.files, Str.startsWith("staging-"))).toEqual([true])
+      const file = path.join(result.folder, A.join(result.files, ""))
+      assertTrue(
+        O.exists(
+          result.stopped,
+          Str.startsWith("wrangler ended with 1, and the unfinished file could not be removed (")
+        )
+      )
+      assertTrue(
+        O.exists(
+          result.stopped,
+          Str.endsWith(
+            `). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
+          )
+        )
+      )
+      assertTrue(!O.exists(result.stopped, Str.includes("was removed")))
+    })
+  )
+
+  it.effect(
+    "a dump that cannot be made readable by its owner alone is removed, and no dump is announced",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      // The export ends well but its file is gone, so the last chmod fails.
+      const w = world({ onExport: (file) => fs.remove(file).pipe(Effect.orDie) })
+      const result = yield* run(w, {})
+      assertTrue(O.exists(result.stopped, Str.startsWith("The dump could not be made readable by you alone (")))
+      assertTrue(O.exists(result.stopped, Str.endsWith("), so its file was removed. No dump was taken.")))
+      expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([])
+      expect(result.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "an export interrupted from outside leaves no file behind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const exporting = yield* Deferred.make<void>()
+      const w = world({ ends: O.none(), onExport: () => Deferred.succeed(exporting, undefined) })
+      const files = yield* Effect.gen(function* () {
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+        const fiber = yield* Effect.forkChild(
+          databaseDump({ ...options, home: O.some(home) }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+        )
+        yield* Deferred.await(exporting)
+        yield* Fiber.interrupt(fiber)
+        return yield* fs.readDirectory(path.join(home, "inventory-dumps"))
+      }).pipe(Effect.scoped)
+      expect(files).toEqual([])
     })
   )
 })

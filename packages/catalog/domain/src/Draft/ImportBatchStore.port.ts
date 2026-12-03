@@ -13,6 +13,8 @@
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import type { BatchStaged } from "./values/BatchStaged.value.ts"
 import type { BatchTookBack } from "./values/BatchTookBack.value.ts"
@@ -27,24 +29,24 @@ import type { BatchWritten } from "./values/BatchWritten.value.ts"
  */
 export interface ImportBatchStoreShape {
   /** Keeps the import's organization and file name, which its lines name. */
-  readonly staged: (write: BatchStaged) => Effect.Effect<void>
+  readonly staged: (write: BatchStaged) => Effect.Effect<void, StorageUnavailable>
   /** Records a confirm as writing: who, when, under which plan, and no count. */
-  readonly confirmed: (write: BatchConfirmed) => Effect.Effect<void>
+  readonly confirmed: (write: BatchConfirmed) => Effect.Effect<void, StorageUnavailable>
   /**
    * Once the plan's items are written: every row's outcome, the values changed, the batch's counts and its "Imported
    * items" line, from what the saga reports it did (`write.done`): its created and replaced counts, and each row it
    * skipped, a `changedSince` row not imported (the item changed after the confirm, and the other person's edit
    * stays), an `alreadyThere` row already there. The store reads the plan by its key, who confirmed from the batch it wrote, and the file name from the staging it kept.
    */
-  readonly written: (write: BatchWritten) => Effect.Effect<void>
+  readonly written: (write: BatchWritten) => Effect.Effect<void, StorageUnavailable>
   /** Marks every confirm of the import in force taken back, by whom and when, with no count yet. */
-  readonly tookBack: (write: BatchTookBack) => Effect.Effect<void>
+  readonly tookBack: (write: BatchTookBack) => Effect.Effect<void, StorageUnavailable>
   /**
    * Once the take-back's items are walked: the take-back's counts on every confirm it reversed, each kept row named
    * with why, every other row those confirms wrote marked taken back, and the "Took back an import" line, stamped
    * when the walk was recorded, from what the walk reports it did (`write.walk`).
    */
-  readonly walked: (write: BatchWalked) => Effect.Effect<void>
+  readonly walked: (write: BatchWalked) => Effect.Effect<void, StorageUnavailable>
 }
 
 /**

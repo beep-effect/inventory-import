@@ -17,15 +17,16 @@ import { afterEach, vi } from "vitest"
 
 import { browserStorage } from "@beep/browser/Storage.browser"
 
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import type { LockAsked } from "@inventory/client/Locks"
-import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
+import type { LockAsked } from "@inventory/client/Locks.browser"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 
 import { settle } from "./TestWorld.fixture"
 
 // The names of the locks asked for, in order: every one is granted.
 const asked = vi.hoisted(() => ({ names: Array<string>() }))
-vi.mock("@inventory/client/Locks", () => ({
+vi.mock("@inventory/client/Locks.browser", () => ({
   holdLock: (lock: LockAsked) =>
     Effect.sync(() => {
       asked.names.push(lock.name)
@@ -85,10 +86,14 @@ describe("the tab's id, kept under inventory:tab in the tab's own storage", () =
     registry.dispose()
   })
 
-  it("reads an id kept in an older form (any text) as that id", () => {
-    openTab({ tab: { "inventory:tab": "tab-1" }, locks: false })
+  it("reads a kept text that is no v4 UUID as no id, and writes a new one over it", () => {
+    // The tab has only ever written v4 UUIDs here (since 2026-11-20): any other text is no id it made.
+    const tab: Record<string, string> = { "inventory:tab": "tab-1" }
+    openTab({ tab, locks: false })
     const registry = AtomRegistry.make()
-    expect(registry.get(thisTab)).toEqual(O.some("tab-1"))
+    const id = registry.get(thisTab)
+    expect(tab["inventory:tab"]).toMatch(uuidV4)
+    expect(id).toEqual(O.some(tab["inventory:tab"]))
     registry.dispose()
   })
 
@@ -113,12 +118,15 @@ describe("the tab's locks", () => {
   it.live(
     "are asked for under those names by the tab, its own lock first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      openTab({ tab: { "inventory:tab": "tab-1" }, locks: true })
+      openTab({ tab: { "inventory:tab": "6f1c2d3e-0a4b-4c5d-8e6f-7a8b9c0d1e2f" }, locks: true })
       const registry = AtomRegistry.make()
       registry.mount(thisTab)
       yield* settle
-      expect(registry.get(thisTab)).toEqual(O.some("tab-1"))
-      expect(asked.names).toEqual(["inventory-tab:tab-1", "inventory-taking:tab-1"])
+      expect(registry.get(thisTab)).toEqual(O.some("6f1c2d3e-0a4b-4c5d-8e6f-7a8b9c0d1e2f"))
+      expect(asked.names).toEqual([
+        "inventory-tab:6f1c2d3e-0a4b-4c5d-8e6f-7a8b9c0d1e2f",
+        "inventory-taking:6f1c2d3e-0a4b-4c5d-8e6f-7a8b9c0d1e2f"
+      ])
       registry.dispose()
     })
   )

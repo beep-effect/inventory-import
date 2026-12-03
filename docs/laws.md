@@ -53,7 +53,8 @@ copied tests included, with no override.
   you are changing is not yours to clean unless the task says so; a new one is refused.
   The dual and shape-rules laws are answered the same way (`bun run beep hook shapes`, `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
-  law, its lines and what to write instead.
+  law, its lines and what to write instead. The same hook runs `unions:check` on the file edited and names only a new
+  break: a place in a file its ledger does not list, or a listed file past its number.
   A second hook only advises (`bun run beep hook schema-idiom`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
@@ -127,7 +128,8 @@ copied tests included, with no override.
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
-  through `failureOf`, `sayCause` or `toastCause` of `@inventory/client/SayError`, never through `Cause.squash`, which
+  through `failureOf` or `sayCause` of `@inventory/client/SayError.rules` or `toastCause` of
+  `@inventory/client/Toast.browser`, never through `Cause.squash`, which
   turns an interrupt into an error and drops a defect beside a failure (`squash:check`); and a cause is made text by
   `Formatter.format` of `effect/Formatter`, never by `String(cause)` or `${cause}` (`cause-string:check`); and a failure
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
@@ -182,6 +184,33 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
+  `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
+  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
+  meet is a typed failure the screen words; one right code or a good deploy rules out is caught by its tag and answered
+  with `Effect.die(Invariant.make({ message }))`, which `die:check` reads. The law reads the syntax tree, so the words
+  in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
+  in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
+  in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
+  the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
+  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
+  `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
+  (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
+  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
+  tests, the vendored ui components and hooks and the kit's hashed files are left out. What it does not see is in the
+  header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
+  files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
+  lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
+- **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
+  (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
+  `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
+  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
+  where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
+  `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
+  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
+  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
+  beep-effect (`goals/package-quality-loop/beep-effect.md`).
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
@@ -245,9 +274,12 @@ total. A file carried on main is a source like any other, so a file split again 
 one. Once the change merges, `from` has done its work, judged against where the branch left main on a push too: it
 may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
 line's number (the law then says to write the number alone). A line left as main has it keeps its `from` without a
-word, so no other change turns red for it. Only the ledgers that hold a number a file follow a split: the
-unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
-split of a file either lists is Benjamin's to settle.
+word, so no other change turns red for it. The ledgers that hold a number a file follow a split, and so does
+`defaults-baseline.json` (2026-12-01, after a split met a new baseline and turned main red): its carried line is
+`{ "held": [2, 0, 0, 0], "from": ["packages/x/src/Big.tsx"] }`, and the files carried from main's lines may hold together
+no more of each kind than those lines, less what the old files, and any file git sees renamed from them, still hold.
+The unsafe-asserts ledger (a count by reason) follows a rename git sees and nothing else, so a split of a file it lists
+is Benjamin's to settle.
 
 **How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
 `packages/tooling/tool/cli/test/LedgerReads.test.ts`). A law of several rules counts every one in the same number a
@@ -353,7 +385,8 @@ ledger part, so a base from before the marker is still a base.
   imported from another file such as `React.MouseEventHandler`, a type parameter, `typeof x`) passes, which let
   nothing through on 2026-11-30, when every one of the 32 such props was written in the file. A state's fields, an atom
   family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
-  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
+  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls; step 10 of
+  goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
@@ -425,7 +458,7 @@ ledger part, so a base from before the marker is still a base.
   specifier is resolved as node does, through the package's `exports` for its name
   (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
-  region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
+  region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
   the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`
@@ -468,8 +501,11 @@ ledger part, so a base from before the marker is still a base.
   `./*.browser`, `./*.data` and `./*.hook`, so its values and runtime files are read by path in its own tests; the
   form package `./*.rules`, `./*.value`, `./*.runtime`, `./*.atoms` and `./*.browser`, so its component and hook files
   are read by path in its own tests. A key of a kind only the other opens (the form package's `./*.component`) is
-  refused. The client and the review region open no kind until
-  each one's step counts what other packages read of it (steps 9 and 10), so every one of their keys is a line. No source file is read. Its tests are
+  refused. The client, the one package of its layer, opens atoms, runtime, rules, browser and
+  schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region, the one package of
+  its layer, opens value, rules, component, data, atoms, hook and browser, counted at step 10, so its runtime files are
+  read by path in its own tests; since that step it names no file by an exact key but `./fixtures/*`, kept by name,
+  and holds no ledger of the law. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

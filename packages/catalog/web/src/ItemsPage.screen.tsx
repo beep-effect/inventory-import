@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -30,11 +31,13 @@ import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payl
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
-import { loadChunk } from "@inventory/client/Chunk"
-import { member } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { answerOf, registryOf } from "@inventory/client/Api.atoms"
+import { apiNow } from "@inventory/client/Api.runtime"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import { member } from "@inventory/client/Member.atoms"
+import { sayError } from "@inventory/client/SayError.rules"
 import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code.component"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
@@ -65,6 +68,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
 import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
@@ -707,11 +711,16 @@ export function ItemsPage() {
   const all = O.map(found, (data) => data.total)
   const searched = query.globalFilter
   const leftOut = wordsLeftOut(searched)
+  // A question the server would refuse is not asked: the page names the limit and the way back.
+  const tooLong = O.orElse(
+    O.map(searchTooLongSentence(searched), (sentence) => ({ sentence, clear: "search" as const })),
+    () => O.map(filterTooLongSentence(query.filters), (sentence) => ({ sentence, clear: "filters" as const }))
+  )
   // While searching with no order chosen, the line says how the rows are ordered: no heading shows it.
   const order = searching && A.isReadonlyArrayEmpty(query.sorting) ? ", best matches first" : ""
   // The header's line: a bar of its own height while the count is on its way, nothing once the page failed.
   const line = O.match(total, {
-    onNone: () => (O.isNone(page.error) ? <PageHeaderLine loading /> : null),
+    onNone: () => (O.isNone(page.error) && O.isNone(tooLong) ? <PageHeaderLine loading /> : null),
     onSome: (total) => {
       const counted = O.match(all, {
         onNone: () => `${whole.format(total)} ${total === 1 ? "item" : "items"}`,
@@ -778,15 +787,21 @@ export function ItemsPage() {
   const blank: {
     (item: StoredItem): (columnId: string) => boolean
     (columnId: string, item: StoredItem): boolean
-  } = dual(
-    2,
-    (columnId: string, item: StoredItem): boolean =>
-      (columnId === "reorderPoint" && O.isNone(item.reorderPoint)) ||
-      (columnId === "tags" && A.isReadonlyArrayEmpty(item.tags)) ||
-      (columnId === "firstReceivedOn" && O.isNone(item.firstReceivedOn)) ||
-      (columnId === "discontinuedOn" && O.isNone(discontinuedOn(item.stocking))) ||
-      (columnId === "dimensions" && O.isNone(item.dimensions)) ||
-      (columnId === "vendors" && A.isReadonlyArrayEmpty(item.vendors))
+  } = dual(2, (columnId: string, item: StoredItem): boolean =>
+    O.exists(S.decodeUnknownOption(Field)(columnId), (field) =>
+      Field.matchOrElse(
+        field,
+        {
+          reorderPoint: () => O.isNone(item.reorderPoint),
+          tags: () => A.isReadonlyArrayEmpty(item.tags),
+          firstReceivedOn: () => O.isNone(item.firstReceivedOn),
+          discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
+          dimensions: () => O.isNone(item.dimensions),
+          vendors: () => A.isReadonlyArrayEmpty(item.vendors)
+        },
+        () => false
+      )
+    )
   )
 
   return (
@@ -803,7 +818,25 @@ export function ItemsPage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      {O.isSome(page.error) ? (
+      {O.isSome(tooLong) ? (
+        <div className="px-4 sm:px-9">
+          <Alert>
+            <AlertTitle>The items were not read</AlertTitle>
+            <AlertDescription>
+              {tooLong.value.sentence}
+              {tooLong.value.clear === "search" ? (
+                <Button variant="outline" size="sm" onClick={clearSearch}>
+                  Clear the search
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => table.resetColumnFilters()}>
+                  Clear the filters
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : O.isSome(page.error) ? (
         <div className="px-4 sm:px-9">
           <Alert variant="destructive">
             <AlertTitle>The items could not be loaded</AlertTitle>

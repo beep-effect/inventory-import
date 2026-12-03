@@ -13,7 +13,7 @@
  * - `handedOn`: a value re-exported from another module (`export { a } from`, `export * from`, `export * as n from`, or
  *   an imported name exported again), judged by the ending its specifier names (`./Draft.atoms.ts`, or with no
  *   extension, `./Draft.atoms`): from a file of another kind it is refused, from one of the same kind, or from a
- *   specifier whose kind is not written (a package's key, `@inventory/client/Api`), it passes. One from a `.state.ts`
+ *   specifier whose kind is not written (a package's key, `@inventory/catalog-web/Imports`), it passes. One from a `.state.ts`
  *   is rule `state`'s (a hand-on of a web state file counts as a named pick) and is not read here.
  * - `component`: in a `.tsx`, a component the one finder finds at the top of the module (`uiComponentsCode.ts`).
  * - `hook`: a name that starts `use` and a capital (`useContentWidth`), whatever makes it.
@@ -71,12 +71,11 @@
  */
 
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -84,8 +83,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { UiHolds } from "../Kinds.schema.ts"
-import { endingOf, kinds } from "../Kinds.schema.ts"
+import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
 import { unreadable } from "./budget.ts"
@@ -94,7 +92,7 @@ import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
-import { ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
+import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiHoldsCode")
 
@@ -139,33 +137,83 @@ export declare namespace ExportForm {
 }
 
 /**
- * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
- * its line, what it is, and, when it is handed on, the specifier it comes from.
+ * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
  * @category schemas
  */
-export class UiExport extends S.Opaque<UiExport, { readonly brand: unique symbol }>()(
-  S.Struct({
+export const OwnForm = ExportForm.omit(["handedOn"]).pipe(
+  $I.annoteSchema("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
+)
+
+/** The decoded value of `OwnForm`. */
+export type OwnForm = typeof OwnForm.Type
+
+/** The encoded value of `OwnForm`, written out. */
+export declare namespace OwnForm {
+  export type Encoded = Exclude<ExportForm.Encoded, "handedOn">
+}
+
+/** The forms a name cannot change: an error and a component the finder found are what they are. */
+const SettledForm = OwnForm.pick(["error", "component"])
+
+/** What a hook file exports: hooks, and the contexts they read. */
+const HookForm = ExportForm.pick(["hook", "context"])
+
+/** A value or JSX a screen or component file exports, which may be a component the syntax does not show. */
+const UnseenComponentForm = ExportForm.pick(["value", "jsx"])
+
+/**
+ * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
+ * its line, and what it is: a value the file declares (`Own`, with what its syntax tells it is), or one it hands on
+ * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
+ *
+ * @category schemas
+ */
+export const UiExport = S.TaggedUnion({
+  Own: {
     name: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line it is declared or exported on, from one" })),
-    form: ExportForm.pipe(S.annotateKey({ description: "What it is, as its syntax tells it" })),
-    from: S.String.pipe(
-      S.annotateKey({ description: "The specifier it is handed on from, as written" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).pipe($I.annoteSchema("UiExport", { description: "One value a UI file exports, and what it is" }))
-) {}
-
-/** The encoded value of `UiExport`, written out. */
-export declare namespace UiExport {
-  export interface Encoded {
-    readonly name: string
-    readonly line: number
-    readonly form: ExportForm.Encoded
-    readonly from?: string
+    form: OwnForm.pipe(S.annotateKey({ description: "What it is, as its syntax tells it" }))
+  },
+  HandedOn: {
+    name: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line it is exported on, from one" })),
+    from: S.String.pipe(S.annotateKey({ description: "The specifier it is handed on from, as written" }))
   }
+}).pipe($I.annoteSchema("UiExport", { description: "One value a UI file exports, and what it is" }))
+
+/** The decoded value of `UiExport`. */
+export type UiExport = typeof UiExport.Type
+
+/** The encoded value of `UiExport` and of each member, written out. */
+export declare namespace UiExport {
+  export type Own = Extract<UiExport, { readonly _tag: "Own" }>
+  export namespace Own {
+    export interface Encoded {
+      readonly _tag: "Own"
+      readonly name: string
+      readonly line: number
+      readonly form: OwnForm.Encoded
+    }
+  }
+  export type HandedOn = Extract<UiExport, { readonly _tag: "HandedOn" }>
+  export namespace HandedOn {
+    export interface Encoded {
+      readonly _tag: "HandedOn"
+      readonly name: string
+      readonly line: number
+      readonly from: string
+    }
+  }
+  export type Encoded = Own.Encoded | HandedOn.Encoded
 }
+
+/**
+ * Whether an export is handed on from another module.
+ *
+ * @category guards
+ */
+export const isHandedOn = UiExport.guards.HandedOn
 
 /** How a value is read: through `as`, `satisfies`, `!`, brackets and type arguments (`S.TaggedError<X>`). */
 const unwrapped = (node: unknown): unknown => {
@@ -200,31 +248,44 @@ const specifierName = (node: O.Option<Node>): string =>
 const schemaModule = "effect/Schema"
 const literalKitModule = "@beep/schema/LiteralKit"
 
-/** The names a file's imports give: each local with the module it comes from, and whether it is a type's alone. */
-interface Imported {
-  readonly local: string
-  readonly from: string
-  readonly imported: O.Option<string>
-  readonly typeOnly: boolean
-}
+/**
+ * The names a file's imports give: each local with the module it comes from and whether it is a type's alone, as one
+ * export picked by its name, the module's default, or the whole module under a name.
+ */
+type Imported = Data.TaggedEnum<{
+  readonly Named: {
+    readonly local: string
+    readonly from: string
+    readonly typeOnly: boolean
+    readonly imported: string
+  }
+  readonly Default: { readonly local: string; readonly from: string; readonly typeOnly: boolean }
+  readonly Namespace: { readonly local: string; readonly from: string; readonly typeOnly: boolean }
+}>
+const Imported = Data.taggedEnum<Imported>()
 
 /** What one import declaration binds. */
 const importsOf = (statement: Node): ReadonlyArray<Imported> => {
   const from = sourceOf(statement)
-  const typeOnly = statement["importKind"] === "type"
-  return A.map(nodes(statement["specifiers"]), (specifier) => ({
-    local: specifierName(child(specifier, "local")),
-    from,
-    imported: O.map(
-      O.filter(O.some(specifier), (one) => one.type === "ImportSpecifier"),
-      (one) => specifierName(child(one, "imported"))
-    ),
-    typeOnly: typeOnly || specifier["importKind"] === "type"
-  }))
+  return A.map(nodes(statement["specifiers"]), (specifier): Imported => {
+    const bound = {
+      local: specifierName(child(specifier, "local")),
+      from,
+      typeOnly: statement["importKind"] === "type" || specifier["importKind"] === "type"
+    }
+    if (specifier.type === "ImportSpecifier") {
+      return Imported.Named({ ...bound, imported: specifierName(child(specifier, "imported")) })
+    }
+    return specifier.type === "ImportDefaultSpecifier" ? Imported.Default(bound) : Imported.Namespace(bound)
+  })
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
-const isSchemaWord = (word: string): boolean => /^[A-Z]/.test(word) || word === "suspend"
+const isSchemaWord = (word: string): boolean => S.is(CapitalName)(word) || word === "suspend"
+
+/** A hook's name: `use` and a capital letter. */
+const HookName = S.String.check(S.isPattern(/^use[A-Z]/))
+const isHookName = S.is(HookName)
 
 /** The names a file reads schemas through: its namespaces of `effect/Schema`, and its named makers. */
 interface SchemaNames {
@@ -236,15 +297,16 @@ const schemaNamesOf = (imported: ReadonlyArray<Imported>): SchemaNames => {
   const values = A.filter(imported, (one) => !one.typeOnly)
   return {
     namespaces: A.map(
-      A.filter(values, (one) => one.from === schemaModule && O.isNone(one.imported)),
+      A.filter(values, (one) => one.from === schemaModule && Imported.$is("Namespace")(one)),
       (one) => one.local
     ),
     makers: A.map(
       A.filter(
         values,
         (one) =>
-          (one.from === schemaModule && O.exists(one.imported, isSchemaWord)) ||
-          (one.from === literalKitModule && O.contains(one.imported, "LiteralKit"))
+          Imported.$is("Named")(one) &&
+          ((one.from === schemaModule && isSchemaWord(one.imported)) ||
+            (one.from === literalKitModule && one.imported === "LiteralKit"))
       ),
       (one) => one.local
     )
@@ -341,9 +403,9 @@ const isFunctionNode = (node: Node): boolean =>
 
 /** What a value is, as its syntax tells it, when it is no component, hook, error or hand-on. */
 const formOfValue: {
-  (names: SchemaNames): (node: unknown) => ExportForm
-  (node: unknown, names: SchemaNames): ExportForm
-} = dual(2, (node: unknown, names: SchemaNames): ExportForm => {
+  (names: SchemaNames): (node: unknown) => OwnForm
+  (node: unknown, names: SchemaNames): OwnForm
+} = dual(2, (node: unknown, names: SchemaNames): OwnForm => {
   const value = unwrapped(node)
   if (!isNode(value)) return "value"
   if (isFunctionNode(value)) return drawsJsx(value) ? "jsx" : "function"
@@ -360,7 +422,7 @@ const formOfValue: {
 interface Local {
   readonly name: string
   readonly start: number
-  readonly form: ExportForm
+  readonly form: OwnForm
   readonly type: boolean
 }
 
@@ -390,7 +452,7 @@ const localsOf: {
             id.type !== "Identifier" &&
             isNode(init) &&
             init.type === "CallExpression" &&
-            A.some(bound, (one) => /^use[A-Z]/.test(nameOf(one)))
+            A.some(bound, (one) => isHookName(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
@@ -412,16 +474,7 @@ const declarationOf = (statement: Node): O.Option<Node> =>
     ? child(statement, "declaration")
     : O.some(statement)
 
-const handedOn: ExportForm = "handedOn"
-const unknownValue: ExportForm = "value"
-
-/** An export found before its line is known: its name, where, what it is, and where it is handed on from. */
-interface Found {
-  readonly name: string
-  readonly start: number
-  readonly form: ExportForm
-  readonly from: O.Option<string>
-}
+const unknownValue: OwnForm = "value"
 
 const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExport) => found.line)
 
@@ -464,55 +517,55 @@ export const uiExportsOf = ({
    * default }`, `export default function useItems`): a component the finder found, a hook by its name, or `form`.
    */
   const ownForm: {
-    (form: ExportForm): (local: string) => ExportForm
-    (local: string, form: ExportForm): ExportForm
-  } = dual(2, (local: string, form: ExportForm): ExportForm =>
-    form === "error" || form === "handedOn" || form === "component"
-      ? form
-      : A.contains(componentNames, local)
-        ? "component"
-        : /^use[A-Z]/.test(local)
-          ? "hook"
-          : form
+    (form: OwnForm): (local: string) => OwnForm
+    (local: string, form: OwnForm): OwnForm
+  } = dual(2, (local: string, form: OwnForm): OwnForm =>
+    S.is(SettledForm)(form) ? form : A.contains(componentNames, local) ? "component" : isHookName(local) ? "hook" : form
   )
+
+  /** A value this module declares, exported under `name` at `start`, as `form` says. */
+  const own = ({ name, start, form }: { readonly name: string; readonly start: number; readonly form: OwnForm }) =>
+    UiExport.cases.Own.make({ name, line: lineAt(start), form })
+
+  /** A value handed on from `from`, exported under `name` at `start`. */
+  const handed = ({ name, start, from }: { readonly name: string; readonly start: number; readonly from: string }) =>
+    UiExport.cases.HandedOn.make({ name, line: lineAt(start), from })
 
   /** What a name of this module is when it is exported: a hand-on of an import, a local, or a value it cannot tell. */
   const resolved: {
-    (start: number, name: string): (local: string) => ReadonlyArray<Found>
-    (local: string, start: number, name: string): ReadonlyArray<Found>
-  } = dual(3, (local: string, start: number, name: string): ReadonlyArray<Found> =>
+    (start: number, name: string): (local: string) => ReadonlyArray<UiExport>
+    (local: string, start: number, name: string): ReadonlyArray<UiExport>
+  } = dual(3, (local: string, start: number, name: string): ReadonlyArray<UiExport> =>
     O.match(
       A.findFirst(imported, (one) => one.local === local),
       {
-        onSome: (one) => (one.typeOnly ? [] : [{ name, start, form: handedOn, from: O.some(one.from) }]),
+        onSome: (one) => (one.typeOnly ? [] : [handed({ name, start, from: one.from })]),
         onNone: () =>
           O.match(
             A.findFirst(locals, (one) => one.name === local),
             {
-              onSome: (one) =>
-                one.type ? [] : [{ name, start, form: ownForm(local, one.form), from: O.none<string>() }],
-              onNone: () => [{ name, start, form: ownForm(local, unknownValue), from: O.none<string>() }]
+              onSome: (one) => (one.type ? [] : [own({ name, start, form: ownForm(local, one.form) })]),
+              onNone: () => [own({ name, start, form: ownForm(local, unknownValue) })]
             }
           )
       }
     )
   )
 
-  const exportsOf = (statement: Node): ReadonlyArray<Found> => {
+  const exportsOf = (statement: Node): ReadonlyArray<UiExport> => {
     const typeOnly = statement["exportKind"] === "type"
     if (statement.type === "ExportAllDeclaration")
       return typeOnly
         ? []
         : [
-            {
+            handed({
               name: O.match(child(statement, "exported"), {
                 onNone: () => "*",
                 onSome: (named) => specifierName(O.some(named))
               }),
               start: statement.start,
-              form: "handedOn",
-              from: O.some(sourceOf(statement))
-            }
+              from: sourceOf(statement)
+            })
           ]
     if (statement.type === "ExportDefaultDeclaration")
       return O.match(child(statement, "declaration"), {
@@ -520,18 +573,17 @@ export const uiExportsOf = ({
         onSome: (declaration) => {
           const value = unwrapped(declaration)
           if (!isNode(value)) return []
-          if (defaultIsComponent) return [{ name: "default", start: value.start, form: "component", from: O.none() }]
+          if (defaultIsComponent) return [own({ name: "default", start: value.start, form: "component" })]
           if (value.type === "Identifier") return resolved(nameOf(value), value.start, "default")
           return [
-            {
+            own({
               name: "default",
               start: value.start,
               form: ownForm(
                 O.match(child(value, "id"), { onNone: () => "", onSome: nameOf }),
                 formOfValue(value, names)
-              ),
-              from: O.none()
-            }
+              )
+            })
           ]
         }
       })
@@ -541,18 +593,17 @@ export const uiExportsOf = ({
         specifier["exportKind"] === "type"
           ? []
           : [
-              {
+              handed({
                 name: specifierName(child(specifier, "exported")),
                 start: specifier.start,
-                form: handedOn,
-                from: O.some(sourceOf(statement))
-              }
+                from: sourceOf(statement)
+              })
             ]
       )
     return O.match(child(statement, "declaration"), {
       onSome: (declaration) =>
         A.flatMap(localsOf(declaration, names), (local) =>
-          local.type ? [] : [{ name: local.name, start: local.start, form: local.form, from: O.none<string>() }]
+          local.type ? [] : [own({ name: local.name, start: local.start, form: local.form })]
         ),
       onNone: () =>
         A.flatMap(nodes(statement["specifiers"]), (specifier) =>
@@ -568,26 +619,17 @@ export const uiExportsOf = ({
   }
 
   /** What an export is once its name is read: a component by the finder, a hook by its name. */
-  const named = (found: Found): ExportForm =>
-    found.form === "error" || found.form === "handedOn" || found.form === "component"
-      ? found.form
-      : A.contains(componentNames, found.name)
-        ? "component"
-        : /^use[A-Z]/.test(found.name)
-          ? "hook"
-          : found.form
+  const named = (found: UiExport): UiExport =>
+    isHandedOn(found) ? found : UiExport.cases.Own.make({ ...found, form: ownForm(found.name, found.form) })
 
-  const found = A.map(A.flatMap(body, exportsOf), (one) => ({ ...one, form: named(one) }))
+  const found = A.map(A.flatMap(body, exportsOf), named)
   // A context is one only beside the hooks that read it: in a file that exports no hook it is a value.
-  const besideHooks = A.some(found, (one) => one.form === "hook")
+  const besideHooks = A.some(found, (one) => !isHandedOn(one) && OwnForm.is.hook(one.form))
   return A.sort(
     A.map(found, (one) =>
-      UiExport.make({
-        name: one.name,
-        line: lineAt(one.start),
-        form: one.form === "context" && !besideHooks ? unknownValue : one.form,
-        from: one.from
-      })
+      !isHandedOn(one) && OwnForm.is.context(one.form) && !besideHooks
+        ? UiExport.cases.Own.make({ ...one, form: unknownValue })
+        : one
     ),
     byLine
   )
@@ -597,28 +639,22 @@ export const uiExportsOf = ({
  * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
  * `.js` a compiled path takes (`./Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => {
-  const specifier = Str.replace(/\.jsx?$/, "")(written)
-  return O.filter(
-    O.orElse(endingOf(specifier), () => O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))),
-    (ending) => R.has(kinds, ending)
-  )
-}
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
-const refusedForms: Readonly<Record<UiHolds, ReadonlyArray<ExportForm>>> = {
-  components: ["function", "hook", "schema", "jsx", "constant"],
-  atoms: ["component", "hook", "schema", "jsx", "constant"],
-  runtime: ["component", "hook", "schema", "jsx", "constant"],
-  machine: [],
-  shape: ["component", "hook", "jsx"],
-  functions: ["component", "hook", "schema", "jsx", "constant"],
-  constants: ["component", "hook", "function", "schema", "jsx"],
-  browser: ["component", "hook", "schema", "jsx", "constant"],
-  hooks: [],
-  form: ["component", "hook", "jsx"],
-  entry: []
-}
+const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.match({
+  components: (): ReadonlyArray<ExportForm> => ["function", "hook", "schema", "jsx", "constant"],
+  atoms: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  runtime: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  machine: (): ReadonlyArray<ExportForm> => [],
+  shape: (): ReadonlyArray<ExportForm> => ["component", "hook", "jsx"],
+  functions: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  constants: (): ReadonlyArray<ExportForm> => ["component", "hook", "function", "schema", "jsx"],
+  browser: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  hooks: (): ReadonlyArray<ExportForm> => [],
+  form: (): ReadonlyArray<ExportForm> => ["component", "hook", "jsx"],
+  entry: (): ReadonlyArray<ExportForm> => []
+})
 
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
@@ -630,20 +666,20 @@ export const refusedIn: {
   (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
   (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
 } = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
-  if (holds === "machine" || exported.form === "error") return false
+  if (UiHolds.is.machine(holds) || (!isHandedOn(exported) && OwnForm.is.error(exported.form))) return false
   // A name ending Words or Sentence is the words law's: where it sits and what it is.
   if (Str.endsWith("Words")(exported.name) || Str.endsWith("Sentence")(exported.name)) return false
-  if (holds === "entry") return true
-  if (exported.form === "handedOn")
-    return O.exists(O.flatMap(exported.from, kindOfSpecifier), (kind) => kind !== ending && kind !== "state")
-  if (holds === "hooks") return exported.form !== "hook" && exported.form !== "context"
+  if (UiHolds.is.entry(holds)) return true
+  if (isHandedOn(exported))
+    return O.exists(kindOfSpecifier(exported.from), (kind) => kind !== ending && kind !== "state")
+  if (UiHolds.is.hooks(holds)) return !S.is(HookForm)(exported.form)
   // Outside a hook file a context is the value the syntax cannot tell.
-  const form = exported.form === "context" ? unknownValue : exported.form
+  const form = OwnForm.is.context(exported.form) ? unknownValue : exported.form
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (holds === "components" && (form === "value" || form === "jsx"))
-    return !/^[A-Z]/.test(exported.name) && exported.name !== "default"
-  return A.contains(refusedForms[holds], form)
+  if (UiHolds.is.components(holds) && S.is(UnseenComponentForm)(form))
+    return !S.is(CapitalName)(exported.name) && exported.name !== "default"
+  return A.contains(refusedForms(holds), form)
 })
 
 /**

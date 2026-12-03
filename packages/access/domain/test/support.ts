@@ -12,13 +12,14 @@ import * as O from "effect/Option"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
-import { MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const joined = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
 
@@ -53,9 +54,11 @@ const membership: {
         organizationId: OrganizationId.make(organization[0]),
         organizationName: organization[1]
       }),
-      userId: O.map(user, (userId) => UserId.make(userId)),
-      joinedAt: O.some(joined),
-      removed: false
+      link: O.match(user, {
+        onNone: () => MembershipLink.cases.unlinked.make({}),
+        onSome: (userId) => MembershipLink.cases.linked.make({ userId: UserId.make(userId) })
+      }),
+      joinedAt: O.some(joined)
     })
 )
 
@@ -116,7 +119,7 @@ export const as =
   (who: MemoryMembership) =>
   <A, E, R>(
     effect: Effect.Effect<A, E, R>
-  ): Effect.Effect<A, E | Cause.NoSuchElementError, Exclude<R, CurrentActor> | MemberDirectory> =>
+  ): Effect.Effect<A, E | Cause.NoSuchElementError | StorageUnavailable, Exclude<R, CurrentActor> | MemberDirectory> =>
     Effect.flatMap(MemberDirectory, (directory) =>
       Effect.provideServiceEffect(
         effect,

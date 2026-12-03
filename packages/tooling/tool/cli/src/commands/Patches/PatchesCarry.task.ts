@@ -27,7 +27,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { PatchedManifest, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
+import { FileSpec, PatchedManifest, patchKeyText, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
 import type { PatchSet, Refused } from "./PatchesRead.task.ts"
 import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
 
@@ -153,8 +153,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   const { sets } = yield* readPatches()
   const manifestFile = repo.join(repo.root, "package.json")
   const manifest = yield* repo.json(PatchedManifest)(manifestFile)
-  const redirected = (name: string) =>
-    O.map(O.filter(R.get(manifest.overrides, name), Str.startsWith("file:")), Str.slice(5))
+  const redirected = (name: string) => O.flatMap(R.get(manifest.overrides, name), S.decodeOption(FileSpec))
 
   const judged = yield* Effect.forEach(
     sets,
@@ -217,7 +216,10 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   yield* repo.write(
     manifestFile,
     A.reduce(moving, text, (now, { move }) =>
-      Str.replaceAll(`"${move.name}@${move.from}"`, `"${move.name}@${move.to}"`)(now)
+      Str.replaceAll(
+        `"${patchKeyText({ package: move.name, appliesTo: move.from })}"`,
+        `"${patchKeyText({ package: move.name, appliesTo: move.to })}"`
+      )(now)
     )
   )
   return said

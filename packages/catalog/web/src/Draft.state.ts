@@ -271,7 +271,8 @@ export declare namespace Stray {
 /**
  * Why the last confirm was not made, as the screen says it: nothing was imported, and the newer picture is being
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
- * match changes no row) and the accepts the server took back because their column was matched again.
+ * match changes no row) and the accepts the server took back because their column was matched again. Where the import
+ * had not changed but a stored item the confirm compares with had, the server's sentence naming it (`said`).
  */
 export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -286,6 +287,12 @@ export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol
     accepts: S.Array(StaleAccept).pipe(
       S.annotateKey({ description: "Decisions refused because columns moved" }),
       S.withConstructorDefault(Effect.succeed([]))
+    ),
+    said: S.Option(S.String).pipe(
+      S.annotateKey({
+        description: "The server's words when a stored item the confirm compares with changed, not the import"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).annotate({ description: "A confirm held until its newer picture has been read" })
 ) {}
@@ -294,6 +301,7 @@ export declare namespace HeldBack {
     readonly read: boolean
     readonly apart: number
     readonly accepts: ReadonlyArray<StaleAccept.Encoded>
+    readonly said: O.Option<string>
   }
 }
 
@@ -586,8 +594,11 @@ export const DraftEvent = S.TaggedUnion({
    * person decided while it was out were not part of it.
    */
   ConfirmDone: { revision: S.Int, decisions: SavedDecisions, id: S.Int },
-  /** The server refused the confirm and wrote nothing: the draft is at another revision than the one it named. */
-  ConfirmMoved: { id: S.Int },
+  /**
+   * The server refused the confirm and wrote nothing: the draft is at another revision than the one it named, or, at
+   * that same `revision`, a stored item the confirm compares with changed, which its `reason` names.
+   */
+  ConfirmMoved: { id: S.Int, revision: S.Int, reason: S.String },
   /**
    * The confirm did not get through, or was refused for another reason (the import is closed): what was written is
    * not known until the import is read again.
@@ -719,6 +730,8 @@ export declare namespace DraftEvent {
     export interface Encoded {
       readonly _tag: "ConfirmMoved"
       readonly id: number
+      readonly revision: number
+      readonly reason: string
     }
   }
   export type ConfirmFailed = Extract<DraftEvent, { readonly _tag: "ConfirmFailed" }>

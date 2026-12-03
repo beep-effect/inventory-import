@@ -2,15 +2,15 @@
  * The one place a failure becomes words for the person: what went wrong and what to do next. The rule this file
  * protects: the screen never shows a status code, a stack, a URL or a provider's own text. Those go to the console,
  * once per failure, for whoever is debugging; the person reads a sentence. Every screen calls `sayError`, so a new
- * kind of failure is worded here once, not in each component.
+ * kind of failure is worded here once, not in each component. What the app gives it at start (the log, a model's
+ * sentences) is `SayError.runtime.ts`'s; a failure drawn as a toast is `Toast.browser.ts`'s.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import { constVoid, dual } from "effect/Function"
-import * as Match from "effect/Match"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -24,14 +24,15 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
 
-import { toast } from "sonner"
-
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Forbidden, NotSignedIn, NotSignedInCause } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { StorageUnavailable, storageSentence } from "@inventory/kernel/Storage"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
+import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { FileMoved } from "./File.browser.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
+import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {
@@ -54,83 +55,14 @@ export type Said = {
  */
 export const referenceLine = (said: Said): O.Option<string> => O.map(said.reference, (id) => `Reference ${id}`)
 
-/**
- * What the app does with a failure once it is said, given once at start (the app's web.main.tsx) because this
- * package holds no runtime to log on: `failure` writes the line of a failure that is not a bug, and `defect` reports
- * a bug under a trace it opens and answers that trace's id, the reference the person reads (decision "a defect in the
- * browser opens a trace for its report"). Until it is given, nothing is logged and no defect has a reference.
- */
-export type FailureReporting = {
-  readonly failure: (error: unknown) => void
-  readonly defect: (cause: Cause.Cause<unknown>) => O.Option<TraceId>
-}
-
-let reporting: FailureReporting = { failure: constVoid, defect: () => O.none() }
-
-/** Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words. */
-export const installFailureReporting = (next: FailureReporting): void => {
-  reporting = next
-}
-
-let troubles: Readonly<Record<string, string>> = {}
-
-/**
- * The sentences a model failure is said in, by kind (the app passes the contract's `modelSentences` at start). An
- * unknown kind reads as the `down` sentence.
- */
-export const installTroubleSentences = (sentences: Readonly<Record<string, string>>): void => {
-  troubles = sentences
-}
-
 const troubleSentence = (kind: string): string =>
   O.match(
-    O.orElse(R.get(troubles, kind), () => R.get(troubles, "down")),
+    O.orElse(R.get(installedTroubles(), kind), () => R.get(installedTroubles(), "down")),
     {
       onNone: () => "The model is not answering right now. Try again later.",
       onSome: (sentence) => sentence
     }
   )
-
-/** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
-export type RefusalWords = { readonly title: string; readonly sentence: string }
-
-/** A refusal: a tagged failure a model declares. */
-type Refusal = { readonly _tag: string }
-
-/**
- * The words for every refusal of `Refused`, one entry per tag and none missing: an entry left out, or one named for no
- * refusal, fails the type-check. Each entry words its own refusal, from its fields.
- */
-export type RefusalSentences<Refused extends Refusal> = {
-  readonly [Tag in Refused["_tag"]]: (rejection: Extract<Refused, { readonly _tag: Tag }>) => RefusalWords
-}
-
-let rejectionSayers: ReadonlyArray<(error: unknown) => O.Option<Said>> = []
-
-/**
- * The sentences a model's refusals are said in, given once per web package at start, as `installTroubleSentences`
- * is (the app's web.main.tsx): `rejections` is the schema of an Api's refusals (`SomeApi.rejections`, which holds its
- * commands' only), or of a served view's, stream's or query's own, and `words` has one entry per refusal of it, by
- * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
- * fallbacks, so a refusal given words never reads "Something went wrong".
- *
- * @example installRejectionSentences(SomeApi.rejections, { NotOpen: () => ({ title: "...", sentence: "..." }) })
- */
-export const installRejectionSentences: {
-  <Refused extends Refusal>(words: RefusalSentences<Refused>): (rejections: S.Schema<Refused>) => void
-  <Refused extends Refusal>(rejections: S.Schema<Refused>, words: RefusalSentences<Refused>): void
-} = dual(
-  2,
-  // Typed for the lookup: the entry under a tag is given only a refusal of that tag, as `RefusalSentences` types it.
-  (rejections: S.Schema<Refusal>, words: Readonly<Record<string, (rejection: Refusal) => RefusalWords>>): void => {
-    const isOne = S.is(rejections)
-    const sayOne = (error: unknown): O.Option<Said> =>
-      isOne(error)
-        ? O.some({ ...Match.valueTags(error, words), problems: A.empty<string>(), reference: O.none() })
-        : O.none()
-    rejectionSayers = A.append(rejectionSayers, sayOne)
-  }
-)
 
 // The failures of other packages said here by their shape: this package holds no contract, so each is its schema's
 // shape, checked whole (its tag and every field read from it), never a tag looked at alone. The API's own problem
@@ -161,13 +93,36 @@ class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol 
   S.TaggedStruct("FileNotKept", {})
 ) {}
 
+/**
+ * The failures said first, each by its tag: the kernel's refusals and the page's own failures that have words of their
+ * own. The API's problem documents are said beside them, by class (`problemSaid`), and a model's refusal after both,
+ * in its web package's words.
+ */
+const KnownFailure = S.Union([
+  NotSignedIn,
+  Forbidden,
+  StorageUnavailable,
+  ModelTrouble,
+  DraftBusy,
+  ConsistencyTimeout,
+  ChunkNotLoaded,
+  FileMoved
+]).pipe(S.annotate({ description: "A failure said first, by its tag." }), S.toTaggedUnion("_tag"))
+
+/** The page's own failures said last, each by its tag: a defect met in the browser, and the reader's failures. */
+const PageFailure = S.Union([Unexpected, FileProblem, ReadFailed, FileNotKept]).pipe(
+  S.annotate({ description: "A failure of the page's own, said by its tag." }),
+  S.toTaggedUnion("_tag")
+)
+
 const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
   description: "A failure's sentence for the person, preserving its original whitespace when nonblank."
 })
+// Read by `hasProperty`, not a struct: an array or a function can carry a reason too, and a struct refuses both.
 const reasonOf = (error: unknown): O.Option<string> =>
   P.hasProperty(error, "reason") ? O.liftPredicate(error.reason, S.is(NonblankReason)) : O.none()
 
-const FieldWords = S.String.pipe(
+const ReadableFieldKey = S.String.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
   S.decode(SchemaTransformation.toLowerCase())
 ).annotate({ description: "A request field key in readable words." })
@@ -197,13 +152,26 @@ export const sayRequestIssue: {
   const key = A.findLast(path, P.isString)
   const label = O.orElse(
     O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
-    () => O.flatMap(key, S.decodeOption(FieldWords))
+    () => O.flatMap(key, S.decodeOption(ReadableFieldKey))
   )
   return O.match(O.flatMap(label, S.decodeOption(ProblemSentence)), {
     onNone: () => "A value was not accepted. Check it and try again.",
     onSome: (sentence) => sentence
   })
 })
+
+/** A refused request's issues, as its problem document lists them. */
+class RequestIssues extends S.Opaque<RequestIssues, { readonly brand: unique symbol }>()(
+  S.Struct({ errors: S.Array(S.Unknown) }).annotate({
+    description: "The issues a refused request's problem document lists."
+  })
+) {}
+/** One issue of a refused request, by the path to the value refused. */
+class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()(
+  S.Struct({ path: S.Array(S.Unknown) }).annotate({
+    description: "The path to the value one issue of a refused request names."
+  })
+) {}
 
 /**
  * Every problem of a refused request, one sentence each, all at once. `fields` names the screen's fields in its own
@@ -212,26 +180,38 @@ export const sayRequestIssue: {
 const requestProblems: {
   (fields: Readonly<Record<string, string>>): (error: unknown) => ReadonlyArray<string>
   (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string>
-} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> => {
-  // The problem's class guard recognizes instances, including any whose fields have since changed.
-  if (!P.hasProperty(error, "errors") || !A.isArray(error.errors)) return []
-  return A.dedupe(
-    A.flatMap(error.errors, (issue) =>
-      P.hasProperty(issue, "path") && A.isArray(issue.path) ? [sayRequestIssue(issue.path, { fields })] : []
+} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> =>
+  // The problem's class guard recognizes instances, including any whose fields have since changed: so its issues are
+  // read by their shape, and an issue with no path is passed over.
+  A.dedupe(
+    A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
+      A.flatMap(problem.errors, (issue) =>
+        A.fromOption(O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => sayRequestIssue(one.path, { fields })))
+      )
     )
   )
-})
+)
 
 // Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
 const reported = new WeakMap<object, O.Option<TraceId>>()
+// One `Unexpected` per cause, weak for the same reason: a cause read twice (a toast, then an alert) is one failure,
+// reported once, under one reference.
+const unexpectedOf = new WeakMap<Cause.Cause<unknown>, Unexpected>()
+
+/** The reason of an HTTP client's error that holds an answer: its headers, read by their own guard. */
+class ReasonWithHeaders extends S.Opaque<ReasonWithHeaders, { readonly brand: unique symbol }>()(
+  S.Struct({
+    response: S.Struct({
+      headers: S.declare(Headers.isHeaders).annotate({ description: "An answer's headers" })
+    })
+  }).annotate({ description: "The reason of an HTTP client's error, holding the answer's headers." })
+) {}
 
 /** The reference a 5xx answer carries in `referenceHeader`, read from the reason of an HTTP client's error. */
 const referenceOfReason = (reason: unknown): O.Option<TraceId> =>
-  P.hasProperty(reason, "response") &&
-  P.hasProperty(reason.response, "headers") &&
-  Headers.isHeaders(reason.response.headers)
-    ? O.flatMap(Headers.get(reason.response.headers, referenceHeader), S.decodeOption(TraceId))
-    : O.none()
+  O.flatMap(S.decodeUnknownOption(ReasonWithHeaders)(reason), (answered) =>
+    O.flatMap(Headers.get(answered.response.headers, referenceHeader), S.decodeOption(TraceId))
+  )
 
 /** The original reason of an HTTP error, including a missing cause on an RPC wrapper. */
 const httpReason = (error: unknown): O.Option<unknown> => {
@@ -251,6 +231,7 @@ const answeredReference = (error: unknown): O.Option<TraceId> => O.flatMap(httpR
  * carried, if any.
  */
 const report = (error: unknown): O.Option<TraceId> => {
+  const reporting = installedReporting()
   if (S.is(Unexpected)(error)) return reporting.defect(error.cause)
   if (isUndeclared(error)) return reporting.defect(Cause.die(error))
   reporting.failure(error)
@@ -291,84 +272,106 @@ const said: {
   (title: string, sentence: string): Said
 } = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [], reference: O.none() }))
 
+/**
+ * The words of the API's own problem documents, Effect's classes told apart by class: a refused request says each of
+ * its problems, and a server error says it may not have gone through.
+ */
+const problemSaid: {
+  (fields: Readonly<Record<string, string>>): (error: unknown) => O.Option<Said>
+  (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said>
+} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said> =>
+  S.is(HttpApiError.InternalServerErrorProblem)(error)
+    ? O.some(ourSide)
+    : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
+        A.match(requestProblems(refused, fields), {
+          onEmpty: () =>
+            said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
+          onNonEmpty: (problems): Said => ({
+            title: "This was not accepted",
+            sentence:
+              problems.length === 1
+                ? A.headNonEmpty(problems)
+                : `${problems.length} things need a look before it can be saved.`,
+            problems: problems.length > 1 ? problems : [],
+            reference: O.none()
+          })
+        })
+      )
+)
+
 /** The words a failure has of its own, and none for one that would read "Something went wrong". */
 const worded: {
   (options: { readonly fields: Readonly<Record<string, string>> }): (error: unknown) => O.Option<Said>
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said>
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said> => {
-  const known = Match.value(error).pipe(
-    // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
-    // "NotSignedIn keeps its tag and gains a cause").
-    Match.when(S.is(NotSignedIn), (refused) =>
-      said(
-        "We could not tell who you are",
-        refused.cause === "another member"
-          ? "You are signed in as someone else in this browser. Reload to carry on as them."
-          : "Reload the page. If it happens again, sign in again."
-      )
-    ),
-    Match.when(S.is(Forbidden), () =>
-      O.match(reasonOf(error), {
-        onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
-        onSome: (reason) => said("Your role does not allow this", reason)
-      })
-    ),
-    // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
-    // own text: a provider's words never reach the screen.
-    Match.when(S.is(ModelTrouble), (trouble) => said("The model did not answer", troubleSentence(trouble.kind))),
-    Match.when(S.is(HttpApiError.BadRequestProblem), (problem) => {
-      const problems = requestProblems(problem, options.fields)
-      return A.match(problems, {
-        onEmpty: () =>
-          said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
-        onNonEmpty: (problems) => ({
-          title: "This was not accepted",
-          sentence:
-            problems.length === 1
-              ? A.headNonEmpty(problems)
-              : `${problems.length} things need a look before it can be saved.`,
-          problems: problems.length > 1 ? problems : [],
-          reference: O.none()
-        })
-      })
-    }),
-    // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change, or
-    // both. Its reason says which, so the title says neither; nothing was written, and the reason says to try again.
-    Match.when(S.is(DraftBusy), () =>
-      O.match(reasonOf(error), {
-        onNone: () => said("Nothing was written", "Something kept changing meanwhile. Try again in a moment."),
-        onSome: (reason) => said("Nothing was written", reason)
-      })
-    ),
-    Match.when(S.is(HttpApiError.InternalServerErrorProblem), () => ourSide),
-    // A view had not caught up in time. From a command its events are stored and only the view is behind; from a read
-    // the read is behind. Either way it may have gone through, so it is said as a server error is, never "try again" (a
-    // second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to give.
-    Match.when(S.is(ConsistencyTimeout), () => behind),
-    // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the person
-    // presses it (`reloadAction`); the page never reloads by itself.
-    Match.when(S.is(ChunkNotLoaded), () => newerVersion),
-    // The chosen file changed on disk after it was chosen: only choosing it again reads it.
-    Match.when(S.is(FileMoved), () => fileMoved),
-    Match.option
+  const known = O.map(
+    O.liftPredicate(error, S.is(KnownFailure)),
+    KnownFailure.match({
+      // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
+      // "NotSignedIn keeps its tag and gains a cause").
+      NotSignedIn: (refused) =>
+        said(
+          "We could not tell who you are",
+          NotSignedInCause.match(refused.cause, {
+            "another member": () => "You are signed in as someone else in this browser. Reload to carry on as them.",
+            "no session": () => "Reload the page. If it happens again, sign in again."
+          })
+        ),
+      Forbidden: () =>
+        O.match(reasonOf(error), {
+          onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
+          onSome: (reason) => said("Your role does not allow this", reason)
+        }),
+      // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
+      StorageUnavailable: (unreached) => said("The records could not be reached", storageSentence(unreached.during)),
+      // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
+      // own text: a provider's words never reach the screen.
+      AiUnavailable: (trouble) => said("The model did not answer", troubleSentence(trouble.kind)),
+      // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change,
+      // or both. Its reason says which, so the title says neither; nothing was written, and the reason says to try
+      // again.
+      DraftBusy: () =>
+        O.match(reasonOf(error), {
+          onNone: () => said("Nothing was written", "Something kept changing meanwhile. Try again in a moment."),
+          onSome: (reason) => said("Nothing was written", reason)
+        }),
+      // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
+      // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
+      // again" (a second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to
+      // give.
+      ConsistencyTimeout: () => behind,
+      // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the
+      // person presses it (`reloadAction`); the page never reloads by itself.
+      ChunkNotLoaded: () => newerVersion,
+      // The chosen file changed on disk after it was chosen: only choosing it again reads it.
+      FileMoved: () => fileMoved
+    })
   )
   if (O.isSome(known)) return known
+  const problem = problemSaid(error, options.fields)
+  if (O.isSome(problem)) return problem
   // A model's refusal, in the words its web package gave (`installRejectionSentences`).
-  const refused = A.findFirst(rejectionSayers, (sayOne) => sayOne(error))
-  if (O.isSome(refused)) return refused
+  const refused = A.findFirst(installedRefusals(), (sayOne) => sayOne(error))
+  if (O.isSome(refused)) return O.some({ ...refused.value, problems: A.empty<string>(), reference: O.none<TraceId>() })
   // What the app's own request or a model's call met before any handler answered: said in today's words, the same for
   // both.
   const met = metOf(error)
   if (O.isSome(met)) return O.some(metDecision(met.value).words)
   // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
   if (isUndeclared(error)) return O.some(ourSide)
-  // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
-  if (S.is(Unexpected)(error)) return O.some(ourSide)
-  // A file's own problem (`FileProblem`, read by its tag) is written for the person: what is wrong, then what to do.
-  if (S.is(FileProblem)(error)) return O.some(said("The file was not read", `${error.problem} ${error.todo}`))
-  // The reader itself failed: its sentence says what to do.
-  if (S.is(ReadFailed)(error)) return O.some(said("The file was not read", error.message))
-  if (S.is(FileNotKept)(error)) return O.some(fileNotKept)
+  const ours = O.map(
+    O.liftPredicate(error, S.is(PageFailure)),
+    PageFailure.match({
+      // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
+      Unexpected: () => ourSide,
+      // A file's own problem is written for the person: what is wrong, then what to do.
+      FileProblem: (problem) => said("The file was not read", `${problem.problem} ${problem.todo}`),
+      // The reader itself failed: its sentence says what to do.
+      ReadFailed: (failed) => said("The file was not read", failed.message),
+      FileNotKept: () => fileNotKept
+    })
+  )
+  if (O.isSome(ours)) return ours
   // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
   return O.map(reasonOf(error), (reason) => said("That did not work", reason))
 })
@@ -388,8 +391,16 @@ export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {
   const defect = Cause.findDefect(cause)
   return Result.isSuccess(defect) && O.isSome(worded(defect.success, { fields: {} }))
     ? O.some(defect.success)
-    : O.some(Unexpected.make({ cause }))
+    : unexpectedFor(cause)
 }
+
+/** The one `Unexpected` a cause travels as, made the first time it is read and the same every time after. */
+const unexpectedFor = <E>(cause: Cause.Cause<E>): O.Option<Unexpected> =>
+  O.orElse(O.fromUndefinedOr(unexpectedOf.get(cause)), () => {
+    const made = Unexpected.make({ cause })
+    unexpectedOf.set(cause, made)
+    return O.some(made)
+  })
 
 /**
  * Says a cause: `sayError`'s words for what it holds, and nothing for an interrupt.
@@ -403,82 +414,6 @@ export const sayCause: {
   2,
   <E>(cause: Cause.Cause<E>, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said> =>
     O.map(failureOf(cause), sayError(options))
-)
-
-/**
- * Shows a failure as a toast: its title, the sentence under it, and `lead` before the sentence when the screen has
- * more to say ("Your line was not recorded."). `action` adds one button, such as "Edit again"; a chunk that did not
- * load (`ChunkNotLoaded`) gets the Reload button (`reloadAction`) when the screen gives none.
- */
-export const toastError: {
-  (options: {
-    readonly lead: O.Option<string>
-    readonly action?: { readonly label: string; readonly onClick: () => void }
-  }): (error: unknown) => void
-  (
-    error: unknown,
-    options: {
-      readonly lead: O.Option<string>
-      readonly action?: { readonly label: string; readonly onClick: () => void }
-    }
-  ): void
-} = dual(
-  2,
-  (
-    error: unknown,
-    options: {
-      readonly lead: O.Option<string>
-      readonly action?: { readonly label: string; readonly onClick: () => void }
-    }
-  ): void => {
-    const said = sayError(error, { fields: {} })
-    // A chunk that did not load carries its Reload button, unless the screen gave a button of its own.
-    const action = O.orElse(O.fromUndefinedOr(options.action), () =>
-      S.is(ChunkNotLoaded)(error) ? O.some(reloadAction) : O.none()
-    )
-    const sentence = O.match(options.lead, {
-      onNone: () => said.sentence,
-      onSome: (lead) => `${lead} ${said.sentence}`
-    })
-    toast.error(said.title, {
-      // The reference is a line of its own under the sentence (decision "the reference on its own line"): the
-      // description keeps the line break.
-      ...O.match(referenceLine(said), {
-        onNone: () => ({ description: sentence }),
-        onSome: (line) => ({ description: `${sentence}\n${line}`, style: { whiteSpace: "pre-line" } })
-      }),
-      ...R.getSomes({ action })
-    })
-  }
-)
-
-/**
- * Shows a cause as a toast, as `toastError` shows a failure, and shows nothing for an interrupt.
- */
-export const toastCause: {
-  (options: {
-    readonly lead: O.Option<string>
-    readonly action?: { readonly label: string; readonly onClick: () => void }
-  }): <E>(cause: Cause.Cause<E>) => void
-  <E>(
-    cause: Cause.Cause<E>,
-    options: {
-      readonly lead: O.Option<string>
-      readonly action?: { readonly label: string; readonly onClick: () => void }
-    }
-  ): void
-} = dual(
-  2,
-  <E>(
-    cause: Cause.Cause<E>,
-    options: {
-      readonly lead: O.Option<string>
-      readonly action?: { readonly label: string; readonly onClick: () => void }
-    }
-  ): void => {
-    const failed = failureOf(cause)
-    if (O.isSome(failed)) toastError(failed.value, options)
-  }
 )
 
 // The words a request's failure is said in, today's for the app's own HTTP requests, and the same for a model's call.
@@ -513,14 +448,6 @@ export const fileNotKept: Said = said(
  * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
  */
 export const newerVersion: Said = said("A newer version is out", "Reload to carry on.")
-/**
- * The button that goes with `newerVersion`: it reloads the page when pressed, and only then. Saved progress brings the
- * person back to their step.
- */
-export const reloadAction: { readonly label: string; readonly onClick: () => void } = {
-  label: "Reload",
-  onClick: () => window.location.reload()
-}
 // The chosen file changed on disk after it was chosen (`FileMoved`): Benjamin's words of 2026-11-29.
 const fileMoved: Said = said("The file was not read", "The file was moved or changed, choose it again.")
 const tooMany: Said = said("Too many requests at once", "Wait a few seconds and try again.")
@@ -540,17 +467,32 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** Whether an HTTP response status can pass on a later attempt. */
-export const statusMayPass = (status: number): boolean => status === 429 || status >= 500
+/** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
+export const httpStatusKind = (status: number): HttpStatusKind =>
+  S.is(TooManyStatus)(status)
+    ? HttpStatusKind.Enum.tooMany
+    : S.is(ServerStatus)(status)
+      ? HttpStatusKind.Enum.serverFailed
+      : HttpStatusKind.Enum.other
+
+/** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
+export const statusMayPass = (status: number): boolean =>
+  HttpStatusKind.match(httpStatusKind(status), {
+    tooMany: () => true,
+    serverFailed: () => true,
+    other: () => false
+  })
 
 /** What to say and whether to retry. A lost live read reconnects through its own atom. */
 const metDecision = Met.match({
   Unreached: () => ({ words: unreached, retry: true }),
   LiveReadLost: () => ({ words: unreached, retry: false }),
-  Answered: ({ status }) => {
-    const retry = statusMayPass(status)
-    return { words: status === 429 ? tooMany : retry ? ourSide : unreadable, retry }
-  },
+  Answered: ({ status }) =>
+    HttpStatusKind.match(httpStatusKind(status), {
+      tooMany: () => ({ words: tooMany, retry: true }),
+      serverFailed: () => ({ words: ourSide, retry: true }),
+      other: () => ({ words: unreadable, retry: false })
+    }),
   Unreadable: () => ({ words: unreadable, retry: false })
 })
 
@@ -559,17 +501,29 @@ const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connect
   description: "The message of the defect a live read fails with once it could not reconnect."
 })
 
+/** The reason of an HTTP client's error that holds an answer: its status. */
+class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: unique symbol }>()(
+  S.Struct({ response: S.Struct({ status: S.Int }) }).annotate({
+    description: "The reason of an HTTP client's error, holding the answer's status."
+  })
+) {}
+
 /** What an HTTP client's reason met: no answer for a transport's failure, else the status of an answer it holds. */
-const metOfReason = (reason: unknown): Met => {
-  if (reason instanceof HttpClientError.TransportError) return Met.cases.Unreached.make({})
-  if (
-    P.hasProperty(reason, "response") &&
-    P.hasProperty(reason.response, "status") &&
-    P.isNumber(reason.response.status)
-  )
-    return Met.cases.Answered.make({ status: reason.response.status })
-  return Met.cases.Unreadable.make({})
-}
+const metOfReason = (reason: unknown): Met =>
+  reason instanceof HttpClientError.TransportError
+    ? Met.cases.Unreached.make({})
+    : O.match(S.decodeUnknownOption(ReasonWithStatus)(reason), {
+        onNone: () => Met.cases.Unreadable.make({}),
+        onSome: (answered) => Met.cases.Answered.make({ status: answered.response.status })
+      })
+
+/** A model call's failure that is not its HTTP request's: a socket's, or the protocol's own defect. */
+const RpcReason = S.Union([Socket.SocketErrorReason, RpcClientError.RpcClientDefect]).pipe(
+  S.annotate({
+    description: "A model call's failure that is not its HTTP request's: a socket's, or a protocol defect."
+  }),
+  S.toTaggedUnion("_tag")
+)
 
 /**
  * What a failure says its request met, when it is a request's: the app's own (`HttpClientError`), or a model's call
@@ -584,11 +538,16 @@ const metOf = (error: unknown): O.Option<Met> => {
   const http = httpReason(error)
   if (O.isSome(http)) return O.map(http, metOfReason)
   if (!S.is(RpcClientError.RpcClientError)(error)) return O.none()
-  const reason = error.reason
-  if (S.is(Socket.SocketErrorReason)(reason)) return O.some(Met.cases.Unreached.make({}))
-  if (S.is(RpcClientError.RpcClientDefect)(reason))
-    return O.some(S.is(LostLiveRead)(reason.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({}))
-  return O.none()
+  return O.map(
+    O.liftPredicate(error.reason, S.is(RpcReason)),
+    RpcReason.matchOrElse(
+      {
+        RpcClientDefect: (defect): Met =>
+          S.is(LostLiveRead)(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
+      },
+      (): Met => Met.cases.Unreached.make({})
+    )
+  )
 }
 
 /**

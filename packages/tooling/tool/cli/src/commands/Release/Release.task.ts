@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -36,9 +37,11 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { RawChanges, readCherryPickedFrom, readStatusPaths } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 import type { Compared } from "./ReleaseVersion.rules.ts"
 import type { Version } from "./ReleaseVersion.rules.ts"
 import {
@@ -53,6 +56,7 @@ import {
   pickedTitle,
   releaseLineOf,
   short,
+  tagVersionOf,
   versionFile,
   versionInFile,
   versionOf,
@@ -64,6 +68,24 @@ import {
 export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
 
 const $I = $RepoCliId.create("commands/Release/Release.rules")
+
+/**
+ * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
+ *
+ * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
+ * @category schemas
+ */
+export const CommitSha = S.String.check(
+  S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
+).pipe($I.annoteSchema("CommitSha", { description: "A commit's full hash" }))
+
+/** The decoded value of `CommitSha`. */
+export type CommitSha = typeof CommitSha.Type
+
+/** The encoded value of `CommitSha`, written out. */
+export declare namespace CommitSha {
+  export type Encoded = string
+}
 
 /** `main` as the remote holds it: the only main a release is judged against. */
 const originMain = "refs/remotes/origin/main"
@@ -330,7 +352,7 @@ export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding
     refused(["the tree has changes not committed, so nothing was made: commit them or set them aside first", ...files]),
   WrongBranch: ({ branch, kind }) =>
     refused([
-      kind === "patch"
+      ReleaseKind.is.patch(kind)
         ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
         : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
     ]),
@@ -435,9 +457,10 @@ const git: {
     const repo = yield* Repo
     const answer = yield* repo.run("git", args)
     if (answer.code !== 0) {
-      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said: Str.trim(answer.stderr) }))
+      const said = yield* readLine(answer.stderr)
+      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said }))
     }
-    return Str.trim(answer.stdout)
+    return yield* readLine(answer.stdout)
   })
 )
 
@@ -558,14 +581,9 @@ const beyondMain: {
         const one = { sha: compared.sha, subject }
         const message = yield* git("read a commit's message", ["log", "-1", "--format=%B", one.sha])
         // The last such line is the pick that made this commit; a commit that cannot be found is not on main.
-        const named = A.last(
-          A.map(
-            A.fromIterable(Str.matchAll(/^\(cherry picked from commit ([0-9a-f]{40})\)$/gm)(message)),
-            (found) => `${found[1]}`
-          )
-        )
+        const named = yield* readCherryPickedFrom(message)
         if (O.isNone(named)) return { ...one, from: O.none<string>() }
-        const onMain = yield* holds(["merge-base", "--is-ancestor", named.value, originMain])
+        const onMain = yield* isAncestor({ ancestor: named.value, of: originMain })
         return { ...one, from: onMain ? named : O.none<string>() }
       }),
       { concurrency: 1 }
@@ -633,8 +651,8 @@ const fromMain: {
     // A branch left by a run that stopped is taken up again when it is still exactly where main is.
     const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])
     if (exists) {
-      const behind = yield* holds(["merge-base", "--is-ancestor", target, "HEAD"])
-      const ahead = yield* holds(["merge-base", "--is-ancestor", "HEAD", target])
+      const behind = yield* isAncestor({ ancestor: target, of: "HEAD" })
+      const ahead = yield* isAncestor({ ancestor: "HEAD", of: target })
       if (!behind || !ahead) return yield* stop(ReleaseFinding.cases.WrongBranch.make({ branch: target, kind }))
     }
     // The notes list what the highest release does not carry. Its tag is not on main, and a fix it shipped as a patch
@@ -681,7 +699,7 @@ const onReleaseBranch: {
     const lastTag = `v${written(own.value)}`
     // The tag is the highest git knows, fetched or made here: a branch that was not pulled does not hold it, and a
     // patch tagged there would leave that release's fix out.
-    const held = yield* holds(["merge-base", "--is-ancestor", `refs/tags/${lastTag}^{commit}`, "HEAD"])
+    const held = yield* isAncestor({ ancestor: `refs/tags/${lastTag}^{commit}`, of: "HEAD" })
     if (!held) return yield* stop(ReleaseFinding.cases.Behind.make({ branch, tag: lastTag }))
     // The release this patch stands on is judged as the deploy guard will judge it, down to the line's first: a tag
     // made by hand that the guard refuses would otherwise hide what is under it from every patch after it.
@@ -729,11 +747,9 @@ export const release = Effect.fn("Release.release")(function* (
   const repo = yield* Repo
   const steps = Effect.gen(function* () {
     const status = yield* git("read the tree's state", ["status", "--porcelain"])
-    const changed = linesOf(status)
+    const changed = yield* readStatusPaths(status)
     if (A.isReadonlyArrayNonEmpty(changed)) {
-      return yield* stop(
-        ReleaseFinding.cases.Dirty.make({ files: A.map(changed, (one) => Str.replace(/^\s*\S+\s+/, "")(one)) })
-      )
+      return yield* stop(ReleaseFinding.cases.Dirty.make({ files: changed }))
     }
     // Main, the release branches and every release tag as the remote holds them now. A fetch that fails stops the
     // release: without it every guard below would judge against whatever was fetched last.
@@ -756,10 +772,9 @@ export const release = Effect.fn("Release.release")(function* (
     // A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
     // or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
     // app's file on the branch already says a version at or above the next patch.
-    const compared =
-      kind === "patch"
-        ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
-        : everything
+    const compared = ReleaseKind.is.patch(kind)
+      ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
+      : everything
     const top = highest(compared)
     if (O.isSome(top) && !Order.isGreaterThan(byVersion)(planned.version, top.value)) {
       return yield* stop(
@@ -1053,8 +1068,39 @@ const asked = Effect.fn("Release.asked")(function* (
 > {
   const repo = yield* Repo
   const answer = yield* repo.run("git", args)
-  return { code: answer.code, printed: Str.trim(answer.stdout), raw: answer.stdout, said: Str.trim(answer.stderr) }
+  const printed = yield* readLine(answer.stdout)
+  const said = yield* readLine(answer.stderr)
+  return { code: answer.code, printed, raw: answer.stdout, said }
 })
+
+/**
+ * What `git merge-base --is-ancestor` answers: yes (exit 0), no (exit 1), or anything else, git failing to answer,
+ * which is not a no; it carries what git said.
+ */
+type Ancestry = Data.TaggedEnum<{
+  readonly Yes: {}
+  readonly No: {}
+  readonly CannotTell: { readonly said: string }
+}>
+const Ancestry = Data.taggedEnum<Ancestry>()
+
+/** Whether `ancestor` is under `of`, as git answers it. */
+const ancestry = Effect.fn("Release.ancestry")(function* ({
+  ancestor,
+  of
+}: {
+  readonly ancestor: string
+  readonly of: string
+}): Effect.fn.Return<Ancestry, RepoError, Repo> {
+  const answer = yield* asked(["merge-base", "--is-ancestor", ancestor, of])
+  if (answer.code === 0) return Ancestry.Yes()
+  if (answer.code === 1) return Ancestry.No()
+  return Ancestry.CannotTell({ said: answer.said })
+})
+
+/** Whether git answers yes to `ancestor` being under `of`: a no and no answer are both not yes. */
+const isAncestor = (input: { readonly ancestor: string; readonly of: string }) =>
+  Effect.map(ancestry(input), Ancestry.$is("Yes"))
 
 /** Whether a file is in a commit's tree. `None` when git could not say. */
 const inTreeOf: {
@@ -1081,6 +1127,12 @@ const notReleaseCommit =
   (why: string): TagFinding =>
     TagFinding.cases.NotAReleaseCommit.make({ tag, why })
 
+/** A change a release commit may make to a file: a plain file (mode 100644) edited, its status `M`. */
+const isPlainEdit = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("M") }))
+
+/** The other change a release commit may make: the notes file added as a plain file, its status `A`. */
+const isNotesAdded = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("A"), path: S.Literal(notesFile) }))
+
 const tagPathProblem = Effect.fnUntraced(function* ({
   tag,
   under,
@@ -1094,17 +1146,10 @@ const tagPathProblem = Effect.fnUntraced(function* ({
   // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
   const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
   if (changes.code !== 0) return O.some(cannotReadTag(tag)("read what the commit changes", changes.said))
-  const records = A.chunksOf(A.filter(Str.split("\0")(changes.raw), Str.isNonEmpty), 2)
-  const read = A.map(records, ([meta, path]) =>
-    O.zipWith(
-      Str.match(/^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])$/)(meta),
-      O.fromNullishOr(path),
-      (found, name) => ({ mode: `${found[1]}`, status: `${found[2]}`, path: name })
-    )
-  )
-  if (A.some(read, O.isNone))
+  const read = yield* S.decodeEffect(RawChanges)(changes.raw).pipe(Effect.option)
+  if (O.isNone(read))
     return O.some(cannotReadTag(tag)("read what the commit changes", "a line of its answer is no change"))
-  const changed = A.getSomes(read)
+  const changed = read.value
   const others = A.filter(changed, (one) => !A.contains([versionFile, notesFile, lockFile], one.path))
   if (A.isReadonlyArrayNonEmpty(others)) {
     return O.some(
@@ -1116,10 +1161,7 @@ const tagPathProblem = Effect.fnUntraced(function* ({
       )
     )
   }
-  const odd = A.filter(
-    changed,
-    (one) => one.mode !== "100644" || !(one.status === "M" || (one.status === "A" && one.path === notesFile))
-  )
+  const odd = A.filter(changed, (one) => !isPlainEdit(one) && !isNotesAdded(one))
   if (A.isReadonlyArrayNonEmpty(odd)) {
     return O.some(
       notReleaseCommit(tag)(
@@ -1211,8 +1253,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   Repo
 > {
   const only = (finding: TagFinding) => ({ findings: A.of(finding), before: O.none<string>() })
-  const version = versionOf(tag)
-  if (O.isNone(version) || !Str.startsWith("v")(tag)) return only(TagFinding.cases.NotAVersion.make({ tag }))
+  const version = tagVersionOf(tag)
+  if (O.isNone(version)) return only(TagFinding.cases.NotAVersion.make({ tag }))
   const cannotTell: {
     (
       said: string
@@ -1224,12 +1266,15 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   const commit = `refs/tags/${tag}^{commit}`
   const kind = yield* asked(["cat-file", "-t", `refs/tags/${tag}`])
   if (kind.code !== 0 || kind.printed !== "tag") return only(TagFinding.cases.NotAnnotated.make({ tag }))
-  const onBranch = yield* asked(["merge-base", "--is-ancestor", commit, `refs/remotes/origin/${branch}`])
-  if (onBranch.code !== 0) return only(TagFinding.cases.NotOnBranch.make({ tag, branch }))
-  // `--is-ancestor` answers 0 for yes and 1 for no; anything else is git failing to answer, which is not a no.
-  const onMain = yield* asked(["merge-base", "--is-ancestor", commit, originMain])
-  if (onMain.code === 0) return only(TagFinding.cases.OnMain.make({ tag }))
-  if (onMain.code !== 1) return cannotTell("look for the commit on origin/main", onMain.said)
+  const onBranch = yield* isAncestor({ ancestor: commit, of: `refs/remotes/origin/${branch}` })
+  if (!onBranch) return only(TagFinding.cases.NotOnBranch.make({ tag, branch }))
+  const mainAnswer = yield* ancestry({ ancestor: commit, of: originMain })
+  const onMain = Ancestry.$match(mainAnswer, {
+    Yes: () => O.some(only(TagFinding.cases.OnMain.make({ tag }))),
+    No: () => O.none(),
+    CannotTell: ({ said }) => O.some(cannotTell("look for the commit on origin/main", said))
+  })
+  if (O.isSome(onMain)) return onMain.value
 
   const under = `${commit}~1`
   const commitProblem = yield* tagCommitProblem({ tag, under, commit, version: version.value })
@@ -1238,9 +1283,13 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   // What is under it: only what landed on main.
   const rest = Effect.gen(function* () {
     if (version.value.patch === 0) {
-      const cut = yield* asked(["merge-base", "--is-ancestor", under, originMain])
-      if (cut.code === 0) return only(TagFinding.cases.MayDeploy.make({ tag, branch, changed: [] }))
-      if (cut.code !== 1) return cannotTell("look for the release's parent on origin/main", cut.said)
+      const cutAnswer = yield* ancestry({ ancestor: under, of: originMain })
+      const cut = Ancestry.$match(cutAnswer, {
+        Yes: () => O.some(only(TagFinding.cases.MayDeploy.make({ tag, branch, changed: [] }))),
+        No: () => O.none(),
+        CannotTell: ({ said }) => O.some(cannotTell("look for the release's parent on origin/main", said))
+      })
+      if (O.isSome(cut)) return cut.value
       const extra = yield* git("list what main does not hold", ["log", "--format=%h %s", `${originMain}..${under}`])
       return only(TagFinding.cases.CarriesMore.make({ tag, commits: linesOf(extra) }))
     }
@@ -1257,9 +1306,13 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
     if (O.isNone(before)) return notRelease(`there is no release of ${branch} before it to patch`)
     const beforeTag = `v${written(before.value)}`
     const base = `refs/tags/${beforeTag}^{commit}`
-    const held = yield* asked(["merge-base", "--is-ancestor", base, under])
-    if (held.code === 1) return notRelease(`it does not hold ${beforeTag}, the release before it`)
-    if (held.code !== 0) return cannotTell("look for the release before it", held.said)
+    const heldAnswer = yield* ancestry({ ancestor: base, of: under })
+    const held = Ancestry.$match(heldAnswer, {
+      Yes: () => O.none(),
+      No: () => O.some(notRelease(`it does not hold ${beforeTag}, the release before it`)),
+      CannotTell: ({ said }) => O.some(cannotTell("look for the release before it", said))
+    })
+    if (O.isSome(held)) return held.value
     const beyond = yield* beyondMain(base, under)
     const more = A.appendAll(beyond.merges, beyond.missing)
     return A.isReadonlyArrayNonEmpty(more)
@@ -1343,7 +1396,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   } = dual(2, (step: string, said: string) =>
     A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
   )
-  if (O.isNone(Str.match(/^[0-9a-f]{40}$/)(input.commit))) {
+  if (!S.is(CommitSha)(input.commit)) {
     return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
   }
   const head = yield* asked(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`])

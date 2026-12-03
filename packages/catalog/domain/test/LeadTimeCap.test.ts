@@ -1,0 +1,68 @@
+/**
+ * A vendor lead time above the stored cap cannot be imported, and its reason names the column, the value and the cap
+ * (decisions/2026-12-01-a-lead-time-over-the-cap-cannot-be-imported-and-the-reason-names-the-cap.md). Before, review
+ * checked only a whole number of days, 0 or more, so such a row read Ready and the stored item schema refused it after
+ * Confirm.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+
+import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
+import { readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+
+import { stagedTableOf } from "./support.ts"
+
+const vendors = (lead: string): string => `[{"vendor_name":"Acme","unit_cost":1.25,"lead_time_days":${lead}}]`
+const line = (input: { readonly sku: string; readonly lead: string }) => ({
+  sku: input.sku,
+  name: "Bracket",
+  category: "components",
+  uom: "EA",
+  unit_cost: "1.25",
+  quantity_on_hand: "2",
+  vendors: vendors(input.lead)
+})
+
+const reviewed = review({
+  table: stagedTableOf({
+    fileName: "vendors.csv",
+    headings: ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "vendors"],
+    lines: [
+      line({ sku: "AAA-0001", lead: "14" }),
+      line({ sku: "AAA-0002", lead: String(maxCount) }),
+      line({ sku: "AAA-0003", lead: String(maxCount + 1) })
+    ]
+  }),
+  choices: [],
+  decisions: {},
+  storedItems: [],
+  createdIds: [],
+  itemsOf: itemsOfRow,
+  suggestions: []
+})
+
+describe("a vendor lead time over the cap", () => {
+  it("reads the cap itself as a lead time", () => {
+    expect(A.map(reviewed.rows, (row) => row.outcome)).toEqual(["ready", "ready", "cannot"])
+  })
+
+  it("puts the row over the cap in Cannot import, counted before Confirm", () => {
+    expect(reviewed.counts).toMatchObject({ rows: 3, ready: 2, cannot: 1, decision: 0 })
+  })
+
+  it("names the column, the value and the cap in the reason", () => {
+    expect(reviewed.rows[2]?.reasons).toEqual([
+      "Vendors: Vendor 1 (Acme) has the lead time 1000000000000 days. A lead time is at most 999999999999 days."
+    ])
+  })
+
+  it("keeps the sentence for a lead time that is not a whole number of days", () => {
+    expect(readVendors(vendors("2.5"))).toMatchObject({
+      message: "Vendor 1 (Acme) has the lead time 2.5, not a whole number of days."
+    })
+  })
+})

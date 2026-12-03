@@ -1,0 +1,153 @@
+/**
+ * `Problem`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
+import { RowKey } from "../../Draft/values/RowKey.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+import { Choice } from "./Choice.value.ts"
+import { Fix } from "./Fix.value.ts"
+import { ProblemAnswer } from "./ProblemAnswer.value.ts"
+import { ProblemTone } from "./ProblemKind.value.ts"
+
+const $I = $ReviewId.create("ReviewRegion")
+
+const noAnswer: ProblemAnswer = { kind: "none" }
+
+/** Why a row needs the person: its kind, its reason in a sentence, and what would settle it. */
+export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.String.pipe(S.annotateKey({ description: "The id of its problem kind" })),
+    tone: ProblemTone.pipe(
+      S.annotateKey({
+        description:
+          "This problem's own tone, when it differs from its kind's: a `blocker` is a value that must be typed " +
+          "before the row can be imported, so the row is counted under `words.cannot` and still offers its answers."
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    reason: S.String.pipe(
+      S.annotateKey({
+        description:
+          'The reason in one sentence, naming the column and the value ("Code is empty."): shown on the row whatever ' +
+          "its kind, a fix or none, and in the file of rows not imported. Without it the kind's `help`, then its " +
+          "label, stand in."
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    answer: ProblemAnswer.pipe(
+      S.annotateKey({
+        description:
+          "What would settle it: a fix, a pick between choices, a value to type into its column, or none (the " +
+          "person edits nothing here and leaves the row out)."
+      }),
+      S.withDecodingDefaultTypeKey(Effect.succeed(noAnswer)),
+      S.withConstructorDefault(Effect.succeed(noAnswer))
+    ),
+    ask: S.String.pipe(
+      S.annotateKey({
+        description:
+          'What the edit button says when the only honest option is typing ("Type a cost"), and what opens a pick.'
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    note: S.String.pipe(
+      S.annotateKey({ description: 'A few words beside the value ("also row 31").' }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    rivals: S.Array(RowKey)
+      .check(S.isMinLength(1))
+      .pipe(
+        S.annotateKey({
+          description:
+            "Rows that cannot all be imported (copies). Keeping this row leaves those out. Never empty: a problem with " +
+            "no rival would make the row Ready without a word (Benjamin, 2026-12-01)."
+        }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      )
+  }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
+) {
+  /** The cell the problem is in, when it is in one. */
+  static readonly columnOf = (problem: Problem): O.Option<ColumnKey> =>
+    ProblemAnswer.match(problem.answer, {
+      fix: (answer) => answer.column,
+      pick: (answer) => O.some(answer.column),
+      type: (answer) => O.some(answer.column),
+      none: () => O.none()
+    })
+
+  /** The fix that would settle the problem, when it has one. */
+  static readonly fixOf = (problem: Problem): O.Option<Fix> =>
+    ProblemAnswer.matchOrElse(problem.answer, { fix: (answer) => O.some(answer.fix) }, () => O.none())
+
+  /** The values the person picks between, when the problem is a pick. */
+  static readonly choicesOf = (problem: Problem): O.Option<ReadonlyArray<Choice>> =>
+    ProblemAnswer.matchOrElse(problem.answer, { pick: (answer) => O.some(answer.choices) }, () => O.none())
+
+  /**
+   * The problem with its proposal taken off: what is left once the person rejected it. The value is typed into the
+   * cell the problem is in, or, in none, the row is left out.
+   */
+  static readonly withoutFix = (problem: Problem): Problem =>
+    ProblemAnswer.matchOrElse(
+      problem.answer,
+      {
+        fix: (answer) =>
+          Problem.make({
+            ...problem,
+            answer: O.match(answer.column, {
+              onNone: (): ProblemAnswer => noAnswer,
+              onSome: (column): ProblemAnswer => ({ kind: "type", column })
+            })
+          })
+      },
+      () => problem
+    )
+
+  /** The problem naming only these rivals. */
+  static readonly withRivals: {
+    (rivals: ReadonlyArray<RowKey>): (problem: Problem) => Problem
+    (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem
+  } = dual(2, (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem =>
+    Problem.make({ ...problem, rivals: O.some(rivals) })
+  )
+
+  /** The direct choice when the caller supplied exactly one. */
+  static singleChoice(problem: Problem): O.Option<Choice> {
+    return O.flatMap(
+      O.filter(Problem.choicesOf(problem), (picks) => picks.length === 1),
+      A.head
+    )
+  }
+
+  /** The label for opening the choice picker. */
+  static pickPrompt(problem: Problem): string {
+    return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
+  }
+}
+/** `Problem` as it is encoded. */
+export declare namespace Problem {
+  export interface Encoded {
+    readonly kind: string
+    readonly tone?: ProblemTone.Encoded
+    readonly reason?: string
+    readonly answer?: ProblemAnswer.Encoded
+    readonly ask?: string
+    readonly note?: string
+    readonly rivals?: ReadonlyArray<RowKey.Encoded>
+  }
+}

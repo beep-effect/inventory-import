@@ -57,20 +57,38 @@ export const blankComments = (text: string): string => {
   return blanked
 }
 
+/** White space between JSON tokens. */
+const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r"
+
 /**
- * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
- * naming the file.
+ * JSON text with its trailing commas removed: a comma outside every string whose next character that is not white
+ * space closes an array or an object. A comma inside a string is the string's own and stays, so `"label,}"` keeps its
+ * comma. Comments are blanked or stripped first.
  *
  * @category rules
  */
-export const decodeJsonc =
-  <Sch extends S.Constraint>(schema: Sch) =>
-  (file: string, text: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
-    S.decodeEffect(S.fromJsonString(schema))(Str.replace(/,(\s*[}\]])/g, "$1")(blankComments(text))).pipe(
-      Effect.mapError((cause) =>
-        RepoError.make({ path: file, message: `${file} is not what was expected: ${cause.message}` })
-      )
-    )
+export const dropTrailingCommas = (text: string): string => {
+  let kept = ""
+  let i = 0
+  while (i < text.length) {
+    const c = text[i]
+    if (c === '"') {
+      let j = i + 1
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
+      kept += Str.slice(i, j + 1)(text)
+      i = j + 1
+    } else if (c === ",") {
+      let next = i + 1
+      while (next < text.length && isJsonSpace(text[next])) next += 1
+      if (text[next] !== "}" && text[next] !== "]") kept += c
+      i += 1
+    } else {
+      kept += c
+      i += 1
+    }
+  }
+  return kept
+}
 
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
@@ -298,9 +316,32 @@ export const fits = (pattern: string): ((candidate: string) => boolean) => {
 /** A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from. */
 export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+/, "")(path)
 
-/** Whether a value is a path on this disk, and not an address or a package's name. */
-export const isLocalPath = (value: string): boolean =>
-  !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value))
+/**
+ * A value that is a path on this disk, and not an address (no `scheme:` before it) or a package's name: one that
+ * starts `.` or `node_modules/`.
+ *
+ * @example S.is(LocalPath)("./src/a.ts") // true
+ * @example S.is(LocalPath)("file:./a.tgz") // false
+ * @category schemas
+ */
+export const LocalPath = S.String.check(
+  S.makeFilter(
+    (value: string) =>
+      !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value)),
+    { expected: "a path on this disk: starting . or node_modules/, with no scheme" }
+  )
+).pipe($I.annoteSchema("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
+
+/** The decoded value of `LocalPath`. */
+export type LocalPath = typeof LocalPath.Type
+
+/** The encoded value of `LocalPath`, written out. */
+export declare namespace LocalPath {
+  export type Encoded = string
+}
+
+/** Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`). */
+export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
 
 /**
  * The names and values of an object of strings (a `dependencies` block, a `scripts` block), in the order written:

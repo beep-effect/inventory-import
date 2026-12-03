@@ -24,6 +24,7 @@ import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { eventProps, eventPropsLedger, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { isEventName, readEventProps } from "../src/commands/Laws/internal/eventPropsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
 import { uiComponentsOf, uiComponentsWithPropsOf } from "../src/commands/Laws/internal/uiComponentsCode.ts"
@@ -35,7 +36,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 /** Each refused prop of a source, as `line prop kind`. */
 const atIn = (input: { readonly file: string; readonly source: string }) =>
-  A.map(readEventProps(input).found, ({ kind, line, prop }) => `${line} ${prop} ${kind}`)
+  A.map(foundIn(readEventProps(input)), ({ kind, line, prop }) => `${line} ${prop} ${kind}`)
 
 /** Each refused prop of a source in a `.tsx` file. */
 const at = (source: string) => atIn({ file: "packages/x/src/a.tsx", source })
@@ -497,14 +498,14 @@ layer(here)("the real files event-props is held to", (it) => {
   const read = Effect.fn("read")(function* (path: string): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     const repo = yield* Repo
     const source = yield* repo.text(repo.join(repo.root, path))
-    return A.map(readEventProps({ file: path, source }).found, ({ kind, prop }) => `${prop} ${kind}`)
+    return A.map(foundIn(readEventProps({ file: path, source })), ({ kind, prop }) => `${prop} ${kind}`)
   })
 
   it.effect(
-    "the review region's props hold the two atoms named on<X>, and nothing else",
+    "the review region's props hold no atom named on<X>: its two write atoms are keepState and keepAct",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const refusedThere = yield* read(reviewPropsSource)
-      expect(refusedThere).toEqual(["onState atom", "onAct atom"])
+      expect(refusedThere).toEqual([])
     })
   )
 

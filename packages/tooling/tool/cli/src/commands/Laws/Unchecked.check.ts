@@ -78,9 +78,7 @@ export const UncheckedFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -105,10 +103,11 @@ export type UncheckedFinding = typeof UncheckedFinding.Type
 export declare namespace UncheckedFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -132,12 +131,11 @@ export const uncheckedSentence: (finding: UncheckedFinding) => Line = UncheckedF
         ? `unchecked:check OK  no constructor's checks are turned off outside a schema's decode (${notRead})`
         : `unchecked:check OK  no new constructor with its checks turned off outside a schema's decode: ${uncheckedLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `unchecked:check FAIL  a constructor's checks are turned off outside a schema's decode. Write what each line says instead (${notRead}):`
-        )
-      : err(`unchecked:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `unchecked:check FAIL  a constructor's checks are turned off outside a schema's decode. Write what each line says instead (${notRead}):`
+    ),
+  Unheld: () => err(`unchecked:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place }) => err(`${place}  ${instead}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -153,13 +151,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        UncheckedFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              UncheckedFinding.guards.At(problem) || (UncheckedFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            UncheckedFinding.guards.At(problem) ||
+            (UncheckedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? UncheckedFinding.cases.Broken.make({})
+          : UncheckedFinding.cases.Unheld.make({})
       )
     : A.of(UncheckedFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -173,9 +172,8 @@ const againstLedger =
           onNone: () => A.empty<UncheckedFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = UncheckedFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<UncheckedFinding>(said)
+            const said = UncheckedFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<UncheckedFinding>(said)
           }
         })
     })
@@ -209,10 +207,7 @@ export const unchecked = Effect.fn("Unchecked.unchecked")(function* (): Effect.f
 > {
   const ledger = yield* readLedger(uncheckedLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      UncheckedFinding.cases.Refused.make({ broken: false }),
-      UncheckedFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(UncheckedFinding.cases.Unheld.make({}), UncheckedFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const hashed = yield* hashedKitFiles()
   const listed = yield* codeFiles(
@@ -220,10 +215,7 @@ export const unchecked = Effect.fn("Unchecked.unchecked")(function* (): Effect.f
       A.some(uncheckedRead, (folder) => Str.startsWith(folder)(file)) && !A.contains(hashed, file) && !isTest(file)
   )
   if (Result.isFailure(listed)) {
-    return A.make(
-      UncheckedFinding.cases.Refused.make({ broken: false }),
-      UncheckedFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(UncheckedFinding.cases.Unheld.make({}), UncheckedFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const read = listed.success
   const found = yield* Effect.forEach(

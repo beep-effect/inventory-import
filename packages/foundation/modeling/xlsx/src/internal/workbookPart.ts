@@ -36,7 +36,7 @@ import {
 } from "../XlsxWorkbook.schema.ts"
 import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
 import { $XlsxId } from "./identity.ts"
-import { classify, isDateFormat, renderDate } from "./numberFormat.ts"
+import { RawFormatKind, classify, isDateFormat, renderDate } from "./numberFormat.ts"
 import type { Relationship, XmlEvent } from "./ooxml.ts"
 import {
   attribute,
@@ -117,7 +117,7 @@ export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
     dated,
     notShown: dated
       ? O.isNone(renderDate({ code: format.code, serial: 1, date1904: false }))
-      : classify(format.code).kind === "Other"
+      : RawFormatKind.guards.Other(classify(format.code))
   })
 }
 

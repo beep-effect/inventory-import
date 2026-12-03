@@ -37,16 +37,15 @@ import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
-import { DraftActivity } from "./values/DraftActivity.value.ts"
+import { DraftActivityLine } from "./values/DraftActivityLine.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
-import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
-import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import { DraftWrite, DraftWriteKind } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
-import type { InputPlace } from "./values/InputPlace.value.ts"
+import { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
@@ -59,7 +58,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
 export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
     starts: S.HashMap(S.String, DraftStart).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    activity: S.HashMap(S.String, S.Array(S.Union([DraftUploadActivity, DraftActivity, DraftMatchActivity]))).pipe(
+    activity: S.HashMap(S.String, S.Array(DraftActivityLine)).pipe(
       S.withConstructorDefault(Effect.sync(HashMap.empty))
     ),
     decisionHistory: S.HashMap(S.String, S.Array(DecisionHistory)).pipe(
@@ -81,7 +80,7 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
         suggestions: S.Array(Suggestion)
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    marks: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
+    marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).annotate({
     identifier: "DraftRowsState",
     description: "The draft projection's in-memory records and write marks."
@@ -91,10 +90,7 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
 export declare namespace DraftRowsState {
   export interface Encoded {
     readonly starts: HashMap.HashMap<string, DraftStart.Encoded>
-    readonly activity: HashMap.HashMap<
-      string,
-      ReadonlyArray<DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded>
-    >
+    readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftActivityLine.Encoded>>
     readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory.Encoded>>
     readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact.Encoded>>
     readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey.Encoded, DecisionRow.Encoded>>
@@ -110,7 +106,7 @@ export declare namespace DraftRowsState {
         readonly suggestions: ReadonlyArray<Suggestion.Encoded>
       }
     >
-    readonly marks: HashSet.HashSet<string>
+    readonly marks: HashSet.HashSet<InputPlace.Encoded>
   }
 }
 
@@ -141,9 +137,6 @@ const asStaged = DraftPlace.make({ change: 0, standing: "open" })
 
 /** The rows of an import, by their key, so a read answers them in one order. */
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
-
-/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
-const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
 
 /** The same part named twice is one. */
 const samePart: {
@@ -201,10 +194,10 @@ const applied: {
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
-  const activity = A.getSomes([O.map(write.start, (start) => start.activity), write.activity])
+  const activity = DraftWrite.linesOf(write)
   const next: DraftRowsState = {
     ...state,
-    starts: O.match(write.start, {
+    starts: O.match(DraftWrite.startOf(write), {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
     }),
@@ -216,7 +209,7 @@ const applied: {
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
   }
-  if (!write.removes) return next
+  if (!DraftWriteKind.guards.removed(write.kind)) return next
   return {
     ...next,
     starts: HashMap.remove(next.starts, key),
@@ -240,7 +233,7 @@ const matchedLines: {
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
   const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
-    A.some(held, (one) => S.is(DraftMatchActivity)(one) && one.id === line.id) ||
+    A.some(held, (one) => DraftActivityLine.guards.match(one) && one.id === line.id) ||
     A.some(kept, (one) => one.id === line.id)
       ? kept
       : A.append(kept, line)
@@ -258,7 +251,8 @@ export const writeOnce: {
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
-  const mark = markOf(write.place)
+  // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
+  const mark = write.place
   const lined = matchedLines(state, write)
   return HashSet.has(lined.marks, mark) ? lined : { ...applied(lined, write), marks: HashSet.add(lined.marks, mark) }
 })

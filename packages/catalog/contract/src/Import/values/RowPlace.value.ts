@@ -47,7 +47,7 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
 
 /**
  * Where a row stands by the person's own word: open, kept over its rivals, or left out (remembering a keep made
- * before). The same rule as the review region's own (`@inventory/review/ReviewDecision`), which this module cannot
+ * before). The same rule as the review region's own (`@inventory/review/Draft/values/RowPlace.value`), which this module cannot
  * import.
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(
@@ -67,6 +67,10 @@ export const placeLeftOut = (wasKept: boolean): RowPlace => PlaceLeftOut.make({ 
 /** True when the row is left out. */
 export const isLeftOut = (decision: { readonly place: RowPlace }): boolean => RowPlace.guards.leftOut(decision.place)
 
+// A place as it is stored, told by its case's own encoded schema.
+const isKeptStored = S.is(S.toEncoded(PlaceKept))
+const isLeftOutStored = S.is(S.toEncoded(PlaceLeftOut))
+
 /** True when the person kept the row over its rivals, whether or not they then left it out (the stored `kept` flag). */
 export const hasKeep = ({ place }: S.Struct.Encoded<{ readonly place: typeof RowPlace }>): boolean =>
-  place.kind === "kept" || (place.kind === "leftOut" && place.wasKept)
+  isKeptStored(place) || (isLeftOutStored(place) && place.wasKept)

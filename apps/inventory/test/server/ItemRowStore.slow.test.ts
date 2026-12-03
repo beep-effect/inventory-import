@@ -30,6 +30,7 @@ import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 
@@ -288,7 +289,10 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
     ),
     copies: A.filter(state.copies, (copy) => has(copy.item)),
     marks: A.sort(
-      A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => Str.startsWith(`Item/${item}:`)(mark))),
+      A.map(
+        A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
+        (mark) => `${mark.stream}:${mark.seq}`
+      ),
       Order.String
     )
   }
@@ -300,7 +304,7 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       testCase.name,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        SqlError.SqlError | S.SchemaError,
+        SqlError.SqlError | S.SchemaError | StorageUnavailable,
         Layer.Success<typeof rowDatabase> | Scope.Scope
       > {
         const d1 = yield* ItemRowStore

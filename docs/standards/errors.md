@@ -11,7 +11,7 @@ can do about it.
 
 - **What went wrong, and what to do instead**: "The file has no SKU column. Add one, or pick the sheet that has it."
   Never a code, a stack trace, an HTTP status, a field path or a provider's own message. `sayError(error)` from
-  `@inventory/client/SayError` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
+  `@inventory/client/SayError.rules` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
   `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`, so the server's `AiUnavailable` says the same), `answeredByLine`
   says which path answered. [The form layer](forms.md) says every form problem at once. The pure `review`
   (`packages/catalog/domain/src/Review/Review.rules.ts`) does the same for a file's rows. Check: cause each refusal
@@ -44,8 +44,8 @@ can do about it.
   screen or in the response. Check: read the response body of each refusal above.
 - **An interrupt says nothing** (Benjamin, 2026-11-29): Cancel on an upload, or leaving a page mid-request, is not a
   failure. No words, no toast, no error log line. A screen reads a cause through `failureOf(cause)` (what there is to
-  say, none for an interrupt), `sayCause(cause, { fields })` (its words) or `toastCause(cause, { lead })`, all from
-  `@inventory/client/SayError`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
+  say, none for an interrupt), `sayCause(cause, { fields })` (its words) both from `@inventory/client/SayError.rules`, or `toastCause(cause, { lead })`, from
+  `@inventory/client/Toast.browser`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
   upload and read no error words.
 - **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
@@ -96,13 +96,13 @@ can do about it.
   a file path or a defect's text. Check: `apps/inventory/test/server/Crashes.test.ts` sends a request whose handler
   dies and reads the body; `rg 'includeStack: true'` names only page-internal and server-side schemas.
 - **A newer version and a moved file are said, never read as a bug**: a chunk of the page's code that did not load
-  (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk`) and reads "A newer version is
+  (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk.browser`) and reads "A newer version is
   out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
-  longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File`) and reads "The file was moved or changed,
-  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). A screen that is its own chunk is
+  longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File.browser`) and reads "The file was moved or changed,
+  choose it again." Both words are in `sayError` (`newerVersion`; its button is `reloadAction` in `@inventory/client/Toast.browser`). A screen that is its own chunk is
   `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
   `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
-  a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk`), never `void import(…)`: one
+  a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk.browser`), never `void import(…)`: one
   that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
   cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
   review's phone drawer.
@@ -121,8 +121,19 @@ can do about it.
   text: `Effect.die(Invariant.make({ message: "item count returned no row" }))`. Its line has a tag to search by, and
   its message says what broke, never row content or a secret. Anything the person is meant to read is a typed failure
   instead. Check: `bun run die:check` refuses `Effect.die` given a string or a template, tests included.
+- **A failure is a defect only where right code or a good deploy rules it out** (decided for Benjamin by the
+  orchestrator, 2026-12-01; goals/reference-grade, step 6): a broken invariant, encoding or decoding a value our own
+  code made, or a setting missing at start. Every other failure a person can meet is a typed failure the screen words
+  through `sayError`, never a bare 500: a storage error, an outside system's (the model's Worker, a platform call), a
+  stored row that no longer decodes, outside input, a refusal the domain declares, a timeout. An allowed defect is
+  named at its place: the error caught by its tag and answered with
+  `Effect.die(Invariant.make({ message: "the import's own columns did not encode" }))`, never `Effect.orDie` or
+  `Effect.orDieWith`, which make every failure of an effect a defect without saying which. The message says what
+  broke, never the caught error's text, which can hold a row's content. Check: `bun run or-die:check` refuses both in
+  code that is not a test; its ledger (`ledgers/or-die.json`, in each package) held 158 places in 56 files on
+  2026-12-01 and only falls.
 - **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
-  the write atoms' failures, said in its own words ("You opened another organization before it was sent…"), and is
+  the write atoms' failures, said in its own words ("You opened another organization before it was saved, so nothing was changed…"), and is
   never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and
   `apps/inventory/test/web/session.test.ts`, "a write she pressed for the organization she left".
 - **Who is not signed in says why** (Benjamin, 2026-11-29): `NotSignedIn` keeps its tag and gains a `cause`, "no
