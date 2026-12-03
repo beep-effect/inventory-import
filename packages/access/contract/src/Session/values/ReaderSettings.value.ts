@@ -4,12 +4,13 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -21,10 +22,20 @@ import { $AccessContractId } from "../../internal/identity.ts"
 const $I = $AccessContractId.create("Session/ReaderSettings")
 
 /** The spelling of a named time zone. Some Intl implementations accept numeric offsets too. */
-export const ZoneName = S.String.check(
-  S.isPattern(/^[A-Za-z]/),
-  S.makeFilter((text) => O.isSome(S.decodeOption(S.TimeZoneNamedFromString)(text)), { expected: "a named time zone" })
-).pipe($I.annoteSchema("ZoneName", { description: "A named time zone understood by Intl" }))
+export const ZoneName = S.String.check(S.isMaxLength(64))
+  .check(S.isPattern(/^[A-Za-z][A-Za-z0-9_+/-]*$/))
+  .pipe(
+    S.decodeTo(S.TimeZoneNamedFromString, {
+      decode: SchemaGetter.transformEffect((text) =>
+        Effect.try({
+          try: () => new Intl.DateTimeFormat("en", { timeZone: text }).resolvedOptions().timeZone,
+          catch: () => new SchemaIssue.InvalidValue({ expected: "a named time zone" }, text)
+        })
+      ),
+      encode: SchemaGetter.passthrough()
+    }),
+    $I.annoteSchema("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" })
+  )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
   export type Encoded = string
@@ -32,8 +43,14 @@ export declare namespace ZoneName {
 
 class ResolvedDefaults extends S.Opaque<ResolvedDefaults, { readonly brand: unique symbol }>()(
   S.Struct({
-    tag: Shipped.pipe(S.withConstructorDefault(Effect.succeed(Shipped.Enum.en))),
-    zone: S.TimeZoneNamed.pipe(S.withConstructorDefault(Effect.succeed(DateTime.zoneMakeNamedUnsafe("UTC"))))
+    tag: Shipped.pipe(
+      S.annotateKey({ description: "The resolved language" }),
+      S.withConstructorDefault(Effect.succeed(Shipped.Enum.en))
+    ),
+    zone: S.TimeZoneNamed.pipe(
+      S.annotateKey({ description: "The resolved time zone" }),
+      S.withConstructorDefault(Effect.succeed(DateTime.zoneMakeNamedUnsafe("UTC")))
+    )
   }).pipe(
     $I.annoteSchema("ResolvedDefaults", {
       description: "The language and zone with English and UTC as their final defaults"
@@ -72,7 +89,7 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
     return Reader.make(
       ResolvedDefaults.make({
         ...R.getSomes({ tag }),
-        ...R.getSomes({ zone: O.flatMap(zone, DateTime.zoneMakeNamed) })
+        ...R.getSomes({ zone })
       })
     )
   }
@@ -88,8 +105,14 @@ export declare namespace ReaderSettings {
 /** A language range and its preference weight. An omitted weight denotes the highest preference. */
 class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique symbol }>()(
   S.Struct({
-    tag: S.String.pipe(S.decode(SchemaTransformation.toLowerCase())),
-    weight: S.FiniteFromString.pipe(S.withDecodingDefaultKey(Effect.succeed("1")))
+    tag: S.String.pipe(
+      S.annotateKey({ description: "A requested language range" }),
+      S.decode(SchemaTransformation.toLowerCase())
+    ),
+    weight: S.FiniteFromString.pipe(
+      S.annotateKey({ description: "The range preference weight" }),
+      S.withDecodingDefaultKey(Effect.succeed("1"))
+    )
   }).pipe(
     $I.annoteSchema("LanguageRange", { description: "A normalized Accept-Language range and its preference weight" })
   )
@@ -101,20 +124,26 @@ declare namespace LanguageRange {
   }
 }
 
-const rangePattern = /^\s*([a-z]{1,8}(?:-[a-z0-9]{1,8})*|\*)\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i
+const rangePattern =
+  /^[ \t]*([a-z]{1,8}(?:-[a-z0-9]{1,8})*|\*)(?:[ \t]*;[ \t]*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?[ \t]*$/i
 
-/** The best supported range, with explicit ranges taking precedence over the wildcard (including exclusions). */
+/** Bound the ASCII header before splitting or decoding any ranges. */
+const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
 const negotiated = (header: string | undefined): O.Option<Shipped> => {
-  const ranges = A.getSomes(
-    A.map(A.flatMap(O.toArray(O.fromUndefinedOr(header)), Str.split(",")), (text) =>
-      O.flatMap(Str.match(text, rangePattern), (match) =>
-        S.decodeUnknownOption(LanguageRange)({
-          tag: match[1],
-          ...R.getSomes({ weight: O.fromUndefinedOr(match[2]) })
-        })
-      )
-    )
-  )
+  if (!withinLanguageBudget(header)) return O.none()
+  const parts = Str.split(header, ",")
+  if (parts.length > 32) return O.none()
+  const ranges: Array<LanguageRange> = []
+  for (const part of parts) {
+    const match = Str.match(part, rangePattern)
+    if (O.isNone(match)) return O.none()
+    const range = S.decodeUnknownOption(LanguageRange)({
+      tag: match.value[1],
+      ...R.getSomes({ weight: O.fromUndefinedOr(match.value[2]) })
+    })
+    if (O.isNone(range)) return O.none()
+    ranges.push(range.value)
+  }
   let best = O.none<Shipped>()
   let highest = 0
   let earliest = Infinity

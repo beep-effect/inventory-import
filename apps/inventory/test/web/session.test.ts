@@ -205,6 +205,33 @@ const here = () => `${window.location.pathname}${window.location.search}`
 
 describe("the page's start", () => {
   it.effect(
+    "the registry selects the preview header even when the document language differs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadAs({ ...pageStart() }, nobody)
+      const http = yield* Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts"))
+      const request = yield* Effect.promise(() => import("effect/http/HttpClientRequest"))
+      const headers = http.withReaderHeaders(request.get("/api/v1/imports/open")).pipe(
+        Effect.provideService(AtomRegistry.AtomRegistry, t.registry),
+        Effect.map((sent) => sent.headers)
+      )
+      t.registry.set(t.session.readerLanguage, "en-XA")
+      expect((yield* headers)["x-reader-preview"]).toBe("en-XA")
+      t.registry.set(t.session.readerLanguage, "es")
+      expect((yield* headers)["x-reader-preview"]).toBeUndefined()
+    })
+  )
+
+  it.effect(
+    "keeps the current language when a session refresh omits Content-Language",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* load({ ...pageStart() })
+      t.registry.set(t.session.readerLanguage, "es")
+      answerAt(t.page, 0, nobody, 200)
+      yield* AtomRegistry.getResult(t.registry, t.session.session).pipe(Effect.orDie)
+      expect(t.registry.get(t.session.readerLanguage)).toBe("es")
+    })
+  )
+  it.effect(
     "holds this tab's lock with nobody signed in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, nobody)

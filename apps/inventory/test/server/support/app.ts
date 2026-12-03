@@ -708,6 +708,7 @@ export const answerAs: {
 )
 
 export interface BrowserAnswer {
+  readonly headers: Headers
   readonly status: number
   /** The answer's JSON, unread: a test decodes it with the schema of that answer. */
   readonly json: unknown
@@ -759,7 +760,7 @@ export const browser = (address: string) => {
       )
       const text = yield* textOf(response)
       const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
-      return { status: response.status, json, setCookie }
+      return { status: response.status, json, setCookie, headers: response.headers }
     })
   )
   return {

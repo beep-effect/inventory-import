@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -33,7 +34,11 @@ class Probe extends HttpApi.make("probe").add(
     .add(
       HttpApiEndpoint.get("reader", "/reader", {
         success: Reader,
-        headers: { "accept-language": S.String, [timeZoneHeader]: S.String, [previewHeader]: S.String }
+        headers: {
+          "accept-language": S.OptionFromOptionalKey(S.String),
+          [timeZoneHeader]: S.OptionFromOptionalKey(S.String),
+          [previewHeader]: S.OptionFromOptionalKey(S.String)
+        }
       })
     )
     .middleware(ReaderMiddleware)
@@ -91,6 +96,7 @@ const cases = [
     zone: "UTC",
     expected: ["es", "UTC"]
   },
+  { name: "both request headers absent", settings: browser, expected: ["en", "UTC"] },
   { name: "English and UTC defaults", settings: browser, language: "fr, es;q=0", zone: "", expected: ["en", "UTC"] }
 ]
 
@@ -115,7 +121,11 @@ for (const example of cases) {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<Read>, Effect.Services<typeof clientOf>> {
         const client = yield* clientOf
         const reader = yield* client.probe.reader({
-          headers: { "accept-language": example.language, [timeZoneHeader]: example.zone, [previewHeader]: "en-XA" }
+          headers: {
+            "accept-language": O.fromUndefinedOr(example.language),
+            [timeZoneHeader]: O.fromUndefinedOr(example.zone),
+            [previewHeader]: O.some("en-XA")
+          }
         })
         expect([reader.tag, reader.zone.id]).toEqual(example.expected)
       })

@@ -70,7 +70,7 @@ const browser = vi.hoisted(() => {
     readonly ended: MutableRef.MutableRef<boolean>
     readonly terminations: MutableRef.MutableRef<number>
   }> = []
-  const asked: Array<O.Option<string>> = []
+  const asked: Array<RequestInit | undefined> = []
   const failToPost = { current: false }
   class Reader {
     readonly onmessage: ((event: { readonly data: unknown }) => void) | null = null
@@ -127,7 +127,7 @@ vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
 vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
     Effect.sync(() => {
-      browser.asked.push(O.fromUndefinedOr(init?.method))
+      browser.asked.push(init)
       return new Response(null, { status: 204 })
     })
 }))
@@ -325,7 +325,15 @@ describe("an upload", () => {
       yield* settle
       window.dispatchEvent(new Event("pagehide"))
       yield* settle
-      expect(browser.asked).toEqual([O.some("DELETE")])
+      expect(browser.asked).toEqual([
+        {
+          method: "DELETE",
+          keepalive: true,
+          headers: {
+            "x-reader-time-zone": Intl.DateTimeFormat().resolvedOptions().timeZone
+          }
+        }
+      ])
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
     })

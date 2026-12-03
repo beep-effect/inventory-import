@@ -24,7 +24,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
+import { sharedStorage } from "@beep/browser/Storage.browser"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+import { Shipped } from "@beep/locale/LocaleTag"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -100,9 +102,9 @@ const isChosen = (input: {
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {
   const before = O.flatMap(get.self<AsyncResult.AsyncResult<SessionState, SessionFailure>>(), AsyncResult.value)
   const had = O.flatMap(before, actorOfSession)
-  let language: Shipped = "en"
+  let language = O.none<Shipped>()
   return askSession((resolved) => {
-    language = resolved
+    language = O.some(resolved)
   }).pipe(
     Effect.flatMap((answer) => {
       const leave = () => {
@@ -150,7 +152,9 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           switchingTo,
           O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
         )
-        if (!get.registry.get(pseudoLanguage)) showLanguage({ registry: get.registry, tag: language })
+        if (get.registry.get(readerLanguage) !== "en-XA")
+          O.map(language, (tag) => showLanguage({ registry: get.registry, tag }))
+        if (SessionState.guards["signed-out"](answer)) sharedStorage.remove("reader-language")
         settled(answer)
       })
     ),
@@ -158,11 +162,16 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   )
 }).pipe(Atom.keepAlive)
 
-/** The language this page's reader sees. */
-export const readerLanguage = Atom.make<LocaleTag>("en").pipe(Atom.keepAlive)
+declare global {
+  interface Window {
+    readonly initialReaderLanguage?: string
+  }
+}
 
-/** The development preview lasts for this page. */
-export const pseudoLanguage = Atom.make(false).pipe(Atom.keepAlive)
+/** The language this page's reader sees. */
+export const readerLanguage = Atom.make<LocaleTag>(
+  O.getOrElse(S.decodeUnknownOption(Shipped)(globalThis.window?.initialReaderLanguage), () => Shipped.Enum.en)
+).pipe(Atom.keepAlive)
 
 /** Applies the same tag to the language selector and the document. */
 export const showLanguage = ({
@@ -173,6 +182,7 @@ export const showLanguage = ({
   readonly tag: LocaleTag
 }): void => {
   registry.set(readerLanguage, tag)
+  if (tag !== "en-XA") sharedStorage.write("reader-language", tag)
   if (P.isNotNullish(globalThis.document?.documentElement)) document.documentElement.lang = tag
 }
 

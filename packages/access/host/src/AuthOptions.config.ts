@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { BetterAuthOptions } from "better-auth"
 import { verifyPassword } from "better-auth/crypto"
@@ -247,8 +248,27 @@ export const authRules = (input: AuthRulesInput) => {
     appName: "Inventory",
     user: {
       additionalFields: {
-        language: { type: [...Shipped.literals], required: false, validator: { input: S.toStandardSchemaV1(Shipped) } },
-        timeZone: { type: "string", required: false, validator: { input: S.toStandardSchemaV1(ZoneName) } }
+        language: {
+          type: [...Shipped.literals],
+          returned: false,
+          required: false,
+          validator: { input: S.toStandardSchemaV1(Shipped) }
+        },
+        timeZone: {
+          type: "string",
+          required: false,
+          returned: false,
+          validator: {
+            input: S.toStandardSchemaV1(
+              ZoneName.pipe(
+                S.decodeTo(S.String, {
+                  decode: SchemaGetter.transform((zone) => zone.id),
+                  encode: SchemaGetter.forbiddenEncoding
+                })
+              )
+            )
+          }
+        }
       }
     },
     // Unset locally: Better Auth then takes the origin of each request, so any dev or preview port works.

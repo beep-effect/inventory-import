@@ -15,7 +15,7 @@ import { LocaleTag } from "@beep/locale/LocaleTag"
 import { toastCause } from "@inventory/client/Toast.browser"
 
 import { accessApi } from "../Access.runtime.ts"
-import { pseudoLanguage, refreshSession, showLanguage } from "./Session.atoms.ts"
+import { refreshSession, showLanguage } from "./Session.atoms.ts"
 
 const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.setLanguage({ payload }), {
   reactivityKeys: O.none()
@@ -25,7 +25,6 @@ const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.s
 export const chooseLanguage = Atom.fn(
   Effect.fnUntraced(function* (tag: LocaleTag, get: Atom.FnContext): Effect.fn.Return<void> {
     if (LocaleTag.is["en-XA"](tag)) {
-      get.set(pseudoLanguage, true)
       showLanguage({ registry: get.registry, tag })
       return
     }
@@ -34,7 +33,6 @@ export const chooseLanguage = Atom.fn(
       toastCause(exit.cause, { lead: O.some("Your language could not be saved.") })
       return
     }
-    get.set(pseudoLanguage, false)
     showLanguage({ registry: get.registry, tag })
     get.set(refreshSession, undefined)
   })

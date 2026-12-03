@@ -19,14 +19,11 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Socket from "effect/socket/Socket"
 
 import * as Domain from "@alchemy.run/domain"
-
-import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { Session as CatalogSession } from "@inventory/catalog-domain/Actor/Session.middleware"
@@ -40,7 +37,7 @@ import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { modelRoutePrefix } from "../../api/Model.contract.ts"
-import { pageMemberNow } from "./OfThisPage.rules.ts"
+import { pageMemberNow, withReaderHeaders } from "./OfThisPage.rules.ts"
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
@@ -77,14 +74,8 @@ const CatalogSessionClient = RpcMiddleware.layerClient(CatalogSession, ({ next, 
 const ModelHttp = Layer.effect(
   HttpClient.HttpClient,
   Effect.map(Effect.service(HttpClient.HttpClient), (client) =>
-    HttpClient.tap(
-      HttpClient.mapRequest(client, (request) =>
-        HttpClientRequest.setHeaders(
-          request,
-          browserZoneHeaders(import.meta.env.DEV && globalThis.document?.documentElement?.lang === "en-XA")
-        )
-      ),
-      (response) => Effect.sync(() => serverAnswered(response.status))
+    HttpClient.tap(HttpClient.mapRequestEffect(client, withReaderHeaders), (response) =>
+      Effect.sync(() => serverAnswered(response.status))
     )
   )
 ).pipe(Layer.provide(modelHttpClient))
