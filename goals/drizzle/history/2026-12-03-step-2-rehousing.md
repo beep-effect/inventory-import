@@ -42,7 +42,7 @@ from: goals/drizzle
     (a new migration is a new folder), `docs/standards/tables.md` (TB-13's check, TB-14's pattern), a comment of
     `Tenancy.slow.test.ts`, and the two tooling tests that pass a migration's path to the check selectors.
 - **The tests.**
-  - `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts`, with the installed `@alchemy.run/sql`
+  - `apps/inventory/test/server/MigrationsRehoused.slow.test.ts`, with the installed `@alchemy.run/sql`
     (`applyMigrations`, `readMigrationRecords`) and `@alchemy.run/cloudflare`'s `makeD1MigrationExecutor` over a
     fresh D1 in workerd. It checks each folder's hash against the flat file's (the fourteen hashes are written in
     the test), then from each starting point: the flat folder as `v0.7.0` held it (0001 to 0008, production) and as
