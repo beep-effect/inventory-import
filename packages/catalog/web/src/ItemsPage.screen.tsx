@@ -66,6 +66,7 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
+import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
@@ -74,7 +75,6 @@ import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
-import { resultOf } from "./internal/result.ts"
 import { ViewState } from "./internal/view.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and

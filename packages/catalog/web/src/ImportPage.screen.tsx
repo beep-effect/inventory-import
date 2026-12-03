@@ -47,12 +47,12 @@ import {
   StepperTrigger
 } from "@inventory/ui/components/stepper"
 
+import { openedOf } from "./Catalog/Drawn.rules.ts"
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
 import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
-import { openedOf } from "./internal/result.ts"
 import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one

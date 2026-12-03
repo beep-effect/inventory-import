@@ -8,8 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Catalog": "./src/Catalog.runtime.ts",
-    "./Keys": "./src/Catalog.data.ts",
     "./ImportPage": "./src/ImportPage.screen.tsx",
     "./UploadStep": "./src/UploadStep.screen.tsx",
     "./MatchStep": "./src/MatchStep.screen.tsx",
@@ -40,8 +38,7 @@
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
-    "./LazyScreen": "./src/LazyScreen.atoms.ts",
-    "./NewerVersion": "./src/NewerVersion.screen.tsx"
+    "./LazyScreen": "./src/LazyScreen.atoms.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -91,6 +88,7 @@
     "context": "catalog",
     "layer": "web",
     "modules": [
+      "Catalog",
       "Draft",
       "Items",
       "Notices",

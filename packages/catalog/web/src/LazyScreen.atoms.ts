@@ -25,7 +25,7 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
-import { NewerVersion } from "./NewerVersion.screen.tsx"
+import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
 
 /**
  * The screen `screen` loads, drawn with its props once its code is here, or `NewerVersion` where it did not load.
