@@ -53,6 +53,9 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
 /** Bindings passed to the fetch entry point. */
 export interface IngestBindings {
   readonly EVIDENCE: R2Bucket
+  readonly AGENT_RECORD_ERASE?: string
+  readonly ERASE_PERSON?: string
+  readonly ERASE_MACHINE?: string
   readonly AGENT_RECORD_REBUILD?: string
   readonly AGENT_RECORD_ADMIN: string
 }
@@ -111,6 +114,16 @@ export const bucketLayer = (env: IngestBindings) =>
       }): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict> {
         const sender = yield* identify(credential)
         const key = evidenceKey({ sender, run, file })
+        const journal = yield* Effect.tryPromise({ try: () => env.EVIDENCE.head("erase/current"), catch: failed })
+        if (S.is(S.Literal("Active"))(journal?.customMetadata?.state)) {
+          const complete = yield* Effect.tryPromise({
+            try: () => env.EVIDENCE.head(`erase/complete/${journal?.customMetadata?.operation}`),
+            catch: failed
+          })
+          if (O.isNone(O.fromNullOr(complete))) return yield* failed()
+        }
+        const sealed = yield* Effect.tryPromise({ try: () => env.EVIDENCE.head(`erase/sealed/${key}`), catch: failed })
+        if (O.isSome(O.fromNullOr(sealed))) return yield* HttpApiError.Conflict.make({})
         const receivedAt = yield* Effect.map(DateTime.now, DateTime.formatIso)
         const stored = yield* Effect.tryPromise({
           try: () =>
@@ -121,6 +134,14 @@ export const bucketLayer = (env: IngestBindings) =>
           catch: failed
         }).pipe(Effect.map(O.fromNullOr))
         if (O.isNone(stored)) return yield* HttpApiError.Conflict.make({})
+        const finalSeal = yield* Effect.tryPromise({
+          try: () => env.EVIDENCE.head(`erase/sealed/${key}`),
+          catch: failed
+        })
+        if (O.isSome(O.fromNullOr(finalSeal))) {
+          yield* Effect.tryPromise({ try: () => env.EVIDENCE.delete(key), catch: failed })
+          return yield* HttpApiError.Conflict.make({})
+        }
       })
       return WriterTokens.of({ issue, revoke, identify, append })
     })

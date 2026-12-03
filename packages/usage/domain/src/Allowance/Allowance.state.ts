@@ -3,9 +3,6 @@
  * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. The day is held as a whole
  * number of days since 1970-01-01 UTC, never its date text: the prover has no order on text (trial 9 of research 07).
  *
- * The file reads itself under that name, so the invariant below is written as the lock keeps it
- * (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
- *
  * @packageDocumentation
  */
 
@@ -19,7 +16,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 import { IdText } from "../values/IdText.value.ts"
-import * as AllowanceState from "./Allowance.state.ts"
 
 /**
  * A UTC day, in milliseconds: the day number is the time divided by it, rounded down.
@@ -128,6 +124,9 @@ export declare namespace State {
  * @since 0.0.0
  */
 export const { guards, cases, isAnyOf } = State
+
+/** Preserve the guard name recorded in Usage.lock.json. */
+const AllowanceState = State
 
 /** A rule of every state of an allowance. */
 type Invariant = (state: State) => boolean

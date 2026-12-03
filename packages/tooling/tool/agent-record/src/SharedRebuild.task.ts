@@ -39,9 +39,9 @@ const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunNa
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 
 /** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
-export const sharedRebuild = Effect.fn("agents.sharedRebuild")(function* (
+export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* (
   url: string
-): Effect.fn.Return<string, Failure, Services> {
+): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure, Services> {
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const client = (yield* remote({ url, credential })).rebuild
   const previous = yield* client
@@ -101,5 +101,8 @@ export const sharedRebuild = Effect.fn("agents.sharedRebuild")(function* (
     .pipe(
       Effect.mapError(stopped("Could not confirm publication of the Witness generation. Check the Worker and retry."))
     )
-  return summary
+  return { summary, generation }
 })
+
+/** Rebuild and print coverage through the existing command. */
+export const sharedRebuild = (url: string) => publishSharedRebuild(url).pipe(Effect.map((result) => result.summary))

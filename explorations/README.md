@@ -40,14 +40,13 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-- [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
-
-Each packet stays the home of its research and
-its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
+Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
 
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
+- [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
   work has its goal, and the first deploy (`infra`) waits on Benjamin's Cloudflare login. Its DECISIONS.md stays the

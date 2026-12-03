@@ -1,0 +1,12 @@
+{
+  "apps/inventory/src/build/ProductionIdentity.rules.ts#@example": 1,
+  "apps/inventory/src/server/AddressLimit.service.ts#@example": 1,
+  "apps/inventory/src/server/Model.layer.ts#@beep": 1,
+  "apps/inventory/src/server/Security.rules.ts#@example": 1,
+  "apps/inventory/src/server/Telemetry.layer.ts#@example": 1,
+  "apps/inventory/src/server/WhenLeft.rules.ts#@example": 1,
+  "apps/inventory/src/web/components/app/AppSidebar.component.tsx#@example": 1,
+  "apps/inventory/src/web/components/app/SignedIn.component.tsx#@inventory": 1,
+  "apps/inventory/src/web/lib/Failures.layer.ts#@example": 2,
+  "apps/inventory/src/web/lib/Form.rules.ts#@example": 2
+}

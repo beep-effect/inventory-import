@@ -337,6 +337,9 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
                         stack, the build's checks, the readers' snapshots, Lighthouse and the two browser journeys
                         (`journey grid-keys`, `journey two-reviewers`).
   src/build/            What the build reads: the production identity check's markers.
+apps/taxonomy/          The standalone Effect UI reference app. Its build runs the ontology's browser-index command,
+                        which emits public labels, definitions and relationships from the kernel vocabulary. Vite
+                        embeds that snapshot. Hash links open a selected term without an API or an ERP session.
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         Usage and Catalog models on Durable Objects. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
@@ -523,6 +526,12 @@ generation identifier to `witness/current` after all Parquet partitions have bee
 `witness/<generation>/<table>/date=*/*.parquet` for that generation. Concurrent rebuilds compare the previous
 generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
 `tables/<table>/date=*/*.parquet` files.
+
+`bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
+result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERASE_MACHINE` bindings. If a session
+belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
+SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
+After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).

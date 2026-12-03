@@ -1,0 +1,6 @@
+{
+  "packages/kernel/src/Agent.context.ts": 2,
+  "packages/kernel/src/AgentRun.schema.ts": 2,
+  "packages/kernel/src/Member.schema.ts": 4,
+  "packages/kernel/src/Role.schema.ts": 2
+}

@@ -2,7 +2,7 @@
 type: Goal
 title: ERP taxonomy browser
 description: A standalone Effect UI app for exploring the ratified ERP vocabulary through a searchable tree, term details and a navigable class graph.
-status: active
+status: done
 from: explorations/erp-taxonomy-browser
 ---
 
@@ -22,11 +22,11 @@ Use the installed `effect/ui` browser host and a build-time public projection of
 
 ## Acceptance
 
-- [ ] A coverage test compares the public index with every ratified local class, property, scheme and concept. The current baseline is 17 classes, 62 properties, nine schemes and 28 concepts. A projection test verifies Person’s two parents and the scheme target of membershipStatus. The index includes only public model fields.
-- [ ] From the production app’s root, use the keyboard to find Party in the tree, open Graph, follow Person and return with Back. Confirm the URL, selection, focused graph and Details stay consistent after Back, Forward and reload. A copied link opens the same term and view in a fresh unsigned session.
-- [ ] On Party, enable property connections and find the incoming recordOf edge from SourceRecord. Verify its direction, accessible text equivalent, pan, zoom and fit. Check a class with no children and a gist parent with the same label as a local class.
-- [ ] Search for Administrator and open the admin value inside its scheme. Verify lookup by label, alias, term key, notation and IRI. Check a property’s domain and range, a scheme’s members, an empty search result and a missing term link.
-- [ ] Inspect the production build in a browser at desktop and phone width, with keyboard navigation. Record the actual terms and relationships seen. The production entry opens without an ERP session or runtime taxonomy API. Run `bun run check`.
+- [x] A coverage test compares the public index with every ratified local class, property, scheme and concept. The current baseline is 17 classes, 62 properties, nine schemes and 28 concepts. A projection test verifies Person’s two parents and the scheme target of membershipStatus. The index includes only public model fields.
+- [x] From the production app’s root, use the keyboard to find Party in the tree, open Graph, follow Person and return with Back. Confirm the URL, selection, focused graph and Details stay consistent after Back, Forward and reload. A copied link opens the same term and view in a fresh unsigned session.
+- [x] On Party, enable property connections and find the incoming recordOf edge from SourceRecord. Verify its direction, accessible text equivalent, pan, zoom and fit. Check a class with no children and a gist parent with the same label as a local class.
+- [x] Search for Administrator and open the admin value inside its scheme. Verify lookup by label, alias, term key, notation and IRI. Check a property’s domain and range, a scheme’s members, an empty search result and a missing term link.
+- [x] Inspect the production build in a browser at desktop and phone width, with keyboard navigation. Record the actual terms and relationships seen. The production entry opens without an ERP session or runtime taxonomy API. Run `bun run check`.
 
 ## Decisions
 
