@@ -25,7 +25,7 @@ const config = {
 const fix = (write: boolean) => fixDocRecords({ kind: "leads", asked: O.some("@fixture/sample"), write })
 const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
   Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
-const reading = (doc: string, lead: string) =>
+const reading = ({ doc, lead }: { readonly doc: string; readonly lead: string }) =>
   A.join(
     [
       'import * as Domain from "@alchemy.run/domain"',
@@ -40,7 +40,7 @@ it.effect(
   "copies code mentions and punctuation while keeping inline tags",
   () => {
     const lead = "The `@beep/*` package writes a `@category` tag."
-    const original = reading("/** Old. @category models @deprecated Keep this. */", lead)
+    const original = reading({ doc: "/** Old. @category models @deprecated Keep this. */", lead })
     return inTree(
       { ...config, [first]: original },
       Effect.gen(function* () {
@@ -53,7 +53,7 @@ it.effect(
         expect(previewSource).toBe(original)
         const applied = yield* fix(true)
         const appliedSource = yield* repo.text(path)
-        const repaired = reading(`/** ${lead} @category models @deprecated Keep this. */`, lead)
+        const repaired = reading({ doc: `/** ${lead} @category models @deprecated Keep this. */`, lead })
         expect(applied[0]?.text).toContain("1 places changed")
         expect(appliedSource).toBe(repaired)
         const repeated = yield* fix(true)
@@ -70,8 +70,8 @@ it.effect(
 it.effect(
   "keeps earlier files intact when a later lead cannot be represented",
   () => {
-    const original = reading("/** Old. */", "A new lead.")
-    const refused = reading("/** Old. */", "A comment delimiter */ ends a block.")
+    const original = reading({ doc: "/** Old. */", lead: "A new lead." })
+    const refused = reading({ doc: "/** Old. */", lead: "A comment delimiter */ ends a block." })
     return inTree(
       { ...config, [first]: original, [second]: refused },
       Effect.gen(function* () {
