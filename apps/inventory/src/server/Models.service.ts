@@ -2,7 +2,7 @@
  * THE MODELS, FROM THE SITE'S WORKER. The site reaches the app's models two ways, and only these: a member's page
  * through the forwarding route (`Model.route.ts`), to the member Api alone, and the site's own code (the allowance's
  * gateway below) to the server Api. Where they run is chosen once, in worker.main.ts: under `bun run dev`,
- * `bun run dev:alchemy` and deployed, in the model's Worker over the service binding the stack declares (`MODEL`);
+ * `bun run beep infra dev` and deployed, in the model's Worker over the service binding the stack declares (`MODEL`);
  * under plain Vite (`bun run --cwd apps/inventory dev`, one Worker), in memory inside this Worker, on the model Worker's
  * own composition (`modelsOn`) with `Domain.InMemory` in place of Durable Objects, and nothing pushed live to another
  * request (Benjamin, 2026-11-30: "dev starts Alchemy's stack"). Both answer the same calls the same way: the harness
