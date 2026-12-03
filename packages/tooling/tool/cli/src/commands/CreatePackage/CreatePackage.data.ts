@@ -20,7 +20,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
-import { encodedWriteScript } from "../Laws/Encoded.check.ts"
+import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import {
   beepOf,
   composerOf,
@@ -117,7 +117,7 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
-      "encoded:write": encodedWriteScript,
+      [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"

@@ -439,6 +439,7 @@ describe("create-package's browser shell", () => {
 
   it("has a manifest with the plain lint, a node package's test tools, no React, and the kind browser", () => {
     const manifest = manifestOf({ target: browser, description: O.none() })
+    expect(manifest.scripts["encoded:write"]).toBe("beep-cli laws encoded --write --package .")
     expect(manifest.scripts.lint).toBe("oxlint --quiet src test")
     expect(manifest.devDependencies).toStrictEqual({
       "@effect/vitest": "catalog:",

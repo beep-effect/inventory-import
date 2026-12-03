@@ -14,7 +14,13 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { EncodedRun, encodedSentence, encodedTestFile, encodedTests } from "../src/commands/Laws/Encoded.check.ts"
+import {
+  EncodedFinding,
+  EncodedRun,
+  encodedSentence,
+  encodedTestFile,
+  encodedTests
+} from "../src/commands/Laws/Encoded.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 /** A package whose one schema writes its Encoded out. */
@@ -50,6 +56,61 @@ const writing = Effect.fnUntraced(function* (
 })
 
 describe("laws encoded --package", () => {
+  it.effect(
+    "writes an import-free module when a configured package has no test runner",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {
+          "packages/a/package.json": json({
+            name: "@x/a",
+            scripts: { "encoded:write": "beep-cli laws encoded --write --package ." }
+          })
+        },
+        Effect.gen(function* () {
+          yield* writing(O.some("."))
+          const repo = yield* Repo
+          return yield* repo.text(repo.join(repo.root, "packages/a", encodedTestFile))
+        }),
+        "packages/a"
+      )
+      expect(result).toContain("export {}")
+      expect(result).not.toContain("import")
+    })
+  )
+
+  it.effect(
+    "replaces obsolete comparisons with a cacheable skipped test for a configured package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {
+          ...written("a"),
+          "packages/a/package.json": json({
+            name: "@x/a",
+            scripts: { "encoded:write": "beep-cli laws encoded --write --package .", test: "vitest run" }
+          })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const first = yield* writing(O.some("."))
+          const path = repo.join(repo.root, "packages/a", encodedTestFile)
+          const before = yield* repo.text(path)
+          yield* repo.write(repo.join(repo.root, "packages/a/src/Sku.ts"), "export {}\n")
+          const empty = yield* writing(O.some("."))
+          const after = yield* repo.text(path)
+          const again = yield* encodedTests(EncodedRun.make({ write: false, only: O.none() }))
+          return { first, before, empty, after, again }
+        }),
+        "packages/a"
+      )
+      expect(result.first.a).toBe(true)
+      expect(result.before).toContain("M0.Sku.Encoded")
+      expect(result.empty.a).toBe(true)
+      expect(result.after).toContain('it.skip("this package has no written-out Encoded types")')
+      expect(result.after).not.toContain("Sku")
+      expect(result.again).toEqual([EncodedFinding.cases.Clean.make({ packages: 0, schemas: 0 })])
+    })
+  )
+
   it.effect(
     "writes the drift test of the package it is run in, and no other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
