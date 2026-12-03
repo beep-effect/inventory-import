@@ -3,9 +3,14 @@
  * the published kit, registry files and the sole unsafeAssert implementation. The first two lists retain their
  * counts in assertions.json; retired own entries are receipts and must hold zero assertions. The helper holds
  * exactly one compiler claim. Each unsafe call has a literal reason counted by file in unsafe-asserts.json, exact
- * against source and decreasing against the base selected by internal/ledger.ts. A first ledger comes in whole as
- * an approval proposal. No comment may silence either assertion rule. `cast` of effect/Function, the same claim made
- * as a call that oxlint does not see, is refused outside the hashed kit.
+ * against source and held against the base selected by internal/ledger.ts: an approval at or below its count there
+ * passes, and one that is new there or raises its count passes only when its line names the decision that gave it,
+ * `{ "count": n, "decision": "<file>" }`, a file in the root's `decisions/` or an `explorations/<packet>/decisions/`
+ * whose frontmatter says `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an
+ * unsafe-assert approval names its decision"). A `decision` on any other line is not read. The ledger comes in whole
+ * only when the base holds no part of it anywhere (a ban that lands in this change). No comment may silence either
+ * assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see, is refused
+ * outside the hashed kit.
  *
  * @packageDocumentation
  */
@@ -19,9 +24,12 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
@@ -29,6 +37,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
+import { decisionOf, field } from "../Decisions/Decisions.rules.ts"
+import type { DecisionState } from "../Decisions/Decisions.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -56,7 +66,136 @@ export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
 /** Approved library typing gaps, each exact reason counted within its source file. */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
-const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1)))))
+
+/** A number of calls an approval holds: one at least, since a reason at none comes off. */
+const UnsafeCount = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/** What an approval is: its count alone, or its count with the decision that let it in. */
+const UnsafeApprovalKind = LiteralKit(["counted", "decided"])
+
+/** An approval written as its count alone. */
+class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("counted").pipe(S.annotateKey({ description: "An approval that is its count alone" })),
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" }))
+  }).pipe($I.annoteSchema("CountedApproval", { description: "An unsafe-assert approval written as its count" }))
+) {}
+declare namespace Counted {
+  export interface Encoded {
+    readonly kind: "counted"
+    readonly count: number
+  }
+}
+
+/** An approval with the decision file, from the root, that let it in. */
+class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("decided").pipe(S.annotateKey({ description: "An approval that names its decision" })),
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" })),
+    decision: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The decision file that let the approval in, from the root" })
+    )
+  }).pipe(
+    $I.annoteSchema("DecidedApproval", { description: "An unsafe-assert approval with the decision that gave it" })
+  )
+) {}
+declare namespace Decided {
+  export interface Encoded {
+    readonly kind: "decided"
+    readonly count: number
+    readonly decision: string
+  }
+}
+
+/** A decided approval as its part writes it: its count and its decision, with no kind. */
+class DecidedWritten extends S.Opaque<DecidedWritten, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" })),
+    decision: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The decision file that let the approval in, from the root" })
+    )
+  }).pipe($I.annoteSchema("DecidedApprovalWritten", { description: "A decided approval as its part writes it" }))
+) {}
+declare namespace DecidedWritten {
+  export interface Encoded {
+    readonly count: number
+    readonly decision: string
+  }
+}
+
+/**
+ * One approval of a reason: written as its count alone, or as `{ "count": n, "decision": "<file>" }`, so every part
+ * written before an approval could name its decision reads as it did; decoded into its kind.
+ */
+const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
+  Tuple.make(
+    UnsafeCount.pipe(
+      S.decodeTo(
+        Counted,
+        SchemaTransformation.transform({
+          decode: (count): Counted.Encoded => ({ kind: "counted", count }),
+          encode: (approval) => approval.count
+        })
+      ),
+      S.annotateKey({ description: "An approval's count, written as the number alone" })
+    ),
+    DecidedWritten.pipe(
+      S.decodeTo(
+        Decided,
+        SchemaTransformation.transform({
+          decode: (line): Decided.Encoded => ({ kind: "decided", count: line.count, decision: line.decision }),
+          encode: (approval) => DecidedWritten.make({ count: approval.count, decision: approval.decision })
+        })
+      ),
+      S.annotateKey({ description: "An approval's count with the decision that let it in" })
+    )
+  )
+).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("UnsafeApproval", {
+    description: "An unsafe-assert approval: its count, or its count with the decision that let it in"
+  })
+)
+type UnsafeApproval = typeof UnsafeApproval.Type
+declare namespace UnsafeApproval {
+  export type Encoded = number | DecidedWritten.Encoded
+}
+
+/** One part of the unsafe-asserts ledger: file, then exact reason, then its approval. */
+const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval)))
+
+/** What one part of the unsafe-asserts ledger holds, in words. */
+const unsafeLedgerWhat =
+  'file -> string-literal reason -> positive count, or { "count": n, "decision": "<an answered decision file, from the root>" }'
+
+/** Where a decision that lets an approval in sits: the root's `decisions/`, or a packet's in `explorations/`. */
+const ApprovingDecisionPath = S.String.check(
+  S.isPattern(/^(?:explorations\/[^/]+\/)?decisions\/[^/]+\.md$/, {
+    expected: "a file of decisions/ or explorations/<packet>/decisions/"
+  })
+).pipe(
+  $I.annoteSchema("ApprovingDecisionPath", {
+    description: "A decision file an unsafe-assert approval may name, from the root"
+  })
+)
+const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
+
+/**
+ * What the decision an approval names says of it, read only for an approval that is new against the base or raises
+ * its count there: none named, a file outside a decisions folder, no file, a file that is not a decision, a decision
+ * open or superseded, or an answered one.
+ */
+type DecisionStanding = Data.TaggedEnum<{
+  readonly Unnamed: {}
+  readonly Outside: { readonly decision: string }
+  readonly Missing: { readonly decision: string }
+  readonly NotDecision: { readonly decision: string }
+  readonly Unanswered: { readonly decision: string; readonly state: DecisionState }
+  readonly Answered: {}
+}>
+
+/** The constructors and matcher of `DecisionStanding`. */
+const DecisionStanding = Data.taggedEnum<DecisionStanding>()
 
 /**
  * A specifier that names the unsafe-assert module: the package, a path through its folder, or its file, TypeScript's
@@ -650,11 +789,73 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 })
 
 /** The unsafe approvals as a part of their ledger holds them. */
-type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, number>>>>
+type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
 
-const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> => S.decodeOption(UnsafeLedger)(text)
+const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
+  S.decodeOption(UnsafeLedger, { onExcessProperty: "error" })(text)
 
-/** Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`). */
+/** Each reason of an approval with its count. */
+const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
+  R.map(reasons, (approval) => approval.count)
+
+/**
+ * What the decision `approval` names says of it: the file's place, whether it is in the tree, and its frontmatter, read
+ * with the reader `decisions list` uses.
+ */
+const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* (
+  approval: UnsafeApproval
+): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
+  const repo = yield* Repo
+  if (UnsafeApproval.guards.counted(approval)) return DecisionStanding.Unnamed()
+  const { decision } = approval
+  if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
+  const path = repo.join(repo.root, decision)
+  if (!(yield* repo.exists(path))) return DecisionStanding.Missing({ decision })
+  const text = yield* repo.text(path)
+  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
+  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
+  const { state } = read.value
+  return state === "answered" ? DecisionStanding.Answered() : DecisionStanding.Unanswered({ decision, state })
+})
+
+/**
+ * Why an approval that is new against the base, or raised there, is refused: what is wrong with the decision it
+ * names, and the line to write; none when it names an answered decision.
+ */
+const approvalRefusal = (input: {
+  readonly file: string
+  readonly reason: string
+  readonly was: number
+  readonly count: number
+  readonly standing: DecisionStanding
+}): O.Option<string> => {
+  const { count, file, reason, was } = input
+  const change =
+    was === 0 ? "is a new approval against base" : `raises its approval from ${was} to ${count} against base`
+  const head = `${file} unsafeAssert reason ${reason} ${change}`
+  const write = `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
+  return DecisionStanding.$match(input.standing, {
+    Answered: () => O.none(),
+    Unnamed: () => O.some(`${head} and names no decision. ${write}`),
+    Outside: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, which is not in a decisions folder (decisions/ or explorations/<packet>/decisions/). ${write}`
+      ),
+    Missing: ({ decision }) => O.some(`${head} and names ${decision}, which is not in the tree. ${write}`),
+    NotDecision: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write}`
+      ),
+    Unanswered: ({ decision, state }) =>
+      O.some(`${head} and names ${decision}, whose state is ${state}, not answered. ${write}`)
+  })
+}
+
+/**
+ * Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`), that names no
+ * answered decision. An approval at or below its count there passes in either form, and its `decision` is not read.
+ * With no part anywhere at the base, the ledger comes in whole.
+ */
 const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* ({
   base,
   ledger
@@ -671,12 +872,13 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   const before = joined.success.value
   for (const [file, reasons] of R.toEntries(ledger)) {
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = O.getOrElse(R.get(before, was), () => ({}))
-    for (const [reason, count] of R.toEntries(reasons)) {
-      if (count > O.getOrElse(R.get(held, reason), () => 0))
-        problems.push(
-          `${file} unsafeAssert reason ${reason} adds an approval or raises its count against base: approvals only decrease`
-        )
+    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+    for (const [reason, approval] of R.toEntries(reasons)) {
+      const wasCount = O.getOrElse(R.get(held, reason), () => 0)
+      if (approval.count <= wasCount) continue
+      const standing = yield* decisionStandingOf(approval)
+      const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
+      if (O.isSome(refusal)) problems.push(refusal.value)
     }
   }
   return problems
@@ -705,14 +907,17 @@ const unsafeCallCounts = ({
   return { counts, invalid }
 }
 
-/** Holds each exact reason against source and the base ledger; approvals cannot grow in the same change. */
+/**
+ * Holds each exact reason against source and the base ledger; an approval grows in the same change only with the
+ * answered decision it names.
+ */
 const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const parts = yield* ledgerPartsIn({ root: repo.root, shard: unsafeAssertionsLedger })
   const decoded = Result.flatMap(parts, (found) =>
-    joinParts({ decode: decodeUnsafe, what: "file -> string-literal reason -> positive count" })({
+    joinParts({ decode: decodeUnsafe, what: unsafeLedgerWhat })({
       shard: unsafeAssertionsLedger,
       ...found
     })
@@ -733,7 +938,7 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
   for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
-    const approved = O.getOrElse(R.get(ledger, file), () => ({}))
+    const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
     if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
     for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
       const count = O.getOrElse(R.get(now, reason), () => 0)

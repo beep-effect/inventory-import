@@ -28,6 +28,7 @@ import {
   unsafeAssertionsLedger,
   unsafeCalls
 } from "../src/commands/Laws/Assertions.check.ts"
+import { sweepLower, sweepSentence } from "../src/commands/Laws/Sweep.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -102,6 +103,35 @@ const files: Tree = {
   [unsafeAssertionsLedger]: json({}),
   [ledgerPath]: ledgerOf(A.flatten([first, second])),
   [assertionsConfig]: config(lists, {})
+}
+
+/** One call of the unsafe helper with the reason `gap`. */
+const call = 'unsafeAssert<number>(1, "gap");'
+
+/** What the law prints when every list and the ledger hold. */
+const ok = "out: assertions:check OK  the type-assertion ban's lists name 7 files, each still holding one"
+
+/** The line a refused approval is told to write. */
+const write = (count: number) =>
+  `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
+
+/** A decision file's text, its frontmatter giving `type` and `state`. */
+const decisionText = ({ state, type }: { readonly type: string; readonly state: string }) =>
+  `---\ntype: ${type}\ntitle: "an unsafeAssert approval"\ndate: 2026-12-03\nstate: ${state}\n---\n\nThe answer.\n`
+
+const answeredDecision = "explorations/x/decisions/2026-12-03-answered.md"
+const openDecision = "decisions/2026-12-03-open.md"
+const supersededDecision = "decisions/2026-12-03-superseded.md"
+const outsideDecision = "explorations/x/notes/2026-12-03-answered.md"
+const noteDecision = "decisions/2026-12-03-note.md"
+
+/** A decision of each standing an approval may name. */
+const decisionFiles: Tree = {
+  [answeredDecision]: decisionText({ type: "Decision", state: "answered" }),
+  [openDecision]: decisionText({ type: "Decision", state: "open" }),
+  [supersededDecision]: decisionText({ type: "Decision", state: "superseded" }),
+  [outsideDecision]: decisionText({ type: "Decision", state: "answered" }),
+  [noteDecision]: decisionText({ type: "Note", state: "answered" })
 }
 
 describe("laws assertions", () => {
@@ -221,19 +251,229 @@ describe("laws assertions", () => {
   )
 
   it.effect(
-    "refuses raised unsafe counts, new files approved in the same change and fifteen calls",
+    "refuses a raised count and a new file written as a count alone, and fifteen calls",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "a.ts"
-      const call = 'unsafeAssert<number>(1, "gap");'
       const baseline = { ...files, [file]: call, [unsafeAssertionsLedger]: json({ [file]: { gap: 1 } }) }
-      for (const after of [
-        { [file]: `${call}${call}`, [unsafeAssertionsLedger]: json({ [file]: { gap: 2 } }) },
-        { "new.ts": call, [unsafeAssertionsLedger]: json({ [file]: { gap: 1 }, "new.ts": { gap: 1 } }) },
-        { [file]: A.join(A.replicate(call, 15), ""), [unsafeAssertionsLedger]: json({ [file]: { gap: 15 } }) }
-      ]) {
-        const said = yield* inTree(baseline, inRepository(after))
-        expect(A.some(said, Str.includes("approvals only decrease"))).toBe(true)
+      const raised = yield* inTree(
+        baseline,
+        inRepository({ [file]: `${call}${call}`, [unsafeAssertionsLedger]: json({ [file]: { gap: 2 } }) })
+      )
+      expect(raised).toContain(
+        `err:   a.ts unsafeAssert reason gap raises its approval from 1 to 2 against base and names no decision. ${write(2)}`
+      )
+      const added = yield* inTree(
+        baseline,
+        inRepository({ "new.ts": call, [unsafeAssertionsLedger]: json({ [file]: { gap: 1 }, "new.ts": { gap: 1 } }) })
+      )
+      expect(added).toContain(
+        `err:   new.ts unsafeAssert reason gap is a new approval against base and names no decision. ${write(1)}`
+      )
+      const many = yield* inTree(
+        baseline,
+        inRepository({
+          [file]: A.join(A.replicate(call, 15), ""),
+          [unsafeAssertionsLedger]: json({ [file]: { gap: 15 } })
+        })
+      )
+      expect(many).toContain("err:   unsafeAssert has 15 calls: fewer than 15 are allowed")
+    })
+  )
+
+  it.effect(
+    "refuses a new approval whose decision is missing, open, superseded, outside a decisions folder or no decision, each in its sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const baseline = {
+        ...files,
+        ...decisionFiles,
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
       }
+      const head = "err:   new.ts unsafeAssert reason gap is a new approval against base and names"
+      for (const [decision, why] of [
+        ["decisions/2026-12-03-missing.md", "which is not in the tree"],
+        [openDecision, "whose state is open, not answered"],
+        [supersededDecision, "whose state is superseded, not answered"],
+        [outsideDecision, "which is not in a decisions folder (decisions/ or explorations/<packet>/decisions/)"],
+        [noteDecision, "whose frontmatter is not a decision's (type: Decision, a title, a date and a state)"]
+      ] as const) {
+        const said = yield* inTree(
+          baseline,
+          inRepository({
+            "new.ts": call,
+            [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 }, "new.ts": { gap: { count: 1, decision } } })
+          })
+        )
+        expect(said).toContain(`${head} ${decision}, ${why}. ${write(1)}`)
+      }
+      const answered = yield* inTree(
+        baseline,
+        inRepository({
+          "new.ts": call,
+          [unsafeAssertionsLedger]: json({
+            "a.ts": { gap: 1 },
+            "new.ts": { gap: { count: 1, decision: answeredDecision } }
+          })
+        })
+      )
+      expect(answered).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "lets a raised count in only with an answered decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const baseline = {
+        ...files,
+        ...decisionFiles,
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
+      }
+      const raisedTo = (decision: string) =>
+        inRepository({
+          "a.ts": `${call}${call}`,
+          [unsafeAssertionsLedger]: json({ "a.ts": { gap: { count: 2, decision } } })
+        })
+      const open = yield* inTree(baseline, raisedTo(openDecision))
+      expect(open).toContain(
+        `err:   a.ts unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${openDecision}, whose state is open, not answered. ${write(2)}`
+      )
+      const answered = yield* inTree(baseline, raisedTo(answeredDecision))
+      expect(answered).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "passes a lowered or unchanged approval in either form, and does not read its decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const twice = `${call}${call}`
+      const counted = {
+        ...files,
+        ...decisionFiles,
+        "a.ts": twice,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 2 } })
+      }
+      const decided = {
+        ...counted,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: { count: 2, decision: answeredDecision } } })
+      }
+      for (const [baseline, after] of [
+        [counted, { "a.ts": call, [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } }) }],
+        [
+          counted,
+          {
+            "a.ts": call,
+            [unsafeAssertionsLedger]: json({
+              "a.ts": { gap: { count: 1, decision: "decisions/2026-12-03-missing.md" } }
+            })
+          }
+        ],
+        [counted, { [unsafeAssertionsLedger]: json({ "a.ts": { gap: { count: 2, decision: openDecision } } }) }],
+        [decided, {}],
+        [decided, { [unsafeAssertionsLedger]: json({ "a.ts": { gap: 2 } }) }],
+        [
+          decided,
+          {
+            "a.ts": call,
+            [unsafeAssertionsLedger]: json({ "a.ts": { gap: { count: 1, decision: answeredDecision } } })
+          }
+        ],
+        // Main lists it with its decision, and the decision is later superseded: the line stays without a word.
+        [decided, { [answeredDecision]: decisionText({ type: "Decision", state: "superseded" }) }]
+      ] as const) {
+        const said = yield* inTree(baseline, inRepository(after))
+        expect(said).toEqual([ok])
+      }
+    })
+  )
+
+  it.effect(
+    "judges a package's first ledger part entry by entry while other packages' parts are on main",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const own = "packages/a/src/a.ts"
+      const fresh = "packages/b/test/b.test.ts"
+      const freshPart = `packages/b/${unsafeAssertionsLedger}`
+      const baseline = {
+        ...files,
+        ...decisionFiles,
+        "packages/a/package.json": json({ name: "a" }),
+        "packages/b/package.json": json({ name: "b" }),
+        [own]: call,
+        [`packages/a/${unsafeAssertionsLedger}`]: json({ [own]: { gap: 1 } })
+      }
+      const bare = yield* inTree(baseline, inRepository({ [fresh]: call, [freshPart]: json({ [fresh]: { gap: 1 } }) }))
+      expect(bare).toContain(
+        `err:   ${fresh} unsafeAssert reason gap is a new approval against base and names no decision. ${write(1)}`
+      )
+      const named = yield* inTree(
+        baseline,
+        inRepository({
+          [fresh]: call,
+          [freshPart]: json({ [fresh]: { gap: { count: 1, decision: answeredDecision } } })
+        })
+      )
+      expect(named).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "counts both forms toward the cap, and refuses a line that is neither form",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const baseline = {
+        ...files,
+        ...decisionFiles,
+        "a.ts": call,
+        [unsafeAssertionsLedger]: json({ "a.ts": { gap: 1 } })
+      }
+      const many = yield* inTree(
+        baseline,
+        inRepository({
+          "a.ts": A.join(A.replicate(call, 8), ""),
+          "b.ts": A.join(A.replicate(call, 7), ""),
+          [unsafeAssertionsLedger]: json({
+            "a.ts": { gap: { count: 8, decision: answeredDecision } },
+            "b.ts": { gap: { count: 7, decision: answeredDecision } }
+          })
+        })
+      )
+      expect(many).toEqual([
+        `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+        "err:   unsafeAssert has 15 calls: fewer than 15 are allowed"
+      ])
+      for (const line of [
+        { count: 1, decision: answeredDecision, by: "me" },
+        { count: 0, decision: answeredDecision },
+        { count: 1 }
+      ]) {
+        const said = yield* inTree(
+          baseline,
+          inRepository({ [unsafeAssertionsLedger]: json({ "a.ts": { gap: line } }) })
+        )
+        expect(said).toContain(
+          `err:   ${unsafeAssertionsLedger} is not a ledger: file -> string-literal reason -> positive count, or { "count": n, "decision": "<an answered decision file, from the root>" }`
+        )
+      }
+    })
+  )
+
+  it.effect(
+    "leaves an approval's decision as written when `laws lower` rewrites the ledgers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const part = json({ "a.ts": { gap: { count: 1, decision: answeredDecision } } })
+      const said = yield* inTree(
+        { ...files, ...decisionFiles, "a.ts": call, [unsafeAssertionsLedger]: part },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const lowered = yield* sweepLower()
+          return {
+            lowered: printed(render(sweepSentence)(lowered)),
+            part: yield* repo.text(repo.join(repo.root, unsafeAssertionsLedger))
+          }
+        })
+      )
+      expect(said.lowered).toEqual(["out: 0 files lowered in 0 ledgers"])
+      expect(said.part).toBe(part)
     })
   )
 
