@@ -115,7 +115,10 @@ layer(TypedApp)("people", (it) => {
           role: "viewer"
         })
       }
-      const refused = yield* client.people.add(otherRole).pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
+      const refused = yield* client.people.add(otherRole).pipe(
+        dana,
+        Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
+      )
       expect({ ...refused, problem: Redacted.value(refused.problem) }).toMatchObject({
         kind: "alreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
@@ -124,9 +127,10 @@ layer(TypedApp)("people", (it) => {
       // As typed, with spaces and capitals: the command's schema drops the spaces and lower-cases it, and the
       // sentence names it that way.
       const typed = yield* S.decodeEffect(AddPerson)({ email: "  Nobody@Example.test ", role: "viewer" })
-      const unknown = yield* client.people
-        .add({ payload: typed })
-        .pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
+      const unknown = yield* client.people.add({ payload: typed }).pipe(
+        dana,
+        Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
+      )
       expect({ ...unknown, problem: Redacted.value(unknown.problem) }).toMatchObject({
         kind: "noAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
