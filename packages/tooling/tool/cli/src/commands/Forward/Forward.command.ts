@@ -19,7 +19,13 @@ import { forward } from "./Forward.task.ts"
  * One forwarding group: its words go to the CLI it names, unread. Its parent's `--help` lists the group's line in
  * `forwardTargets`; its own `--help` says its `description`.
  */
-const forwarding = <const Cli extends Forwarded>({ cli, description }: { readonly cli: Cli; readonly description: string }) =>
+const forwarding = <const Cli extends Forwarded>({
+  cli,
+  description
+}: {
+  readonly cli: Cli
+  readonly description: string
+}) =>
   Command.make(
     cli,
     {
