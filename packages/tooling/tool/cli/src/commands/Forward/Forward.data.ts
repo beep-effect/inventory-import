@@ -1,0 +1,29 @@
+/**
+ * The CLIs `beep` forwards to, each where it lives (`Forward.schema.ts`). The paths are the ones each package's own
+ * `package.json` lines run from; `@beep/repo-cli` imports neither CLI, it starts them.
+ *
+ * @packageDocumentation
+ */
+
+import type { Forwarded } from "./Forward.schema.ts"
+import { ForwardTarget } from "./Forward.schema.ts"
+
+/**
+ * Each forwarded CLI's folder, entry and the line `beep --help` gives its group.
+ *
+ * @category data
+ */
+export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
+  app: ForwardTarget.make({
+    folder: "apps/inventory",
+    entry: "cli/src/bin.main.ts",
+    description:
+      "The app's own CLI (apps/inventory/cli): its database, dev server, build, telemetry and journeys; every word after `app` is handed to it"
+  }),
+  ontology: ForwardTarget.make({
+    folder: "packages/ontology",
+    entry: "src/bin.main.ts",
+    description:
+      "The ontology's own CLI (packages/ontology): writing and reasoning over the vocabulary; every word after `ontology` is handed to it"
+  })
+}

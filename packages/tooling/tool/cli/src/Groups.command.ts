@@ -43,6 +43,15 @@ const repo = Effect.promise(() => import("./Repo.service.ts"))
 /** Runs with the repository given, for a group whose commands use no other service. */
 const withRepo = <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.flatMap(repo, ({ Repo }) => given(Repo.layer())(run))
 
+/** Hands every word after the group to the CLI it names, with the repository given. */
+const forwarded = (cli: "app" | "ontology") => (call: Call) =>
+  withRepo(
+    Effect.flatMap(
+      Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
+      ({ forward }) => forward({ cli, args: A.drop(call.args, 1) })
+    )
+  )
+
 /**
  * The whole tree, with what the commands run with: the workstation's tools, vitest, GitHub, the merge gate's checks
  * and a session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing
@@ -92,6 +101,9 @@ const whole = (call: Call) =>
 
 /** The groups, each by its name, loading its command and the services its commands use. */
 const groups = {
+  // The app's and the ontology's own CLIs: every word after the group is handed on before anything here parses it, so
+  // `beep app db reset --help` prints the app's help (`Forward.task.ts`).
+  app: forwarded("app"),
   check: (call: Call) =>
     withRepo(
       Effect.flatMap(
@@ -205,6 +217,7 @@ const groups = {
           alone(loaded.mutants.mutantsCommand)(call)
         )
     ),
+  ontology: forwarded("ontology"),
   patches: (call: Call) =>
     withRepo(
       Effect.flatMap(
