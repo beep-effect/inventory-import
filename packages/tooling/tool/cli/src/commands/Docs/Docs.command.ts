@@ -36,6 +36,7 @@ import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
+import { fieldReport } from "./FieldLinks.check.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
@@ -146,6 +147,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
           )
         )
+        const links = yield* Effect.result(fieldReport(true))
         const types = yield* typesCheck()
         const unread = A.filter(choiceFindings, ChoiceFinding.guards.Unread)
         yield* emit(typeSentence)(
@@ -156,19 +158,20 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
               !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
           )
         )
+        yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
       })
     )
   ).pipe(
     Command.withShortDescription(
-      "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, links that lead somewhere, a type (OKF 0.3, our own check) and the keys the schema of its type declares, the standards' rules end with their check, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
+      "Every document of docs/, goals/, explorations/ and decisions/ has frontmatter that is a YAML mapping, body links that lead somewhere and link fields that name a target of an allowed kind, a type (OKF 0.3, our own check) and the keys the schema of its type declares, the standards' rules end with their check, the CLIs' help is whole, and docs/commands.md and docs/map.md are current"
     ),
     Command.withDescription(
       "Check that the frozen decision logs are unchanged and each decision file has a unique slug and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, its `governs:`, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that an open decision supersedes nothing, that a decision `main` does not hold yet says who chose it in `chose`, `asked`, `options`, `recommended` and `answer` (an open one `options` and `recommended` only) and that whatever of those fields any decision carries is in its shape, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every numbered rule of a standard (a heading `XX-N` in `docs/standards/`) ends with one closing line, `Check: \`<command>\`` naming the command that holds it (a script of the root's package.json; after `bun run beep`, a command of its help) or `Judged: <who>` naming who judges it, that every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` that git would commit has frontmatter that is a YAML mapping (or no frontmatter block at all) and no link of its body outside code to a path where git holds nothing, each refusal with the file and the line (goals/documents-graph, step 2), that each of those documents holds to Open Knowledge Format 0.3 by this repository's own check, every folder a bundle: a document has frontmatter naming its `type`, an `index.md` has a section under a heading and frontmatter only at its folder's root (there `okf_version: \"0.3\"`, `title`, `description`, `license` and keys of our own, no key OKF gives a concept), and a `log.md` has no frontmatter and its level-two headings are days written YYYY-MM-DD, newest first, and each of the four folders has a root `index.md` declaring `okf_version: \"0.3\"`, that each of those documents' frontmatter decodes with the schema of its type: the `type` is one of the fifteen (Decision, History, Reference, Research, Plan, Goal, Standard, Brief, Exploration, Capture, Decisions, Index, Guide, Note, Glossary), every key is one the type declares, each key it requires is there and each value has its shape (a goal's `status` active, done or dropped; an exploration's `status` active, parked, graduated or dropped and its `stage` capture, research, shape or graduated; a page's `status` draft, stable or deprecated; `generated` a writer and a time), each refusal listing what is allowed, with the file and the line, and that `goals/README.md` and `explorations/README.md` name the same words for those keys as the schemas, which are the one source of them, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI, and that `docs/map.md` is what `bun run beep docs map --write` writes from the module kinds and the standards, with each kind's file to copy there and of its kind, each of its laws a command of `bun run beep laws`, and each law and each standard naming its reach (`kit`, `offered to the kit`, `offered to beep-effect` or `own`). Runs no Bash."
     ),
     examples([
       {
-        does: "Checks the documents of the four folders (a YAML mapping with a type, links that lead somewhere, OKF 0.3, the schema of each type), the decision logs, the plans, the standards' rules, the CLIs' help and that docs/commands.md and docs/map.md are current"
+        does: "Checks the documents of the four folders (a YAML mapping with a type, body links that lead somewhere and link fields that name a target of an allowed kind, OKF 0.3, the schema of each type), the decision logs, the plans, the standards' rules, the CLIs' help and that docs/commands.md and docs/map.md are current"
       }
     ])
   )
@@ -226,13 +229,13 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)))
+  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport(false))))
 ).pipe(
   Command.withShortDescription(
-    "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets; fails nothing"
+    "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets and typed field counts; fails nothing"
   ),
   Command.withDescription(
-    "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds in the documents."
+    "Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents."
   ),
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
 )
