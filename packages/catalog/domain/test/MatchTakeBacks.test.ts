@@ -190,7 +190,7 @@ describe("what a match took back from the stored decisions", () => {
               field: "sku",
               matched: O.some("sku"),
               reads: O.some(true),
-              kind: "stored",
+              kind: "Stored",
               count: 2,
               rows: ["row-2", "row-3"],
               // Which decision each part was taken from: Marcus's save, at the revision it moved the draft to.
@@ -202,7 +202,7 @@ describe("what a match took back from the stored decisions", () => {
               field: "sku",
               matched: O.some("sku"),
               reads: O.some(true),
-              kind: "twin",
+              kind: "Twin",
               count: 2,
               rows: ["row-4", "row-5"],
               saved: O.some({ "row-4": view.revision + 1, "row-5": view.revision + 1 })
@@ -214,7 +214,7 @@ describe("what a match took back from the stored decisions", () => {
           // The audit line counts them by kind.
           const ref = yield* CatalogMemoryRef
           const line = O.getOrThrow(
-            A.findLast((yield* Ref.get(ref)).activity, (entry) => entry.action === "Matched a column")
+            A.findLast((yield* Ref.get(ref)).activity, (entry) => entry.action === "MatchedAColumn")
           )
           expect(line.detail).toBe(
             `SKU reads column G "Alt code" in reviewed.csv; took back 2 Replaces or Keep-storeds, 2 keeps of one of two`
@@ -236,7 +236,7 @@ describe("what a match took back from the stored decisions", () => {
             .pipe(as(marcus))
           expect(confirmed.takenBack).toEqual([])
           const reopened = yield* imports.reopen({ params }).pipe(as(marcus))
-          expect([reopened.status, reopened.takenBack]).toEqual(["open", []])
+          expect([reopened.status, reopened.takenBack]).toEqual(["Open", []])
         })
       )
 
@@ -286,7 +286,7 @@ describe("what a match took back from the stored decisions", () => {
           expect([matched.takenBack.length, only?.field, only?.kind, only?.count, only?.rows.length]).toEqual([
             1,
             "uom",
-            "accept",
+            "Accept",
             205,
             200
           ])
@@ -340,7 +340,7 @@ describe("a Replace across a re-match of another column", () => {
           .pipe(as(dana))
         expect(R.get(matched.decisions, "row-3")).toEqual(O.some(decisionFromFlags({})))
         expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-          ["unitCost", "stored", ["row-3"]]
+          ["unitCost", "Stored", ["row-3"]]
         ])
         // A save of the same Replace made before the match is refused the same way.
         const saved = yield* imports
@@ -352,7 +352,7 @@ describe("a Replace across a re-match of another column", () => {
             )
           })
           .pipe(as(marcus))
-        expect(saved.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "stored" }])
+        expect(saved.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "Stored" }])
         // A confirm carrying it is refused, in words that name the column matched again and the rows resting on it.
         const refused = yield* Effect.flip(
           imports
@@ -373,7 +373,7 @@ describe("a Replace across a re-match of another column", () => {
         )
         expect(S.is(AcceptsTakenBack)(refused) ? [refused.reason, refused.accepts] : refused).toEqual([
           "Unit cost was matched again after you decided 1 row that rests on it. Nothing was imported: look at the row it changed, then confirm again.",
-          [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+          [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
         ])
       })
     )
@@ -462,7 +462,7 @@ describe("a Replace across a re-match of another column", () => {
           .match({ params, payload: { field: "quantityOnHand", column: O.some(column("unit_cost")) } })
           .pipe(as(dana))
         expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
-        expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["stored", ["row-2"]]])
+        expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["Stored", ["row-2"]]])
         // A save of the same Replace made before it is refused the same way, after the cost reads a column again too.
         const saved = yield* imports
           .decide({
@@ -473,7 +473,7 @@ describe("a Replace across a re-match of another column", () => {
             )
           })
           .pipe(as(marcus))
-        expect(A.map(saved.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
+        expect(A.map(saved.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "Stored"]])
         yield* imports
           .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
           .pipe(as(dana))
@@ -486,7 +486,7 @@ describe("a Replace across a re-match of another column", () => {
             )
           })
           .pipe(as(marcus))
-        expect(A.map(later.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
+        expect(A.map(later.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "Stored"]])
       })
     )
   })
@@ -573,7 +573,7 @@ describe("which field was matched by hand, and whether the field named reads a c
       > {
         const { imports, view, params } = yield* seeded(reviewed)
         const ref = yield* CatalogMemoryRef
-        const older = '{"revision":1,"by":"Dana Whitfield","field":"uom","kind":"accept","count":1,"rows":["row-4"]}'
+        const older = '{"revision":1,"by":"Dana Whitfield","field":"uom","kind":"Accept","count":1,"rows":["row-4"]}'
         // Read as the draft's stored column is: through its codec.
         const takenBack = yield* S.decodeEffect(TakenBackJson)(`[${older}]`).pipe(Effect.orDie)
         yield* Ref.update(ref, (state) => ({
@@ -911,7 +911,7 @@ describe("a madeOn key that names no row of the save", () => {
             )
           })
           .pipe(as(marcus))
-        expect(confirmed.status).toBe("imported")
+        expect(confirmed.status).toBe("Imported")
         // A row it does set, named on a revision the draft has not reached, is still refused.
         const { params: other } = yield* seeded(reviewed)
         const ahead = yield* Effect.flip(
@@ -966,7 +966,7 @@ describe("what a draft keeps of its matches' take-backs", () => {
       ]
     })
     expect(A.map(entries, (taken) => [taken.field, taken.kind, taken.count, taken.rows, taken.saved])).toEqual([
-      ["sku", "stored", 2, ["row-4", "row-9"], O.some({ "row-4": 6, "row-9": 11 })]
+      ["sku", "Stored", 2, ["row-4", "row-9"], O.some({ "row-4": 6, "row-9": 11 })]
     ])
   })
 })
@@ -1162,7 +1162,7 @@ describe("what changes between a judgement of the decisions and its write", () =
             )
           })
           .pipe(as(marcus))
-        expect([confirmed.status, MutableRef.get(tries)]).toEqual(["imported", 2])
+        expect([confirmed.status, MutableRef.get(tries)]).toEqual(["Imported", 2])
       })
     )
   })
@@ -1216,7 +1216,7 @@ describe("what changes between a judgement of the decisions and its write", () =
               )
             })
             .pipe(as(marcus))
-          expect([confirmed.status, MutableRef.get(tries)]).toEqual(["imported", 2])
+          expect([confirmed.status, MutableRef.get(tries)]).toEqual(["Imported", 2])
         })
       )
     }

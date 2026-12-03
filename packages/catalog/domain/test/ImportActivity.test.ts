@@ -11,22 +11,22 @@ import { removedLine, reopenedLine } from "@inventory/catalog-domain/Draft/Impor
 describe("Import Activity wording", () => {
   it("says why a taken-back or confirmed import was reopened", () => {
     expect(reopenedLine({ fileName: "items.csv", takenBack: true })).toEqual({
-      action: "Reopened an import",
+      action: "ReopenedAnImport",
       detail: "items.csv: to review again after it was taken back"
     })
     expect(reopenedLine({ fileName: "items.csv", takenBack: false })).toEqual({
-      action: "Reopened an import",
+      action: "ReopenedAnImport",
       detail: "items.csv: to fix the rows that were not imported"
     })
   })
 
   it("counts the rows and says whether the removed import ever imported", () => {
     expect(removedLine({ fileName: "single.csv", rowCount: 1, imported: false })).toEqual({
-      action: "Removed an import",
+      action: "RemovedAnImport",
       detail: "single.csv: 1 row, nothing had been imported"
     })
     expect(removedLine({ fileName: "items.csv", rowCount: 2, imported: true })).toEqual({
-      action: "Removed an import",
+      action: "RemovedAnImport",
       detail: "items.csv: 2 rows, every item it created had been taken back"
     })
   })

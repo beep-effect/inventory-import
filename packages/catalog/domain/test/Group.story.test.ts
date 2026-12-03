@@ -119,8 +119,8 @@ const label = "6,000 fixes accepted"
 const danasRows = '[["row-1","row-2"]]'
 const danasLabel = "900 fixes accepted"
 // A group's patches as the screen encodes them (`GroupPatches`).
-const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
-const leaveOut = '[{"kind":"leaveOut"}]'
+const patch = '[{"kind":"Accept","column":"unitCost","lift":false}]'
+const leaveOut = '[{"kind":"LeaveOut"}]'
 const accepted = '{"accepted":["unitCost"]}'
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
