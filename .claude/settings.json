@@ -23,6 +23,7 @@
       "mcp__playwright",
       "mcp__playwright-qa",
       "mcp__fallow",
+      "mcp__traits__check_traits",
       "mcp__t3-code__t3_thread_read",
       "mcp__t3-code__t3_thread_list",
       "mcp__t3-code__t3_thread_search",
@@ -61,7 +62,8 @@
     "shadcn",
     "playwright",
     "better-auth",
-    "fallow"
+    "fallow",
+    "traits"
   ],
   "hooks": {
     "PreToolUse": [

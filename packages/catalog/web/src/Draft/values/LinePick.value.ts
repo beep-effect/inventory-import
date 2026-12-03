@@ -1,0 +1,20 @@
+/**
+ * One pick on one row's line.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { Keep } from "./Keep.value.ts"
+
+/** One pick on one row's line. */
+export class LinePick extends S.Opaque<LinePick, { readonly brand: unique symbol }>()(
+  S.Struct({ rowId: S.String, keep: Keep }).annotate({ description: "One choice for one row’s decision line" })
+) {}
+export declare namespace LinePick {
+  export interface Encoded {
+    readonly rowId: string
+    readonly keep: Keep.Encoded
+  }
+}

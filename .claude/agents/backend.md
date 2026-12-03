@@ -123,6 +123,9 @@ concurrency you mean) on every `Effect.forEach` and `Effect.all`. `bun run check
 - After each file: `bun run typecheck`. It takes a second or two. Run it bare, never through `head` or `tail`: the
   exit status has to show.
 - Before you hand back: `bun run check`, bare. It runs the fast tests; `bun run check:full` adds the slow ones.
+- Before you commit TypeScript: call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the
+  files you changed. A finding is advice: read it against the code, fix what you confirm in your own files, and name
+  in your hand-back what was found and what you left. If the tool is not there, write "traits not checked".
 - Format only your own files: `bun run format -- <the files you changed>`. A bare `bun run format` rewrites the
   files other agents are editing. Check: `git status` after it lists only files your brief gave you.
 - Tests: for rules where a wrong result hurts the person (a count, a total, a match, a

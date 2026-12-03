@@ -10,6 +10,7 @@
 
 import * as Command from "effect/cli/Command"
 
+import { examples } from "./Door.data.ts"
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { ciCommand } from "./commands/Ci/Ci.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
@@ -42,6 +43,10 @@ import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.t
  */
 export const rootCommand = Command.make("beep").pipe(
   Command.withDescription("The repository's own rules, as commands"),
+  examples([
+    { words: "--help", does: "Lists every group, the app's and the ontology's among them" },
+    { words: "laws boundaries", does: "Runs one law by hand" }
+  ]),
   Command.withSubcommands([
     appCommand,
     checkCommand,

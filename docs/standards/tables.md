@@ -209,7 +209,7 @@ run is one statement, all of it or none; a half-done ledger is completed, and a 
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md)).
 A ledger written by wrangler alone after the re-housing lacks the flat rows until the next `db migrate`.
 
-Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
+Check: built in step 2. `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` reads each folder's hash with
 the installed `@alchemy.run/sql` and finds the flat file's, then migrates a database from the flat folder as
 `v0.7.0` held it (0001 to 0008) and as the commit before the re-housing did (0001 to 0014), then from the folders:
 each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes

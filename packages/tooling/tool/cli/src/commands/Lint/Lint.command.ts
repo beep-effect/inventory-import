@@ -7,6 +7,7 @@
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { example, examples } from "../../Door.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { lintFix } from "./LintFix.task.ts"
 
@@ -20,6 +21,10 @@ export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFi
   Command.withDescription(
     "oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
   ),
+  examples([
+    { does: "Fixes and formats the files changed since HEAD and the untracked ones" },
+    { words: "--full", does: "Fixes and formats every file git knows" }
+  ]),
   Command.annotate(CommandsRows, [
     CommandsRow.make({
       table: "root",
@@ -32,5 +37,6 @@ export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFi
 /** The lint's commands. */
 export const lintCommand = Command.make("lint").pipe(
   Command.withDescription("The lint's fixers"),
+  example({ words: "--help", does: "Lists the lint's fixers" }),
   Command.withSubcommands([lintFixCommand])
 )

@@ -41,6 +41,7 @@ import type { Browser, Page } from "playwright-core"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import { examples } from "../../Door.data.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
@@ -392,5 +393,9 @@ const expect = Flag.Literals("expect", Expectation.literals).pipe(
  * @category commands
  */
 export const twoReviewersCommand = Command.make("two-reviewers", { expect }, (input) => twoReviewers(input)).pipe(
-  Command.withDescription("Play two reviewers on one draft in Chromium and judge both screens after a reload")
+  Command.withDescription("Play two reviewers on one draft in Chromium and judge both screens after a reload"),
+  examples([
+    { does: "Plays two reviewers on one draft and expects both screens to show the rule's choice after a reload" },
+    { words: "--expect former", does: "The same, expecting today's undo after the reload" }
+  ])
 )

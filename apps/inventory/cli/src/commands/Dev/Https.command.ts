@@ -27,6 +27,7 @@ import * as Command from "effect/cli/Command"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import type { CertificatePair } from "./Https.rules.ts"
 import { madeLines, mkcertArgs, noCertificate, ownPair } from "./Https.rules.ts"
 
@@ -104,4 +105,7 @@ const words = Argument.String("vite-words").pipe(
  */
 export const httpsCommand = Command.make("https", { words }, (input) =>
   https({ words: A.fromIterable(input.words) })
-).pipe(Command.withDescription("Start the dev server over HTTPS with a local certificate"))
+).pipe(
+  Command.withDescription("Start the dev server over HTTPS with a local certificate"),
+  example({ does: "Starts the dev server over HTTPS with a local certificate" })
+)

@@ -132,6 +132,9 @@ hand. Show the typed error the endpoint returns, in words.
 - After each screen: `bun run lint`, bare, never through `head` or `tail`. It runs oxlint and the design lint in
   every package with screens; `bun run --cwd apps/inventory lint:shadcn` is the design lint alone, over `src/web`.
 - Before you hand back: `bun run check`, bare.
+- Before you commit TypeScript: call `check_traits` (the `traits` MCP server, `docs/standards/traits.md`) on the
+  files you changed. A finding is advice: read it against the code, fix what you confirm in your own files, and name
+  in your hand-back what was found and what you left. If the tool is not there, write "traits not checked".
 - Format only your own files: `bun run format -- <the files you changed>`. A bare `bun run format` rewrites the
   files other agents are editing. Check: `git status` after it lists only files your brief gave you.
 - No tests for screens. You do not have to open a browser, except after a layout change (below); the QA agent does

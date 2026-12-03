@@ -324,6 +324,10 @@
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_ROOT$/DECISIONS.md",
+        // The help of the app's and the ontology's CLIs, read through their help-tree commands.
+        "$TURBO_ROOT$/apps/inventory/cli/src/**",
+        "$TURBO_ROOT$/packages/ontology/src/**",
+        "$TURBO_ROOT$/packages/foundation/primitive/cli-help/src/**",
         "$TURBO_ROOT$/VERDICTS.md",
         "$TURBO_ROOT$/decisions/**",
         "$TURBO_ROOT$/docs/**",
@@ -1058,6 +1062,9 @@
         "$TURBO_ROOT$/packages/review/src/Region/ReviewRegion.component.tsx",
         "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/Views.component.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Notices/**",
+        "$TURBO_ROOT$/packages/catalog/web/src/Draft/DraftHolds.rules.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Draft/DraftParts.rules.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Draft/DraftSaves.rules.ts",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },

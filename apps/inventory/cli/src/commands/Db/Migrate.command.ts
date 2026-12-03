@@ -23,6 +23,7 @@ import * as Base64 from "effect/encoding/Base64"
 import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import {
   addedRows,
   addedSentence,
@@ -136,5 +137,6 @@ export const migrateCommand = Command.make("migrate", {}, () => migrate()).pipe(
     "Record each re-housed migration under both its folder and its old file name, so checkouts from before and after " +
       "the re-housing both run none again; apply the migrations and the seeds to the local database; and write a " +
       "development secret"
-  )
+  ),
+  example({ does: "Applies the migrations and the seeds to the local database, and writes a development secret" })
 )

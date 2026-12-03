@@ -22,11 +22,12 @@ import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBac
 import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
-import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
-import * as DraftState from "./Draft.state.ts"
+import { dismissalsKey } from "./Draft/Dismissals.rules.ts"
+import { takeBackDismissalsOf } from "./Draft/Draft.atoms.ts"
+import { decidedAgain, inFileOrder, matchSentence } from "./Draft/LeftOver.rules.ts"
+import { MemberRef } from "./Draft/values/MemberRef.value.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
-import { decidedAgain, inFileOrder, matchWords } from "./internal/leftOver.ts"
 
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
 const matchNoticesOf = (input: {
@@ -69,7 +70,7 @@ const matchNoticesOf = (input: {
         : O.none()
     )
     // A match saved before names were recorded has none: the same words, without it.
-    const lead = matchWords({
+    const lead = matchSentence({
       by,
       field: part.field,
       matched: movedTo,
@@ -96,7 +97,7 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
       onSome: ({ actor, review }) =>
         matchNoticesOf({
           review,
-          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))), {
+          dismissed: O.match(get(takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))), {
             onNone: A.empty,
             onSome: (keys) => keys
           }),
@@ -112,7 +113,7 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
     () => undefined,
     (ctx, notice: string) => {
       O.map(ctx.get(member), (actor) => {
-        const dismissed = takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))
+        const dismissed = takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
           O.some(
