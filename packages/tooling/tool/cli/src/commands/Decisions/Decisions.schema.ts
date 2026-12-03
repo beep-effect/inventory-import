@@ -12,6 +12,9 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { DocumentDay, DocumentText, choicesSaid } from "../Docs/FrontmatterValue.schema.ts"
+import { GovernsLine } from "../Laws/Comments.schema.ts"
+
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
 const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
@@ -81,16 +84,64 @@ export declare namespace DecisionState {
 }
 
 /**
- * What a decision's frontmatter says of it.
+ * The frontmatter of a document of the type `Decision`: what every decision file carries (`title`, `date`, `state`)
+ * and what some carry (`reversal`, `supersedes`, and `governs`, the list the decision-pointers law reads). It is the
+ * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
+ *
+ * @category schemas
+ */
+export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Decision"),
+    title: DocumentText.pipe(S.annotateKey({ description: "The decision in one line" })),
+    date: DocumentDay.pipe(S.annotateKey({ description: "The day it was asked, written YYYY-MM-DD" })),
+    state: DecisionState.pipe(
+      S.annotate({ expected: choicesSaid(DecisionState.literals) }),
+      S.annotateKey({ description: "Where it stands: open, answered or superseded" })
+    ),
+    reversal: DocumentText.pipe(
+      S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
+      S.OptionFromOptionalKey
+    ),
+    supersedes: DocumentText.pipe(
+      S.annotateKey({ description: "The decision it replaces, when it replaces one" }),
+      S.OptionFromOptionalKey
+    ),
+    governs: S.Array(
+      GovernsLine.pipe(S.annotateKey({ description: "A file, or a file and a declaration in it" }))
+    ).pipe(
+      S.annotate({ expected: "a list of files from the repository's root, each maybe with #declaration" }),
+      S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
+) {}
+
+/** The encoded value of `DecisionFrontmatter`, written out. */
+export declare namespace DecisionFrontmatter {
+  export interface Encoded {
+    readonly type: "Decision"
+    readonly title: string
+    readonly date: string
+    readonly state: DecisionState.Encoded
+    readonly reversal?: string
+    readonly supersedes?: string
+    readonly governs?: ReadonlyArray<GovernsLine.Encoded>
+  }
+}
+
+/**
+ * What a decision's frontmatter says of it, for `decisions list`: its file, and its title, date and state as
+ * `DecisionFrontmatter` reads them.
  *
  * @category schemas
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I`Decision`)(
   {
     file: fileKey,
-    title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
-    date: S.String.pipe(S.annotateKey({ description: "The day it was asked, as YYYY-MM-DD" })),
-    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" }))
+    title: DecisionFrontmatter.fields.title,
+    date: DecisionFrontmatter.fields.date,
+    state: DecisionFrontmatter.fields.state
   },
   $I.annote("Decision", { description: "One decision file: its title, date and state" })
 ) {}
@@ -217,14 +268,18 @@ export declare namespace Frozen {
 }
 
 /**
- * A file of a `decisions/` folder, from the root.
+ * A file of a `decisions/` folder, from the root: any Markdown file there but its `index.md`, which Open Knowledge
+ * Format reserves for the folder's index and which is no decision.
  *
  * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
+ * @example S.is(DecisionFile)("decisions/index.md") // false
  * @category schemas
  */
 export const DecisionFile = S.String.check(
-  S.isPattern(/(^|\/)decisions\/[^/]+\.md$/, { expected: "a file of a decisions/ folder" })
-).pipe($I.annoteSchema("DecisionFile", { description: "A file of a `decisions/` folder, from the root" }))
+  S.isPattern(/(^|\/)decisions\/(?!index\.md$)[^/]+\.md$/, {
+    expected: "a file of a decisions/ folder, not its index.md"
+  })
+).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
 
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type
