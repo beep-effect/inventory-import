@@ -9,14 +9,11 @@
  *
  * A plan's owner still reshapes it: a branch whose changed files are all Markdown (a closing note, a new blocker, a
  * re-planned step) is not compared. The comparison is with where the branch left `main` (the merge base of HEAD and
- * `origin/main`, else `main`), and the tree as it is on disk, so a check before a commit sees what the commit holds.
- * When HEAD and main have two merge bases, the one on main's own line (its first parents) is where the branch left
- * it: a pull request's run checks out GitHub's merge of the branch into main, and once main has merged the branch
- * too, the branch's last commit is the other merge base, often the newer, which `git merge-base` alone would take.
- * Main's changes since then would count as the branch's, and a branch of Markdown alone would be refused another
- * goal's plan lines.
- * A plan `main` does not hold (a goal graduating on the branch) comes in whole. Outside a git repository nothing is
- * compared; a checkout with no `main`, or a shallow one, is refused, since the comparison would pass in silence.
+ * `origin/main`, else `main`; of two merge bases, the one on main's own line), and the tree as it is on disk, so a
+ * check before a commit sees what the commit holds: `AgainstMain.task.ts` finds it, for this law and the freeze of the
+ * decisions alike. A plan `main` does not hold (a goal graduating on the branch) comes in whole. Outside a git
+ * repository nothing is compared; a checkout with no `main`, or a shallow one, is refused, since the comparison would
+ * pass in silence.
  *
  * What it does not see: a table is known by its heading, so a table whose heading changed reads as one removed and one
  * added, and is refused as both; a row is known by its first cell, so a row whose first cell changed reads as one
@@ -29,7 +26,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
-import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -42,6 +38,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { MarkdownTableRow } from "../../Text.schema.ts"
+import { MainBase } from "./AgainstMain.schema.ts"
+import { againstMain } from "./AgainstMain.task.ts"
 import { isRule, isStatusHeading } from "./PlanStatus.check.ts"
 
 const $I = $RepoCliId.create("commands/Docs/PlanChanges.check")
@@ -407,11 +405,8 @@ export const planAgainstMain = (input: {
 /** A path from the root is a goal's plan. */
 const isPlan = (path: string): boolean => /^goals\/[^/]+\/PLAN\.md$/.test(path)
 
-/** The paths git answers, one per NUL. */
-const pathsOf = (stdout: string): ReadonlyArray<string> => A.filter(Str.split("\0")(stdout), Str.isNonEmpty)
-
 /**
- * Every plan main holds that this branch changes, against main.
+ * Every plan main holds that this branch changes, against main (where the branch left it, `AgainstMain.task.ts`).
  *
  * @category rules
  */
@@ -421,52 +416,10 @@ export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.f
   Repo
 > {
   const repo = yield* Repo
-  const git = (args: ReadonlyArray<string>) => repo.run("git", args)
-  const inside = yield* git(["rev-parse", "--is-inside-work-tree"])
-  if (inside.code !== 0 || Str.trim(inside.stdout) !== "true") {
-    return [PlanChangesFinding.cases.NotCompared.make({ why: "this folder is not a git checkout" })]
-  }
-  const mains = yield* Effect.forEach(
-    ["origin/main", "main"],
-    (ref) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]),
-    { concurrency: 1 }
-  )
-  const main = A.findFirst(mains, (answer) => answer.code === 0)
-  if (O.isNone(main)) {
-    return [
-      PlanChangesFinding.cases.Uncompared.make({
-        problem: "neither origin/main nor main is here. Fetch it (git fetch origin main)."
-      })
-    ]
-  }
-  const shallow = yield* git(["rev-parse", "--is-shallow-repository"])
-  if (Str.trim(shallow.stdout) === "true") {
-    return [
-      PlanChangesFinding.cases.Uncompared.make({
-        problem:
-          "the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main)."
-      })
-    ]
-  }
-  const head = yield* git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
-  if (head.code !== 0) {
-    return [PlanChangesFinding.cases.NotCompared.make({ why: "this checkout has no commit yet" })]
-  }
-  const mainSha = Str.trim(main.value.stdout)
-  const merged = yield* git(["merge-base", "--all", "HEAD", mainSha])
-  const bases = A.filter(A.map(Str.split("\n")(merged.stdout), Str.trim), Str.isNonEmpty)
-  if (merged.code !== 0 || !A.isReadonlyArrayNonEmpty(bases)) {
-    return [PlanChangesFinding.cases.NotCompared.make({ why: "HEAD shares no history with main" })]
-  }
-  const line = yield* git(["rev-list", "--first-parent", mainSha])
-  const onLine = HashSet.fromIterable(A.map(Str.split("\n")(line.stdout), Str.trim))
-  const base = pipe(
-    A.findFirst(bases, (candidate) => HashSet.has(onLine, candidate)),
-    O.getOrElse(() => A.headNonEmpty(bases))
-  )
-  const tracked = yield* git(["diff", "--name-only", "-z", base])
-  const untracked = yield* git(["ls-files", "--others", "--exclude-standard", "-z"])
-  const changed = A.dedupe(A.appendAll(pathsOf(tracked.stdout), pathsOf(untracked.stdout)))
+  const found = yield* againstMain()
+  if (MainBase.guards.Uncompared(found)) return [PlanChangesFinding.cases.Uncompared.make({ problem: found.problem })]
+  if (MainBase.guards.NotCompared(found)) return [PlanChangesFinding.cases.NotCompared.make({ why: found.why })]
+  const { base, changed } = found
   if (A.isReadonlyArrayNonEmpty(changed) && A.every(changed, Str.endsWith(".md"))) {
     return [
       PlanChangesFinding.cases.NotCompared.make({
@@ -480,7 +433,7 @@ export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.f
     Effect.fnUntraced(function* (
       plan: string
     ): Effect.fn.Return<O.Option<ReadonlyArray<PlanChangesFinding>>, RepoError> {
-      const shown = yield* git(["show", `${base}:${plan}`])
+      const shown = yield* repo.run("git", ["show", `${base}:${plan}`])
       const path = repo.join(repo.root, plan)
       if (shown.code !== 0 || !(yield* repo.exists(path))) return O.none()
       const after = yield* repo.text(path)
@@ -489,8 +442,8 @@ export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.f
     { concurrency: 1 }
   )
   const compared = A.getSomes(read)
-  const found = A.flatten(compared)
-  return A.isReadonlyArrayNonEmpty(found)
-    ? found
+  const findings = A.flatten(compared)
+  return A.isReadonlyArrayNonEmpty(findings)
+    ? findings
     : A.of<PlanChangesFinding>(PlanChangesFinding.cases.Held.make({ plans: A.length(compared) }))
 })

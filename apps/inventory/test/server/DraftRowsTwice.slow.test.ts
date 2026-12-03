@@ -7,6 +7,10 @@
  * facts, what its matches took back, its Activity lines and the projection's markers) counts the same with the events
  * handed twice as with each handed once. A batch run twice writes once.
  *
+ * A match is held the same way: a row's accepted unit cost, then a `MatchColumn` that gives unit cost another column,
+ * its `ColumnMatched` batch's answer lost, so the next act hands it again. The columns the review reads, what the match
+ * took back and its one "Matched a column" line are what one delivery writes.
+ *
  * What it does not hold: `ItemRows` and the confirm's and take-back's batches handed twice, which
  * `ItemRowStore.slow.test.ts` and `ImportBatchStore.slow.test.ts` hold on D1, and the handler's own reading of a
  * batch in every order, which `DraftRows.test.ts` holds on the twin.
@@ -17,6 +21,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -39,9 +44,13 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -199,6 +208,115 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   )
 })
 
+/** A "Matched a column" line of the Activity trail, as D1 holds it. */
+class MatchLine extends S.Opaque<MatchLine, { readonly brand: unique symbol }>()(
+  S.Struct({ action: S.String, detail: S.String }).annotate({ description: "One Activity line of a match" })
+) {}
+
+class LineAsked extends S.Opaque<LineAsked, { readonly brand: unique symbol }>()(
+  S.Struct({ fileName: S.String, organizationId: S.String }).annotate({
+    description: "The file whose match lines a read names"
+  })
+) {}
+
+/** What D1 holds of one match, read back after it. */
+interface Matched {
+  readonly held: ReadonlyArray<Held>
+  readonly takenBack: ReadonlyArray<TakenBack>
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly lines: ReadonlyArray<MatchLine>
+}
+
+/**
+ * A file staged, row 2's unit cost accepted, unit cost matched by hand to column 7 ("reorder_point") as the Match step
+ * sends it, and row 3 left out after; with `lost`, the answer of the match's batch is lost once D1 has written it, so
+ * the host hands it again with row 3's. What D1 holds of the import then, as the review reads it.
+ */
+const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
+  readonly name: string
+  readonly lost: boolean
+}): Effect.fn.Return<Matched, Errors, TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope> {
+  const client = yield* HttpApiTest.groups(Api, ["imports"])
+  const sql = yield* SqlClient.SqlClient
+  const marcus = as("mem_marcus")
+  const before = yield* heldOf(Asked.make({ importId: "", organizationId: "org_prairie" }))
+  const table = yield* stage(new File([clean], input.name))
+  const staged = yield* delivering(upload({ client, table }).pipe(marcus))
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const headers = { [actingAsHeader]: "mem_marcus" }
+  const decide = ({
+    row,
+    flags,
+    madeOn
+  }: {
+    readonly row: number
+    readonly flags: FlagsText.Encoded
+    readonly madeOn: number
+  }) =>
+    member
+      .DecideRow(
+        {
+          importId: staged.id,
+          row: RowId.make(`row-${row}`),
+          step: `decide-${row}`,
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 0,
+          saw: 0,
+          sawUndone: 0,
+          flags,
+          madeOn,
+          label: `Decide row ${row}`
+        },
+        { headers }
+      )
+      .pipe(Effect.orDie)
+  yield* decide({
+    row: 2,
+    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })),
+    madeOn: 0
+  })
+  const columns = yield* S.encodeEffect(ColumnsText)(
+    fieldColumnsOf(
+      matchColumns({
+        table,
+        choices: [MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })]
+      })
+    )
+  )
+  // The match's batch is written either way; with its answer lost the host hands it again with row 3's.
+  yield* host.failDraftAfter(input.lost ? 1 : 0)
+  yield* member.MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers }).pipe(Effect.orDie)
+  const decided = yield* decide({
+    row: 3,
+    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true })),
+    madeOn: 1
+  })
+  const review = yield* delivering(
+    member.ImportReview({ importId: staged.id }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
+  )
+  const after = yield* heldOf(Asked.make({ importId: staged.id, organizationId: "org_prairie" }))
+  const activityBefore = A.reduce(before, 0, (n, one) => (one.what === "activity" ? one.n : n))
+  // Read by the line's words, not its key: a second line under any key is counted.
+  const lines = yield* SqlSchema.findAll({
+    Request: LineAsked,
+    Result: MatchLine,
+    execute: ({ fileName, organizationId }) => sql`SELECT action, detail FROM activity
+      WHERE organizationId = ${organizationId} AND action = 'Matched a column'
+        AND instr(detail, ' in ' || ${fileName} || ';') > 0`
+  })(LineAsked.make({ fileName: input.name, organizationId: "org_prairie" }))
+  return {
+    held: A.map(after, (one) =>
+      one.what === "activity" ? Held.make({ what: one.what, n: one.n - activityBefore }) : one
+    ),
+    takenBack: review.takenBack,
+    choices: review.choices,
+    lines
+  }
+})
+
 layer(testAppOn(host.models))("DraftRows handed an import's acts again by the host, on D1", (it) => {
   it.effect(
     "a file staged, a row decided and the file confirmed, its staging and act handed twice, writes what once writes",
@@ -223,6 +341,49 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       // The host handed the projection more than once writes: the batches whose answers were lost came again.
       expect(handedTwice).toBeGreaterThan(handedOnce)
       expect(twice).toEqual(once)
+    })
+  )
+
+  it.effect(
+    "a row's accept then a match that moves its field, the match handed twice, writes the columns, what it took back and one line once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Errors,
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const handedBefore = yield* host.draftWrites
+      const once = yield* matchedWith({ name: "items_matched.csv", lost: false })
+      const handedOnce = (yield* host.draftWrites) - handedBefore
+      // The match took back row 2's accept of unit cost, and the review reads unit cost from column 7 by a person.
+      expect(once.takenBack).toEqual([
+        TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "accept", matching: 1, group: O.none() })
+      ])
+      expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })])
+      expect(once.lines).toEqual([
+        MatchLine.make({
+          action: "Matched a column",
+          detail: 'Unit cost reads column H "reorder_point" in items_matched.csv; took back 1 accepted proposal'
+        })
+      ])
+      // The staging, the accept, the match and the act after it: a marker each, and the one part taken back.
+      expect(A.filter(once.held, (one) => one.what === "takenBack" || one.what === "marker")).toEqual([
+        Held.make({ what: "takenBack", n: 1 }),
+        Held.make({ what: "marker", n: 4 })
+      ])
+
+      const handedAgain = yield* host.draftWrites
+      const twice = yield* matchedWith({ name: "items_matched_2.csv", lost: true })
+      // The match's batch came again with the act after it.
+      expect((yield* host.draftWrites) - handedAgain).toBeGreaterThan(handedOnce)
+      expect(twice.held).toEqual(once.held)
+      expect(twice.takenBack).toEqual(once.takenBack)
+      expect(twice.choices).toEqual(once.choices)
+      expect(twice.lines).toEqual([
+        MatchLine.make({
+          action: "Matched a column",
+          detail: 'Unit cost reads column H "reorder_point" in items_matched_2.csv; took back 1 accepted proposal'
+        })
+      ])
     })
   )
 })
