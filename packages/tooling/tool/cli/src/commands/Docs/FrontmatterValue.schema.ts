@@ -116,6 +116,30 @@ export declare namespace WordList {
   export type Encoded = ReadonlyArray<string>
 }
 
+/**
+ * Words a frontmatter key holds as one text or as a list of texts, such as a decision's `supersedes`: the shape is held
+ * here, and what each entry names is left to the check that owns the key.
+ *
+ * @category schemas
+ */
+export const TextOrList = S.Union([
+  DocumentText,
+  S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" })))
+]).pipe(
+  $I.annoteSchema("TextOrList", {
+    description: "Words a frontmatter key holds, as one text or as a list of texts",
+    expected: "text, or a list of texts, one a line"
+  })
+)
+
+/** The decoded value of `TextOrList`. */
+export type TextOrList = typeof TextOrList.Type
+
+/** The encoded value of `TextOrList`, written out. */
+export declare namespace TextOrList {
+  export type Encoded = string | readonly [string, ...ReadonlyArray<string>]
+}
+
 const goalStatuses = ["active", "done", "dropped"] as const
 
 /**

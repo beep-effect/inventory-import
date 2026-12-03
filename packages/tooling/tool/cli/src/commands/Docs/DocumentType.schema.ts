@@ -423,9 +423,12 @@ export declare namespace NoteFrontmatter {
  * @category schemas
  */
 export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("Glossary"), title, description, tags }).pipe(
-    $I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" })
-  )
+  S.Struct({
+    type: S.tag("Glossary"),
+    title,
+    description,
+    tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" }))
+  }).pipe($I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
 /** The encoded value of `GlossaryFrontmatter`, written out. */
@@ -434,7 +437,7 @@ export declare namespace GlossaryFrontmatter {
     readonly type: "Glossary"
     readonly title: string
     readonly description: string
-    readonly tags?: ReadonlyArray<string>
+    readonly tags: ReadonlyArray<string>
   }
 }
 

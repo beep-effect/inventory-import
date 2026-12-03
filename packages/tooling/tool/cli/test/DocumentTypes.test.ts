@@ -31,6 +31,8 @@ const head = "title: T\ndescription: D.\n"
 const every: Tree = {
   "decisions/2026-12-03-a.md":
     "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\nreversal: Undo it.\nsupersedes: 2026-12-01-b.md\ngoverns:\n  - src/a.ts\n  - src/b.ts#make\n---\n",
+  "decisions/2026-12-03-b.md":
+    '---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: superseded\nsupersedes:\n  - "decisions/2026-12-01-c#its second part"\nsuperseded_by: The registry clause of 2026-12-03-a.md\n---\n',
   "goals/g/history/2026-12-03-a.md": `---\ntype: History\n${head}from: goals/g\ndate: 2026-12-03\n---\n`,
   "docs/reference.md": `---\ntype: Reference\n${head}tags: [a, b]\nfrom: explorations/e\n---\n`,
   "explorations/e/research/01-a.md": `---\ntype: Research\n${head}tags: [a]\nfrom: explorations/e\n---\n`,
@@ -75,7 +77,7 @@ describe("docs check, the schemas of the document types", () => {
       const report = yield* checked(every)
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out: docs:check OK  16 documents held to the schema of their type: 1 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary"
+        "out: docs:check OK  17 documents held to the schema of their type: 2 Decision, 1 History, 1 Reference, 1 Research, 1 Plan, 1 Goal, 1 Standard, 1 Brief, 1 Exploration, 1 Capture, 1 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary"
       ])
     })
   )
@@ -129,10 +131,13 @@ describe("docs check, the schemas of the document types", () => {
       const lines = yield* refusalOf({
         "goals/g/SPEC.md": "---\ntitle: G\ntype: Goal\ndescription: D.\nfrom: explorations/e\n---\n",
         "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\nstate: answered\n---\n",
-        "docs/note.md": "---\ntype: Note\ntitle: N\n---\n"
+        "docs/note.md": "---\ntype: Note\ntitle: N\n---\n",
+        "docs/glossary.md": `---\ntype: Glossary\n${head}---\n`
       })
       expect(lines).toEqual([
         "err: docs:check FAIL  decisions/2026-12-03-a.md:2 is a Decision with no `date`, which every Decision carries: give it, a day written YYYY-MM-DD\n" +
+          "    (docs/laws.md).",
+        "err: docs:check FAIL  docs/glossary.md:2 is a Glossary with no `tags`, which every Glossary carries: give it, a list of words, as [a, b]\n" +
           "    (docs/laws.md).",
         "err: docs:check FAIL  docs/note.md:2 is a Note with no `description`, which every Note carries: give it, text\n    (docs/laws.md).",
         "err: docs:check FAIL  goals/g/SPEC.md:3 is a Goal with no `status`, which every Goal carries: give it, active, done or dropped\n" +
@@ -148,11 +153,15 @@ describe("docs check, the schemas of the document types", () => {
         "docs/reference.md": "---\ntype: Reference\ntitle: [T]\ndescription: ''\ntags: one\nfrom: 3\n---\n",
         "decisions/2026-12-03-a.md":
           "---\ntype: Decision\ntitle: A\ndate: 3 December\nstate: answered\ngoverns: src/a.ts\n---\n",
+        "decisions/2026-12-03-b.md":
+          "---\ntype: Decision\ntitle: B\ndate: 2026-12-03\nstate: superseded\nsupersedes: { file: a }\nsuperseded_by: []\n---\n",
         "docs/guide.md": `---\ntype: Guide\n${head}generated: { by: someone }\n---\n`
       })
       expect(lines).toEqual([
         'err: docs:check FAIL  decisions/2026-12-03-a.md:4 gives `date` "3 December", which a Decision does not take: its `date` is\n    a day written YYYY-MM-DD (docs/laws.md).',
         'err: docs:check FAIL  decisions/2026-12-03-a.md:6 gives `governs` "src/a.ts", which a Decision does not take: its `governs` is\n    a list of files from the repository\'s root, each maybe with #declaration (docs/laws.md).',
+        "err: docs:check FAIL  decisions/2026-12-03-b.md:6 gives `supersedes` a mapping, which a Decision does not take: its `supersedes` is\n    text, or a list of texts, one a line (docs/laws.md).",
+        "err: docs:check FAIL  decisions/2026-12-03-b.md:7 gives `superseded_by` a list, which a Decision does not take: its `superseded_by` is\n    text, or a list of texts, one a line (docs/laws.md).",
         "err: docs:check FAIL  docs/guide.md:5 gives `generated` a mapping, which a Guide does not take: its `generated` is\n    a mapping of by (the writer) and at (an ISO 8601 time), as { by: <writer>, at: <time> } (docs/laws.md).",
         "err: docs:check FAIL  docs/reference.md:3 gives `title` a list, which a Reference does not take: its `title` is\n    text (docs/laws.md).",
         "err: docs:check FAIL  docs/reference.md:4 gives `description` nothing, which a Reference does not take: its `description` is\n    text (docs/laws.md).",

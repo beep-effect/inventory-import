@@ -38,6 +38,7 @@ import {
   GoalStatus,
   PageStatus,
   Tags,
+  TextOrList,
   WordList
 } from "../src/commands/Docs/FrontmatterValue.schema.ts"
 import { RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
@@ -49,6 +50,7 @@ describe("the schemas of the document types", () => {
     new TestSchema.Asserts(DocumentPath).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Tags).arbitrary().verifyGeneration()
     new TestSchema.Asserts(WordList).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TextOrList).arbitrary().verifyGeneration()
     new TestSchema.Asserts(GoalStatus).arbitrary().verifyGeneration()
     new TestSchema.Asserts(ExplorationStatus).arbitrary().verifyGeneration()
     new TestSchema.Asserts(ExplorationStage).arbitrary().verifyGeneration()

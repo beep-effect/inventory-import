@@ -12,7 +12,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DocumentDay, DocumentText, choicesSaid } from "../Docs/FrontmatterValue.schema.ts"
+import { DocumentDay, DocumentText, TextOrList, choicesSaid } from "../Docs/FrontmatterValue.schema.ts"
 import { GovernsLine } from "../Laws/Comments.schema.ts"
 
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
@@ -85,7 +85,8 @@ export declare namespace DecisionState {
 
 /**
  * The frontmatter of a document of the type `Decision`: what every decision file carries (`title`, `date`, `state`)
- * and what some carry (`reversal`, `supersedes`, and `governs`, the list the decision-pointers law reads). It is the
+ * and what some carry (`reversal`, `supersedes` and `superseded_by`, each a sentence or a list whose pointers another
+ * check reads, and `governs`, the list the decision-pointers law reads). It is the
  * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
  *
  * @category schemas
@@ -103,8 +104,14 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
       S.OptionFromOptionalKey
     ),
-    supersedes: DocumentText.pipe(
-      S.annotateKey({ description: "The decision it replaces, when it replaces one" }),
+    supersedes: TextOrList.pipe(
+      S.annotateKey({ description: "The decisions, or parts of them, it replaces: a list of pointers, or a sentence" }),
+      S.OptionFromOptionalKey
+    ),
+    superseded_by: TextOrList.pipe(
+      S.annotateKey({
+        description: "The decisions that replace it, or a part of it: a list of pointers, or a sentence"
+      }),
       S.OptionFromOptionalKey
     ),
     governs: S.Array(
@@ -125,7 +132,8 @@ export declare namespace DecisionFrontmatter {
     readonly date: string
     readonly state: DecisionState.Encoded
     readonly reversal?: string
-    readonly supersedes?: string
+    readonly supersedes?: TextOrList.Encoded
+    readonly superseded_by?: TextOrList.Encoded
     readonly governs?: ReadonlyArray<GovernsLine.Encoded>
   }
 }
