@@ -39,7 +39,9 @@ import { Drizzle } from "@beep/d1/Drizzle"
 
 import {
   Count,
+  Far,
   Flag,
+  Huge,
   Label,
   Mixed,
   Position,
@@ -187,6 +189,31 @@ const raw = {
   beside: [
     ["whole", 1],
     ["mixed", "a"]
+  ]
+} as const
+
+const big = {
+  table: "helpedHuge",
+  column: "big",
+  beside: [
+    ["amount", 2],
+    ["far", 2 ** 62]
+  ]
+} as const
+const amount = {
+  table: "helpedHuge",
+  column: "amount",
+  beside: [
+    ["big", 2],
+    ["far", 2 ** 62]
+  ]
+} as const
+const far = {
+  table: "helpedHuge",
+  column: "far",
+  beside: [
+    ["big", 2],
+    ["amount", 2]
   ]
 } as const
 
@@ -440,6 +467,36 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
         refusedBy({ table: "helpedCount", column: "order", rule: "position" }),
         refusedBy({ table: "helpedCount", column: "order", rule: "position" })
       ])
+    })
+  )
+
+  it.effect(
+    "takes a whole number beyond the safe integers wherever its schema takes it, on an INTEGER and a NUMERIC column",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | SqlError.SqlError, D1 | SqlClient.SqlClient> {
+      // Each list value, the doubles beside 2^62 and -2^63, a number not listed and one beyond every integer.
+      const listValues = [1e21, -(2 ** 63), 2 ** 62, 2, 2 ** 62 + 1024, 2 ** 62 - 512, -(2 ** 63) - 2048, 3, 1e22]
+      const farValues = [2 ** 62, 2 ** 62 + 1024, 2 ** 63, 1e300, 2 ** 62 - 512, 0, -(2 ** 63)]
+      const writes = A.appendAll(
+        A.flatMap(listValues, (value) => [
+          { target: big, value, accepts: S.is(Huge)(value), rule: "known" },
+          { target: amount, value, accepts: S.is(Huge)(value), rule: "known" }
+        ]),
+        A.map(farValues, (value) => ({ target: far, value, accepts: S.is(Far)(value), rule: "range" }))
+      )
+      const outcomes = yield* Effect.forEach(writes, (write) => written(write), { concurrency: 1 })
+      expect(A.map(writes, (write) => write.accepts)).toEqual([
+        ...[true, true, true, true, true, true, true, true],
+        ...[false, false, false, false, false, false, false, false, false, false],
+        ...[true, true, true, true, false, false, false]
+      ])
+      expect(outcomes).toEqual(
+        A.map(writes, (write) =>
+          expected({
+            accepts: write.accepts,
+            check: { table: "helpedHuge", column: write.target.column, rule: write.rule }
+          })
+        )
+      )
     })
   )
 
