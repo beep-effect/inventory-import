@@ -11,6 +11,9 @@ graduated ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as wri
 [contexts](../../goals/contexts/PLAN.md): the contract's instants (its PLAN, the closing note) and the model-status
 wire types (now `packages/catalog/contract/src/Answer/`). The text below is as signed.
 
+Note, 2026-12-03: the `src/index.ts` barrels this brief lists were removed by module-taxonomy decision 33, and
+[the public-surface standard](../../docs/standards/internals.md) (PS-5) has no barrel at all. The text is as signed.
+
 Step 5 of the order of work in [README.md](README.md). It rests on the answered decisions "core", "packages", "file
 naming", "strictness", "schema form" and "client state" in [DECISIONS.md](DECISIONS.md), on sections 1, 2, 4 and 8 of
 [research/04-beep-direction.md](research/04-beep-direction.md), sections 2.1, 2.2, 2.7 and 4 of
