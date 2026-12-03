@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
@@ -14,7 +15,7 @@ import { Instant } from "@inventory/kernel/Text"
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
-import { Change } from "./Change.value.ts"
+import { Change, ChangeHowWords } from "./Change.value.ts"
 
 /** One changed value of an imported row as the activity view shows it: the file it came from, when, and who. */
 export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: unique symbol }>()(
@@ -29,6 +30,10 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
       })
     ),
     sku: S.String.annotateKey({ description: "The SKU of the item the value went into" }),
+    recordedHow: ChangeHowWords.pipe(
+      absentAsNone({ description: "Original English wording on a historical change" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     change: Change.pipe(
       S.annotateKey({ description: "The value that differs from the file, and how it came to stand" })
     ),
@@ -50,6 +55,7 @@ export declare namespace ChangeRecord {
     readonly rowNumber: number
     readonly part?: number
     readonly sku: string
+    readonly recordedHow?: ChangeHowWords.Encoded
     readonly change: Change.Encoded
     readonly decidedByName: string | null
     readonly createdAt: string

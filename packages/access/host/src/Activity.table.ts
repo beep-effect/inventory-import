@@ -33,7 +33,8 @@ export const activity = sqliteTable(
     detail: text("detail").notNull(),
     agent: text("agent"),
     createdAt: text("createdAt").notNull(),
-    reference: text("reference")
+    reference: text("reference"),
+    fact: text("fact")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),

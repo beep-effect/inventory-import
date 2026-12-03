@@ -23,7 +23,7 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = 
     id: "action",
     label: "What",
     width: O.some(260),
-    value: O.some((event) => activityActionWord(event.action)),
+    value: O.some((event) => activityActionWord("actionLabel" in event ? event.actionLabel : event.action)),
     facet: true
   },
   {

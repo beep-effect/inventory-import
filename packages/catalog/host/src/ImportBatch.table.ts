@@ -36,7 +36,9 @@ export const importBatch = sqliteTable(
     takenBackAt: text("takenBackAt"),
     removed: integer("removed").notNull().default(0),
     restored: integer("restored").notNull().default(0),
-    kept: integer("kept").notNull().default(0)
+    kept: integer("kept").notNull().default(0),
+    locale: text("locale"),
+    catalogHash: text("catalogHash")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),

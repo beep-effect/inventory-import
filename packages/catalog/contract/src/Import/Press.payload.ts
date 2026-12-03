@@ -76,6 +76,20 @@ const pressId = Uuid.annotateKey({
   messageMissingKey: "Send `commandId`: an id made once for this press."
 })
 
+/** The displayed result revision and the id of one download press. */
+export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand: unique symbol }>()(
+  S.Struct({ commandId: pressId, revision: S.Natural }).annotate({
+    identifier: "DownloadRequest",
+    description: "The result shown when the reader asked for its left-out rows"
+  })
+) {}
+export declare namespace DownloadRequest {
+  export interface Encoded {
+    readonly commandId: string
+    readonly revision: number
+  }
+}
+
 /** A take-back: the last change the Result step had received, and the press's own id. */
 export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand: unique symbol }>()(
   S.Struct({

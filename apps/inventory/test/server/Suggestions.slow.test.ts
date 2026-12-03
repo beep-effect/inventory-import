@@ -77,7 +77,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
       ])
       for (const made of first.made) {
         expect(A.findFirst(first.suggestions, (stored) => stored.id === made.id)).toEqual(O.some(made))
-        expect(ProposalEvidence.guards.Legacy(made.basis)).toBe(true)
+        expect(ProposalEvidence.guards.NameFirstWords(made.basis)).toBe(true)
       }
       // The same press again: nothing new is asked or stored.
       const second = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)

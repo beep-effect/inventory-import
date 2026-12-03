@@ -41,6 +41,7 @@ export declare namespace TakeBackWrite {
       readonly actorId: string
       readonly actorName: string
       readonly action: string
+      readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
       readonly reference: string | null

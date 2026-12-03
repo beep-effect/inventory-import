@@ -34,6 +34,7 @@ export const reviewFailures = {
     AlreadyImported: "{$fileName} was already imported. Nothing was written a second time.",
     MissingUpload:
       "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again.",
+    MovedDownload: "Open the current result and download its rows again.",
     MovedConfirm:
       "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
     Ahead:
@@ -96,3 +97,6 @@ export const reviewFailures = {
 } satisfies Book<typeof ReviewFailure>
 /** The failure said on the English review and at a legacy storage boundary. */
 export const englishFailure = englishWords.say(reviewFailures)
+
+/** The catalogs used when rendering this case and its nested parameters. */
+export const reviewFailureBooks = { reviewFailures, details }

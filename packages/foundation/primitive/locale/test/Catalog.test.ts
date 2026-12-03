@@ -10,6 +10,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { Book, Catalog, Translation } from "@beep/locale/Catalog"
+import { catalogEditionOf } from "@beep/locale/Catalog"
 import { Made, sourceHashOf } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -21,6 +22,19 @@ const Reason = S.TaggedUnion({
 const Heading = LiteralKit(["Needs", "Ready"])
 
 describe("Catalog", () => {
+  it("identifies the shipped words independently of declaration order, including every translation and its book", () => {
+    const book = { en: { missing: "Missing", ready: "Ready" }, es: { ready: { text: "Sí" } }, "es-MX": {} }
+    const edition = catalogEditionOf({ review: { reason: book } })
+    expect(catalogEditionOf({ review: { reason: { ...book, en: { ready: "Ready", missing: "Missing" } } } })).toBe(
+      edition
+    )
+    expect(catalogEditionOf({ review: { reason: { ...book, es: { ready: { text: "Si\u0301" } } } } })).not.toBe(edition)
+    expect(catalogEditionOf({ review: { reason: { ...book, "es-MX": book.es } } })).not.toBe(edition)
+    expect(catalogEditionOf({ "review/extra": { reason: book } })).not.toBe(
+      catalogEditionOf({ review: { "extra/reason": book } })
+    )
+  })
+
   it("takes one text for each case of a tagged union", () => {
     const reasonWords = {
       Missing: "{$field} is empty.",

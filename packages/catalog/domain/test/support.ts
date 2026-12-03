@@ -7,6 +7,7 @@
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -15,6 +16,9 @@ import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { inject } from "vitest"
+
+import * as English from "@beep/locale/English"
+import { ReaderLocale } from "@beep/locale/ReaderLocale"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -60,8 +64,16 @@ export const elena = member("mem_elena", "Elena Sokolova", "admin", "org_northli
 /** Runs an effect as `who`. */
 export const as =
   (who: Member) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, CurrentActor>> =>
-    Effect.provideService(effect, CurrentActor, who)
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, CurrentActor | ReaderLocale>> =>
+    Effect.provideContext(
+      effect,
+      Context.make(CurrentActor, who).pipe(
+        Context.add(
+          ReaderLocale,
+          ReaderLocale.of({ reader: English.formatters.reader, formatters: English.formatters })
+        )
+      )
+    )
 
 const headings = ["sku", "name", "description", "category", "uom", "unit_cost", "quantity_on_hand"] as const
 

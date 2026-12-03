@@ -11,8 +11,10 @@ import * as Str from "effect/String"
 
 import type { Book, Catalog, ParameterContext, ParameterGiven } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { Field, fieldLabels } from "../values/Field.value.ts"
+import { CaseText, CellExcerpt, storedText } from "./values/CellExcerpt.value.ts"
 import { ComparedValue } from "./values/ComparedValue.value.ts"
 import { MeasurementKey, RowLocation, RowReason } from "./values/RowReason.value.ts"
 
@@ -93,6 +95,7 @@ const comparisonBook = {
 
 const Detail = S.TaggedUnion({
   Clipped: { excerpt: S.String, length: S.Natural },
+  NotListed: { count: S.Natural },
   MoreRows: { first: S.String, remaining: S.Natural },
   UnlabeledRow: { rowNumber: S.Natural },
   LabeledRow: { rowNumber: S.Natural, label: S.String },
@@ -105,6 +108,8 @@ const Detail = S.TaggedUnion({
 const details = {
   cases: Detail,
   en: {
+    NotListed:
+      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 more problem is not listed here.}}\n* {{{$count} more problems are not listed here.}}",
     Clipped: "{$excerpt} ({$length} characters)",
     MoreRows: "{$first} and {$remaining} more",
     UnlabeledRow: "{$rowNumber :integer useGrouping=never}",
@@ -124,28 +129,43 @@ const details = {
   }
 } satisfies Book<typeof Detail>
 
-/** A long value keeps its original length. The excerpt ends on a whole character. */
-export const excerpt = (input: ParameterGiven<string> & { readonly quotes: readonly [string, string] }): string => {
-  const { value, quotes, say } = input
-  if (value.length <= 80) return `${quotes[0]}${value}${quotes[1]}`
+const excerptStart = (value: string): string => {
   const head = Str.takeLeft(80)(value)
-  const whole = /[\uD800-\uDBFF]$/.test(head) ? Str.takeLeft(79)(value) : head
-  return say(Detail.cases.Clipped.make({ excerpt: `${quotes[0]}${whole}…${quotes[1]}`, length: value.length }), details)
+  return /[\uD800-\uDBFF]$/.test(head) ? Str.takeLeft(79)(value) : head
 }
 
-const unquoted = (given: ParameterGiven<string>): string => excerpt({ ...given, quotes: ["", ""] })
+/** A long value keeps its original length. The excerpt ends on a whole character. */
+export const excerpt = (input: ParameterGiven<CaseText> & { readonly quotes: readonly [string, string] }): string => {
+  const { value, quotes, say } = input
+  const text = storedText(value)
+  if (typeof text === "string") return `${quotes[0]}${text}${quotes[1]}`
+  return say(
+    Detail.cases.Clipped.make({ excerpt: `${quotes[0]}${text.prefix}…${quotes[1]}`, length: text.length }),
+    details
+  )
+}
+
+const unquoted = (given: ParameterGiven<CaseText>): string => excerpt({ ...given, quotes: ["", ""] })
 const location = (given: ParameterGiven<RowLocation>): string => {
   const { rowNumber, label } = given.value
   const value = O.match(label, {
     onNone: () => given.say(Detail.cases.UnlabeledRow.make({ rowNumber }), details),
-    onSome: (label) => given.say(Detail.cases.LabeledRow.make({ rowNumber, label }), details)
+    onSome: (label) => {
+      const prefix = typeof label === "string" ? label : label.prefix
+      const place = given.say(Detail.cases.LabeledRow.make({ rowNumber, label: prefix }), details)
+      return typeof label === "string"
+        ? place
+        : CellExcerpt.make({ prefix: excerptStart(place), length: place.length - prefix.length + label.length })
+    }
   })
   return unquoted({ ...given, value })
 }
-const compared = (given: ParameterContext & { readonly value: ComparedValue }): string =>
-  ComparedValue.guards.Empty(given.value)
+const compared = (given: ParameterContext & { readonly value: ComparedValue }): string => {
+  if (ComparedValue.guards.Text(given.value)) return excerpt({ ...given, value: given.value.text, quotes: ["“", "”"] })
+  return ComparedValue.guards.Empty(given.value)
     ? given.say(given.value, comparisonBook)
     : excerpt({ ...given, value: given.say(given.value, comparisonBook), quotes: ["“", "”"] })
+}
 
 /** The reason catalog with the field labels, quoted cells and exact amounts its messages use. */
 export const rowReasons = {
@@ -213,3 +233,58 @@ export const englishWords = English.words
 
 /** Render a reason for the English review and for an outcome written as English. */
 export const englishReason = englishWords.say(rowReasons)
+
+/** The catalogs used when rendering this case and its nested parameters. */
+export const rowReasonBooks = { rowReasons, fieldBook, comparisonBook, details }
+
+/** The maximum rendered length of a stored result reason, in UTF-16 units. */
+export const maxReason = 4000
+
+/**
+ * The most characters of one sentence a reason keeps whole when its sentences do not all fit. Far under `maxReason`,
+ * so the first sentence is always said, whole or by its start.
+ *
+ * @category constants
+ */
+export const maxSentence = 600
+
+/**
+ * A row's reasons as the one reason a plan holds: joined by a space, and never past `maxReason` nor blank, whatever
+ * the review said. The review keeps each sentence short (`said` in `CellReading.rules.ts`), so in practice they all
+ * fit and the reason is every one of them; this holds the bound where the plan is made, so a confirm cannot fail on
+ * the length of a reason. Where they do not all fit, a sentence longer than `maxSentence` is said by its start, ending
+ * "…" (the start of the sentence, not of a value, so no length is given), and a sentence that would then still pass the
+ * bound is left off, with every one after it, and the reason ends by saying how many.
+ *
+ * @category formatting
+ * @example fitted(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
+ * // 'Name is empty. Category "Misc" is not one of the 5 categories.'
+ */
+export const fitReasonText =
+  (words: WordsShape) =>
+  (reasons: ReadonlyArray<string>): string => {
+    const notListed = (count: number): string => words.say(Detail.cases.NotListed.make({ count }), details)
+    return A.match(
+      A.filter(reasons, (text) => /\S/.test(text)),
+      {
+        onEmpty: () => words.say(RowReason.cases.UnreadableValue.make({}), rowReasons),
+        onNonEmpty: (sentences) => {
+          const whole = A.join(sentences, " ")
+          if (whole.length <= maxReason) return whole
+          const short = A.map(sentences, (sentence) =>
+            sentence.length <= maxSentence ? sentence : `${excerptStart(sentence)}…`
+          )
+          const shortened = A.join(short, " ")
+          if (shortened.length <= maxReason) return shortened
+          // Some sentence is left off, so the reason ends with the count: its room is kept free of every sentence.
+          const room = maxReason - notListed(short.length).length - 1
+          const kept = A.reduce(short, { text: "", taken: 0, full: false }, (held, sentence, index) => {
+            if (held.full) return held
+            const next = Str.isEmpty(held.text) ? sentence : `${held.text} ${sentence}`
+            return next.length <= room ? { text: next, taken: index + 1, full: false } : { ...held, full: true }
+          })
+          return `${kept.text} ${notListed(short.length - kept.taken)}`
+        }
+      }
+    )
+  }

@@ -39,6 +39,11 @@ const referenceMark = {
   ...noTerm("Error")
 }
 
+// The reader’s wording belongs to the read models. The write stores the fact in its own column.
+const actionLabel = S.optionalKey(S.String).pipe(
+  S.annotateKey({ description: "The recorded action in the reader's language", ...noTerm("Screen") })
+)
+
 /** The words Activity shows for each action the app records. */
 const activityWords: Readonly<Record<string, string>> = {
   AddedPerson: "Added a person",
@@ -99,6 +104,7 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
         ...aboutProperty("inv:action")
       })
     ),
+    actionLabel: Model.Field({ select: actionLabel, json: actionLabel }),
     detail: S.String.check(S.isMaxLength(4000)).pipe(
       S.annotateKey({
         description: "What it was done to and what came of it, in a sentence; may be empty",

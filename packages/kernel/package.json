@@ -13,6 +13,7 @@
     "./Text": "./src/Text.schema.ts",
     "./Member": "./src/Member.schema.ts",
     "./AgentRun": "./src/AgentRun.schema.ts",
+    "./ActivityCatalog": "./src/Activity.catalog.ts",
     "./Activity": "./src/Activity.schema.ts",
     "./AccessError": "./src/AccessError.errors.ts",
     "./Invariant": "./src/Invariant.errors.ts",

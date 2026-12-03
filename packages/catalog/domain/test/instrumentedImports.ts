@@ -81,7 +81,9 @@ export const instrumentedImports = Layer.effect(
         const takeBackCounts: ImportStoreShape["takeBackCounts"] = imports.takeBackCounts
         const outcomes: ImportStoreShape["outcomes"] = imports.outcomes
         const items: ImportStoreShape["items"] = imports.items
+        const recordDownload: ImportStoreShape["recordDownload"] = imports.recordDownload
         return ImportStore.of({
+          recordDownload,
           beginUpload,
           findUpload,
           putChunk,

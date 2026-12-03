@@ -17,17 +17,20 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -35,19 +38,33 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import type { AtLeast } from "@alchemy.run/domain/Query"
 
+import * as English from "@beep/locale/English"
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
+import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
   DraftBusy,
-  DraftMoved,
   RevisionAhead,
   UploadNotFound,
   ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DownloadRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
+import { CellExcerpt } from "@inventory/catalog-contract/Import/values/CellExcerpt.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import {
+  OutcomeReason,
+  englishOutcomeReason,
+  maxReason,
+  outcomeReasonOf
+} from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -102,12 +119,25 @@ const table = StagedTable.make({
     }
   ]
 })
+const spanishHeaders = HttpApiMiddleware.layerClient(ReaderMiddleware, ({ request, next }) =>
+  next(HttpClientRequest.setHeader(request, "accept-language", readerTags.spanish))
+)
+const spanishClient = Effect.gen(function* () {
+  const headers = yield* Layer.build(spanishHeaders)
+  return yield* HttpApiTest.groups(Api, ["imports"]).pipe(Effect.provideContext(headers))
+})
 const memberId = "mem_marcus"
 const marcus = as(memberId)
 
 /** Row 2 of one import as a set of tables stores it: its reason, and how long its SKU and name are. */
 class StoredRow extends S.Opaque<StoredRow, { readonly brand: unique symbol }>()(
-  S.Struct({ reason: S.String, skuLength: S.Int, nameLength: S.Int }).annotate({
+  S.Struct({
+    reason: S.fromJsonString(OutcomeReason),
+    reasonFormat: S.Literal("Case"),
+    bytes: S.Int,
+    skuLength: S.Int,
+    nameLength: S.Int
+  }).annotate({
     description: "Row 2's reason and the lengths of its SKU and name, as importOutcome or importOutcomeRow stores them"
   })
 ) {}
@@ -131,14 +161,14 @@ const storedRow2 = Effect.fn("test.storedRow2")(function* (
     Request: Asked,
     Result: StoredRow,
     execute: ({ importId }) =>
-      sql`SELECT reason, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcome
+      sql`SELECT reason, reasonFormat, length(CAST(reason AS blob)) AS bytes, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcome
         WHERE importId = ${importId} AND rowNumber = 2`
   })(asked)
   const own = yield* SqlSchema.findAll({
     Request: Asked,
     Result: StoredRow,
     execute: ({ importId }) =>
-      sql`SELECT reason, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcomeRow
+      sql`SELECT reason, reasonFormat, length(CAST(reason AS blob)) AS bytes, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcomeRow
         WHERE importId = ${importId} AND rowNumber = 2`
   })(asked)
   return { todays, own }
@@ -177,7 +207,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | HttpClientError,
   TestApiNeeds<"imports"> | Models | Scope.Scope
 > {
-  const client = yield* HttpApiTest.groups(Api, ["imports"])
+  const client = yield* spanishClient
   const uploaded = yield* upload({ client, table: staged }).pipe(marcus)
   yield* client.imports
     .commit({
@@ -256,11 +286,59 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       expect(reason.value).toBe(
         `Category "${Str.repeat(80)("x")}…" (4,000 characters) is not one of the 5 categories. Unit of measure "XX" is not one of EA, BX, KG, M, L.`
       )
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const params = { id: read.importId }
+      const view = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
+      const payload = DownloadRequest.make({
+        revision: view.revision,
+        commandId: "00000000-0000-4000-8000-000000002004"
+      })
+      const issue = client.imports.download({ params, payload }).pipe(marcus)
+      const csv = yield* issue
+      const retried = yield* issue
+      expect(retried).toBe(csv)
+      expect(csv).toContain("Why it was not imported")
+      expect(csv).toContain(Str.replaceAll('"', '""')(reason.value))
+      const sql = yield* SqlClient.SqlClient
+      const confirmed = yield* sql`SELECT locale, catalogHash FROM importBatch WHERE importId = ${read.importId}`
+      expect(confirmed).toEqual([stampFor(readerTags.spanish)])
+      const receipts = yield* sql`SELECT actorId, json_extract(fact, '$.locale') AS locale,
+        json_extract(fact, '$.catalogHash') AS catalogHash, json_extract(fact, '$.rows') AS rows,
+        json_extract(fact, '$.revision') AS revision, json_extract(fact, '$.csvHash') AS csvHash
+        FROM activity WHERE id = ${payload.commandId}`
+      const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
+      const csvHash = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(bytes))
+      expect(receipts).toEqual([
+        { ...stampFor(English.words.tag), actorId: memberId, rows: 1, revision: view.revision, csvHash }
+      ])
+      const spanish = yield* spanishClient
+      const spanishPress = DownloadRequest.make({
+        revision: view.revision,
+        commandId: "00000000-0000-4000-8000-000000002005"
+      })
+      yield* spanish.imports.download({ params, payload: spanishPress }).pipe(marcus)
+      const issued = yield* sql`SELECT json_extract(fact, '$.locale') AS locale,
+        json_extract(fact, '$.catalogHash') AS catalogHash FROM activity WHERE id = ${spanishPress.commandId}`
+      expect(issued).toEqual([stampFor(readerTags.spanish)])
       // What the query read is what ImportBatches stored, and what today's confirm stored for the same row.
       const asked = Asked.make({ importId: read.importId })
       const stored = yield* storedRow2(asked)
-      expect(A.map(stored.own, (row) => row.reason)).toEqual([reason.value])
-      expect(A.map(stored.todays, (row) => row.reason)).toEqual([reason.value])
+      expect(A.map(stored.own, (row) => englishOutcomeReason(row.reason))).toEqual([reason.value])
+      expect(A.map(stored.todays, (row) => englishOutcomeReason(row.reason))).toEqual([reason.value])
+      const literal = '{"_tag":"KeptChangedSince","sku":"as entered"}'
+      yield* sql`UPDATE importOutcome SET reason = ${literal}, reasonFormat = NULL
+        WHERE importId = ${read.importId} AND rowNumber = 2`
+      const legacy = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
+      const old = O.flatMap(legacy.result, (result) => A.findFirst(result.rows, (one) => one.rowNumber === 2))
+      assertSome(
+        O.map(O.filter(old, RowOutcome.guards.NotImported), (row) => row.reason),
+        OutcomeReason.cases.AsWritten.make({ text: literal })
+      )
+      const changed = yield* Effect.result(issue)
+      assertFailure(
+        changed,
+        DraftMoved.make({ revision: view.revision, detail: ReviewFailure.cases.MovedDownload.make({}) })
+      )
     })
   )
 
@@ -288,7 +366,8 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | HttpClientError,
       TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
-      const [longSku, longName] = [Str.repeat(32_767)("S"), Str.repeat(32_767)("é")]
+      const [longSku, longName] = [Str.repeat(32_767)("界"), Str.repeat(32_767)("é")]
+      const longCategory = Str.repeat(16_383)("🌳")
       const read = yield* confirmedThroughModel(
         StagedTable.make({
           ...table,
@@ -296,7 +375,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
           rows: [
             {
               rowNumber: 2,
-              cells: A.map([longSku, longName, "packaging", "XX", "1", "1"], (text) =>
+              cells: A.map([longSku, longName, longCategory, "XX", "1", "1"], (text) =>
                 StagedCell.make({ text, shown: O.none() })
               )
             },
@@ -320,9 +399,29 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
         Str.isNonEmpty(reason.value) && reason.value.length <= maxReason
       ]).toEqual([true, true, true])
       const asked = Asked.make({ importId: read.importId })
-      const whole = StoredRow.make({ reason: reason.value, skuLength: 32_767, nameLength: 32_767 })
       const stored = yield* storedRow2(asked)
-      expect([stored.own, stored.todays]).toEqual([[whole], [whole]])
+      expect(stored.own).toHaveLength(1)
+      expect(stored.own).toEqual(stored.todays)
+      for (const entry of stored.own) {
+        expect([entry.skuLength, entry.nameLength, englishOutcomeReason(entry.reason)]).toEqual([
+          32_767,
+          32_767,
+          reason.value
+        ])
+        assertTrue(OutcomeReason.guards.RowReasons(entry.reason))
+        expect(entry.reason.reasons).toEqual(
+          expect.arrayContaining([
+            RowReason.cases.InvalidSku.make({
+              cell: CellExcerpt.make({ prefix: Str.repeat(80)("界"), length: 32_767 })
+            }),
+            RowReason.cases.InvalidCategory.make({
+              cell: CellExcerpt.make({ prefix: Str.repeat(40)("🌳"), length: 32_766 }),
+              count: 5
+            })
+          ])
+        )
+        expect(entry.bytes).toBeLessThan(1024)
+      }
     })
   )
 })

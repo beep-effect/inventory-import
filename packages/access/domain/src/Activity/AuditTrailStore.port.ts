@@ -14,6 +14,8 @@ import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
+import type { WordsShape } from "@beep/locale/Words"
+
 import type { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -31,7 +33,9 @@ const $I = $AccessDomainId.create("Activity/AuditTrailStore")
  */
 export interface AuditTrailStoreShape {
   /** The organization's newest 500 lines, newest first. */
-  readonly recent: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Activity>, StorageUnavailable>
+  readonly recent: (
+    query: OrganizationId | { readonly organization: OrganizationId; readonly words: WordsShape }
+  ) => Effect.Effect<ReadonlyArray<Activity>, StorageUnavailable>
   /** How many lines the organization has: the status endpoint's proof that the database answers for this tenant. */
   readonly count: (organization: OrganizationId) => Effect.Effect<number, StorageUnavailable>
 }
@@ -51,8 +55,9 @@ export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrail
       const ref = yield* AccessMemoryRef
       const belongsTo = (organization: OrganizationId) => (line: Activity) => line.organizationId === organization
       const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
-        organization: OrganizationId
+        query: Parameters<AuditTrailStoreShape["recent"]>[0]
       ): Effect.fn.Return<ReadonlyArray<Activity>> {
+        const organization = typeof query === "string" ? query : query.organization
         const state = yield* Ref.get(ref)
         // Newest first by the line's own time, as D1's `ORDER BY createdAt DESC LIMIT 500`: lines can be appended out of
         // time order when requests overlap. D1 sets no order for a tie; the twin puts the later-appended line first.

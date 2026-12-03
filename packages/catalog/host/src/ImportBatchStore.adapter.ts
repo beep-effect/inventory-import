@@ -29,6 +29,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -50,11 +51,14 @@ import type { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchW
 import { BatchPlan } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import type { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { auditColumns } from "./internal/auditLine.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import { storageRefused } from "./internal/storage.ts"
+import { storedFormat } from "./internal/storedFormat.ts"
 
 type LookupError = S.SchemaError | SqlError.SqlError
 
@@ -110,11 +114,18 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  * @category models
  * @since 0.0.0
  */
-export class StoredOutcome extends S.Opaque<StoredOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }).annotate({
-    description: "One row's outcome as importOutcomeRow stores it"
+const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }
+export const StoredOutcome = S.Union([
+  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
+  S.Struct({
+    ...outcomeColumns,
+    reasonFormat: storedFormat.earlier,
+    reason: S.String
   })
-) {}
+])
+  .pipe(S.toTaggedUnion("reasonFormat"))
+  .annotate({ description: "The recorded outcome and the original English on earlier rows" })
+export type StoredOutcome = typeof StoredOutcome.Type
 /**
  * The encoded side of `StoredOutcome`.
  *
@@ -122,16 +133,29 @@ export class StoredOutcome extends S.Opaque<StoredOutcome, { readonly brand: uni
  * @since 0.0.0
  */
 export declare namespace StoredOutcome {
-  export interface Encoded {
-    readonly importId: string
-    readonly rowNumber: number
-    readonly part: number
-    readonly sku: string
-    readonly name: string
-    readonly outcome: BatchOutcome.Encoded["outcome"]
-    readonly reason: string
-    readonly decidedBy: string
-  }
+  export type Encoded =
+    | {
+        readonly importId: string
+        readonly rowNumber: number
+        readonly part: number
+        readonly sku: string
+        readonly name: string
+        readonly outcome: BatchOutcome.Encoded["outcome"]
+        readonly reason: string
+        readonly decidedBy: string
+        readonly reasonFormat: "Case"
+      }
+    | {
+        readonly importId: string
+        readonly rowNumber: number
+        readonly part: number
+        readonly sku: string
+        readonly name: string
+        readonly outcome: BatchOutcome.Encoded["outcome"]
+        readonly reason: string
+        readonly decidedBy: string
+        readonly reasonFormat?: null
+      }
 }
 
 /** One changed value as a piece carries it to importChangeRow: who decided it, if anyone, as JSON's null. */
@@ -206,7 +230,10 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       const findOutcomes = SqlSchema.findAll({
         Request: Asked,
         Result: StoredOutcome,
-        execute: ({ organizationId, importId }) => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason,
+        execute: ({
+          organizationId,
+          importId
+        }) => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, reasonFormat,
             decidedBy
           FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
           ORDER BY rowNumber, part`
@@ -271,13 +298,14 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             Request: piece(BatchOutcome),
             Result: NoRows,
             execute: (rows) => sql`INSERT INTO importOutcomeRow
-                (organizationId, importId, rowNumber, part, sku, name, outcome, reason, decidedBy)
+                (organizationId, importId, rowNumber, part, sku, name, outcome, reason, reasonFormat, decidedBy)
               SELECT ${organizationId}, ${importId}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
                 json_extract(value, '$.sku'), json_extract(value, '$.name'), json_extract(value, '$.outcome'),
-                json_extract(value, '$.reason'), json_extract(value, '$.decidedBy')
+                json_extract(value, '$.reason'), CASE WHEN json_type(value, '$.reason') = 'object' THEN 'Case' ELSE NULL END,
+                json_extract(value, '$.decidedBy')
               FROM json_each(${rows}) WHERE ${fresh}
               ON CONFLICT (organizationId, importId, rowNumber, part) DO UPDATE SET
-                sku = excluded.sku, name = excluded.name, outcome = excluded.outcome, reason = excluded.reason,
+                sku = excluded.sku, name = excluded.name, outcome = excluded.outcome, reason = excluded.reason, reasonFormat = excluded.reasonFormat,
                 decidedBy = excluded.decidedBy`
           })(rows)
         )
@@ -320,14 +348,19 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       }): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> =>
         A.map(A.fromOption(input.line), (line) =>
           D1.statement({
-            Request: S.Struct({ ...BatchLine.fields, at: D1Instant }),
+            Request: S.Struct({
+              ...BatchLine.fields,
+              action: S.String,
+              fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+              at: D1Instant
+            }),
             Result: NoRows,
             execute: (l) => sql`INSERT INTO importLineRow
-                (organizationId, id, actorId, actorName, action, detail, createdAt)
-              SELECT ${l.organizationId}, ${l.id}, ${l.by}, ${l.byName}, ${l.action}, ${l.detail}, ${l.at}
+                (organizationId, id, actorId, actorName, action, detail, createdAt, fact)
+              SELECT ${l.organizationId}, ${l.id}, ${l.by}, ${l.byName}, ${l.action}, ${l.detail}, ${l.at}, ${l.fact}
               WHERE ${input.fresh}
               ON CONFLICT (organizationId, id) DO NOTHING`
-          })(line)
+          })({ ...line, ...auditColumns(line) })
         )
 
       const staged: ImportBatchStoreShape["staged"] = Effect.fn("ImportBatchStore.staged")(

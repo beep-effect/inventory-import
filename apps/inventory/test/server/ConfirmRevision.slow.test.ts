@@ -29,6 +29,8 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
+import * as English from "@beep/locale/English"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
@@ -38,6 +40,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -201,6 +204,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const at = yield* DateTime.now
       const write = (expected: number) =>
         ConfirmWrite.make({
+          stamp: stampFor(English.words.tag),
           draft: staged.id,
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),
@@ -306,6 +310,12 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const trail = yield* client.activity.recent().pipe(marcus)
       const lines = A.filter(trail, (line) => line.action === "ImportedItems" && !A.contains(linesBefore, line.id))
       expect(A.map(lines, (line) => line.actorId)).toEqual([taken.memberId])
+      const records = yield* sql`SELECT actorId, action, detail, json_extract(fact, '$.created') AS created,
+        json_extract(fact, '$.updated') AS updated, json_extract(fact, '$.fileName') AS fileName
+        FROM activity WHERE organizationId = 'org_prairie' AND id = ${O.getOrThrow(A.head(lines)).id}`
+      expect(records).toEqual([
+        { actorId: taken.memberId, action: "Imported", detail: "", created: 25, updated: 0, fileName: staged.fileName }
+      ])
     })
   )
 })
@@ -438,6 +448,8 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       expect([meanwhile.status, yield* confirms(waited.id)]).toEqual(["Open", 1])
       yield* caughtUp(waited.id)
       const confirmed = yield* answered(pressedWhileBehind)
+      const stamps = yield* sql`SELECT locale, catalogHash FROM importBatch WHERE importId = ${waited.id}`
+      expect(stamps).toEqual([stampFor(English.words.tag), stampFor(English.words.tag)])
       expect([confirmed.status, yield* confirms(waited.id)]).toEqual(["Imported", 2])
 
       // Never caught up: after the server's 10 seconds it is refused as still saving, and nothing is written or recorded.

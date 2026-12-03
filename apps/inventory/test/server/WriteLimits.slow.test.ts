@@ -25,6 +25,7 @@ import type { D1Shape } from "@beep/d1/D1"
 // because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
 // SQL, so the tests spend their time on the statements they are about.
 import { D1 } from "@beep/d1/D1"
+import * as English from "@beep/locale/English"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
@@ -35,6 +36,7 @@ import type {
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -382,6 +384,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
         const third = yield* draftNow
         const confirmed = yield* store.commit(
           ConfirmWrite.make({
+            stamp: stampFor(English.words.tag),
             draft: id,
             fileName: "large.csv",
             confirm: ConfirmId.make(`00000000-0000-4000-8000-0000000000${index + 1}2`),
@@ -647,6 +650,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
         (confirm: string, read: ItemsAsRead): ConfirmWrite
       } = dual(2, (confirm: string, read: ItemsAsRead): ConfirmWrite =>
         ConfirmWrite.make({
+          stamp: stampFor(English.words.tag),
           draft: id,
           fileName: "large.csv",
           confirm: ConfirmId.make(confirm),
