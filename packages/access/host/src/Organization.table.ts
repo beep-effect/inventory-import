@@ -22,7 +22,8 @@ export const organization = sqliteTable(
     slug: text("slug").notNull(),
     logo: text("logo"),
     createdAt: date("createdAt").notNull(),
-    metadata: text("metadata")
+    metadata: text("metadata"),
+    defaultLanguage: text("defaultLanguage")
   },
   (t) => [uniqueIndex("organization_slug_uidx").on(t.slug)]
 )

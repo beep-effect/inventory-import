@@ -21,6 +21,8 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { vi } from "vitest"
+
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -37,6 +39,7 @@ import {
 } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
@@ -45,8 +48,57 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
+it.each(["es" + Str.repeat(1024)(" "), A.join(A.replicate("es", 33), ","), "es, en;q=wrong"])(
+  "uses the default for language lists outside the parsing budget or grammar %#",
+  (header) =>
+    expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" }).tag).toBe("en")
+)
+
+it("rejects an oversized language list before splitting it", () => {
+  const header = Str.repeat(400)("es,") + "en"
+  const split = vi.spyOn(String.prototype, "split")
+  const reader = ReaderSettings.resolve({ stored: O.none(), acceptLanguage: header, browserZone: "UTC" })
+  const scanned = A.some(split.mock.contexts, (source) => String(source) === header)
+  split.mockRestore()
+  expect([reader.tag, scanned]).toEqual(["en", false])
+})
+
+it("rejects long and malformed zone names before Intl sees them", () => {
+  const formatter = vi.spyOn(Intl, "DateTimeFormat")
+  const zones = ["Area/" + Str.repeat(65)("A"), "Not a zone"]
+  for (const zone of zones)
+    expect(ReaderSettings.resolve({ stored: O.none(), acceptLanguage: "en", browserZone: zone }).zone.id).toBe("UTC")
+  const calls = formatter.mock.calls
+  formatter.mockRestore()
+  expect(calls).toEqual([])
+})
+
+it.effect("decodes a stored named zone once and writes its canonical spelling", () => {
+  const wire = { language: null, defaultLanguage: null, timeZone: "eUrope/pAris" }
+  return S.decodeEffect(ReaderSettings)(wire).pipe(
+    Effect.flatMap((settings) => {
+      expect(settings.timeZone).toEqual(O.some(DateTime.zoneMakeNamedUnsafe("Europe/Paris")))
+      return new TestSchema.Asserts(ReaderSettings)
+        .encoding()
+        .succeedEffect(settings, { ...wire, timeZone: "Europe/Paris" })
+    })
+  )
+})
+
+it.effect("preserves a row with three unset preferences", () =>
+  new TestSchema.Asserts(ReaderSettings)
+    .decoding()
+    .succeedEffect(
+      { language: null, defaultLanguage: null, timeZone: null },
+      ReaderSettings.make({ language: O.none(), defaultLanguage: O.none(), timeZone: O.none() })
+    )
+)
+it.effect("round trips named zones", () => new TestSchema.Asserts(ZoneName).verifyRoundTripEffect())
+
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Readonly<Record<string, S.Top>> = {
+  ReaderSettings,
+  ZoneName,
   AccountEmail,
   OrganizationChoice,
   TestAccount,
