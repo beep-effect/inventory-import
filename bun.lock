@@ -189,9 +189,11 @@
         "@inventory/access-domain": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "better-auth": "catalog:",
+        "drizzle-orm": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@better-auth/core": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -543,6 +545,22 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/primitive/locale": {
+      "name": "@beep/locale",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@noble/hashes": "2.4.0",
+        "effect": "catalog:",
+        "messageformat": "4.1.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/observability": {
       "name": "@beep/observability",
       "version": "0.0.0",
@@ -770,6 +788,24 @@
         "react-dom": "catalog:",
       },
     },
+    "packages/tooling/tool/agent-record": {
+      "name": "@beep/agent-record",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/agent-record-model": "workspace:*",
+        "@beep/cli-help": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/tooling/tool/cli": {
       "name": "@beep/repo-cli",
       "version": "0.0.0",
@@ -865,6 +901,7 @@
   },
   "catalog": {
     "@base-ui/react": "^1.9.0",
+    "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@cloudflare/workers-types": "^5.20261201.1",
     "@dnd-kit/core": "^6.3.1",
@@ -955,6 +992,8 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
+    "@beep/agent-record": ["@beep/agent-record@workspace:packages/tooling/tool/agent-record"],
+
     "@beep/agent-record-model": ["@beep/agent-record-model@workspace:packages/foundation/modeling/agent-record-model"],
 
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
@@ -970,6 +1009,8 @@
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
+
+    "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
@@ -2144,6 +2185,8 @@
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
+
+    "messageformat": ["messageformat@4.1.0", "", {}, "sha512-ZLId0BYfsNhC6/MRwVFw1yTLgG9cbJwfTsjYSS2C59PdfJWVRsX7hthADvsXefBtTg2FKso0VAJmMJJOtnJ75w=="],
 
     "mime": ["mime@4.1.2", "", { "bin": { "mime": "bin/cli.js" } }, "sha512-ikRzZ2RwbUVDyL9SsU0f2Phcmav4yq5r8faH5ZZKHtOZrMBLnrQOrj0uvqZ5R1uQnj+RO7Wcklw/lAf81mP9LQ=="],
 

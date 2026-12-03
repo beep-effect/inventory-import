@@ -433,7 +433,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command
                         through effect's `CommandSpec`, the unlisted `help-tree` command that prints it, and the
                         examples bound to a CLI's door; `beep docs check` reads the app's and the ontology's help
-                        through it. `@beep/unsafe-assert` (typing/) holds
+                        through it. And @beep/locale (primitive/locale): the language tags, the Formatters a reader's
+                        full tag builds, typed MessageFormat 2 catalogs, the ReaderLocale, FileLocale and Words
+                        services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
@@ -444,6 +446,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
+packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep
+                        agents`: capture of each enrolled repository's Claude Code sessions, sub-agent and workflow
+                        files included, into a local outbox, with a receipt for each source on each run.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
                         `laws` (boundaries: which package may import which, which kind of file of a context's package
                         a layer may load, and that a domain and a contract export by one pattern key for each kind they
