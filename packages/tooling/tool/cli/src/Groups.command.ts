@@ -55,7 +55,7 @@ const forwarded = (cli: "app" | "ontology") => (call: Call) =>
 /**
  * The whole tree, with what the commands run with: the workstation's tools, vitest, GitHub, the merge gate's checks
  * and a session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing
- * proxy (`vendor alchemy`), and the repository.
+ * proxy (`vendor alchemy`), the host a check runs on, and the repository.
  */
 const whole = (call: Call) =>
   Effect.all(
@@ -63,6 +63,7 @@ const whole = (call: Call) =>
       root: Effect.promise(() => import("./Root.command.ts")),
       repo,
       changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
+      host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
       workstation: Effect.promise(() => import("./commands/Infra/Workstation.service.ts")),
       vitest: Effect.promise(() => import("./commands/Mutants/Vitest.service.ts")),
       checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
@@ -89,7 +90,8 @@ const whole = (call: Call) =>
           loaded.checkedOut.CheckedOutLive,
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
-          loaded.proxy.RefusingProxy.layer
+          loaded.proxy.RefusingProxy.layer,
+          loaded.host.HostBudget.layer
         ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
       )(
         Command.runWith(loaded.root.rootCommand, { version: call.version })(
@@ -104,18 +106,22 @@ const groups = {
   // The app's and the ontology's own CLIs: every word after the group is handed on before anything here parses it, so
   // `beep app db reset --help` prints the app's help (`Forward.task.ts`).
   app: forwarded("app"),
+  // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`).
   check: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.all(
-          {
-            check: Effect.promise(() => import("./commands/Check/Check.command.ts")),
-            changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts"))
-          },
-          { concurrency: 1 }
-        ),
-        ({ check, changed }) => alone(check.checkCommand)({ ...call, args: changed.changedCheckArguments(call.args) })
-      )
+    Effect.flatMap(
+      Effect.all(
+        {
+          check: Effect.promise(() => import("./commands/Check/Check.command.ts")),
+          changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
+          host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      ({ check, changed, host, repo: loaded }) =>
+        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(
+          alone(check.checkCommand)({ ...call, args: changed.changedCheckArguments(call.args) })
+        )
     ),
   ci: (call: Call) =>
     withRepo(

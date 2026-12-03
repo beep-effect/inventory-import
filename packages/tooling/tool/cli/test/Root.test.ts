@@ -30,6 +30,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -54,7 +55,8 @@ const services = Layer.mergeAll(
   CheckedOutLive,
   AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Deflate.layer,
-  RefusingProxy.layer
+  RefusingProxy.layer,
+  HostBudget.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -125,6 +127,7 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | HostBudget
       | MergeCheck
       | MergeGitHub
       | Path.Path
@@ -155,6 +158,7 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | HostBudget
       | MergeCheck
       | MergeGitHub
       | Path.Path

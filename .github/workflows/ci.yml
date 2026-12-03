@@ -183,9 +183,10 @@ jobs:
           TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A push to main runs every law again with `--force`, as `rest` does its tasks.
+      # A push to main runs every law again with `--force`, as `rest` does its tasks. Ten at once is turbo's own default,
+      # named so the check's host budget, which bounds a run that names no width, leaves it as it was.
       - name: The root laws
-        run: bun run beep check laws -- ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bun run beep check laws -- --concurrency=10 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
