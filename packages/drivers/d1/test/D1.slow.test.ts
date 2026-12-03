@@ -28,11 +28,9 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $D1Id } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { Note, NoteKey } from "./fixtures/Note.ts"
 import { JsonBatchRequest, NoteId, NoteInput } from "./fixtures/NoteInput.ts"
-
-const $I = $D1Id.create("D1TestFixtures")
 
 const fixtures = new URL("./fixtures/", import.meta.url)
 const Database = D1Test.layer(
@@ -51,7 +49,7 @@ const Database = D1Test.layer(
  * of how many of the batch's notes there are so far. Each answers through a result Schema of its own.
  */
 const Step = LiteralKit(["Write", "Returning", "Count"]).pipe(
-  $I.annoteSchema("Step", { description: "The kind of statement to run at one position in a drawn batch" })
+  $I.annotate("Step", { description: "The kind of statement to run at one position in a drawn batch" })
 )
 type Step = typeof Step.Type
 
