@@ -6,6 +6,10 @@
 
 `create-beep-app`: how to use his project starter tool, which made this repository (`beep.json` records the modules).
 
+`documentation`: this repository's own, written here. It teaches the documentation standard
+(`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
+the two disagree.
+
 The procedures written for the original timed build (intake, lead, references, next, qa, verify, decisions, ship)
 were removed with that build's tooling; git history has them.
 

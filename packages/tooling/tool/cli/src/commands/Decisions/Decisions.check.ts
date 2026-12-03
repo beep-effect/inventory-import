@@ -1,5 +1,5 @@
 /**
- * The part of `docs check` that holds the decisions: the logs frozen on 2026-11-29 are byte for byte what was frozen
+ * The part of `docs check` that holds the decisions: the frozen logs are byte for byte what was frozen
  * (`frozen.json` beside this file names each with its SHA-256), no new `DECISIONS.md` or `VERDICTS.md` appears, and a
  * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state.
  *

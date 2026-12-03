@@ -1,27 +1,26 @@
 /**
  * No `throw` statement is written: code that can fail is an Effect, or a `Result` or an `Option` outside one
- * (Benjamin's rule, 2026-11-29, the twin of the `try` rule: "@effect/tsgo has a diagnostic which bans global error ...
- * ensure that ... such things are caught in every package"). The Effect language service refuses the global `Error` in
+ * (the twin of the `try` rule, so that what `@effect/tsgo`'s diagnostic on the global error misses is caught in every
+ * package). The Effect language service refuses the global `Error` in
  * an Effect's failure channel and in a `catch` callback, but reads no `throw` in plain code; this law does. A throw
  * hides what can fail from the type whatever it throws: a caller sees a value, and the failure arrives as a defect
  * nobody named.
  *
  * What is refused: every `throw` statement, in a function, a method, an arrow or at the top of a module, in every code
  * file git would commit (TypeScript and JavaScript, sources, tests, scripts and configuration alike), and in the code
- * examples of doc comments: an example is copied, so one that shows a `throw` teaches it. Also refused: `@beep/test-throw`
- * named by a file that is no test, since its one function exists so that a test double can fail as the platform it
- * stands for does. What passes: an `Error` built and not thrown (a test's `Effect.die(new Error("boom"))`), a
- * generator's `.throw` method, and the word in a name, a key, a string or a comment.
+ * examples of doc comments: an example is copied, so one that shows a `throw` teaches it. Also refused:
+ * `@beep/test-throw` named by a file that is no test, since its one function exists so that a test double can fail as
+ * the platform it stands for does. What passes: an `Error` built and not thrown (a test's
+ * `Effect.die(new Error("boom"))`), a generator's `.throw` method, and the word in a name, a key, a string or a comment.
  *
  * Nothing turns it off: it reads no configuration, no ledger and no comment that would except a file or a line, and
  * it refuses a comment that turns a linter's rule against `throw` off.
  *
- * What is not read, each by name and by Benjamin's decision (`throwLeftOut`, explorations/ideal-architecture/
- * DECISIONS.md, "2026-11-29 — no `throw` statement, repository wide"): `.agents/` and `scratchpad/`, as for the `try`
- * law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`, `packages/foundation/ui-system/ui/src/hooks/`), which
- * whose throws fire only on a mistake the first render shows; the kit's
- * defect helper, the one throw of the four packages vendored from beep-effect, which beep-effect owns and which is not
- * edited here (explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md); and the
+ * What is not read, each by name and each a named exception (`throwLeftOut`): `.agents/` and `scratchpad/`, as for the
+ * `try` law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`,
+ * `packages/foundation/ui-system/ui/src/hooks/`), whose throws fire only on a mistake the first render shows; the
+ * kit's defect helper, the one throw of the four packages vendored from beep-effect, which beep-effect owns and which
+ * is not edited here; and the
  * test helper's own file, which holds the one throw a test double may need.
  *
  * @packageDocumentation

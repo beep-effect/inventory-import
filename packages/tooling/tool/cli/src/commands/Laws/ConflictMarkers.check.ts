@@ -2,7 +2,7 @@
  * No file git would commit holds a line git writes when a merge conflicts: one that opens a side (seven `<` and a
  * space), the base's side of a three-way conflict (seven `|` and a space), the line between the sides (seven `=` and
  * nothing else) or one that closes it (seven `>` and a space). Main once held them in a comment of `Root.command.ts`,
- * which every other check passed (Benjamin, 2026-11-29: refuse them in any tracked file, in `bun run check`).
+ * which every other check passed; so they are refused in any tracked file, in `bun run check`.
  *
  * A Markdown file may quote them: lines inside a fenced code block are not read, and seven `=` alone, a heading's
  * underline outside a conflict, counts only between an opening line and its close. Everywhere else each such line is

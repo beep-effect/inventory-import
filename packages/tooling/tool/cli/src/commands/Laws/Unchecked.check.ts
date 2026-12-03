@@ -1,8 +1,8 @@
 /**
- * A value typed as a schema's class is valid wherever it is held (Benjamin, 2026-11-30, "an unchecked value is decoded
- * or proved"; `docs/standards/schema-first.md`, SF-11). So a constructor's checks are turned off
+ * A value typed as a schema's class is valid wherever it is held: an unchecked value is decoded
+ * or proved (`docs/standards/schema-first.md`, SF-11). So a constructor's checks are turned off
  * (`X.make({ … }, { disableChecks: true })`) only inside a schema's decode, where the value was just decoded by the
- * schema the transformation starts from (Benjamin, 2026-12-01, "inside a schema's decode"). The law refuses every
+ * schema the transformation starts from. The law refuses every
  * property named `disableChecks` anywhere else, in every code file git would commit under `apps/` and `packages/`
  * that is not a test. Each place is 1.
  *
@@ -10,10 +10,10 @@
  * read, and what that reading cannot see, is in `internal/uncheckedCode.ts`. Not read: the files of beep-effect's kit
  * that `vendor:check` holds by their hashes (`kit.ts`).
  *
- * `ledgers/unchecked.json`, in each package: the files that held places on 2026-12-01, each with how many, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. A file's line comes off in the commit that rewrites its places to decode or to a checked
- * constructor (reference-grade, step 5).
+ * `ledgers/unchecked.json`, in each package: the files that held places when the law came, each with how many, which
+ * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
+ * for its first place. A file's line comes off in the commit that rewrites its places to decode or to a checked
+ * constructor.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

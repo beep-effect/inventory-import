@@ -2,12 +2,10 @@
  * The part of `docs check` that holds a plan against `main`: a `goals/<goal>/PLAN.md` already on `main` changes, on a
  * branch, only in its status cells and in rows added to its tables. A row's other cells, a table's heading and every
  * line of prose stay as `main` has them, and no line of prose is added. A lane's counts, totals and notes go in a file
- * of the goal's `history/` folder, which a status cell may link to
- * (explorations/merge-conflicts/decisions/2026-12-03-plan-law-against-main.md).
+ * of the goal's `history/` folder, which a status cell may link to.
  *
  * Two lanes that each wrote their count into a row, or their paragraph under a step, conflicted on the plan every
- * time: `goals/reference-grade/PLAN.md` 15 times and `goals/schema-and-unions/PLAN.md` three in the 300 merges after
- * step 10 of goals/merge-conflicts. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
+ * time. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
  *
  * A plan's owner still reshapes it: a branch whose changed files are all Markdown (a closing note, a new blocker, a
  * re-planned step) is not compared. The comparison is with where the branch left `main` (the merge base of HEAD and

@@ -78,8 +78,9 @@ and its decisions, and `packages/catalog/domain/src` is the worked example. One 
 returns; each read as a namespace named for its stem (`ImportStaged.Event`, `StageImport.decide`), never by a named
 import of `Event` or `Command`. A state in `<Noun>.state.ts`, the rules of a step in `<Noun>.transition.ts`, a
 tagged union in `<Union>.union.ts`, so an aggregate's or a decision's file is a listing. More than five commands or
-events in a module go in `commands/` or `events/`; no `index.ts`. Every export of a block file carries `@category`
-and `@since`. An inventory item or a sketch of the brief that says otherwise is rewritten to these homes in your
+events in a module go in `commands/` or `events/`; no `index.ts`. Every export carries one `@category` of the
+thirteen and no `@since`, and a block's doc lead is its annotation's `description`: the `documentation` skill and
+`docs/standards/documentation.md` say how. An inventory item or a sketch of the brief that says otherwise is rewritten to these homes in your
 brief, and you say so in your hand-back. You build new blocks; a file that exists is moved by the goal
 `module-kinds-everywhere`, not by you.
 
