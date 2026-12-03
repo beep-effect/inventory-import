@@ -14,9 +14,14 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 - `CAPTURE.md` (optional): append-only, Benjamin's words verbatim.
 - `research/NN-<topic>.md`: numbered reports.
 - `decisions/<date>-<slug>.md`: one file a decision, never numbered. Frontmatter `type: Decision`, `title` (the
-  decision in one line), `date` and `state` (`open`, `answered` or `superseded`); the body is Question, Answer,
-  Rationale (the options rejected and the recommendation given), and how to reverse it. `bun run beep decisions list
-  explorations/<slug>` prints them; no index is committed. Once `main` holds a decision as answered it is not edited
+  decision in one line), `date` and `state` (`open`, `answered` or `superseded`), and on a decision `main` does not
+  hold yet who chose (`chose`: `benjamin`, or `orchestrator` under delegation), how it was asked (`asked`: `dialog`,
+  `chat` or `delegated`), the labels offered (`options`, a list), the one recommended (`recommended`) and the answer
+  (`answer`: a label, or his own words); an open decision carries `options` and `recommended` only. Examples of both
+  are in `.agents/skills/grill-with-docs/ADR-FORMAT.md`, and `bun run docs:check` refuses a new decision without
+  them. The body is Question, Answer, Rationale (the options rejected and the recommendation given), and how to
+  reverse it. `bun run beep decisions list
+  explorations/<slug>` prints them (with `--against`, those taken against the recommendation); no index is committed. Once `main` holds a decision as answered it is not edited
   (`bun run docs:check` refuses it; a link's target may be repaired and `governs:` follows the code): a change of mind
   is a new answered file whose `supersedes:` lists the decisions it replaces, each by its path without `.md`, a part
   after `#` (an open decision supersedes nothing), and `bun run beep

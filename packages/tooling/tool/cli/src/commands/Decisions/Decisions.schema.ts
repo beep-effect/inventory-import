@@ -7,6 +7,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -250,6 +252,199 @@ export type UnfrozenKey = typeof UnfrozenKey.Type
 export declare namespace UnfrozenKey {
   export type Encoded = "governs"
 }
+
+/**
+ * Who chose a decision's answer: `benjamin`, or the `orchestrator` when he delegated the choice.
+ *
+ * @example S.is(WhoChose)("benjamin") // true
+ * @category schemas
+ */
+export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
+  $I.annoteSchema("WhoChose", {
+    description: "Who chose the answer: benjamin, or the orchestrator under delegation",
+    message: "Expected benjamin or orchestrator"
+  })
+)
+
+/** The decoded value of `WhoChose`. */
+export type WhoChose = typeof WhoChose.Type
+
+/** The encoded value of `WhoChose`, written out. */
+export declare namespace WhoChose {
+  export type Encoded = "benjamin" | "orchestrator"
+}
+
+/**
+ * How a decision's question was put: through the harness's ask tool (`dialog`), in a message (`chat`), or not put to
+ * the owner at all because the choice was left to the orchestrator (`delegated`).
+ *
+ * @example S.is(HowAsked)("dialog") // true
+ * @category schemas
+ */
+export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
+  $I.annoteSchema("HowAsked", {
+    description: "How the question was put: dialog, chat or delegated",
+    message: "Expected dialog, chat or delegated"
+  })
+)
+
+/** The decoded value of `HowAsked`. */
+export type HowAsked = typeof HowAsked.Type
+
+/** The encoded value of `HowAsked`, written out. */
+export declare namespace HowAsked {
+  export type Encoded = "dialog" | "chat" | "delegated"
+}
+
+/**
+ * The five frontmatter keys that say who chose a decision, how it was asked, what was offered, what was recommended
+ * and what was answered.
+ *
+ * @category schemas
+ */
+export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended", "answer"]).pipe(
+  $I.annoteSchema("ChoiceKey", {
+    description: "A key saying who chose: chose, asked, options, recommended or answer"
+  })
+)
+
+/** The decoded value of `ChoiceKey`. */
+export type ChoiceKey = typeof ChoiceKey.Type
+
+/** The encoded value of `ChoiceKey`, written out. */
+export declare namespace ChoiceKey {
+  export type Encoded = "chose" | "asked" | "options" | "recommended" | "answer"
+}
+
+/**
+ * One option's label, or an answer in words: text that is not blank.
+ *
+ * @example S.is(ChoiceText)("Fields, required on new decisions") // true
+ * @example S.is(ChoiceText)("  ") // false
+ * @category schemas
+ */
+export const ChoiceText = S.String.pipe(
+  S.annotate({ message: "Expected text, not empty and not only white space (quote a label YAML reads as a number)" })
+)
+  .check(
+    S.isPattern(/\S/, { expected: "text, not empty and not only white space (quote a label YAML reads as a number)" })
+  )
+  .pipe(
+    $I.annoteSchema("ChoiceText", {
+      description: "An option's label or an answer: text that is not blank",
+      message: "Expected text, not empty and not only white space (quote a label YAML reads as a number)"
+    })
+  )
+
+/** The decoded value of `ChoiceText`. */
+export type ChoiceText = typeof ChoiceText.Type
+
+/** The encoded value of `ChoiceText`, written out. */
+export declare namespace ChoiceText {
+  export type Encoded = string
+}
+
+/**
+ * The labels of the options offered, as a YAML list: one label or more, no two the same, so `recommended:` and
+ * `answer:` name one of them.
+ *
+ * @example S.is(OfferedOptions)(["Fields", "A sentence"]) // true
+ * @example S.is(OfferedOptions)(["Fields", "Fields"]) // false
+ * @category schemas
+ */
+export const OfferedOptions = S.NonEmptyArray(
+  ChoiceText.pipe(S.annotateKey({ description: "One option's label, as it was offered" }))
+).pipe(
+  S.annotate({ message: "Expected a YAML list of the labels offered, one a line, each different and not blank" }),
+  S.check(
+    S.makeFilter((labels: ReadonlyArray<string>) => HashSet.size(HashSet.fromIterable(labels)) === labels.length, {
+      expected: "labels that are each different"
+    })
+  ),
+  $I.annoteSchema("OfferedOptions", {
+    description: "The labels of the options offered, each different",
+    message: "Expected a YAML list of the labels offered, one a line, each different and not blank"
+  })
+)
+
+/** The decoded value of `OfferedOptions`. */
+export type OfferedOptions = typeof OfferedOptions.Type
+
+/** The encoded value of `OfferedOptions`, written out. */
+export declare namespace OfferedOptions {
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
+}
+
+/**
+ * Whether an answered decision went the way it was recommended: `agree` when its answer is its recommendation,
+ * `against` otherwise (an answer in words of his own outside the options included), and `unknown` when it does not
+ * carry both fields, as no decision written before the fields does.
+ *
+ * @category schemas
+ */
+export const Agreement = LiteralKit(["agree", "against", "unknown"]).pipe(
+  $I.annoteSchema("Agreement", { description: "Whether the answer is the recommendation: agree, against or unknown" })
+)
+
+/** The decoded value of `Agreement`. */
+export type Agreement = typeof Agreement.Type
+
+/** The encoded value of `Agreement`, written out. */
+export declare namespace Agreement {
+  export type Encoded = "agree" | "against" | "unknown"
+}
+
+/**
+ * The five who-chose fields as one decision's frontmatter gives them, each none when it is absent: the record
+ * `decisions list --against` reads and the check holds to its shapes.
+ *
+ * @category schemas
+ */
+export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
+  S.Struct({
+    chose: S.Option(WhoChose).pipe(S.annotateKey({ description: "Who chose the answer" })),
+    asked: S.Option(HowAsked).pipe(S.annotateKey({ description: "How the question was put" })),
+    options: S.Option(OfferedOptions).pipe(S.annotateKey({ description: "The labels of the options offered" })),
+    recommended: S.Option(ChoiceText).pipe(S.annotateKey({ description: "The option recommended" })),
+    answer: S.Option(ChoiceText).pipe(
+      S.annotateKey({ description: "The option chosen, or Benjamin's own words outside the options" })
+    )
+  }).pipe($I.annoteSchema("Choice", { description: "The five who-chose fields of one decision, each as given" }))
+) {}
+
+/** The encoded value of `Choice`, written out. */
+export declare namespace Choice {
+  export interface Encoded {
+    readonly chose: O.Option<WhoChose.Encoded>
+    readonly asked: O.Option<HowAsked.Encoded>
+    readonly options: O.Option<OfferedOptions.Encoded>
+    readonly recommended: O.Option<string>
+    readonly answer: O.Option<string>
+  }
+}
+
+/**
+ * Whether a decision's answer is its recommendation: the one place agreement is computed. `agree` when both are
+ * given and equal, `against` when both are given and differ, `unknown` when either is missing.
+ *
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "agree"
+ * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "against"
+ * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "unknown"
+ * @category rules
+ */
+export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agreement =>
+  O.match(O.all({ recommended: choice.recommended, answer: choice.answer }), {
+    onNone: () => Agreement.Enum.unknown,
+    onSome: ({ recommended, answer }) => (recommended === answer ? Agreement.Enum.agree : Agreement.Enum.against)
+  })
+
+/**
+ * Whether an answer is one of the options offered; false when no options are given.
+ *
+ * @category rules
+ */
+export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; readonly label: string }): boolean =>
+  O.exists(input.options, A.contains(input.label))
 
 /**
  * What a decision's frontmatter says of it for `decisions list`: its title, date and state. Its link fields are read
@@ -657,6 +852,130 @@ export declare namespace FreezeFinding {
     | { readonly _tag: "Uncompared"; readonly problem: string }
     | { readonly _tag: "NotCompared"; readonly why: string }
     | { readonly _tag: "Held"; readonly decisions: number }
+}
+
+/**
+ * What `docs check` finds of the who-chose fields: a decision `main` does not hold that lacks some of them, a value
+ * that is not its shape, a recommendation or an orchestrator's answer that is none of the options, an open decision
+ * that says who chose or what was answered, a chooser and a way of asking that disagree; or why nothing was compared
+ * with `main`; or every decision held.
+ *
+ * @category schemas
+ */
+export const ChoiceFinding = S.TaggedUnion({
+  Missing: {
+    file: fileKey,
+    line: lineKey,
+    state: DecisionState.pipe(S.annotateKey({ description: "The decision's state, which says which keys it needs" })),
+    keys: S.NonEmptyArray(ChoiceKey.pipe(S.annotateKey({ description: "A key it lacks" }))).pipe(
+      S.annotateKey({ description: "The keys it lacks, in the order they are written" })
+    )
+  },
+  Unread: {
+    file: fileKey,
+    line: lineKey,
+    key: ChoiceKey.pipe(S.annotateKey({ description: "The key whose value is not its shape" })),
+    said: S.String.pipe(S.annotateKey({ description: "What the key's schema says of the value" }))
+  },
+  NotOffered: {
+    file: fileKey,
+    line: lineKey,
+    key: ChoiceKey.pipe(S.annotateKey({ description: "recommended, or the answer of a choice the orchestrator made" })),
+    value: S.String.pipe(S.annotateKey({ description: "The value, which is none of the options" }))
+  },
+  OpenCarries: {
+    file: fileKey,
+    line: lineKey,
+    key: ChoiceKey.pipe(S.annotateKey({ description: "chose, asked or answer, which an open decision does not carry" }))
+  },
+  Mismatched: {
+    file: fileKey,
+    line: lineKey,
+    chose: WhoChose.pipe(S.annotateKey({ description: "Who the decision says chose" })),
+    asked: HowAsked.pipe(S.annotateKey({ description: "How it says the question was put" }))
+  },
+  Uncompared: {
+    problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
+  },
+  NotCompared: {
+    why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
+  },
+  Held: {
+    fresh: S.Int.pipe(
+      S.annotateKey({ description: "How many decisions main does not hold, each carrying its fields" })
+    ),
+    carrying: S.Int.pipe(S.annotateKey({ description: "How many decisions carry a who-chose field, each in shape" }))
+  }
+}).pipe($I.annoteSchema("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
+
+/**
+ * The decoded value of `ChoiceFinding`.
+ *
+ * @category models
+ */
+export type ChoiceFinding = typeof ChoiceFinding.Type
+
+/**
+ * `ChoiceFinding` as it is written.
+ *
+ * @category models
+ */
+export declare namespace ChoiceFinding {
+  export type Encoded =
+    | {
+        readonly _tag: "Missing"
+        readonly file: string
+        readonly line: number
+        readonly state: DecisionState.Encoded
+        readonly keys: readonly [ChoiceKey.Encoded, ...ReadonlyArray<ChoiceKey.Encoded>]
+      }
+    | {
+        readonly _tag: "Unread"
+        readonly file: string
+        readonly line: number
+        readonly key: ChoiceKey.Encoded
+        readonly said: string
+      }
+    | {
+        readonly _tag: "NotOffered"
+        readonly file: string
+        readonly line: number
+        readonly key: ChoiceKey.Encoded
+        readonly value: string
+      }
+    | { readonly _tag: "OpenCarries"; readonly file: string; readonly line: number; readonly key: ChoiceKey.Encoded }
+    | {
+        readonly _tag: "Mismatched"
+        readonly file: string
+        readonly line: number
+        readonly chose: WhoChose.Encoded
+        readonly asked: HowAsked.Encoded
+      }
+    | { readonly _tag: "Uncompared"; readonly problem: string }
+    | { readonly _tag: "NotCompared"; readonly why: string }
+    | { readonly _tag: "Held"; readonly fresh: number; readonly carrying: number }
+}
+
+/**
+ * One answered decision as `decisions list --against` reads it: its file, its title and its five fields.
+ *
+ * @category schemas
+ */
+export class ChoiceRow extends S.Opaque<ChoiceRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: fileKey,
+    title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
+    choice: Choice.pipe(S.annotateKey({ description: "Its who-chose fields, each as given" }))
+  }).pipe($I.annoteSchema("ChoiceRow", { description: "One answered decision with its who-chose fields" }))
+) {}
+
+/** The encoded value of `ChoiceRow`, written out. */
+export declare namespace ChoiceRow {
+  export interface Encoded {
+    readonly file: string
+    readonly title: string
+    readonly choice: Choice.Encoded
+  }
 }
 
 /**

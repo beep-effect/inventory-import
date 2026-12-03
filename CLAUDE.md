@@ -81,7 +81,13 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   `bun run check` refuses an edit). Product decisions go in the root's `decisions/` in his voice ("I chose; the agent
   recommended the same" or "I chose against the recommendation"). Architecture decisions go in the exploration's
   `decisions/`. The frontmatter is `type: Decision`, `title`, `date` and `state` (`open`, `answered` or
-  `superseded`); `bun run beep decisions list` prints them, and `bun run beep decisions move` moves an entry a
+  `superseded`), and a decision `main` does not hold yet also says who chose (`chose: benjamin`, or `orchestrator`
+  when he delegated it), how it was asked (`asked: dialog`, `chat` or `delegated`), the labels offered (`options:`, a
+  list), the one recommended (`recommended:`) and the answer (`answer:`, one of the labels, or his own words when he
+  answered outside them); an open one carries `options` and `recommended` only (both examples are in
+  `.agents/skills/grill-with-docs/ADR-FORMAT.md`; `bun run check` refuses a new decision without them). `bun run beep
+  decisions list` prints them, `bun run beep decisions list --against <packet>` those taken against the
+  recommendation, and `bun run beep decisions move` moves an entry a
   branch added to a frozen log. A decision `main` holds as answered is never edited (`bun run check` refuses it; a
   link's target may be repaired and `governs:` follows the code): a change of mind is a new answered file whose
   `supersedes:` names the old one by its path without `.md` (`#<part>` for one part of it; an open decision supersedes

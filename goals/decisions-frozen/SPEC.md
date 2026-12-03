@@ -52,7 +52,7 @@ that invents an answer or a recommendation for an old file. The typed links betw
       refuses each.
 - [x] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an
       old decision.
-- [ ] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
+- [x] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
       against the recommendation, with those it cannot tell listed as unknown.
 - [ ] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
 
