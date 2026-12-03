@@ -22,7 +22,7 @@ import { err, out } from "../../Report.schema.ts"
 import { frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
-import { inventory, irregularSentence, frozenPath } from "./Decisions.check.ts"
+import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
