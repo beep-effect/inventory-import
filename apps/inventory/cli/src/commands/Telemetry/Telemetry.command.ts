@@ -19,6 +19,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
 import type { TelemetryPorts } from "./Telemetry.rules.ts"
 import { composeArgs, noAnswer, noDocker, runningText, stopped } from "./Telemetry.rules.ts"
 
@@ -99,10 +100,15 @@ export const down = Effect.fn("telemetry.down")(function* (): Effect.fn.Return<v
  */
 export const telemetryCommand = Command.make("telemetry").pipe(
   Command.withDescription("The optional telemetry stack, in Docker"),
+  example({ words: "--help", does: "Lists the telemetry stack's commands" }),
   Command.withSubcommands([
     Command.make("up", {}, () => up()).pipe(
-      Command.withDescription("Start the telemetry stack and wait until it answers")
+      Command.withDescription("Start the telemetry stack and wait until it answers"),
+      example({ does: "Starts the telemetry stack in Docker and waits until it answers" })
     ),
-    Command.make("down", {}, () => down()).pipe(Command.withDescription("Stop the telemetry stack and remove it"))
+    Command.make("down", {}, () => down()).pipe(
+      Command.withDescription("Stop the telemetry stack and remove it"),
+      example({ does: "Stops the telemetry stack and removes it" })
+    )
   ])
 )

@@ -15,6 +15,7 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 
+import { example } from "../Door.data.ts"
 import { generatedFiles } from "../Generated.data.ts"
 import type { LiftRefused } from "../Lift.rules.ts"
 import type { TurtleRefused } from "../Turtle.rules.ts"
@@ -52,5 +53,6 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
  * @category commands
  */
 export const writeCommand = Command.make("write", {}, () => write()).pipe(
-  Command.withDescription("Write the generated Turtle files into the package from the kernel's vocabulary")
+  Command.withDescription("Write the generated Turtle files into the package from the kernel's vocabulary"),
+  example({ does: "Writes the three generated files and says how many triples each holds" })
 )

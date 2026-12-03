@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Command from "effect/cli/Command"
 
+import { example } from "../Door.data.ts"
 import { GateFailed, Machine, reason, refusalSentence } from "../Reason.service.ts"
 import { machineLive } from "../ReasonMachine.service.ts"
 
@@ -42,6 +43,7 @@ export const runReason = Effect.fn("ontology.runReason")(function* (): Effect.fn
  */
 export const reasonCommand = Command.make("reason", {}, () => runReason()).pipe(
   Command.withDescription("Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT"),
+  example({ does: "Reasons over the generated ontology and every fixture, and says which is inconsistent" }),
   Command.provide(
     machineLive.pipe(
       // A machine that cannot be built for a reason of the gate's (the pin, no cache folder) is a refusal, said as one.

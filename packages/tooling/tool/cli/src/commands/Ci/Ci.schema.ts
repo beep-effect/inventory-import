@@ -124,24 +124,24 @@ export declare namespace BaseCandidate {
  *
  * @category schemas
  */
-export const MainHeadSaid = S.TaggedUnion({
+export const StagingSaid = S.TaggedUnion({
   Says: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard output" })) },
   Stops: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard error; the job stops" })) }
-}).pipe($I.annoteSchema("MainHeadSaid", { description: "What staging's step says, and whether it stops" }))
+}).pipe($I.annoteSchema("StagingSaid", { description: "What staging's step says, and whether it stops" }))
 
 /** What staging's step says, and whether it stops. */
-export type MainHeadSaid = typeof MainHeadSaid.Type
+export type StagingSaid = typeof StagingSaid.Type
 
-/** `MainHeadSaid` on the wire. */
-export declare namespace MainHeadSaid {
-  export type Says = Extract<MainHeadSaid, { readonly _tag: "Says" }>
+/** `StagingSaid` on the wire. */
+export declare namespace StagingSaid {
+  export type Says = Extract<StagingSaid, { readonly _tag: "Says" }>
   export namespace Says {
     export interface Encoded {
       readonly _tag: "Says"
       readonly text: string
     }
   }
-  export type Stops = Extract<MainHeadSaid, { readonly _tag: "Stops" }>
+  export type Stops = Extract<StagingSaid, { readonly _tag: "Stops" }>
   export namespace Stops {
     export interface Encoded {
       readonly _tag: "Stops"
@@ -311,51 +311,6 @@ export declare namespace SecurityReport {
   }
 }
 
-/**
- * Whether staging may deploy the commit CI checked: git could not say where main is, main is at it, or main has moved.
- *
- * @category schemas
- */
-export const MainHead = S.TaggedUnion({
-  Unknown: {},
-  AtHead: {},
-  Moved: {
-    checked: S.String.pipe(S.annotateKey({ description: "The commit CI checked" })),
-    main: S.String.pipe(S.annotateKey({ description: "Where main is now" }))
-  }
-}).pipe($I.annoteSchema("MainHead", { description: "Whether the commit CI checked is still main's head" }))
-
-/**
- * The decoded value of `MainHead`.
- *
- * @category models
- */
-export type MainHead = typeof MainHead.Type
-/** `MainHead` on the wire. */
-export declare namespace MainHead {
-  export type Unknown = Extract<MainHead, { readonly _tag: "Unknown" }>
-  export namespace Unknown {
-    export interface Encoded {
-      readonly _tag: "Unknown"
-    }
-  }
-  export type AtHead = Extract<MainHead, { readonly _tag: "AtHead" }>
-  export namespace AtHead {
-    export interface Encoded {
-      readonly _tag: "AtHead"
-    }
-  }
-  export type Moved = Extract<MainHead, { readonly _tag: "Moved" }>
-  export namespace Moved {
-    export interface Encoded {
-      readonly _tag: "Moved"
-      readonly checked: string
-      readonly main: string
-    }
-  }
-  export type Encoded = Unknown.Encoded | AtHead.Encoded | Moved.Encoded
-}
-
 /** What names a release in the production job: its branch, its tag and the commit CI checked. */
 const release = {
   branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/<major>.<minor>" })),
@@ -491,6 +446,95 @@ export declare namespace ReferenceFacts {
     readonly behind: boolean
     readonly holds: boolean
   }
+}
+
+/**
+ * What staging's guard was told of the commit CI checked: the head of main's last passing push run (none when GitHub
+ * listed none), and which of the two histories holds the other.
+ *
+ * @category schemas
+ */
+export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    checked: commitKey("The commit the passing push run of main checked"),
+    passed: optionalCommit("The head of main's last passing push run; none when GitHub listed none"),
+    behind: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the checked commit's history holds the last passing one, itself included" })
+    ),
+    ahead: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the last passing commit's history holds the checked one" })
+    )
+  }).pipe($I.annoteSchema("StagingFacts", { description: "What GitHub and git said for one turn of staging" }))
+) {}
+
+/** `StagingFacts` on the wire. */
+export declare namespace StagingFacts {
+  export interface Encoded {
+    readonly checked: string
+    readonly passed?: string
+    readonly behind: boolean
+    readonly ahead: boolean
+  }
+}
+
+/**
+ * Whether staging deploys the commit CI checked: GitHub listed no passing run, the commit is the newest that passed,
+ * a newer commit of main passed already, or the two histories went apart.
+ *
+ * @category schemas
+ */
+export const StagingTurn = S.TaggedUnion({
+  Unknown: {},
+  Newest: {},
+  Passed: {
+    checked: S.String.pipe(S.annotateKey({ description: "The commit CI checked" })),
+    newer: S.String.pipe(S.annotateKey({ description: "The newer commit of main whose CI passed" }))
+  },
+  Apart: {
+    checked: S.String.pipe(S.annotateKey({ description: "The commit CI checked" })),
+    passed: S.String.pipe(S.annotateKey({ description: "The head of main's last passing push run" }))
+  }
+}).pipe(
+  $I.annoteSchema("StagingTurn", { description: "Whether the commit CI checked is the newest of main that passed" })
+)
+
+/**
+ * The decoded value of `StagingTurn`.
+ *
+ * @category models
+ */
+export type StagingTurn = typeof StagingTurn.Type
+/** `StagingTurn` on the wire. */
+export declare namespace StagingTurn {
+  export type Unknown = Extract<StagingTurn, { readonly _tag: "Unknown" }>
+  export namespace Unknown {
+    export interface Encoded {
+      readonly _tag: "Unknown"
+    }
+  }
+  export type Newest = Extract<StagingTurn, { readonly _tag: "Newest" }>
+  export namespace Newest {
+    export interface Encoded {
+      readonly _tag: "Newest"
+    }
+  }
+  export type Passed = Extract<StagingTurn, { readonly _tag: "Passed" }>
+  export namespace Passed {
+    export interface Encoded {
+      readonly _tag: "Passed"
+      readonly checked: string
+      readonly newer: string
+    }
+  }
+  export type Apart = Extract<StagingTurn, { readonly _tag: "Apart" }>
+  export namespace Apart {
+    export interface Encoded {
+      readonly _tag: "Apart"
+      readonly checked: string
+      readonly passed: string
+    }
+  }
+  export type Encoded = Unknown.Encoded | Newest.Encoded | Passed.Encoded | Apart.Encoded
 }
 
 /**

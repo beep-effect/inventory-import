@@ -30,9 +30,6 @@ import {
   ledgerBase,
   ledgerBaseOutput,
   ledgerBaseSentence,
-  mainHead,
-  mainHeadOutput,
-  mainHeadSaid,
   nightlyBody,
   nightlyLabel,
   nightlyTitle,
@@ -52,9 +49,20 @@ import {
   sharedCache,
   sharedCacheEnv,
   sharedCacheSentence,
+  stagingTurn,
+  stagingTurnOutput,
+  stagingTurnSaid,
   stickyComment
 } from "./Ci.rules.ts"
-import { BaseCandidate, MainHeadSaid, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
+import {
+  BaseCandidate,
+  ReferenceFacts,
+  RobotPin,
+  RunnerLine,
+  SecurityReport,
+  StagingFacts,
+  StagingSaid
+} from "./Ci.schema.ts"
 import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
@@ -280,24 +288,46 @@ export const testedMainStep = Effect.fn("Ci.testedMain")(function* (): Effect.fn
 })
 
 /**
- * `ci main-head <commit>`: whether staging deploys the commit CI checked, only while main is at it, handed to the
- * runner as `deploy`. When git cannot say where main is, the job stops.
+ * What GitHub and git said for one turn of staging: the head of main's last passing push run, with main fetched by
+ * name so that both commits are here, and which history holds which. A `gh` or a fetch that fails stops the step.
+ */
+const stagingFacts = Effect.fn("Ci.stagingFacts")(function* (
+  checked: string
+): Effect.fn.Return<StagingFacts, RepoError, Repo | CiGitHub> {
+  const repo = yield* Repo
+  const github = yield* CiGitHub
+  const passed = yield* github.passingPushHead("main")
+  if (O.isNone(passed)) return StagingFacts.make({ checked, behind: false, ahead: false })
+  if (passed.value === checked) return StagingFacts.make({ checked, passed, behind: true, ahead: true })
+  // Fetched by name, not by hash: a server need not hand out a commit asked for by its hash, and a commit of main
+  // that passed is in main's history.
+  const fetched = yield* repo.run("git", ["fetch", "--quiet", "--no-tags", "origin", "refs/heads/main"])
+  if (fetched.code !== 0)
+    return yield* RepoError.make({ path: "origin", message: `git could not fetch main: ${Str.trim(fetched.stderr)}` })
+  const behind = yield* gitSays(["merge-base", "--is-ancestor", passed.value, checked])
+  const ahead = yield* gitSays(["merge-base", "--is-ancestor", checked, passed.value])
+  return StagingFacts.make({ checked, passed, behind, ahead })
+})
+
+/**
+ * `ci staging-turn <commit>`: whether staging deploys the commit CI checked, which it does unless a newer commit of
+ * main passed CI already, handed to the runner as `deploy`. When GitHub or git cannot say, the job stops.
  *
  * @category programs
  */
-export const mainHeadStep = Effect.fn("Ci.mainHead")(function* (
+export const stagingTurnStep = Effect.fn("Ci.stagingTurn")(function* (
   checked: string
-): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
+): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner | CiGitHub> {
   const runner = yield* Runner
-  const said = yield* lsRemote("refs/heads/main")
-  const head = mainHead({ said, checked })
-  const line = mainHeadSaid(head)
+  const facts = yield* stagingFacts(checked)
+  const turn = stagingTurn(facts)
+  const line = stagingTurnSaid(turn)
   if (O.isSome(line))
-    yield* MainHeadSaid.match(line.value, {
+    yield* StagingSaid.match(line.value, {
       Says: ({ text }) => Console.log(text),
       Stops: ({ text }) => Effect.andThen(Console.error(text), Effect.fail(CheckFailed.make({})))
     })
-  yield* runner.output(mainHeadOutput(head))
+  yield* runner.output(stagingTurnOutput(turn))
 })
 
 /**

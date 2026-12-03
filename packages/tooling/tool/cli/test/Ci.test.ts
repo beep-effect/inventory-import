@@ -444,44 +444,65 @@ const withOrigin = Effect.fn("CiTest.withOrigin")(function* (): Effect.fn.Return
   yield* git("remote", "add", "origin", ".git/origin.git")
 })
 
-layer(TestConsole.layer)("ci main-head and ci release-head", (it) => {
+layer(TestConsole.layer)("ci staging-turn and ci release-head", (it) => {
   it.effect(
-    "staging deploys the commit main is at, not an older one, and stops when main cannot be read",
+    "staging deploys a commit unless a newer commit of main passed CI already, and stops when GitHub or git cannot say",
     () =>
       inTree(
         {},
         Effect.gen(function* () {
           yield* git("init", "-q", "-b", "main")
           const older = yield* commit("chore: the older commit")
+          const middle = yield* commit("chore: the commit CI checked")
           const head = yield* commit("chore: main's head")
+          yield* git("checkout", "-q", "-b", "aside", older)
+          const aside = yield* commit("chore: a commit main never held")
+          yield* git("checkout", "-q", "main")
           yield* withOrigin()
           yield* git("push", "-q", "origin", "main")
-          const asked = (checked: string) => step({ args: ["main-head", checked] })
-          const forHead = yield* asked(head)
-          const forOlder = yield* asked(older)
-          // A branch whose name only ends as main's does, which `git ls-remote` lists first, answers for nothing.
-          yield* git("push", "-q", "origin", `${older}:refs/heads/a/refs/heads/main`)
-          const decoy = yield* Effect.all([asked(head), asked(older)], { concurrency: 1 })
-          yield* git("push", "-q", "origin", "--delete", "a/refs/heads/main")
-          yield* git("push", "-q", "origin", "--delete", "main")
-          const gone = yield* asked(head)
+          const asked = (input: { readonly checked: string; readonly passed: O.Option<string> }) =>
+            step({ args: ["staging-turn", input.checked], github: passing(input.passed) })
+          // The commit's own run is the last that passed: main has moved on to `head`, whose run has not passed.
+          const itself = yield* asked({ checked: middle, passed: O.some(middle) })
+          // GitHub has not listed the commit's own run yet, so the last it lists is an older commit's.
+          const lagging = yield* asked({ checked: middle, passed: O.some(older) })
+          // A newer commit passed first, or the commit's run was run again later: staging does not go back.
+          const overtaken = yield* asked({ checked: middle, passed: O.some(head) })
+          const apart = yield* asked({ checked: middle, passed: O.some(aside) })
+          const none = yield* asked({ checked: middle, passed: O.none() })
+          const refused = yield* step({
+            args: ["staging-turn", middle],
+            github: {
+              passingPushHead: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
+            }
+          })
           yield* git("remote", "set-url", "origin", ".git/nowhere.git")
-          const unreachable = yield* asked(head)
-          expect(forHead).toMatchObject({ out: [], err: [], output: "deploy=true\n", ended: "ok" })
-          expect(forOlder).toMatchObject({
-            out: [`Not deploying ${older}: main is at ${head} now, and that commit's own CI run deploys staging.`],
+          const unreachable = yield* asked({ checked: middle, passed: O.some(head) })
+          expect(itself).toMatchObject({ out: [], err: [], output: "deploy=true\n", ended: "ok" })
+          expect(lagging).toMatchObject({ out: [], err: [], output: "deploy=true\n", ended: "ok" })
+          expect(overtaken).toMatchObject({
+            out: [
+              `Not deploying ${middle}: ${head}, a newer commit of main, passed CI already, and its own run deploys staging.`
+            ],
             output: "deploy=false\n",
             ended: "ok"
           })
-          expect(A.map(decoy, (ran) => ran.output)).toEqual(["deploy=true\n", "deploy=false\n"])
-          expect(gone).toMatchObject({
-            err: ["git could not say where main is, so nothing is deployed."],
+          expect(apart).toMatchObject({
+            err: [
+              `git could not say which of ${middle} and ${aside}, the last commit of main that passed CI, is newer, so nothing is deployed.`
+            ],
             output: "",
             ended: "stopped"
           })
-          expect(unreachable.ended).toBe("stopped")
-          expect(A.last(unreachable.err)).toEqual(O.some("git could not say where main is, so nothing is deployed."))
-          expect(A.some(unreachable.err, Str.includes("fatal:"))).toBe(true)
+          expect(none).toMatchObject({
+            err: ["GitHub listed no passing push run of main, so nothing is deployed."],
+            output: "",
+            ended: "stopped"
+          })
+          expect(refused.output).toBe("")
+          expect(refused.ended).not.toBe("ok")
+          expect(unreachable.output).toBe("")
+          expect(unreachable.ended).not.toBe("ok")
         })
       ),
     60_000
