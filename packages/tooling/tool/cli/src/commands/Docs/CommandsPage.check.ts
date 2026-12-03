@@ -1,7 +1,8 @@
 /**
  * The part of `docs check` that holds `docs/commands.md` to what is generated, and `docs commands --write`, which
- * writes it: the page is written from the commands' own rows (`CommandsPage.rules.ts`), every root task of
- * `turbo.json` has a row in the table of root tasks, and every row of that table names one.
+ * writes it: the page is written from the commands' own rows (`CommandsPage.rules.ts`), every law (a task of the
+ * tooling package's `turbo.json`, or a root task of the root's) has a row in the table of laws, and every row of that
+ * table names one.
  *
  * Lanes no longer edit the page; each changes its command's row beside the command
  * (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md).
@@ -33,13 +34,13 @@ const page = "docs/commands.md"
 export const commandsPageSentence: (finding: CommandsPageFinding) => Line = CommandsPageFinding.match({
   TaskUndescribed: ({ task }) =>
     err(
-      `docs:check FAIL  the root task ${task} of turbo.json has no row in ${page}'s table of root tasks. Give its command a\n` +
+      `docs:check FAIL  the law ${task} has no row in ${page}'s table of the laws of bun run check. Give its command a\n` +
         `    row of the table "check" (Command.annotate(CommandsRows, [...]) beside the command), then run\n` +
         "    bun run beep docs commands --write."
     ),
   RowWithoutTask: ({ command }) =>
     err(
-      `docs:check FAIL  the row ${command} of ${page}'s table of root tasks names no root task of turbo.json. Name the\n` +
+      `docs:check FAIL  the row ${command} of ${page}'s table of the laws of bun run check names no law. Name the\n` +
         "    task in backticks, or move the row to the table it belongs to."
     ),
   Stale: ({ file, line }) =>
@@ -52,7 +53,7 @@ export const commandsPageSentence: (finding: CommandsPageFinding) => Line = Comm
 })
 
 /**
- * The page against what is generated from the tree's rows, and the table of root tasks against `turbo.json`; with
+ * The page against what is generated from the tree's rows, and the table of laws against the laws; with
  * `write`, the page is written when it differs.
  *
  * @param input - The CLI's root command, and whether to write the page.

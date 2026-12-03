@@ -1,6 +1,7 @@
 /**
  * What the catalog's tables hold in memory, a row of each: the shapes `Catalog.memory.ts` keeps its state in.
- * Its package's own: the twins and their steps read them, and no other file does.
+ * Public because `CatalogState` names them; the twins and their steps under `internal/` read them from here. The one
+ * thing not to break: the state and every twin step read these same row shapes, declared once here.
  *
  * @packageDocumentation
  */
@@ -22,7 +23,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import { Draft } from "../Import/values/Draft.value.ts"
+import { Draft } from "./Import/values/Draft.value.ts"
 
 export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symbol }>()(
   S.Struct({

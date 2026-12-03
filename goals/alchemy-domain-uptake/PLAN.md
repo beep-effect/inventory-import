@@ -249,12 +249,12 @@ unknown.
 - Answers each move's open decisions when it opens.
 - Decides nine of the items under `none` (catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, usage-12, usage-13, web-43): each goes against a decision he answered (25, 26, 38, 39) or asks a new one, and stays `todo` until he decides it or closes it.
 - Says when module-kinds-everywhere's steps 13, 14 and 16 are in main, which catalog-02, catalog-14 and the `reply` on the four act commands wait for (his answer of 2026-11-29), and which goal goes first for each later item that edits a file steps 13 to 19 move.
-- Reads the table of the refusals' words (research 11) and the three new sentences of web-18, and says whether a held take-back is sent by itself once the items are written, and whether a row left out by a keep has no "Put back".
+- Read the table of the refusals' words (research 11) on 2026-12-03: [fifteen drafts as drafted](../../decisions/2026-12-03-fifteen-refusals-are-said-in-research-11-s-drafted-words.md), [a second Open again or Take back says nothing](../../decisions/2026-12-03-a-second-open-again-or-take-back-says-nothing.md), ["decided since" keeps today's words](../../decisions/2026-12-03-decided-since-keeps-someone-else-or-another-tab.md). Still his: the three new sentences of web-18, whether a held take-back is sent by itself once the items are written, and whether a row left out by a keep has no "Put back".
 - Reads "You left this row out.".
 - Words the refusal of an agent held below the act (access-05): today `requireRole` says "Suggestions acts for you with at most the editor role. This needs the admin role.", and `NotPermitted { required }` cannot carry the agent's cap. Nothing on screen changes until an agent capped at viewer sends a command.
 - Decides whether "Put back" on a rival of a kept row puts it back, and whether such a rival offers "Leave out" (found on screen at a2885948).
-- Enables Access on the Cloudflare account, which a pull request's preview needs (the Preview job of pull request 89 failed `access.api.error.not_enabled`).
-- Deploys the test stage the brief asks for before the Review step moves (the group act and one confirm are measured there), and the stage tests-21 runs on.
+- Enabled Access on the Cloudflare account on 2026-11-29 ([infra](../infra/PLAN.md)); previews have deployed behind it since ([where the stages stand](history/2026-12-03-access-and-deploys.md)).
+- The test stage the brief asks for is `staging`, which each push to `main` deploys. Still his: the group act and one confirm measured there ([what to measure](history/2026-12-03-access-and-deploys.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
 - Hosting: every deploy of the model's Worker and the Durable Objects (moves 2, 3 and 7) is his, as in [infra](../infra/PLAN.md).
 
 ## Not verified

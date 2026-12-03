@@ -15,5 +15,5 @@ chose the recommended option.
 - Rationale: one file is one form, so a form is found by its name and its parity test stands beside it. Rejected:
   "Split across existing kinds" (the schema in `.state.ts`, the definition in `.atoms.ts`: a form in two files that
   hold other things); "Inside `.atoms.ts` whole" (schemas in a file whose kind says atoms).
-- Lands with: step 2 of [goals/forms](../../goals/forms/PLAN.md), with the package it is written for.
+- Lands with: step 2 of [goals/forms](../../../goals/forms/PLAN.md), with the package it is written for.
 - Reverse: remove the record and move each form's file into its screen's `.atoms.ts`.

@@ -25,6 +25,9 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { decodeJsonc } from "../src/Text.schema.ts"
+import { lawPackageDir, lawsOf } from "../src/Turbo.schema.ts"
+import { TurboFile } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
@@ -49,9 +52,15 @@ const cases: ReadonlyArray<Case> = [
     label: "context contract",
     request: { name: "pricing", family: "context", layer: "contract" },
     sibling: "packages/catalog/contract",
-    siblingFiles: {},
+    siblingFiles: {
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating",
+      "turbo.json": "the mutants' tasks and their inputs come with mutants/"
+    },
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: {
+      "scripts.mutants": "comes with mutants/",
+      "scripts.mutants:sample": "comes with mutants/"
+    }
   },
   {
     label: "context domain",
@@ -142,18 +151,22 @@ const cases: ReadonlyArray<Case> = [
     shellFiles: {},
     siblingKeys: {
       bin: "the `beep` command",
-      "scripts.test:slow": "comes with the first slow test",
-      "scripts.throw:check": "a law of the check, a task of the repository CLI alone (goals/root-scripts)",
-      "scripts.words:check": "a law of the check, a task of the repository CLI alone (goals/root-scripts)"
+      "scripts.test:slow": "comes with the first slow test"
     }
   },
   {
     label: "ui-system review",
     request: { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     sibling: "packages/review",
-    siblingFiles: {},
+    siblingFiles: {
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating",
+      "turbo.json": "the mutants' tasks and their inputs come with mutants/"
+    },
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: {
+      "scripts.mutants": "comes with mutants/",
+      "scripts.mutants:sample": "comes with mutants/"
+    }
   },
   {
     label: "ui-system library",
@@ -168,6 +181,18 @@ const cases: ReadonlyArray<Case> = [
 ]
 
 const sorted = A.sort(Order.String)
+
+/** The laws the tooling package's turbo.json declares, read beside the root's. */
+const lawsHere = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TurboFile, RepoError> {
+    const text = yield* repo.text(repo.join(repo.root, file))
+    return yield* decodeJsonc(TurboFile)(file, text)
+  })
+  const root = yield* read("turbo.json")
+  const own = yield* read(`${lawPackageDir}/turbo.json`)
+  return lawsOf({ root: R.keys(root.tasks), own: R.keys(own.tasks) })
+})
 
 /** Whether a path is one of `listed`: the path itself, or under a folder named with a trailing slash. */
 const listedIn =
@@ -253,13 +278,20 @@ layer(real)("create-package parity", (it) => {
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
         const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
+        // A law's script line is the repository CLI's alone (goals/root-scripts): each law its turbo.json declares,
+        // named by that rule and not one by one.
+        const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()
+        const siblingKeys = {
+          ...each.siblingKeys,
+          ...R.fromEntries(A.map(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"]))
+        }
         expect(
           A.filter(
             R.keys(each.siblingKeys),
             (key) => !A.contains(keysOf(sibling), key) || A.contains(keysOf(shell), key)
           )
         ).toStrictEqual([])
-        expect(keysOf(shell)).toStrictEqual(A.filter(keysOf(sibling), (key) => !R.has(each.siblingKeys, key)))
+        expect(keysOf(shell)).toStrictEqual(A.filter(keysOf(sibling), (key) => !R.has(siblingKeys, key)))
       })
     )
   }

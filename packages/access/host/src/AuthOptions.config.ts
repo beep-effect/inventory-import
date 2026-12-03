@@ -31,7 +31,7 @@ import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
-import { $AccessHostId } from "./identity.ts"
+import { $AccessHostId } from "./internal/identity.ts"
 
 const $I = $AccessHostId.create("AuthOptions")
 

@@ -8,7 +8,7 @@ state: answered
 Question: beep-effect runs only the checks a kind of change can fail (its Change Profile: `docs_only` and a relevant
 flag per lane, read from the diff; and under it a verification route of 28 change atom kinds). Here every pull request
 runs every job: of the last 60 merged, 14 changed only documents and each paid a full run (#164: 674 s, every job).
-[ci-speed](../../goals/ci-speed/SPEC.md) set this aside ("no job that skips checks for documentation-only changes";
+[ci-speed](../../../goals/ci-speed/SPEC.md) set this aside ("no job that skips checks for documentation-only changes";
 AUDIT, "Looked at and set aside": "The cache gives the same saving and skips nothing"), and the shared cache is still
 off. Is that non-goal reversed; how much of beep-effect's design comes over; and what decides that a job is relevant?
 Answer: I chose each; the agent recommended the same each time.

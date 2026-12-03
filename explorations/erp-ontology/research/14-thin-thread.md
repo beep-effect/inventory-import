@@ -1,7 +1,7 @@
 ---
 type: Research
 title: The thin thread
-description: The one specification of decision 8's thin thread as it now stands: its terms, the marks on the real records, the one lift, the one question, gates 1 to 9 with a planted mistake each, the package map, and where each second-review finding is settled.
+description: "The one specification of decision 8's thin thread as it now stands: its terms, the marks on the real records, the one lift, the one question, gates 1 to 9 with a planted mistake each, the package map, and where each second-review finding is settled."
 ---
 
 # The thin thread

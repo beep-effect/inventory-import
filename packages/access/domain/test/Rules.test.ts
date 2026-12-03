@@ -69,6 +69,13 @@ describe("keepsAnAdmin", () => {
       AdminCandidate.make({ memberId: MemberId.make("mem_x"), role: "admin", linked: false })
     ]
     expect(keepsAnAdmin({ members: unlinked, member: dana, next: O.none() })).toBe(false)
+    // Where the only admin has no account yet, an editor's change takes no admin away: it is never the rule's to stop.
+    const noSignIn: ReadonlyArray<AdminCandidate> = [
+      AdminCandidate.make({ memberId: MemberId.make("mem_x"), role: "admin", linked: false }),
+      AdminCandidate.make({ memberId: sam, role: "editor", linked: true })
+    ]
+    expect(keepsAnAdmin({ members: noSignIn, member: sam, next: O.some("viewer") })).toBe(true)
+    expect(keepsAnAdmin({ members: noSignIn, member: sam, next: O.none() })).toBe(true)
     const two = [...one, AdminCandidate.make({ memberId: MemberId.make("mem_other"), role: "admin", linked: true })]
     expect(keepsAnAdmin({ members: two, member: dana, next: O.none() })).toBe(true)
   })

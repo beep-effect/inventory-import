@@ -20,18 +20,15 @@
     "./HeldItemsD1": "./src/HeldItems.adapter.ts",
     "./ItemStoreD1": "./src/ItemStore.adapter.ts",
     "./Model": "./src/Answerer.adapter.ts",
-    "./ItemRow": "./src/internal/itemRow.ts",
     "./SuggestionStoreD1": "./src/SuggestionStore.adapter.ts",
     "./AssistantLogD1": "./src/AssistantLog.adapter.ts",
     "./ModelAllowance": "./src/ModelAllowance.adapter.ts",
-    "./AuditLine": "./src/internal/auditLine.ts",
     "./CatalogTest": "./src/CatalogTest.test-layer.ts",
-    "./ImportRows": "./src/internal/importRows.ts",
-    "./Pieces": "./src/internal/pieces.ts",
     "./UploadMetrics": "./src/Upload.metrics.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run"
   },

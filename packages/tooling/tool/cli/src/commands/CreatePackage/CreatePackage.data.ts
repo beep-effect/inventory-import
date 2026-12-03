@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { encodedWriteScript } from "../Laws/Encoded.check.ts"
 import {
   beepOf,
   composerOf,
@@ -115,6 +116,7 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      "encoded:write": encodedWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
@@ -275,7 +277,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // imports of every aggregate and decision, and fails on a file no input here reads. Turbo runs it once the",
     "    // package has a `prove` script, with its first proof.",
     '    "prove": {',
-    '      "dependsOn": ["//#patches:installed"],',
+    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',
@@ -297,7 +299,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // the package has a `verify` script.",
     '    "verify": {',
     '      "env": ["CI", "UPDATE_VERIFY_LOCK"],',
-    '      "dependsOn": ["//#patches:installed"],',
+    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',

@@ -32,9 +32,11 @@ import {
   activity,
   columns,
   columnsUnmatched,
+  guessedNameKind,
   makeRows,
   problemKinds,
-  recheck
+  recheck,
+  weakNameRows
 } from "@inventory/review/fixtures/fabrication"
 import { Button } from "@inventory/ui/components/button"
 import {
@@ -63,7 +65,8 @@ const GalleryState = LiteralKit([
   "error",
   "big",
   "parent",
-  "months"
+  "months",
+  "weak"
 ]).annotate({ description: "A case of the review gallery" })
 
 /** One of the gallery's cases. */
@@ -83,7 +86,8 @@ const stateLabel = GalleryState.match({
   error: () => "Error",
   big: () => "5,000 rows",
   parent: () => "Records with a parent",
-  months: () => "One line, several records"
+  months: () => "One line, several records",
+  weak: () => "A weak name guess"
 })
 
 /** The selected gallery case, including the existing starting view for an absent or unknown URL state. */
@@ -261,7 +265,9 @@ const galleryRows = Atom.map(galleryState, (state): ReadonlyArray<ReviewRow> =>
       error: () => [],
       parent: () => [],
       months: () => [],
-      settled: () => storedRows
+      settled: () => storedRows,
+      // Twelve clean rows and two with no name, each with a model's guess its guard rated low: typed, guess offered.
+      weak: () => [...makeRows({ size: 12, clean: true }), ...weakNameRows]
     },
     () => [
       ...makeRows({
@@ -281,7 +287,11 @@ const galleryColumns = Atom.map(galleryState, (state) =>
 )
 const galleryRecheck = Atom.make(O.some(recheck))
 const galleryKinds = Atom.map(galleryState, (state): ReadonlyArray<ProblemKind> =>
-  GalleryState.is.elsewhere(state) ? elsewhereKinds : problemKinds
+  GalleryState.matchOrElse(
+    state,
+    { elsewhere: () => elsewhereKinds, weak: () => [...problemKinds, guessedNameKind] },
+    () => problemKinds
+  )
 )
 const monthKinds = Atom.make<ReadonlyArray<ProblemKind>>(problemKinds)
 const galleryLooking = Atom.map(galleryState, GalleryState.is.readonly)

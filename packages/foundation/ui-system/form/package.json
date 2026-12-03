@@ -12,10 +12,12 @@
     "./*.value": "./src/*.value.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.atoms": "./src/*.atoms.ts",
-    "./*.browser": "./src/*.browser.ts"
+    "./*.browser": "./src/*.browser.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../../.oxlintrc.shadcn.jsonc src && exit $lint",
     "test": "vitest run"
   },

@@ -1,5 +1,8 @@
+import { RegistryContext } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -8,11 +11,13 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, expect, it, vi } from "vitest"
 
+import { ListTable } from "@inventory/ui/ListTable.component"
 import type { ListTableCellHeaderProps } from "@inventory/ui/ListTableCell.component"
 import { ListTableCell, ListTableCellHeader } from "@inventory/ui/ListTableCell.component"
 
 import type { ListColumn, ListDrawing } from "../src/ListTable.runtime.ts"
 import { makeList } from "../src/ListTable.runtime.ts"
+import { HistoryWindow } from "./support/History.twin.ts"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
@@ -107,4 +112,57 @@ it("offers every value a facet column has, a value such as __proto__ included, w
     { label: "constructor", value: "constructor", count: 1 }
   ])
   registry.dispose()
+})
+
+/**
+ * A whole `ListTable` drawn in a fresh registry on a window at `address`, `width` pixels wide, as the names of the rows
+ * it shows in order and whether it offers the Sort menu (DECISIONS.md "Known wrong or missing", line 2).
+ */
+const listShown = (input: { readonly address: string; readonly width: number; readonly urlState: boolean }) => {
+  vi.stubGlobal("window", Object.assign(new HistoryWindow(input.address), { innerWidth: input.width }))
+  const registry = AtomRegistry.make()
+  const markup = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(
+      RegistryContext.Provider,
+      { value: registry },
+      React.createElement(ListTable<Person>, {
+        caption: "People in the organization",
+        searchLabel: "Search people",
+        columns: Atom.make(A.take(columns, 1)),
+        rows: Atom.make(A.map(["Ada", "Bob", "Cara"], (name): Person => ({ ...ada, name }))),
+        rowKey: (row) => row.name,
+        empty: "Nobody is here yet.",
+        urlState: input.urlState
+      })
+    )
+  )
+  registry.dispose()
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+  return {
+    names: A.map(
+      A.sort(
+        A.flatMap(["Ada", "Bob", "Cara"], (name) =>
+          O.match(Str.indexOf(`>${name}<`)(markup), {
+            onNone: () => [],
+            onSome: (at) => [[at, name] as const]
+          })
+        ),
+        Order.mapInput(Order.Number, ([at]: readonly [number, string]) => at)
+      ),
+      ([, name]) => name
+    ),
+    sortMenu: Str.includes('aria-label="Sort"')(markup) || Str.includes(">Sort<")(markup)
+  }
+}
+
+it("reads its search and order from the address when it is the page, so a refresh keeps them", () => {
+  const address = "https://inventory.test/people?search=a&sort=name.desc"
+  expect(listShown({ address, width: 1440, urlState: true }).names).toEqual(["Cara", "Ada"])
+  // A list that is not the page keeps them in its own atoms: the address is not its to read.
+  expect(listShown({ address, width: 1440, urlState: false }).names).toEqual(["Ada", "Bob", "Cara"])
+})
+
+it("offers the Sort menu over its cards on a phone, where there are no headings to sort by", () => {
+  expect(listShown({ address: "https://inventory.test/people", width: 390, urlState: true }).sortMenu).toBe(true)
+  expect(listShown({ address: "https://inventory.test/people", width: 1440, urlState: true }).sortMenu).toBe(false)
 })

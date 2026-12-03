@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
-import { personName } from "../../internal/Described.ts"
+import { personName } from "../../internal/described.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"

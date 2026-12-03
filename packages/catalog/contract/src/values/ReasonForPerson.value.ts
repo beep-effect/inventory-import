@@ -1,0 +1,22 @@
+/**
+ * The sentence every error of the contract carries, described once. Public because each rejection's signature names
+ * it; annotation only, so it stays a plain string on the wire and a stored or sent sentence decodes as it did.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+/**
+ * The sentence every error of the contract carries. Written for the person, so a screen can show it as it is; it
+ * never repeats what the request sent.
+ */
+export const ReasonForPerson = S.String.annotate({
+  description: "What happened and what to do, in words for the person. A screen can show it as it is"
+})
+/** The decoded value of `ReasonForPerson`. */
+export type ReasonForPerson = typeof ReasonForPerson.Type
+/** `ReasonForPerson` on the wire. */
+export declare namespace ReasonForPerson {
+  export type Encoded = string
+}

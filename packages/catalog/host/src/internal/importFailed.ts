@@ -19,8 +19,8 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { ActivityLine, Line } from "./auditLine.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import { storageRefused } from "./storage.ts"
 
 /** The member that writes a failed attempt's line. */

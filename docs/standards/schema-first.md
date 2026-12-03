@@ -357,8 +357,10 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 - **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
   `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
   the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
-  Git ignores it: turbo's `//#encoded:write` (`bun run beep laws encoded --write`) writes it before every type-check
-  and test, so it is never edited by hand and never committed (goals/merge-conflicts, step 3).
+  Git ignores it: the package's turbo task `encoded:write` (`beep-cli laws encoded --write --package .`) writes it
+  before the package's type-check, tests and build, so it is never edited by hand and never committed
+  (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
+  replayable (goals/ci-cache, step 7); `bun run beep laws encoded --write` writes every package's by hand.
 
 Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `bun run beep laws opaque-structs` (`opaque-structs:check`) refuses a named struct schema.
