@@ -34,6 +34,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { browserTimeZone } from "@beep/locale/ReaderRequest"
 import { throwInTest } from "@beep/test-throw"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -337,7 +338,7 @@ describe("an upload", () => {
           method: "DELETE",
           keepalive: true,
           headers: {
-            "x-reader-time-zone": Intl.DateTimeFormat().resolvedOptions().timeZone
+            "x-reader-time-zone": browserTimeZone()
           }
         }
       ])
