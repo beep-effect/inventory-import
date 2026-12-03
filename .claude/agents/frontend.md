@@ -45,14 +45,14 @@ only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packa
 `@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
 `Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/Assistant/TableAssistant.component.tsx`). The pages to copy
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
-`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`UploadStep.screen.tsx`,
+`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`Upload/UploadStep.screen.tsx`,
 `Match/MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `Import/ImportPage.screen.tsx`);
 in `packages/access/web/src`, `People/PeoplePage.screen.tsx` (its table's cells in `People/PeopleTable.component.tsx`, its columns in `People/PeopleTable.atoms.ts`); in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.
-The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
+The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload/Upload.atoms.ts`) read
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
-`SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
+`SheetChooser` (`packages/catalog/web/src/Upload/SheetChooser.component.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgress/SavedProgress.hook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
 `@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
