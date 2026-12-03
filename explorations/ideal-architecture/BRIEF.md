@@ -9,6 +9,9 @@ description: The goal beep-csv, step 4 of the order of work. A canonical CSV tab
 Status, 2026-11-29: signed; the goal [beep-csv](../../goals/beep-csv/SPEC.md) is done, and the packet graduated
 ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). The text below is as signed.
 
+Note, 2026-12-03: the `src/index.ts` barrels this brief lists were removed by module-taxonomy decision 33, and
+[the public-surface standard](../../docs/standards/internals.md) (PS-5) has no barrel at all. The text is as signed.
+
 Step 4 of the order of work in [README.md](README.md). It rests on the answered decisions "CSV scope", "CSV default",
 "file naming", "shared kit" and "strictness" in [DECISIONS.md](DECISIONS.md), and on section 3 of
 [research/04-beep-direction.md](research/04-beep-direction.md). Where this brief and the report differ, this brief is
