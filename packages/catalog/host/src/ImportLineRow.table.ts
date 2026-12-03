@@ -23,7 +23,8 @@ export const importLineRow = sqliteTable(
     actorName: text("actorName").notNull(),
     action: text("action").notNull(),
     detail: text("detail").notNull(),
-    createdAt: text("createdAt").notNull()
+    createdAt: text("createdAt").notNull(),
+    fact: text("fact")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),

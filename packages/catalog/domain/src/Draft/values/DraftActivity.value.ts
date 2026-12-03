@@ -4,9 +4,12 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
  * The member and the words recorded when an import is reopened or removed.
@@ -16,6 +19,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  */
 export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: unique symbol }>()(
   S.Struct({
+    fact: ActivityFact.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     kind: S.tag("Import"),
     by: S.String.pipe(S.annotateKey({ description: "The id of the member who reopened or removed the import" })),
     action: LiteralKit(["ReopenedAnImport", "RemovedAnImport"]).pipe(
@@ -27,6 +31,7 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
 
 export declare namespace DraftActivity {
   export interface Encoded {
+    readonly fact?: ActivityFact.Encoded
     readonly kind: "Import"
     readonly by: string
     readonly action: "ReopenedAnImport" | "RemovedAnImport"

@@ -1,6 +1,6 @@
 {
   "packages/catalog/host/src/HeldItems.adapter.ts#@since": 1,
-  "packages/catalog/host/src/ImportBatchStore.adapter.ts#@since": 3,
+  "packages/catalog/host/src/ImportBatchStore.adapter.ts#@since": 2,
   "packages/catalog/host/src/ImportResultStore.adapter.ts#@since": 1,
   "packages/catalog/host/src/ImportStore.adapter.ts#@beep": 1,
   "packages/catalog/host/src/ItemRowStore.adapter.ts#@since": 1,

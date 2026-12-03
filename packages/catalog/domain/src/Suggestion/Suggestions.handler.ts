@@ -24,6 +24,7 @@ import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
@@ -226,6 +227,13 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
     StoreSuggestions.make({
       draft: input.importId,
       suggestions,
+      fact: O.some(
+        SuggestionAnswer.match(proposed.answeredBy, {
+          Model: ({ model }) =>
+            ActivityFact.cases.SuggestionsByModel.make({ fileName: input.fileName, count: n, model }),
+          Rules: () => ActivityFact.cases.SuggestionsByRules.make({ fileName: input.fileName, count: n })
+        })
+      ),
       audit: Activity.make({
         id: ActivityId.make(id),
         organizationId: actor.organizationId,

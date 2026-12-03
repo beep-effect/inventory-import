@@ -4,9 +4,12 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
  * **Details**
@@ -22,6 +25,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  */
 export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly brand: unique symbol }>()(
   S.Struct({
+    fact: ActivityFact.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     kind: S.tag("Match"),
     id: S.String.check(S.isUUID(4)).pipe(
       S.annotateKey({ description: "The line's key, worked out from the import and the match's matching, as a UUID" })
@@ -42,6 +46,7 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
 
 export declare namespace DraftMatchActivity {
   export interface Encoded {
+    readonly fact?: ActivityFact.Encoded
     readonly kind: "Match"
     readonly id: string
     readonly by: string

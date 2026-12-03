@@ -350,6 +350,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect((yield* dana.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json).toContainEqual(
         expect.objectContaining({
           action: "UploadedAFile",
+          actionLabel: "Uploaded a file",
           detail: expect.stringContaining("example-works-only.csv")
         })
       )

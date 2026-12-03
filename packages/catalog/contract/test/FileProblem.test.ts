@@ -82,6 +82,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("finishUpload", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
     .handle("discardUpload", unexpected)
     .handle("get", unexpected)
+    .handle("download", unexpected)
     .handle("table", unexpected)
     .handle("match", unexpected)
     .handle("suggest", unexpected)

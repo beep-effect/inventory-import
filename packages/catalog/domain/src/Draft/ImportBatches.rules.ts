@@ -20,6 +20,7 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"
@@ -159,12 +160,12 @@ export const rowCame: {
     Ready: (one): RowCame => written(one.sku, "Created"),
     Already: (one): RowCame => ({
       outcome: "Already",
-      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      reason: typeof one.reason === "string" ? OutcomeReason.cases.AsWritten.make({ text: one.reason }) : one.reason,
       decidedBy: DecidedBy.cases.Nobody.make({})
     }),
     NotImported: (one): RowCame => ({
       outcome: "NotImported",
-      reason: OutcomeReason.cases.AsWritten.make({ text: one.reason }),
+      reason: typeof one.reason === "string" ? OutcomeReason.cases.AsWritten.make({ text: one.reason }) : one.reason,
       decidedBy: one.decidedBy
     })
   })
@@ -203,6 +204,7 @@ export const importedLine = (input: {
   readonly updated: number
   readonly fileName: string
 }) => ({
+  fact: O.some(ActivityFact.cases.Imported.make(input)),
   action: "ImportedItems" as const,
   detail: `Created ${input.created} items${input.updated === 0 ? "" : ` and replaced ${input.updated}`} from ${input.fileName}`
 })
@@ -234,6 +236,7 @@ export const takenBackLine = (input: {
   readonly kept: number
   readonly fileName: string
 }) => ({
+  fact: O.some(ActivityFact.cases.TookBack.make(input)),
   action: "TookBackAnImport" as const,
   detail:
     `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
@@ -299,7 +302,7 @@ export const confirmWrote = (input: {
       sku: row.sku,
       name: row.name,
       ...came,
-      reason: englishFailure(came.reason)
+      reason: OutcomeReason.guards.AsWritten(came.reason) ? came.reason.text : came.reason
     })
   })
   // The rows that write an item (`plannedItems` in the confirm's rules) and were not skipped.
@@ -337,8 +340,10 @@ export const afterWalk: {
 } = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
-    ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
-    : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome)) && Str.isEmpty(row.reason)
+    ? BatchOutcome.make({ ...row, reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) })
+    : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
+        && typeof row.reason === "string"
+        && Str.isEmpty(row.reason)
       ? BatchOutcome.make({ ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
       : row
 })

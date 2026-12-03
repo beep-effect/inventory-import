@@ -3,7 +3,6 @@
   "packages/catalog/domain/src/Catalog.model.ts#@since": 5,
   "packages/catalog/domain/src/Catalog.rules.ts#@since": 27,
   "packages/catalog/domain/src/CommandText.rules.ts#@since": 1,
-  "packages/catalog/domain/src/Confirm/Confirm.rules.ts#@example": 1,
   "packages/catalog/domain/src/Confirm/ConfirmChanged.rules.ts#@example": 1,
   "packages/catalog/domain/src/Confirm/values/StagedReplacement.value.ts#@since": 1,
   "packages/catalog/domain/src/Draft/DraftReview.rules.ts#@since": 1,

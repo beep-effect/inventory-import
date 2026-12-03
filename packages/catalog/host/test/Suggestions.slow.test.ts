@@ -28,9 +28,10 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "returns only the new suggestion when another entry in the batch conflicts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
-      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
+      const sql = yield* SqlClient.SqlClient
       const store = yield* SuggestionStore
       const draft = yield* startDraft
       const first = Suggestion.cases.Name.make({
@@ -41,7 +42,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         to: "Winning name",
         by: suggestedByRule,
         confidence: "Medium",
-        basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
+        basis: ProposalEvidence.cases.NameFromDescription.make({ row: 2, description: "Winning name" })
       })
       const losing = Suggestion.cases.Name.make({
         ...first,
@@ -67,6 +68,18 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       expect(made).toEqual([newRow])
       expect(stored).toHaveLength(2)
       expect(stored).toEqual(expect.arrayContaining([first, newRow]))
+      const columns = yield* sql`SELECT basisFormat, json_extract(basis, '$._tag') AS tag,
+        json_extract(basis, '$.row') AS sourceRow FROM importSuggestion WHERE id = ${first.id}`
+      expect(columns).toEqual([{ basisFormat: "Case", tag: "NameFromDescription", sourceRow: 2 }])
+      const earlier = '{"_tag":"NameFromDescription","row":2,"description":"Winning name"}'
+      yield* sql`UPDATE importSuggestion SET basisFormat = NULL, basis = ${earlier} WHERE id = ${first.id}`
+      const listedEarlier = yield* store.list(draft, editor.organizationId)
+      expect(listedEarlier).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: first.id, basis: ProposalEvidence.cases.Legacy.make({ text: earlier }) }),
+          newRow
+        ])
+      )
     })
   )
   it.effect(

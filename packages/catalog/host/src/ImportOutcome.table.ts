@@ -28,7 +28,8 @@ export const importOutcome = sqliteTable(
     outcome: text("outcome").notNull(),
     reason: text("reason").notNull(),
     decidedBy: text("decidedBy"),
-    decidedByName: text("decidedByName")
+    decidedByName: text("decidedByName"),
+    reasonFormat: text("reasonFormat")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.importId, t.rowNumber, t.part] }),

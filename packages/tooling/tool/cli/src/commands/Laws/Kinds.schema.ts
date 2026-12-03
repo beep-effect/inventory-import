@@ -620,9 +620,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   catalog: Kind.make({
     declares: "the words for the cases of a schema",
-    heldBy: ["contract", "client"],
+    heldBy: ["contract", "client", "kernel"],
     importedBy: everyone,
-    exportedBy: ["contract"]
+    exportedBy: ["contract", "kernel"]
   }),
   contract: Kind.make({
     declares: "the context's HTTP groups; in an app, the Api that joins them",

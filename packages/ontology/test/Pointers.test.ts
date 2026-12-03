@@ -4,7 +4,7 @@
  * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
  *
  * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, with
- * the failure reference of the observability packet: twenty-three rows over five records, each mark built with the
+ * the failure reference of the observability packet: twenty-four rows over five records, each mark built with the
  * kernel's helper that writes it and turned into a reading by the same reader, so no annotation key
  * is written here by hand.
  *
@@ -110,6 +110,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [activity, "actorId", aboutProperty("inv:recordedActor")],
   [activity, "actorName", noTerm("Screen")],
   [activity, "action", aboutProperty("inv:action")],
+  [activity, "actionLabel", noTerm("Screen")],
   [activity, "detail", noTerm("Screen")],
   [
     activity,
@@ -245,9 +246,9 @@ describe("gate 5, record pointers", () => {
     })
   )
 
-  it("states twenty-three placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(23)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(23)
+  it("states twenty-four placements, every field of the five records once", () => {
+    expect(placements).toHaveLength(24)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(24)
   })
 })
 
