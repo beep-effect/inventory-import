@@ -654,6 +654,21 @@ export const kinds: Readonly<Record<string, Kind>> = {
     elsewhere: { driver: "the settings a driver is made with, as schemas a host fills from its Config" },
     importedBy: ["host", "app"]
   }),
+  // What is stored, declared with Drizzle, in its context's host (explorations/ideal-architecture, decisions of
+  // 2026-12-03: a table is its own kind, and tables live in each context's host). Another context's host may import a
+  // `.table.ts` and nothing else of it, so a foreign key across contexts is typed (`laws boundaries`), and the app may
+  // load one, as it loads a host. drizzle-kit reads them by a glob of `*.table.ts`, never a barrel.
+  table: Kind.make({
+    declares:
+      "one Drizzle table, the file named in PascalCase for it, its const exported under the SQL table name, with its indexes and checks",
+    heldBy: ["host"],
+    importedBy: ["host", "app"]
+  }),
+  relations: Kind.make({
+    declares: "the Drizzle relations of a context's tables, which a query reads",
+    heldBy: ["host"],
+    importedBy: ["host", "app"]
+  }),
   // Screens. What each UI kind's file holds is the sentence of goals/ui-grammar, "The grammar"; the layers that hold
   // each are the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29 and 2026-11-30).
   screen: Kind.make({

@@ -13,3 +13,6 @@ first, and chose it.
 - Rationale: one table import in a contract would ship sqlite-core to the browser. Rejected: "no law; review holds it".
 - Lands with: [goals/drizzle](../../../goals/drizzle/PLAN.md).
 - Reverse: drop the law's row.
+
+Widened 2026-12-03: `apps/inventory/test/server/` and `apps/model/src/` may import Drizzle and a host's tables too
+([drizzle is allowed in the app's server tests and the model Worker](2026-12-03-drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker.md)).
