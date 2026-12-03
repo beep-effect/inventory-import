@@ -13,8 +13,8 @@
  * is the decisions check's (`decisions`).
  *
  * Held: a decision `main` holds as `answered` or `superseded` (a superseded one was answered first). One `main` holds
- * as `open` may be answered, and a decision `main` does not hold comes in whole. A decision removed, or moved (a rename
- * reads as its old path gone), is refused.
+ * as `open` may be answered, and a decision `main` does not hold comes in whole. A missing decision must match exactly one new file under the same rules,
+ * and the new file must belong to that decision alone.
  *
  * Compared with `main`, not with a hash as the frozen logs are, and on a branch of Markdown alone too, which the plan
  * law leaves, since every change to a decision is Markdown: the base and the files changed are `againstMain`'s, the
@@ -90,7 +90,14 @@ export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.ma
       base,
       said: `${file}'s frontmatter no longer reads as a YAML mapping, and main holds it as answered.`
     }),
-  Removed: ({ file, base }) => refused({ file, base, said: `${file} is gone, and main holds it as answered.` }),
+  Removed: ({ file, base, matches }) =>
+    refused({
+      file,
+      base,
+      said: A.isReadonlyArrayEmpty(matches)
+        ? `${file} is gone, and main holds it as answered. A move requires one matching new file; a rename may not change the decision.`
+        : `${file} is gone and its rename is ambiguous. Each missing decision needs its own single new path. Matching paths: ${A.join(matches, ", ")}.`
+    }),
   Uncompared: ({ problem }) => err(`docs:check FAIL  the decisions could not be compared with main: ${problem}`),
   NotCompared: ({ why }) => out(`docs:check OK  the decisions were not compared with main: ${why}`),
   Held: ({ decisions }) =>
@@ -289,29 +296,51 @@ export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Retu
   if (MainBase.guards.Uncompared(found)) return [FreezeFinding.cases.Uncompared.make({ problem: found.problem })]
   if (MainBase.guards.NotCompared(found)) return [FreezeFinding.cases.NotCompared.make({ why: found.why })]
   const files = A.sort(A.filter(found.changed, isDecisionFile), Order.String)
-  const read = yield* Effect.forEach(
-    files,
-    Effect.fnUntraced(function* (file: string): Effect.fn.Return<O.Option<ReadonlyArray<FreezeFinding>>, RepoError> {
-      const shown = yield* repo.run("git", ["show", `${found.base}:${file}`])
-      if (shown.code !== 0) return O.none()
-      const path = repo.join(repo.root, file)
-      if (!(yield* repo.exists(path))) {
-        return O.some(
-          O.exists(mappingOf(shown.stdout), (main) => isHeld(main.fields))
-            ? [FreezeFinding.cases.Removed.make({ file, base: found.base })]
-            : A.empty<FreezeFinding>()
-        )
+  const base = found.base
+  let added = R.empty<string, string>()
+  let missing = R.empty<string, string>()
+  let findings = A.empty<FreezeFinding>()
+  let compared = 0
+  for (const file of files) {
+    const shown = yield* repo.run("git", ["show", `${base}:${file}`])
+    const path = repo.join(repo.root, file)
+    const exists = yield* repo.exists(path)
+    if (shown.code !== 0) {
+      if (exists) {
+        const after = yield* repo.text(path)
+        added = R.set(added, file, after)
       }
-      const before = shown.stdout
-      if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) return O.none()
+      continue
+    }
+    const before = shown.stdout
+    if (!O.exists(mappingOf(before), (main) => isHeld(main.fields))) continue
+    compared++
+    if (exists) {
       const after = yield* repo.text(path)
-      return O.some(decisionAgainstMain({ file, base: found.base, before, after }))
-    }),
-    { concurrency: 1 }
+      findings = A.appendAll(findings, decisionAgainstMain({ file, base, before, after }))
+    } else {
+      missing = R.set(missing, file, before)
+    }
+  }
+  const matches = R.map(missing, (before) =>
+    R.keys(
+      R.filter(
+        added,
+        (after, file) => before === after || A.isReadonlyArrayEmpty(decisionAgainstMain({ file, base, before, after }))
+      )
+    )
   )
-  const compared = A.getSomes(read)
-  const findings = A.flatten(compared)
+  const sources = A.groupBy(A.flatten(R.values(matches)), (path) => path)
+  for (const [file, paths] of R.toEntries(matches)) {
+    if (
+      A.isReadonlyArrayNonEmpty(paths) &&
+      A.length(paths) === 1 &&
+      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => A.length(owners) === 1)
+    )
+      continue
+    findings = A.append(findings, FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
+  }
   return A.isReadonlyArrayNonEmpty(findings)
     ? findings
-    : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: A.length(compared) }))
+    : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: compared }))
 })

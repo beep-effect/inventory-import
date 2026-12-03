@@ -616,6 +616,9 @@ export const FreezeFinding = S.TaggedUnion({
   },
   Removed: {
     file: fileKey,
+    matches: S.Array(fileKey).pipe(
+      S.annotateKey({ description: "Matching new paths when a unique move cannot be established" })
+    ),
     base: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
     )
@@ -660,7 +663,12 @@ export declare namespace FreezeFinding {
         readonly key: string
       }
     | { readonly _tag: "FrontmatterLost"; readonly file: string; readonly base: string }
-    | { readonly _tag: "Removed"; readonly file: string; readonly base: string }
+    | {
+        readonly _tag: "Removed"
+        readonly file: string
+        readonly base: string
+        readonly matches: ReadonlyArray<string>
+      }
     | { readonly _tag: "Uncompared"; readonly problem: string }
     | { readonly _tag: "NotCompared"; readonly why: string }
     | { readonly _tag: "Held"; readonly decisions: number }

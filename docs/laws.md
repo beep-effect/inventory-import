@@ -40,7 +40,10 @@ copied tests included, with no override.
   a key `main` lacks added, `governs:` changed, added or taken away (it follows the code that cites the decision:
   `explorations/knowledge-format/decisions/2026-12-03-the-freeze-skips-governs.md`), a link's destination changed (its
   text and every other character kept; an autolink's address is its text, and stays), and the marks
-  `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
+  `bun run beep decisions supersede` writes. An answered or superseded file may move when exactly one new decision
+  file matches under those same rules, that file matches only one missing decision, and every link to it resolves
+  ([the rename decision](../explorations/documentation/decisions/2026-12-03-a-frozen-decision-may-be-renamed-with-its-words-unchanged.md)).
+  A change of mind is a new decision whose `supersedes:` lists what it
   replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
   entry must name a decision file other than its own, and no ring of decisions may each supersede the next whole;
   a decision whose state is `open` supersedes nothing (its `supersedes:` is refused, and the command marks nothing for
