@@ -2,7 +2,7 @@
 type: Goal
 title: "traits"
 description: Traits set up in one pull request as the advisory judge of five crispen rules no law can decide, on a decision model that answers the same every call, for Claude Code and Codex.
-status: active
+status: done
 from: explorations/traits
 ---
 
@@ -40,22 +40,23 @@ from `effect-first-development` or `schema-first-development`; an edit to those 
 
 ## Acceptance
 
-- [ ] `bun run check` passes with `traits@0.5.17` and `@effect/ai-openrouter@4.2.0` in the root catalog and one copy
+- [x] `bun run check` passes with `traits@0.5.17` and `@effect/ai-openrouter@4.2.0` in the root catalog and one copy
       of `effect` in `node_modules`.
-- [ ] `traits.ts` is at the root with each Effect module imported from its own path, the model
+- [x] `traits.ts` is at the root with each Effect module imported from its own path, the model
       `perplexity/pplx-decider-v1.2`, and `excludes` for `.repos/**`, `.claude/**`, `**/dist/**` and the vendored kit.
-- [ ] `.agents/traits/` holds the five files, each equal to its block in research 04 (`diff` shows nothing), and a
+- [x] `.agents/traits/` holds the five files, each equal to its block in research 04 (`diff` shows nothing), and a
       `.gitignore` for `traits.sqlite` and `traits.sqlite-*`.
-- [ ] `.agents/skills/traits/SKILL.md` exists with links in `.claude/skills` and `.codex/skills`, points at
+- [x] `.agents/skills/traits/SKILL.md` exists with links in `.claude/skills` and `.codex/skills`, points at
       `node_modules/traits/skills/traits/`, and states the three differences of the brief's step 4.
-- [ ] The `traits` server is listed in `.mcp.json` and `.codex/config.toml`, and started as listed it answers
+- [x] The `traits` server is listed in `.mcp.json` and `.codex/config.toml`, and started as listed it answers
       `tools/list` with `derive_trait` and `check_traits` and logs no `TraitParseError`.
-- [ ] `docs/standards/traits.md` exists, is listed in `docs/standards/index.md`, and `docs/agents.md` has the
+- [x] `docs/standards/traits.md` exists, is listed in `docs/standards/index.md`, and `docs/agents.md` has the
       skill's row; `backend`, `frontend` and `domain` in `.claude/agents/` each name the check. `bun run docs:check`
       passes.
-- [ ] One `check_traits` call on `packages/review/src/Draft/values/Counts.value.ts` was made in a Claude Code session
+- [x] One `check_traits` call on `packages/review/src/Draft/values/Counts.value.ts` was made in a Claude Code session
       and one in a Codex session; the pull request quotes what each returned.
-- [ ] The time the server takes to start, its `bun install --frozen-lockfile` included, is written in PLAN.md.
+- [x] The time the server takes to start, its `bun install --frozen-lockfile` included, is written down: 2.2 s to
+      6.4 s ([history](history/2026-12-03-setup.md); a plan on `main` takes no new prose from a code branch).
 
 ## Decisions
 

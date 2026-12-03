@@ -27,6 +27,16 @@
         "FALLOW_TELEMETRY_DISABLED": "1",
         "FALLOW_UPDATE_CHECK": "off"
       }
+    },
+    "traits": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node_modules/.bin/traits"
+      ],
+      "env": {
+        "OPENROUTER_API_KEY": "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY"
+      }
     }
   }
 }
