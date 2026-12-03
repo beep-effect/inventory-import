@@ -31,7 +31,7 @@ import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/ag
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
-import { openWriter, writePartition } from "./Parquet.task.ts"
+import { openParquet, writePartition } from "./Parquet.task.ts"
 
 type Failure = PlatformError.PlatformError | S.SchemaError | RebuildStopped
 type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest
@@ -221,7 +221,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const tables = path.join(staging, "tables")
   yield* fs.makeDirectory(tables)
   const counts = R.map(WitnessTable.Enum, (): number => 0)
-  const connection = yield* openWriter()
+  const connection = yield* openParquet()
   const write = Effect.fnUntraced(function* (input: {
     readonly key: string
     readonly batch: DatedRows

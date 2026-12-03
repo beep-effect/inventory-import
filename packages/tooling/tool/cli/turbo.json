@@ -1060,7 +1060,7 @@
       "outputs": []
     },
     // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
-    // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `sort-imports:fix` repairs code.
+    // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `bun run beep laws sort-imports --fix` repairs code.
     "sort-imports:check": {
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
@@ -1257,7 +1257,7 @@
       "outputs": []
     },
     // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.jsonc`,
-    // from the root); `type-imports:fix` repairs code.
+    // from the root); `bun run beep laws type-imports --fix` repairs code.
     "type-imports:check": {
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.type-imports.jsonc",

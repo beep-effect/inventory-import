@@ -21,9 +21,7 @@ import { listPeople } from "@inventory/access-domain/People/People.handler"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
-import { $AccessDomainId } from "../src/internal/identity.ts"
-
-const $I = $AccessDomainId.create("test/Rules.test")
+import { $I } from "../src/internal/identity.ts"
 
 const runs = { arbitrary: { runs: 100 } }
 const Candidates = S.Array(AdminCandidate).check(S.isMaxLength(6))
@@ -87,7 +85,7 @@ describe("handlersOf", () => {
     /** A number it holds. */
     readonly n: number
   }
-  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()($I`Elsewhere`) {}
+  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()($I.id("Elsewhere")) {}
   const outside = Effect.fnUntraced(function* (): Effect.fn.Return<number, never, Elsewhere> {
     const elsewhere = yield* Elsewhere
     return elsewhere.n

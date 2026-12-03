@@ -6,14 +6,11 @@
 
 import { Email } from "@beep/schema/Email"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
-
-// The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
-const $I = $AccessDomainId.create("Session/SignUp")
+import { $I } from "../../internal/identity.ts"
 
 /** The normalized email key used to decide account admission. */
 export const SignUpEmail = Email.pipe(
-  $I.annoteSchema("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" })
+  $I.annotate("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" })
 )
 
 /** The normalized email key accepted by the admission rule. */

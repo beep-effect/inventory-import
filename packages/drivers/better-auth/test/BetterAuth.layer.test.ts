@@ -42,10 +42,9 @@ import {
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
-import { $BetterAuthId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
+import { minimumSecretLength } from "../src/internal/signingSecret.ts"
 import { authServerOptions, origin } from "./support/browser.ts"
-
-const $I = $BetterAuthId.create("BetterAuthLayerTest")
 
 const spans: Array<Tracer.NativeSpan> = []
 const recording = (target: Array<Tracer.NativeSpan>) =>
@@ -66,7 +65,7 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
     // literal-case: Better Auth log level.
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" }))
-  }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
+  }).pipe($I.annotate("LoggedWarning", { description: "A warning the structured logger wrote" }))
 ) {}
 
 /** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
@@ -361,7 +360,10 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     let askedForOptions = false
     const shortSecret = BetterAuth.layer(
-      BetterAuthSettings.make({ production: true, secret: O.some(Redacted.make(Str.repeat(31)("x"))) }),
+      BetterAuthSettings.make({
+        production: true,
+        secret: O.some(Redacted.make(Str.repeat(minimumSecretLength - 1)("x")))
+      }),
       () => {
         askedForOptions = true
         return authServerOptions()

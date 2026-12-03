@@ -7,11 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $AccessContractId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
-
-// The identifier keeps the subject it had in People.payload.ts: the annotation reads "People/People".
-const $I = $AccessContractId.create("People/People")
 
 /**
  * What the email to find is, in words: the limit is checked after the trim, so the document's own `maxLength` cannot
@@ -29,7 +26,10 @@ export const emailDescription =
 export const EmailToFind = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   S.decodeTo(AccountEmail),
-  $I.annoteSchema("EmailToFind", { description: emailDescription }),
+  $I.annotate("EmailToFind", {
+    description:
+      "The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters"
+  }),
   S.annotateEncoded({ description: emailDescription, examples: ["elena@sample-supply.test"] })
 )
 

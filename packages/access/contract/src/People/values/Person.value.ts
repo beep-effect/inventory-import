@@ -13,11 +13,8 @@ import { Role } from "@inventory/kernel/Role"
 import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPointer"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
-import { $AccessContractId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
-
-// The identifier keeps the subject it had in Person.read.ts: the annotation reads "People/Person".
-const $I = $AccessContractId.create("People/Person")
 
 /**
  * One member of the organization as the People page shows them. `email` is none for a member with no account.
@@ -71,9 +68,9 @@ export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>(
       })
     )
   }).pipe(
-    $I.annoteSchema("Person", {
-      description: "One member of the organization as the People page shows them",
-      ...aboutClass("inv:Member")
+    $I.annotate("Person", {
+      ...aboutClass("inv:Member"),
+      description: "One member of the organization as the People page shows them"
     })
   )
 ) {}

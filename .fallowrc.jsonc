@@ -68,7 +68,7 @@
   // project, and for the tests of most packages TypeScript gives an inferred project of its own: the nearest
   // tsconfig.json leaves out test/, and the test projects the root's tsconfig.json references are not found. fallow
   // takes paths, not globs, and only counts a candidate in a file no project here holds as `no-project`, so
-  // `bun run fallow-projects:check` (part of `bun run check`) fails until a new tsconfig that compiles files is added
+  // `bun run beep laws fallow-projects` (part of `bun run check`) fails until a new tsconfig that compiles files is added
   // here, and when a path here names none.
   "typeAware": {
     "projects": [

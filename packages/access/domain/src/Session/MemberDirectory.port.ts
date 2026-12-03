@@ -24,11 +24,8 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { AccessMemoryState } from "../AccessState.memory.ts"
 import { AccessMemoryRef, MemoryMembership } from "../AccessState.memory.ts"
-import { $AccessDomainId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
-
-// Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.
-const $I = $AccessDomainId.create("Session/MemberDirectory")
 
 /**
  * What the member directory does: who a signed-in user acts as, and the organizations and people around them.
@@ -74,7 +71,9 @@ const joinOrder = Order.combine(
  *
  * @category ports
  */
-export class MemberDirectory extends Context.Service<MemberDirectory, MemberDirectoryShape>()($I`MemberDirectory`) {
+export class MemberDirectory extends Context.Service<MemberDirectory, MemberDirectoryShape>()(
+  $I.id("MemberDirectory")
+) {
   /** The directory over the shared in-memory state. */
   static readonly memory: Layer.Layer<MemberDirectory, never, AccessMemoryRef> = Layer.effect(
     MemberDirectory,

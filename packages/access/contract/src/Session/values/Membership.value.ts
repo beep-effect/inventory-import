@@ -10,10 +10,7 @@ import { Role } from "@inventory/kernel/Role"
 import { noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessContractId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
-const $I = $AccessContractId.create("Session/SessionState")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * An organization a test account belongs to, and its role there.
@@ -28,9 +25,9 @@ export class Membership extends S.Opaque<Membership, { readonly brand: unique sy
     organizationName: DisplayName.pipe(S.annotateKey({ description: "The organization's name" })),
     role: Role.pipe(S.annotateKey({ description: "The account's role in this organization" }))
   }).pipe(
-    $I.annoteSchema("Membership", {
-      description: "An organization the account belongs to, earliest first, and its role there.",
-      ...noTerm("Screen")
+    $I.annotate("Membership", {
+      ...noTerm("Screen"),
+      description: "An organization the account belongs to, earliest first, and its role there."
     })
   )
 ) {}

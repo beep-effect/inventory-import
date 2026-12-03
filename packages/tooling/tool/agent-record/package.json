@@ -38,13 +38,14 @@
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/identity-next": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@duckdb/node-api": "catalog:",
     "@effect/platform-bun": "catalog:",
+    "@effect/platform-node": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "esbuild": "0.28.2",

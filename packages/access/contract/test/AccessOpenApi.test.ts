@@ -6,29 +6,25 @@
  * @packageDocumentation
  */
 
-import { describe, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 
-import { $AccessContractId } from "../src/internal/identity.ts"
-
-const $I = $AccessContractId.create("AccessOpenApiTest")
+import { $I } from "../src/internal/identity.ts"
 
 const document = OpenApi.fromApi(HttpApi.make("access").add(IdentityApi).add(PeopleApi))
 
 /** A field's own description. */
 class Described extends S.Opaque<Described, { readonly brand: unique symbol }>()(
   S.Struct({ description: S.NonEmptyString }).pipe(
-    $I.annoteSchema("Described", { description: "A field of the document with its own description" })
+    $I.annotate("Described", { description: "A field of the document with its own description" })
   )
 ) {}
 declare namespace Described {
@@ -40,7 +36,7 @@ declare namespace Described {
 /** A field that points at a shared schema, with its description beside it (`allOf: [{ $ref }, { description }]`). */
 class AllOf extends S.Opaque<AllOf, { readonly brand: unique symbol }>()(
   S.Struct({ allOf: S.Array(S.Unknown) }).pipe(
-    $I.annoteSchema("AllOf", { description: "A field of the document made of the schemas it lists" })
+    $I.annotate("AllOf", { description: "A field of the document made of the schemas it lists" })
   )
 ) {}
 declare namespace AllOf {
@@ -52,7 +48,7 @@ declare namespace AllOf {
 /** An object schema of the document, by its fields. */
 class WithProperties extends S.Opaque<WithProperties, { readonly brand: unique symbol }>()(
   S.Struct({ properties: S.Record(S.String, S.Unknown) }).pipe(
-    $I.annoteSchema("WithProperties", { description: "An object schema of the document, by its fields" })
+    $I.annotate("WithProperties", { description: "An object schema of the document, by its fields" })
   )
 ) {}
 declare namespace WithProperties {
@@ -64,7 +60,7 @@ declare namespace WithProperties {
 /** A schema of the document that is one of several object schemas (`anyOf`), as a `Result` is written. */
 class Alternatives extends S.Opaque<Alternatives, { readonly brand: unique symbol }>()(
   S.Struct({ anyOf: S.Array(WithProperties) }).pipe(
-    $I.annoteSchema("Alternatives", { description: "A schema of the document that is one of several object schemas" })
+    $I.annotate("Alternatives", { description: "A schema of the document that is one of several object schemas" })
   )
 ) {}
 declare namespace Alternatives {
@@ -93,55 +89,60 @@ const fieldsOf = (schema: unknown): O.Option<Readonly<Record<string, unknown>>> 
       ? O.some(R.fromEntries(A.flatMap(schema.anyOf, (one) => R.toEntries(one.properties))))
       : O.none()
 
-/** A field's description, found by the end of its schema's component name and its key. */
+/** A field's description, found by its schema's component name and its key. */
 const fieldDescription = (field: { readonly schema: string; readonly key: string }): O.Option<string> =>
-  R.findFirst(
-    document.components.schemas,
-    (_, name) => P.isString(name) && Str.endsWith(`_${field.schema}`)(name)
-  ).pipe(
-    O.flatMap(([, found]) => fieldsOf(found)),
+  R.get(document.components.schemas, `_inventory_access-contract_${field.schema}`).pipe(
+    O.flatMap(fieldsOf),
     O.flatMap(R.get(field.key)),
     O.flatMap(descriptionOf)
   )
 
 describe("the access groups' API document", () => {
+  it("describes the encoded account email and its length limit", () => {
+    expect(document.components.schemas["_inventory_access-contract_AccountEmail"]).toMatchObject({
+      type: "string",
+      description: "The email an account signs in with",
+      maxLength: 254
+    })
+  })
+
   it.each([
-    { schema: "SessionState_SignedOut", key: "status", says: "This session's state: nobody is signed in" },
+    { schema: "SignedOut", key: "status", says: "This session's state: nobody is signed in" },
     {
-      schema: "SessionState_NoOrganization",
+      schema: "NoOrganization",
       key: "status",
       says: "This session's state: signed in, with no organization to act in"
     },
-    { schema: "SessionState_Ready", key: "status", says: "This session's state: a member is ready to act" },
+    { schema: "Ready", key: "status", says: "This session's state: a member is ready to act" },
     {
-      schema: "SessionState_Ready",
+      schema: "Ready",
       key: "actor",
       says: "The member this session acts as: the same member the me endpoint answers"
     },
-    ...A.map(["SessionState_SignedOut", "SessionState_NoOrganization", "SessionState_Ready"], (schema) => ({
+    ...A.map(["SignedOut", "NoOrganization", "Ready"], (schema) => ({
       schema,
       key: "features",
       says: "The sign-in features the settings turned on or off, as the browser needs them in every state"
     })),
-    { schema: "SessionState_Membership", key: "role", says: "The account's role in this organization" },
-    { schema: "People_AddPersonProblem", key: "kind", says: "Why the person could not be added" },
+    { schema: "Membership", key: "role", says: "The account's role in this organization" },
+    { schema: "AddPersonProblem", key: "kind", says: "Why the person could not be added" },
     {
-      schema: "People_AddPerson",
+      schema: "AddPerson",
       key: "role",
       says: "The role the person being added is given in this organization"
     },
     {
-      schema: "People_ChangeRole",
+      schema: "ChangeRole",
       key: "role",
       says: "The role the member is given in this organization, in place of the one they have"
     },
     {
-      schema: "People_AddPersonOutcomeEncoded",
+      schema: "AddPersonOutcomeEncoded",
       key: "success",
       says: "The person added, or already in the organization with that role"
     },
     {
-      schema: "People_AddPersonOutcomeEncoded",
+      schema: "AddPersonOutcomeEncoded",
       key: "failure",
       says: "Why the person could not be added, shown beside the email typed"
     }

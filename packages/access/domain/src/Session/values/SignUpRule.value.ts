@@ -14,15 +14,12 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { SignUpEmail } from "./SignUpEmail.value.ts"
-
-// The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
-const $I = $AccessDomainId.create("Session/SignUp")
 
 /** Anyone may make an account: development, and a copy whose owner chose it. */
 export class SignUpOpen extends S.Opaque<SignUpOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Open") }).pipe($I.annoteSchema("SignUpOpen", { description: "Anyone may make an account" }))
+  S.Struct({ kind: S.tag("Open") }).pipe($I.annotate("SignUpOpen", { description: "Anyone may make an account" }))
 ) {}
 /** The encoded value of `SignUpOpen`, written out. */
 export declare namespace SignUpOpen {
@@ -40,7 +37,7 @@ export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: uni
     emails: S.Array(SignUpEmail.annotateKey({ description: "One email, trimmed and in lower case" })).pipe(
       S.annotateKey({ description: "The emails that may make an account, trimmed and in lower case" })
     )
-  }).pipe($I.annoteSchema("SignUpInvited", { description: "Only the named emails may make an account" }))
+  }).pipe($I.annotate("SignUpInvited", { description: "Only the named emails may make an account" }))
 ) {}
 /** The encoded value of `SignUpInvited`, written out. */
 export declare namespace SignUpInvited {
@@ -59,7 +56,7 @@ export const SignUpRule = LiteralKit(["Open", "Invited"])
   .mapMembers(() => Tuple.make(SignUpOpen, SignUpInvited))
   .pipe(
     S.toTaggedUnion("kind"),
-    $I.annoteSchema("SignUpRule", { description: "Who may make an account" }),
+    $I.annotate("SignUpRule", { description: "Who may make an account" }),
     withStatics((schema) => ({
       allows: schema.match({
         Open: () => (_email: SignUpEmail) => true,

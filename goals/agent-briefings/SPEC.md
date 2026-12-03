@@ -66,7 +66,7 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
       the private store's prefix; `git grep <marker>` on the branch finds nothing.
 - [ ] Step 3: a command prints, for a session, the briefings it read, taken from its tool calls; over a day it
       prints how many sessions it could read tool calls for and how many it could not.
-- [ ] Step 4: `bun run beep agents view <session>` starts a viewer locally, sends it the session as OpenTelemetry
+- [x] Step 4: `bun run beep agents view <session>` starts a viewer locally, sends it the session as OpenTelemetry
       spans, and the session's turns, model calls and tool calls are seen in the viewer; nothing stays running
       after the command ends.
 - [ ] Step 5: `.mcp.json` and each other harness configuration in the repository that takes an MCP server (such
@@ -105,6 +105,7 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   inventory-specific in the server or briefings.
 - [the brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): seeded only,
   started when Benjamin says.
+- [start viewer only](decisions/2026-12-03-start-viewer-only.md): step 4 can proceed from the landed agent-record rebuild.
 
 A step that meets a new question writes it there.
 
