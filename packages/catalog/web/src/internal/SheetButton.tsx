@@ -16,10 +16,10 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 
-import { openWorkbook } from "../Imports.atoms.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { openWorkbookOf } from "../Import/ImportView.atoms.ts"
 import { startUpload } from "../Upload.atoms.ts"
 import { SheetChooser } from "./SheetChooser.tsx"
-import { importAddress } from "./route.ts"
 
 /**
  * Which sheet of the workbook was read, and a way to read another one. Shows only while the workbook chosen in
@@ -29,7 +29,7 @@ import { importAddress } from "./route.ts"
  */
 export function SheetButton(props: { readonly importId: ImportId }) {
   const start = useAtomSet(startUpload)
-  const opened = useAtomValue(openWorkbook(props.importId))
+  const opened = useAtomValue(openWorkbookOf(props.importId))
   return O.match(
     O.filter(opened, (workbook) => A.filter(workbook.sheets, (sheet) => sheet.rowCount > 0).length >= 2),
     {

@@ -21,16 +21,18 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { Draft, emptyDraft, startAgain } from "@inventory/catalog-web/Draft/Draft.state"
-import { OpenWorkbook, importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
+import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { OpenWorkbook } from "@inventory/catalog-web/Import/values/OpenWorkbook.value"
 import { settle, testTime } from "@inventory/client/TestWorld"
 // Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
 // on the first screen (after a refusal the list is asked again), an import somebody already removed counts as removed,
 // and nothing of a removed import is kept in the tab, its staged rows least of all.
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { Side } from "../src/Draft/values/Side.value.ts"
-import { emptyTable } from "./support/catalog.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import { emptyTable } from "../support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
 // names none.
@@ -88,9 +90,9 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
           O.map((list) => A.map(list.views, (view) => view.fileName))
         )
       const press = (view: typeof first) => {
-        registry.mount(removeImport(view.id))
-        registry.set(removeImport(view.id), view)
-        return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
+        registry.mount(removeImportOf(view.id))
+        registry.set(removeImportOf(view.id), view)
+        return Effect.exit(AtomRegistry.getResult(registry, removeImportOf(view.id)))
       }
       return { registry, first, second, asked, listed, press }
     })
@@ -153,14 +155,14 @@ describe("removing an open import", () => {
       const t = yield* world(() => Effect.void)
       yield* settle
       // The review of the file was open: its rows are kept for the page.
-      const leave = t.registry.mount(importTable(t.first.id))
+      const leave = t.registry.mount(importTableOf(t.first.id))
       yield* settle
       leave()
       expect(t.asked.table).toBe(1)
       yield* t.press(t.first)
       yield* settle
       // A look at them now asks the server: the kept answer is gone.
-      t.registry.mount(importTable(t.first.id))
+      t.registry.mount(importTableOf(t.first.id))
       yield* settle
       expect(t.asked.table).toBe(2)
     })
@@ -198,16 +200,16 @@ describe("removing an open import", () => {
       )
       for (const view of [t.first, t.second]) {
         t.registry.set(draftOf(view.id), waits)
-        t.registry.set(openWorkbook(view.id), book)
+        t.registry.set(openWorkbookOf(view.id), book)
       }
       yield* t.press(t.first)
       yield* settle
       // Emptied, as a draft let go is: nothing of the person's is in it, and its ids carry on (never used twice).
-      expect([t.registry.get(draftOf(t.first.id)), t.registry.get(openWorkbook(t.first.id))]).toEqual([
+      expect([t.registry.get(draftOf(t.first.id)), t.registry.get(openWorkbookOf(t.first.id))]).toEqual([
         startAgain(waits),
         O.none()
       ])
-      expect([t.registry.get(draftOf(t.second.id)), O.isSome(t.registry.get(openWorkbook(t.second.id)))]).toEqual([
+      expect([t.registry.get(draftOf(t.second.id)), O.isSome(t.registry.get(openWorkbookOf(t.second.id)))]).toEqual([
         waits,
         true
       ])
@@ -226,16 +228,16 @@ describe("removing an open import", () => {
         })
       )
       yield* settle
-      t.registry.mount(removeImport(t.first.id))
-      t.registry.mount(removeImport(t.second.id))
-      t.registry.set(removeImport(t.first.id), t.first)
+      t.registry.mount(removeImportOf(t.first.id))
+      t.registry.mount(removeImportOf(t.second.id))
+      t.registry.set(removeImportOf(t.first.id), t.first)
       yield* settle
       expect(requested).toEqual([t.first.id])
-      expect(t.registry.get(removeImport(t.first.id)).waiting).toBe(true)
-      expect(t.registry.get(removeImport(t.second.id)).waiting).toBe(false)
+      expect(t.registry.get(removeImportOf(t.first.id)).waiting).toBe(true)
+      expect(t.registry.get(removeImportOf(t.second.id)).waiting).toBe(false)
       yield* Deferred.succeed(answer, undefined)
       yield* settle
-      const removed = t.registry.get(removeImport(t.first.id))
+      const removed = t.registry.get(removeImportOf(t.first.id))
       expect(AsyncResult.isSuccess(removed)).toBe(true)
       expect(removed.waiting).toBe(false)
     })

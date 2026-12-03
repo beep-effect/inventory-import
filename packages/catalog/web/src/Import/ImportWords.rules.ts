@@ -1,46 +1,14 @@
 /**
- * These formatters supply the row outcomes, counts and column messages shown during an import.
- * Keep the outcome words shared between review and result.
+ * The sentences of an import that are built from its numbers: what is left to decide on an open import, why a
+ * confirm imported nothing, and a column of the file no field reads. The status words they share are `importWords`.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
-import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import type { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
-import { NotSet } from "@inventory/ui/NotSet.component"
-import type { Tone } from "@inventory/ui/StatusPill.component"
-import { StatusPill } from "@inventory/ui/StatusPill.component"
-
-/** A cell's text, or "Not set" in grey when the file left it empty. */
-export function Text(props: { readonly value: string }) {
-  return Str.isEmpty(Str.trim(props.value)) ? <NotSet /> : <>{props.value}</>
-}
-
-/**
- * Every status word of the import, set once: the result's pills and tabs and the review's tabs and tags read them from
- * here. The outcomes before the confirm (Ready, Needs a decision, Cannot import) are the review's own words.
- */
-export const importWords = {
-  created: "Imported",
-  updated: "Updated",
-  already: "Already there",
-  notImported: "Not imported",
-  takenBack: "Taken back",
-  all: "All",
-  // Who decided, where no name is recorded for the decision. Never the person who confirmed.
-  notRecorded: "Not recorded"
-} as const
-
-/**
- * The review's words for this import (`words` on the region): the ones it shares with the result come from
- * `importWords`; the rest keep the region's own defaults.
- */
-export const reviewStepWords: Partial<ReviewWords> = { stored: importWords.already, all: importWords.all }
 
 const wholeNumber = new Intl.NumberFormat()
 
@@ -104,23 +72,6 @@ export const heldBackSentence = (input: {
   return `Nothing was imported: ${rows}${taken} The review and its totals below show the import as it is now. Check them, then import again.`
 }
 
-const outcomeTone = {
-  created: "success",
-  updated: "success",
-  already: "neutral",
-  notImported: "danger",
-  takenBack: "outline"
-} as const satisfies Record<OutcomeKind, Tone>
-
-/** Where a row stands, in words and colour. */
-export function OutcomePill(props: { readonly outcome: OutcomeKind }) {
-  return <StatusPill tone={outcomeTone[props.outcome]}>{importWords[props.outcome]}</StatusPill>
-}
-
-// The date helpers live in their own module so the upload screen can show a date without loading the table code
-// this file brings in.
-export { day, when } from "@inventory/ui/Dates.rules"
-
 /**
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
  * hold a value in it.
@@ -129,6 +80,3 @@ export { day, when } from "@inventory/ui/Dates.rules"
  */
 export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
   `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`
-
-/** Saves text as a file from the browser. */
-export { saveCsv as download } from "@inventory/ui/SaveFile.browser"

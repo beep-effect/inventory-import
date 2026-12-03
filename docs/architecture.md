@@ -158,7 +158,7 @@ no store uses the driver's Drizzle half.
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/Import/ImportWords.data.ts`.
 
 ```mermaid
 stateDiagram-v2
@@ -203,7 +203,7 @@ turns `created` into `takenBack` only where nobody has changed the item since.
 ## 3. One import through its steps
 
 From `packages/catalog/host/src/ImportStore.adapter.ts` (`importDraft.status`, `commit`, `takeBack`, `reopen`, `remove`) and
-`packages/catalog/web/src/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
+`packages/catalog/web/src/Import/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
 
 ```mermaid
 stateDiagram-v2
@@ -287,12 +287,12 @@ sign-in secret into `.dev.vars` the first time).
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
-  `packages/catalog/web/src/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
+  `packages/catalog/web/src/Import/ImportPage.screen.tsx` (the import and its step are in the address, so a refresh lands on the same step):
 
   | Step | File | What it does |
   | --- | --- | --- |
   | Upload | `UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
-  | Match | `MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
+  | Match | `Match/MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
   | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
   | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
@@ -630,15 +630,14 @@ of a kind the registry does not open to that layer. It resolves each import of a
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), and value and browser since step 11 of goals/ui-grammar, each only
-once the app reads a file of it; `packages/catalog/web`
-opens six since step 12, screen, component, atoms, runtime, rules and state (`"./*.component": "./src/*.component.tsx"`,
-read as `@inventory/catalog-web/Notices/KeptNotices.component`), keeps an exact key for each other file it exports
-until that file's last reader moves (each in its `ledgers/pattern-keys.json`), and opens data with the first file of
-that kind read from outside;
+once the app reads a file of it. The eight kinds open in `packages/catalog/web` are screen, component, atoms,
+runtime, rules, data, state and value. For example, `"./*.component": "./src/*.component.tsx"` lets readers
+import `@inventory/catalog-web/Notices/KeptNotices.component`. Activity reads data for its imports table.
+The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Each other exported file keeps its exact key until its last reader moves.
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Upload`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

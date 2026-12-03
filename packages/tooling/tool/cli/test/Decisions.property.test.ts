@@ -1,6 +1,7 @@
 /**
  * The decisions' schemas generate only valid values (schema-first SF-7): each schema the freeze and `supersedes:`
- * added or changed, and the comparison with main (`MainBase`).
+ * added or changed, the comparison with main (`MainBase`), and the who-chose fields with what the check and the list
+ * make of them.
  *
  * @packageDocumentation
  */
@@ -9,6 +10,12 @@ import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
+  Agreement,
+  Choice,
+  ChoiceFinding,
+  ChoiceKey,
+  ChoiceRow,
+  ChoiceText,
   Decision,
   DecisionId,
   DecisionReference,
@@ -16,18 +23,21 @@ import {
   DecisionReferences,
   DecisionsFinding,
   FreezeFinding,
+  HowAsked,
   LegacyKey,
   LegacyValue,
   LinkEntry,
   LinkKey,
   Linked,
   MaskedBody,
+  OfferedOptions,
   PartName,
   SupersedeFinding,
   SupersessionEnd,
   SupersessionEnds,
   UnfrozenKey,
-  Wanted
+  Wanted,
+  WhoChose
 } from "../src/commands/Decisions/Decisions.schema.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 
@@ -53,5 +63,14 @@ describe("the decisions' schemas", () => {
     new TestSchema.Asserts(SupersessionEnds).arbitrary().verifyGeneration()
     new TestSchema.Asserts(MaskedBody).arbitrary().verifyGeneration()
     new TestSchema.Asserts(UnfrozenKey).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(WhoChose).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(HowAsked).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(ChoiceKey).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(ChoiceText).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(OfferedOptions).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(Agreement).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(Choice).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(ChoiceFinding).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(ChoiceRow).arbitrary().verifyGeneration()
   })
 })

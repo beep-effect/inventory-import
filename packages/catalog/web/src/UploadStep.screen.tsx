@@ -54,7 +54,10 @@ import { pastImportRows, pastImportShortColumnList } from "./Activity/PastImport
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { resultOf } from "./Catalog/Drawn.rules.ts"
 import { NewerVersion } from "./Catalog/NewerVersion.component.tsx"
-import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
+import { importAddress } from "./Import/ImportAddress.rules.ts"
+import { leftToDecide } from "./Import/ImportWords.rules.ts"
+import { giveView, openImports as openImportsRead, pastImports, removeImportOf } from "./Import/Imports.atoms.ts"
+import { ImportStep } from "./Import/values/ImportStep.value.ts"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import {
   RowEstimate,
@@ -65,8 +68,6 @@ import {
   isStoppable,
   progressOf
 } from "./Upload.state.ts"
-import { leftToDecide } from "./internal/format.tsx"
-import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -230,8 +231,8 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
   const { view } = props
   const registry = useAtomValue(registryOf)
   const giveNext = useAtomSet(giveView)
-  const removing = useAtomValue(removeImport(view.id)).waiting
-  const remove = useAtomSet(removeImport(view.id))
+  const removing = useAtomValue(removeImportOf(view.id)).waiting
+  const remove = useAtomSet(removeImportOf(view.id))
   return (
     <Item variant="outline" className="flex-wrap">
       <ItemContent className="min-w-56">
@@ -268,7 +269,7 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
                 <AlertDialogCancel>Keep</AlertDialogCancel>
                 <AlertDialogAction
                   // The card goes at once; a refusal puts it back and says why, and the server's yes is said the
-                  // moment it comes. An address that names it is left first (`removeImport`).
+                  // moment it comes. An address that names it is left first (`removeImportOf`).
                   onClick={() => remove(view)}
                 >
                   Remove
