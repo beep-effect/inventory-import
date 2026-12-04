@@ -851,7 +851,10 @@ export declare namespace CpuUsage {
 export const MemoryUsage = S.TaggedUnion({
   Measured: {
     peakAnon: Bytes.pipe(
-      S.annotateKey({ description: "Most, at one sample, of RssAnon summed over the tree: the number to use" })
+      S.annotateKey({
+        description:
+          "Most, at one sample, of RssAnon summed over the tree: the number to use, missing a peak between two samples"
+      })
     ),
     peakResident: Bytes.pipe(
       S.annotateKey({ description: "Most of VmRSS summed: an upper bound, a shared file page counts once per process" })
@@ -945,7 +948,8 @@ export declare namespace MemoryUsage {
  * **Details**
  *
  * What a meter window found when it ended: the CPU and memory of the tree, the host at its worst, and the most other
- * check runs the host's budget counted beside it.
+ * check runs the host's budget counted beside it. The budget counts the run files under `$HOME`, and a hook step's
+ * child runs with the clone's own HOME, so the checks a push runs are not among them; history's Overlap counts them.
  *
  * @category models
  */
@@ -957,7 +961,12 @@ export class MeterReading extends S.Opaque<MeterReading, { readonly brand: uniqu
       S.annotateKey({ description: "The host at its worst; none where it could not be read" }),
       S.OptionFromOptionalKey
     ),
-    besideMost: Count0.pipe(S.annotateKey({ description: "The most other check runs on the host at a sample" }))
+    besideMost: Count0.pipe(
+      S.annotateKey({
+        description:
+          "The most other check runs the host's budget counted at a sample; a push's steps are not among them, their HOME being the clone's"
+      })
+    )
   }).pipe($I.annotate("MeterReading", { description: "What a meter window found" }))
 ) {}
 
@@ -1120,7 +1129,12 @@ export const CheckRecordLine = S.TaggedUnion({
     ),
     args: S.Array(S.String).pipe(S.annotateKey({ description: "The words it was given" })),
     at: S.DateTimeUtcFromMillis.pipe(S.annotateKey({ description: "When it started" })),
-    beside: Count0.pipe(S.annotateKey({ description: "Other check runs the host's budget counted at the start" })),
+    beside: Count0.pipe(
+      S.annotateKey({
+        description:
+          "Other check runs the host's budget counted at the start; a push's steps are not among them, their HOME being the clone's"
+      })
+    ),
     load: HostLoad.pipe(
       S.annotateKey({ description: "The host at the start; none where it could not be read" }),
       S.OptionFromOptionalKey
@@ -1137,7 +1151,12 @@ export const CheckRecordLine = S.TaggedUnion({
       S.annotateKey({ description: "The host at its worst; none where it could not be read" }),
       S.OptionFromOptionalKey
     ),
-    besideMost: Count0.pipe(S.annotateKey({ description: "The most other check runs on the host at a sample" })),
+    besideMost: Count0.pipe(
+      S.annotateKey({
+        description:
+          "The most other check runs the host's budget counted at a sample; a push's steps are not among them, their HOME being the clone's"
+      })
+    ),
     turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" }))
   }
 }).pipe($I.annotate("CheckRecordLine", { description: "One line of a host's check records" }))
@@ -1547,12 +1566,17 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
 
 /**
  * The one line a run prints when it ends: its time on the clock, the CPU of its tree, the most memory the tree held
- * and in how many processes, and the least memory the host had available; what was not measured is said with why.
+ * at one sample and in how many processes, and the least memory the host had available; what was not measured is said
+ * with why.
  *
  * **Details**
  *
- * A run that passed reads, for instance, "Recorded mi4x-1a2b: 5m 21s, 1,840 s of CPU, at most 9.4 GiB private (14.1
- * GiB resident) in 63 processes; the host had 61.2 GiB available at least. bun run beep check history lists it."
+ * A run that passed reads, for instance, "Recorded mi4x-1a2b: 5m 21s, 1,840 s of CPU, the most memory at one of 160
+ * samples 9.4 GiB private (14.1 GiB resident) in 63 processes; the host had 61.2 GiB available at least. bun run beep
+ * check history lists it." The memory is the most seen at a sample, so a peak between two samples is missed: it is
+ * at least what the tree held at its worst, never more. A run that ended before a sample fell while it ran (its first
+ * and last samples fall before its children start and after they end) says its memory was seen only at its start
+ * and end.
  *
  * @category getters
  */
@@ -1566,8 +1590,13 @@ export const runSentence = (run: {
     NotMeasured: ({ reason }) => `CPU not measured (${reason})`
   })
   const memory = MemoryUsage.match(ended.memory, {
-    Measured: ({ peakAnon, peakResident, processesMost }) =>
-      `at most ${sizeText(peakAnon)} private (${sizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`,
+    Measured: ({ peakAnon, peakResident, processesMost, samples }) => {
+      const held = `${sizeText(peakAnon)} private (${sizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
+      // The first and the last sample fall before the run's children start and after they end.
+      return samples < 3
+        ? `memory seen only at its start and end, ${held}, since it ended before a sample fell while it ran`
+        : `the most memory at one of ${samples} samples ${held}`
+    },
     NotMeasured: ({ reason }) => `memory not measured (${reason})`
   })
   const host = O.match(ended.host, {

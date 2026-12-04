@@ -158,7 +158,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
   what ran, the worktree and commit, start and end, each width and where it came from, the other runs beside it, the
   CPU seconds of the run's process and every descendant it reaped (a descendant left running past its parent is not
-  counted), the most memory the tree held at once (sampled from `/proc` every 2 s; "not measured" with the reason where there is none, never a zero), the
+  counted), the most memory the tree held at one sample (sampled from `/proc` every 2 s, so a peak between two samples is missed; "not measured" with the reason where there is none, never a zero), the
   least memory the host had available, turbo's tasks and replays, and how the run ended, and the run prints it in one
   line at its end. `bun run beep check history` lists the records (`--summary` gives medians by kind and label), and
   `bun run beep check baseline` repeats a case of the check-footprint baseline under a label (`--dry` starts nothing).

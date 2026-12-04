@@ -29,9 +29,13 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
 import * as TestClock from "effect/testing/TestClock"
 
+import { vi } from "vitest"
+
 import { Repo } from "../src/Repo.service.ts"
+import { checkTypesCommand } from "../src/commands/Check/Check.command.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
@@ -44,6 +48,7 @@ import {
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import type { CheckRecorderShape } from "../src/commands/Check/CheckRecorder.service.ts"
 import { CheckRecorder, CurrentRecording } from "../src/commands/Check/CheckRecorder.service.ts"
+import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -485,6 +490,52 @@ describe("the check recorder", () => {
     )
   )
 
+  it.effect("notes a turbo run's counts to the run that records it, and check types records itself as Types", () =>
+    inTree(
+      { ".turbo/runs/.keep": "" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const { recorder, file } = yield* recorderIn({})
+        // A turbo of the test's own, first on PATH: it writes one run summary, as turbo does, and passes.
+        const bin = repo.join(repo.root, "bin")
+        yield* fs.makeDirectory(bin)
+        const turbo = repo.join(bin, "turbo")
+        yield* fs.writeFileString(
+          turbo,
+          `#!/bin/sh\nprintf '%s' '{"execution":{"exitCode":0,"attempted":4,"cached":1,"failed":0,"command":"turbo run check"},"tasks":[]}' > ".turbo/runs/$$.json"\n`
+        )
+        yield* fs.chmod(turbo, 0o755)
+        const path = yield* Config.String("PATH")
+        vi.stubEnv("PATH", `${bin}:${path}`)
+        const counts = O.some(TurboCounts.make({ attempted: 4, cached: 1, failed: 0 }))
+        yield* recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnvironment({}))
+        const recorded = yield* linesOf(file)
+        const direct = endedOf(recorded)
+        expect(A.map(direct, (line) => A.map(line.turbo, (kept) => [kept.words, kept.counts]))).toEqual([
+          [[["check"], counts]]
+        ])
+        // The command itself, as the CLI runs it: it records its run as Types, with the same note.
+        yield* Command.runWith(checkTypesCommand, { version: "0.0.0" })(["--", "--filter=@x/a"]).pipe(
+          Effect.provideService(CheckRecorder, recorder),
+          withEnvironment({})
+        )
+        const lines = yield* linesOf(file)
+        const started = A.filter(lines, CheckRecordLine.guards.Started)
+        expect(A.map(started, (line) => [line.subject._tag, line.args])).toEqual([
+          ["Types", ["--filter=@beep/cli-help"]],
+          ["Types", ["--filter=@x/a"]]
+        ])
+        const last = A.last(endedOf(lines))
+        assertTrue(O.isSome(last), "expected the command's Ended line")
+        expect([last.value.outcome, A.map(last.value.turbo, (kept) => kept.counts)]).toEqual([
+          RunOutcome.cases.Passed.make({}),
+          [counts]
+        ])
+      }).pipe(Effect.scoped)
+    )
+  )
+
   it.effect("records a push's steps with the turbo counts each wrote, and a failing step as failed with its code", () =>
     inTree(
       {},
@@ -556,7 +607,8 @@ describe("the check recorder", () => {
           args: [],
           where: O.some({ worktree: repo.root, commit: O.some("abc") })
         })
-        const records = JSON.stringify(file)
+        // The temporary folder's path holds no quote, so it is written into the child's script as it is.
+        const records = `"${file}"`
         yield* recorder
           .recorded(
             checkGreenSteps({

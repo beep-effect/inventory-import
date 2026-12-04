@@ -21,12 +21,17 @@ moved to an archive beside it, and three archives are kept.
 
 The `Started` line holds the run's id, the recording process's pid and its start time (field 22 of its stat), the
 host, whether it ran on CI, a label (`BEEP_CHECK_LABEL`), what ran and the words it was given, the worktree and
-commit, how many other check runs the host's budget counted beside it, and the host's load at the start. The `Ended`
+commit, how many other check runs the host's budget counted beside it (the budget counts run files under `$HOME`, and
+a hook step's checks run with the clone's own HOME, so a push's checks are not among them; history's Overlap column
+counts them), and the host's load at the start. The `Ended`
 line holds how the run ended (passed, failed with its exit code, stopped or interrupted), its CPU, its memory, the
 host at its worst (the least memory available at a sample), the most other check runs at a sample, and for each turbo
 run it made the tasks asked for, the widths and where each came from, and the task and replay counts. The run prints one line at its end:
-`Recorded <id>: <wall>, <CPU> of CPU, at most <private> private (<resident> resident) in <n> processes; the host had
-<available> available at least.`
+`Recorded <id>: <wall>, <CPU> of CPU, the most memory at one of <s> samples <private> private (<resident> resident) in
+<n> processes; the host had <available> available at least.` A run that ended before a sample fell while it ran says
+instead that its memory was seen only at its start and end: the first sample falls before its children start and the
+last after they end, so a run under 2 s showed only the CLI (a reviewer's `check types` of 2 s recorded 109.8 MiB
+resident in 1 process, where `/usr/bin/time` measured a 306 MiB process in the same run).
 
 A run is shown as going only while a process with its pid and that same start time lives, so a reused pid is not
 taken for a live run. Recording never changes a check: a record that cannot be written is one sentence on standard
@@ -49,7 +54,8 @@ number to use. `peakResident` is the most of `VmRSS` summed: an upper bound, sin
 process that maps it. `largestProcess` is the largest `VmHWM` of one process seen at a sample, the recording process
 included, and that is its peak since it began, not since the run began. A descendant reparented out of the tree is
 kept by its pid and start time while it lives, and counted in `leftRunning` if it is still alive at the end. A process
-that lives and ends between two samples is missed, and so is a peak that rises and falls between two samples.
+that lives and ends between two samples is missed, and so is a peak that rises and falls between two samples: the
+memory figures are the most seen at a sample, at most the tree's true peak, never above it.
 
 ## What the sampler costs
 
@@ -63,6 +69,10 @@ count, not the check's.
   in 60 seconds while recording and 60 ms with `BEEP_CHECK_RECORD=0`: about 1.25 seconds of CPU a minute, 2.2% of one
   core.
 - A reviewer timed ten scans of the process table on 1,232 processes: 49 ms of CPU and 37 ms of wall time a scan.
+- Memory, as a reviewer measured it with `/usr/bin/time`: over a 40-second `check run -- bash -c 'sleep 40'` the CLI's
+  maximum resident size was 101,320 KiB recording and 69,984 KiB with `BEEP_CHECK_RECORD=0`, and a `check run -- true`
+  reached 133,912 KiB recording and 71,664 KiB without. A recorded process holds about 30 MiB more, and about 60 MiB
+  more at the peak of a short run.
 
 A `check:changed` spends about 1,600 seconds of CPU, so the sampler adds under 5 seconds to it. That cost is inside
 the run's own CPU number, and each check running at once pays it again.
@@ -71,8 +81,9 @@ the run's own CPU number, and each check running at once pays it again.
 
 The first recorded run was a `bun run check:changed -- --concurrency=4` in this lane's worktree at commit `2d7b01e5`.
 It printed `Recorded mx8xmf5y-mbs6hz: 3m 39s, 1,674 s of CPU, at most 6.6 GiB private (7 GiB resident) in 22
-processes; the host had 81.5 GiB available at least.` A later `check:changed` of 474 tasks recorded 3m 35s, 1,631 s of
-CPU and at most 9.1 GiB private (9.5 GiB resident) in 21 processes. `/usr/bin/time` around the same run gave
+processes; the host had 81.5 GiB available at least.` (the line's wording then; "at most" is now "the most memory at
+one of <s> samples", since a sample can miss a peak). A later `check:changed` of 474 tasks recorded 3m 35s, 1,631 s of
+CPU and 9.1 GiB private (9.5 GiB resident) in 21 processes at its heaviest sample. `/usr/bin/time` around the same run gave
 1,491.96 s user and 139.63 s system, 1,631.6 s in all, and a maximum resident size of 5,521,652 KiB, where the record's
 largest process (tsrs) was 5,252,404 KiB, 5% lower.
 

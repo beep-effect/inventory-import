@@ -8,7 +8,9 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -27,7 +29,8 @@ import {
   TurboCounts,
   TurboNote,
   historyRuns,
-  recordWidthOf
+  recordWidthOf,
+  runSentence
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { Width } from "../src/commands/Check/HostBudget.schema.ts"
 import { json } from "./support/tree.ts"
@@ -212,5 +215,38 @@ describe("the baseline's cases", () => {
       "--only",
       "--force"
     ])
+  })
+})
+
+describe("the line a run prints at its end", () => {
+  /** A run's memory, seen at `samples` samples. */
+  const sampled = (samples: number) =>
+    MemoryUsage.cases.Measured.make({
+      peakAnon: ByteSize.mebibytes(512),
+      peakResident: ByteSize.mebibytes(768),
+      largestProcess: ByteSize.mebibytes(300),
+      processesMost: samples < 3 ? 1 : 12,
+      threadsMost: 40,
+      samples,
+      every: Duration.seconds(2),
+      leftRunning: 0,
+      heaviest: []
+    })
+  const sentence = (samples: number) =>
+    runSentence({
+      started: startedOf({ id: "a-1", pid: 1, startTicks: O.none() }),
+      ended: CheckRecordLine.cases.Ended.make({ ...endedOf("a-1"), memory: sampled(samples) })
+    })
+
+  it("says the memory is the most seen at one of its samples, never an upper bound", () => {
+    expect(sentence(30)).toBe(
+      "Recorded a-1: 1m, CPU not measured (not measured in a test), the most memory at one of 30 samples 512 MiB private (768 MiB resident) in 12 processes. bun run beep check history lists it."
+    )
+  })
+
+  it("says a run that ended before a sample fell while it ran was seen only at its start and end", () => {
+    expect(sentence(2)).toContain(
+      "memory seen only at its start and end, 512 MiB private (768 MiB resident) in 1 process, since it ended before a sample fell while it ran"
+    )
   })
 })
