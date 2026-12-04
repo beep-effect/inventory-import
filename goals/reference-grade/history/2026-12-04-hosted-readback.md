@@ -308,6 +308,8 @@ resolved a conflict with the Drizzle item-row move before resubmitting. The
 [Draft #1106](https://github.com/beep-effect/inventory-import/pull/1106) starts hosted validation for the
 fallback and column-order messages. The documentation-twin message will follow on that draft after
 [#1087](https://github.com/beep-effect/inventory-import/pull/1087) lands its edits to the same file.
+GitHub briefly showed #1106 ready with auto-merge enabled while the follow-up was incomplete. The watch was
+removed, auto-merge was disabled, and the PR was returned to draft. GitHub confirmed no queue entry at readback.
 
 ### Outside application trial
 
