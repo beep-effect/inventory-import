@@ -206,6 +206,15 @@ GitHub lists [ruleset 28639534](https://github.com/beep-effect/inventory-import/
 query for failures on this ref returned none. A refused rewrite still needs evidence. A forward push by a writer is
 permitted by the decision above.
 
+On December 4, [the cancelled #1051 push](https://github.com/beep-effect/inventory-import/actions/runs/47310150153)
+was followed by [a skipped reference job](https://github.com/beep-effect/inventory-import/actions/runs/47313311353/job/144973913314).
+The [next passing push](https://github.com/beep-effect/inventory-import/actions/runs/47313609568) produced
+[rule suite 5567424621](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5567424621).
+GitHub recorded the Actions bot moving the ref from `630f6a44bd6e5899ecb16eecb70fe0a510a54460` to
+`99621e87e8f2c550b74a5c85481934d175c4a105`. The cancelled push's commit is between them on main's first-parent
+history, and the ref moved directly over it. Both rules passed on the forward update. The failed-suites readback
+still returned no denied change.
+
 ## Step 5, unchecked values
 
 The rule is SF-11 of [schema-first.md](../../docs/standards/schema-first.md): a value typed as a schema's class is
