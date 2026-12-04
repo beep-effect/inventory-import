@@ -40,6 +40,7 @@ import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier } from "../../
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { readImports } from "../Laws/internal/importsCode.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
@@ -234,7 +235,11 @@ const resolveImport: {
     }
 )
 
-/** Follow the selected upstream imports and refuse a dependency the vendored subset cannot supply. */
+interface PatchImport extends Chosen {
+  readonly specifier: string
+}
+
+/** Follow the selected upstream imports, and record any additional imports the patches introduce. */
 const vendorClosure = Effect.fnUntraced(function* ({
   show,
   byName,
@@ -243,41 +248,54 @@ const vendorClosure = Effect.fnUntraced(function* ({
   readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
   readonly byName: Readonly<Record<string, KitPackage>>
   readonly resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
-}): Effect.fn.Return<ReadonlyArray<Chosen>, RepoError, Repo> {
+}): Effect.fn.Return<
+  { readonly chosen: ReadonlyArray<Chosen>; readonly introduced: ReadonlyArray<PatchImport> },
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const resolve = resolveImport(repo, resolveSpecifier)
   const first = yield* Effect.forEach(entries, resolveSpecifier, { concurrency: 1 })
+  const chosen: Array<Chosen> = []
+  const introduced: Array<PatchImport> = []
   let queue: ReadonlyArray<Chosen> = A.getSomes(first)
-  let chosen: ReadonlyArray<Chosen> = []
-  let outside: ReadonlyArray<string> = []
-  const isChosen: {
-    (file: string): (pkg: string) => boolean
-    (pkg: string, file: string): boolean
-  } = dual(2, (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file))
   while (A.isReadonlyArrayNonEmpty(queue)) {
     const next = A.lastNonEmpty(queue)
     queue = A.initNonEmpty(queue)
-    if (isChosen(next.pkg, next.file)) continue
-    chosen = A.append(chosen, next)
-    const dir = byName[next.pkg]?.dir ?? ""
-    const bytes = yield* show(`${dir}/${next.file}`)
+    if (A.some(chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) continue
+    chosen.push(next)
+    const bytes = yield* show(`${byName[next.pkg]?.dir ?? ""}/${next.file}`)
     const source = decoder.decode(bytes)
     const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
     const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
-    const retained = importsOf(patched)
-    for (const specifier of importsOf(source)) {
-      // A relative upstream file is unnecessary when the patched module imports a local replacement.
-      if (Str.startsWith(".")(specifier) && !A.contains(retained, specifier)) continue
-      if (Str.startsWith("effect")(specifier)) continue
-      const resolved = yield* resolve(next, specifier)
-      if (O.isSome(resolved)) queue = A.append(queue, resolved.value)
-      else if (A.contains(retained, specifier)) outside = A.append(outside, specifier)
+    if (patched !== source) {
+      const before = readImports({ file: next.file, source })
+      const after = readImports({ file: next.file, source: patched })
+      introduced.push(...A.map(A.dedupe(A.difference(after, before)), (specifier) => ({ ...next, specifier })))
     }
+    const retained = importsOf(patched)
+    const upstream = A.filter(
+      importsOf(source),
+      (specifier) => !isEffectImport(specifier) && (!Str.startsWith(".")(specifier) || A.contains(retained, specifier))
+    )
+    const reached = yield* Effect.forEach(
+      upstream,
+      (specifier) =>
+        Effect.filterOrFail(
+          resolve(next, specifier),
+          (resolved) =>
+            O.isSome(resolved) || !A.contains(retained, specifier) || allowedOutside[specifier] === "External",
+          () => stop(`the closure reaches ${specifier}, which is not vendored`)
+        ),
+      { concurrency: 1 }
+    )
+    queue = A.appendAll(queue, A.getSomes(reached))
   }
-  const stray = A.findFirst(A.dedupe(outside), (specifier) => !A.contains(allowedOutside, specifier))
-  if (O.isSome(stray)) return yield* stop(`the closure reaches ${stray.value}, which is not vendored`)
-  return chosen
+  return { chosen, introduced }
 })
+
+/** Every vendored manifest has Effect as a dependency. */
+const isEffectImport = (specifier: string): boolean => specifier === "effect" || Str.startsWith("effect/")(specifier)
 
 /**
  * Vendors the subset from the checkout at `from`, at `commit` (its `HEAD` when none is given).
@@ -388,7 +406,7 @@ export const vendorSync: {
       })
     }
 
-    const chosen = yield* vendorClosure({ show, byName, resolveSpecifier })
+    const { chosen, introduced } = yield* vendorClosure({ show, byName, resolveSpecifier })
     const isChosen: {
       (file: string): (pkg: string) => boolean
       (pkg: string, file: string): boolean
@@ -605,6 +623,36 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       return { files, exports }
     })
 
+    const keptPackages = yield* Effect.forEach(
+      packages,
+      ({ name, dir }) => keptLocal(repo.join(repo.root, dir)).pipe(Effect.map((kept) => [name, kept] as const)),
+      { concurrency: 1 }
+    )
+    const keptByName = R.fromEntries(keptPackages)
+
+    /** The additional import must resolve in the output, or name an explicitly approved dependency. */
+    const suppliesPatchImport = ({ pkg, file, specifier }: PatchImport): boolean => {
+      if (isEffectImport(specifier) || allowedOutside[specifier] === "External") return true
+      if (Str.startsWith(".")(specifier)) {
+        const target = repo.normalize(repo.join(repo.dirname(file), specifier))
+        return isChosen(pkg, target) || A.some(keptByName[pkg]?.files ?? [], ({ path }) => path === target)
+      }
+      const external = O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package)
+      if (O.isNone(external)) return false
+      const { name, subpath } = external.value
+      const key = O.match(subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
+      if (O.exists(resolveSubpath(name, key), (target) => isChosen(name, target))) return true
+      if (allowedOutside[specifier] !== "Workspace") return false
+      return !R.has(byName, name) || A.some(keptByName[name]?.exports ?? [], ([exported]) => exported === key)
+    }
+    const unsupported = A.findFirst(introduced, (imported) => !suppliesPatchImport(imported))
+    if (O.isSome(unsupported)) {
+      const { pkg, file, specifier } = unsupported.value
+      return yield* stop(
+        `${pkg} ${file}: a patch introduces ${specifier}, which is not supplied by the vendored subset`
+      )
+    }
+
     /** `./package.json`, which every vendored package exports first. */
     const packageJsonExport = ["./package.json", "./package.json"] as const
 
@@ -651,7 +699,7 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       const target = repo.join(repo.root, pkg.dir)
       const sources = sourcesOf(pkg.name)
       const exportsMap = exportsMapOf(pkg, sources)
-      const kept = yield* keptLocal(target)
+      const kept = keptByName[pkg.name] ?? { files: [], exports: [] }
       const copied = A.appendAll(
         sources,
         A.map(tests[pkg.name] ?? [], (name) => `test/${name}`)

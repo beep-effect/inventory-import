@@ -107,7 +107,7 @@ const keyword = "try"
  * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
  * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
  * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
- * upstream files, omitting relative imports replaced by package-local modules.
+ * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
  */
 export const sourcePatches: ReadonlyArray<{
   readonly pkg: string
@@ -286,8 +286,12 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
   }
 ]
 
-/** Packages outside the kit the closure may reach. */
-export const allowedOutside: ReadonlyArray<string> = ["type-fest"]
+/** Exact specifiers supplied outside the upstream kit copy. */
+export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
+  "type-fest": "External",
+  "@beep/identity/Identity": "Workspace",
+  "@beep/utils/Defect": "Workspace"
+}
 
 /** Stands in for beep-effect's run-count helper in the vendored tests. */
 export const fcRuns = `/**

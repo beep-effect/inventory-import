@@ -49,6 +49,19 @@ const upstreamTree = R.fromEntries(
   ])
 )
 
+/** Put one actual source patch in the fixture's selected upstream module. */
+const upstreamPatched = (dir: string, file: string): Readonly<Record<string, string>> => ({
+  ...upstreamTree,
+  [`${dir}/package.json`]: Str.replaceAll("./src/A.ts", `./${file}`)(upstreamTree[`${dir}/package.json`] ?? ""),
+  [`${dir}/${file}`]: A.join(
+    A.map(
+      A.filter(sourcePatches, (patch) => patch.file === file && Str.startsWith("import ")(patch.from)),
+      ({ from }) => from
+    ),
+    "\n"
+  )
+})
+
 /** The schema package, from the root, and a file of this checkout by its path from the root. */
 const schemaDir = "packages/foundation/modeling/schema"
 const checkout: {
@@ -169,6 +182,35 @@ describe("vendor sync", () => {
               const text = yield* repo.text(repo.join(repo.root, file))
               expect(text).toBe(expected)
             }
+          })
+        )
+      })
+    )
+  )
+
+  it.effect.each([
+    { target: "a local relative module", dir: schemaDir, file: "src/internal/email.ts", specifier: "./identity.ts" },
+    {
+      target: "an allowlisted export",
+      dir: "packages/foundation/modeling/utils",
+      file: "src/Number.ts",
+      specifier: "@beep/utils/Defect"
+    }
+  ])("refuses a patch import of $target when the target is absent", ({ dir, file, specifier }) =>
+    inTree(
+      upstreamPatched(dir, file),
+      Effect.gen(function* () {
+        const upstream = yield* Repo
+        yield* onMain()
+        const sentinel = `${schemaDir}/src/sentinel.ts`
+        yield* inTree(
+          { [sentinel]: "source sentinel" },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const refusal = yield* vendorSync(upstream.root, O.none()).pipe(Effect.flip)
+            expect(refusal.message).toContain(`${file}: a patch introduces ${specifier}`)
+            const source = yield* repo.text(repo.join(repo.root, sentinel))
+            expect(source).toBe("source sentinel")
           })
         )
       })
