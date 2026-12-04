@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
@@ -123,6 +124,23 @@ const developmentPages = [`${web}/Gallery/GridGallery.screen.tsx`]
 /** The walk over the machine's own files, which the build runs on. */
 const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))
 
+const separateWebsiteRuntime = (): Plugin => ({
+  name: "inventory:separate-website-runtime",
+  apply: "build",
+  applyToEnvironment: (environment) => environment.config.consumer === "server",
+  generateBundle(_options, bundle) {
+    const separate = A.some(
+      R.values(bundle),
+      (file) =>
+        file.type === "chunk" &&
+        file.isDynamicEntry &&
+        file.facadeModuleId !== null &&
+        Str.endsWith("/src/server/Website.runtime.ts")(file.facadeModuleId)
+    )
+    if (!separate) this.error("The website runtime must be a separate dynamically imported Worker module.")
+  }
+})
+
 const usedSourcesOnly = (): Plugin => ({
   name: "inventory:used-sources",
   apply: "build",
@@ -173,6 +191,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       ...bundleReport(settings),
       usedSourcesOnly(),
+      separateWebsiteRuntime(),
       compressPreview(settings),
       react(),
       tailwindcss(),
