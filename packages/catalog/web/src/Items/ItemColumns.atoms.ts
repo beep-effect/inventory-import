@@ -8,7 +8,7 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { answerOf } from "@inventory/client/Api.atoms"
 import { member } from "@inventory/client/Member.atoms"

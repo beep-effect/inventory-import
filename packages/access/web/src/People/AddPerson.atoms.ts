@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { readerWording } from "@inventory/client/Reader.atoms"
 import type { OpenedForm } from "@inventory/form/Form.rules"

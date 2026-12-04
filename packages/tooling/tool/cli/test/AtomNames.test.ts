@@ -36,7 +36,7 @@ const named = namedIn("packages/catalog/web/src/Rows.atoms.ts")
 
 const imports = `import * as Atom from "effect/reactivity/Atom"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 `
 
 /** The workspaces of a small repository: a slice's web package, its domain, the kit and an app. */
@@ -122,7 +122,7 @@ export const { cellAtom, cells } = perKey((id: string) => Atom.make(id))
     expect(
       named(`import * as Atom from "effect/reactivity/Atom"
 import { perKey as keyedBy } from "./Api.atoms.ts"
-import * as PerKey from "@beep/browser/PerKey.runtime"
+import * as PerKey from "@beep/browser/PerKey"
 export const a = keyedBy((id: string) => Atom.make(id))
 export const b = PerKey.perKey((id: string) => Atom.make(id))
 export const c = (keyedBy((id: string) => Atom.make(id)).pipe(Atom.keepAlive) as never)

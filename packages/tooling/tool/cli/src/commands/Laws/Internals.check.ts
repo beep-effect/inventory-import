@@ -2,8 +2,7 @@
  * `laws internals`: the reader of the public surface. It reads every workspace's `exports`, every file under its
  * `src/` and `test/` (and an app's `cli/src/` and `cli/test/`) and what each imports, and reports each place that
  * breaks a rule of docs/standards/internals.md (PS-1 to PS-14) by rule, package, file and line, vendored files
- * included: their breaks go into the upstream note. It refuses nothing, so every line goes to standard output and the
- * command ends well whatever it finds.
+ * included: their breaks go into the upstream note. Owned breaks fail the command.
  *
  * The judging is `internal/internalsCode.ts`; this file reads the folders and counts.
  *
@@ -31,29 +30,22 @@ import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } fr
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
 
 /**
- * The manifest fields that declare imports and runnable entry points.
+ * The one field of a `package.json` the law must tell absent from empty: `exports`.
  *
  * @category schemas
  */
 export class ExportsField extends S.Opaque<ExportsField, { readonly brand: unique symbol }>()(
   S.Struct({
-    bin: S.Union([S.String, S.Record(S.String, S.String)]).pipe(
-      S.annotateKey({ description: "The executable entry point or names and paths of executable entry points" }),
-      S.OptionFromOptionalKey
-    ),
     exports: S.Record(S.String, S.Unknown).pipe(
       S.annotateKey({ description: "The export map, entry to target; absent when the package closes nothing" }),
       S.OptionFromOptionalKey
     )
-  }).pipe(
-    $I.annotate("ExportsField", { description: "The manifest fields that declare imports and executable entries" })
-  )
+  }).pipe($I.annotate("ExportsField", { description: "A package.json's exports field, absent or present" }))
 ) {}
 
 /** The encoded value of `ExportsField`, written out. */
 export declare namespace ExportsField {
   export interface Encoded {
-    readonly bin?: string | { readonly [x: string]: string }
     readonly exports?: { readonly [x: string]: unknown }
   }
 }
@@ -132,31 +124,12 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
     ({ target }) => Effect.map(repo.exists(repo.join(workspace.dir, target)), (there) => !there),
     { concurrency: 1 }
   )
-  const hostEntry = "src/bin.main.ts"
-  const hostProgram =
-    O.contains(layer, "host") &&
-    A.some(files, (file) => file.code && file.within === hostEntry) &&
-    O.exists(field.bin, (bin) => {
-      const entries = P.isString(bin) ? [bin] : R.values(bin)
-      return (
-        A.isReadonlyArrayNonEmpty(entries) &&
-        A.every(entries, (target) => target === hostEntry || target === `./${hostEntry}`)
-      )
-    }) &&
-    O.exists(field.exports, (exports) =>
-      A.every(
-        R.toEntries(exports),
-        ([key, target]) =>
-          (key === "./package.json" && target === "./package.json") || A.isReadonlyArrayEmpty(targetsOf(target))
-      )
-    )
   return {
     dir,
     name: workspace.manifest.name,
     exports: field.exports,
     manifest,
     layer,
-    hostProgram,
     ui: !O.contains(layer, "app") && O.isSome(uiPackageOf({ dir, family, layer: declared })),
     vendored: yield* repo.exists(repo.join(workspace.dir, "vendor.json")),
     missing: A.dedupe(A.map(missing, ({ key }) => key)),

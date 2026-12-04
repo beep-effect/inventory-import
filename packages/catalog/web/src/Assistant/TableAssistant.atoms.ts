@@ -9,7 +9,7 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { apiRuntime } from "@inventory/client/Api.runtime"

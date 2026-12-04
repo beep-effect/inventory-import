@@ -76,8 +76,6 @@ export interface PackageRead {
   /** The text of its `package.json`, for the line of a key. */
   readonly manifest: string
   readonly layer: O.Option<Layer>
-  /** A host run through its canonical CLI entry with no importable source modules. */
-  readonly hostProgram: boolean
   /** A UI package, where private means "not in `exports`". */
   readonly ui: boolean
   /** A package vendored whole: it has a `vendor.json`. */
@@ -596,13 +594,22 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** A library whose keys are all exact: the one family PS-14 binds. */
+/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
+const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
+  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
+
+/**
+ * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
+ * whatever its layer (a host with a `bin`): nothing is imported from it.
+ */
 const exactLibrary = (pkg: PackageRead): boolean =>
   !pkg.ui &&
-  !pkg.hostProgram &&
   !O.exists(pkg.layer, (layer) => A.contains(programLayers, layer)) &&
-  O.exists(pkg.exports, (exports) =>
-    A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+  O.exists(
+    pkg.exports,
+    (exports) =>
+      A.some(R.toEntries(exports), opensModule) &&
+      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
 /** The breaks of the rules read from one file. */

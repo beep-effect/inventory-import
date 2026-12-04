@@ -12,13 +12,15 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import * as React from "react"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom.browser"
-import { focusReturned } from "@beep/browser/Focus.browser"
+import { refCallback } from "@beep/browser/Dom"
+import { focusReturned } from "@beep/browser/Focus"
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -81,6 +83,7 @@ import {
   followDraftOf,
   followModelDraftOf,
   regionEpochOf,
+  reviewLinesOf,
   reviewLocalOf,
   reviewReader,
   rowsNotSavedOf,
@@ -243,6 +246,17 @@ export function ReviewBody(props: ReviewBodyProps) {
         text,
         dismiss: () => dismiss(taken)
       }))
+  const waitingAlert = React.useRef<HTMLDivElement>(null)
+  const importBlocked = () => {
+    if (modeled) {
+      if (registry.get(liveReviewWaitingOf(view.id)) === 0) return false
+      goThere(O.fromNullOr(waitingAlert.current))
+      return true
+    }
+    if (R.isEmptyReadonlyRecord(registry.get(reviewLinesOf(view.id)))) return false
+    happened(DraftState.Message.cases.ConfirmPressed.make({}))
+    return true
+  }
   const commit = () => {
     if (modeled) {
       if (!registry.get(liveReviewReadyOf(view.id)) || registry.get(liveReviewWaitingOf(view.id)) > 0) return
@@ -368,6 +382,7 @@ export function ReviewBody(props: ReviewBodyProps) {
       lines={
         <>
           <ReviewLines
+            waitingRef={waitingAlert}
             onGoToLine={goToLine}
             id={view.id}
             canDecide={props.canImport}
@@ -419,6 +434,7 @@ export function ReviewBody(props: ReviewBodyProps) {
         summaryAction={summaryAction}
         mode={RegionMode.Standalone({
           onImport: commit,
+          onImportBlocked: importBlocked,
           // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
           // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
           // added). The same value over every row of the file is in the activity.

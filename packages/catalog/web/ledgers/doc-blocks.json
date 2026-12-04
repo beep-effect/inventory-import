@@ -53,7 +53,7 @@
   "packages/catalog/web/src/Import/values/ImportStep.value.ts": 1,
   "packages/catalog/web/src/Import/values/OpenWorkbook.value.ts": 1,
   "packages/catalog/web/src/Items/ItemCell.component.tsx": 32,
-  "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": 8,
+  "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": 7,
   "packages/catalog/web/src/Items/ItemColumns.data.ts": 1,
   "packages/catalog/web/src/Items/ItemColumns.rules.ts": 3,
   "packages/catalog/web/src/Items/ItemEdit.form.ts": 4,

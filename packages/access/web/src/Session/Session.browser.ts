@@ -18,7 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
-import { sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
+import { sharedStorage, tabStorage } from "@beep/browser/Storage"
 
 import { forgetReads } from "@inventory/client/Api.runtime"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"

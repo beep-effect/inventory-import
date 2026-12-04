@@ -36,10 +36,7 @@ export const naming: {
     if (O.isNone(first)) rows[rowId] = decision
     else if (!hasDecision([first.value, ...others], decision)) beside[rowId] = [...others, decision]
   }
-  return Named.make(
-    { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) },
-    { disableChecks: true }
-  )
+  return Named.make({ rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) })
 })
 
 /** The decisions named, one by one: each row's first before what else there was of it. */
