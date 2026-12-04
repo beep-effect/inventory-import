@@ -10,6 +10,7 @@
  */
 import type * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -328,14 +329,15 @@ export const attacks = () => {
   // --- The real row (reach) ----------------------------------------------------------------------------------------
 
   // HOLDS R3: the real Opaque StoredItem derives with `stocking` left out by name; an override cell gets the decoded
-  // BigDecimal, and an optional day gets the Day with the Option removed.
+  // BigDecimal, and an optional day gets what the row holds (the catalog's midnight UTC instant) with the Option
+  // removed: an override reads the row as held, while the table's own cells read the Day (`PropertyReader.value`).
   const r3 = Result.map(
     Metadata.fromSchema(StoredItem, catalogValueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] }),
     (m) =>
       Table.of(m, catalogKit)
         .columns("sku", "unitCost", "firstReceivedOn", "createdAt")
         .column("unitCost", { cell: ({ value }) => BigDecimal.format(value) })
-        .column("firstReceivedOn", { cell: ({ value }) => value.length })
+        .column("firstReceivedOn", { cell: ({ value }) => DateTime.formatIsoDateUtc(value) })
   )
   const r4 = Result.map(
     Metadata.fromSchema(StoredItem, catalogValueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] }),

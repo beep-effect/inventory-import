@@ -85,7 +85,8 @@ The layers, bottom up:
 Each sits in one named place, so a different answer is a small change.
 
 - P1, the calendar day's brand: a local `Day` in `core/Value/Value.model.ts`, and `DateValue` is `Day`. The bridge
-  from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`.
+  from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`. Since main's IsoDate decodes
+  to midnight UTC on the written day (a `DateTime.Utc`), the bridge is a reading: see "main's day as an instant".
 - P2, Integer: a safe integer held as a JavaScript number, the constant `IntegerRange` in
   `core/Value/Value.model.ts`.
 - P3, the object type's primary key and title: required in the adapter's options and typed by the row's names,
@@ -286,8 +287,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   written), held per menu in `FilterMenuScope` (`primitives/FilterMenu.atoms.ts`) and read and written through
   `table/FilterMenu.rules.ts` and `table/QueryEdit.rules.ts` (`setOrderBy`, `setRange`, `setDays`, `withConditions`).
   Pure helpers of the slider and calendar: `primitives/RangeFilter.rules.ts`; the keys: `primitives/MenuKeys.rules.ts`.
-- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, today's Items columns
-  first in the filter menu (`itemsFilterOrder`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
+- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, the filter menu's
+  fields in the table's column order (`menuFields`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
   counts and the sliders' bounds from the facets. Today's Items shows no slider or calendar: a strip above the table
   draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
   (`reference/TodaysMenus.component.tsx`).
@@ -317,7 +318,10 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### What was built
 
 - Held columns as today's (`placeHeld`, `shownLayout` in `table/TableView.rules.ts`; `ColumnLayout.pin`): sticky,
-  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name.
+  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name. The
+  scrolling region is padded inline by the held widths (`scrollPadding`), so a cell scrolled into view stops at a held
+  column's inner edge. At rest a held column still lies over whatever column scrolls under it (Every type at 1440:
+  the end of the Decimal values under Blanks); that is asked.
 - `dir` on the frame and every popover; `labels` on the heading menu, the View list and the faceted filter.
 - The address (`table/TableAddress.ts`, `.rules.ts`): today's compact keys (`sort`, `joinOperator`, `search`, one key a
   filtered column), written only when they read back the same, else the tree whole under `where`; `hide` and `pin`
@@ -354,7 +358,9 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 
 - The Boolean quick filter says false and true; today's says Yes and No (the floor gives booleans no words).
 - A Float shows its single-precision digits (1.100000023841858); an empty String shows nothing, not "Not set".
-- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with.
+- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with; with none
+  hidden it writes `show`, the columns shown that the table opened hidden, never an empty `hide=`. An empty `pin`
+  writes no key and reads back as opened (no control reaches it).
 - View loads lazily, as the menus do; today's does not.
 - On the Every type tab the header line still counts the items.
 - The commit that put Items in the address imports the Every type files the next commit adds: the commit between does
@@ -390,7 +396,508 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### Differences left, each explained
 
 - Active and Discontinued are not on Derived: they read `stocking`, which the adapter leaves out, and a decision says
-  a left-out field is never read. Asked of Benjamin.
+  a left-out field is never read. Asked of Benjamin. (Since answered: build 2 step A derives them.)
 - A Boolean offers no "is empty" in the filter menu, as today's (rule 1 says every column): asked.
 - Back does not step back through edits: the address is replaced, as today's.
 - No cell holds a control (People's role, Remove): asked whether the parity bar covers it.
+
+## Build 2 step A, "Derived properties and formats"
+
+### What was built
+
+- A table may add a derived property (`table/Derived.ts`, `Metadata.withDerived`): Active and Discontinued are
+  computed once from the stored stocking where the rows are held (`ItemsDerived.data.ts`), so they sort, filter, facet
+  and draw as stored properties. They are back on the items table in today's places, headings, widths and words;
+  Active is a select filter, as today's. Stocking is still left out by name, and nothing is said to be "not shown":
+  the note is gone.
+- A formats policy per data type (`core/ValueFormat/ValueFormat.policy.ts`): the kinds of rule, number formats and
+  presets each of the thirteen types admits, and `checkFormat`, which refuses a rule the type does not admit or a
+  sibling that is missing or not text, naming both fields. A thirteen-row matrix test holds it.
+- Printing (`core/ValueFormat/ValueFormat.behavior.ts`): a number goes to Intl as its own decimal digits, a scale or a
+  ratio moves its decimal point exactly, a duration is written by hand, a day from its own parts, an instant in the
+  rule's zone. A value a rule cannot print is refused with why (`Drawn.Refused`, said in the cell in red).
+- A column's own format (`Override.format`): Qty on hand and Reorder point are a custom unit read from the row's UoM,
+  and their hand-written cells are gone. "3,911 BX" is checked row by row against the old cell's text, on both samples.
+- Format choices (`table/FormatChoice.ts`, `FormatChoice.rules.ts`): each rule a column's type admits, with the
+  parameters its table declares (PF2, decided:
+  `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`). A
+  blank sibling gives no text, so the rule prints the value alone, and an instant's fixed zone falls back to the
+  reader's (PROVISIONAL PF1, `siblingText` in `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in
+  USD and the quantities in their UoM; Every type declares one of each parametric rule, so every number format, every
+  preset and a yes or no's words are reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
+  `format=<column>.<id>` only where it differs from the opened view, and refuses a column or an id it does not know.
+- The heading menu's Format entry, after Asc, Desc and Hide: Default, then each choice beside the column's first shown
+  value drawn in it. The screen works the previews out, so no row reaches the heading.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-A*`)
+
+- Derived and Today's, both with every column shown, read the same text in all 155 rows by 15 columns, headings in the
+  same order (compared cell by cell by SKU over Today's four pages).
+- Qty on hand > Format lists Default 2,455 BX (ticked), Number 2,455, Thousands 2.5K, Millions 0M, Billions 0B,
+  Percent 245,500%, Per mille 2,455,000‰, Basis points 24,550,000 bp, With its unit 2,455 BX. Thousands: row 1 reads
+  2.5K and the address `?format=quantityOnHand.Number.Scale.Thousands`; a reload keeps it; Default gives 2,455 BX
+  back and the key goes.
+- Unit cost > Currency, short (USD): $27, $24, $312, $3.4. Currency (USD) keeps $3.3756 and $18.2055 whole (since the
+  third review Default is that reading and Currency (USD) is not listed beside it). First
+  received > Date: "Wed, Sep 11, 2024". An address naming no column or a format its column lacks is refused above
+  the table with why.
+- Every type: String, Array and Struct have no Format entry; each other column lists its choices; Timestamp > "Time, in
+  Asia/Tokyo" reads 9:30:00 AM for 00:30Z. The submenu was looked at in the dark theme too.
+- 390 wide: the cards carry Active and Discontinued lines, and a chosen format.
+- A throwaway oracle (session scratchpad, never committed) recomputed Thousands, Currency and Percent from the shown
+  Default text with Python's Decimal: 465 cells, no difference.
+
+### Differences left, each explained
+
+- Lot tracked, Active, Tags, Discontinued, Dimensions and Vendors keep today's plain headings, so they have no Format
+  entry (PROVISIONAL PH1, asked).
+- Millions and Billions of a quantity read "0M" and "0B" (one decimal, as Thousands): the rule's own rounding.
+- "Currency, short" rounds, by what it is; "Currency" never does.
+- A Date's "Date" preset writes the weekday ("Wed, Sep 11, 2024"), as the port's preset says.
+
+## Build 2 step B, "Totals, coverage and the median"
+
+### What was built
+
+- The port's metrics gain Filled (the rows holding a value) and the percentile, taken as the median
+  (`core/Aggregation`). The policy rows: every type counts Filled and Distinct; numbers add Sum, Average, Min, Max and
+  the median; a day Min, Max and the median; an instant Min and Max, no median (PROVISIONAL PT7). The kit reads each
+  type's calculations from the policy, never a list of its own.
+- The totals row as data (`table/Totals.ts`): a calculation per column, kept in the view (`ColumnView.total`) and the
+  coverage switch (`TableView.coverage`); a summary request, and what comes back: a count, a value held exactly with
+  the data type it is drawn as and its unit, Not set, Mixed units, Out of range, or Not numbers (a list column asked for
+  arithmetic; since the review the policy refuses that before it is worked out).
+- The arithmetic (`table/Calculate.rules.ts`), pure: blanks skipped; decimals and longs summed exactly, whole numbers
+  bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
+  held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3; for a column whose
+  type states its decimals, PT8 below); the median of an even count the exact mean of the middle two, of days the
+  earlier (PT2); a list's distinct values by element (PT4); Mixed units for every calculation of a quantity when its
+  rows holding a value hold more than one unit (PT1, decided:
+  `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`).
+- A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
+  in held order; each calculation held first to the port's metrics policy (a refused one is `MetricNotAllowed`, said
+  in words); coverage for each shown column when it is on. The summary atom is a function of the view
+  (`summaryOf`, `everyTypeSummaryOf`) and is in each table's binding.
+- The address: `total=<column>.<calculation>` (a list) and `coverage=on`, each written only when it differs from the
+  opened view; a column or a calculation it does not know, or another coverage, is refused with why.
+- On screen: the totals row held at the foot of the table's own scroll region over a hairline, no colour, the row
+  count under the first column while nothing is chosen there ("155 items"); under each other column a menu (None, then
+  the column's calculations), its trigger saying "Calculate" only on hover or focus. A result reads its calculation's
+  name, muted, then the value in the column's format (the chosen one, else its own), every digit kept: a number rule
+  with no cap of its own shows as many decimals as the value holds (`everyDigit`). Counts are plain whole counts
+  (PROVISIONAL PT5). A total of another data type than its column (a sum of bytes, an average) is drawn by that type's
+  floor; a value its column's value type refuses (an average of unit costs with six decimals) by the decimal floor.
+- The coverage line: View > Coverage adds a second heading row, "110 of 155" under each column, small and muted.
+- On a phone the totals read as one block after the cards: the row count, then each chosen calculation. The block
+  reads them; choosing one is done under the table's columns, so a phone cannot choose (see below).
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-B-*`)
+
+The oracle is a throwaway script in the session scratchpad (never committed): Python's Decimal over the stored rows of
+the messy sample, apart from the engine. Its numbers are also written into `DataTable.totals.test.ts`, which compares
+every calculation of every column in four slices with them.
+
+- Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and chrome as build A's screenshot, and the
+  totals row at the foot reads "155 items" under Name, every other cell empty.
+- Unit cost > Sum: "Sum $20,580.0011" (oracle 20580.0011); the address `?total=unitCost.Sum`. Qty on hand > Sum: "Sum
+  Mixed units", its title "BX, L, KG, EA, M".
+- Category finished-goods (26 rows): Unit cost Sum "$11,179.75", Qty on hand Sum "61,542 EA" (oracle 11179.75 and 61542
+  EA); then Median "2,778.5 EA" and Average "$429.9904" (oracle 2778.5, 429.9904); the count reads "26 items".
+- View > Coverage: `coverage=on`; the line reads 26 of 26 under each column but Vendors "20 of 26" (oracle 20). A reload
+  of that address keeps the two calculations and the line.
+- UoM BX (44 rows), dark theme, First received shown: Name Filled "44 of 44", Unit cost Median "$11.27", Qty on hand Sum
+  "87,424 BX", First received Median "2022-03-16"; coverage First received "36 of 44", Vendors "34 of 44". All as the
+  oracle says.
+- Every type: the menus list Count, Filled and Distinct for every type, then Sum, Average, Min, Max and Median for
+  numbers, Min, Max and Median for Date, Min and Max for Timestamp. Long Sum "665,000,004,655", Byte Average "-12.12",
+  Timestamp Max "Dec 24, 2024, 5:30 PM" (not oracle-checked; the matrix test draws each).
+- 390x844 dark: after the 44 cards, "44 items", "Name · Filled 44 of 44", "Unit cost · Median $11.27", "Qty on hand ·
+  Sum 87,424 BX"; no sideways scroll.
+
+### Differences left, each explained
+
+- A phone cannot choose a calculation: the block after the cards only reads what was chosen (rule 5 asks for the block;
+  a menu for each of fifteen columns in it would be a list of its own).
+- The average of unit costs shows six decimals; since the review it reads in dollars with every digit ("$132.774201",
+  PT8); since Benjamin's answer it is rounded to a cost's own decimals and drawn as money, "$132.7742"
+  (`decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`). In a narrow column the calculation's name
+  is left out whole (the menu's name and the hover say it) before the number gives way.
+- Display-only columns (Every type's Blanks) have no calculation.
+
+## Build 2 step C, "Groups and relative dates"
+
+### What was built
+
+- Groups as data (`table/Group.ts`): the value a group holds (the wire's operand and, where the column reads a unit
+  from a sibling, that unit; or Not set), a group's path (each level's key as text), and one level asked of a source
+  (the column and the sibling its unit is read from). The view keeps `groupBy` (the columns, outermost first) and
+  `closed` (the paths of closed groups); all are open at first.
+- Which columns may group rows comes from the port's `allowedGroupings`, read by the data type's tag
+  (`table/Group.rules.ts`, `groups`): every scalar type groups, a list and a group of fields never do (decision
+  no-grouping-by-a-list-column). The kit now reads each type's groupings from the policy; one matrix test holds the
+  thirteen rows to it (`table/Group.matrix.test.ts`).
+- The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PG1, decided:
+  `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`), Not set for the blank ones, in the column's own
+  order (a code by the words shown) with Not set last; each group's count and the totals row's calculations over its
+  rows (`totalOf` again, over the group's rows in held order); at the last level the keys of its rows. A source's
+  summary carries the groups (`TableSummary.groups`); a grouping a column does not allow is refused as
+  `GroupingNotAllowed`, said in words ("Rows are not grouped by Tags.").
+- The address: `group=<column>,<column>` and `closed=<path>,<path>` (each path a quoted list of its keys, Not set an
+  empty text). A column it does not know, one that may not group, or one named twice is refused with why.
+- On screen: a Group menu after Sort and Filter (View stays last), made from the sort menu's parts (a field list, the
+  bin, the grip, "Add grouping", "Reset grouping"; no direction); "Group by" in a heading's menu after Format, ticked
+  while the rows are grouped by it (not on a plain heading, PH1). A group is a row tinted as a heading: in the first
+  column a button with `aria-expanded`, a chevron, the value drawn as its cell would with no row
+  (`ResolvedColumn.drawValue`, `table/GroupHeading.rules.ts`: the chosen format, else the column's own, with the
+  group's unit; a code in its owner's words), "· 29 items", a step in per level; under each column the calculation
+  chosen in the totals row, over the group's rows. Rows come under their group in the query's order. The count line and
+  the totals row still count rows.
+- On a phone, each group's heading (the same button) comes above its cards, a step in per level; the cards keep their
+  layout.
+- Relative date ranges as data (`table/RelativeRange.ts`): `Last7Days`, `Last30Days`, `ThisMonth`, `ThisYear`, kept on
+  the query as `within` (a column and its range), never as days. `TableSource.held` reads today from the clock when the
+  query runs, in the reader's zone (the zone rule of `DayOnInstant.rules.ts`, PROVISIONAL), and writes each range into
+  the filter as its days (`resolveWithin`): a day column on or after the first and on or before the last, an instant
+  column as the instants of those days. Which days a choice covers is PROVISIONAL PR1 (`rangeDays`).
+- The address keeps `within=firstReceivedOn.Last30Days`; a column that holds no days or a range it does not know is
+  refused by name.
+- Today's filter menu has no "is relative to today" (its date operators are Is, Is not, before, after, on or before,
+  on or after, between, empty, not empty, and there is no `dt/` folder), so nothing was carried. The calendar filter
+  gains four quick choices above the calendar, two a row, the chosen one filled and named on the trigger ("First
+  received | Last 30 days"); picking days replaces it, Clear and Reset clear it.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-C-*`)
+
+The oracle is a throwaway script in the session scratchpad (never committed), Python over the stored rows of the messy
+sample; its group counts and subtotals are also written into `DataTable.groups.test.ts`, its range counts into
+`DataTable.relative.test.ts`.
+
+- Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and cell text as build B's screenshot, and a
+  Group button between Filter and View. The added button makes the toolbar wrap at 1440: the search is alone on its row
+  and the table starts 44 px lower (fixed after the review: see "Build 2 review fixes").
+- Group > Add grouping (listed Name first; the field list offers SKU, Category, UoM, Unit cost, Qty on hand, Reorder
+  point, Active, Lot tracked, First received, Discontinued, Added; no Tags, Dimensions or Vendors), changed to
+  Category, then UoM: `?group=category%2Cuom`. With Unit cost Sum and Qty on hand Sum chosen, the group rows read, as
+  the oracle says: components · 29 items $554.7511 Mixed units; BX · 13 $253.1856 30,135 BX; EA · 16 $301.5655 39,219
+  EA; finished-goods · 26 $11,179.75 61,542 EA; packaging · 28 $205.67 Mixed units (BX 18 $124.41 32,837 BX, EA 10
+  $81.26 14,941 EA); raw-materials · 35 $7,662.45 Mixed units (KG 20 $3,808.95 32,687 KG, M 15 $3,853.50 33,705 M);
+  supplies · 37 $977.38 Mixed units (BX 13 $330.29 24,452 BX, EA 11 $297.34 19,900 EA, L 13 $349.75 8,804 L). Rows
+  inside a group in SKU order. The header still reads "155 items", the totals row "155 items".
+- Clicked "Category: packaging": `closed=Packaging`, its 28 rows and two inner groups gone (170 body rows to 140); a
+  reload keeps it closed and the others open. Open and closed group rows are tinted alike, light and dark.
+- Category's heading menu reads Asc, Desc, Hide, Group by (ticked); unticking it leaves `group=uom`.
+- `?group=firstReceivedOn`: 133 groups, 2019-01-02 first, "Not set · 22 items" last, counts adding to 155.
+- `?group=tags`: "The address held what this table could not read, so it was left out: group: rows are not grouped by
+  "tags" (a list or a group of fields)." and no groups.
+- 390x844, `?group=category,uom&closed=Components`: headings "components · 29 items" (closed), "finished-goods · 26
+  items", "EA · 26 items" a step in, then its cards as before; no sideways scroll.
+- With the browser's clock fixed at 2025-12-06 noon: First received > Last 30 days reads "2 of 155 items" (oracle 2),
+  the trigger "First received | Last 30 days", `?within=firstReceivedOn.Last30Days`, a reload keeps it; This year
+  "14 of 155 items" (oracle 14); picking days on the calendar replaced it with `firstReceivedOn=between...` and no
+  choice pressed. The chosen choice is filled, light and dark; at 390x844 the popover is 250 px wide.
+
+### Differences left, each explained
+
+- Fixed after the review: until the rows are grouped Group is its icon alone, and the toolbar keeps its one row
+  (PROVISIONAL PC1, asked). Once grouped it widens to "Group 2" and the row wraps as it did before.
+- A phone can open and close groups but shows no subtotals on the headings; the totals block after the cards reads the
+  whole, each total at the end of its line.
+- A relative range is not listed in the Filter menu: it is the calendar's, and it is ANDed with the filter whatever the
+  join, outside the chips, so a facet still leaves out its own chips and counts the "any" join's alternatives.
+- While a new summary is on its way the groups shown are the last ones; a row the new query added shows once it comes.
+
+## Build 2 review fixes
+
+### What changed
+
+- Facets under a relative range: the ranges are a filter of their own, ANDed outside the chips
+  (`withinFilter` in `table/RelativeRange.rules.ts`, `Held.within` in `table/Facet.rules.ts`), so a facet leaves out
+  its own chips under "all" and counts the "any" join's alternatives as it does with no range; a column's own range is
+  left out of its own calendar bounds.
+- A source holds each calculation to the policy row of the column's own type (`allowedMetrics[type]` in
+  `table/Summary.rules.ts`): a list admits only Filled and Distinct; Sum or Average of a list is `MetricNotAllowed`.
+  A sum or average that finds no number reads "Not numbers", never 0 and never a thrown error. An average of floats
+  divides first when the sum would overflow. A refusal of range reads "Out of range" (above or below).
+- The address: `show=` stays after a heading's action when the view only shows columns it opened hidden; a second
+  format or a second total for one column is refused by name; a column named as one of the address's own keys
+  (`within`, `group`, `total`...) is a table problem, `NameIsAKey`.
+- Every type declares on each number column every parameter its policy row admits (currency, unit, standard unit,
+  affix, duration, and labels on the four whole types), and the format matrix derives each row from the policy.
+- Distinct under a column that reads a unit counts value-and-unit pairs through the same equality grouping uses
+  (PG1, now one rule in `Calculate.rules.ts`): Qty on hand's Distinct is 130, as its groups are.
+- A group heading names its unit whatever format is chosen ("0 BX", "0 EA" under Number).
+- An average of money reads in dollars with every digit ("$132.774201", PT8, `kit/ExperimentKit.data.ts`; since decided
+  otherwise, see "Benjamin's four answers").
+- A float total is held at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9,
+  `floatTotal` in `table/Calculate.rules.ts`).
+- Millions and Billions keep two significant digits where one decimal would read a value as 0 ("0.0025M"); a format
+  choice whose rule is the column's own is not listed beside Default (Qty on hand no longer lists "With its unit").
+- "Relative to today" reads "Relative to today, within a day", so its preview of an older day reading as a date is said.
+- Every plain-text cell carries its text on hover, as today's do (Category, UoM, Unit cost, Qty on hand, Active, Lot
+  tracked and every format's printed text).
+- A total's calculation name is read whole or not drawn ("S…" is gone); the trigger's name and hover say it.
+- A group row's first-column subtotal is never cut: the button's value gives way ("compon… · 29 items 29 of 29").
+- The phone's totals block puts each total at the end of its line, in figures that line up.
+- Group is its icon alone, named on hover and to a screen reader, until the rows are grouped (PROVISIONAL PC1,
+  `primitives/DataTableGroupMenu.component.tsx`), so with nothing chosen the toolbar is one row again.
+
+### The order of the work
+
+Ruling 1 orders each part as schema, then contract, then implementation. It was not kept in three places of build 2:
+`FormatInput` and `FormatRefused` came in the same commit as the printer that reads them (7667da6b4); the totals
+arithmetic (44f36bcab) came before the `TableSource.summary` contract, which came with its implementation
+(d604b1f0f); and "groups as data" (c84ad4739) already held `groupTree`. Nothing is rewritten on this scratch branch;
+the next part keeps the order.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-fix-*`)
+
+- 1440x900 light and dark, Derived, nothing chosen: the search and every button on one row (y=134), Group a 36 px
+  icon between Filter and View whose hover reads "Group"; the table's heading at y=185. Group > Add grouping: the
+  popover stays open, the button widens to "Group 1", `?group=name`.
+- 390x844 light: Sort, Filter, Group and View on one line, the cards starting where build A's did.
+- `?total=name.Filled,unitCost.Sum,quantityOnHand.Sum&group=category,uom`, light and dark: "compon… · 29 items 29 of
+  29", "BX · 13 items 13 of 13"; the totals row "Filled 155 of 155", "$20,580.0011" with no name (its hover and the
+  menu's name "Calculation under Unit cost: Sum"), "Sum Mixed units".
+- The same address at 390x844, light and dark, at the end: "155 items", then "Name · Filled 155 of 155", "Unit cost ·
+  Sum $20,580.0011", "Qty on hand · Sum Mixed units", each figure at the line's end (x=374, as the cards' numbers).
+- Ticked Category supplies and UoM EA: Category's facet reads components 16, finished-goods 26, packaging 10,
+  raw-materials 0, supplies 11; UoM BX 13, EA 11, KG 0, L 13, M 0. Adding `within=createdAt.ThisYear` (every row was
+  added in 2026) leaves each count the same; `createdAt.Last7Days` reads "0 of 155 items".
+- `?total=unitCost.Avg`: "Average $132.774201". `?total=unitCost.Avg,unitCost.Sum`: the line "total: "unitCost.Sum" is
+  a second calculation of unitCost." `?show=firstReceivedOn`, then Name > Desc: the address keeps `show=` and First
+  received stays shown.
+- Qty on hand > Format: Default 2,455 BX, Number 2,455, Thousands 2.5K, Millions 0.0025M, Billions 0.0000025B,
+  Percent, Per mille, Basis points; no "With its unit". Format Number, then Group by: "0 BX · 6 items", "0 EA · 11
+  items", "0 KG", "0 L", "0 M". `?total=quantityOnHand.ExactDistinct&group=quantityOnHand`: "Distinct 130", 130 groups.
+- Every type: Float Sum "763.4", Float Median "21.45", Double Median "2.714286"; the Array menu lists None, Count,
+  Filled, Distinct. Date > Format lists "Relative to today, within a day". Float > Format lists fifteen choices, each
+  parameter one included (its first value is 0, so each preview reads 0); since the third review fourteen, Number being
+  what Default writes.
+- First row's cells: hover titles "components", "BX", "$26.99", "2,455 BX", "Yes", as Today's tab carries them; SKU
+  and a "Not set" carry none on either tab.
+
+## main's day as an instant
+
+Main changed the catalog's `IsoDate`: its decoded value is no longer the year-month-day text but a `DateTime.Utc` at
+midnight UTC on the written day (the encoded side is still the text); `firstReceivedOn` and Stocking's
+`Discontinued.on` follow it. The merge of main broke 15 tests and 7 type-check lines here. The table's Date stays the
+experiment's `Day` ("a calendar day reads as written", "the day brand stays local until graduation").
+
+### What was built
+
+- Schema: the catalog's day value type is a codec, `CatalogDay` in `kit/CatalogValueTypes.data.ts` (module-private:
+  it carries IsoDate's identifier, which is the match, so it is not named through the experiment's composer). Its
+  encoded side is IsoDate's decoded instant, its decoded side `Day`, read from the instant's UTC parts
+  (`DateTime.formatIsoDateUtc`), never the reader's zone. An instant that is not midnight UTC on a day from year 1000
+  fails IsoDate's own check and is not read. `catalogDayOf` exports the same reading for a value read outside a field.
+- Contract: `ValueType.reading(codec, { dataType })` in `table/ValueType.ts` names a value type whose fields hold
+  something other than the table's value; its `read` is the codec's decoding. A `PropertyReader` now gives the row's
+  own value (`get`, typed by the row) and the table's value (`value`), with `reads` saying whether they differ.
+- Implementation: the one place a held value becomes the table's value is `readingOf` in `table/Metadata.ts`. Each
+  reader looks up the value type its definition names (found by the identifier on the field's schema, as the adapter
+  classified it, never by the field's name) and reads through it. A value the reading refuses is kept as held, so the
+  column's guard draws it as Mismatch, never as blank or as a day beside it. The metadata keeps its value types, so a
+  table with derived properties keeps the reading; a run-time table reads with its kit's.
+- Everything the table does with a value reads `value`: drawing and format previews (`table/Resolve.ts`), facets,
+  order, groups, totals, search and the filter interpreter. An override's cell receives `get`, the row as held (a
+  catalog day's override gets the instant, as today's Items cell does), after the table's reading of it is of the
+  column's type; an override's words are never given a value read through a value type (`isHeld`), since that is not
+  the row's own type.
+- The classification is unchanged: IsoDate's decoded node is a declaration the adapter does not know, which the value
+  type settles as a Date by IsoDate's identifier; a field of instants with no day's identity is still refused by its
+  name (`UnknownDeclaration`), and a `DateTimeUtc` field is still a Timestamp.
+- Discontinued (`ItemsDerived.data.ts`) reads the stocking's instant through `catalogDayOf`. The Today's tab writes
+  both days as main's Items cells do (`DateTime.formatIsoDateUtc`), sorts by that text, and its menus' calendar reads
+  the instant's epoch milliseconds (`DateTime.toEpochMillis`, the same number `Date.parse` gave the text).
+- Tests: the 15 that failed pass with the oracle numbers unchanged; `kit/CatalogValueTypes.test.ts` holds that a day
+  reads as written with the zone set to America/Noronha (midnight UTC is 22:00 the evening before) and Europe/Moscow
+  (03:00 that morning) in values, cells, an "is" filter and the order; that a day is found by identity under names no
+  catalog field has; that an override gets the instant; that an instant not at midnight UTC draws as Mismatch; and that
+  a field of instants with no identity is refused by name.
+
+### Seen on screen, 2026-12-04 (1440x900 light, the browser in America/Chicago, `.scratch/shots/build2-isodate-*`)
+
+- Derived, View > First received and Discontinued: ABA-6174 2024-09-11, ADK-2379 2022-05-13, BMV-3215 2019-09-11 and
+  Discontinued 2026-04-14, AAT-7076 Not set and Not set, as the file writes them; no Mismatch in 155 rows.
+- First received's calendar: Dec 1 alone, "0 of 155 items" (`firstReceivedOn=eq.2025-12-01`); Dec 1 to Dec 3, "1 of
+  155 items", CCS-4847 2025-12-02. "Last 30 days" (the page's clock reads 2025-12-06): CCS-4847 2025-12-02 and
+  KUX-3681 2025-12-06, "2 of 155 items", as the file's days in that range are.
+- Totals under First received chosen in its menu: Min 2019-01-02, Max 2025-12-06, Median 2022-07-15; Discontinued
+  Median 2026-02-25. Each is the oracle's.
+- First received > Group by: 133 groups, the first "2019-01-02 · 1 item", the last "Not set · 22 items"; the group
+  counts add to 155 and the count line reads "155 items".
+- Today's: both days read as Derived does (BMV-3215 2019-09-11 and 2026-04-14); Asc on First received puts the 22
+  blanks first, as before the merge; its menus' calendar opens on December 2025 and the Filter count reads 1 after
+  picking. Not seen: the phone width and the dark theme, which this change does not touch.
+
+## The second review's fixes
+
+### What changed
+
+- CodeRabbit's comments on the pull request, each fixed with a test first where a rule was wrong, or declined with why:
+  a quick facet ticks and unticks by the value's text (`tickedChoice`); the slider keeps the range it set when a box
+  gives an end the column cannot hold (21.5 on a whole number: the box is marked, `setRangeOf`); the local atoms of a
+  table that keeps its state in its own atoms outlive an unmount (`Atom.keepAlive`); the filter menu's value box is
+  keyed by field and operator, its one-value list stays controlled, and its rows made again from the query never reuse
+  a key a pending row holds; only a text column sorts by the words shown; a list condition is read back only when every
+  leaf names the column; the address names a refused type with the right article ("is not an Integer"); days picked in
+  the calendar on a column of instants are written and read back as the filter menu writes them there
+  (`setInstantDays`, `instantDaysChosen`). Today's tab shows today's skeleton while its rows load, says why when they
+  cannot be read, counts its rows in the header line, sorts Added by time, and passes today's blank rule to its cards.
+- PH1, PT5 and PC1 are each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
+  (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by), `formatCount`
+  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts) and `groupIconAlone`
+  (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the menu loads).
+  `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1 (since decided, and named by its decision's path).
+- A chosen calculation always shows its name, in quiet small text on its own line above the value; the value is lined
+  up with its column below. The totals row is one line high while nothing is chosen and two once anything is, every
+  cell's words on the lower line, and the scroll region keeps rows clear of it (`scroll-pb-14`). A group row's subtotals
+  are the value alone, on one line.
+- A Timestamp's Format menu lists "<format>, in <zone>" only for a format the zone changes (`readsTheZone`): ISO 8601
+  prints the instant in UTC whatever the zone, so it is listed once. A test reads every choice of every Every type
+  column over every row of the fixture and one at the moment it runs, and finds no two that read the same (since the
+  third review it reads Default too, and the Items table over the messy sample).
+- A day cell (First received, Discontinued) sets no hover title and lines its figures up, as today's Items day cells;
+  the Name cell says its title on hover once.
+
+### Kept as they are
+
+- On Every type at 1440 the end-pinned Blanks column covers the end of the Decimal values at rest: this is today's
+  sticky behaviour (a held column lies over what scrolls under it), so nothing changed.
+- A refused address entry stays in the address; the refusal is said above the table, as before.
+- Every type keeps its view in its own local atoms, not in the address.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-fix2-*`)
+
+- 1440x900 light, `?total=name.Filled,unitCost.Sum,quantityOnHand.Sum&group=category,uom`: the totals row 52 px high;
+  "Filled" over "155 of 155" under Name, "Sum" over "$20,580.0011" under Unit cost and "Sum" over "Mixed units" under
+  Qty on hand, each name at the column's end above its value; the group rows "compon… · 29 items 29 of 29 $554.7511
+  Mixed units", one line with no names. The scroll region's bottom padding reads 56 px.
+- 1440x900 dark, `?total=uom.Filled,isActive.ExactDistinct,unitCost.Avg`: "Filled" over "155 of 155" in the 107 px
+  UoM column, "Average" over "$132.774201" in Unit cost, "Distinct" over "2" in the 97 px Active column, every name
+  and value whole; "155 items" under Name on the lower line. With nothing chosen the row is 36 px and the padding 40 px.
+- Derived with First received and Discontinued shown: ABA-6174's "2024-09-11" and BMV-3215's "2026-04-14" carry no
+  title and line their figures up; the Name cell carries one title ("Oak Sanding Disc").
+- Every type, Timestamp > Format, dark: Default, then each preset beside its "in Asia/Tokyo" variant, "ISO 8601
+  2024-01-01T00:30:00.000Z" once, with no zone variant.
+- Qty on hand's slider: 20 typed in the first box gives `quantityOnHand=between.20,4869` and "124 of 155 items"; 21.5
+  then marks the box (`aria-invalid`) and the address and count stay.
+- 390x844 dark: the totals block after the cards reads "155 items", "UoM · Filled 155 of 155", "Unit cost · Average
+  $132.774201", "Active · Distinct 2"; no sideways scroll. Today's cards leave out a blank line (AAT-7076 has no Reorder
+  point, First received, Discontinued or Vendors line), as the Items page's cards.
+- Not seen on screen: the Group stand-in (it shows only while the menu's code loads), the calendar on a column of
+  instants (no table puts one there), and the light theme at 390x844.
+
+## The third review's fixes
+
+### What changed
+
+- A kit entry may say the format rule its cell writes (`Entry.writes` in `table/Kit.ts`): the floor's number cells
+  write Number (every digit, thousands separators), its instant cell Date and time, short, in the reader's zone (today's
+  `when`), and the catalog's money cell Currency in US dollars with every decimal (`kit/ExperimentKit.data.ts`). A
+  column's `writes` is its own format, else that rule where no override's cell draws it (`table/Resolve.ts`), and its
+  Format menu leaves out a choice of that rule (`catalogued` in `table/Table.ts`). So Unit cost no longer lists
+  "Currency (USD)" beside Default (both read "$26.99" in all 155 rows), Every type's seven number columns no longer
+  list Number, and its Timestamp no longer lists "Date and time, short" (its Asia/Tokyo variant stays). Qty on hand and
+  Reorder point keep Number: their Default carries the unit.
+- The test that reads every choice now reads Default too, on Every type and on the Items table over the messy sample,
+  each with one more row received, discontinued and added at the moment it runs (`table/FormatChoice.matrix.test.ts`).
+  What it holds: no two entries of a menu read the same for every value a column can hold. It does not hold for the
+  Items data alone: no day there is within a day of today, so "Relative to today, within a day" reads as Date on First
+  received and Discontinued, and as Date and time on Added, in all 155 rows.
+- "Relative to today, within a day" is listed whatever the column holds and comes last among the presets on a day and
+  an instant alike, before the patterns (PROVISIONAL PF3, `relativeLast` in `table/FormatChoice.rules.ts`). Its preview
+  still shows that it falls back to the date.
+- The calendar's days on a column of instants are tested against the filter menu's own row (`rowFrom`, `queryOfRows`)
+  on Every type's instant, and against the rows whose local day the platform's clock puts there
+  (`table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
+  or transparent not read, instead of class names. Today's columns moved to `reference/TodaysColumns.data.tsx`, where a
+  test holds that Added sorts by time (Jan 2 before Jan 10) and that a card leaves off exactly what Derived draws as
+  blank, row by row. The other four fixes of the second review (the Today's header's count, its skeleton and failed
+  read, the filter menu's value box keyed by field and operator, its one-value list controlled) have no test: they were
+  seen on screen.
+- Every effectful test runs `Effect.fnUntraced`, never `Effect.gen` inside an arrow. The IsoDate bridge and
+  `Kit.byValueType` point to PROVISIONAL P1 and P4 ("this rests on ...") instead of opening as the rule.
+
+### Provisional readings of this pass
+
+- PF1, a blank sibling (`siblingText`, `core/ValueFormat/ValueFormat.behavior.ts`): the value printed alone, an
+  instant's fixed zone falling back to the reader's. Asked.
+- PF3, the relative choice (`relativeLast`, `table/FormatChoice.rules.ts`): listed always, last among the presets.
+  Asked.
+
+### Kept as they are
+
+- Reset filters leaves the focus where the browser puts it, as today's `onFiltersReset` in
+  `packages/foundation/ui-system/ui/src/components/data-table/data-table-filter-menu.tsx` moves none (rework rule 1,
+  today's wins; CodeRabbit #5).
+- The View menu's search matches a column's id, not its label ("on hand" does not find Qty on hand), as today's
+  `data-table-view-options.tsx` gives each item `value={column.id}` and no keywords (rework rule 1; CodeRabbit #8).
+- Today's tab's header counts the rows the reference table holds, not the rows its own search or quick filters leave:
+  `ListTable` (`@inventory/ui/ListTable.component`) gives the page no count of the rows it shows, and nothing under
+  `packages/` is edited. Typing "sanding" in its search leaves "155 items" above 5 rows. A known difference of the
+  reference tab.
+- On Every type at 1440 the end-pinned Blanks column still covers the last 12 px of Decimal at rest (Decimal ends at
+  x=1327, Blanks starts at 1315; the region scrolls 1998 px in 1366). Today's held cell sets no border or shadow
+  (`getCellClassName` in today's `data-table.tsx`), and rework rule 1 keeps its classes exactly.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-fix3-*`)
+
+- Derived, Unit cost > Format: Default $26.99, Number 26.99, Thousands 0.027K, Millions, Billions, Percent 2,699%, Per
+  mille, Basis points, Currency, short (USD) $27; no "Currency (USD)".
+- First received > Format: Default 2024-09-11, Date, Month and year, Relative to today, within a day (last, reading Wed,
+  Sep 11, 2024). Added > Format: Default, Date, Month and year, Date and time, Date and time, short, Time, ISO 8601,
+  then Relative to today, within a day (last; it was second before).
+- Every type, Integer > Format: Default -900, then Thousands -0.9K and the rest; no Number. Timestamp > Format: Default
+  Dec 31, 2023, 6:30 PM, then Date, Date in Asia/Tokyo, ..., "Date and time, short, in Asia/Tokyo" with no plain
+  "Date and time, short", ISO 8601, the two relative choices, then the two patterns.
+- Today's tab after the move of its columns: the same fifteen headings and first row as before ("Fiberglass Crate",
+  "XRR-0266", ..., "Dec 31, 2025 · Sample import").
+- Today's tab, "sanding" typed in its search: 5 rows, the header still "155 items" (kept, above).
+- Not seen: the dark theme and 390 wide; no colour or layout changed.
+
+## Benjamin's four answers
+
+Benjamin answered four of the questions this build asked, by dialog on 2026-12-04. Each rule names its decision by
+path where it is built; none is provisional now.
+
+### Decided
+
+- PT1, Mixed units: Sum, Average, Min, Max and the median read "Mixed units" when the rows holding a value hold more
+  than one unit of the column's own definition, whatever format draws it
+  (`decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`; `likeWithLike` in `table/Calculate.rules.ts`).
+  Built as he chose; nothing changed but the comment.
+- PT8 and the money part of PT3, an average of money: the average of a column whose type states the most decimals its
+  values may hold is rounded once, half to even, to those decimals, and drawn through the column's own cell or chosen
+  format (`decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`). He chose against what was built
+  ("$132.774201"). The decimals are read from the value type's own schema, never restated: `ValueType.decimals` in
+  `table/ValueType.ts` is the last number of decimals the schema's guard admits (a cost's, from `UnitCost`), the adapter
+  states it as the column's `Decimal` scale (`table/Classify.rules.ts`), and `averageOf` in `table/Calculate.rules.ts`
+  rounds to it. The money cell (`Cell.MoneyTotal` in `kit/ExperimentKit.data.ts`) now draws only a total no cost holds,
+  such as a median between two costs with a fifth decimal. Every other average keeps PT3, still provisional.
+- PG1, a quantity grouped with its unit: 10 EA and 10 BX are two groups and two values to Distinct
+  (`decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`; `sameInItsUnit` in `table/Calculate.rules.ts`,
+  read by `table/Group.rules.ts` and `namingUnit` in `table/FormatChoice.rules.ts`). Built as he chose.
+- PF2, the Format menu: each rule a column's data type admits, with the parameters its table declares, and no editor
+  (`explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`;
+  `formatChoicesFor` in `table/FormatChoice.rules.ts`). Built as he chose.
+
+### Checked
+
+- A throwaway oracle (session scratchpad, never committed) worked out the average Unit cost with Python's Decimal,
+  quantized half to even to 4 decimals: all 155 rows 132.7742 (exact 132.77420064...), Supplies 26.4157, Finished
+  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `DataTable.totals.test.ts` and
+  `DataTable.groups.test.ts` hold those numbers; `table/Calculate.test.ts` holds a stated scale's half-to-even ties
+  (0.125 to 0.12, 0.135 to 0.14) and `table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
+  admits.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-answers-*`)
+
+- Derived, Unit cost > Calculate > Average, no filter: the address reads `?total=unitCost.Avg` and the totals row
+  "Average" over "$132.7742".
+- Category quick filter, supplies ticked (`category=in.Supplies`, "37 of 155 items"): "Average" over "$26.4157".
+- No filter, Group > Add grouping, Category, then a second grouping, UoM (`group=category,uom`): components $19.1293
+  (BX $19.4758, EA $18.8478), finished-goods $429.9904 (EA $429.9904), packaging $7.3454 (BX $6.9117, EA $8.126),
+  raw-materials $218.9271 (KG $190.4475, M $256.90), supplies $26.4157 (BX $25.4069, EA $27.0309, L $26.9038); the
+  totals row "Average $132.7742". Each as the oracle says, in dollars with at least two decimals, as the cells above.
+- Not seen: the dark theme and 390 wide (no colour or layout changed), and a chosen format on Unit cost with Average.

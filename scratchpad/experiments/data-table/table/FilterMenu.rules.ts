@@ -13,13 +13,22 @@ import * as S from "effect/Schema"
 
 import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ConditionOperator, Join } from "./Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
-import { conditionOfDraft, conditionsOf, fromFilter, joinOf, toFilter, withConditions } from "./QueryEdit.rules.ts"
+import {
+  conditionOfDraft,
+  conditionsOf,
+  fromFilter,
+  joinOf,
+  operatorsAs,
+  toFilter,
+  withConditions
+} from "./QueryEdit.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
@@ -53,9 +62,18 @@ export const menuRows: {
         : [next, row]
     )[1]
   }
+  // A row still being written keeps its key (one cleared from the query keeps the key it had there), so the rows made
+  // again take keys none of them holds: two rows of one key would be replaced and removed together.
+  const pending = A.filter(held, FilterMenuRow.guards.Pending)
+  const taken = A.map(pending, (row) => row.key)
+  const freeKeys = A.mapAccum(conditions, 0, (next): readonly [number, string] => {
+    const free = A.findFirst(A.range(next, next + taken.length), (at) => !A.contains(taken, `applied-${at}`))
+    const at = O.getOrElse(free, () => next + taken.length)
+    return [at + 1, `applied-${at}`]
+  })[1]
   return A.appendAll(
-    A.map(conditions, (filter, index) => FilterMenuRow.cases.Applied.make({ key: `applied-${index}`, filter })),
-    A.filter(held, FilterMenuRow.guards.Pending)
+    A.map(A.zip(conditions, freeKeys), ([filter, key]) => FilterMenuRow.cases.Applied.make({ key, filter })),
+    pending
   )
 })
 
@@ -165,4 +183,42 @@ export const menuJoin: {
   (query: TableQuery, kept: Join): Join
 } = dual(2, (query: TableQuery, kept: Join): Join =>
   A.isReadonlyArrayNonEmpty(conditionsOf(query)) ? joinOf(query) : kept
+)
+
+/**
+ * One field the filter menu offers: its column, the kind it is read as, and the comparisons it offers then.
+ *
+ * @category models
+ */
+export interface MenuField<C> {
+  readonly column: C
+  readonly kind: ConditionKind
+  readonly operators: A.NonEmptyReadonlyArray<ConditionOperator>
+}
+
+/**
+ * The fields the filter menu offers: the table's columns in the table's own order, the order of its headings and of
+ * the View list, each read as the kind `kindOf` gives it and kept when that kind offers it a comparison.
+ *
+ * @category rules
+ */
+export const menuFields: {
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    kindOf: (column: C) => ConditionKind
+  ): (columns: ReadonlyArray<C>) => ReadonlyArray<MenuField<C>>
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    columns: ReadonlyArray<C>,
+    kindOf: (column: C) => ConditionKind
+  ): ReadonlyArray<MenuField<C>>
+} = dual(
+  2,
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    columns: ReadonlyArray<C>,
+    kindOf: (column: C) => ConditionKind
+  ): ReadonlyArray<MenuField<C>> =>
+    A.filterMap(columns, (column) => {
+      const kind = kindOf(column)
+      const operators = operatorsAs(column, kind)
+      return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+    })
 )

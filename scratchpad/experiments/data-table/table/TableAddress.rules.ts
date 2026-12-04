@@ -1,8 +1,8 @@
 /**
  * A table's query and view in the page's address, and back: today's compact keys (`sort=sku.asc,name.desc`,
  * `joinOperator=or`, `search=steel`, one key a filtered column, `category=in.Supplies,Packaging`), with no page key,
- * under the table's prefix, and the view's `hide` and `pin` where they differ from the view the table opened with. A
- * tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
+ * under the table's prefix, and the view's `hide` (or `show`), `pin`, `format`, `total` and `coverage` where they
+ * differ from the view the table opened with. A tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
  * its reason and read as if it were absent.
  *
  * @packageDocumentation
@@ -18,10 +18,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { PropertySelector } from "../core/Property/Property.model.ts"
+import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import {
@@ -34,9 +35,13 @@ import {
 } from "./Condition.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
+import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { AddressEntry } from "./TableAddress.ts"
+import { QueryKey, ViewKey } from "./TableAddress.ts"
+import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
+import type { Calculation } from "./Totals.ts"
 
 type ObjectFilter = Filter.ObjectFilter
 
@@ -52,13 +57,39 @@ export interface QueryAddressOptions {
 }
 
 /**
- * What the view's keys need: the prefix, and the view the table opens with (the keys say only how this one differs).
+ * A column's format choices, by id: what an address's `format` is read against.
+ *
+ * @category models
+ */
+export interface ColumnFormats {
+  readonly property: string
+  readonly choices: ReadonlyArray<FormatChoiceId>
+}
+
+/**
+ * A column's calculations in the totals row: what an address's `total` is read against.
+ *
+ * @category models
+ */
+export interface ColumnCalculations {
+  readonly property: string
+  readonly calculations: ReadonlyArray<Calculation>
+}
+
+/**
+ * What the view's keys need: the prefix, the view the table opens with (the keys say only how this one differs), each
+ * column's format choices (none given: no column offers one, and a `format` key is refused), each column's
+ * calculations (none given: a `total` key is refused) and the columns the rows may be grouped by (none given: a
+ * `group` key is refused).
  *
  * @category models
  */
 export interface ViewAddressOptions {
   readonly prefix: string
   readonly base: TableView
+  readonly formats?: ReadonlyArray<ColumnFormats>
+  readonly totals?: ReadonlyArray<ColumnCalculations>
+  readonly groupable?: ReadonlyArray<string>
 }
 
 /**
@@ -78,9 +109,9 @@ export interface AddressRead<A> {
 const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
 
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
-const queryKeys = ["sort", "joinOperator", "search", "where"] as const
+const queryKeys = QueryKey.literals
 /** The view's keys. */
-const viewKeys = ["hide", "pin"] as const
+const viewKeys = ViewKey.literals
 
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
@@ -216,6 +247,9 @@ const allNamesLongestFirst: ReadonlyArray<readonly [ConditionOperator, string]> 
 
 const scalarText = (value: ScalarValue): string => (P.isString(value) ? value : String(value))
 
+// A data type's name with its article, as the refusal says it: "an Integer", "an Array", "a Decimal".
+const aKind = (kind: PropertyTypeKind): string => (/^[AEIOU]/.test(kind) ? `an ${kind}` : `a ${kind}`)
+
 const conditionText = (condition: Condition): string =>
   Condition.match(condition, {
     None: ({ operator }) => operatorNames[operator],
@@ -248,7 +282,7 @@ const conditionOfText = (
   const codes = column.property.definition.options
   const read = (typed: string): Result.Result<ScalarValue, string> =>
     Result.flatMap(
-      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not a ${kind}`),
+      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not ${aKind(kind)}`),
       (value) =>
         O.match(codes, {
           onNone: () => Result.succeed(value),
@@ -409,6 +443,39 @@ const compactWhere = (
     : O.none()
 }
 
+// The columns kept within a relative range, as "firstReceivedOn.Last30Days", in a list: the range, never its days.
+const withinEntries = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
+  A.isReadonlyArrayEmpty(query.within)
+    ? []
+    : [
+        [
+          keyOf(options.prefix, "within"),
+          listText(A.map(query.within, (within) => `${within.property}.${within.range}`))
+        ]
+      ]
+
+const isRange = S.is(RelativeRange)
+
+// One "column.Range" of the address's `within`: a column of days or instants of this table, and a range it knows.
+const withinOfText = (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string> => {
+  const at = O.getOrElse(Str.lastIndexOf(".")(text), () => text.length)
+  const property = Str.slice(0, at)(text)
+  const range = Str.slice(at + 1)(text)
+  return O.match(
+    A.findFirst(options.columns, (column) => column.property.name === property),
+    {
+      onNone: () => Result.fail(`within: "${property}" is not a column of this table`),
+      onSome: (column) =>
+        !PropertyType.guards.Date(column.property.definition.dataType) &&
+        !PropertyType.guards.Timestamp(column.property.definition.dataType)
+          ? Result.fail(`within: ${property} holds no days`)
+          : isRange(range)
+            ? Result.succeed(WithinRange.make({ property: PropertyApiName.make(property), range }))
+            : Result.fail(`within: "${range}" is not a range of days`)
+    }
+  )
+}
+
 const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
@@ -445,8 +512,9 @@ const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyAr
 
 /**
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
- * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`. Each key
- * that cannot be read is refused with why and read as absent.
+ * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`; and the
+ * columns kept within a relative range from `within` ("firstReceivedOn.Last30Days"). Each key that cannot be read is
+ * refused with why and read as absent.
  *
  * @category rules
  */
@@ -511,6 +579,13 @@ export const readQuery: {
       )
     )
   )
+  // Each range read on its own: one the table cannot read is refused by name, the others kept; a column named twice
+  // keeps its first range.
+  const within = O.match(at("within"), {
+    onNone: (): ReadonlyArray<Result.Result<WithinRange, string>> => [],
+    onSome: (text) => A.map(readList(text), (item) => withinOfText(item, options))
+  })
+  const ranges = A.dedupeWith(A.getSuccesses(within), (a, b) => a.property === b.property)
   const joined = O.getOrElse(O.flatMap(join, Result.getSuccess), () => "And" as const)
   const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
@@ -535,14 +610,16 @@ export const readQuery: {
     value: TableQuery.make({
       where,
       orderBy: O.getOrElse(O.flatMap(sort, Result.getSuccess), () => []),
-      search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => "")
+      search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => ""),
+      within: ranges
     }),
     refused: A.flatten([
       failure(sort),
       failure(search),
       failure(join),
       failure(whole),
-      O.isSome(fromWhole) ? besideWhole : A.getFailures(chips)
+      O.isSome(fromWhole) ? besideWhole : A.getFailures(chips),
+      A.getFailures(within)
     ])
   }
 })
@@ -567,10 +644,13 @@ export const writeQuery: {
       sameFilter(back.value.where, query.where)
     )
   }
-  return pipe(
-    [writeCompact(query, options, true), writeCompact(query, options, false), writeWhole(query, options)],
-    A.findFirst(same),
-    O.getOrElse(() => writeWhole(query, options))
+  return A.appendAll(
+    pipe(
+      [writeCompact(query, options, true), writeCompact(query, options, false), writeWhole(query, options)],
+      A.findFirst(same),
+      O.getOrElse(() => writeWhole(query, options))
+    ),
+    withinEntries(query, options)
   )
 })
 
@@ -592,30 +672,94 @@ const pinsOf = (view: TableView): ReadonlyArray<string> =>
     (column) => `${column.property}.${pinText(column.pin)}`
   )
 
+// Each formatted column as `<column>.<choice id>`; an id holds dots of its own, so it is read back at the first one.
+const formatsOf = (view: TableView): ReadonlyArray<string> =>
+  A.flatMap(view.columns, (column) => A.map(O.toArray(column.format), (id) => `${column.property}.${id}`))
+
+// Each column with a calculation under it as `<column>.<calculation>` (`unitCost.Sum`).
+const totalsOf = (view: TableView): ReadonlyArray<string> =>
+  A.flatMap(view.columns, (column) => A.map(O.toArray(column.total), (total) => `${column.property}.${total}`))
+
+/** The `coverage` key's one value: the coverage line is on. */
+const coverageOn = "on"
+
+// One level of a closed group's path as a list's item: Not set's empty text is quoted, so it reads back as itself.
+const pathItemText = (text: string): string => (Str.isEmpty(text) ? '""' : listText([text]))
+
+// The closed groups as one list, each path a list of its levels' texts quoted as one item.
+const closedText = (view: TableView): string =>
+  listText(A.map(view.closed, (path) => A.join(A.map(path, pathItemText), ",")))
+
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && A.every(a, (item, index) => item === b[index])
 
+// An empty list writes no key, so `?hide=` never stays in the address. Every column shown where the table opened with
+// some hidden is written as `show`, the columns shown that it opened hidden, so the view is still kept. No held column
+// where it opened with some held writes no key and reads back as opened (no control of the screen reaches it).
+const listKey = (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
+  A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
+
 /**
- * Writes a view as address keys: `hide`, the hidden columns, and `pin`, the held ones (`name.start`), each only when
- * it differs from the view the table opened with.
+ * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
+ * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
+ * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`),
+ * `coverage=on`, the coverage line, `group`, the columns the rows are grouped by (`category,uom`), and `closed`, the
+ * closed groups (each path a list quoted as one item: `"components,BX"`), each only when it differs from the view the
+ * table opened with. An empty list writes no key.
  *
  * @category rules
  */
 export const writeView: {
   (options: ViewAddressOptions): (view: TableView) => ReadonlyArray<AddressEntry>
   (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry>
-} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> =>
-  A.appendAll(
-    sameList(hiddenOf(view), hiddenOf(options.base)) ? [] : [[keyOf(options.prefix, "hide"), A.join(hiddenOf(view), ",")] as const],
-    sameList(pinsOf(view), pinsOf(options.base)) ? [] : [[keyOf(options.prefix, "pin"), A.join(pinsOf(view), ",")] as const]
+} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> => {
+  const hidden = hiddenOf(view)
+  const openedHidden = hiddenOf(options.base)
+  // While the view only shows columns the table opened hidden, it is written as `show`, those columns; once it hides
+  // one the table opened shown, as `hide`, every hidden column. The key depends on the view alone, never on which
+  // control changed it, so an address opened with `show` keeps `show`.
+  const onlyShows = A.every(hidden, (name) => A.contains(openedHidden, name))
+  return A.appendAll(
+    sameList(hidden, openedHidden)
+      ? []
+      : onlyShows
+        ? listKey(options.prefix, "show", A.filter(openedHidden, (name) => !A.contains(hidden, name)))
+        : listKey(options.prefix, "hide", hidden),
+    A.appendAll(
+      sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view)),
+      A.appendAll(
+        sameList(formatsOf(view), formatsOf(options.base)) || A.isReadonlyArrayEmpty(formatsOf(view))
+          ? []
+          : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const],
+        A.appendAll(
+          sameList(totalsOf(view), totalsOf(options.base)) ? [] : listKey(options.prefix, "total", totalsOf(view)),
+          A.appendAll(
+            view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : [],
+            A.appendAll(
+              sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
+              A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const]
+            )
+          )
+        )
+      )
+    )
   )
-)
+})
 
 const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? [] : Str.split(text, ","))
 
+// Whether an earlier part of a `<column>.<choice>` list names the same column: a column has one format and one
+// calculation, so a second is refused and the first kept.
+const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string): boolean =>
+  A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
+
 /**
- * Reads a view from the address over the view the table opened with: `hide` says every hidden column, `pin` every
- * held one. A name the table does not have is refused with why; the rest still apply.
+ * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
+ * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
+ * under a column, `coverage=on` the coverage line, `group` the columns the rows are grouped by, `closed` the closed
+ * groups. A name the table does not have, a format or a calculation its column does not offer, another `coverage`, a
+ * column that may not be grouped (a list, a group of fields) or one grouped twice, is refused with why; the rest still
+ * apply. A closed path that names no group is kept harmlessly.
  *
  * @category rules
  */
@@ -629,7 +773,11 @@ export const readView: {
       ([, text]) => text
     )
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
-  const hidden = O.map(at("hide"), namesOf)
+  // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
+  const shown = O.map(at("show"), namesOf)
+  const hidden = O.orElse(O.map(at("hide"), namesOf), () =>
+    O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
+  )
   const pins = O.map(at("pin"), (text) =>
     A.map(namesOf(text), (part): Result.Result<readonly [string, ColumnPin], string> => {
       const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
@@ -644,7 +792,80 @@ export const readView: {
     onNone: () => [],
     onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `hide: no column "${name}"`)
   })
+  const refusedShown = O.match(shown, {
+    onNone: () => [],
+    onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `show: no column "${name}"`)
+  })
   const pinned = O.map(pins, A.getSuccesses)
+  const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
+    O.match(
+      A.findFirst(options.formats ?? [], (column) => column.property === name),
+      { onNone: () => [], onSome: (column) => column.choices }
+    )
+  const formats = O.map(at("format"), (text) =>
+    A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
+      const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
+      const name = dot > 0 ? Str.slice(0, dot)(part) : part
+      const id = Str.slice(dot + 1)(part)
+      return !known(name)
+        ? Result.fail(`format: no column "${name}"`)
+        : namedBefore(readList(text), index, name)
+          ? Result.fail(`format: "${part}" is a second format of ${name}`)
+          : O.match(
+            A.findFirst(choicesOf(name), (choice) => dot > 0 && choice === id),
+            {
+              onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
+              onSome: (choice) => Result.succeed([name, choice] as const)
+            }
+          )
+    })
+  )
+  const formatted = O.map(formats, A.getSuccesses)
+  const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
+    O.match(
+      A.findFirst(options.totals ?? [], (column) => column.property === name),
+      { onNone: () => [], onSome: (column) => column.calculations }
+    )
+  const totals = O.map(at("total"), (text) =>
+    A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
+      const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
+      const name = dot > 0 ? Str.slice(0, dot)(part) : part
+      const calculation = Str.slice(dot + 1)(part)
+      return !known(name)
+        ? Result.fail(`total: no column "${name}"`)
+        : namedBefore(namesOf(text), index, name)
+          ? Result.fail(`total: "${part}" is a second calculation of ${name}`)
+          : O.match(
+            A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
+            {
+              onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
+              onSome: (offered) => Result.succeed([name, offered] as const)
+            }
+          )
+    })
+  )
+  const totalled = O.map(totals, A.getSuccesses)
+  const coverage = O.map(at("coverage"), (text) =>
+    text === coverageOn ? Result.succeed(true) : Result.fail(`coverage: "${text}"`)
+  )
+  const groups = O.map(at("group"), (text) =>
+    A.map(namesOf(text), (name, index): Result.Result<PropertyApiName, string> =>
+      !known(name)
+        ? Result.fail(`group: no column "${name}"`)
+        : !A.contains(options.groupable ?? [], name)
+          ? Result.fail(`group: rows are not grouped by "${name}" (a list or a group of fields)`)
+          : A.contains(A.take(namesOf(text), index), name)
+            ? Result.fail(`group: "${name}" twice`)
+            : Result.succeed(PropertyApiName.make(name))
+    )
+  )
+  const grouped = O.map(groups, A.getSuccesses)
+  const closed = O.map(at("closed"), (text) =>
+    A.filterMap(readList(text), (item) => {
+      const path = readList(item)
+      return A.isReadonlyArrayNonEmpty(path) ? Result.succeed(path) : Result.failVoid
+    })
+  )
   return {
     value: TableView.make({
       columns: A.map(options.base.columns, (column) =>
@@ -661,10 +882,44 @@ export const readView: {
                 ),
                 (): ColumnPin => "None"
               )
+          }),
+          format: O.match(formatted, {
+            onNone: () => column.format,
+            onSome: (found) =>
+              O.map(
+                A.findFirst(found, ([name]) => name === column.property),
+                ([, id]) => id
+              )
+          }),
+          total: O.match(totalled, {
+            onNone: () => column.total,
+            onSome: (found) =>
+              O.map(
+                A.findFirst(found, ([name]) => name === column.property),
+                ([, calculation]) => calculation
+              )
           })
         })
-      )
+      ),
+      coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
+      groupBy: O.getOrElse(grouped, () => options.base.groupBy),
+      closed: O.getOrElse(closed, () => options.base.closed)
     }),
-    refused: A.appendAll(refusedHidden, O.match(pins, { onNone: () => [], onSome: A.getFailures }))
+    refused: A.appendAll(
+      A.appendAll(
+        A.appendAll(refusedHidden, refusedShown),
+        O.match(pins, { onNone: () => [], onSome: A.getFailures })
+      ),
+      A.appendAll(
+        A.appendAll(
+          O.match(formats, { onNone: () => [], onSome: A.getFailures }),
+          O.match(totals, { onNone: () => [], onSome: A.getFailures })
+        ),
+        A.appendAll(
+          O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) }),
+          O.match(groups, { onNone: () => [], onSome: A.getFailures })
+        )
+      )
+    )
   }
 })

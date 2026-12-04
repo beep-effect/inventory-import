@@ -465,7 +465,12 @@ const PlainDecimalText = S.String.check(
   )
 )
 
-const maximumDecimalScale = 4096
+/**
+ * The most decimals a decimal may carry and still be written out in full: the bound on a decimal's scale.
+ *
+ * @category constants
+ */
+export const maximumDecimalScale = 4096
 
 const BoundedDecimal = S.BigDecimal.check(
   S.makeFilter(

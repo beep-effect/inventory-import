@@ -71,7 +71,7 @@ export const searchColumn = <Row, A>(column: {
 }): SearchColumn<Row> => {
   const words = column.words ?? ((stored: string) => stored)
   return {
-    texts: (row) => O.match(column.reader.get(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
+    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
   }
 }
 
