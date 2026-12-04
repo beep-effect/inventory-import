@@ -23,6 +23,7 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
+import type { TableSummary } from "./table/Totals.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
@@ -43,6 +44,16 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
 export type HeadingMode = typeof HeadingMode.Type
 
 /**
+ * Whether a heading opens today's heading menu (sort, hide, Format and Group by), or is its label alone.
+ *
+ * @category rules
+ */
+// PROVISIONAL PH1 (asked of Benjamin: should a column today's table does not sort from its heading still offer Format
+// and Group by there): a `Label` heading stays a plain label, as today's, so it offers no Format and no Group by
+// either; a column of them that groups is still grouped from the toolbar's Group menu.
+export const headingHasMenu = (kind: HeadingMode): boolean => !HeadingMode.is.Label(kind)
+
+/**
  * What the menus read of a column: never its cells.
  *
  * @category models
@@ -51,7 +62,7 @@ export type MenuColumn = Pick<ResolvedColumn<never>, "property" | "label" | "sor
 
 /**
  * What the Sort and Filter menus, the slider and the calendar need of a table: its columns, its query, the facets'
- * counts, and the filter menu's order and kinds.
+ * counts, and the filter menu's kinds.
  *
  * @category models
  */
@@ -61,8 +72,6 @@ export interface MenuBinding {
   readonly columns: ReadonlyArray<MenuColumn>
   readonly query: Atom.Writable<TableQuery>
   readonly facets: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>>
-  /** The columns the filter menu offers first, in this order; the rest after them. */
-  readonly filterOrder: ReadonlyArray<string>
   /** A column the menu reads as another kind than its data type says (today's `variant: "select"`). */
   readonly filterKinds: Readonly<Record<string, ConditionKind>>
   /** The columns with a slider or a calendar in the toolbar, after the quick filters. */
@@ -104,6 +113,8 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly shown: Atom.Atom<AsyncResult.AsyncResult<TableRows<Row>, unknown>>
   /** Every row the table holds, shown under a refused query's note: never the rows of a filter that did not run. */
   readonly all: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Row>, unknown>>
+  /** The totals row's summary under the query and the view: the row count, each chosen calculation, the coverage. */
+  readonly summary: Atom.Atom<AsyncResult.AsyncResult<TableSummary, unknown>>
   readonly quickFacets: ReadonlyArray<PropertyApiName>
   /** How each heading is drawn: a plain label, or today's heading menu (at the end for a number). */
   readonly headings: Readonly<Record<string, HeadingMode>>

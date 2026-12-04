@@ -64,7 +64,7 @@ export const readSelected =
     const byName = (name: string) =>
       O.match(readerOf(metadata, name), {
         onNone: () => (): O.Option<unknown> => O.none(),
-        onSome: (reader) => reader.get
+        onSome: (reader) => reader.value
       })
     return PropertySelector.match(selector, {
       Property: ({ apiName }) => byName(apiName),

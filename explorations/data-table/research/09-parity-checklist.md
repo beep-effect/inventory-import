@@ -39,7 +39,7 @@ The states:
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
 | 15 | Date filter on the calendar | Same, plus | Seen B. Its label is yyyy-mm-dd (ruling 8, provisional). |
 | 16 | Text box as a quick filter | Missing | No table of the experiment names a text quick filter. |
-| 17 | Date presets | Missing | None today; an addition held for Benjamin's answer on the port's cut parts. |
+| 17 | Date presets | Same, plus | None today. Plus, by [the median and relative dates come back](../decisions/2026-12-04-median-and-relative-dates-come-back.md): Last 7 days, Last 30 days, This month and This year in the calendar filter, kept relative in the address (seen in the second build: Last 30 days read "2 of 155 items" with the clock at 2025-12-06). |
 | 18 | Filter menu trigger | Same | Seen B; a stand-in while it loads, seen C. |
 | 19 | Filter menu heading | Same | Seen C ("No filters applied"). |
 | 20 | One subgrid row per filter | Same | Seen B. |
@@ -106,7 +106,109 @@ The states:
 | C6 | Each table chooses where its state lives | Same | Items in the address, Every type in its own atoms (seen C: its filter left the address empty). |
 | C7 | Right-to-left and word overrides | Same | `dir` on the frame and every popover, `labels` on header, View list and faceted filter. Not seen in a right-to-left page. |
 | C8 | No toolbar when no rows are held | Same | From the source (`held === 0`). Not seen. |
-| C9 | Items columns beyond nine | Missing | 13 of 15. Active and Discontinued read the `stocking` field the adapter leaves out, and a decision says a left-out field is never read: asked of Benjamin. The Today's tab now shows both, so the loss is seen beside it. |
+| C9 | Items columns beyond nine | Same | 15 of 15. Active and Discontinued are derived properties ([a table may add a derived property](../decisions/2026-12-04-a-table-may-add-a-derived-property.md)), in today's places with today's words; with every column shown the two tabs read the same in all 155 rows (seen after the merge of `main`). |
 | C10 | People, Result, Match needs | Missing | No cell holds a control yet; whether this parity bar covers People's role select and Remove is asked of Benjamin. The review's groups are rule 9's. |
 | C11 | Keyboard movement through cells | Missing | Not built in steps A to C. |
 | C12 | The table assistant | Items goal | As row 69. |
+
+## Rows build 2 step A adds or changes
+
+Build 2 step A (derived properties and formats), seen at 1440x900 and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| A1 | Items columns beyond nine (changes C9) | Same | 15 of 15. Active and Discontinued are derived from the stored stocking. Seen: Derived and Today's, every column shown, read the same text in all 155 rows by 15 columns, in the same order. The "Not shown" note is gone. |
+| A2 | Active filterable | Same | A select filter with a facet, as today's Active. From the source (`itemsFilterKinds`, `itemsListedFacets`). Not seen. |
+| A3 | Qty on hand and Reorder point with their unit | Same | Now a format that reads the row's UoM, not a hand-written cell. Checked row by row against the old cell's text on both samples. Seen: "2,455 BX". |
+| A4 | A column's Format in the heading menu | Same, plus | An addition: after Asc, Desc and Hide, Default and each choice beside the column's first value drawn in it. Seen on Qty on hand, Unit cost, First received and every Every type column. Plain headings (Active, Lot tracked, Tags, Discontinued, Dimensions, Vendors) have none, as asked (PH1). After the review a choice whose rule is the column's own is not listed beside Default (Qty on hand no longer lists "With its unit"), and Millions and Billions never read a non-zero value as 0 ("0.0025M"). Seen. |
+| A5 | The chosen format kept | Same, plus | An addition: `format=<column>.<id>` in the address, written only when it differs from the opened view. A reload keeps it, and Default removes the key. Seen. |
+| A6 | Money never rounded | Same | Currency (USD) keeps $3.3756 whole. Seen. "Currency, short" rounds by what it is. Since the third review Default is that reading and Currency (USD) is not listed beside it (T1). |
+
+## Rows build 2 step B adds or changes
+
+Build 2 step B (totals, coverage and the median), seen at 1440x900 light and dark and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| B1 | A totals row | Same, plus | An addition (today's Items has none): held at the foot of the scroll region, hairline, no colour; the row count under the first column while nothing is chosen. Seen: "155 items", "26 items" under a filter. |
+| B2 | A calculation under each column | Same, plus | An addition: None, Count, Filled, Distinct, and by type Sum, Average, Min, Max, Median, read from the port's policy. Seen against the oracle: Unit cost Sum $20,580.0011, Qty on hand Sum 61,542 EA (finished goods), Median 2,778.5 EA. |
+| B3 | Mixed units | Same, plus | A quantity in more than one unit reads "Mixed units" with the units on hover. Seen on all 155 rows. |
+| B4 | Coverage line | Same, plus | An addition: View > Coverage, "20 of 26" under each heading. Off by default. Seen. |
+| B5 | Totals kept in the address | Same, plus | `total=<column>.<calculation>` and `coverage=on`, written only when they differ; a reload keeps them. Seen. |
+| B6 | Totals on a phone | Same, plus | One block after the cards that reads the count and each chosen total, each at the end of its line in figures that line up (after the review). Seen light and dark. A phone cannot choose one. |
+
+## Rows build 2 step C adds or changes
+
+Build 2 step C (groups and relative dates), seen at 1440x900 light and dark and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| C13 | The toolbar's order | Same, plus | Group sits between Filter and View; View stays last. After the review it is its icon alone (named on hover and to a screen reader) until the rows are grouped, so with nothing chosen the toolbar fits one row again: seen at 1440x900 light and dark (search and buttons at y=134, the table at y=185) and at 390x844 (View beside Group). Once grouped it widens to "Group 2" and the row wraps. PROVISIONAL PC1, asked of Benjamin. |
+| C14 | Groups by exact values, nested | Same, plus | An addition: the Group menu (field list, bin, grip, no direction) and "Group by" in a heading's menu. Tags, Dimensions and Vendors are never offered. Seen: Category then UoM. |
+| C15 | A group's row | Same, plus | An addition: a button with `aria-expanded`, the value drawn as its cell would, its count and the totals row's calculations under each column. Seen against the oracle: packaging 28 $205.67 Mixed units, BX 18 32,837 BX. After the review the first column's subtotal is never cut ("compon… · 29 items 29 of 29"), and a heading names its unit whatever format is chosen ("0 BX", "0 EA"). Seen. |
+| C16 | Open and closed groups kept | Same, plus | `group=` and `closed=` in the address; all open at first; a reload keeps them. Seen. |
+| C17 | Not set and the order of groups | Same, plus | Blanks form "Not set", last; a code by its words; rows inside a group in the query's order. Seen: 133 First received groups, Not set 22 last. |
+| C18 | Groups on a phone | Same, plus | A heading above its cards, a step in per level. Seen. No subtotals on a phone heading. |
+| C19 | Relative date ranges | Same, plus | Today's has no "is relative to today". The calendar gains Last 7 days, Last 30 days, This month and This year, worked out against today when the query runs and kept as the range in the address. Seen with the clock fixed: Last 30 days 2 of 155, This year 14 of 155. |
+
+## Rows the build 2 review's fixes add or change
+
+Fixed after the review of build 2, seen at 1440x900 light and dark and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| R1 | A total's calculation name | Same, plus | Read whole or not drawn, never "S…"; the trigger's name ("Calculation under Unit cost: Sum") and hover say it. Seen: "$20,580.0011" under Unit cost with no name, "Sum Mixed units" under Qty on hand. |
+| R2 | A total that cannot be a number | Same, plus | "Out of range" (above or below) replaces "Too large to show"; a list column offers only Count, Filled and Distinct, and a source refuses Sum or Average of one as not allowed. Seen: the Array menu. |
+| R3 | Totals of money and of floats | Same, plus | An average of unit costs read "$132.774201" (PT8, since decided otherwise: M1); a float total at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9). Seen. |
+| R4 | Distinct beside groups | Same, plus | Distinct under Qty on hand counts value-and-unit pairs, as its groups do (PG1): 130 and 130 groups. Seen. |
+| R5 | Facets under a relative range | Same | A range is ANDed outside the chips, so a facet still counts what ticking it shows. Seen with two chips and `within=createdAt.ThisYear`: the same counts as with no range. |
+| R6 | A cell's text on hover | Same | Every plain-text cell carries its text as a title, as today's do. Seen on the first row against Today's tab. |
+| R7 | The address | Same, plus | `show=` kept after a heading's action; a second format or total for one column refused by name; a column named as an address key is a table problem. Seen: the refusal line, and `show=` after Name > Desc. |
+
+## Rows main's change to the catalog's day changes
+
+Main's `IsoDate` now decodes to midnight UTC on the written day; the table reads it back as the day written, by
+IsoDate's identity, in one place (`readingOf` in `table/Metadata.ts`). Seen at 1440x900 light on 2026-12-04, the
+browser in America/Chicago.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| D1 | First received and Discontinued cells | Same | The day as written (2024-09-11, 2026-04-14), Not set when blank, in any reader's zone; Today's writes them with `DateTime.formatIsoDateUtc`, as main's Items does. Seen: the same text on both tabs. |
+| D2 | The calendar and relative ranges on First received | Same | Dec 1 to Dec 3 keeps CCS-4847 2025-12-02; Last 30 days keeps CCS-4847 and KUX-3681. Seen. |
+| D3 | Totals and groups of days | Same | Min 2019-01-02, Max 2025-12-06, Median 2022-07-15 under First received; 133 groups, Not set 22 last. Seen, as the oracle. |
+| D4 | An override of a catalog day's column | Changed | It receives the instant the row holds, as today's Items cell does; the table's own cells, filters and totals read the Day. |
+
+## Rows the second review's fixes change
+
+Seen at 1440x900 light and dark and 390x844 dark on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| S1 | A total's calculation name | Same, plus | Always shown, quiet and small on its own line above the value; the totals row is two lines high once any calculation is chosen, one while none is. A group's subtotal is the value alone. Seen: "Distinct" over "2" in the 97 px Active column. Replaces R1's "whole or not drawn". |
+| S2 | A Timestamp's Format choices | Same, plus | A zone variant only of a format the zone changes: ISO 8601 is listed once. Seen on Every type's Timestamp. |
+| S3 | Day cells' hover | Same | First received and Discontinued set no title and line their figures up, as today's Items; Name carries one title. Seen. |
+| S4 | The slider's boxes | Same | An end the column cannot hold (21.5 on Qty on hand) marks the box and keeps the range set. Seen. |
+| S5 | The held Blanks column on Every type | Same | At rest it covers the end of the Decimal values: today's sticky behaviour, so nothing changed. |
+
+## Rows the third review's fixes change
+
+Seen at 1440x900 light on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| T1 | No Format choice reads as Default | Same, plus | A choice of the rule a column's cell already writes is not listed: Unit cost has no "Currency (USD)", Every type's numbers no "Number", its Timestamp no plain "Date and time, short". Held by a test that reads Default and every choice over Every type and over the messy sample, each with one row at the moment it runs. Seen. |
+| T2 | Two choices that read the same | Same, plus | No two entries of a menu read the same for every value a column can hold. Over the Items data alone, "Relative to today, within a day" reads as Date (First received, Discontinued) and as Date and time (Added) in all 155 rows: no day there is within a day of today. Whether to list it then is asked (PROVISIONAL PF3); it is listed, last among the presets on a day and an instant alike. Seen. |
+| T3 | Reset filters and the View search | Same | Reset leaves the focus where the browser puts it, and View's search matches the column id, as today's components do. Kept. |
+| T4 | Today's tab header | Changed | Counts the rows the reference table holds, not what its own search leaves ("155 items" above 5 rows for "sanding"): `ListTable` gives no shown count. A difference of the reference tab only. Seen. |
+
+## Rows Benjamin's four answers change
+
+Four questions this build asked were answered by dialog on 2026-12-04; each rule now names its decision by path. Seen
+at 1440x900 light on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| M1 | An average of money (changes R3) | Same, plus | Rounded half to even to the most decimals a cost may hold, read from `UnitCost`'s own schema, and drawn as money as the cells above: "$132.7742" over all 155 rows, "$26.4157" under Supplies, and each Category then UoM subtotal ("$19.1293", "$8.126", "$256.90", ...), all as the oracle. Decided: `decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`. Other averages keep PT3, still provisional. Seen. |
+| M2 | Mixed units (changes B3) | Same, plus | Sum, Average, Min, Max and the median of a quantity read "Mixed units" when its rows holding a value hold more than one unit, whatever format draws it. Decided: `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`. Only its comment changed; not looked at again. |
+| M3 | Groups and Distinct of a quantity (changes R4) | Same, plus | A group is one quantity in one unit, and Distinct counts the same way: 130 and 130 groups. Decided: `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`. Only its comment changed; not looked at again. |
+| M4 | A column's Format choices (changes A4) | Same, plus | Every rule the column's type admits, with the parameters its table declares, and no editor. Decided: `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`. Only its comment changed; not looked at again. |

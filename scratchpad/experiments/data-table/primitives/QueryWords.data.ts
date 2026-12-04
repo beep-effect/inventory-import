@@ -95,7 +95,8 @@ export const queryWords = {
   notAColumn: "is not a column of this table.",
   emptyJoin: "A group of filters is empty.",
   notReadable: { before: "is not", so: "so", cannotUse: "cannot use it." },
-  operandKind: { before: "cannot be compared with", after: "." }
+  operandKind: { before: "cannot be compared with", after: "." },
+  notOffered: { before: "is not offered for", after: "." }
 } as const satisfies {
   readonly operators: {
     readonly [K in ConditionKind]: { readonly [Op in (typeof operatorOrder)[K][number]]: string }

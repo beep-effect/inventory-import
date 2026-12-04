@@ -1,10 +1,10 @@
 ---
 type: Research
-title: "Local and staging counts before adding table checks"
-description: "Counts for each proposed check on two local databases at migration 0016 and on staging's export at migration 0017: no rule has a row against it."
+title: "Local, staging and production counts before adding table checks"
+description: "Counts for each proposed check on two local databases at migration 0016, and on staging's and production's exports at migration 0017: no rule has a row against it."
 ---
 
-# Local and staging counts before adding table checks
+# Local, staging and production counts before adding table checks
 
 On December 3, 2026, both local SQLite databases passed all 436 predicates. The command reads a single transaction and returns a count and the smallest failing SQLite rowid per rule. A dash means there was no example. Rowids identify records only within the audited snapshot.
 
@@ -13,7 +13,25 @@ On December 3, 2026, both local SQLite databases passed all 436 predicates. The 
 | Fresh import | Fresh local D1 migrated through 0016, seeded by the app. Confirming `items_messy.csv` showed 155 imported, 45 skipped and 0 already there. | 155 | 1 | 5 |
 | Previous local data | SQLite backup of the local development D1 at migration 0008. The app's migrations ran through 0016 on the copy. | 168 | 3 | 5 |
 
-**Staging: 444 rules, 0 rows against any of them** (December 4, 2026). The local counts alone do not clear a rule for migration; production is step 11's.
+**Production: 444 rules, 0 rows against any of them** (December 4, 2026, step 11). No rule needs a question for
+Benjamin before step 12.
+
+| Production | Provenance | Items | Drafts | Users | Organizations | Members | Batches |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `inventory-Database-prod-w6g3njbst3xfqj7u` | One read-only `wrangler d1 export --remote` of the 35 ordinary tables, approved by Benjamin for that export alone, on the production account through the local Alchemy profile `inventory-production`; loaded into a local SQLite file. Its ledger reads 8 migrations, the last `0008_item_checks.sql`. The migrations 0009 to 0017 then ran on the local copy, as they ran on the previous local data below, so the command reads the schema it audits. The export and both copies were deleted after the count. | 155 | 1 | 1 | 1 | 1 | 1 |
+
+- Production holds one organization's first confirm of the messy sample: 155 items, one draft, one batch, one
+  member.
+- Migration 0016 drops and re-creates the search triggers. So the local copy was first given an empty `itemSearch`
+  table and the three triggers, as 0001 and 0016 write them. The command does not audit the search table.
+- The projections that 0010, 0011 and 0014 make (`itemRow`, `importOutcomeRow`, `importBatchRow`,
+  `importDraftFact`) are empty on production's copy. The migrations create them and the app fills them as it writes,
+  so their rules counted 0 over no rows. What the app writes into them after step 12 ships is held by the checks.
+- This counts production's rows as the migrations would carry them to 0017. It does not count them at 0008: the
+  command reads only the current schema.
+
+**Staging: 444 rules, 0 rows against any of them** (December 4, 2026). The local counts alone do not clear a rule
+for migration.
 
 | Staging | Provenance | Items | Drafts | Users | Organizations | Members | Batches |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
