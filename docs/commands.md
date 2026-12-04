@@ -285,6 +285,7 @@ The repository's documents
 | `bun run beep docs retype` | Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the sixteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change. |
 | `bun run beep docs units` | Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step. |
 | `bun run beep docs rework` | Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed. |
+| `bun run beep docs decision-outcomes` | Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement |
 
 ### `bun run beep hook`
 
@@ -540,7 +541,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code events into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
 | `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 | `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |

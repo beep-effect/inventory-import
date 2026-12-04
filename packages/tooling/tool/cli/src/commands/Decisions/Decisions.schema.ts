@@ -16,6 +16,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { Agreement } from "@beep/agent-record-model/Outcome"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -421,25 +422,6 @@ export type OfferedOptions = typeof OfferedOptions.Type
 /** The encoded value of `OfferedOptions`, written out. */
 export declare namespace OfferedOptions {
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
-}
-
-/**
- * Whether an answered decision went the way it was recommended: `agree` when its answer is its recommendation,
- * `against` otherwise (an answer in words of his own outside the options included), and `unknown` when it does not
- * carry both fields, as no decision written before the fields does.
- *
- * @category schemas
- */
-export const Agreement = LiteralKit(["Agree", "Against", "Unknown"]).pipe(
-  $I.annotate("Agreement", { description: "Whether the answer is the recommendation: agree, against or unknown" })
-)
-
-/** The decoded value of `Agreement`. */
-export type Agreement = typeof Agreement.Type
-
-/** The encoded value of `Agreement`, written out. */
-export declare namespace Agreement {
-  export type Encoded = "Agree" | "Against" | "Unknown"
 }
 
 /**

@@ -17,7 +17,7 @@ description: The six steps of the agent-outcomes goal, a pull request each, and 
 | 3 | Rework: lines a merge added that later commits rewrite within 30 days, by blame, a rewrite by a later step of the same goal left out; precision measured on a hand-read sample before any number uses it | 1, 2 | done [history](history/2026-12-03-rework.md) |
 | 4 | The link: sessions joined to merges from the session's own git facts, the footer as a claim, T3's crosswalk once captured; each link with evidence and a confidence; coverage reported first; whether the footer gains person, machine and a loop mark asked of Benjamin | 1, 2, `agent-record` 5 | done [history](history/2026-12-03-merge-links.md) |
 | 5 | The first number: one command prints the rework rate and the red-`main` rate by model and effort, each with how many merges it could judge and how many it could not | 3, 4 | done [history](history/2026-12-03-outcome-rates.md) |
-| 6 | The decisions: the agreement `decisions-frozen` 2 computes, read into an outcome row per decision; whether the quality loop writes its rounds where they last asked of him first | 5, `decisions-frozen` 2 | todo |
+| 6 | The decisions: the agreement `decisions-frozen` 2 computes, read into an outcome row per decision; whether the quality loop writes its rounds where they last asked of him first | 5, `decisions-frozen` 2 | done [history](history/2026-12-03-decision-outcomes.md) |
 
 Before step 1 starts, Benjamin says this goal starts: it is seeded only
 ([the brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md)).

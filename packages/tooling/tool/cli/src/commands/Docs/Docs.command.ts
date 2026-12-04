@@ -37,6 +37,7 @@ import { compareDecisions, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
+import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
@@ -362,6 +363,18 @@ const enrolledRepositoryArgs = {
   enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The machine's local enrollment JSON file"))
 }
 
+const decisionOutcomesCommand = Command.make("decision-outcomes", enrolledRepositoryArgs, (input) =>
+  decisionOutcomes(input).pipe(Effect.flatMap((rows) => emit(identity<Line>)(A.map(rows, out))))
+).pipe(
+  Command.withDescription(
+    "Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement"
+  ),
+  example({
+    words: "octocat/example --enrollment ~/record/enrollment.json",
+    does: "Prints a decision outcome for every decision file in locally swept main"
+  })
+)
+
 const docsReworkCommand = Command.make(
   "rework",
   {
@@ -595,6 +608,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsLinksCommand,
       docsRetypeCommand,
       docsUnitsCommand,
-      docsReworkCommand
+      docsReworkCommand,
+      decisionOutcomesCommand
     ])
   )
