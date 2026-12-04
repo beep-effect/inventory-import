@@ -335,7 +335,8 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  * ```ts
  * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  *
- * decisionFromFlags({ out: true, Kept: true }).place // => { kind: "LeftOut", wasKept: true }
+ * const place = decisionFromFlags({ out: true, kept: true }).place
+ * place.kind === "LeftOut" && place.wasKept // => true
  * ```
  */
 export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>

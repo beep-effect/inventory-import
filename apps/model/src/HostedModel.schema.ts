@@ -142,7 +142,17 @@ export declare namespace ModelAddressParts {
  * `/usage/server` its server's. A path whose first segment is no hosted model, or whose second is neither Api, is
  * refused. Encoding writes the Api's own path, without a member's id.
  *
- * @example S.decodeOption(ModelAddress)("/usage/member/m-1") // Some({ model: "usage", api: "member" })
+ * **Example** (Reading the model and API from a member address)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { ModelAddress } from "@inventory/model-app/HostedModel"
+ *
+ * const address = S.decodeUnknownOption(ModelAddress)("/usage/member/m-1")
+ * O.map(address, ({ model, api }) => [model, api]) // => O.some(["usage", "member"])
+ * ```
+ *
  * @category models
  */
 export const ModelAddress = S.String.pipe(
