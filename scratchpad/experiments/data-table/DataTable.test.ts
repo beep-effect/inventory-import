@@ -1,5 +1,6 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -344,7 +345,11 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             const row = itemsDerived.row(item)
             return {
               active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
-              discontinued: [text("discontinuedOn", row), O.getOrElse(discontinuedOn(item.stocking), () => "Not set")],
+              // As today's ItemCellDiscontinued: the held instant written as its UTC day.
+              discontinued: [
+                text("discontinuedOn", row),
+                O.getOrElse(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc), () => "Not set")
+              ],
               // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
               quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
               reorder: [

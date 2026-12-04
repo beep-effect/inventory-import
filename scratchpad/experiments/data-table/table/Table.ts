@@ -217,7 +217,7 @@ export const Table = {
 
   /** A table whose columns are known only at run time: every property of the object type, in its record's order. */
   fromMetadata: (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
-    const metadata = Metadata.fromObjectType(objectType)
+    const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
     return makeTable(
       metadata,
       kit,

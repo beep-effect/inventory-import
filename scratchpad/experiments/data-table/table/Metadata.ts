@@ -5,7 +5,8 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { identity, pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -25,7 +26,7 @@ import { classify, symbolKey } from "./Classify.rules.ts"
 import type { Derived as DerivedProperties } from "./Derived.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
-import type { ValueTypes } from "./ValueType.ts"
+import { ValueTypes } from "./ValueType.ts"
 
 /**
  * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
@@ -76,12 +77,24 @@ export interface PropertyDescription {
 }
 
 /**
- * How a property's value is read from a row: as `Option<A>`, absence (a missing key, null, `None`) removed.
+ * How a property's value is read from a row, absence (a missing key, null, `None`) removed: as the row holds it
+ * (`get`, typed by the row), and as the table reads it (`value`).
+ *
+ * **Details**
+ *
+ * The two differ only for a field whose value type reads what it holds (`ValueType.reading`): a catalog day held as
+ * midnight UTC is a Day in `value`. Everything the table does with a value (draw it, sort, filter, facet, group, total,
+ * search) reads `value`; an override's cell, which reads the row as it is held, receives `get`.
  *
  * @category models
  */
 export interface PropertyReader<Row, A> extends PropertyDescription {
+  /** The value as the row holds it. */
   readonly get: (row: Row) => O.Option<A>
+  /** The value as the table reads it: what the row holds, read through the field's value type where that reads. */
+  readonly value: (row: Row) => O.Option<unknown>
+  /** Whether `value` reads through a value type, so the table's value is not the row's own. */
+  readonly reads: boolean
 }
 
 /**
@@ -188,6 +201,23 @@ const keyWords = (signature: SchemaAST.PropertySignature) => {
 const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
 
 /**
+ * How the table reads each value a property holds: through the reading of the value type its definition names, found
+ * by that value type's identity (the identifier on the field's schema, never the field's name). The one place a held
+ * value becomes the table's value. A value the reading refuses is kept as held, so the table's guards say it is not
+ * of the column's data type (a cell's `Mismatch`) rather than hiding it as blank.
+ */
+const readingOf =
+  (valueTypes: ValueTypes) =>
+  (definition: PropertyDefinition): O.Option<(held: unknown) => unknown> =>
+    O.map(
+      O.flatMap(
+        O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(valueTypes.known, name)),
+        (type) => type.read
+      ),
+      (read) => (held: unknown) => O.getOrElse(read(held), () => held)
+    )
+
+/**
  * Table metadata: the port's `ObjectType` (data), and beside it the same properties typed by the row, so a column
  * the row does not have is a compile error. `Property.get` takes `Row`, so `Metadata<Row>` is invariant in `Row`:
  * one row's metadata is never another row's. Made only by its static constructors.
@@ -200,14 +230,18 @@ export class Metadata<Row> {
   readonly properties: { readonly [K in ColumnName<Row>]: Property<Row, K> }
   /** The same properties in the object type's order, read with their values as `unknown`. */
   readonly ordered: ReadonlyArray<PropertyReader<Row, unknown>>
+  /** The value types the properties were matched against: their readings, kept for the properties added later. */
+  readonly valueTypes: ValueTypes
   private constructor(
     objectType: ObjectType,
     properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
-    ordered: ReadonlyArray<PropertyReader<Row, unknown>>
+    ordered: ReadonlyArray<PropertyReader<Row, unknown>>,
+    valueTypes: ValueTypes
   ) {
     this.objectType = objectType
     this.properties = properties
     this.ordered = ordered
+    this.valueTypes = valueTypes
   }
 
   /** Whether a value is a `Metadata` made here. */
@@ -217,19 +251,19 @@ export class Metadata<Row> {
    * The one cast of the design. The properties are built from the `ObjectType`'s names, and each reads `row[name]`
    * through `present`, so `Property<Row, K>.get` returns `Present<Row[K]>` exactly when the names are the row's own
    * keys. The checker cannot see that link: `fromSchema` keeps it by reading the names from the same schema whose
-   * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn).
+   * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn). Each also
+   * reads its value as the table does, through its value type's reading where it has one (`readingOf`).
    */
-  private static unsafeOf<Row>(objectType: ObjectType): Metadata<Row> {
-    const ordered = A.map(
-      R.toEntries(objectType.properties),
-      ([name, definition]): PropertyReader<Row, unknown> => ({
-        name,
-        definition,
-        get: (row) => present(P.hasProperty(row, name) ? row[name] : undefined)
-      })
-    )
+  private static unsafeOf<Row>(objectType: ObjectType, valueTypes: ValueTypes): Metadata<Row> {
+    const read = readingOf(valueTypes)
+    const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
+      const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
+      const reading = read(definition)
+      const value = O.getOrElse(reading, () => identity<unknown>)
+      return { name, definition, get, value: (row) => O.map(get(row), value), reads: O.isSome(reading) }
+    })
     const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
-    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered)
+    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes)
   }
 
   /**
@@ -297,7 +331,8 @@ export class Metadata<Row> {
               ] as const
           )
         )
-      })
+      }),
+      ValueTypes.empty
     )
   }
 
@@ -325,13 +360,17 @@ export class Metadata<Row> {
       )
     )
     return Metadata.unsafeOf<Row & RowOf<Properties>>(
-      ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } })
+      ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
+      metadata.valueTypes
     )
   }
 
-  /** The metadata of an object type known only at run time: its row's values are raw, read through the guards. */
-  static fromObjectType(objectType: ObjectType): Metadata<DynamicRow> {
-    return Metadata.unsafeOf<DynamicRow>(objectType)
+  /**
+   * The metadata of an object type known only at run time: its row's values are raw, read through the guards, and
+   * through the reading of a value type the given ones name (none by default).
+   */
+  static fromObjectType(objectType: ObjectType, valueTypes: ValueTypes = ValueTypes.empty): Metadata<DynamicRow> {
+    return Metadata.unsafeOf<DynamicRow>(objectType, valueTypes)
   }
 
   private static fromAst<Row>(
@@ -396,7 +435,7 @@ export class Metadata<Row> {
                   refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
               })
         },
-        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType))
+        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes))
       })
     )
   }

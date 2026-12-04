@@ -101,8 +101,8 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
       const cells = A.map(
         rows,
         (row): TotalCell => ({
-          value: reader.get(row),
-          unit: O.flatMap(unitReader, (sibling) => textOf(sibling.get(row)))
+          value: reader.value(row),
+          unit: O.flatMap(unitReader, (sibling) => textOf(sibling.value(row)))
         })
       )
       const result = calculate(
@@ -124,7 +124,7 @@ const coverageFor = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: P
         ColumnCoverage.make({
           property,
           filled: coverageOf(
-            A.map(rows, (row): TotalCell => ({ value: reader.get(row), unit: O.none() })),
+            A.map(rows, (row): TotalCell => ({ value: reader.value(row), unit: O.none() })),
             reader.definition.dataType
           )
         })
@@ -168,7 +168,7 @@ export const summarize: {
       const keyOfRow = (row: Row): string =>
         O.getOrElse(
           O.map(
-            O.flatMap(key, (reader) => reader.get(row)),
+            O.flatMap(key, (reader) => reader.value(row)),
             (value) => (P.isString(value) ? value : String(value))
           ),
           () => ""

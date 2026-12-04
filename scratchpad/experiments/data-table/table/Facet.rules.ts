@@ -163,7 +163,7 @@ export const facetValues: {
       )
       const blankOf = isBlankFor(own.is)
       const found = A.flatMap(rows, (row) =>
-        O.match(reader.get(row), {
+        O.match(reader.value(row), {
           onNone: A.empty<unknown>,
           onSome: (value) => A.filter(elementsOf(value), (element) => !blankOf(O.some(element)))
         })
@@ -199,7 +199,7 @@ export const facetValues: {
               property,
               values,
               blank,
-              held: A.filter(rows, (row) => (isList ? isBlank : blankOf)(reader.get(row))).length,
+              held: A.filter(rows, (row) => (isList ? isBlank : blankOf)(reader.value(row))).length,
               distinct: distinctFound.length,
               truncated: candidates.length > request.limit
             })
@@ -242,12 +242,12 @@ export const facetBounds: {
         const scalar = sortable(operandType(type), options.locale)
         const is = O.match(scalar, { onNone: (): P.Predicate<unknown> => () => false, onSome: (found) => found.is })
         const values = A.flatMap(kept, (row) =>
-          O.match(reader.get(row), {
+          O.match(reader.value(row), {
             onNone: A.empty<unknown>,
             onSome: (value) => A.filter(elementsOf(value), (element) => !isBlankFor(is)(O.some(element)))
           })
         )
-        const blank = A.filter(kept, (row) => isBlankFor(is)(reader.get(row))).length
+        const blank = A.filter(kept, (row) => isBlankFor(is)(reader.value(row))).length
         const encode = S.encodeUnknownOption(operandCodec(type))
         const end = (pick: (order: Order.Order<unknown>) => (values: A.NonEmptyReadonlyArray<unknown>) => unknown) =>
           pipe(

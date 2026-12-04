@@ -286,23 +286,28 @@ export const resolveReader: {
   // A list of codes holds codes only.
   const isCode = (codes: ReadonlyArray<string>, value: unknown): boolean =>
     A.isArray(value) ? A.every(value, (element) => isCode(codes, element)) : A.some(codes, (code) => code === value)
-  const isOwn: P.Refinement<unknown, A> = (value): value is A =>
+  const isOwn = (value: unknown): boolean =>
     ofItsType(value) &&
     O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
+  // The table's value is the row's own only where no value type reads it: there an own value is an `A`. A property read
+  // through its value type has no table value that is an `A` (a Day is not the instant held), so the screen's words,
+  // typed by what the row holds, never receive one.
+  const isHeld: P.Refinement<unknown, A> = (value): value is A => !reader.reads && isOwn(value)
   // The screen's words, else the floor's where its data type says a value in words (a yes or no).
   const words = O.orElse(
     O.map(
       O.fromUndefinedOr(override.words),
       (say) =>
         (value: unknown): O.Option<string> =>
-          isOwn(value) ? O.some(say(value)) : O.none()
+          isHeld(value) ? O.some(say(value)) : O.none()
     ),
     () => kit.wordsByDataType(tag)
   )
   const format = O.fromUndefinedOr(override.format)
-  // Absence and a blank value are said alike whatever draws the value.
+  // Absence and a blank value are said alike whatever draws the value. The value is the table's (`value`): a held value
+  // its value type reads (a catalog day held as an instant) is drawn as what it reads as.
   const present = (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
-    O.match(reader.get(row), {
+    O.match(reader.value(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
       onSome: (value) => (isBlank(O.some(value)) ? Drawn.Blank() : drawValue(value))
     })
@@ -314,14 +319,18 @@ export const resolveReader: {
     )
   const previewAs = (row: Row, rule: ValueFormat): O.Option<string> =>
     O.flatMap(
-      O.filter(reader.get(row), (value) => !isBlank(O.some(value)) && isOwn(value)),
+      O.filter(reader.value(row), (value) => !isBlank(O.some(value)) && isOwn(value)),
       (value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings())))
     )
+  // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type.
   const draw = (row: Row): Drawn =>
     cell !== undefined
       ? present(row, (value) =>
           isOwn(value)
-            ? Drawn.Shown({ element: React.createElement(cell, { value, property, row }) })
+            ? O.match(reader.get(row), {
+                onNone: () => Drawn.Mismatch({ expected: tag }),
+                onSome: (held) => Drawn.Shown({ element: React.createElement(cell, { value: held, property, row }) })
+              })
             : Drawn.Mismatch({ expected: tag })
         )
       : O.match(format, {

@@ -70,22 +70,23 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
     title: O.none(),
     sortable: false
   }),
+  // As today's Items cell: the held instant (midnight UTC) written as its UTC day.
   column("firstReceivedOn", {
-    value: O.some((row) => O.getOrElse(row.firstReceivedOn, () => "")),
+    value: O.some((row) => O.getOrElse(O.map(row.firstReceivedOn, DateTime.formatIsoDateUtc), () => "")),
     cell: O.some((row) =>
       O.match(row.firstReceivedOn, {
         onNone: () => <NotSet />,
-        onSome: (day) => <span className="tabular-nums">{day}</span>
+        onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
       })
     ),
     title: O.none()
   }),
   column("discontinuedOn", {
-    value: O.some((row) => O.getOrElse(discontinuedOn(row.stocking), () => "")),
+    value: O.some((row) => O.getOrElse(O.map(discontinuedOn(row.stocking), DateTime.formatIsoDateUtc), () => "")),
     cell: O.some((row) =>
       O.match(discontinuedOn(row.stocking), {
         onNone: () => <NotSet />,
-        onSome: (day) => <span className="tabular-nums">{day}</span>
+        onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
       })
     ),
     title: O.none(),

@@ -149,10 +149,10 @@ export const levelReader: {
       return Result.succeed({
         property: level.property,
         valueOf: (row: Row) => {
-          const value = reader.get(row)
+          const value = reader.value(row)
           return blank(value) ? O.none() : value
         },
-        unitOf: (row: Row) => O.flatMap(unitReader, (sibling) => textOf(sibling.get(row))),
+        unitOf: (row: Row) => O.flatMap(unitReader, (sibling) => textOf(sibling.value(row))),
         equals: scalar.value.equals,
         order: byWords(scalar.value.order, level.property, held.options),
         // One text for equal decimals (1.5 and 1.50 are one group, named once).

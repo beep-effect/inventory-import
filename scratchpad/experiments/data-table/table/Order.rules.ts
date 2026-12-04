@@ -247,7 +247,7 @@ export const orderFor: {
           O.match(sortable(reader.definition.dataType, reading.locale), {
             onNone: A.empty<Order.Order<Row>>,
             onSome: (found) => {
-              const read = (row: Row) => O.filter(reader.get(row), (value) => !isBlankFor(found.is)(O.some(value)))
+              const read = (row: Row) => O.filter(reader.value(row), (value) => !isBlankFor(found.is)(O.some(value)))
               return A.of(
                 keyOrder(read, byWords(found.order, key.property, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
               )

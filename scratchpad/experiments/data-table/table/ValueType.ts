@@ -65,16 +65,24 @@ export class ValueType<A, T extends PropertyTypeKind> {
   readonly dataType: T
   readonly schema: S.Schema<A>
   readonly format: O.Option<ValueFormat>
+  /**
+   * How a value a row holds is read as the table's value, for a value type made by {@link ValueType.reading}: the
+   * codec's decoding, `None` where it refuses the held value. `None` for a value type whose schema's value is what the
+   * row holds.
+   */
+  readonly read: O.Option<(held: unknown) => O.Option<A>>
   private constructor(
     identity: O.Option<ValueTypeApiName>,
     dataType: T,
     schema: S.Schema<A>,
-    format: O.Option<ValueFormat>
+    format: O.Option<ValueFormat>,
+    read: O.Option<(held: unknown) => O.Option<A>>
   ) {
     this.identity = identity
     this.dataType = dataType
     this.schema = schema
     this.format = format
+    this.read = read
   }
 
   /** Whether a value is a `ValueType` made by {@link ValueType.of}. */
@@ -100,8 +108,42 @@ export class ValueType<A, T extends PropertyTypeKind> {
         O.flatMap(O.fromNullishOr(SchemaAST.resolveIdentifier(schema.ast)), decodeIdentity),
         options.dataType,
         schema,
-        O.fromUndefinedOr(options.format)
+        O.fromUndefinedOr(options.format),
+        O.none()
       )
+  )
+
+  /**
+   * Names a value type whose fields hold a value other than the table's: `codec` decodes what the row holds (its
+   * encoded side) to the table's value (its decoded side, of the data type). The identity is read from the codec, so
+   * it carries the identifier of the schema whose fields it reads; the adapter matches a field by that identifier and
+   * reads each value the field holds through the codec (`Metadata`), and the table's guards check the decoded value.
+   *
+   * @example ValueType.reading(CatalogDay, { dataType: "Date" }) // a catalog day held as midnight UTC, read as a Day
+   */
+  static readonly reading: {
+    <T extends PropertyTypeKind>(
+      options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
+    ): <A extends AdmittedValue[T], I>(codec: S.Codec<A, I> & NotAny<A>) => ValueType<A, T>
+    <A extends AdmittedValue[T], I, T extends PropertyTypeKind>(
+      codec: S.Codec<A, I> & NotAny<A>,
+      options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
+    ): ValueType<A, T>
+  } = dual(
+    2,
+    <A extends AdmittedValue[T], I, T extends PropertyTypeKind>(
+      codec: S.Codec<A, I>,
+      options: ValueTypeOptions<T>
+    ): ValueType<A, T> => {
+      const decode = S.decodeUnknownOption(codec)
+      return new ValueType(
+        O.flatMap(O.fromNullishOr(SchemaAST.resolveIdentifier(codec.ast)), decodeIdentity),
+        options.dataType,
+        S.toType(codec),
+        O.fromUndefinedOr(options.format),
+        O.some(decode)
+      )
+    }
   )
 }
 

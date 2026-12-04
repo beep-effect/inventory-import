@@ -9,6 +9,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { ColumnDef } from "@tanstack/react-table"
@@ -87,7 +88,7 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     }
   }),
   col.accessor((row): unknown => A.join(row.tags, ", "), { id: "tags", meta: { label: labels.tags } }),
-  col.accessor((row): unknown => O.getOrUndefined(O.map(row.firstReceivedOn, (day) => Date.parse(day))), {
+  col.accessor((row): unknown => O.getOrUndefined(O.map(row.firstReceivedOn, DateTime.toEpochMillis)), {
     id: "firstReceivedOn",
     meta: { label: labels.firstReceivedOn }
   }),

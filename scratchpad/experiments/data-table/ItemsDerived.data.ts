@@ -6,17 +6,16 @@
  * @packageDocumentation
  */
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
-import { Day } from "./core/Value/Value.model.ts"
+import { catalogDayOf } from "./kit/CatalogValueTypes.data.ts"
 import { Derived } from "./table/Derived.ts"
 
-// The stocking's day is the catalog's IsoDate, a year-month-day, so it always reads as a day; one that did not would
+// The stocking's day is the catalog's IsoDate, held as midnight UTC on the day, and is read as the table's Day through
+// the same reading as every catalog day (`catalogDayOf`), so it always reads as the day written; one that did not would
 // read as Not set rather than as another value.
-const asDay = S.decodeOption(Day)
 
 /**
  * Active and Discontinued, computed from the stored item's stocking, as today's `ItemCellActive` and
@@ -31,7 +30,7 @@ export const itemsDerived = Derived.of<StoredItem>()(
   },
   {
     isActive: (item) => isActive(item.stocking),
-    discontinuedOn: (item) => O.flatMap(discontinuedOn(item.stocking), asDay)
+    discontinuedOn: (item) => O.flatMap(discontinuedOn(item.stocking), catalogDayOf)
   },
   ["stocking"]
 )
