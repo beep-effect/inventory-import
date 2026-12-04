@@ -1,14 +1,17 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
+import * as ReactDOMServer from "react-dom/server"
+
 import { selectedSample } from "./DataTable.atoms.ts"
-import { itemsTable, untypedWithStocking } from "./DataTable.data.ts"
+import { itemsTable, leftOut } from "./DataTable.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -36,7 +39,7 @@ describe("the experiment's table", () => {
     expect(experimentKit.problems).toEqual([])
   })
 
-  it("derives the ten named columns, labelled in order", () => {
+  it("derives the nine named columns, labelled in order", () => {
     expect(Result.isSuccess(itemsTable)).toBe(true)
     expect(A.map(columns, (column) => column.label)).toEqual([
       "Name",
@@ -47,8 +50,7 @@ describe("the experiment's table", () => {
       "Unit cost",
       "Lot tracked",
       "Tags",
-      "First received on",
-      "Created at"
+      "First received on"
     ])
     expect(A.flatMap(columns, (column) => column.problems)).toEqual([])
   })
@@ -59,14 +61,13 @@ describe("the experiment's table", () => {
     expect(A.map(columns, (column) => [column.property.name, column.from.cell])).toEqual([
       ["name", "DataType"],
       ["sku", "Property"],
-      ["category", "DataType"],
+      ["category", "Property"],
       ["uom", "DataType"],
-      ["quantityOnHand", "DataType"],
+      ["quantityOnHand", "Property"],
       ["unitCost", "ValueType"],
       ["lotTracked", "DataType"],
       ["tags", "DataType"],
-      ["firstReceivedOn", "DataType"],
-      ["createdAt", "DataType"]
+      ["firstReceivedOn", "DataType"]
     ])
     expect(A.map(columns, (column) => column.property.definition.dataType.type)).toEqual([
       "String",
@@ -77,21 +78,22 @@ describe("the experiment's table", () => {
       "Decimal",
       "Boolean",
       "Array",
-      "Date",
-      "Timestamp"
+      "Date"
     ])
   })
 
-  it("names stocking as the one field it could not type when nothing is left out", () => {
-    expect(untypedWithStocking).toHaveLength(1)
-    expect(untypedWithStocking[0]?.path).toEqual(["stocking"])
-    expect(untypedWithStocking[0]?.reason).toMatchObject({ _tag: "MixedUnion", members: 3 })
+  it("names stocking as the one field it left out, and why", () => {
+    expect(leftOut).toHaveLength(1)
+    expect(leftOut[0]?.path).toEqual(["stocking"])
+    expect(leftOut[0]?.reason).toMatchObject({ _tag: "MixedUnion", members: 3 })
   })
 })
 
 layer(scratchItemsLayer)("every sample row", (it) => {
   it.effect(
-    "draws through the derived table: every cell shown or blank, none a mismatch",
+    // Every column is held to its data type all the way down before a cell receives a value, the two overrides
+    // (SKU, category, quantity) too, so "none a mismatch" covers every named column.
+    "draws through the derived table: every cell shown or blank, none missing, none a mismatch",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
       const counts = yield* Effect.forEach(ItemSample.literals, (sample) =>
@@ -105,6 +107,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             rows: rows.length,
             Shown: A.filter(drawn, (cell) => cell.tag === "Shown").length,
             Blank: blank.length,
+            Missing: A.filter(drawn, (cell) => cell.tag === "Missing").length,
             Mismatch: A.filter(drawn, (cell) => cell.tag === "Mismatch").length,
             blankColumns: A.dedupe(A.map(blank, (cell) => cell.name))
           }
@@ -112,8 +115,31 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         { concurrency: 1 }
       )
       expect(counts).toEqual([
-        { sample: "Messy", rows: 155, Shown: 1528, Blank: 22, Mismatch: 0, blankColumns: ["firstReceivedOn"] },
-        { sample: "Clean", rows: 25, Shown: 247, Blank: 3, Mismatch: 0, blankColumns: ["firstReceivedOn"] }
+        { sample: "Messy", rows: 155, Shown: 1373, Blank: 22, Missing: 0, Mismatch: 0, blankColumns: ["firstReceivedOn"] },
+        { sample: "Clean", rows: 25, Shown: 222, Blank: 3, Missing: 0, Mismatch: 0, blankColumns: ["firstReceivedOn"] }
+      ])
+    })
+  )
+
+  it.effect(
+    "draws the first messy row's category in the catalog's words and its quantity with its unit",
+    Effect.fnUntraced(function* () {
+      const api = yield* ScratchItemsApi.clientInProcess
+      const rows = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const text = (name: string) =>
+        O.flatMap(A.head(rows), (row) =>
+          O.flatMap(
+            A.findFirst(columns, (column) => column.property.name === name),
+            (column) => {
+              const drawn = column.draw(row)
+              return drawn._tag === "Shown" ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
+            }
+          )
+        )
+      expect([text("sku"), text("category"), text("quantityOnHand")]).toEqual([
+        O.some(expect.stringContaining("XRR-0266")),
+        O.some("packaging"),
+        O.some("3,911 BX")
       ])
     })
   )

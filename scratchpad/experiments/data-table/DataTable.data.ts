@@ -9,11 +9,12 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
-import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import { Metadata } from "./table/Metadata.ts"
 import { Table as DataTable } from "./table/Table.ts"
@@ -44,38 +45,31 @@ export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valu
 })
 
 /**
- * The items table: ten named columns, the name first. The SKU is drawn as a code by its own override, the unit cost
- * by its value type's money cell, the tags as badges by the floor's list cell.
+ * The items table: nine named columns, the name first. The SKU is drawn as a code by its own override, the category
+ * in the catalog's words, the quantity with its unit beside it from the row, the unit cost by its value type's money
+ * cell, the tags as badges by the floor's list cell. The creation time is not named: the sample's rows all carry the
+ * same placeholder, which would read as a real time.
  *
  * @category data
  * @since 0.0.0
  */
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
   DataTable.of(metadata, experimentKit)
-    .columns(
-      "name",
-      "sku",
-      "category",
-      "uom",
-      "quantityOnHand",
-      "unitCost",
-      "lotTracked",
-      "tags",
-      "firstReceivedOn",
-      "createdAt"
-    )
+    .columns("name", "sku", "category", "uom", "quantityOnHand", "unitCost", "lotTracked", "tags", "firstReceivedOn")
     .column("sku", { label: "SKU", cell: Cell.Code })
+    .column("category", { cell: ({ value }) => categoryWords[value] })
     .column("uom", { label: "Unit" })
+    .column("quantityOnHand", { cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}` })
 )
 
 /**
- * What the adapter refuses of the same row with nothing left out: the fields the note under the table names. Empty
- * when every field was typed.
+ * The fields the items table left out by name, and why: what the adapter refuses of the same row with nothing left
+ * out. The note under the table says them as what happened. Empty when every field was typed.
  *
  * @category data
  * @since 0.0.0
  */
-export const untypedWithStocking: ReadonlyArray<UntypedField> = Result.match(
+export const leftOut: ReadonlyArray<UntypedField> = Result.match(
   Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, { primaryKey: "id", titleProperty: "name" }),
   { onSuccess: (): ReadonlyArray<UntypedField> => [], onFailure: (fields) => fields }
 )

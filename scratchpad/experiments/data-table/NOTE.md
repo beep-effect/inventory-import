@@ -38,19 +38,22 @@ The layers, bottom up:
   (`Table.component.tsx`) and the "Could not type" note.
 - `kit/ExperimentKit.data.ts`: `floorKit` (a cell for each of the 13 data types) refined by the catalog's unit cost
   (its own money cell) and its day (made known, drawn by the floor's day cell).
-- `DataTable.data.ts`: the items table, ten named columns: name (the title, semibold), SKU (a property override:
-  `Code`, monospaced, label "SKU"), category, unit (an override of the label only), quantity on hand, unit cost (the
-  value type's money cell), lot tracked, tags (the floor's list cell, badges), first received on, created at. Stocking
-  is left out by name; `untypedWithStocking` is what the adapter says when it is not.
+- `DataTable.data.ts`: the items table, nine named columns: name (the title, semibold), SKU (a property override:
+  `Code`, monospaced, label "SKU"), category (an override: the catalog's `categoryWords`), unit (an override of the
+  label only), quantity on hand (an override that reads the row's unit: "3,911 BX"), unit cost (the value type's
+  money cell), lot tracked, tags (the floor's list cell, badges), first received on. Created at is not named: every
+  sample row carries the same placeholder time. Stocking is left out by name; `leftOut` is what the adapter says of
+  it, shown under the table as "Not shown".
 
 ## What was found
 
 - The real `StoredItem` derives. With nothing left out the adapter refuses one field: stocking, a union of three
-  shapes. With stocking left out, all ten named columns resolve with no column problem, and the experiment kit has
+  shapes. With stocking left out, all nine named columns resolve with no column problem, and the experiment kit has
   no problems.
-- Every cell of every sample row draws: 155 rows of `items_messy.csv` give 1,528 cells shown and 22 blank, 25 rows of
-  `items_clean.csv` give 247 shown and 3 blank, no mismatch in either. Every blank is in First received on
-  (`DataTable.test.ts`). This is the run-time check of `Metadata.unsafeOf`'s one cast.
+- Every cell of every sample row draws: 155 rows of `items_messy.csv` give 1,373 cells shown and 22 blank, 25 rows of
+  `items_clean.csv` give 222 shown and 3 blank, none missing and no mismatch in either. Every blank is in First
+  received on (`DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
+  down (`isValueOf`) before a cell receives it, so this covers every named column.
 - Where each column's cell comes from (`from.cell`): SKU from the property override, unit cost from its value type,
   every other column from its data type. First received on is from the data type too: its value type is only made
   known (no entry of its own), so the floor's day cell draws it, through the value type's guard.
@@ -64,9 +67,15 @@ The layers, bottom up:
 - Against the file: XRR-0266's line says 3911, 4.58 and "packaging"; the screen says 3,911, $4.58 and Packaging (the
   review's spelling). RTN-7687's quantity cell is empty in the file and the screen shows 0, which is what the review
   stored.
-- A string literal union draws its stored code: the category shows "RawMaterials", where the Items page shows words.
-  The derived table has no words for an option yet.
-- A quantity does not carry its unit (`docs/ui.md` wants "3,911 BX"): a cell receives its own value, not the row.
+- After the review of slice 1: the category is drawn in the catalog's words, as the Items page draws it
+  ("raw-materials"), by a property override, since `Category` carries no identifier a value type could match. The
+  quantity carries its unit through an override that receives the row (provisional, asked of Benjamin). A list of
+  groups (vendors) or a value type below the top level is said as a column problem, `NestedNotDrawn`, until it is
+  decided how a nested value reads (provisional, asked of Benjamin); vendors is not on the screen.
+- Seen on screen after the review, at 1440x900 and 390x844: row 1 "Fiberglass Crate | XRR-0266 | packaging | BX |
+  3,911 BX | $4.58 | No | fragile | 2024-01-03"; the note "Not shown / Stocking is not shown: it holds one of 3
+  different shapes."; the sample switch two ghost buttons, the chosen one pressed and muted; the title, the switch
+  and the table start at 36 px (16 px at 390); no red cell; no console error.
 
 ## Provisional choices
 
@@ -83,3 +92,7 @@ Each sits in one named place, so a different answer is a small change.
 - A column's default label is the field's name in sentence case (`defaultLabel` in `table/Label.rules.ts`); an
   override relabels it ("SKU", "Unit").
 - A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`).
+- An override's cell receives the row (`OverrideCellProps` in `table/Resolve.ts`); a value type's and the floor's
+  cells do not.
+- A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`).
+- A missing required value reads "Missing, and it is required" (`cellWords.missing`).
