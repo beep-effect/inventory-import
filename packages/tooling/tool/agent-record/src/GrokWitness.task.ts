@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -17,6 +16,7 @@ import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread }
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { GrokSummary } from "./GrokCapture.schema.ts"
+import { countInvalidJsonLines, decodeEvidenceText, isInvalidJson } from "./WitnessText.task.ts"
 
 /**
  * The parser version stamped on Grok Witness rows.
@@ -27,23 +27,13 @@ export const grokParserVersion = ParserVersion.make("grok@1")
 
 const unknown = UnknownSetting.make({})
 const readSummary = S.decodeUnknownOption(GrokSummary)
-const validJson = S.decodeUnknownResult(S.fromJsonString(S.Unknown))
-const textOf = (part: TranscriptPart) =>
-  O.flatMap(part.bytes, (bytes) =>
-    O.getSuccess(Result.try(() => new TextDecoder("utf-8", { fatal: true }).decode(bytes)))
-  )
 
 const supportingJsonProblem = ({ file, text }: { readonly file: string; readonly text: string }): O.Option<string> => {
   if (Str.endsWith(".jsonl")(file)) {
-    const invalid = A.filter(
-      Str.split(text, "\n"),
-      (line) => Str.isNonEmpty(Str.trim(line)) && Result.isFailure(validJson(line))
-    ).length
+    const invalid = countInvalidJsonLines(text)
     return invalid > 0 ? O.some(`${invalid} Grok records could not be decoded as JSON`) : O.none()
   }
-  return Str.endsWith(".json")(file) && Result.isFailure(validJson(text))
-    ? O.some("invalid Grok JSON document")
-    : O.none()
+  return Str.endsWith(".json")(file) && isInvalidJson(text) ? O.some("invalid Grok JSON document") : O.none()
 }
 
 /**
@@ -77,7 +67,7 @@ export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Dated
     )
   for (const part of parts) {
     const file = part.segment.file
-    const text = textOf(part)
+    const text = decodeEvidenceText(part.bytes)
     if (O.isNone(text)) {
       addUnread(part)("missing or unreadable Grok evidence, or invalid UTF-8")
       continue
