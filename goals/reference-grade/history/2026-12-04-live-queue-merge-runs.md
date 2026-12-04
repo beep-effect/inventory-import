@@ -304,4 +304,6 @@ UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/r
 passed at `ddd6bae7b686869462a0072c6d27c2f2a6c0fa75`, the first-parent successor of #1082. Its
 [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47345481082) passed on its first
 attempt, extending the current streak to nine. The
-[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47347607387) started after CI.
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47347607387) passed.
+[Rule suite 5571657039](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5571657039)
+recorded `reference` advancing from `cc269e81` to `ddd6bae7`, and the remote ref matched the passing push.
