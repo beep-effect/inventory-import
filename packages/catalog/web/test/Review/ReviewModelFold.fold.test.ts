@@ -237,7 +237,7 @@ const twoOn: {
   ): Effect.fn.Return<TwoScreenResult, StoryFailure> {
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching })
-    for (const [actor, action] of presses) yield* live.press(actor, { action, how })
+    for (const [actor, action] of presses) yield* live.press(actor, { shown: live.look(), action, how })
     const apart = yield* verdict(side, live.expected)
     // The instances read back from the model after the last press, once the story has run: not the test's own record.
     const read = yield* A.last(side.readings).pipe(Effect.fromOption, Effect.orDie)
@@ -285,11 +285,12 @@ it.effect(
     const side = modelSide({ rows: table.rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
     yield* live.press(dana, {
+      shown: live.look(),
       action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" },
       how: right
     })
-    yield* live.press(ana, { action: { type: "LeaveOut", rowIds: ["row-1", "row-2"] }, how: right })
-    yield* live.press(ana, { action: { type: "Undo" }, how: right })
+    yield* live.press(ana, { shown: live.look(), action: { type: "LeaveOut", rowIds: ["row-1", "row-2"] }, how: right })
+    yield* live.press(ana, { shown: live.look(), action: { type: "Undo" }, how: right })
     const apart = yield* verdict(side, live.expected)
     const replay = yield* Effect.scoped(screenReads({ side, table, pick: 2 }))
     expect(apart).toEqual([])
@@ -348,10 +349,22 @@ it.effect(
     const rows = [groupedRow("row-1", 1, "EA")]
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
-    yield* live.press(dana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" }, how: right })
-    yield* live.press(ana, { action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "LB" }, how: right })
-    const anas = yield* live.press(ana, { action: { type: "Undo" }, how: right })
-    const danas = yield* live.press(dana, { action: { type: "Undo" }, how: { ...right, screen: "BehindAll" } })
+    yield* live.press(dana, {
+      shown: live.look(),
+      action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" },
+      how: right
+    })
+    yield* live.press(ana, {
+      shown: live.look(),
+      action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "LB" },
+      how: right
+    })
+    const anas = yield* live.press(ana, { shown: live.look(), action: { type: "Undo" }, how: right })
+    const danas = yield* live.press(dana, {
+      shown: live.look(),
+      action: { type: "Undo" },
+      how: { ...right, screen: "BehindAll" }
+    })
     // The story asserts the refusal, UndoneSince naming Ana and the change her undo took back, and nothing new on
     // row-1 or the import, before the same undo sent with what the row holds is taken.
     const apart = yield* verdict(side, live.expected)
@@ -379,13 +392,18 @@ it.effect(
       Sent.match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
     // Dana types KG in row-1; Ana then sets the whole group to its proposal, row-1 included.
     const typed = yield* live.press(dana, {
+      shown: live.look(),
       action: { type: "Edit", rowId: "row-1", column: fieldTyped, value: "KG" },
       how: right
     })
-    const grouped = yield* live.press(ana, { action: { type: "AcceptGroup", groupId: "g", except: [] }, how: right })
-    const refused = yield* live.press(dana, { action: { type: "Undo" }, how: right })
-    const groupUndone = yield* live.press(ana, { action: { type: "Undo" }, how: right })
-    const taken = yield* live.press(dana, { action: { type: "Undo" }, how: right })
+    const grouped = yield* live.press(ana, {
+      shown: live.look(),
+      action: { type: "AcceptGroup", groupId: "g", except: [] },
+      how: right
+    })
+    const refused = yield* live.press(dana, { shown: live.look(), action: { type: "Undo" }, how: right })
+    const groupUndone = yield* live.press(ana, { shown: live.look(), action: { type: "Undo" }, how: right })
+    const taken = yield* live.press(dana, { shown: live.look(), action: { type: "Undo" }, how: right })
     // The story asserts the refusal, GroupedAfter naming Ana's group, and nothing new on row-1 or the import.
     const apart = yield* verdict(side, live.expected)
     expect(changeOf(typed.sent)).toBe(1)
