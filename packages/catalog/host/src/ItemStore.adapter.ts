@@ -793,9 +793,9 @@ export const ItemStoreD1 = Layer.effect(
     const editedLine = D1.statement({
       Request: EditRequest,
       Result: NoRows,
-      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'EditedAnItem', sku || ' ' || ${r.edit.columns.name},
-          ${r.at}
+      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ItemEdited', '', ${r.at},
+          json_object('_tag', 'ItemEdited', 'sku', sku, 'name', ${r.edit.columns.name})
         FROM item WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}`
     })
     const editItem = D1.statement({

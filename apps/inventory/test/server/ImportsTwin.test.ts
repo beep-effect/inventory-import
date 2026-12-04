@@ -210,7 +210,9 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
           O.some([
             { kind: "Nobody" },
-            OutcomeReason.cases.AsWritten.make({ text: 'Unit of measure "bx" is not one of EA, BX, KG, M, L.' })
+            OutcomeReason.cases.RowReasons.make({
+              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+            })
           ])
         )
         const stored = yield* client.items.list()

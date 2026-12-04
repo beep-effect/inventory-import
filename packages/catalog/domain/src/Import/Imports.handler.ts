@@ -23,6 +23,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { SourceHash } from "@beep/locale/Entry"
+import { ReaderLocale } from "@beep/locale/ReaderLocale"
+import { wordsFor } from "@beep/locale/Words"
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
@@ -47,8 +50,14 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { PressPicture, RemoveRequest, TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import type {
+  DownloadRequest,
+  PressPicture,
+  RemoveRequest,
+  TakeBackRequest
+} from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
@@ -59,7 +68,7 @@ import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/Ma
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -81,6 +90,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, activityActionWord } from "@inventory/kernel/Activity"
+import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -92,6 +102,7 @@ import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
+import { notImportedCsv } from "../Review/NotImported.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
@@ -946,11 +957,13 @@ export const importsEndpoints = Effect.gen(function* () {
     actor,
     id,
     payload,
+    stamp,
     tried,
     beforeWrite
   }: {
     readonly actor: Member
     readonly id: ImportId
+    readonly stamp: CatalogStamp
     readonly payload: ConfirmRequest
     readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
     /**
@@ -1032,6 +1045,7 @@ export const importsEndpoints = Effect.gen(function* () {
             draft: draft.id,
             fileName: draft.fileName,
             confirm: confirmId,
+            stamp,
             plan,
             itemIds,
             audit,
@@ -1344,6 +1358,51 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  const download = Effect.fn("imports.download")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: DownloadRequest
+  }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedDownload.make({}), revision })
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    if (draft.revision !== payload.revision || DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    const reader = yield* ReaderLocale
+    const words = wordsFor(reader.formatters)
+    const outcomes = yield* imports.outcomes(draft.id, actor.organizationId)
+    const rows = A.map(A.filter(outcomes, RowOutcome.guards.NotImported), (row) => ({
+      rowNumber: row.rowNumber,
+      label: O.map(row.part, String),
+      reason: sayOutcomeReason(words)(row.reason)
+    }))
+    const csv = notImportedCsv({ table: yield* imports.table(draft, actor.organizationId), rows, words })
+    const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
+    const hex = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest)).pipe(
+      ownValue("Imports.download: the CSV hash could not be encoded as hex")
+    )
+    const fact = ActivityFact.cases.Downloaded.make({
+      ...stampFor(reader.reader.tag),
+      importId: draft.id,
+      revision: draft.revision,
+      fileName: draft.fileName,
+      rows: rows.length,
+      csvHash: SourceHash.make(hex)
+    })
+    const audit = Activity.make({
+      id: ActivityId.make(payload.commandId),
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
+      ...sayActivity(words)(fact),
+      agent: O.none(),
+      createdAt: yield* DateTime.now
+    })
+    if (yield* imports.recordDownload({ audit, fact })) return csv
+    return yield* changed((yield* find(actor, params.id)).revision)
+  })
+
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
   // `openImportsShown` are sent and the rest are counted.
   const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, StorageUnavailable, CurrentActor> {
@@ -1472,9 +1531,10 @@ export const importsEndpoints = Effect.gen(function* () {
     | ImportNotFound
     | RevisionAhead
     | StorageUnavailable,
-    CurrentActor
+    CurrentActor | ReaderLocale
   > {
     const actor = yield* requireRole("editor")
+    const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
     // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
@@ -1489,7 +1549,14 @@ export const importsEndpoints = Effect.gen(function* () {
     const press = { importId: params.id, actor, commandId: payload.commandId, seen: payload.seen, shown: payload.shown }
     return yield* Effect.gen(function* () {
       if (O.isNone(commands)) {
-        const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: () => Effect.void })
+        const draft = yield* confirmChecked({
+          actor,
+          id: params.id,
+          payload,
+          stamp,
+          tried,
+          beforeWrite: () => Effect.void
+        })
         const after = yield* find(actor, draft.id)
         return yield* viewOf(actor, after)
       }
@@ -1539,7 +1606,14 @@ export const importsEndpoints = Effect.gen(function* () {
           .pipe(Effect.ignore({ log: "Debug", message: "A resent confirm's answer from the model was not needed" }))
         return yield* viewOf(actor, before)
       }
-      const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: sent(before) }).pipe(
+      const draft = yield* confirmChecked({
+        actor,
+        id: params.id,
+        payload,
+        stamp,
+        tried,
+        beforeWrite: sent(before)
+      }).pipe(
         // The model took this press, then D1 refused its write: the draft moved between the two (another person's
         // save), or the items under the judgement kept changing. Nothing was written, and the model still holds the
         // press as made, so the next press would be answered "already imported" for an import that holds nothing. Its
@@ -1746,6 +1820,7 @@ export const importsEndpoints = Effect.gen(function* () {
     putChunk,
     finishUpload,
     discardUpload,
+    download,
     match,
     get,
     table,

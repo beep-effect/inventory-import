@@ -35,7 +35,8 @@ export const importSuggestion = sqliteTable(
     confidence: text("confidence").notNull(),
     basis: text("basis").notNull(),
     askedById: text("askedById").notNull(),
-    createdAt: text("createdAt").notNull()
+    createdAt: text("createdAt").notNull(),
+    basisFormat: text("basisFormat")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),

@@ -80,6 +80,7 @@ import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/Dec
 import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact, MatchCount, MatchPart } from "@inventory/kernel/ActivityCatalog"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -307,6 +308,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           DraftUploadActivity.make({
             by: "ana",
             action: "UploadedAFile",
+            fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 20 })),
             detail: "items.csv: 20 rows staged, nothing imported yet"
           })
         ])
@@ -335,11 +337,13 @@ describe("DraftRows, through the handler its Layer builds", () => {
           DraftUploadActivity.make({
             by: "ana",
             action: "UploadedAFile",
+            fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 1 })),
             detail: "items.csv: 1 rows staged, nothing imported yet"
           }),
           DraftActivity.make({
             by: "ben",
             action: "RemovedAnImport",
+            fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "items.csv", rows: 1 })),
             detail: "items.csv: 1 row, nothing had been imported"
           })
         ])
@@ -374,11 +378,13 @@ describe("DraftRows, through the handler its Layer builds", () => {
           DraftUploadActivity.make({
             by: "ana",
             action: "UploadedAFile",
+            fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 1 })),
             detail: "items.csv: 1 rows staged, nothing imported yet"
           }),
           DraftActivity.make({
             by: "ben",
             action: "ReopenedAnImport",
+            fact: O.some(ActivityFact.cases.ReopenedForRows.make({ fileName: "items.csv" })),
             detail: "items.csv: to fix the rows that were not imported"
           })
         ])
@@ -637,6 +643,20 @@ describe("DraftRows, through the handler its Layer builds", () => {
           id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
           by: "ana",
           action: "MatchedAColumn",
+          fact: O.some(
+            ActivityFact.cases.MatchedWithTakeBacks.make({
+              parts: [
+                MatchPart.cases.Assigned.make({
+                  key: "unitCost",
+                  field: "Unit cost",
+                  letter: "F",
+                  heading: "List price",
+                  fileName: "items.csv"
+                })
+              ],
+              takeBacks: [MatchCount.cases.Accept.make({ count: 3 })]
+            })
+          ),
           ...fields
         })
 

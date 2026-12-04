@@ -9,6 +9,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -25,6 +26,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import * as English from "@beep/locale/English"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -43,7 +46,7 @@ import { ImportResultStoreMemory } from "@inventory/catalog-domain/Draft/ImportR
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
-import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
+import { BatchAction, BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
 import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
@@ -64,6 +67,7 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { ImportBatchStoreD1, StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -378,7 +382,11 @@ class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>
     organizationId: S.String,
     by: S.String,
     byName: S.String,
-    action: BatchLine.fields.action,
+    fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
+      S.fromJsonString,
+      S.OptionFromNullOr
+    ),
+    action: S.String,
     detail: S.String,
     at: S.DateTimeUtcFromString
   }).annotate({ description: "A line as importLineRow stores it" })
@@ -448,7 +456,8 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   const outcomes = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredOutcome,
-    execute: () => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, decidedBy FROM importOutcomeRow
+    execute:
+      () => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, reasonFormat, decidedBy FROM importOutcomeRow
       WHERE organizationId = ${organizationId} AND importId IN ${sql.in(imports)}`
   })(undefined)
   const changes = yield* SqlSchema.findAll({
@@ -460,7 +469,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   const stored = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredLine,
-    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, action, detail,
+    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, action, detail, fact,
         createdAt AS at
       FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
   })(undefined)
@@ -482,7 +491,19 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
       byChange
     ),
     lines: A.sort(
-      A.map(stored, (line) => BatchLine.make({ ...line })),
+      A.map(stored, ({ fact, ...line }) => {
+        const words = O.match(fact, {
+          onNone: () => ({ action: line.action, detail: line.detail }),
+          onSome: (value) => ({ action: activityActionCode(value), detail: sayActivity(English.words)(value).detail })
+        })
+        assertTrue(S.is(BatchAction)(words.action), "expected a persisted confirm or take-back")
+        return BatchLine.make({
+          ...line,
+          fact,
+          detail: words.detail,
+          action: words.action
+        })
+      }),
       byLine
     ),
     marks: A.sort(

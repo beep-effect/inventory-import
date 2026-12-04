@@ -103,6 +103,10 @@ export const proposalEvidence = {
     costs: ({ value, say }) => say(Quantity.cases.Costs.make({ count: value }), quantities),
     dates: ({ value, say }) => say(Quantity.cases.Dates.make({ count: value }), quantities),
     peers: ({ value, say }) => say(Quantity.cases.Peers.make({ count: value }), quantities),
+    written: (given) => excerpt({ ...given, quotes: ["", ""] }),
+    first: (given) => excerpt({ ...given, quotes: ["", ""] }),
+    heading: (given) => excerpt({ ...given, quotes: ["", ""] }),
+    name: (given) => excerpt({ ...given, quotes: ["", ""] }),
     cell: (given) => excerpt({ ...given, quotes: ['"', '"'] }),
     quotedTo: (given) => excerpt({ ...given, quotes: ['"', '"'] }),
     clippedDigits: (given) => excerpt({ ...given, quotes: ["", ""] }),
@@ -126,3 +130,6 @@ export const englishEvidence = englishWords.say(proposalEvidence)
 
 /** Existing D1 columns hold the original English until the storage step. */
 export const storedEvidence = englishEvidence
+
+/** The catalogs used when rendering this case and its nested parameters. */
+export const proposalEvidenceBooks = { proposalEvidence, quantities }

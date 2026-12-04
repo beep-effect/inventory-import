@@ -30,6 +30,7 @@ import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
@@ -426,8 +427,8 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   const reopenedLine = D1.statement({
     Request: ReopenRequest,
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ReopenedAnImport', ${r.detail}, ${r.at}
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Reopened', '', ${r.at}, ${r.fact}
         WHERE EXISTS (SELECT 1 FROM importDraft
           WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('Imported', 'TakenBack'))`
   })
@@ -444,10 +445,18 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       function* (draft: Draft, actor: Member, options: { readonly audit: boolean }): Effect.fn.Return<void, D1Error> {
         const at = yield* now
         const activity = yield* random.uuidV4()
-        const detail = DraftStatus.is.TakenBack(draft.status)
-          ? `${draft.fileName}: to review again after it was taken back`
-          : `${draft.fileName}: to fix the rows that were not imported`
-        const line = reopenedLine(ReopenRequest.make({ ...Acting.ofMember(actor), id: draft.id, activity, detail, at }))
+        const line = reopenedLine(
+          ReopenRequest.make({
+            ...Acting.ofMember(actor),
+            id: draft.id,
+            activity,
+            at,
+            fact: (DraftStatus.is.TakenBack(draft.status)
+              ? ActivityFact.cases.ReopenedAfterTakeBack
+              : ActivityFact.cases.ReopenedForRows
+            ).make({ fileName: draft.fileName })
+          })
+        )
         const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))
         yield* batch(options.audit ? [line, open] : [open])
       },

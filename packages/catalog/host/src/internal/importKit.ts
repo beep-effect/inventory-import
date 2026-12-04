@@ -25,7 +25,11 @@ import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
+import {
+  ChangeHowWords,
+  changeFromStored,
+  changeHowWords
+} from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -38,10 +42,11 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { MovesJson } from "@inventory/catalog-domain/Import/values/MovesJson.value"
 import { TakenBackJson } from "@inventory/catalog-domain/Import/values/TakenBackJson.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Instant } from "@inventory/kernel/Text"
 
-import { ChangeInsert, storedChange } from "./changeInsert.ts"
+import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
 
@@ -115,21 +120,20 @@ const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
   decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json })))
 
-class StoredChangeRow extends S.Opaque<StoredChangeRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    importId: ImportId,
-    fileName: S.String,
-    rowNumber: S.Int,
-    part: optionalPart(S.Int),
-    sku: S.String,
-    ...storedChange,
-    decidedByName: S.OptionFromNullOr(S.String),
-    createdAt: Instant,
-    takenBack: S.BooleanFromBit
-  }).annotate({
-    description: "The flat columns read from an import change"
-  })
-) {}
+const changeReadFields = {
+  importId: ImportId,
+  fileName: S.String,
+  rowNumber: S.Int,
+  part: optionalPart(S.Int),
+  sku: S.String,
+  decidedByName: S.OptionFromNullOr(S.String),
+  createdAt: Instant,
+  takenBack: S.BooleanFromBit
+}
+const StoredChangeRow = S.Union([
+  S.Struct({ ...changeReadFields, ...currentChange }),
+  S.Struct({ ...changeReadFields, ...previousChange })
+]).pipe(S.toTaggedUnion("basisFormat"))
 
 const ChangeRow = StoredChangeRow.pipe(
   S.decodeTo(S.toType(ChangeRecord), {
@@ -145,6 +149,9 @@ const ChangeRow = StoredChangeRow.pipe(
           "createdAt",
           "takenBack"
         ]),
+        recordedHow: StoredChangeRow.guards.Legacy(row)
+          ? O.some(S.is(ChangeHowWords)(row.how) ? row.how : changeHowWords[row.how])
+          : O.none(),
         change: changeFromStored(row)
       })
     ),
@@ -249,7 +256,7 @@ class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique sym
     ...Acting.fields,
     id: S.String,
     activity: S.String,
-    detail: S.String,
+    fact: S.fromJsonString(ActivityFact),
     at: D1Instant
   })
 ) {}
@@ -259,7 +266,7 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
     ...Acting.fields,
     id: S.String,
     activity: S.String,
-    detail: S.String,
+    fact: S.fromJsonString(ActivityFact),
     at: D1Instant
   })
 ) {}
@@ -271,7 +278,7 @@ class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbo
     revision: S.Int,
     before: S.String,
     activity: S.String,
-    detail: S.String,
+    fact: S.fromJsonString(ActivityFact),
     at: D1Instant
   })
 ) {}

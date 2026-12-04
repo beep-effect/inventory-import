@@ -9,6 +9,7 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
 import type { Activity } from "@inventory/kernel/Activity"
+import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 /**
@@ -18,7 +19,10 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
  */
 export interface AssistantLogShape {
   /** Records that a model answered a request for a view. An answer from the rules is a read and leaves no line. */
-  readonly record: (line: Activity) => Effect.Effect<void, StorageUnavailable>
+  readonly record: (entry: {
+    readonly line: Activity
+    readonly fact: ActivityFact
+  }) => Effect.Effect<void, StorageUnavailable>
 }
 
 /**

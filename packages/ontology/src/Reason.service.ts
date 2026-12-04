@@ -20,11 +20,14 @@ import * as Formatter from "effect/Formatter"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -753,7 +756,7 @@ const pinnedJava = Effect.fnUntraced(function* (
       found: A.map(
         found,
         (java) =>
-          `${java.where}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: (version) => version.text })}`
+          `${diagnosticPath({ text: java.where, file: java.where })}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: (version) => version.text })}`
       )
     })
   }
@@ -863,7 +866,7 @@ export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Retur
   const fetched = yield* pinnedJar(pin)
   const lines = yield* Effect.forEach(runs, (run) => reasonOne(java.where, run), { concurrency: 1 })
   return [
-    `ROBOT ${pin.release} (sha256 ${pin.sha256}${fetched ? ", fetched now" : ""}) with HermiT under Java ${java.version} at ${java.where}`,
+    `ROBOT ${pin.release} (sha256 ${pin.sha256}${fetched ? ", fetched now" : ""}) with HermiT under Java ${java.version} at ${diagnosticPath({ text: java.where, file: java.where })}`,
     ...lines
   ]
 })
@@ -879,6 +882,14 @@ const workStepWords = {
   WriteDocument: "write the document"
 } satisfies Readonly<Record<WorkStep, string>>
 
+const causeSentence = (cause: unknown): string => {
+  const file =
+    PlatformError.isPlatformError(cause) && "pathOrDescriptor" in cause.reason
+      ? cause.reason.pathOrDescriptor
+      : undefined
+  return diagnosticPath({ text: Formatter.format(cause), file: P.isString(file) ? file : undefined })
+}
+
 /**
  * A refusal of gate 9 as a sentence for whoever ran it: what was looked for, what was found, and what to do.
  *
@@ -888,16 +899,17 @@ export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JavaNotPinned: (refusal) =>
     `Java ${refusal.major} is not installed, and the pin names it (decision 113). Looked at ${A.join(refusal.found, "; ")}. Install Java ${refusal.major} or set JAVA_HOME to it.`,
   JarNotFetched: (refusal) =>
-    `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`,
+    `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${diagnosticPath({ text: refusal.reason })}`,
   JarNotPinned: (refusal) =>
     `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`,
-  RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
+  RunRefused: (refusal) =>
+    `${refusal.run}: ${diagnosticPath({ text: refusal.reason })}.\n${diagnosticPath({ text: refusal.output })}`,
   CacheFolderUnset: () =>
     "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again.",
   MachineNotRead: (refusal) =>
-    `The reasoner did not start: the machine could not ${machineReadWords[refusal.step]}: ${Formatter.format(refusal.cause)}. Check that it may be read, then run again.`,
+    `The reasoner did not start: the machine could not ${machineReadWords[refusal.step]}: ${causeSentence(refusal.cause)}. Check that it may be read, then run again.`,
   WorkFileNotWritten: (refusal) =>
-    `The reasoner was not started: its temporary files could not be written (${workStepWords[refusal.step]}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
+    `The reasoner was not started: its temporary files could not be written (${workStepWords[refusal.step]}): ${causeSentence(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
   SchemaError: (refusal) =>
     `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
 })

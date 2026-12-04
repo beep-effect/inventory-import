@@ -13,6 +13,7 @@ import * as Struct from "effect/Struct"
 import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -32,7 +33,6 @@ import {
   MemUpdate
 } from "../CatalogRows.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
-import { alreadyThere } from "../Draft/ImportBatches.rules.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
@@ -172,7 +172,7 @@ export const commitStep: {
           MemOutcome.make({
             ...at,
             outcome: "Already",
-            reason: alreadyThere,
+            reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}),
             decidedBy: DecidedBy.cases.Nobody.make({})
           }),
         Update: (): MemOutcome =>
