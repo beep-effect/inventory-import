@@ -10,6 +10,5 @@
   "packages/ontology/src/Reason.service.ts": 4,
   "packages/ontology/src/Thread.rules.ts": 2,
   "packages/ontology/src/Turtle.rules.ts": 2,
-  "packages/ontology/src/Write.rules.ts": 2,
   "packages/ontology/src/bin.main.ts": 2
 }

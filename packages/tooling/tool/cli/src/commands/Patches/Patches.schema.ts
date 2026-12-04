@@ -2,6 +2,8 @@
  * A patch to a dependency, as the repository keeps one (docs/patches.md): one file a defect, with a header that says
  * what it applies to, where the defect is reported, why the repository needs it and when it goes.
  *
+ * **Details**
+ *
  * bun reads one patch file a package, so the patches of a package are kept in one folder, a file each, and the file
  * bun reads is those files one after another, in the order of their names.
  *
@@ -367,7 +369,7 @@ export declare namespace PatchTarget {
 /**
  * A key of `patchedDependencies` as bun reads it: the package, `@`, and the resolution.
  *
- * **Example** (A key of patchedDependencies as bun reads it: the package, @, and the resolution)
+ * **Example** (Combining a package name and its patched version)
  *
  * ```ts
  * import { patchKeyText } from "./Patches.schema.ts"

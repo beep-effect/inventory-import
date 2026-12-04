@@ -4,6 +4,8 @@
  * `D1` as the site's adapters are, every statement through a Schema both ways and a batch all or none. No constructor
  * is added to `@beep/d1`: the driver stays free of Alchemy, and `D1.layer({ db })` stays the site's.
  *
+ * **Details**
+ *
  * The client is opened once per execution (a Worker event, a Durable Object call, a Workflow run) and a statement run
  * outside one is a defect (`@alchemy.run/sql/src/DeferredClient.ts`), so nothing may query while a Layer is built.
  * Each execution reads the bound database client or a closed Effect of the raw binding. The source type excludes
@@ -43,7 +45,6 @@ import { D1 } from "@beep/d1/D1"
  * ```
  *
  * @category constructors
- * ```
  */
 export const modelD1 = <E>(database: SQL.D1DatabaseSource<E, RuntimeContext>) =>
   D1.layerFromClient.pipe(Layer.provideMerge(SQL.D1Layer(database)))

@@ -143,7 +143,6 @@
   "packages/tooling/tool/cli/src/commands/Mutants/Mutants.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/Mutants.task.ts": 4,
   "packages/tooling/tool/cli/src/commands/Mutants/PatchMutants.task.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Patches/Patches.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesCarry.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesInstalled.check.ts": 2,
