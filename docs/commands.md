@@ -178,6 +178,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep decisions` | Decisions as one file each, and the logs frozen before them |
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
+| `bun run beep goals` | Goals as main holds them: whether one is complete |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
@@ -294,6 +295,14 @@ The repository's documents
 | `bun run beep docs rework` | Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed. |
 | `bun run beep docs decision-outcomes` | Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement |
 | `bun run beep docs briefing-evidence` | Read package and skill inventory and stated outcome references from enrolled main. |
+
+### `bun run beep goals`
+
+Goals as main holds them: whether one is complete
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep goals done` | Whether a goal is complete as main holds it, never the working tree: fetches origin main, then reads goals/<slug>/SPEC.md and PLAN.md from origin/main. Complete means the SPEC's status is done (active is not, and dropped is said as dropped), no box of its Acceptance section is unchecked (a box in a code fence is not read), every status of the plan's step table (goals/README.md) is done or dropped, and GitHub shows no open pull request of the goal: one whose branch starts with <slug>/ or goals/<slug>, or whose title or body names goals/<slug> followed by a character no slug holds. Prints `goals/<slug>: complete` and exits 0, or each thing left on its own line, then `goals/<slug>: not complete`, and exits 1. A fetch that fails, or a GitHub it cannot ask, is not complete. An agent's harness marks a /goal run complete only on this command's word. |
 
 ### `bun run beep hook`
 

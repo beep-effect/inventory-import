@@ -21,7 +21,7 @@ import { GitHub } from "../../src/commands/Pr/GitHub.service.ts"
 import type { SessionSourcesShape } from "../../src/commands/Pr/SessionSources.service.ts"
 import { SessionSources } from "../../src/commands/Pr/SessionSources.service.ts"
 import type { ClaudeIndex, CodexThreadRow } from "../../src/commands/Pr/Sources.schema.ts"
-import { LookupFailed, PullRequest, T3Thread } from "../../src/commands/Pr/Sources.schema.ts"
+import { LookupFailed, OpenPullRequest, PullRequest, T3Thread } from "../../src/commands/Pr/Sources.schema.ts"
 
 /** How a stand-in source answers one lookup: with a value, a failure, or never. */
 export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "Hangs"
@@ -192,6 +192,18 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
       A.findFirst((pr) => pr.headRefName === branch)
     )
   const openSweeps: GitHubShape["openSweeps"] = Ref.get(sweeps)
+  const openPullRequests: GitHubShape["openPullRequests"] = Effect.map(
+    Ref.get(prs),
+    A.map((pr) =>
+      OpenPullRequest.make({
+        number: pr.number,
+        title: `#${pr.number}`,
+        url: pr.url,
+        body: pr.body,
+        headRefName: pr.headRefName
+      })
+    )
+  )
   const view: GitHubShape["view"] = (number) =>
     Ref.get(prs).pipe(
       Effect.map(A.findFirst((pr) => pr.number === number)),
@@ -223,7 +235,7 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
     sweeps,
     created,
     writes,
-    service: GitHub.of({ openFor, latestForBranch: openFor, openSweeps, view, create, setBody })
+    service: GitHub.of({ openFor, latestForBranch: openFor, openSweeps, openPullRequests, view, create, setBody })
   }
 })
 
