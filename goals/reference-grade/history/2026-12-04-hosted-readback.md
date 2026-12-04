@@ -252,6 +252,12 @@ The item-field agent published [draft #1083](https://github.com/beep-effect/inve
 [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47349263853) passed on that head,
 including the [Check, test and build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47349263853/job/145101633459).
 
+The agent's receipt quotes the migration-order error and both editor fingerprints. Each names the change the
+agent made to pass. The receipt also records another `could not read Username` from the first HTTPS push.
+The agent found the one-command credential helper in the publication guide and pushed successfully. The raw
+Git refusal still gave no recovery command. The `test-asserts` ledger reported the file and the extra count,
+and the agent needed a second attempt to find the assertion that the law accepts.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
