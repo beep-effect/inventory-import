@@ -80,3 +80,7 @@ named-defect ledger. The documentation check verified 66 map kinds and closing c
 [CI speed](../../ci-speed/SPEC.md) and [CI cache](../../ci-cache/SPEC.md) are done on `main`.
 [Alchemy domain uptake](../../alchemy-domain-uptake/SPEC.md) and
 [repository acceptance](../../repository-acceptance/SPEC.md) are still active.
+
+The [December 3 scheduled proofs](https://github.com/beep-effect/inventory-import/actions/runs/47085834561)
+still ended red when the December 4 runs were checked. The proof and mutant sample in the landed push passed.
+They do not count toward the seven scheduled nights.

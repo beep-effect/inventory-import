@@ -104,7 +104,10 @@ at 09:05:54 UTC. Their merge-group runs
 The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47303343921) subsequently failed.
 Its [two-reviewer job](https://github.com/beep-effect/inventory-import/actions/runs/47303343921/job/144945111279)
 timed out after 30 seconds waiting for the Oak Stool rowheader. The same symptom occurred in an earlier
-#1046 merge group. The cause is still open. The failed push breaks the streak despite both merge groups having
+#1046 merge group. In [#1060](https://github.com/beep-effect/inventory-import/pull/1060), the owner reproduced the
+failure by letting the import-view refresh arrive after the person chose **All**. The old key remounted the review
+grid in the default problem view and lost the search. The fix holds the model's grid across that refresh and adds a
+view-retention check to the browser journey. The failed push breaks the streak despite both merge groups having
 passed.
 
 The next push contained only [#1043](https://github.com/beep-effect/inventory-import/pull/1043). It was removed
@@ -121,4 +124,21 @@ This is the first passing push of the new streak.
 `merged` at 09:23:17 UTC, as the first-parent successor of #1043. Its
 [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47304534283) passed on
 `0e137acf63b9b234a3d7cfa53fd44b2cd73af182`. Its
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47306049180) is in progress.
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47306049180) passed, bringing the
+streak to two. The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47308081862)
+passed, and the remote ref moved to that commit.
+
+[PR #1031](https://github.com/beep-effect/inventory-import/pull/1031) merged next at 09:41:05 UTC. Its GitHub
+timeline records reason `merged`. The
+[merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47307516015) passed on
+`0cfcefb9d55fcc757af2a20feb78569328d0b983`, the first-parent successor of #1056. Its
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47308821548) hit the same Oak Stool
+timeout in [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47308821548/job/144958603843).
+
+Two separate pushes followed. Both pull requests' timelines record removal for reason `merged`, and each
+commit follows the previous one on main's first-parent history.
+
+| Pull request | Merge time UTC | Merge commit | Passing merge-group CI | Push CI |
+| --- | --- | --- | --- | --- |
+| [#1041](https://github.com/beep-effect/inventory-import/pull/1041) | 09:48:53 | `630f6a44bd6e5899ecb16eecb70fe0a510a54460` | [47308534259](https://github.com/beep-effect/inventory-import/actions/runs/47308534259) | [47310037936](https://github.com/beep-effect/inventory-import/actions/runs/47310037936) |
+| [#1051](https://github.com/beep-effect/inventory-import/pull/1051) | 09:49:37 | `8c25a73bd27ba4bc2c04ba881dcdd84ec50af4e4` | [47308821754](https://github.com/beep-effect/inventory-import/actions/runs/47308821754) | [47310150153](https://github.com/beep-effect/inventory-import/actions/runs/47310150153) |

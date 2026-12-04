@@ -131,9 +131,10 @@ most of it is research.
 - [ ] **The nightly proofs pass seven nights in a row**: `gh run list --workflow proofs-nightly.yml`.
 - [ ] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
       decision, or owned by a named goal that is done: the plan's table.
-- [ ] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to
-      copy and the law that holds it, and links the goals' and explorations' indexes, which say which folders are archive ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)); `bun run beep docs check` refuses a planted
-      stale line.
+- [ ] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names what each module kind holds, the one file to
+      copy and the law that holds it. An unused kind may say `none yet` ([Benjamin, 2026-12-04](decisions/2026-12-04-allow-none-yet-for-unused-module-kinds.md)).
+      The map links the goals' and explorations' indexes, which say which folders are archive ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)).
+      `bun run beep docs check` refuses a planted stale line.
 - [x] **Every rule names its check.** Each rule of `docs/standards/` names the command that holds it or says a
       person judges it; `bun run beep docs check` refuses a rule with neither.
 - [x] **What another project can take is written down**: each law and each standard is in the kit, offered to
