@@ -90,6 +90,7 @@ layer(here)("on this repository", (it) => {
               Effect.forEach(entries, (entry) =>
                 Effect.map(repo.text(entry.path), (text) => ({
                   path: repo.relative(repo.root)(entry.path),
+                  name: entry.name,
                   text,
                   dir: workspace.dir
                 }))
@@ -100,7 +101,7 @@ layer(here)("on this repository", (it) => {
       ).pipe(Effect.map(A.flatten))
       expect(A.isReadonlyArrayNonEmpty(configs)).toBe(true)
       const base = (dir: string) =>
-        A.findFirst(configs, (config) => config.path === repo.relative(repo.root)(repo.join(dir, "vitest.config.ts")))
+        A.findFirst(configs, (config) => config.dir === dir && config.name === "vitest.config.ts")
       const unbounded = A.filter(
         configs,
         (config) =>
