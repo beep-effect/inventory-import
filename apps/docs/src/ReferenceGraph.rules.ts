@@ -11,7 +11,8 @@ import * as R from "effect/Record"
 import type { DocExample } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
-import { type ModulePage, type Reference, apiAnchor } from "./Reference.rules.ts"
+import type { ModulePage, Reference } from "./Reference.rules.ts"
+import { apiAnchor } from "./Reference.rules.ts"
 
 const context = { "@vocab": "https://schema.org/" }
 
@@ -81,7 +82,12 @@ export const moduleGraph = (input: {
         exampleNode({ example, id: `${overloadId}-example-${index + 1}` })
       )
       const node = {
-        ...sourceCode({ id: overloadId, name: overload.form, description: overload.lead, text: overload.signature }),
+        ...sourceCode({
+          id: overloadId,
+          name: overload.form,
+          description: overload.lead,
+          text: O.some(overload.signature)
+        }),
         workExample: A.map(examples, (example) => nodeRef(example["@id"]))
       }
       return { node, examples }
@@ -148,9 +154,10 @@ export const moduleGraph = (input: {
       },
       ...items,
       ...examples,
-      ...A.dedupeWith(
-        A.flatMap(exports, ({ category }) => O.toArray(category)),
-        (left, right) => left["@id"] === right["@id"]
+      ...R.values(
+        R.fromEntries(
+          A.flatMap(exports, ({ category }) => A.map(O.toArray(category), (term) => [term["@id"], term] as const))
+        )
       ),
       ...A.flatMap(exports, ({ node, examples, overloads }) => [
         node,

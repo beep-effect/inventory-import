@@ -21,7 +21,13 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
-const readerTextLeftOut = [...shapesLeftOut, "packages/tooling/", "packages/infra/", "apps/inventory/cli/"]
+const readerTextLeftOut = [
+  ...shapesLeftOut,
+  "packages/tooling/",
+  "packages/infra/",
+  "apps/inventory/cli/",
+  "apps/docs/"
+]
 
 /** Reader formatting goes through @beep/locale and catalogs are checked against their cases.
  * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision.

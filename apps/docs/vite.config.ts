@@ -15,7 +15,8 @@ import * as HtmlServer from "effect/ui/html/HtmlServer"
 
 import tailwindcss from "@tailwindcss/vite"
 import { createHighlighter } from "shiki"
-import { type Plugin, defineConfig, loadEnv } from "vite"
+import type { Plugin } from "vite"
+import { defineConfig, loadEnv } from "vite"
 
 import { DocModelJson } from "@beep/doc-model/DocModel.schema"
 

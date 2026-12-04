@@ -5,20 +5,12 @@
  */
 
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type {
-  DocApi,
-  DocExample,
-  DocLink,
-  DocModel,
-  DocModule,
-  DocSections,
-  DocSeeTag,
-  DocTags
-} from "@beep/doc-model/DocModel.schema"
+import type { DocApi, DocExample, DocLink, DocModel, DocModule, DocSeeTag } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 /**
@@ -59,7 +51,7 @@ const packagePath = (name: string): string => `/reference/${name}/`
 /**
  * A stable fragment preserving distinctions between declarations with the same name.
  *
- * @category getters
+ * @category formatting
  */
 export const apiAnchor = (api: DocApi): string => `api-${Buffer.from(api.id).toString("base64url")}`
 
@@ -75,7 +67,7 @@ export const referenceOf = (model: DocModel): Reference => {
     (module) => {
       const subpath = Str.slice(module.packageName.length + 1)(module.moduleName)
       const path = `${packagePath(module.packageName)}modules/${Str.isEmpty(subpath) ? "" : `${subpath}/`}`
-      return { module, path, apis: A.flatten(O.toArray(R.get(byModule, module.moduleName))) }
+      return { module, path, apis: R.get(byModule, module.moduleName).pipe(O.toArray, A.flatten) }
     }
   )
   const grouped = A.groupBy(modules, ({ module }) => module.packageName)
@@ -88,7 +80,7 @@ export const referenceOf = (model: DocModel): Reference => {
   }
 }
 
-const escapeLabel = (text: string): string => Str.replace(/[\\[\]]/g, (character) => `\\${character}`)(text)
+const escapeLabel = (text: string): string => Str.replace(/[\\[\]]/g, "\\$&")(text)
 
 const printLink = (options: { readonly text: string; readonly href: string }): string =>
   `[${escapeLabel(options.text)}](<${options.href}>)`
@@ -99,21 +91,24 @@ const proseOf = (input: {
   readonly hrefs: Reference["hrefs"]
 }): string =>
   A.reduce(input.links, input.text, (text, link) => {
-    const label = O.getOrThrow(O.orElseSome(link.text, () => link.target))
+    const label = link.text.pipe(
+      O.orElseSome(() => link.target),
+      O.toArray,
+      A.join("")
+    )
     const href = DocLinkResolution.match(link.resolution, {
       Resolved: ({ apiId }) => R.get(input.hrefs, apiId),
       Unresolved: () => O.none()
     })
-    return Str.replaceAll(link.raw, () =>
-      O.match(href, {
-        onSome: (target) => printLink({ text: label, href: target }),
-        onNone: () => `\`${label}\``
-      })
-    )(text)
+    const rendered = O.match(href, {
+      onSome: (target) => printLink({ text: label, href: target }),
+      onNone: () => `\`${label}\``
+    })
+    return pipe(text, Str.split(link.raw), A.join(rendered))
   })
 
 const codeFence = (input: { readonly code: string; readonly language: string }): string => {
-  const fence = `~~~${A.reduce(A.fromIterable(input.code.matchAll(/~{3,}/g)), "", (padding, match) =>
+  const fence = `~~~${A.reduce(Str.matchAll(/~{3,}/g)(input.code), "", (padding, match) =>
     padding.length > match[0].length ? padding : `${match[0]}~`
   )}`
   return `${fence}${input.language}\n${input.code}\n${fence}`
@@ -136,11 +131,11 @@ const exampleOf = (input: { readonly example: DocExample; readonly heading: stri
   )
 
 const blockOf = (input: {
-  readonly description: DocSections
+  readonly description: DocApi["description"]
   readonly links: ReadonlyArray<DocLink>
   readonly examples: ReadonlyArray<DocExample>
   readonly see: ReadonlyArray<DocSeeTag>
-  readonly tags: DocTags
+  readonly tags: DocApi["tags"]
   readonly hrefs: Reference["hrefs"]
   readonly heading: string
 }): string => {
@@ -178,7 +173,7 @@ const blockOf = (input: {
 /**
  * The prose and examples introducing a module.
  *
- * @category converting
+ * @category formatting
  */
 export const moduleBody = (input: { readonly page: ModulePage; readonly hrefs: Reference["hrefs"] }): string =>
   blockOf({ ...input.page.module, hrefs: input.hrefs, heading: "##" })
@@ -186,7 +181,7 @@ export const moduleBody = (input: { readonly page: ModulePage; readonly hrefs: R
 /**
  * A declaration's signature, examples, documentation and overloads as Markdown.
  *
- * @category converting
+ * @category formatting
  */
 export const apiBody = (input: { readonly api: DocApi; readonly hrefs: Reference["hrefs"] }): string => {
   const { api, hrefs } = input
@@ -225,7 +220,7 @@ export const apiBody = (input: { readonly api: DocApi; readonly hrefs: Reference
 /**
  * The module's Markdown twin, made from the same records as its HTML.
  *
- * @category converting
+ * @category formatting
  */
 export const markdownOf = (input: { readonly page: ModulePage; readonly hrefs: Reference["hrefs"] }): string =>
   `${A.join(
@@ -252,7 +247,7 @@ export const markdownOf = (input: { readonly page: ModulePage; readonly hrefs: R
 /**
  * The root agent index links directly to each package's agent index.
  *
- * @category converting
+ * @category formatting
  */
 export const rootLlms = (input: { readonly reference: Reference; readonly origin: string }): string =>
   A.join(
@@ -275,7 +270,7 @@ export const rootLlms = (input: { readonly reference: Reference; readonly origin
 /**
  * The package agent index links directly to its Markdown modules.
  *
- * @category converting
+ * @category formatting
  */
 export const packageLlms = (input: { readonly pkg: PackagePage; readonly origin: string }): string =>
   A.join(

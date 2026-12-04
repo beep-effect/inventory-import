@@ -135,10 +135,10 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 1
       - name: Install Chromium for the static reference
-        if: ${{ matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
         run: bun run --cwd apps/docs browser:install
       - name: Read the static reference and load its graphs
-        if: ${{ matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
         run: bun run --cwd apps/docs test:reference
       - name: Keep the static reference screenshots
         if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}

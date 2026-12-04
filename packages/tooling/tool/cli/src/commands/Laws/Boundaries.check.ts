@@ -731,7 +731,7 @@ const contextMay: {
 /**
  * Whether a workspace of kind `a` may depend on one of kind `b`.
  *
- * Nothing depends on `tooling`: the repository's own commands are run by the root, never imported by a package.
+ * Repository commands are run by the root. The documentation model is shared by the CLI and the reference app.
  * Nothing depends on `infra` either: it declares what is deployed, so nothing that is deployed may import it, the
  * app included; the app's stack test is the one exception, made outside this table (`localStackEntry`). An `infra`
  * package itself may use the foundation and nothing else, but for the model's Worker, also made outside this table
@@ -1254,7 +1254,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       })
       const kindIn = (other: string): O.Option<WorkspaceKind> =>
         O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
-      const may = (other: string): boolean => !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
+      const readsDocModel = name === "@beep/repo-cli" || name === "@inventory/docs"
+      const may = (other: string): boolean =>
+        (readsDocModel && other === "@beep/doc-model") ||
+        !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
       const forCode = R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })

@@ -145,8 +145,7 @@ export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedW
 })
 
 /**
- * What the app is made of, for the stage whose plan it is given: the database, the minted sign-in secret and the
- * Worker. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
+ * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
  * @category stacks
@@ -262,7 +261,7 @@ export const inventory = Effect.gen(function* () {
   // (host-03; Benjamin, 2026-11-26, "Model's Worker only"): the site's database, which stays declared here ("Stay in
   // packages/infra", 2026-11-27), the site's secret, and whether the site's cookie is a Secure one, which it is
   // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
-  // answers on `http://localhost:1337`. The names they are bound under are the Worker's (`modelWorkerEnv`), never
+  // answers over HTTP on localhost. The names they are bound under are the Worker's (`modelWorkerEnv`), never
   // written here, so neither side can rename one alone.
   // Its own spans, logs and metrics go where the site's traces and logs go, by the same rule (`sendsTo`), and nowhere
   // when that is nowhere: the Worker is handed the collector's base address and header, never a variable's name. Its
@@ -301,7 +300,7 @@ export const inventory = Effect.gen(function* () {
 
   const websiteProps = {
     ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
-    // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
+    // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate, redactQueryString: true }),
@@ -391,13 +390,13 @@ export const inventory = Effect.gen(function* () {
   const docs = yield* Effect.transposeOption(
     O.map(docsHost, (hostname) =>
       Effect.gen(function* () {
-        const domain = yield* S.decodeEffect(Hostname)(hostname).pipe(
-          Effect.filterOrFail(
-            (name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com",
-            () => "DOCS_PUBLIC_HOSTNAME must name an available subdomain of beep-effect.com."
-          ),
-          Effect.orDie
-        )
+        const domain = yield* S.decodeEffect(
+          Hostname.check(
+            S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+              expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+            })
+          )
+        )(hostname)
         return yield* Cloudflare.Website.StaticSite("Documentation", {
           cwd: path.resolve(import.meta.dirname, "../../.."),
           command: "bun run --cwd apps/docs build",

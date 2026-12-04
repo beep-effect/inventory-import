@@ -21,7 +21,8 @@ import type { Highlighter } from "shiki"
 import { DocBucket } from "@beep/doc-model/DocModel.schema"
 
 import { tokenize } from "./Highlight.rules.ts"
-import { type ModulePage, type PackagePage, type Reference, apiAnchor, apiBody, moduleBody } from "./Reference.rules.ts"
+import type { ModulePage, PackagePage, Reference } from "./Reference.rules.ts"
+import { apiAnchor, apiBody, moduleBody } from "./Reference.rules.ts"
 import { indexGraph, moduleGraph } from "./ReferenceGraph.rules.ts"
 
 const title = "Inventory API reference"
@@ -178,8 +179,9 @@ export const componentsOf = (input: {
 }) => {
   const { reference, origin, highlighter } = input
   const directories = directoryOf(reference)
-  const modules = R.fromEntries(A.map(reference.modules, (page) => [page.path, page] as const))
-  const packages = R.fromEntries(A.map(reference.packages, (pkg) => [pkg.name, pkg] as const))
+  const modules = R.fromEntries(
+    A.flatMap(reference.packages, (pkg) => A.map(pkg.modules, (page) => [page.path, { page, pkg }] as const))
+  )
   const Page = Html.component({
     name: "InventoryReference",
     props: S.Struct({ path: S.String }),
@@ -191,29 +193,30 @@ export const componentsOf = (input: {
     head: ({ props }) => {
       const path = props.path
       const url = origin + path
-      const page = R.get(modules, path)
-      const details = O.match(page, {
-        onNone: () => {
-          const directory = O.getOrThrow(R.get(directories, path))
-          return {
-            name: directory.name,
-            description: directory.description,
-            graph: indexGraph({
-              url,
+      const details = O.orElse(
+        R.get(modules, path).pipe(
+          O.map(({ page }) => ({
+            name: page.module.moduleName,
+            description: page.module.description.lead,
+            graph: moduleGraph({ origin, page, hrefs: reference.hrefs }),
+            alternate: [HtmlHead.link({ rel: "alternate", type: "text/markdown", href: `${path}index.md` })]
+          }))
+        ),
+        () =>
+          R.get(directories, path).pipe(
+            O.map((directory) => ({
               name: directory.name,
-              children: A.map(directory.children, ({ path }) => origin + path)
-            }),
-            alternate: []
-          }
-        },
-        onSome: (page) => ({
-          name: page.module.moduleName,
-          description: page.module.description.lead,
-          graph: moduleGraph({ origin, page, hrefs: reference.hrefs }),
-          alternate: [HtmlHead.link({ rel: "alternate", type: "text/markdown", href: `${path}index.md` })]
-        })
-      })
-      return [
+              description: directory.description,
+              graph: indexGraph({
+                url,
+                name: directory.name,
+                children: A.map(directory.children, ({ path }) => origin + path)
+              }),
+              alternate: []
+            }))
+          )
+      )
+      return A.flatMap(O.toArray(details), (details) => [
         Head.title(path === "/" ? title : `${details.name} · ${title}`),
         HtmlHead.lang("en"),
         ...A.map(O.toArray(details.description), (content) => HtmlHead.meta({ name: "description", content })),
@@ -221,50 +224,48 @@ export const componentsOf = (input: {
         HtmlHead.link({ rel: "stylesheet", href: "/assets/site.css" }),
         ...details.alternate,
         HtmlHead.jsonLd(details.graph)
-      ]
+      ])
     },
     view: (h) => {
       const path = h.props.path
-      const page = R.get(modules, path)
-      const content = O.match(page, {
-        onNone: () => {
-          const directory = O.getOrThrow(R.get(directories, path))
-          return {
-            agentFile: directory.agentFile,
-            view: h.main
-              .id("content")
-              .class("directory")
-              .children(
-                h.h1.children(directory.name),
-                h.p.class("directory-intro").children(O.toArray(directory.description)),
-                h.ul.class("directory-list").children(
-                  A.map(directory.children, ({ name, path, description }) =>
-                    h.li.children(
-                      h.a.attr("href", path).children(name),
-                      A.map(O.toArray(description), (text) => h.p.children(text))
+      const content = O.orElse(
+        R.get(modules, path).pipe(
+          O.map(({ page, pkg }) => ({
+            agentFile: `${pkg.path}llms.txt`,
+            view: moduleView(h, { page, pkg, highlighter, hrefs: reference.hrefs })
+          }))
+        ),
+        () =>
+          R.get(directories, path).pipe(
+            O.map((directory) => ({
+              agentFile: directory.agentFile,
+              view: h.main
+                .id("content")
+                .class("directory")
+                .children(
+                  h.h1.children(directory.name),
+                  h.p.class("directory-intro").children(O.toArray(directory.description)),
+                  h.ul.class("directory-list").children(
+                    A.map(directory.children, ({ name, path, description }) =>
+                      h.li.children(
+                        h.a.attr("href", path).children(name),
+                        A.map(O.toArray(description), (text) => h.p.children(text))
+                      )
                     )
                   )
                 )
-              )
-          }
-        },
-        onSome: (page) => {
-          const pkg = O.getOrThrow(R.get(packages, page.module.packageName))
-          return {
-            agentFile: `${pkg.path}llms.txt`,
-            view: moduleView(h, { page, pkg, highlighter, hrefs: reference.hrefs })
-          }
-        }
-      })
+            }))
+          )
+      )
       return h.div.children(
         h.a.class("skip-link").attr("href", "#content").children("Skip to content"),
-        h.header
-          .class("site-header")
-          .children(
-            h.a.class("site-name").attr("href", "/").children(title),
-            h.a.class("format-link").attr("href", content.agentFile).children("llms.txt")
-          ),
-        content.view
+        h.header.class("site-header").children(
+          h.a.class("site-name").attr("href", "/").children(title),
+          A.map(O.toArray(content), ({ agentFile }) =>
+            h.a.class("format-link").attr("href", agentFile).children("llms.txt")
+          )
+        ),
+        A.map(O.toArray(content), ({ view }) => view)
       )
     }
   })
