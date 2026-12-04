@@ -143,31 +143,29 @@ export interface LaidOut {
 const pinOrder: { readonly [K in ColumnPin]: number } = { Start: 0, None: 1, End: 2 }
 
 /**
- * The shown columns as today's frame lays them out (TanStack's column pinning): the columns held at the start first,
- * then the rest, then the columns held at the end, each in its own order; a column held at the start sticks after the
- * widths of the held columns before it, one held at the end before the widths of the held columns after it.
+ * Columns placed as today's frame places them (TanStack's column pinning): the ones held at the start first, then the
+ * rest, then the ones held at the end, each in its own order; a column held at the start sticks after the widths of
+ * the held columns before it, one held at the end before the widths of the held columns after it. It also places
+ * columns the view does not hold, such as a column of a row's buttons.
  *
  * @category rules
  */
-export const shownLayout: {
-  (room: number, around: number): (view: TableView) => ReadonlyArray<LaidOut>
-  (view: TableView, room: number, around: number): ReadonlyArray<LaidOut>
-} = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<LaidOut> => {
-  const widths = shownWidths(view, room, around)
-  const pins = A.map(shownColumns(view), (column) => column.pin)
-  type Placed = LaidOut & { readonly index: number }
-  const placed = A.sort(
-    A.map(A.zip(widths, pins), ([[property, width], pin], index): Placed => ({ property, width, pin, offset: 0, index })),
-    Order.combine(
-      Order.mapInput(Num.Order, (column: Placed) => pinOrder[column.pin]),
-      Order.mapInput(Num.Order, (column: Placed) => column.index)
-    )
+export const placeHeld = <C extends { readonly width: number; readonly pin: ColumnPin }>(
+  columns: ReadonlyArray<C>
+): ReadonlyArray<C & { readonly offset: number }> => {
+  const placed = A.map(
+    A.sort(
+      A.map(columns, (column, index) => [column, index] as const),
+      Order.combine(
+        Order.mapInput(Num.Order, ([column]: readonly [C, number]) => pinOrder[column.pin]),
+        Order.mapInput(Num.Order, ([, index]: readonly [C, number]) => index)
+      )
+    ),
+    ([column]) => column
   )
-  const sumOf = (columns: ReadonlyArray<{ readonly width: number }>) => A.reduce(columns, 0, (sum, column) => sum + column.width)
+  const sumOf = (some: ReadonlyArray<C>) => A.reduce(some, 0, (sum, column) => sum + column.width)
   return A.map(placed, (column, at) => ({
-    property: column.property,
-    width: column.width,
-    pin: column.pin,
+    ...column,
     offset:
       column.pin === "Start"
         ? sumOf(A.filter(A.take(placed, at), (before) => before.pin === "Start"))
@@ -175,4 +173,22 @@ export const shownLayout: {
           ? sumOf(A.filter(A.drop(placed, at + 1), (after) => after.pin === "End"))
           : 0
   }))
-})
+}
+
+/**
+ * The shown columns as today's frame lays them out, by {@link placeHeld}.
+ *
+ * @category rules
+ */
+export const shownLayout: {
+  (room: number, around: number): (view: TableView) => ReadonlyArray<LaidOut>
+  (view: TableView, room: number, around: number): ReadonlyArray<LaidOut>
+} = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<LaidOut> =>
+  placeHeld(
+    A.map(A.zip(shownWidths(view, room, around), shownColumns(view)), ([[property, width], column]) => ({
+      property,
+      width,
+      pin: column.pin
+    }))
+  )
+)

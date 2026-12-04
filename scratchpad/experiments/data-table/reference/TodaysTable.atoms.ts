@@ -13,11 +13,12 @@ import { sampleRows } from "../DataTable.atoms.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
 
 /**
- * The two tabs: the derived table, or today's `ListTable` over the same rows, for comparison.
+ * The tabs: the derived table, today's `ListTable` over the same rows for comparison, and the derived table of every
+ * data type.
  *
  * @category models
  */
-export const TableTab = LiteralKit(["Derived", "Todays"])
+export const TableTab = LiteralKit(["Derived", "Todays", "EveryType"])
 
 /**
  * Runtime type of {@link TableTab}.
