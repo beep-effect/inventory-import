@@ -5,8 +5,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -120,37 +123,80 @@ export const writePartition = (args: {
 
 const decodeRow = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
 
+const witnessGlob = ({ tables, table }: { readonly tables: string; readonly table: WitnessTable }) => {
+  const directory = pipe(tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
+  return `${directory}/${table}/date=*/*.parquet`
+}
+
+const queryWitness = (input: {
+  readonly connection: DuckDBConnection
+  readonly glob: string
+  readonly sql: string
+  readonly parameter: string
+  readonly unavailable: () => ViewStopped
+}) =>
+  Effect.tryPromise({
+    try: () => input.connection.runAndReadAll("SELECT file FROM glob(?) LIMIT 1", [input.glob]),
+    catch: input.unavailable
+  }).pipe(
+    Effect.flatMap((files) =>
+      files.currentRowCount === 0
+        ? Effect.succeed([])
+        : Effect.tryPromise({
+            try: () => input.connection.runAndReadAll(input.sql, [input.glob, input.parameter]),
+            catch: input.unavailable
+          }).pipe(Effect.map((rows) => rows.getRows()))
+    )
+  )
+
 /**
- * Read session coverage rows by exact session ID or partition day.
+ * Resolve the local directory from an override or the machine's default.
  *
  * @category programs
  */
-export const readBriefingSessions = Effect.fn("Witness.readBriefingSessions")(function* (input: {
-  readonly tables: string
-  readonly selection: { readonly session: string } | { readonly day: string }
-}): Effect.fn.Return<ReadonlyArray<WitnessSession>, ViewStopped, Scope.Scope> {
-  const unavailable = () =>
-    ViewStopped.make({ reason: "Could not read briefing coverage from the local Witness tables." })
-  const db = yield* openParquet().pipe(Effect.mapError(unavailable))
-  const directory = pipe(input.tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
-  const glob = directory + "/session/date=*/*.parquet"
-  const files = yield* Effect.tryPromise({
-    try: () => db.runAndReadAll("SELECT file FROM glob(?) LIMIT 1", [glob]),
-    catch: unavailable
+export const localWitnessPointer = Effect.fn("Witness.localPointer")(function* (
+  data: O.Option<string>
+): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
+  const path = yield* Path.Path
+  const directory = yield* O.match(data, {
+    onSome: Effect.succeed,
+    onNone: () => Config.String("HOME").pipe(Effect.map((home) => path.join(home, ".local", "share", "agent-record")))
   })
-  if (files.currentRowCount === 0) return []
-  const { selection } = input
-  const result = yield* Effect.tryPromise({
-    try: () =>
-      db.runAndReadAll(
-        "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, hive_partitioning=true) p WHERE " +
-          ("day" in selection ? "CAST(p.date AS VARCHAR) = ?" : "p.session.sessionId = ?"),
-        [glob, "day" in selection ? selection.day : selection.session]
-      ),
-    catch: unavailable
+  return path.resolve(directory, "tables")
+})
+
+/**
+ * Read session witnesses using one exact selector against a pinned generation.
+ *
+ * @category programs
+ */
+export const readWitnessSessions = Effect.fn("Witness.readSessions")(function* (input: {
+  readonly tables: string
+  readonly selection: { readonly session: string } | { readonly day: string } | { readonly repository: string }
+  readonly unavailable: () => ViewStopped
+}): Effect.fn.Return<ReadonlyArray<WitnessSession>, ViewStopped, Scope.Scope> {
+  const { selection, unavailable } = input
+  const connection = yield* openParquet().pipe(Effect.mapError(unavailable))
+  const { predicate, parameter } =
+    "day" in selection
+      ? { predicate: "CAST(p.date AS VARCHAR) = ?", parameter: selection.day }
+      : "repository" in selection
+        ? {
+            predicate: "p.repository = ? ORDER BY p.session.harness, p.session.sessionId",
+            parameter: selection.repository
+          }
+        : { predicate: "p.session.sessionId = ?", parameter: selection.session }
+  const rows = yield* queryWitness({
+    connection,
+    glob: witnessGlob({ tables: input.tables, table: "session" }),
+    sql:
+      "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, hive_partitioning=true) p WHERE " +
+      predicate,
+    parameter,
+    unavailable
   })
   return yield* Effect.forEach(
-    result.getRows(),
+    rows,
     (row) => S.decodeUnknownEffect(S.fromJsonString(WitnessSession))(row[0]).pipe(Effect.mapError(unavailable)),
     { concurrency: 1 }
   )
@@ -166,27 +212,16 @@ export const readSessionWitness = Effect.fn("Witness.readSession")(function* (in
       reason: "Could not read the local Witness tables. If a rebuild is running, wait for it to finish and retry."
     })
   const connection = yield* openParquet().pipe(Effect.mapError(unavailable))
-  const directory = pipe(input.tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
   const parts = yield* Effect.forEach(
     ["session", "turn", "modelCall", "toolCall"] as const,
-    (table) => {
-      const glob = `${directory}/${table}/date=*/*.parquet`
-      return Effect.tryPromise({
-        try: () => connection.runAndReadAll("SELECT file FROM glob(?) LIMIT 1", [glob]),
-        catch: unavailable
+    (table) =>
+      queryWitness({
+        connection,
+        glob: witnessGlob({ tables: input.tables, table }),
+        sql: "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, filename=true, file_row_number=true) p WHERE p.session.sessionId = ? ORDER BY filename, file_row_number",
+        parameter: input.sessionId,
+        unavailable
       }).pipe(
-        Effect.flatMap((files) =>
-          files.currentRowCount === 0
-            ? Effect.succeed([])
-            : Effect.tryPromise({
-                try: () =>
-                  connection.runAndReadAll(
-                    "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, filename=true, file_row_number=true) p WHERE p.session.sessionId = ? ORDER BY filename, file_row_number",
-                    [glob, input.sessionId]
-                  ),
-                catch: unavailable
-              }).pipe(Effect.map((result) => result.getRows()))
-        ),
         Effect.flatMap((rows) =>
           Effect.forEach(
             rows,
@@ -198,8 +233,7 @@ export const readSessionWitness = Effect.fn("Witness.readSession")(function* (in
             { concurrency: 1 }
           )
         )
-      )
-    },
+      ),
     { concurrency: 1 }
   )
   return A.flatten(parts)

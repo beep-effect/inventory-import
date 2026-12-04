@@ -15,36 +15,56 @@ import { Cursor } from "@beep/agent-record-model/Evidence"
 
 import type { TranscriptPart } from "./ClaudeWitness.task.ts"
 import { decodeEvidenceText } from "./WitnessText.task.ts"
+import { $I } from "./internal/identity.ts"
 
-const line = S.fromJsonString(S.Struct({ type: S.String, payload: S.Unknown }))
-const header = S.Struct({ id: S.String })
-const item = S.Struct({
-  type: S.String,
-  name: S.OptionFromOptionalKey(S.String),
-  namespace: S.OptionFromOptionalKey(S.String),
-  call_id: S.String.pipe(S.NullOr, S.OptionFromOptionalKey),
-  arguments: S.OptionFromOptionalKey(S.String),
-  output: S.OptionFromOptionalKey(S.Unknown)
-})
-const progress = S.Struct({
-  type: S.String,
-  item: S.Struct({
+class RolloutEntry extends S.Opaque<RolloutEntry, { readonly brand: unique symbol }>()(
+  S.Struct({ type: S.String, payload: S.Unknown }).pipe(
+    $I.annotate("RolloutEntry", { description: "A typed entry in a Codex rollout" })
+  )
+) {}
+class RolloutOwner extends S.Opaque<RolloutOwner, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String }).pipe(
+    $I.annotate("RolloutOwner", { description: "The session recorded in the rollout header" })
+  )
+) {}
+class RolloutResponse extends S.Opaque<RolloutResponse, { readonly brand: unique symbol }>()(
+  S.Struct({
     type: S.String,
-    server: S.String,
-    tool: S.String,
-    status: S.String,
-    arguments: S.Unknown,
-    result: S.OptionFromOptionalKey(S.Struct({ isError: S.OptionFromOptionalKey(S.Boolean) }))
-  })
-})
-const resultText = S.Struct({ type: S.String, text: S.String })
+    name: S.OptionFromOptionalNullOr(S.String),
+    namespace: S.OptionFromOptionalNullOr(S.String),
+    call_id: S.OptionFromOptionalNullOr(S.String),
+    arguments: S.OptionFromOptionalNullOr(S.String),
+    output: S.OptionFromOptionalKey(S.Unknown)
+  }).pipe(
+    $I.annotate("RolloutResponse", { description: "The fields that pair a Codex function call and its response" })
+  )
+) {}
+class RolloutEvent extends S.Opaque<RolloutEvent, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.String,
+    item: S.Struct({
+      type: S.String,
+      server: S.String,
+      tool: S.String,
+      status: S.String,
+      arguments: S.Unknown,
+      result: S.OptionFromOptionalNullOr(S.Struct({ isError: S.OptionFromOptionalNullOr(S.Boolean) }))
+    })
+  }).pipe($I.annotate("RolloutEvent", { description: "A recorded MCP tool completion and its result status" }))
+) {}
+class RolloutText extends S.Opaque<RolloutText, { readonly brand: unique symbol }>()(
+  S.Struct({ type: S.String, text: S.String }).pipe(
+    $I.annotate("RolloutText", { description: "One textual block from a tool response" })
+  )
+) {}
+const line = S.decodeOption(S.fromJsonString(RolloutEntry))
 const briefingJson = S.decodeOption(S.fromJsonString(Briefing))
 const briefingSubjectJson = S.decodeOption(S.fromJsonString(BriefingSubject))
 const decodeSubject = S.decodeUnknownOption(BriefingSubject)
 const sameSubject = S.toEquivalence(BriefingSubject)
 const tool = "get_briefing"
 const name = "agent-briefings"
-const isBriefingCall = (input: typeof item.Type) =>
+const isBriefingCall = (input: RolloutResponse) =>
   O.contains(`mcp__${name}__${tool}`)(input.name) ||
   O.contains(`mcp__agent_briefings__${tool}`)(input.name) ||
   (O.contains(tool)(input.name) &&
@@ -53,7 +73,7 @@ const isBriefingCall = (input: typeof item.Type) =>
 const responseBriefing = (output: unknown) => {
   const text = S.decodeUnknownOption(S.String)(output)
   if (O.isSome(text)) return briefingJson(text.value)
-  const blocks = S.decodeUnknownOption(S.Array(resultText))(output)
+  const blocks = S.decodeUnknownOption(S.Array(RolloutText))(output)
   return O.flatMap(blocks, (items) =>
     A.findFirst(items, (block) => (block.type === "input_text" ? briefingJson(block.text) : O.none()))
   )
@@ -72,7 +92,7 @@ const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
     next = segment.cursor.to
     if (O.isNone(decoded)) return []
     const lines = A.filter(Str.split(decoded.value, "\n"), (record) => Str.isNonEmpty(Str.trim(record)))
-    const parsed = A.map(lines, (record) => S.decodeOption(line)(record))
+    const parsed = A.map(lines, (record) => line(record))
     if (A.some(parsed, O.isNone)) complete = false
     return A.getSomes(parsed)
   })
@@ -80,7 +100,7 @@ const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
 }
 
 const completionSubject = (payload: unknown) => {
-  const event = S.decodeUnknownOption(progress)(payload)
+  const event = S.decodeUnknownOption(RolloutEvent)(payload)
   return O.flatMap(event, ({ type, item }) =>
     type === "item_completed" &&
     item.type === "McpToolCall" &&
@@ -97,16 +117,13 @@ const completionSubject = (payload: unknown) => {
 }
 
 const responseSubjects = (payloads: ReadonlyArray<unknown>) => {
-  const parsed = A.map(payloads, (payload) => S.decodeUnknownOption(item)(payload))
+  const parsed = A.map(payloads, (payload) => S.decodeUnknownOption(RolloutResponse)(payload))
   const items = A.getSomes(parsed)
   const outputs = HashMap.fromIterable(
     A.flatMap(items, (record) =>
       record.type === "function_call_output"
         ? O.toArray(
-            O.map(
-              O.all({ id: O.flatMap(record.call_id, O.fromNullOr), output: record.output }),
-              ({ id, output }) => [id, output] as const
-            )
+            O.map(O.all({ id: record.call_id, output: record.output }), ({ id, output }) => [id, output] as const)
           )
         : []
     )
@@ -115,7 +132,7 @@ const responseSubjects = (payloads: ReadonlyArray<unknown>) => {
     A.filter(items, (record) => record.type === "function_call" && isBriefingCall(record)),
     (record) => {
       const input = O.flatMap(record.arguments, briefingSubjectJson)
-      const result = O.flatMap(record.call_id, O.fromNullOr).pipe(
+      const result = record.call_id.pipe(
         O.flatMap((id) => HashMap.get(outputs, id)),
         O.flatMap(responseBriefing)
       )
@@ -138,7 +155,9 @@ export const codexBriefingReads = (input: {
   const headers = A.filter(entries, ({ type }) => type === "session_meta")
   if (
     A.isReadonlyArrayEmpty(headers) ||
-    !A.every(headers, ({ payload }) => O.exists(S.decodeUnknownOption(header)(payload), ({ id }) => id === input.id))
+    !A.every(headers, ({ payload }) =>
+      O.exists(S.decodeUnknownOption(RolloutOwner)(payload), ({ id }) => id === input.id)
+    )
   )
     return O.none()
   const completions = A.getSomes(

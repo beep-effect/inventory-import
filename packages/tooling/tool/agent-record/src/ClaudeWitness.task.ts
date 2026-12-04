@@ -159,20 +159,24 @@ const briefingsRead = (input: {
   let complete = input.complete
   const subjects = A.empty<BriefingSubject>()
   const briefing = S.decodeUnknownOption(BriefingSubject)
-  for (const { line } of input.entries) {
-    if (!isAssistant(line)) continue
-    for (const block of blocks(line)) {
-      if (block.type !== "tool_use" || block.name !== "mcp__agent-briefings__get_briefing") continue
-      const result = O.flatMap(O.fromUndefinedOr(block.id), (id) => HashMap.get(input.results, id))
-      if (O.isNone(result)) {
-        complete = false
-        continue
-      }
-      if (result.value.failed === true) continue
-      const subject = briefing(block.input)
-      if (O.isNone(subject)) complete = false
-      else subjects.push(subject.value)
+  const calls = A.flatMap(input.entries, (entry: Entry) =>
+    isAssistant(entry.line)
+      ? A.filter(
+          blocks(entry.line),
+          (block) => block.type === "tool_use" && block.name === "mcp__agent-briefings__get_briefing"
+        )
+      : []
+  )
+  for (const block of calls) {
+    const result = O.flatMap(O.fromUndefinedOr(block.id), (id) => HashMap.get(input.results, id))
+    if (O.isNone(result)) {
+      complete = false
+      continue
     }
+    if (result.value.failed === true) continue
+    const subject = briefing(block.input)
+    if (O.isNone(subject)) complete = false
+    else subjects.push(subject.value)
   }
   return SessionBriefingReads.make({ subjects: A.dedupeWith(subjects, S.toEquivalence(BriefingSubject)), complete })
 }
