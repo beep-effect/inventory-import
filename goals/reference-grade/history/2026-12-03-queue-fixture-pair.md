@@ -72,3 +72,17 @@ deletes only B's test and goes through the normal hosted checks and merge queue.
 The [cleanup CI run](https://github.com/beep-effect/inventory-import/actions/runs/47291361444) passed both required
 checks at `f9e26b13852b85eb02cec440da3f517cf925050c`. GitHub recorded `kriegcloud` adding it to the queue on
 December 4 at 07:57:55 UTC. The file stays on `main` until that cleanup merges.
+
+The [first cleanup merge group](https://github.com/beep-effect/inventory-import/actions/runs/47294750452)
+passed both required checks on `63787b0e2d12085fbced22f25bc593483e8e8377`. GitHub rebuilt the group
+after the queue changed. The [replacement build](https://github.com/beep-effect/inventory-import/actions/runs/47296038384/job/144915717940)
+on `e5da91b3b9c288b596eba6f1c98545f4b6e69c58` received a hosted runner shutdown signal during the app build,
+which exited 137. GitHub removed it with reason `failed_checks` at 08:38:09 UTC. The pull request's required
+checks were still green and there were no review threads. At 08:39:27 UTC it returned to the normal queue at the
+same expected head.
+
+The following group failed the internals law introduced by a pull request ahead of the cleanup. GitHub rebuilt it
+after that entry left the queue. The [rebuilt cleanup group](https://github.com/beep-effect/inventory-import/actions/runs/47301356042)
+passed both required checks on `662a4332693ad531927dac2daf94e9c39fb87870`. GitHub's timeline records removal
+for reason `merged` at 09:05:54 UTC on December 4. Readback of `main` at
+`8e1fb7b0b86be9c5895f3e51ca6ba229f085d87f` found neither fixture file.

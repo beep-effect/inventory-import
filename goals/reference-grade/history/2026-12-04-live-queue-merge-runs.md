@@ -66,5 +66,39 @@ The next push carries [#1039](https://github.com/beep-effect/inventory-import/pu
 GitHub removed it from the queue for reason `merged` at 07:47:32 UTC on December 4.
 The commit `71f25c81d6cec9002f1fbc4f01a6ee471b5e0d72` has B's landed commit as its first parent and
 matches the [passing merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47290814251).
-Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47292069595) was still waiting
-for a hosted runner when verified.
+Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47292069595) passed, making two
+consecutive passing main pushes since the cancellations. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47296905352) passed, and the
+remote ref matched `71f25c81d6cec9002f1fbc4f01a6ee471b5e0d72`.
+
+The following push carries [#1045](https://github.com/beep-effect/inventory-import/pull/1045), removed from the queue
+with reason `merged` at 08:32:51 UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47296029138)
+passed at `85c4561cc8ed3300beaf0726ec84cf96280fc080`, whose first parent is the previous passing push.
+Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47298492546) passed.
+
+[PR #1033](https://github.com/beep-effect/inventory-import/pull/1033) then merged through the queue at 08:35:22 UTC.
+The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47296031482) passed on
+`83444fa41c80554f6e73a894eb069a62c7f512b3`, the direct successor of #1045 on main's first-parent history.
+Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47298862275) was cancelled when the
+next push replaced it. That cancellation broke the new streak.
+
+After #1033, GitHub advanced main in one push containing
+[#1048](https://github.com/beep-effect/inventory-import/pull/1048) and
+[#1032](https://github.com/beep-effect/inventory-import/pull/1032). Both timelines show removal for reason
+`merged` at 08:38:08 UTC on December 4. The
+[first merge group](https://github.com/beep-effect/inventory-import/actions/runs/47296035078) passed at
+`68f8d9ea12d5684b205eb0696d696cde7c2f4d2b`, and the
+[second](https://github.com/beep-effect/inventory-import/actions/runs/47296037067) passed at
+`ff709949f89266993b2872ad4096bc78a52a711f`. The
+[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47299261758) on the second commit passed,
+starting the streak again at one.
+
+The next eligible candidates arrived while a main push was still running. The push on `a836a063f32ce17d7fdb3e2096ac623252306afe`
+was [cancelled](https://github.com/beep-effect/inventory-import/actions/runs/47302982177), breaking the sequence again.
+The next push contains the cleanup and Alchemy updates, [#1049](https://github.com/beep-effect/inventory-import/pull/1049)
+and [#1046](https://github.com/beep-effect/inventory-import/pull/1046). Their timelines both record `merged`
+at 09:05:54 UTC. Their merge-group runs
+[47301356042](https://github.com/beep-effect/inventory-import/actions/runs/47301356042) and
+[47301359324](https://github.com/beep-effect/inventory-import/actions/runs/47301359324) passed at
+`662a4332693ad531927dac2daf94e9c39fb87870` and `8e1fb7b0b86be9c5895f3e51ca6ba229f085d87f`, respectively.
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47303343921) is pending.

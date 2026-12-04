@@ -18,7 +18,30 @@ commit instead of the PR head.
 [The final PR](https://github.com/beep-effect/inventory-import/pull/1043) removes the remaining
 [unchecked ledger](2026-12-04-step-5-catalog-web.md). The hosted root laws are the gate for that deletion.
 For step 9, line 12, the review checks for waiting rows before the Import button opens the dialog and again
-before it sends the confirm. This interaction still needs browser evidence.
+before it sends the confirm.
+
+## A waiting row stops Import
+
+The [required hosted checks](https://github.com/beep-effect/inventory-import/actions/runs/47296155937) passed on
+`72d7b7466e9502dceb80e5403c66a501e34404ef`. On that exact commit, `beep-worker` ran the v9 development stack
+on loopback in `dev-agent-reference-waiting-72d7b746.service`. The checkout stayed clean. The 1440 × 900
+headless Chrome browser used two seeded test sessions with a fresh local database. The CSV was the repository's
+synthetic messy sample with Rubber Storage Bin's date changed to `04/06/2024`.
+
+Dana accepted the two Finished Good category fixes. Marcus joined the same draft. An earlier navigation in his
+existing tab did not render the review in time. A fresh tab within the same signed-in browser context opened it.
+In the Date view, Dana chose April 6, 2024 for row 135, Rubber Storage Bin. Playwright delayed that row decision's
+actual HTTP request. Marcus chose June 4, 2024 on his own screen, and that request succeeded first.
+Dana's released request received `DecidedSince`. She saw **1 row waits for you**, with the peer's date,
+her own choice, and **Use mine** and **Keep theirs**.
+
+Dana clicked **Import 157, skip 43**. Focus moved to the **Rows that wait for you** group.
+No import confirmation dialog opened and the request observer recorded no confirmation. This exercise covered
+the Import click with an already-held row. It did not exercise a row becoming held after the dialog opens.
+The worker's stack and browser were stopped after the exercise. The unit and cgroup were
+gone, both listeners were closed, and the SSH tunnel was closed.
+
+## Hosted Preview
 
 Preview stopped during planning because the client understood state-store version 9 and the shared store
 runs version 10. The dependency update in [#1046](https://github.com/beep-effect/inventory-import/pull/1046)
@@ -26,7 +49,19 @@ has a [passing Preview](https://github.com/beep-effect/inventory-import/actions/
 The final PR needs its own Preview result after the pin lands. A headless visit to the
 [earlier successful Preview](https://github.com/beep-effect/inventory-import/actions/runs/47279633466) reached
 Cloudflare Access, which returned HTTP 400 and said “There are no login methods available for this account.”
-The review interaction still needs a browser run against an isolated stack.
+Benjamin held #1046 after its
+[two-reviewer merge-group journey](https://github.com/beep-effect/inventory-import/actions/runs/47292389222/job/144903658606)
+timed out waiting for the Oak Stool rowheader. The rebased dependency update
+[passed its two-reviewer journey](https://github.com/beep-effect/inventory-import/actions/runs/47301359324/job/144933426436).
+It landed through the native queue at `8e1fb7b0b86be9c5895f3e51ca6ba229f085d87f` with Alchemy pinned at
+`0346630`. The final PR's
+[merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47302696603) checks
+`167afaf9487247d5a11a61e90e6c063a6b0c5f3c`, whose first parent is that dependency update.
+Both required checks passed, and GitHub removed #1043 from the queue for reason `merged` at 09:09:31 UTC
+on December 4. Main pointed to the same commit. Its
+[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47303903013) was queued at readback.
+The loopback exercise above used local providers. The final PR's Preview on the compatible pin and a signed-in
+hosted visit still need their own evidence.
 
 [Package quality](../../package-quality-loop/history/2026-12-03-close.md),
 [CI speed](../../ci-speed/SPEC.md) and [CI cache](../../ci-cache/SPEC.md) are done on `main`.
