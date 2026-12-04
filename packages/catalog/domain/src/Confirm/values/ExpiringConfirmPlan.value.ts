@@ -12,6 +12,10 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A staged confirm plan's tenant, import, command, time and generation
+ *
+ * **Details**
+ *
  * The metadata the sweep must match before removing one staged plan.
  *
  * @category models
@@ -31,6 +35,11 @@ export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonl
 ) {}
 
 export declare namespace ExpiringConfirmPlan {
+  /**
+   * The `ExpiringConfirmPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: string
     readonly commandId: string
@@ -41,6 +50,10 @@ export declare namespace ExpiringConfirmPlan {
 }
 
 /**
+ * One page of staged confirm plans before an expiry cutoff
+ *
+ * **Details**
+ *
  * One ordered page of staged plans older than the retention cutoff.
  *
  * @category models
@@ -58,6 +71,11 @@ export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { rea
 ) {}
 
 export declare namespace ConfirmPlanExpiryPage {
+  /**
+   * The `ConfirmPlanExpiryPage` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly before: number
     readonly after?: ExpiringConfirmPlan.Encoded

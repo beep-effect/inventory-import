@@ -14,16 +14,16 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The Activity line for a match of a column to a field
+ *
  * **Details**
  *
  * `id` is the line's own key, worked out from the import and the match's matching (`matchedLineId`) and written as a
- * UUID because Activity reads every line's id as one, so a store that is handed the line again writes it once.
- * `byName` is the matcher's name as the match recorded it at the press (the one `ImportReview.namesByChange` reads); for
- * a match that recorded none, the member record's name when the line is written, or "A former member" (Benjamin,
- * 2026-11-30).
+ * UUID because Activity reads every line's id as one, so a store that is handed the line again writes it once. `byName`
+ * is the matcher's name as the match recorded it at the press (the one `ImportReview.namesByChange` reads); for a match
+ * that recorded none, the member record's name when the line is written, or "A former member".
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -47,6 +47,11 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
 ) {}
 
 export declare namespace DraftMatchActivity {
+  /**
+   * The `DraftMatchActivity` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fact?: ActivityFact.Encoded
     readonly kind: "Match"

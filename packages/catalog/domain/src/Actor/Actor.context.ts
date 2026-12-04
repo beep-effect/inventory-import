@@ -23,6 +23,10 @@ import { $I } from "../internal/identity.ts"
 const IdText = S.String.check(S.isMaxLength(64))
 
 /**
+ * The person a command of the catalog's model acts as
+ *
+ * **Details**
+ *
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model
  * compares them and never reads inside them. When an agent acts for the person, `agent` is its run, the kernel's
  * `AgentRun`: the agent does no more than the person's role and its own `maxRole` both allow, and an event names it.
@@ -36,7 +40,8 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
     memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
-    // Required, so no command branches on a name or none (decisions/2026-11-30-every-press-carries-the-pressers-name.md).
+    // Required, so no command branches on a name or none.
+    // decision: 2026-11-30-every-press-carries-the-pressers-name
     name: S.String.pipe(
       S.annotateKey({ description: "The display name at the press, or the name of the machinery acting" })
     ),
@@ -47,6 +52,11 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Actor", { description: "The person a command of the catalog's model acts as" }))
 ) {}
 export declare namespace Actor {
+  /**
+   * The `Actor` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: string
     readonly memberId: string

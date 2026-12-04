@@ -22,6 +22,8 @@ import { Change } from "../../values/Change.value.ts"
 const matchingMadeOn = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /**
+ * Every decision of one import's review, with the matching it was made on
+ *
  * **Details**
  *
  * `own`: each decided row's own decision, the change that recorded it and the matching it was made on. `groups`: every
@@ -29,7 +31,6 @@ const matchingMadeOn = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * its rows split by the exact patch each got.
  *
  * @category models
- * @since 0.0.0
  */
 export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,6 +59,11 @@ export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: uni
   )
 ) {}
 export declare namespace DecisionsMade {
+  /**
+   * The `DecisionsMade` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly own: {
       readonly [row: string]: {
@@ -81,13 +87,11 @@ export declare namespace DecisionsMade {
  * One row's own decision, as `DecisionsMade` holds it.
  *
  * @category models
- * @since 0.0.0
  */
 export type OwnMade = DecisionsMade["own"][string]
 /**
  * One act on a group, as `DecisionsMade` holds it.
  *
  * @category models
- * @since 0.0.0
  */
 export type GroupMade = DecisionsMade["groups"][number]

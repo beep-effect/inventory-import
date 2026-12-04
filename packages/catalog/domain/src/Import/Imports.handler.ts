@@ -370,8 +370,8 @@ export const importsEndpoints = Effect.gen(function* () {
   // How a row becomes items: the screen's own `itemsOfRow`, so both review the same items.
   const itemsOf = yield* ItemsOfRow
   const stageUpload = yield* Effect.serviceOption(StageUpload)
-  // Confirm, Take back, Remove and the reopen record their command in the catalog's model where the server runs one
-  // (Benjamin, 2026-11-29: "Three HTTP endpoints"); without one they write only what they write today.
+  // Confirm, Take back, Remove and the reopen record their command in the catalog's model where the server runs one;
+  // without one they write only what they write today.
   const commands = yield* Effect.serviceOption(ImportCommands)
 
   // The audit line of something the actor did to an import, stamped now. Its detail is the store's to fill in, from
@@ -1541,7 +1541,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
-    // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
+    // written.
     const failedConfirm = (line: Activity): Effect.Effect<FailedWrite> =>
       Effect.map(Ref.get(tried), (confirms) =>
         FailedWrite.cases.Confirm.make({
@@ -1569,8 +1569,8 @@ export const importsEndpoints = Effect.gen(function* () {
         model.confirm(press).pipe(
           // A refusal of the confirm by the catalog's model, in today's words: a screen behind the import's last
           // change, or shown something else than the confirm would now do, reads the import again (`DraftMoved`); rows
-          // not caught up in time are said as a busy import (decision of 2026-11-29: "still saving", never a confirm).
-          // Nothing was written. Every refusal is named, so a new one is a type error here.
+          // not caught up in time are said as a busy import. Nothing was written. Every refusal is named, so a new one
+          // is a type error here.
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.logWarning(
@@ -1581,10 +1581,10 @@ export const importsEndpoints = Effect.gen(function* () {
                 }
               ),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
-            // Another press's confirm stands in the model, and its write is not known to have failed (two tabs
-            // pressed at once): this press is answered as already imported, and D1 writes only the press the model
-            // took (Benjamin, 2026-11-30). A standing confirm of this press's own, or one whose write failed, is not
-            // refused (`ImportCommands.confirm`).
+            // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed
+            // at once): this press is answered as already imported, and D1 writes only the press the model took. A
+            // standing confirm of this press's own, or one whose write failed, is not refused
+            // (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
             ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
@@ -1670,10 +1670,10 @@ export const importsEndpoints = Effect.gen(function* () {
           .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
           .pipe(
             Effect.catchTags({
-              // Logged with both counts where it was sent; D1's take-back goes ahead (Benjamin, 2026-11-30).
+              // Logged with both counts where it was sent; D1's take-back goes ahead.
               NotImported: () => Effect.void,
               MoreKeptThanInForce: () => Effect.void,
-              // An import the model has no record of is taken back as before, and logged (Benjamin, 2026-11-30).
+              // An import the model has no record of is taken back as before, and logged.
               ImportNotFound: () =>
                 Effect.logWarning(
                   "The catalog's model has no record of the import, so its take-back is written as before",
@@ -1730,12 +1730,11 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.as(true),
           Effect.catchTags({
             ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
-            // The words name what is still running and the one thing to do (Benjamin, 2026-11-30).
+            // The words name what is still running and the one thing to do.
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.StillTakingBack.make({}) })),
             NotClosed: () => Effect.succeed(true),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
-            // An import the model has no record of is reopened as before, with its audit line, and logged (Benjamin,
-            // 2026-11-30).
+            // An import the model has no record of is reopened as before, with its audit line, and logged.
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
@@ -1782,7 +1781,7 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.as(true),
           Effect.catchTags({
             NotPermitted: () => Effect.fail(notPermitted(actor)),
-            // An import the model has no record of is removed as before, and logged (Benjamin, 2026-11-30).
+            // An import the model has no record of is removed as before, and logged.
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
@@ -1794,7 +1793,7 @@ export const importsEndpoints = Effect.gen(function* () {
                 ),
                 false
               ),
-            // Logged with both where it was sent; D1's removal goes ahead (Benjamin, 2026-11-30).
+            // Logged with both where it was sent; D1's removal goes ahead.
             NotOpen: () => Effect.succeed(false),
             HasItemsInForce: () => Effect.succeed(false),
             ReviewMovedOn: () =>

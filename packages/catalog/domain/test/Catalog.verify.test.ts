@@ -5,14 +5,13 @@
  * state and every input; the model's own invariants, over every instance at once, are only searched; and the rules
  * that say a command can be taken are reached, which means one sequence was found.
  *
- * Two things of the library's hold the rules (Benjamin, 2026-11-22: "Lock plus the library's proved list"). The lock
- * file beside this test keeps every rule as it is written: a rule taken out or renamed fails here, and so does one
- * whose text changes, except an aggregate's invariant that still says at least as much, which is locked again as
- * written. In CI a rule the file does not list fails too, and nothing is written. To change a rule on purpose, run
- * this once with UPDATE_VERIFY_LOCK=1 and commit the file: never to make a failing run pass. And Verify's
- * `require.proved` names every rule that must stay proved: one whose text is unchanged but which is no longer proved
- * (a check removed from a `decide` can leave it only searched) fails there. The names it is given are the lock's
- * rules of the kinds a proof covers, so the two never disagree and nothing is listed twice.
+ * Two things of the library's hold the rules. The lock file beside this test keeps every rule as it is written: a rule
+ * taken out or renamed fails here, and so does one whose text changes, except an aggregate's invariant that still says
+ * at least as much, which is locked again as written. In CI a rule the file does not list fails too, and nothing is
+ * written. To change a rule on purpose, run this once with UPDATE_VERIFY_LOCK=1 and commit the file: never to make a
+ * failing run pass. And Verify's `require.proved` names every rule that must stay proved: one whose text is unchanged
+ * but which is no longer proved (a check removed from a `decide` can leave it only searched) fails there. The names it
+ * is given are the lock's rules of the kinds a proof covers, so the two never disagree and nothing is listed twice.
  *
  * @packageDocumentation
  */
@@ -104,13 +103,12 @@ const DEPTH = 3
 /**
  * How many instances of one aggregate a sequence addresses: two, Verify's own default, where today's counts run (a
  * workstation, the push to main, the nightly), and one on a pull request's CI, which sets `PROPERTY_RUNS=short` for
- * this search alone (Benjamin, 2026-12-03: goals/ci-speed, step 17). Measured on one core of a workstation: 682 to
- * 709 s at two, 429 s at one, every rule still proved, held and reached. Neither the depth nor the walks could be
- * made smaller: a depth of two leaves five commands never reached, no walks leave the take-back and the reopening
- * never reached, and the history checks and the delivery faults take almost no time. About 315 s does not move with
- * the search's size (a search of 68 sequences took 316 s). One instance drops the sequences that address two imports, two rows or two groups at once:
- * the model's invariants over every instance are searched across instances on main and every night, not on a pull
- * request.
+ * this search alone. Measured on one core of a workstation: 682 to 709 s at two, 429 s at one, every rule still proved,
+ * held and reached. Neither the depth nor the walks could be made smaller: a depth of two leaves five commands never
+ * reached, no walks leave the take-back and the reopening never reached, and the history checks and the delivery faults
+ * take almost no time. About 315 s does not move with the search's size (a search of 68 sequences took 316 s). One
+ * instance drops the sequences that address two imports, two rows or two groups at once: the model's invariants over
+ * every instance are searched across instances on main and every night, not on a pull request.
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
@@ -214,8 +212,8 @@ layer(NodeServices.layer)("Catalog", (it) => {
     > {
       const keepUnwitnessed = yield* afterTakeBackWitness
       const proved = yield* lockedProved()
-      // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
-      // before this run: a rule added or taken out on purpose changes it here and there, with the lock.
+      // The number the verification guide states for the rules that must stay proved. It is read from the lock as it
+      // stood before this run: a rule added or taken out on purpose changes it here and there, with the lock.
       expect(proved.length).toBe(154)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
@@ -230,7 +228,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // the search runs the walk behind each ImportTakenBack. Its route from TakeBackImport through ItemsTakenBack is
         // also run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept item named by its row, the reopen
         // after it), by TakeBackItems.test.ts, by the take-back stories and takeBackWitness.ts, and by the catalog-22
-        // case of apps/inventory/test/server/TakeBack.slow.test.ts on the app's harness.
+        // case of the hosted take-back test on the app's harness.
         allow: { skipped: ["WriteOnConfirm"] }
       })
       const said = Verify.render(report)

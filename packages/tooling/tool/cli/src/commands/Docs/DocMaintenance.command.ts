@@ -13,11 +13,12 @@ import * as Flag from "effect/cli/Flag"
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
+import type { DocFixInput } from "./DocFix.rules.ts"
 import { fixDocRecords } from "./DocMaintenance.task.ts"
 
 const one = Flag.String("package").pipe(Flag.withDescription("Read one package by folder or name"), Flag.optional)
 const write = Flag.Boolean("write").pipe(Flag.withDescription("Apply the source edits"), Flag.withDefault(false))
-const fix = (kind: "categories" | "leads") => (description: string) =>
+const fix = (kind: DocFixInput["kind"]) => (description: string) =>
   Command.make(kind, { package: one, write }, (flags) =>
     fixDocRecords({ kind, asked: flags.package, write: flags.write }).pipe(
       (fix) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(fix, extractor)),
@@ -36,10 +37,11 @@ const fix = (kind: "categories" | "leads") => (description: string) =>
  */
 export const docsFixCommand = Command.make("fix").pipe(
   Command.withShortDescription("Preview or apply documentation fixes"),
-  Command.withDescription("Preview or apply generated categories and annotation leads"),
+  Command.withDescription("Preview or apply generated categories, annotation leads and refused-tag removals"),
   example({ words: "categories", does: "Previews generated categories and twin block removals" }),
   Command.withSubcommands([
     fix("categories")("Write generated categories and remove twin blocks whose words the value retains"),
-    fix("leads")("Copy annotation descriptions into doc-block leads")
+    fix("leads")("Copy annotation descriptions into doc-block leads"),
+    fix("tags")("Remove refused tag entries. Move any prose or examples from those entries into the block first")
   ])
 )

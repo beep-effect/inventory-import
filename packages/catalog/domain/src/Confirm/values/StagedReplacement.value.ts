@@ -18,6 +18,8 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
 
 /**
+ * A replacement in the staged plan, with the item's version when it was staged
+ *
  * **Details**
  *
  * The row, the stored item and its legacy revision as `ConfirmReplacement` has them, and `version`: the id of the
@@ -25,7 +27,6 @@ import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
  * instance held the item then (an item stored only by the legacy path).
  *
  * @category models
- * @since 0.0.0
  */
 export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,6 +47,11 @@ export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly br
 ) {}
 
 export declare namespace StagedReplacement {
+  /**
+   * The `StagedReplacement` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly row: RowId.Encoded
     readonly itemId: string

@@ -12,6 +12,10 @@ import { patchVocabulary } from "../../internal/pascalReviewText.ts"
 import { Patch } from "./Patch.value.ts"
 
 /**
+ * A group's distinct patches, as the text the group holds
+ *
+ * **Details**
+ *
  * A group's `patch` text: its distinct patches, as JSON.
  *
  * @category models
@@ -25,5 +29,10 @@ export const GroupPatches = S.String.pipe(
 )
 export type GroupPatches = typeof GroupPatches.Type
 export declare namespace GroupPatches {
+  /**
+   * The `GroupPatches` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

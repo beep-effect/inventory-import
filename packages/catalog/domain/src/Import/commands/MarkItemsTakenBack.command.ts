@@ -20,6 +20,8 @@ import * as ItemsTakenBack from "../events/ItemsTakenBack.event.ts"
 import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
 
 /**
+ * Record what the walk of a take-back's items removed, put back and kept
+ *
  * **Details**
  *
  * `takeBack` is the change the take-back was recorded at; the rest is what its walk did (`TakeBackWalk`). Only the
@@ -27,7 +29,6 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  * `MarkItemsWritten` is: the confirm's items marked written, the take-back's items marked taken back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "MarkItemsTakenBack",
@@ -47,6 +48,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "MarkItemsTakenBack"
     readonly importId: ImportKey.Encoded
@@ -68,10 +74,51 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsTakenBack.Event>, ImportNotFoun
  * rows, which no walk of this import can.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record an unfinished take-back walk)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 5, tookBackAt: 5, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), takeBack: 5, removed: 2, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.takeBack // => 5
+   * ```
+   */
   (cmd: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record an unfinished take-back walk)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 5, tookBackAt: 5, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), takeBack: 5, removed: 2, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.takeBack // => 5
+   * ```
+   */
   (state: ImportState.State, cmd: Command): Decision
 } = dual(
   2,

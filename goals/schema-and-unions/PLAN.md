@@ -28,7 +28,7 @@ branch from fresh `main` and its own pull request.
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6). The list is drawn up and merged (#654). Benjamin chose A, C and D now, B once `LevelState` is written, E to G in a later round, and H as it is ([decision](decisions/2026-12-02-step-9-lock-families-a-c-d.md)). A and D are in the lock (#697); C was kept out, because the prover does not read `SealedBelow`'s pattern check. `LevelState` is written (#698); B was tried on it and kept out, because it fails its proofs (census line 161), and stays out ([decision](decisions/2026-12-03-family-b-kept-out.md)). E to G are kept lines for the close ([decision](decisions/2026-12-03-close-with-e-g-kept.md)) | Benjamin | done [list](history/2026-12-01-step-9-lock-held-bodies.md) |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
-| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | doing [evidence](history/2026-12-03-step-11-rehearsal.md) |
+| 11 | Close: move the last nine catalog-domain census rows after UI Grammar step 12, show Benjamin the retained rows, run `bun run check:full` and the walk, and record the result | agent | doing [retained census review](history/2026-12-03-step-11-retained-review.md) |
 
 Benjamin's throughout, and not steps: a change that a person would see, a new exception in the law, a stored shape
 that cannot keep its encoded side, and the merge of each pull request.
@@ -319,15 +319,21 @@ signed in as Dana Whitfield:
 
 ## Current state
 
-Steps 0 to 8 and 10 are done. Since #692 and #693 (2026-12-02) no package has a `ledgers/unions.json`: the law
-`unions:check` reads the whole repository with no ledger.
+Steps 0 through 10 are done. Since #692 and #693 no package has a `ledgers/unions.json`. The step 9 lock
+dispositions are recorded in the status table above.
 
-What is left:
+Benjamin's [18-row decision](decisions/2026-12-03-move-the-18-first.md) still has nine catalog-domain rows to move
+after [UI Grammar step 12](../ui-grammar/PLAN.md). The [retained census review](history/2026-12-03-step-11-retained-review.md)
+lists those nine and accounts for the other 402 kept rows.
 
-1. Step 9: Benjamin's approval round on the lock-held bodies, from the list merged in #654. The orchestrator puts it
-   to him.
-2. Step 11's close, after it: the kept lines shown to Benjamin, `bun run check:full`, the walk and the closing note.
-   Its first part, the ledger empty and deleted, is done.
+The [Chromium rehearsal](history/2026-12-03-step-11-rehearsal.md) at `16d187f51` accounted for all 200 sample rows,
+read back 155 stored items, took back all 155, reimported them and classified all 155 as already there on the next
+upload. [PR #991](https://github.com/beep-effect/inventory-import/pull/991) records the separate 311-task full check
+on its exact head `f222cf806`. The close still needs a full check and a fresh database walk after the remaining
+migration, followed by the final retained review and closing note.
+
+The shared-schema test acceptance also needs a coverage pass. The existing `emptyAsNone` and XLSX reference
+tests check decoding and encoding. Add any missing `TestSchema` generation coverage before checking off that item.
 
 ## What was checked for this packet
 

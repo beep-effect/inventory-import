@@ -21,7 +21,6 @@ const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
  * The part of a row that holds several items: any number but the one a row of one item is stored with.
  *
  * @category models
- * @since 0.0.0
  */
 export const SplitPart = S.Int.check(isSplit).pipe(
   $I.annotate("SplitPart", {
@@ -30,17 +29,38 @@ export const SplitPart = S.Int.check(isSplit).pipe(
 )
 export type SplitPart = typeof SplitPart.Type
 export declare namespace SplitPart {
+  /**
+   * The `SplitPart` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
 /**
  * A stored part as an Option: none for a row that is one item, else the part. The test is `SplitPart`'s.
  *
- * @category converting
- * @example splitPartOf(0) // O.none()
- * @example splitPartOf(2) // O.some(2)
+ * **Example** (Omitting the part number for an unsplit row)
  *
- * @since 0.0.0
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
+ *
+ * splitPartOf(0)
+ * // => O.none()
+ * ```
+ *
+ * **Example** (Keeping the part number for a split row)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
+ *
+ * splitPartOf(2)
+ * // => O.some(2)
+ * ```
+ *
+ * @category converting
  */
 export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S.is(SplitPart))
 
@@ -48,10 +68,20 @@ export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S
  * Reads a stored part through `part`, as an Option, and writes it back as the same number: 0 is none, any other
  * number `part` reads is the part. One member a case, as `ActStandingFromUndoneAt` reads an act's `undoneAt`.
  *
- * @category converting
- * @example S.decodeUnknownSync(optionalPart(S.Int))(0) // O.none()
+ * **Example** (Read a stored zero as an unsplit row)
  *
- * @since 0.0.0
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
+ *
+ * const read = S.decodeEffect(optionalPart(S.Int))
+ * Effect.runSync(read(0)) // => O.none()
+ * Effect.runSync(read(2)) // => O.some(2)
+ * ```
+ *
+ * @category converting
  */
 export const optionalPart = (part: S.Codec<number, number>) =>
   S.Union([

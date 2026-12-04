@@ -1,0 +1,10 @@
+# Git shares installed hooks across worktrees, including those at commits from before this config.
+lefthook: test ! -f lefthook.yml || bun run --silent lefthook
+pre-push:
+  follow: true
+  jobs:
+    # The script form forwards Git's arguments as individual shell-quoted words and does not filter by HEAD's diff.
+    - name: publication
+      script: publication
+      runner: env BEEP_GIT_PRE_PUSH=1 bun
+      use_stdin: true

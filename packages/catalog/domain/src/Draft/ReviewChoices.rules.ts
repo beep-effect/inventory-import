@@ -1,9 +1,11 @@
 /**
  * The column choices a person made on one import, read back from what its events record: the columns at each matching
  * (`ColumnsAt`) against what the staged file's headings give. The events record which column fills each field, never
- * how it was settled (Benjamin, 2026-11-29, "Nothing recorded"), so a field reads as a person's choice exactly when its
- * column is not the one its heading would give it, and a pick of the heading's own column is no choice. What `review`
- * is asked with, on the screen and in `ImportReview`, without any second record of the choices.
+ * how it was settled, so a field reads as a person's choice exactly when its column is not the one its heading would
+ * give it, and a pick of the heading's own column is no choice. What `review` is asked with, on the screen and in
+ * `ImportReview`, without any second record of the choices.
+ *
+ * **Details**
  *
  * The one thing not to break: `review` given these choices reads every field from the column the last matching names,
  * so the columns the review reads are the columns the import's events say.
@@ -37,7 +39,12 @@ const readIn: {
 )
 
 /**
+ * Read the choices that were in force at the given matching.
+ *
  * **Details**
+ *
+ * `choicesAt({ head, columnsAt })`
+ * [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
  *
  * The choices of the last matching: each field its heading would not give its column is a person's choice of that
  * column, and a field set to none on purpose is a choice of none. A field's heading is read with every other choice
@@ -52,10 +59,46 @@ const readIn: {
  * field left unmatched where its heading would give it a column reads as a choice of none, so `review` reads none, as
  * the events say; a field unmatched with no heading to give it one is no choice.
  *
+ * **Example** (Recover the manual choice from the matching history)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+ * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+ * import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+ * import { columnsAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+ * import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
+ *
+ * const head = StagedHead.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [
+ *     StagedColumn.make({ index: 0, letter: "A", label: "unit_cost" }),
+ *     StagedColumn.make({ index: 1, letter: "B", label: "List price" })
+ *   ]
+ * })
+ * const initialColumns = { ...fieldColumnsOf([]), unitCost: ColumnAt.make({ index: 0 }) }
+ * const laterColumns = { ...fieldColumnsOf([]), unitCost: ColumnAt.make({ index: 1 }) }
+ * const staged = ImportStaged.Event.make({
+ *   organizationId: "org-1", fileName: "bolts.csv", rows: 2, by: "ana",
+ *   columns: Effect.runSync(S.encodeEffect(ColumnsText)(initialColumns))
+ * })
+ * const matched = ColumnMatched.Event.make({
+ *   change: 4, matching: 1, by: "ana",
+ *   columns: Effect.runSync(S.encodeEffect(ColumnsText)(laterColumns))
+ * })
+ * const columnsAt = Effect.runSync(columnsAtOf([staged, matched]))
+ * const choices = choicesAt({ head, columnsAt })
+ *
+ * A.map(choices, ({ field, column, at, by }) => [field, O.getOrNull(column), at, by])
+ * // => [["unitCost", 1, 1, "Person"]]
+ * ```
+ *
  * @category getters
- * @example choicesAt({ head, columnsAt })
- * // [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
- * @since 0.0.0
  */
 export const choicesAt = (input: {
   readonly head: StagedHead

@@ -14,6 +14,8 @@ import { $I } from "../../internal/identity.ts"
 import { TakenBack } from "./TakenBack.value.ts"
 
 /**
+ * What the matches of one import put out of force
+ *
  * **Details**
  *
  * `reads`: each row as it reads now, its own decision and then every act on a group in force over it, oldest first,
@@ -21,7 +23,6 @@ import { TakenBack } from "./TakenBack.value.ts"
  * was.
  *
  * @category models
- * @since 0.0.0
  */
 export class OutOfForce extends S.Opaque<OutOfForce, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -34,6 +35,11 @@ export class OutOfForce extends S.Opaque<OutOfForce, { readonly brand: unique sy
   }).pipe($I.annotate("OutOfForce", { description: "What the matches of one import put out of force" }))
 ) {}
 export declare namespace OutOfForce {
+  /**
+   * The `OutOfForce` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reads: { readonly [row: string]: RowDecisionFlags.Encoded }
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>

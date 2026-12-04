@@ -26,10 +26,34 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
  * may have. Text that is not a plain amount stays as it is.
  *
+ * **Example** (Padding a unit cost to two decimal places)
+ *
+ * ```ts
+ * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * costText("4.5")
+ * // => "$4.50"
+ * ```
+ *
+ * **Example** (Keeping fractional cents in a unit cost)
+ *
+ * ```ts
+ * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * costText("1234.0125")
+ * // => "$1,234.0125"
+ * ```
+ *
+ * **Example** (Keeping a cost marked TBD)
+ *
+ * ```ts
+ * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * costText("TBD")
+ * // => "TBD"
+ * ```
+ *
  * @category formatting
- * @example costText("4.5") // "$4.50"
- * @example costText("1234.0125") // "$1,234.0125"
- * @example costText("TBD") // "TBD"
  */
 export const costText = (text: string): string => {
   const parts = amountParts(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
@@ -49,9 +73,25 @@ export const costText = (text: string): string => {
  * A whole-number count with thousands separators, as the Items table shows a quantity. Text that is not a plain whole
  * number stays as it is, so the person sees what is wrong with it.
  *
+ * **Example** (Adding a thousands separator to a count)
+ *
+ * ```ts
+ * import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * countText("3911")
+ * // => "3,911"
+ * ```
+ *
+ * **Example** (Keeping a fractional count)
+ *
+ * ```ts
+ * import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * countText("12.5")
+ * // => "12.5"
+ * ```
+ *
  * @category formatting
- * @example countText("3911") // "3,911"
- * @example countText("12.5") // "12.5"
  */
 export const countText = (text: string): string => {
   const trimmed = Str.trim(text)
@@ -64,8 +104,16 @@ export const countText = (text: string): string => {
  * A sum of money to the cent, rounded half up from its digits and never through a float: a stock value, which is a
  * total and not a price. Text that is not a plain amount stays as it is.
  *
+ * **Example** (Rounding a currency total to cents)
+ *
+ * ```ts
+ * import { totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
+ *
+ * totalText("40259038.2675")
+ * // => "$40,259,038.27"
+ * ```
+ *
  * @category formatting
- * @example totalText("40259038.2675") // "$40,259,038.27"
  */
 export const totalText = (text: string): string => {
   const parts = amountParts(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))

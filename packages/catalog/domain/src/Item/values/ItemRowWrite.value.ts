@@ -17,6 +17,8 @@ import { ReplacedCopy } from "./ReplacedCopy.value.ts"
 import { WritePlace } from "./WritePlace.value.ts"
 
 /**
+ * What one event of an item writes where its rows are stored
+ *
  * **Details**
  *
  * What one event of an item writes, told by `_tag`, each with the place of its event:
@@ -33,7 +35,6 @@ import { WritePlace } from "./WritePlace.value.ts"
  * and the case would then hold a `WritePlace`, an `ItemRow` or a `ReplacedCopy` only in shape. Each describes itself.
  *
  * @category models
- * @since 0.0.0
  */
 export const ItemRowWrite = S.TaggedUnion({
   Created: {
@@ -60,16 +61,46 @@ export const ItemRowWrite = S.TaggedUnion({
 }).pipe($I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }))
 export type ItemRowWrite = typeof ItemRowWrite.Type
 export declare namespace ItemRowWrite {
+  /**
+   * The stored row written for a newly created item.
+   *
+   * @category models
+   */
   export type Created = Extract<ItemRowWrite, { readonly _tag: "Created" }>
+  /**
+   * The stored row written for a newly created item.
+   *
+   * @category models
+   */
   export namespace Created {
+    /**
+     * The `Created` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Created"
       readonly place: WritePlace.Encoded
       readonly row: ItemRow.Encoded
     }
   }
+  /**
+   * The row and prior copy written for a replacement.
+   *
+   * @category models
+   */
   export type Replaced = Extract<ItemRowWrite, { readonly _tag: "Replaced" }>
+  /**
+   * The row and prior copy written for a replacement.
+   *
+   * @category models
+   */
   export namespace Replaced {
+    /**
+     * The `Replaced` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Replaced"
       readonly place: WritePlace.Encoded
@@ -78,8 +109,23 @@ export declare namespace ItemRowWrite {
       readonly copy: ReplacedCopy.Encoded
     }
   }
+  /**
+   * The stored row put back by a take-back.
+   *
+   * @category models
+   */
   export type Restored = Extract<ItemRowWrite, { readonly _tag: "Restored" }>
+  /**
+   * The stored row put back by a take-back.
+   *
+   * @category models
+   */
   export namespace Restored {
+    /**
+     * The `Restored` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Restored"
       readonly place: WritePlace.Encoded
@@ -89,14 +135,34 @@ export declare namespace ItemRowWrite {
       readonly version: Version.Encoded
     }
   }
+  /**
+   * The stored row removed by a take-back.
+   *
+   * @category models
+   */
   export type Removed = Extract<ItemRowWrite, { readonly _tag: "Removed" }>
+  /**
+   * The stored row removed by a take-back.
+   *
+   * @category models
+   */
   export namespace Removed {
+    /**
+     * The `Removed` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Removed"
       readonly place: WritePlace.Encoded
       readonly item: ItemInstance.Encoded
     }
   }
+  /**
+   * The `ItemRowWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded
 }
 
@@ -104,7 +170,6 @@ export declare namespace ItemRowWrite {
  * The item a write is of.
  *
  * @category getters
- * @since 0.0.0
  */
 export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
   ItemRowWrite.match(write, {
@@ -119,10 +184,59 @@ export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
  * handed one organization's writes makes none that is not.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const isOfOrganization: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Recognize which organization can write the row)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const after = isOfOrganization("org-2")(write)
+   *
+   * after // => false
+   * ```
+   */
   (organizationId: string): (self: ItemRowWrite) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Recognize which organization can write the row)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const after = isOfOrganization(write, "org-2")
+   *
+   * after // => false
+   * ```
+   */
   (self: ItemRowWrite, organizationId: string): boolean
 } = dual(
   2,

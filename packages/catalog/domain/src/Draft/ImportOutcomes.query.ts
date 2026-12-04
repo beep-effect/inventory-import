@@ -4,9 +4,11 @@
  * query has no total and no page number, only a cursor: the totals are `ImportResultCounts`', and each equals the rows
  * of its outcome these pages hold.
  *
- * The one thing not to break: no row is handed out before the confirm's items are written (Benjamin, 2026-11-29, "No
- * counts until written"). Until then the answer is an empty last page, never a part of the rows; the screen reads
- * `ImportResultCounts` first, which says the items are being written.
+ * **Details**
+ *
+ * The one thing not to break: no row is handed out before the confirm's items are written. Until then the answer is an
+ * empty last page, never a part of the rows; the screen reads `ImportResultCounts` first, which says the items are
+ * being written.
  *
  * Who may read it: as `ImportResultCounts`, every member of the import's organization while the record holds them; the
  * handler checks it itself and answers anybody else `ImportNotFound`. Registered with `ImportBatches`, as
@@ -34,14 +36,15 @@ import { ImportBatches } from "./ImportBatches.projection.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
 
 /**
- * One page of an import's rows with their outcome and reason, by row then part.
+ * The rows of one import's file with what its confirm's items came to and why, by row, once they are written
  *
  * **Details**
+ *
+ * One page of an import's rows with their outcome and reason, by row then part.
  *
  * At most 500 rows a page, 200 when the caller does not say; a file of 50,000 rows is 100 reads to its end.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportOutcomes extends Domain.Query(
   "ImportOutcomes",
@@ -64,7 +67,6 @@ export class ImportOutcomes extends Domain.Query(
  * stored.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportOutcomesLive = ImportOutcomes.toLayer(
   Effect.gen(function* () {

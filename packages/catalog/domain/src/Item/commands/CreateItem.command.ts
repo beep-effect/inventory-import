@@ -26,10 +26,13 @@ import * as ItemCreated from "../events/ItemCreated.event.ts"
 import type { ItemEvent } from "../events/ItemEvent.union.ts"
 
 /**
+ * Whether the create made the item, or one was stored already
+ *
+ * **Details**
+ *
  * What a create answers: the item was created, or one was stored under the SKU already and nothing changed.
  *
  * @category models
- * @since 0.0.0
  */
 export const Outcome = LiteralKit(["Created", "AlreadyThere"]).pipe(
   $I.annotate("CreateItemOutcome", {
@@ -38,10 +41,17 @@ export const Outcome = LiteralKit(["Created", "AlreadyThere"]).pipe(
 )
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Created" | "AlreadyThere"
 }
 
 /**
+ * Create the item of a confirmed import's row, unless its SKU is stored already
+ *
  * **Details**
  *
  * The organization and the SKU's key are inputs so the command finds its instance: `decide` refuses an organization
@@ -49,7 +59,6 @@ export declare namespace Outcome {
  * changes nothing, so a second import of the same file adds nothing; the reply says which happened.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "CreateItem",
@@ -85,12 +94,55 @@ export class Command extends Domain.Command(
  * A removed item is created again.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Create an absent SKU from a confirmed row)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Absent.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", fields: '{"sku":"BOLT"}', version: "v1", confirm: "plan-1", row: 2, part: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.version // => "v1"
+   * after[0]?.row // => 2
+   * ```
+   */
   (
     cmd: Command
   ): (s: ItemState.State) => Effect.Effect<ReadonlyArray<ItemCreated.Event>, NotPermitted | ItemNotFound, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Create an absent SKU from a confirmed row)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Absent.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", fields: '{"sku":"BOLT"}', version: "v1", confirm: "plan-1", row: 2, part: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.version // => "v1"
+   * after[0]?.row // => 2
+   * ```
+   */
   (
     s: ItemState.State,
     cmd: Command
@@ -126,10 +178,39 @@ export const decide: {
  * What the create answers, from what it recorded: `Created`, or `AlreadyThere` when it recorded nothing.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Report an existing item when no create was recorded)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply([])(before)
+   *
+   * after.outcome // => "AlreadyThere"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Report an existing item when no create was recorded)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply(before, [])
+   *
+   * after.outcome // => "AlreadyThere"
+   * ```
+   */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
 } = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
   outcome: A.isReadonlyArrayNonEmpty(events) ? "Created" : "AlreadyThere"

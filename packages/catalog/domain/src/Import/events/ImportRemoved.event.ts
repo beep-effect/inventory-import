@@ -13,12 +13,13 @@ import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
+ * An import with nothing in force was removed
+ *
  * **Details**
  *
  * Only an open import is removed, and only once no item it created is in force and no confirm of it stands.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportRemoved",
@@ -36,8 +37,8 @@ export class Event extends Domain.Event(
  * **Example** (Remove an open import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportRemoved from "./ImportRemoved.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const after = ImportRemoved.evolve(before)
@@ -47,7 +48,6 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve = (s: ImportState.State): ImportState.State =>
   ImportState.guards.Open(s)

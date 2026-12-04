@@ -9,6 +9,10 @@ import * as Domain from "@alchemy.run/domain"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The draft rows are still saving changes this confirm needs
+ *
+ * **Details**
+ *
  * The press must be answered as still saving. There is no confirm to send.
  *
  * @category errors

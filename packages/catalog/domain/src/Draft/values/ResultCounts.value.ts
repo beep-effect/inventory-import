@@ -1,9 +1,9 @@
 /**
  * What the Result step's numbers are for an import, as `ImportResultCounts` answers them: no confirm yet, a confirm
  * whose items are still being written, or the counts of what its items came to, with who confirmed and when. The one
- * thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until written"), so a
- * confirm being written carries no count at all, never zeros; and a written answer's counts add up to its rows, as
- * the contract's `ImportResult` refuses one that does not (`addsUp`).
+ * thing not to break: nothing is counted before it is stored, so a confirm being written carries no count at all, never
+ * zeros; and a written answer's counts add up to its rows, as the contract's `ImportResult` refuses one that does not
+ * (`addsUp`).
  *
  * @packageDocumentation
  */
@@ -18,10 +18,13 @@ import { Instant } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * No confirm is recorded yet, the confirm's items are being written, or they are written and counted
+ *
+ * **Details**
+ *
  * The three answers: no confirm is recorded, its items are being written, or they are written and counted.
  *
  * @category models
- * @since 0.0.0
  */
 export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
   $I.annotate("ResultCountsKind", {
@@ -30,6 +33,11 @@ export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"
 )
 export type ResultCountsKind = typeof ResultCountsKind.Type
 export declare namespace ResultCountsKind {
+  /**
+   * The `ResultCountsKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
 }
 
@@ -89,10 +97,13 @@ class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The Result step's numbers: none before a confirm, none while its items are written, then the counts
+ *
+ * **Details**
+ *
  * The Result step's numbers for an import, read back from what is stored.
  *
  * @category models
- * @since 0.0.0
  */
 export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConfirmed, Writing, Written)).pipe(
   $I.annotate("ResultCounts", {
@@ -102,6 +113,11 @@ export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConf
 )
 export type ResultCounts = typeof ResultCounts.Type
 export declare namespace ResultCounts {
+  /**
+   * The `ResultCounts` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "NotConfirmed" }
     | { readonly kind: "Writing"; readonly importedBy: string; readonly importedAt: string }
@@ -124,7 +140,6 @@ export declare namespace ResultCounts {
  * No confirm of the import is recorded.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const notConfirmed: ResultCounts = NotConfirmed.make({})
 
@@ -132,7 +147,6 @@ export const notConfirmed: ResultCounts = NotConfirmed.make({})
  * A confirm recorded whose items are being written: who and when, no count.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const writing = (who: Omit<Writing, "kind" | "brand">): ResultCounts => Writing.make(who)
 
@@ -140,6 +154,5 @@ export const writing = (who: Omit<Writing, "kind" | "brand">): ResultCounts => W
  * A confirm whose items are written, with its counts. It is refused unless the counts add up to the rows.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const written = (counts: Omit<Written, "kind" | "brand">): ResultCounts => Written.make(counts)

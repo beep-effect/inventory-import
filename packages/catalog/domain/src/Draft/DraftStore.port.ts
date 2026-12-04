@@ -35,7 +35,6 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  * none for the import: a staged table has one column at least, so no file is not a table of none.
  *
  * @category models
- * @since 0.0.0
  */
 export type DraftCompared = {
   readonly table: O.Option<StagedTable>
@@ -48,18 +47,63 @@ export type DraftCompared = {
  * What `DraftStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface DraftStoreShape {
   /** The organization of the staged import, including before any act. */
   readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>, StorageUnavailable>
   /** One member's decisions, newest decision or undo first, strictly before the cursor when given. */
   readonly mySteps: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Read a member’s history before they decide a row)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+     *
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: DraftStoreShape = yield* DraftStore
+     *   return yield* service.mySteps("ana", 10, 5)(importId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(draftRowsMemory)))
+     *
+     * after // => []
+     * ```
+     */
     (
       by: string,
       before: number,
       take: number
     ): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Read a member’s history before they decide a row)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+     *
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: DraftStoreShape = yield* DraftStore
+     *   return yield* service.mySteps(importId, "ana", 10, 5)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(draftRowsMemory)))
+     *
+     * after // => []
+     * ```
+     */
     (
       self: ImportKey,
       by: string,
@@ -69,7 +113,55 @@ export interface DraftStoreShape {
   }
   /** The undo input for an actor's current decision, identified by its change. */
   readonly undoLevel: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Find whether a member can undo a missing decision)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import * as O from "effect/Option"
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+     *
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: DraftStoreShape = yield* DraftStore
+     *   return yield* service.undoLevel("ana", 3)(importId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(draftRowsMemory)))
+     *
+     * O.isNone(after) // => true
+     * ```
+     */
     (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Find whether a member can undo a missing decision)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import * as O from "effect/Option"
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     * import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+     *
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: DraftStoreShape = yield* DraftStore
+     *   return yield* service.undoLevel(importId, "ana", 3)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(draftRowsMemory)))
+     *
+     * O.isNone(after) // => true
+     * ```
+     */
     (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
   }
   /** The facts earlier inputs of the import wrote, in any order. */
@@ -105,6 +197,5 @@ export interface DraftStoreShape {
  * It never fails: a store that cannot read or write dies, and the host hands the batch again (decision 19).
  *
  * @category services
- * @since 0.0.0
  */
 export class DraftStore extends Context.Service<DraftStore, DraftStoreShape>()($I.id("DraftStore")) {}

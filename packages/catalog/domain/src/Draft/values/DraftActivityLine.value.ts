@@ -17,10 +17,13 @@ import { DraftMatchActivity } from "./DraftMatchActivity.value.ts"
 import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
 
 /**
+ * An upload's Activity line, a reopen's or a removal's, or a match's
+ *
+ * **Details**
+ *
  * Which of the three an Activity line of a draft is.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).pipe(
   $I.annotate("DraftActivityKind", {
@@ -29,6 +32,11 @@ export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).pipe(
 )
 export type DraftActivityKind = typeof DraftActivityKind.Type
 export declare namespace DraftActivityKind {
+  /**
+   * The `DraftActivityKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Upload" | "Import" | "Match"
 }
 
@@ -36,7 +44,6 @@ export declare namespace DraftActivityKind {
  * An Activity line of a draft, read with the union's own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftActivityLine = DraftActivityKind.mapMembers(() =>
   Tuple.make(DraftUploadActivity, DraftActivity, DraftMatchActivity)
@@ -48,5 +55,10 @@ export const DraftActivityLine = DraftActivityKind.mapMembers(() =>
 )
 export type DraftActivityLine = typeof DraftActivityLine.Type
 export declare namespace DraftActivityLine {
+  /**
+   * The `DraftActivityLine` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded
 }

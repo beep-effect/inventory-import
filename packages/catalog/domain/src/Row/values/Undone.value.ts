@@ -11,13 +11,14 @@ import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 
 /**
+ * The last undo a row took
+ *
  * **Details**
  *
  * A row keeps its last undo whatever is decided there afterwards, so the same undo sent again (its answer was lost on
  * the way) is known and answered as the first time, not refused as an undo of a decision the row no longer holds.
  *
  * @category models
- * @since 0.0.0
  */
 export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -27,6 +28,11 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("RowUndone", { description: "The last undo a row took" }))
 ) {}
 export declare namespace Undone {
+  /**
+   * The `Undone` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly step: string
@@ -38,6 +44,5 @@ export declare namespace Undone {
  * No undo: what a row holds until one is taken. No press can match it: a step is never empty.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const noUndo: Undone = Undone.make({ change: 0, step: "", by: "" })

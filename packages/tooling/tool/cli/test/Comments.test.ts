@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -314,10 +315,16 @@ export const other = () => 2
   it.effect(
     "passes a pointer whose decision governs its file or its declaration",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      for (const governs of [["packages/x/src/a.ts"], ["packages/x/src/a.ts#make"]]) {
+      for (const { governs, subject } of [
+        { governs: ["packages/x/src/a.ts"], subject: code },
+        {
+          governs: ["packages/x/src/a.ts#make"],
+          subject: Str.replace("decision: a-choice", "decision: 2026-01-01-a-choice")(code)
+        }
+      ]) {
         const said = yield* run({
           "decisions/2026-01-01-a-choice.md": decision(governs),
-          "packages/x/src/a.ts": code
+          "packages/x/src/a.ts": subject
         })
         expect(said).toEqual([expect.stringContaining("out: decision-pointers:check OK")])
       }

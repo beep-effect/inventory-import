@@ -10,6 +10,10 @@ import { $I } from "../internal/identity.ts"
 import { patchVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
+ * What one act on a group does to each of its rows, as one text
+ *
+ * **Details**
+ *
  * What one act on a group does to each of its rows, as one text: the field it fills and with what, or that the rows
  * are left out. No rule reads inside it.
  *
@@ -23,5 +27,10 @@ export const Patch = S.String.pipe(
 )
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
+  /**
+   * The `Patch` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

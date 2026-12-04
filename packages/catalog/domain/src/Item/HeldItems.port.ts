@@ -21,7 +21,6 @@ import type { HeldByImport } from "./values/HeldByImport.value.ts"
  * What `HeldItems` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface HeldItemsShape {
   /** What the import's confirms wrote in the organization that a take-back can still reach. */
@@ -44,6 +43,5 @@ export interface HeldItemsShape {
  * It never fails: a store that cannot read dies, and the step that read it runs again (decision 19).
  *
  * @category services
- * @since 0.0.0
  */
 export class HeldItems extends Context.Service<HeldItems, HeldItemsShape>()($I.id("HeldItems")) {}

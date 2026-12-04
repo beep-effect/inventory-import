@@ -15,6 +15,10 @@ import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { StagedReplacement } from "./StagedReplacement.value.ts"
 
 /**
+ * The press and its plan as first staged, with the stored revisions and item versions it would replace
+ *
+ * **Details**
+ *
  * The immutable first plan for a press. The import id is held in `plan.draft`.
  *
  * @category models
@@ -37,6 +41,11 @@ export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly br
 ) {}
 
 export declare namespace StagedConfirmPlan {
+  /**
+   * The `StagedConfirmPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: Change.Encoded

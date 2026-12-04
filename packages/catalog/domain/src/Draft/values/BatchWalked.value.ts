@@ -17,6 +17,8 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
+ * A take-back's items walked: its counts, its rows' outcomes and its line
+ *
  * **Details**
  *
  * `change` names the take-back walked, as `BatchTookBack` recorded it; `by` is who took the import back and `byName`
@@ -24,7 +26,6 @@ import { InputPlace } from "./InputPlace.value.ts"
  * recorded.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,6 +47,11 @@ export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique 
   )
 ) {}
 export declare namespace BatchWalked {
+  /**
+   * The `BatchWalked` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: InputPlace.Encoded
     readonly importId: string

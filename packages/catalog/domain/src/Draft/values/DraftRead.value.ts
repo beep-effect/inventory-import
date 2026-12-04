@@ -15,6 +15,8 @@ import { DraftPlace } from "./DraftPlace.value.ts"
 import { DraftStart } from "./DraftStart.value.ts"
 
 /**
+ * The draft's start, its rows, what its matches took back and its place
+ *
  * **Details**
  *
  * What `DraftRows` has written of one import, as `ImportReview` reads it: every row that holds a decision, as it reads
@@ -26,7 +28,6 @@ import { DraftStart } from "./DraftStart.value.ts"
  * `place` carries no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -43,6 +44,11 @@ export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symb
   )
 ) {}
 export declare namespace DraftRead {
+  /**
+   * The `DraftRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>

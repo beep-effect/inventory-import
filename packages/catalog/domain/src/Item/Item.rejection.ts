@@ -12,6 +12,8 @@ import * as Domain from "@alchemy.run/domain"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * No item is stored under this key in the sender's organization
+ *
  * **Details**
  *
  * A replace found no item stored under the key (never created, or removed by a take-back), or the key names another
@@ -20,7 +22,6 @@ import { $I } from "../internal/identity.ts"
  * key that is not theirs. Only the server sends an item's commands, so no person reads it and it carries no sentence.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ItemNotFound extends Domain.Rejection(
   "ItemNotFound",
@@ -31,8 +32,8 @@ export class ItemNotFound extends Domain.Rejection(
   })
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
-   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 }

@@ -1,11 +1,10 @@
 /**
  * How the import endpoints that read D1 first (Confirm, Take back, Remove, and the reopen they depend on, and a request
- * for suggestions) record their command in the catalog's model, as the signed-in person, and what a press names (Benjamin, 2026-11-29: "Three HTTP
- * endpoints"). The site's Worker gives it; a server run without a model gives none, and the endpoints then write only
- * what they write today. Each send waits until `DraftRows` has written the event, so the view the endpoint answers
- * names the import's new last change. The one thing not to break: a refusal of the model is answered before anything
- * is written to D1, and every send carries the press's own command id, so a press sent again is answered with the
- * first receipt.
+ * for suggestions) record their command in the catalog's model, as the signed-in person, and what a press names. The
+ * site's Worker gives it; a server run without a model gives none, and the endpoints then write only what they write
+ * today. Each send waits until `DraftRows` has written the event, so the view the endpoint answers names the import's
+ * new last change. The one thing not to break: a refusal of the model is answered before anything is written to D1, and
+ * every send carries the press's own command id, so a press sent again is answered with the first receipt.
  *
  * @packageDocumentation
  */

@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -87,35 +86,76 @@ export declare namespace FieldInfo {
 }
 
 /**
+ * Names shown for inventory fields in screens and row explanations.
+ *
+ * @category constants
+ */
+export const fieldLabels: Readonly<Record<Field, string>> = {
+  sku: "SKU",
+  name: "Name",
+  description: "Description",
+  category: "Category",
+  uom: "Unit of measure",
+  unitCost: "Unit cost",
+  quantityOnHand: "Quantity on hand",
+  reorderPoint: "Reorder point",
+  isActive: "Active",
+  lotTracked: "Lot tracked",
+  tags: "Tags",
+  firstReceivedOn: "First received",
+  discontinuedOn: "Discontinued on",
+  dimensions: "Dimensions",
+  vendors: "Vendors"
+}
+
+/**
+ * Each field as a sentence names it after its first word. SKU keeps its capitals.
+ *
+ * @category constants
+ */
+export const fieldWords: Readonly<Record<Field, string>> = {
+  sku: "SKU",
+  name: "name",
+  description: "description",
+  category: "category",
+  uom: "unit of measure",
+  unitCost: "unit cost",
+  quantityOnHand: "quantity on hand",
+  reorderPoint: "reorder point",
+  isActive: "active",
+  lotTracked: "lot tracked",
+  tags: "tags",
+  firstReceivedOn: "first received",
+  discontinuedOn: "discontinued on",
+  dimensions: "dimensions",
+  vendors: "vendors"
+}
+
+/**
  * The registry of the fields: each field's label, its word in a sentence and whether it is required, written out so
  * no code changes a label's case. Every reason uses these, never the property name.
  */
 export const fieldInfo: (field: Field) => FieldInfo = Field.match({
-  sku: () => FieldInfo.make({ label: "SKU", word: "SKU", required: true }),
-  name: () => FieldInfo.make({ label: "Name", word: "name", required: true }),
-  description: () => FieldInfo.make({ label: "Description", word: "description", required: false }),
-  category: () => FieldInfo.make({ label: "Category", word: "category", required: true }),
-  uom: () => FieldInfo.make({ label: "Unit of measure", word: "unit of measure", required: true }),
-  unitCost: () => FieldInfo.make({ label: "Unit cost", word: "unit cost", required: true }),
-  quantityOnHand: () => FieldInfo.make({ label: "Quantity on hand", word: "quantity on hand", required: false }),
-  reorderPoint: () => FieldInfo.make({ label: "Reorder point", word: "reorder point", required: false }),
-  isActive: () => FieldInfo.make({ label: "Active", word: "active", required: false }),
-  lotTracked: () => FieldInfo.make({ label: "Lot tracked", word: "lot tracked", required: false }),
-  tags: () => FieldInfo.make({ label: "Tags", word: "tags", required: false }),
-  firstReceivedOn: () => FieldInfo.make({ label: "First received", word: "first received", required: false }),
-  discontinuedOn: () => FieldInfo.make({ label: "Discontinued on", word: "discontinued on", required: false }),
-  dimensions: () => FieldInfo.make({ label: "Dimensions", word: "dimensions", required: false }),
-  vendors: () => FieldInfo.make({ label: "Vendors", word: "vendors", required: false })
+  sku: () => FieldInfo.make({ label: fieldLabels.sku, word: fieldWords.sku, required: true }),
+  name: () => FieldInfo.make({ label: fieldLabels.name, word: fieldWords.name, required: true }),
+  description: () => FieldInfo.make({ label: fieldLabels.description, word: fieldWords.description, required: false }),
+  category: () => FieldInfo.make({ label: fieldLabels.category, word: fieldWords.category, required: true }),
+  uom: () => FieldInfo.make({ label: fieldLabels.uom, word: fieldWords.uom, required: true }),
+  unitCost: () => FieldInfo.make({ label: fieldLabels.unitCost, word: fieldWords.unitCost, required: true }),
+  quantityOnHand: () =>
+    FieldInfo.make({ label: fieldLabels.quantityOnHand, word: fieldWords.quantityOnHand, required: false }),
+  reorderPoint: () =>
+    FieldInfo.make({ label: fieldLabels.reorderPoint, word: fieldWords.reorderPoint, required: false }),
+  isActive: () => FieldInfo.make({ label: fieldLabels.isActive, word: fieldWords.isActive, required: false }),
+  lotTracked: () => FieldInfo.make({ label: fieldLabels.lotTracked, word: fieldWords.lotTracked, required: false }),
+  tags: () => FieldInfo.make({ label: fieldLabels.tags, word: fieldWords.tags, required: false }),
+  firstReceivedOn: () =>
+    FieldInfo.make({ label: fieldLabels.firstReceivedOn, word: fieldWords.firstReceivedOn, required: false }),
+  discontinuedOn: () =>
+    FieldInfo.make({ label: fieldLabels.discontinuedOn, word: fieldWords.discontinuedOn, required: false }),
+  dimensions: () => FieldInfo.make({ label: fieldLabels.dimensions, word: fieldWords.dimensions, required: false }),
+  vendors: () => FieldInfo.make({ label: fieldLabels.vendors, word: fieldWords.vendors, required: false })
 })
-
-/** The words the screens use for each field (`fieldInfo`'s label). Every reason uses these, never the property name. */
-export const fieldLabels: Readonly<Record<Field, string>> = R.map(Field.Enum, (field) => fieldInfo(field).label)
-
-/**
- * Each field as a sentence names it after its first word ("Type the unit of measure", "quantity on hand is a whole
- * number"): `fieldInfo`'s word, the label in lower case. SKU keeps its capitals.
- */
-export const fieldWords: Readonly<Record<Field, string>> = R.map(Field.Enum, (field) => fieldInfo(field).word)
 
 /** Fields an item must have, in the order the screens list them. A file with no column for one of these cannot produce a ready row. */
 export const requiredFields: ReadonlyArray<Field> = A.filter(fields, (field) => fieldInfo(field).required)

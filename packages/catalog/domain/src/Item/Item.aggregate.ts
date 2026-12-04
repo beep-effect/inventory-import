@@ -1,14 +1,15 @@
 /**
- * One inventory item of one organization as its own instance (Benjamin, 2026-11-22, decision 17: "Yes, each item an
- * object"), keyed by the organization and the key of its SKU, so "one item per SKU" holds because the SKU is the
- * instance. It holds the item's whole record as one text and the version: the id of the change that made the record,
- * never a counter. An import's confirm creates it, or replaces it on the version its plan saw; a take-back removes
- * what it created and puts back what it replaced, each only while the item is on the version that import left, so
- * take-backs in turn walk back through any number of replaces, latest first. An item changed since, or not stored
- * any more, is kept as it is (Benjamin, 2026-11-29, "Accept, reply Kept"): the command is accepted, records nothing
- * and answers `Kept`, so the take-back can name it. The item keeps no history:
- * the event of a replace carries what it put aside. This is trial 8 of research 07 without the edit, which joins at
- * move 4. Nothing sends these commands yet, and no Api a browser reaches lists them.
+ * One inventory item of one organization as its own instance, keyed by the organization and the key of its SKU, so "one
+ * item per SKU" holds because the SKU is the instance. It holds the item's whole record as one text and the version:
+ * the id of the change that made the record, never a counter. An import's confirm creates it, or replaces it on the
+ * version its plan saw; a take-back removes what it created and puts back what it replaced, each only while the item is
+ * on the version that import left, so take-backs in turn walk back through any number of replaces, latest first. An
+ * item changed since, or not stored any more, is kept as it is: the command is accepted, records nothing and answers
+ * `Kept`, so the take-back can name it. The item keeps no history: the event of a replace carries what it put aside.
+ * This is trial 8 of research 07 without the edit, which joins at move 4. Nothing sends these commands yet, and no Api
+ * a browser reaches lists them.
+ *
+ * **Details**
  *
  * Verify reads the code of the files listed here, not only their types: the `.command.ts` decides, the `.event.ts`
  * evolves and the `.transition.ts` rules. A case is told by its schema's own guard (`ItemState.guards`,
@@ -49,13 +50,14 @@ import * as ItemReplaced from "./events/ItemReplaced.event.ts"
 import * as ItemRestored from "./events/ItemRestored.event.ts"
 
 /**
+ * One inventory item of one organization: its record, and the version every change of it names
+ *
  * **Details**
  *
  * An item is created, replaced, restored and removed, each only on the version its command names. Its id is its
  * organization's id and its SKU's key with a `/` between (`itemKeyOf`).
  *
  * @category models
- * @since 0.0.0
  */
 export class Item extends Domain.Aggregate(
   "Item",

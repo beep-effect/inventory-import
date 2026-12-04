@@ -1,8 +1,8 @@
 /**
  * How the Result step's numbers and rows are read from what is stored: the rules both stores of `ImportResultStore`
- * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over the tables `ImportBatches` writes there. The one thing not to
- * break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until written"), and each count is a
- * tally of the rows of its outcome, so the counts add up to the file's rows and to what the paged rows say.
+ * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over the tables `ImportBatches` writes
+ * there. The one thing not to break: nothing is counted before it is stored, and each count is a tally of the rows of
+ * its outcome, so the counts add up to the file's rows and to what the paged rows say.
  *
  * @packageDocumentation
  */
@@ -25,10 +25,17 @@ import { StoredResult } from "./values/StoredResult.value.ts"
  * The Result step's numbers from what is stored: no confirm, a confirm being written with no count, or each count the
  * rows of its outcome.
  *
- * @category getters
- * @example resultCountsOf(NotConfirmedResult.make({})) // notConfirmed
+ * **Example** (Keep a never-confirmed import distinct from a written result)
  *
- * @since 0.0.0
+ * ```ts
+ * import { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+ * import { resultCountsOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
+ *
+ * resultCountsOf(StoredResult.cases.NotConfirmed.make({})).kind
+ * // => "NotConfirmed"
+ * ```
+ *
+ * @category getters
  */
 export const resultCountsOf = (latest: StoredResult): ResultCounts =>
   StoredResult.match(latest, {
@@ -58,10 +65,27 @@ const cursorOf = S.decodeUnknownOption(Cursor)
  * next row; `null` on the last page. A cursor this query never handed out reads as past the end: an empty last page,
  * never the rows again from the start.
  *
- * @category getters
- * @example outcomesPageOf({ rows, after: undefined, take: 2 }) // the first two rows, cursor "2" when there are more
+ * **Example** (Resume after the first two rows)
  *
- * @since 0.0.0
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+ * import { outcomesPageOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
+ *
+ * const rows = A.map([2, 3, 4], (rowNumber) =>
+ *   RowOutcome.cases.Created.make({ rowNumber, part: O.none(), sku: "BLT-0008", name: "Steel bolt" })
+ * )
+ * const first = outcomesPageOf({ rows, after: undefined, take: 2 })
+ * const last = outcomesPageOf({ rows, after: first.cursor ?? undefined, take: 2 })
+ *
+ * A.map(first.entries, (row) => row.rowNumber) // => [2, 3]
+ * first.cursor // => "2"
+ * A.map(last.entries, (row) => row.rowNumber) // => [4]
+ * last.cursor // => null
+ * ```
+ *
+ * @category getters
  */
 export const outcomesPageOf = (asked: {
   readonly rows: ReadonlyArray<RowOutcome>
@@ -86,7 +110,6 @@ export const outcomesPageOf = (asked: {
  * What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out.
  *
  * @category getters
- * @since 0.0.0
  */
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
   outcomeOf({

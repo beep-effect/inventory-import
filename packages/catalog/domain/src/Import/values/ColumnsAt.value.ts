@@ -18,13 +18,14 @@ import { Change } from "../../values/Change.value.ts"
 import { FieldColumns, columnRead } from "./FieldColumns.value.ts"
 
 /**
+ * What filled each field from one matching of an import on
+ *
  * **Details**
  *
  * One matching of an import: its number (0 as staged, one more at each match), the change that recorded it (0 for the
  * staging, which is no change) and what filled each field from then on.
  *
  * @category models
- * @since 0.0.0
  */
 export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,6 +37,11 @@ export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand:
   }).pipe($I.annotate("MatchingColumns", { description: "What filled each field from one matching of an import on" }))
 ) {}
 export declare namespace MatchingColumns {
+  /**
+   * The `MatchingColumns` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly matching: number
     readonly change: number
@@ -44,12 +50,13 @@ export declare namespace MatchingColumns {
 }
 
 /**
+ * What filled each field at every matching of one import, oldest first
+ *
  * **Details**
  *
  * Every matching of one import, oldest first: the staging's, then one a match.
  *
  * @category models
- * @since 0.0.0
  */
 export const ColumnsAt = S.Array(MatchingColumns).pipe(
   $I.annotate("ColumnsAt", {
@@ -58,6 +65,11 @@ export const ColumnsAt = S.Array(MatchingColumns).pipe(
 )
 export type ColumnsAt = typeof ColumnsAt.Type
 export declare namespace ColumnsAt {
+  /**
+   * The `ColumnsAt` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<MatchingColumns.Encoded>
 }
 
@@ -66,15 +78,61 @@ export declare namespace ColumnsAt {
  * before it, since columns change only at a match. None when the list has no such matching, as for a field that reads
  * no column.
  *
+ * **Details**
+ *
+ * `readAt(columnsAt, { matching: 1, columnCount: 12 })("sku")` gives `O.some(2)`.
+ *
  * @category getters
- * @example readAt(columnsAt, { matching: 1, columnCount: 12 })("sku") // O.some(2)
- * @since 0.0.0
  */
 export const readAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Read the SKU column at the matching the act saw)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   * import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   *
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const columnsAt = [
+   *   MatchingColumns.make({ matching: 0, change: 0, columns: fieldColumnsOf([]) }),
+   *   MatchingColumns.make({ matching: 1, change: 4, columns })
+   * ]
+   * const after = readAt({ matching: 1, columnCount: 12 })(columnsAt)
+   *
+   * const sku = after("sku")
+   * O.isSome(sku) && sku.value // => 2
+   * ```
+   */
   (at: {
     readonly matching: number
     readonly columnCount: number
   }): (columnsAt: ColumnsAt) => (field: Field) => O.Option<number>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the SKU column at the matching the act saw)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   * import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   *
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const columnsAt = [
+   *   MatchingColumns.make({ matching: 0, change: 0, columns: fieldColumnsOf([]) }),
+   *   MatchingColumns.make({ matching: 1, change: 4, columns })
+   * ]
+   * const after = readAt(columnsAt, { matching: 1, columnCount: 12 })
+   *
+   * const sku = after("sku")
+   * O.isSome(sku) && sku.value // => 2
+   * ```
+   */
   (
     columnsAt: ColumnsAt,
     at: { readonly matching: number; readonly columnCount: number }

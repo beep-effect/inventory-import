@@ -18,12 +18,13 @@ import * as ImportState from "../Import.state.ts"
 import * as SuggestionRecorded from "../events/SuggestionRecorded.event.ts"
 
 /**
+ * Record that a suggestion was asked for; it changes no decision
+ *
  * **Details**
  *
  * It names only the import: the suggestion itself is not recorded, only that one was asked for.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RecordSuggestion",
@@ -42,7 +43,6 @@ export class Command extends Domain.Command(
  * then `NotOpen`. The event names the agent that acted for the person, and no agent when the person acted alone.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide = Effect.fn("Import.RecordSuggestion")(function* (
   s: ImportState.State

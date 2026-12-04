@@ -34,8 +34,16 @@ export const abandonedAfterMinutes = 60
  * How many rows a CSV probably has, from how far its text has been read: never fewer than the rows already read, and
  * exactly those rows once all the text has been read.
  *
+ * **Example** (Estimating row count after reading a quarter of the file)
+ *
+ * ```ts
+ * import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * rowsAbout({ rowsRead: 12400, charsRead: 1_100_000, charsTotal: 4_400_000 })
+ * // => 49600
+ * ```
+ *
  * @category getters
- * @example rowsAbout({ rowsRead: 12400, charsRead: 1_100_000, charsTotal: 4_400_000 }) // 49600
  */
 export const rowsAbout = (input: {
   readonly rowsRead: number
@@ -50,8 +58,16 @@ export const rowsAbout = (input: {
  * Rows the server holds: the pieces it acknowledged, each counted once however often it was sent, so a piece sent
  * again after a lost answer never counts twice.
  *
+ * **Example** (Counting each acknowledged chunk once)
+ *
+ * ```ts
+ * import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * savedRows({ chunkSizes: [500, 500, 200], acknowledged: [0, 0, 2] })
+ * // => 700
+ * ```
+ *
  * @category getters
- * @example savedRows({ chunkSizes: [500, 500, 200], acknowledged: [0, 0, 2] }) // 700
  */
 export const savedRows = (input: {
   readonly chunkSizes: ReadonlyArray<number>
@@ -61,9 +77,20 @@ export const savedRows = (input: {
 /**
  * The rows of a staged file in the pieces they travel and are stored in, in order.
  *
+ * **Example** (Keep file order across upload chunks)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * const rows = A.makeBy(1200, (index) => StagedRow.make({ rowNumber: index + 2, cells: [] }))
+ * const chunks = uploadChunks({ rows })
+ * A.map(chunks, (chunk) => chunk.length) // => [500, 500, 200]
+ * A.map(chunks, (chunk) => chunk[0]?.rowNumber) // => [2, 502, 1002]
+ * ```
+ *
  * @category getters
- * @example
- * uploadChunks({ rows }) // 1,200 rows: pieces of 500, 500 and 200, in file order
  */
 export const uploadChunks = (input: {
   readonly rows: ReadonlyArray<StagedRow>
@@ -74,11 +101,28 @@ export const uploadChunks = (input: {
  * 0 to `chunkCount - 1` once, the rows adding up to `rowCount`, and row numbers rising from one piece to the next (a
  * row sent twice, in two pieces, would otherwise become two rows).
  *
+ * **Details**
+ *
+ * `chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 2, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }] }] })`
+ * O.some of the problem "Part of \"items.csv\" did not reach the server."
+ *
+ * **Example** (Accept the complete upload and detect a missing chunk)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * const fileName = "items.csv"
+ * const complete = [{ seq: 0, rows: [{ rowNumber: 2 }, { rowNumber: 3 }] }]
+ * const partial = [{ seq: 0, rows: [{ rowNumber: 2 }] }]
+ *
+ * chunkProblem({ fileName, rowCount: 2, chunkCount: 1, chunks: complete }) // => O.none()
+ * const problem = chunkProblem({ fileName, rowCount: 2, chunkCount: 2, chunks: partial })
+ * O.isSome(problem) && problem.value.problem
+ * // => 'Part of "items.csv" did not reach the server.'
+ * ```
+ *
  * @category getters
- * @example
- * chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 1, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }, { rowNumber: 3 }] }] }) // O.none()
- * chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 2, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }] }] })
- * // O.some of the problem "Part of \"items.csv\" did not reach the server."
  */
 export const chunkProblem = (input: {
   readonly fileName: string

@@ -13,6 +13,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The save was written; or nothing was, because the import was no longer open, because a column was matched again since the choices its decisions were judged against, because the draft moved on from the revision its rows that waited were compared at, or because a stored item that judgement read changed since
+ *
+ * **Details**
+ *
  * What a save of decisions did.
  *
  * @category models
@@ -25,6 +29,11 @@ export const DecidedKind = LiteralKit(["Saved", "Closed", "Rematched", "Moved", 
 )
 export type DecidedKind = typeof DecidedKind.Type
 export declare namespace DecidedKind {
+  /**
+   * The `DecidedKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Saved" | "Closed" | "Rematched" | "Moved" | "ItemsChanged"
 }
 
@@ -72,6 +81,10 @@ class DecisionsItemsChanged extends S.Opaque<DecisionsItemsChanged, { readonly b
 ) {}
 
 /**
+ * What a save of decisions did
+ *
+ * **Details**
+ *
  * What a save of decisions did: written (at which revision, and whether it moved the draft), or why not. Told apart
  * with `Decided.match` or its `guards`.
  *
@@ -82,6 +95,11 @@ export const Decided = DecidedKind.mapMembers(() =>
 ).pipe($I.annotate("Decided", { description: "What a save of decisions did" }), S.toTaggedUnion("kind"))
 export type Decided = typeof Decided.Type
 export declare namespace Decided {
+  /**
+   * The `Decided` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Saved"; readonly revision: number; readonly changed: boolean }
     | { readonly kind: "Closed" }

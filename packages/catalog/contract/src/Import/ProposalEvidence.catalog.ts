@@ -237,14 +237,14 @@ export const proposalEvidence = {
     }),
 
     DayFirst: modelEntry({
-      text: "{$dates} solo pueden ser con el día primero (como 13/04), y ninguna puede ser solo con el mes primero.",
+      text: "{$dates} interpretarse solo con el día primero (como 13/04), y ninguna puede interpretarse solo con el mes primero.",
       sourceHash: "48978089fcba92d92baa25684168616dd9c76460f41d9ed1fde70cd74ca6b2c5",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
       reviewed: false
     }),
     MonthFirst: modelEntry({
-      text: "{$dates} solo pueden ser con el mes primero (como 04/13), y ninguna puede ser solo con el día primero.",
+      text: "{$dates} interpretarse solo con el mes primero (como 04/13), y ninguna puede interpretarse solo con el día primero.",
       sourceHash: "af47364f9ff3adf66878d010fd257d2b86837779e070220d276a861323cee5c4",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",

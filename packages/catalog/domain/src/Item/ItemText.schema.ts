@@ -14,11 +14,14 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The key a SKU is compared by: the SKU with no spaces, in upper case
+ *
+ * **Details**
+ *
  * The key a SKU is compared by, as the item's commands take it: the text the contract's `skuKey` gives (no spaces,
  * upper case), bounded and not matched against the SKU's pattern, for the reason `ImportKey` gives.
  *
  * @category models
- * @since 0.0.0
  */
 export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("SkuKey", {
@@ -27,15 +30,23 @@ export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 )
 export type SkuKey = typeof SkuKey.Type
 export declare namespace SkuKey {
+  /**
+   * The `SkuKey` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The text of an organization's id: one to 64 characters
+ *
+ * **Details**
+ *
  * An organization's id as the item's commands take it: the text of the kernel's `OrganizationId`, never empty, so the
  * instance a command names is always one organization's.
  *
  * @category models
- * @since 0.0.0
  */
 export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("OrganizationKey", {
@@ -44,6 +55,11 @@ export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64
 )
 export type OrganizationKey = typeof OrganizationKey.Type
 export declare namespace OrganizationKey {
+  /**
+   * The `OrganizationKey` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -56,23 +72,23 @@ export declare namespace OrganizationKey {
  * the same key reach the same item, and are decided one after the other.
  *
  * @category converting
- * @since 0.0.0
  */
 export const itemKeyOf = (item: { readonly organizationId: string; readonly sku: string }): string =>
   `${item.organizationId}/${item.sku}`
 
 /**
- * The id of the change that made an item's record what it is: a text its sender gives, new for every create and
- * every replace.
+ * The id of the change that made an item's record what it is; never a counter
  *
  * **Details**
+ *
+ * The id of the change that made an item's record what it is: a text its sender gives, new for every create and
+ * every replace.
  *
  * A restore puts back the version the replace found, so the import that made that version can still take its own
  * change back. A counter cannot do that: one that restarts would let a late removal naming 1 meet another import's
  * create.
  *
  * @category models
- * @since 0.0.0
  */
 export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("Version", {
@@ -81,10 +97,19 @@ export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 )
 export type Version = typeof Version.Type
 export declare namespace Version {
+  /**
+   * The `Version` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * An item's whole record, as one text
+ *
+ * **Details**
+ *
  * An item's whole record as the one text an encoder writes for it: its SKU, name, category, unit, cost as digits,
  * stock numbers, switches, tags, dates, dimensions and vendors. Bounded as a row's decision is (`Flags`): what one
  * row's fifteen fields may hold.
@@ -95,7 +120,6 @@ export declare namespace Version {
  * the prover does not read them. They stay the contract's schema and the table's checks.
  *
  * @category models
- * @since 0.0.0
  */
 export const Fields = S.String.check(S.isMaxLength(600_000)).pipe(
   $I.annotate("Fields", {
@@ -104,14 +128,22 @@ export const Fields = S.String.check(S.isMaxLength(600_000)).pipe(
 )
 export type Fields = typeof Fields.Type
 export declare namespace Fields {
+  /**
+   * The `Fields` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * One confirm of an import, as its sender names it
+ *
+ * **Details**
+ *
  * One confirm of an import, as its sender names it: what a take-back names. Bounded, and compared only.
  *
  * @category models
- * @since 0.0.0
  */
 export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("ConfirmKey", {
@@ -120,14 +152,22 @@ export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pi
 )
 export type ConfirmKey = typeof ConfirmKey.Type
 export declare namespace ConfirmKey {
+  /**
+   * The `ConfirmKey` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The number of the file's row an item came from
+ *
+ * **Details**
+ *
  * The number of the file's row an item came from: 1 or more.
  *
  * @category models
- * @since 0.0.0
  */
 export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("SourceRow", {
@@ -136,14 +176,22 @@ export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
 )
 export type SourceRow = typeof SourceRow.Type
 export declare namespace SourceRow {
+  /**
+   * The `SourceRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
 /**
+ * Which item of its row this is; 0 when the row holds one
+ *
+ * **Details**
+ *
  * Which item of its row an item is, when the row holds several: 0 for a row that holds one.
  *
  * @category models
- * @since 0.0.0
  */
 export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("SourcePart", {
@@ -152,5 +200,10 @@ export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 )
 export type SourcePart = typeof SourcePart.Type
 export declare namespace SourcePart {
+  /**
+   * The `SourcePart` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

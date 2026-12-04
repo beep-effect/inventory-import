@@ -17,10 +17,13 @@ import { $I } from "../internal/identity.ts"
 import { TakeBackItems } from "./TakeBackItems.saga.ts"
 
 /**
+ * Start walking the items of a committed take-back
+ *
+ * **Details**
+ *
  * Every committed take-back starts at most one walk, keyed by the import and the take-back's change.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakeBackItemsOnTakenBack extends Domain.Policy(
   "TakeBackItemsOnTakenBack",
@@ -32,7 +35,6 @@ export class TakeBackItemsOnTakenBack extends Domain.Policy(
  * Starts the walk without waiting for its result, acting as the member who took the import back (the event's `by`).
  *
  * @category layers
- * @since 0.0.0
  */
 export const TakeBackItemsOnTakenBackLive = TakeBackItemsOnTakenBack.toLayer(
   Effect.gen(function* () {

@@ -40,11 +40,15 @@ import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
-/** @category constants */
+/**
+ * The explanation given when the rules answer because no model key is set.
+ *
+ * @category constants
+ */
 export const noKey = "No AI key is set, so the rules answered."
 
 /**
- * What an answer says when AI is turned off, with a key set or not (the orchestrator's words, 2026-12-01).
+ * What an answer says when AI is turned off, with a key set or not.
  *
  * @category constants
  */
@@ -52,7 +56,7 @@ export const turnedOff = "AI is turned off, so the rules answered."
 
 /**
  * What an answer says when the table's columns and their values are too long to send to the model. The request is
- * refused before the day's allowance is touched, so it costs nothing (Benjamin, 2026-11-30).
+ * refused before the day's allowance is touched, so it costs nothing.
  *
  * @category constants
  */
@@ -76,7 +80,11 @@ const answeredByRules = (reason: string): AnsweredBy => AnsweredBy.cases.Rules.m
 /** What the assistant says when the model changed nothing and gave no words of its own for why. */
 const nothingToChange = "The model found nothing in that request to change in the view."
 
-/** @category getters */
+/**
+ * Read the request with the table rules and explain why the model did not answer.
+ *
+ * @category getters
+ */
 export const answerByRules = (input: { readonly request: ViewRequest; readonly why: string }): ViewOutcome => {
   const { request, why } = input
   const read = readByRules({ prompt: request.prompt, columns: request.columns, searchable: request.searchable })

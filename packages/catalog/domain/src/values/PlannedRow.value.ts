@@ -22,6 +22,10 @@ import { Sentence } from "../Confirm/values/Sentence.value.ts"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A changed value a confirm will record
+ *
+ * **Details**
+ *
  * A value of a ready row that differs from its file, and who decided it when a person did.
  *
  * @category models
@@ -37,6 +41,11 @@ export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: uni
   }).pipe($I.annotate("PlannedChange", { description: "A changed value a confirm will record" }))
 ) {}
 export declare namespace PlannedChange {
+  /**
+   * The `PlannedChange` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: Change.Encoded
     readonly decidedByName: O.Option<string>
@@ -44,6 +53,10 @@ export declare namespace PlannedChange {
 }
 
 /**
+ * Create the item, replace the stored one, skip it as already there, or leave it out
+ *
+ * **Details**
+ *
  * The four things a confirm does with an item of the file.
  *
  * @category models
@@ -55,6 +68,11 @@ export const PlannedStatus = LiteralKit(["Ready", "Update", "Already", "NotImpor
 )
 export type PlannedStatus = typeof PlannedStatus.Type
 export declare namespace PlannedStatus {
+  /**
+   * The `PlannedStatus` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Ready" | "Update" | "Already" | "NotImported"
 }
 
@@ -88,7 +106,11 @@ const reason = S.Union([OutcomeReason.cases.RowReasons, Sentence.check(S.isMaxLe
   S.annotateKey({ description: "Every reason the row is not imported, joined: what the not-imported rows store" })
 )
 
-/** @category models */
+/**
+ * The row becomes a new item
+ *
+ * @category models
+ */
 export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Ready"), ...written }).pipe(
     $I.annotate("PlannedReady", {
@@ -97,6 +119,11 @@ export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: uniqu
   )
 ) {}
 export declare namespace PlannedReady {
+  /**
+   * The `PlannedReady` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Ready"
     readonly rowNumber: RowNumber.Encoded
@@ -108,7 +135,11 @@ export declare namespace PlannedReady {
   }
 }
 
-/** @category models */
+/**
+ * The row replaces the stored item with its SKU, as the person chose
+ *
+ * @category models
+ */
 export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Update"), ...written }).pipe(
     $I.annotate("PlannedUpdate", {
@@ -117,6 +148,11 @@ export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: uni
   )
 ) {}
 export declare namespace PlannedUpdate {
+  /**
+   * The `PlannedUpdate` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Update"
     readonly rowNumber: RowNumber.Encoded
@@ -128,7 +164,11 @@ export declare namespace PlannedUpdate {
   }
 }
 
-/** @category models */
+/**
+ * The row says what is stored already: nothing is written for it
+ *
+ * @category models
+ */
 export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Already"), ...place, reason }).pipe(
     $I.annotate("PlannedAlready", {
@@ -137,6 +177,11 @@ export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: u
   )
 ) {}
 export declare namespace PlannedAlready {
+  /**
+   * The `PlannedAlready` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Already"
     readonly rowNumber: RowNumber.Encoded
@@ -147,7 +192,11 @@ export declare namespace PlannedAlready {
   }
 }
 
-/** @category models */
+/**
+ * The row is left out: by the person, or because nobody settled it
+ *
+ * @category models
+ */
 export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("NotImported"), ...place, reason, decidedBy: DecidedBy }).pipe(
     $I.annotate("PlannedNotImported", {
@@ -156,6 +205,11 @@ export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly 
   )
 ) {}
 export declare namespace PlannedNotImported {
+  /**
+   * The `PlannedNotImported` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "NotImported"
     readonly rowNumber: RowNumber.Encoded
@@ -168,6 +222,10 @@ export declare namespace PlannedNotImported {
 }
 
 /**
+ * What a confirm does with one item of the file
+ *
+ * **Details**
+ *
  * What a confirm does with one item of the file, by `status`.
  *
  * @category models
@@ -180,6 +238,11 @@ export const PlannedRow = PlannedStatus.mapMembers(() =>
 )
 export type PlannedRow = typeof PlannedRow.Type
 export declare namespace PlannedRow {
+  /**
+   * The `PlannedRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | PlannedReady.Encoded
     | PlannedUpdate.Encoded

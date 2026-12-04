@@ -12,12 +12,15 @@ import { Change } from "../../values/Change.value.ts"
 import { DraftStanding } from "./DraftStanding.value.ts"
 
 /**
+ * The last change of an import written whole, and where the import stood there
+ *
+ * **Details**
+ *
  * The import's place: the last change every input of which has been written, and where the import stood there. An act
  * on a group is two events, the import's count and the group's rows, and the place passes its change only once both
  * are written.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftPlace extends S.Opaque<DraftPlace, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -30,6 +33,11 @@ export class DraftPlace extends S.Opaque<DraftPlace, { readonly brand: unique sy
   )
 ) {}
 export declare namespace DraftPlace {
+  /**
+   * The `DraftPlace` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly standing: DraftStanding.Encoded

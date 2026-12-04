@@ -29,10 +29,13 @@ import { HistoryRow } from "./HistoryRow.value.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
+ * Whether a write stages the import, records an act, reopens it or removes it
+ *
+ * **Details**
+ *
  * Which kind of input a write is.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Removed"]).pipe(
   $I.annotate("DraftWriteKindName", {
@@ -41,14 +44,22 @@ export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Re
 )
 export type DraftWriteKindName = typeof DraftWriteKindName.Type
 export declare namespace DraftWriteKindName {
+  /**
+   * The `DraftWriteKindName` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Staged" | "Acted" | "Reopened" | "Removed"
 }
 
 /**
+ * A write that stages the import
+ *
+ * **Details**
+ *
  * A write that stages the import: the draft's start, and whether staging must consume an unfinished upload.
  *
  * @category models
- * @since 0.0.0
  */
 export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,6 +69,11 @@ export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique 
   }).pipe($I.annotate("StagedWrite", { description: "A write that stages the import" }))
 ) {}
 export declare namespace StagedWrite {
+  /**
+   * The `StagedWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Staged"
     readonly start: DraftStart.Encoded
@@ -66,10 +82,13 @@ export declare namespace StagedWrite {
 }
 
 /**
+ * A write of an ordinary input of the review
+ *
+ * **Details**
+ *
  * A write of an ordinary input: an act, an undo, a match, a confirm.
  *
  * @category models
- * @since 0.0.0
  */
 export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Acted") }).pipe(
@@ -79,16 +98,24 @@ export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique sy
   )
 ) {}
 export declare namespace ActedWrite {
+  /**
+   * The `ActedWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Acted"
   }
 }
 
 /**
+ * A write that reopens the import
+ *
+ * **Details**
+ *
  * A write that reopens the import, with its Activity line.
  *
  * @category models
- * @since 0.0.0
  */
 export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -97,6 +124,11 @@ export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: uni
   }).pipe($I.annotate("ReopenedWrite", { description: "A write that reopens the import" }))
 ) {}
 export declare namespace ReopenedWrite {
+  /**
+   * The `ReopenedWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Reopened"
     readonly activity: DraftActivity.Encoded
@@ -104,10 +136,13 @@ export declare namespace ReopenedWrite {
 }
 
 /**
+ * A write that removes the import's draft rows
+ *
+ * **Details**
+ *
  * A write that removes the import: its Activity line, and the draft's stored rows cleared.
  *
  * @category models
- * @since 0.0.0
  */
 export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -116,6 +151,11 @@ export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: uniqu
   }).pipe($I.annotate("RemovedWrite", { description: "A write that removes the import's draft rows" }))
 ) {}
 export declare namespace RemovedWrite {
+  /**
+   * The `RemovedWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Removed"
     readonly activity: DraftActivity.Encoded
@@ -126,7 +166,6 @@ export declare namespace RemovedWrite {
  * Which kind of input a write is, with what that kind alone carries, read with the union's own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
   Tuple.make(StagedWrite, ActedWrite, ReopenedWrite, RemovedWrite)
@@ -139,10 +178,17 @@ export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
 )
 export type DraftWriteKind = typeof DraftWriteKind.Type
 export declare namespace DraftWriteKind {
+  /**
+   * The `DraftWriteKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = StagedWrite.Encoded | ActedWrite.Encoded | ReopenedWrite.Encoded | RemovedWrite.Encoded
 }
 
 /**
+ * What one input of an import's review writes
+ *
  * **Details**
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
@@ -156,7 +202,6 @@ export declare namespace DraftWriteKind {
  * `place` and `at` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -195,6 +240,11 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
     })
 }
 export declare namespace DraftWrite {
+  /**
+   * The `DraftWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importId: string
     readonly kind: DraftWriteKind.Encoded

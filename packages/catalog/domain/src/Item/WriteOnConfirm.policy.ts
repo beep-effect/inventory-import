@@ -21,6 +21,10 @@ import { $I } from "../internal/identity.ts"
 import { CreateItems } from "./CreateItems.saga.ts"
 
 /**
+ * Start writing the items of a committed confirm
+ *
+ * **Details**
+ *
  * Every committed confirm starts at most one run for its tenant and plan id.
  *
  * @category models

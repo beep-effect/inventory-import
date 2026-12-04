@@ -1,8 +1,7 @@
 /**
  * One confirm of an import as `ImportBatches` stores it: who confirmed and when, what it did once its items were
- * written, and the take-back that reversed it. The one thing not to break: a count is there only once what it counts
- * is stored, so a batch whose items are still being written holds no count at all (Benjamin, 2026-11-29, "No counts
- * until written"), and the same holds for its take-back.
+ * written, and the take-back that reversed it. The one thing not to break: a count is there only once what it counts is
+ * stored, so a batch whose items are still being written holds no count at all, and the same holds for its take-back.
  *
  * @packageDocumentation
  */
@@ -16,10 +15,13 @@ import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
 /**
+ * What a confirm did, counted from what is stored
+ *
+ * **Details**
+ *
  * What a confirm did, counted from what is stored once its items are written.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchCounts extends S.Opaque<BatchCounts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -38,6 +40,11 @@ export class BatchCounts extends S.Opaque<BatchCounts, { readonly brand: unique 
   }).pipe($I.annotate("BatchCounts", { description: "What a confirm did, counted from what is stored" }))
 ) {}
 export declare namespace BatchCounts {
+  /**
+   * The `BatchCounts` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly created: number
     readonly updated: number
@@ -47,10 +54,13 @@ export declare namespace BatchCounts {
 }
 
 /**
+ * What a take-back did, counted from what is stored
+ *
+ * **Details**
+ *
  * What a take-back did, counted once its items' process has stored it.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -68,6 +78,11 @@ export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: u
   )
 ) {}
 export declare namespace TakeBackCounts {
+  /**
+   * The `TakeBackCounts` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly removed: number
     readonly restored: number
@@ -76,16 +91,16 @@ export declare namespace TakeBackCounts {
 }
 
 /**
- * The take-back that reversed a confirm: who and when, and its counts once they are stored.
+ * The take-back that reversed a confirm
  *
  * **Details**
  *
- * One take-back may reverse several confirms, and each of their batches holds the same take-back: `counts` are what
- * the take-back's walk did across all of them (Benjamin, 2026-11-30: the take-back's numbers are what its walk did),
- * so a reader counts a take-back once, not once a batch.
+ * The take-back that reversed a confirm: who and when, and its counts once they are stored.
+ *
+ * One take-back may reverse several confirms, and each of their batches holds the same take-back: `counts` are what the
+ * take-back's walk did across all of them, so a reader counts a take-back once, not once a batch.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,6 +121,11 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
   }).pipe($I.annotate("BatchTakeBack", { description: "The take-back that reversed a confirm" }))
 ) {}
 export declare namespace BatchTakeBack {
+  /**
+   * The `BatchTakeBack` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly change: Change.Encoded
@@ -117,10 +137,13 @@ export declare namespace BatchTakeBack {
 }
 
 /**
+ * One confirm of an import: who, when, what it did, and its take-back
+ *
+ * **Details**
+ *
  * One confirm of an import, as stored: today's `importBatch` row.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -149,6 +172,11 @@ export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique 
   )
 ) {}
 export declare namespace ImportBatch {
+  /**
+   * The `ImportBatch` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly importId: string

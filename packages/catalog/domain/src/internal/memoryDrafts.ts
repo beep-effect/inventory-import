@@ -53,7 +53,11 @@ import { ChoicesJson, inForce, isOpen, line, mapDraft, readNow, sameDraft } from
 import { withSaved } from "./memorySteps.ts"
 import { ownValue } from "./ownValue.ts"
 
-/** @category constructors */
+/**
+ * Build the in-memory operations that read and write review drafts.
+ *
+ * @category constructors
+ */
 export const memoryDrafts = ({
   ref,
   random

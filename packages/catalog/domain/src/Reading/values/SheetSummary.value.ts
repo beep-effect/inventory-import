@@ -11,6 +11,10 @@ import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * One sheet of a workbook, as the sheet chooser lists it.
+ *
+ * **Details**
+ *
  * A sheet of a workbook, for the sheet chooser.
  *
  * @category models
@@ -28,6 +32,11 @@ export class SheetSummary extends S.Opaque<SheetSummary, { readonly brand: uniqu
   }).pipe($I.annotate("SheetSummary", { description: "One sheet of a workbook, as the sheet chooser lists it." }))
 ) {}
 export declare namespace SheetSummary {
+  /**
+   * The `SheetSummary` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly position: number

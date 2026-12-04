@@ -3,8 +3,7 @@
  * later import replaces it only on the version its plan saw, and a take-back removes what its import created and puts
  * back what it replaced, each only while the item is as that import left it. An item changed since is kept and the
  * answer says so. No rule of the model holds that a valid create, replace, restore or removal is taken; these stories
- * do (Benjamin, 2026-11-22: "Yes, one per command"), and `StoryCoverage.test.ts` fails on a command or a rejection of
- * the item that none of them names.
+ * do, and `StoryCoverage.test.ts` fails on a command or a rejection of the item that none of them names.
  *
  * The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so a
  * step that must record nothing is followed by a `then` with no event.
@@ -269,7 +268,7 @@ it.effect("an item that was never created is not replaced, and its restore and i
     Story.provide(CurrentActor, ana),
     Story.when(replace),
     Story.rejected(ItemNotFound.make({})),
-    // A take-back that finds no item is accepted and writes nothing (Benjamin, 2026-11-29, "Accept, reply Kept").
+    // A take-back that finds no item is accepted and writes nothing.
     Story.when(restore),
     Story.then(bolt),
     Story.replied({ outcome: "Kept" } as const),

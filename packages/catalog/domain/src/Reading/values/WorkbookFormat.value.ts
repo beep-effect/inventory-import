@@ -52,6 +52,10 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
 )
 
 /**
+ * How a workbook was read: every sheet, and which one the table came from and why.
+ *
+ * **Details**
+ *
  * How a workbook was read: every sheet, and the one the table came from.
  *
  * @category models
@@ -83,6 +87,11 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
     WorkbookFormat.make(WorkbookFields.make(input))
 }
 export declare namespace WorkbookFormat {
+  /**
+   * The `WorkbookFormat` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Xlsx"
     readonly sheets: ReadonlyArray<SheetSummary.Encoded>

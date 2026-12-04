@@ -13,6 +13,8 @@ import { ConfirmKey, Fields, OrganizationKey, SourcePart, SourceRow, Version } f
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
+ * One stored item: its origin, its record and its version
+ *
  * **Details**
  *
  * One stored item as its create wrote it: whose it is, who confirmed it, where in which import's file it came from,
@@ -20,7 +22,6 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * names the import that created it, which is what tells "created by this import" from "was there".
  *
  * @category models
- * @since 0.0.0
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,6 +37,11 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
   }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}
 export declare namespace ItemRow {
+  /**
+   * The `ItemRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly item: ItemInstance.Encoded
     readonly organizationId: OrganizationKey.Encoded

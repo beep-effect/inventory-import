@@ -1,23 +1,23 @@
 /**
- * One import's lifecycle as its own instance, with no list in its state: staged, matched, confirmed, taken back,
- * opened again, removed. It numbers every change. A confirm, a take-back, a reopen and a remove each name the last
- * change their sender's screen has received, with none before it missing, and are refused on any other (Benjamin,
- * 2026-11-19: "nothing is confirmed that was not on screen"; 2026-11-22: "Refuse, show, confirm again", "Yes, refuse
- * and show"). An act on a group of rows is one change (2026-11-22: "One unit per group"), recorded with the group's own
- * instance; the import holds its number as the last group act, and the number of the last group still in force, the
- * only one that may be taken back ("Only the last group act"). Rows and groups are not here: each decided row is its
- * own instance (`Row`), each group act its own (`Group`), and the four decisions record an act on the import and on
- * one of them, or on neither. The one thing not to break: a rule is one comparison. The prover takes both sides of
- * every `&&`, `||` and `?:` it cannot settle, in the code and in every rule a decision reads, and past 4,096 paths it
- * proves nothing.
+ * One import's lifecycle as its own instance, with no list in its state: staged, matched, confirmed, taken back, opened
+ * again, removed. It numbers every change. A confirm, a take-back, a reopen and a remove each name the last change
+ * their sender's screen has received, with none before it missing, and are refused on any other. An act on a group of
+ * rows is one change, recorded with the group's own instance; the import holds its number as the last group act, and
+ * the number of the last group still in force, the only one that may be taken back ("Only the last group act"). Rows
+ * and groups are not here: each decided row is its own instance (`Row`), each group act its own (`Group`), and the four
+ * decisions record an act on the import and on one of them, or on neither. The one thing not to break: a rule is one
+ * comparison. The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code and in every rule
+ * a decision reads, and past 4,096 paths it proves nothing.
+ *
+ * **Details**
  *
  * Verify reads the code of the files listed here, not only their types: the `.command.ts` decides, the `.event.ts`
  * evolves, the `.transition.ts` rules and the `.state.ts` invariants. A case is told by its schema's own guard
  * (`ImportState.guards`, `ImportCommand.guards`, `ImportEvent.guards`, `isAnyOf`), read through the repository's patch
- * (docs/patches.md); each union is exported from its `.state.ts` or `.union.ts`, because the prover takes a schema from
- * what a file exports. `initial` is built by its case's own `make`, with the status and every count a `make` leaves
- * out taken from the case's constructor defaults, and an event or a rejection built with `make` is read as the
- * instance it builds, through the same patches: no file of the model turns a diagnostic off.
+ * (the dependency patch notes); each union is exported from its `.state.ts` or `.union.ts`, because the prover takes a
+ * schema from what a file exports. `initial` is built by its case's own `make`, with the status and every count a
+ * `make` leaves out taken from the case's constructor defaults, and an event or a rejection built with `make` is read
+ * as the instance it builds, through the same patches: no file of the model turns a diagnostic off.
  *
  * @packageDocumentation
  */
@@ -83,6 +83,8 @@ import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
+ * One import's lifecycle, which numbers every change of its review
+ *
  * **Details**
  *
  * An import is staged, matched, confirmed, taken back, opened again and removed, and holds the number of its last
@@ -91,7 +93,6 @@ import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
  * on neither.
  *
  * @category models
- * @since 0.0.0
  */
 export class Import extends Domain.Aggregate(
   "Import",

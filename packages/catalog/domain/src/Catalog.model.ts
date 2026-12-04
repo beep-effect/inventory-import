@@ -9,6 +9,8 @@
  * proved, and a `sometimes` rule says only that one sequence gets there, so nothing here may be said to be proved of
  * either.
  *
+ * **Details**
+ *
  * The model is a listing: its relations, invariants and `sometimes` rules are named here and written in
  * `Catalog.rules.ts`, where the lock reads their text.
  *
@@ -85,6 +87,8 @@ import { Row } from "./Row/Row.aggregate.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each
+ *
  * **Details**
  *
  * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
@@ -94,7 +98,6 @@ import { $I } from "./internal/identity.ts"
  * sequence records that command's event.
  *
  * @category models
- * @since 0.0.0
  */
 export class Catalog extends Domain.Model(
   "Catalog",
@@ -162,7 +165,6 @@ export class Catalog extends Domain.Model(
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
- * @since 0.0.0
  */
 export type CatalogModelPorts =
   | SessionLookup
@@ -180,7 +182,6 @@ export type CatalogModelPorts =
  * itself, so a block added to `Catalog` and not to `CatalogHandlers` is a type error there.
  *
  * @category services
- * @since 0.0.0
  */
 export type CatalogHandled =
   typeof Catalog extends Model.ModelClass<string, infer _Provided, infer Handled, infer _Parts> ? Handled : never
@@ -191,7 +192,6 @@ export type CatalogHandled =
  * (`node_modules/@alchemy.run/domain/src/Model.ts:277-284`).
  *
  * @category services
- * @since 0.0.0
  */
 export type CatalogHosted =
   typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
@@ -205,7 +205,6 @@ export type CatalogHosted =
  * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
  * @category layers
- * @since 0.0.0
  */
 export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPorts | CatalogHosted | WorkflowEngine> =
   Layer.mergeAll(

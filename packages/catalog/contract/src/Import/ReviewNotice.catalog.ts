@@ -244,7 +244,7 @@ export const reviewNotices = {
       reviewed: false
     }),
     Outlived: modelEntry({
-      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La importación se confirmó y se volvió a abrir antes de guardarse, así que no se envió: {$named}. La revisión muestra la importación tal como está ahora.}}\n* {{Las importaciones se confirmaron y se volvieron a abrir antes de guardarse, así que no se enviaron: {$named}. La revisión muestra la importación tal como está ahora.}}",
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La importación se confirmó y se volvió a abrir antes de que se guardara su decisión, por lo que esta no se envió ({$named}). La revisión muestra la importación tal como está ahora.}}\n* {{La importación se confirmó y se volvió a abrir antes de que se guardaran sus decisiones, por lo que estas no se enviaron ({$named}). La revisión muestra la importación tal como está ahora.}}",
       sourceHash: "8c9f00a99018e304c974ecde1affa95f54c621825e01878c7ece1b0a4900c707",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",

@@ -10,6 +10,10 @@ import { $I } from "../internal/identity.ts"
 import { flagsVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
+ * A row's decision as text: the flags the contract's RowDecision is stored as
+ *
+ * **Details**
+ *
  * A row's decision as text: the flags the `importDecision` table holds today, read through the contract's
  * `RowDecision` by the screen and by the server's `review`. Bounded as the contract bounds what a person may type into
  * one row's fifteen fields. No rule reads inside it.
@@ -24,5 +28,10 @@ export const Flags = S.String.pipe(
 )
 export type Flags = typeof Flags.Type
 export declare namespace Flags {
+  /**
+   * The `Flags` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

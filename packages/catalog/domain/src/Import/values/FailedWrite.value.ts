@@ -54,6 +54,10 @@ class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique s
 ) {}
 
 /**
+ * A confirm or take-back that died on our side
+ *
+ * **Details**
+ *
  * A confirm or take-back that died on our side, as its audit line is written: on its own, after the failed write,
  * so the write's rollback cannot take the line with it. Built with `FailedWrite.cases.confirm.make` and
  * `.cases.takeBack.make`, told apart with `FailedWrite.match`.
@@ -66,6 +70,11 @@ export const FailedWrite = FailedKind.mapMembers(() => Tuple.make(ConfirmFailed,
 )
 export type FailedWrite = typeof FailedWrite.Type
 export declare namespace FailedWrite {
+  /**
+   * The `FailedWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly kind: "Confirm"

@@ -118,7 +118,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
     const runs = yield* checks("PR")(head)
     return { pullRequest: number, checks: runs }
   })
-  return Effect.fn("outcomes.observe")(function* (commit: {
+  const observe = Effect.fn("outcomes.observe")(function* (commit: {
     readonly merge: CommitId
     readonly mergedAt: string
   }): Effect.fn.Return<Merge, Failure, ProcessServices> {
@@ -132,7 +132,15 @@ const forgeFor = (enrolled: EnrolledRepository) => {
       checks: [...main, ...pull.checks]
     })
   })
+  return { observe, mainChecks: checks("main") }
 }
+
+/**
+ * Read only main's check runs for each commit, with the same conclusions used by the sweep.
+ *
+ * @category programs
+ */
+export const mainChecks = (enrolled: EnrolledRepository) => forgeFor(enrolled).mainChecks
 
 const pendingHistory = Effect.fn("outcomes.pendingHistory")(function* (input: {
   readonly git: ReturnType<typeof gitAt>
@@ -173,7 +181,7 @@ const sweepRepository = Effect.fn("outcomes.sweepRepository")(function* (input: 
   const { enrolled, client } = input
   const repository = enrolled.repository
   const git = gitAt(enrolled.clones[0])
-  const observe = forgeFor(enrolled)
+  const { observe } = forgeFor(enrolled)
   const tip = yield* mainTip(enrolled)
   let written = 0
   let previous = yield* client

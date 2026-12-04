@@ -71,6 +71,8 @@ const sendsAtOnce = 16
 const piecePatience = "60 seconds"
 
 /**
+ * Take out and put back the items a take-back reaches, and record on the import what was done
+ *
  * **Details**
  *
  * The key is `takeback:${importId}:${change}`, so a second start for the same take-back is the same run. `since` is
@@ -79,7 +81,6 @@ const piecePatience = "60 seconds"
  * the walk acts as them.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakeBackItems extends Domain.Saga(
   "TakeBackItems",
@@ -119,7 +120,6 @@ export class TakeBackItems extends Domain.Saga(
  * kept with its row; nothing an item answers fails the run.
  *
  * @category layers
- * @since 0.0.0
  */
 export const TakeBackItemsLive = TakeBackItems.toLayer(
   Effect.gen(function* () {
@@ -342,10 +342,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptReplaced: A.filter(kept, ({ why }) => why === "ReplacedChangedSince").length,
         keptRows: kept
       })
-      // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's
-      // are the model's. An edit made on the Items page reaches only D1 until `EditItem` (catalog-31, move 4), so the
-      // two can differ: D1's take-back stands and the difference is logged, once, in this last step (Benjamin,
-      // 2026-11-30, "D1 wins and the disagreement is logged").
+      // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's are
+      // the model's. An edit made on the Items page reaches only D1 until `EditItem` (catalog-31, move 4), so the two
+      // can differ: D1's take-back stands and the difference is logged, once, in this last step.
       const disagreed = Effect.fn("TakeBackItems.disagreed")(function* (): Effect.fn.Return<void> {
         const state = yield* imports.get(Import.ref(importId))
         if (

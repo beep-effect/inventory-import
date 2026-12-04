@@ -4,6 +4,8 @@
  * to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
  * open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
  *
+ * **Details**
+ *
  * Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
  * search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
  *
@@ -84,6 +86,10 @@ import { isOpen, line } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 
 /**
+ * The records held by the catalog's memory adapters.
+ *
+ * **Details**
+ *
  * Everything the catalog keeps, as the twins hold it.
  *
  * @category models
@@ -105,6 +111,11 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
   }).pipe($I.annotate("CatalogState", { description: "The records held by the catalog's memory adapters." }))
 ) {}
 export declare namespace CatalogState {
+  /**
+   * The `CatalogState` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly uploads: ReadonlyArray<MemUpload.Encoded>
     readonly drafts: ReadonlyArray<MemDraft.Encoded>

@@ -15,17 +15,18 @@ import * as ImportState from "../Import.state.ts"
 import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
 
 /**
- * The walk of the take-back numbered `takeBack` went through every item its confirms created and replaced: what it
- * removed, put back and kept, and the row of each one it kept (Benjamin, 2026-11-30: the take-back's numbers are what
- * its walk did). It names no change of its own, so no screen that has every change is left behind by it.
+ * A take-back's items were walked: what was removed, put back and kept
  *
  * **Details**
+ *
+ * The walk of the take-back numbered `takeBack` went through every item its confirms created and replaced: what it
+ * removed, put back and kept, and the row of each one it kept. It names no change of its own, so no screen that has
+ * every change is left behind by it.
  *
  * `by` is the member who took the import back: the walk acts as them. Named `ItemsTakenBack` as `ItemsWritten` is
  * named: the confirm's items written, the take-back's items taken back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ItemsTakenBack",
@@ -38,6 +39,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "ItemsTakenBack"
     readonly takeBack: Change.Encoded
@@ -53,14 +59,14 @@ export declare namespace Event {
  * A taken-back import holds what the walk removed and kept, and what it kept stays in force. An import opened again
  * with no confirm since holds what the walk kept in force. An import confirmed again since only marks the walk
  * recorded: its count in force now holds that confirm's items too, and stays as it is (that case needs a confirm sent
- * while the walk runs, which is Benjamin's to allow or refuse). Any other state is left as it was.
+ * while the walk runs). Any other state is left as it was.
  *
  * **Example** (The walk kept one more item than the press counted)
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as ImportState from "../Import.state.ts"
- * import * as ItemsTakenBack from "./ItemsTakenBack.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
  *
  * const takenBack = ImportState.TakenBack.make({
  *   organizationId: "org-1",
@@ -104,10 +110,41 @@ export declare namespace Event {
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Stamp the completed take-back walk)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({takeBack: 5, removed: 1, restored: 0, kept: 1, keptReplaced: 0, keptRows: [], by: "ana"})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.Open(after) && after.walkedAt // => 5
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Stamp the completed take-back walk)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({takeBack: 5, removed: 1, restored: 0, kept: 1, keptReplaced: 0, keptRows: [], by: "ana"})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.Open(after) && after.walkedAt // => 5
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.TakenBack(s)

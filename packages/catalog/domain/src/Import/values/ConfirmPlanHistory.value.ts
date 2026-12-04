@@ -17,6 +17,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * An import's permanent record of accepted and fenced confirm plans
+ *
+ * **Details**
+ *
  * Every accepted reference and fence the import has recorded, even after a take-back or removal.
  *
  * @category models
@@ -33,6 +37,11 @@ export class ConfirmPlanHistory extends S.Opaque<ConfirmPlanHistory, { readonly 
 ) {}
 
 export declare namespace ConfirmPlanHistory {
+  /**
+   * The `ConfirmPlanHistory` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accepted: string
     readonly fenced: string
@@ -71,6 +80,10 @@ export const containsPlanBoundary = Str.includes("|")
 export const planToken = (plan: string): string => `|plan:${plan}|`
 
 /**
+ * A staged confirm plan's id: never empty, with no |
+ *
+ * **Details**
+ *
  * A staged confirm plan's id as the history holds it: never empty, and never the boundary `|`.
  *
  * @category models
@@ -81,10 +94,19 @@ export const PlanId = S.String.check(
 ).pipe($I.annotate("PlanId", { description: "A staged confirm plan's id: never empty, with no |" }))
 export type PlanId = typeof PlanId.Type
 export declare namespace PlanId {
+  /**
+   * The `PlanId` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A history's text read as its plan ids, in order
+ *
+ * **Details**
+ *
  * A history's text read as its plan ids, in the order they were recorded, and written back as the same text: each id
  * framed `|plan:<id>|` (`planToken`), one after the other; `""` is none.
  *
@@ -103,10 +125,19 @@ export const PlanIdsFromText = S.String.check(
 )
 export type PlanIdsFromText = typeof PlanIdsFromText.Type
 export declare namespace PlanIdsFromText {
+  /**
+   * The `PlanIdsFromText` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * Whether an import's accepted confirm plans were recorded
+ *
+ * **Details**
+ *
  * Whether the import's accepted plans were recorded: a snapshot made before they were cannot authorize deletion.
  *
  * @category models
@@ -118,10 +149,19 @@ export const PlanHistoryKind = LiteralKit(["Recorded", "Unrecorded"]).pipe(
 )
 export type PlanHistoryKind = typeof PlanHistoryKind.Type
 export declare namespace PlanHistoryKind {
+  /**
+   * The `PlanHistoryKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Recorded" | "Unrecorded"
 }
 
 /**
+ * An import's recorded accepted and fenced confirm plans
+ *
+ * **Details**
+ *
  * A history whose accepted plans were recorded: every plan an accepted confirm referenced, and every one fenced.
  *
  * @category models
@@ -134,6 +174,11 @@ export class RecordedPlans extends S.Opaque<RecordedPlans, { readonly brand: uni
   }).pipe($I.annotate("RecordedPlans", { description: "An import's recorded accepted and fenced confirm plans" }))
 ) {}
 export declare namespace RecordedPlans {
+  /**
+   * The `RecordedPlans` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Recorded"
     readonly accepted: ReadonlyArray<string>
@@ -142,6 +187,10 @@ export declare namespace RecordedPlans {
 }
 
 /**
+ * An import's plan history from before it was recorded
+ *
+ * **Details**
+ *
  * A history made before accepted plans were recorded: it cannot authorize deletion, and still fences plans.
  *
  * @category models
@@ -153,6 +202,11 @@ export class UnrecordedPlans extends S.Opaque<UnrecordedPlans, { readonly brand:
   }).pipe($I.annotate("UnrecordedPlans", { description: "An import's plan history from before it was recorded" }))
 ) {}
 export declare namespace UnrecordedPlans {
+  /**
+   * The `UnrecordedPlans` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unrecorded"
     readonly fenced: ReadonlyArray<string>
@@ -172,10 +226,19 @@ export const PlanHistory = PlanHistoryKind.mapMembers(() => Tuple.make(RecordedP
 )
 export type PlanHistory = typeof PlanHistory.Type
 export declare namespace PlanHistory {
+  /**
+   * The `PlanHistory` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = RecordedPlans.Encoded | UnrecordedPlans.Encoded
 }
 
 /**
+ * An import's two plan-history texts, read as plan ids
+ *
+ * **Details**
+ *
  * The history's two texts, each read as plan ids: `accepted` may instead be `unrecordedPlanHistory`.
  *
  * @category models
@@ -189,6 +252,11 @@ export class StoredPlanTexts extends S.Opaque<StoredPlanTexts, { readonly brand:
   }).pipe($I.annotate("StoredPlanTexts", { description: "An import's two plan-history texts, read as plan ids" }))
 ) {}
 export declare namespace StoredPlanTexts {
+  /**
+   * The `StoredPlanTexts` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accepted: string
     readonly fenced: string
@@ -196,6 +264,10 @@ export declare namespace StoredPlanTexts {
 }
 
 /**
+ * An import's two history texts read as a recorded or unrecorded plan history
+ *
+ * **Details**
+ *
  * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a `PlanHistory`, and
  * written back with the accepted plans' tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
  * may contain a lowercase sentinel, which also decodes as unknown history.
@@ -222,6 +294,11 @@ export const PlanHistoryFromStored = StoredPlanTexts.pipe(
 )
 export type PlanHistoryFromStored = typeof PlanHistoryFromStored.Type
 export declare namespace PlanHistoryFromStored {
+  /**
+   * The `PlanHistoryFromStored` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accepted: string
     readonly fenced: string

@@ -23,12 +23,13 @@ import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
+ * An import with this id was staged already
+ *
  * **Details**
  *
  * Every state but `Unstaged` gets it, a removed import included: an id is staged once.
  *
  * @category errors
- * @since 0.0.0
  */
 export class AlreadyStaged extends Domain.Rejection(
   "AlreadyStaged",
@@ -37,12 +38,13 @@ export class AlreadyStaged extends Domain.Rejection(
 ) {}
 
 /**
+ * Stage a file for review: its rows and the column each field reads by its heading
+ *
  * **Details**
  *
  * The command names no organization: the import takes the one the person staging it acts in.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "StageImport",
@@ -71,14 +73,55 @@ export class Command extends Domain.Command(
  * `ImportNotFound` for an id another organization has staged; `AlreadyStaged` for any state but `Unstaged`.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record the number of staged rows)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Unstaged.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), fileName: "bolts.csv", rows: 2, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.rows // => 2
+   * ```
+   */
   (
     cmd: Command
   ): (
     self: ImportState.State
   ) => Effect.Effect<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record the number of staged rows)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Unstaged.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), fileName: "bolts.csv", rows: 2, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.rows // => 2
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

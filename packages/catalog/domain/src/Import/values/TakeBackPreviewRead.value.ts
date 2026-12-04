@@ -15,9 +15,11 @@ import { $I } from "../../internal/identity.ts"
 import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
 
 /**
- * What a take-back of every confirm still in force would do now.
+ * What taking the import back would do now, over every confirm still in force
  *
  * **Details**
+ *
+ * What a take-back of every confirm still in force would do now.
  *
  * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are `TakeBackState`'s own fields, read
  * from it so their descriptions are its. `confirms` is left out: the model takes back everything in force, and whether
@@ -33,7 +35,6 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  * found such an item.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,7 +59,22 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
   /**
    * The preview from what a take-back would do now and the two counts of the changed items, read at one moment.
    *
-   * @example TakeBackPreviewRead.fromState({ state, counts }).changedCreatedCount === counts.kept
+   * **Example** (Name the separate counts for changed creates and replaces)
+   *
+   * ```ts
+   * import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+   * import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+   * import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+   *
+   * const state = TakeBackState.make({
+   *   confirms: [], removable: 0, restorable: 0, changed: [], changedCount: 3, kept: [], keptCount: 0
+   * })
+   * const counts = TakeBackCounts.make({ kept: 2, keptReplaced: 1 })
+   * const preview = TakeBackPreviewRead.fromState({ state, counts })
+   *
+   * preview.changedCreatedCount // => 2
+   * preview.changedReplacedCount // => 1
+   * ```
    */
   static readonly fromState = (read: {
     readonly state: TakeBackState
@@ -76,6 +92,11 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
     })
 }
 export declare namespace TakeBackPreviewRead {
+  /**
+   * The `TakeBackPreviewRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly removable: number
     readonly restorable: number

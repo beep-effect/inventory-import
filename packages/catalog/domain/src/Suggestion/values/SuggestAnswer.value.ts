@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A model's suggestions for an import: names, categories and columns, with no rating
+ *
+ * **Details**
+ *
  * What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates.
  *
  * @category models
@@ -42,6 +46,11 @@ export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: uni
   )
 ) {}
 export declare namespace SuggestAnswer {
+  /**
+   * The `SuggestAnswer` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly names: ReadonlyArray<{ readonly rowNumber: number; readonly name: string }>
     readonly categories: ReadonlyArray<{ readonly rowNumber: number; readonly category: string }>

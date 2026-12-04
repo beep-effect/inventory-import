@@ -14,6 +14,8 @@ import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
+ * A suggestion was recorded; it writes nothing
+ *
  * **Details**
  *
  * A suggestion was asked for. It changes nothing a person decided and takes no change number. `by` is the member it
@@ -22,7 +24,6 @@ import * as ImportState from "../Import.state.ts"
  * still reads, as `O.none()`.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "SuggestionRecorded",
@@ -45,8 +46,8 @@ export class Event extends Domain.Event(
  * **Example** (Count a suggestion)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const after = SuggestionRecorded.evolve(before)
@@ -58,7 +59,6 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve = (s: ImportState.State): ImportState.State =>
   ImportState.guards.Open(s) ? ImportState.Open.make({ ...s, suggestions: s.suggestions + 1 }) : s

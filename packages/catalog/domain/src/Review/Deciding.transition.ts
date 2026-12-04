@@ -39,7 +39,6 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * A row is decided only on an import that is open.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowIsDecidedOnlyOnAnOpenImport: Rule = ({ before }) => ImportState.guards.Open(before.life)
 
@@ -47,7 +46,6 @@ export const ARowIsDecidedOnlyOnAnOpenImport: Rule = ({ before }) => ImportState
  * An act is taken only in the opening it was made in: one made before a confirm is not taken after a reopen.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnActIsOfThisOpening: Rule = ({ before, command }) =>
   ImportState.guards.Open(before.life) && command.opening === before.life.confirms
@@ -56,7 +54,6 @@ export const AnActIsOfThisOpening: Rule = ({ before, command }) =>
  * A row's act is made on a screen that has the import's last act on a group.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowsActSawTheLastGroupAct: Rule = ({ before, command }) =>
   ImportState.guards.Open(before.life) && command.sawGroup === before.life.lastGroup
@@ -65,7 +62,6 @@ export const ARowsActSawTheLastGroupAct: Rule = ({ before, command }) =>
  * A decision is replaced only by an act whose sender saw it, by the number of the change that recorded it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ADecisionIsReplacedOnlyByAnActThatSawIt: Rule = ({ before, command }) =>
   sawIt({ row: before.row, command })
@@ -74,7 +70,6 @@ export const ADecisionIsReplacedOnlyByAnActThatSawIt: Rule = ({ before, command 
  * And only by one whose sender has the row's last undo: the change it took back names it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ADecisionIsMadeOnAScreenThatHasTheRowsLastUndo: Rule = ({ before, command }) =>
   command.sawUndone === before.row.undone.change
@@ -84,7 +79,6 @@ export const ADecisionIsMadeOnAScreenThatHasTheRowsLastUndo: Rule = ({ before, c
  * applied.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnActIsMadeOnTheMatchingNow: Rule = ({ before, command }) =>
   ImportState.guards.Open(before.life) && command.madeOn === before.life.matching
@@ -93,7 +87,6 @@ export const AnActIsMadeOnTheMatchingNow: Rule = ({ before, command }) =>
  * An act that would leave the row's decision as it is records nothing: the row and the import are unchanged.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnActThatChangesNothingLeavesTheImport: Rule = ({ before, after, command }) =>
   !changesNothing({ row: before.row, command })
@@ -105,7 +98,6 @@ export const AnActThatChangesNothingLeavesTheImport: Rule = ({ before, after, co
  * And the row: a decided row still holds the change that recorded its decision.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnActThatChangesNothingLeavesTheRow: Rule = ({ before, after, command }) =>
   !changesNothing({ row: before.row, command })
@@ -117,7 +109,6 @@ export const AnActThatChangesNothingLeavesTheRow: Rule = ({ before, after, comma
  * Any other act is recorded as its sender said, and gets the import's next number on the row and on the import.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnyOtherActIsRecorded: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command }) || RowState.guards.Decided(after.row)
@@ -126,7 +117,6 @@ export const AnyOtherActIsRecorded: Rule = ({ before, after, command }) =>
  * A recorded act holds its sender's text: the row's flags are the command's.
  *
  * @category properties
- * @since 0.0.0
  */
 export const WithItsText: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command })
@@ -137,7 +127,6 @@ export const WithItsText: Rule = ({ before, after, command }) =>
  * A recorded act holds the matching it was made on.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnItsMatching: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command })
@@ -148,7 +137,6 @@ export const OnItsMatching: Rule = ({ before, after, command }) =>
  * A recorded act holds the step it was pressed in.
  *
  * @category properties
- * @since 0.0.0
  */
 export const UnderItsStep: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command }) || !RowState.guards.Decided(after.row) || after.row.step === command.step
@@ -157,7 +145,6 @@ export const UnderItsStep: Rule = ({ before, after, command }) =>
  * A recorded act is its sender's: the row's decision is by the member who acts.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AsItsSenders: Asked = Effect.fn("Deciding.AsItsSenders")(function* ({ before, after, command }) {
   if (changesNothing({ row: before.row, command }) || !RowState.guards.Decided(after.row)) return true
@@ -169,7 +156,6 @@ export const AsItsSenders: Asked = Effect.fn("Deciding.AsItsSenders")(function* 
  * A recorded act takes the import's next number: the import counts one change more.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AndGetsTheNextNumber: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command })
@@ -181,7 +167,6 @@ export const AndGetsTheNextNumber: Rule = ({ before, after, command }) =>
  * The row's decision carries that same number: the change the import counted last.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnTheRowToo: Rule = ({ before, after, command }) =>
   changesNothing({ row: before.row, command })
@@ -193,7 +178,6 @@ export const OnTheRowToo: Rule = ({ before, after, command }) =>
  * The import's event says what the row now holds, and whose it is.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, events }) =>
   A.every(
@@ -206,7 +190,6 @@ export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, event
  * The import's event says whose the row's decision is.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheImportsEventSaysWhose: Rule = ({ after, events }) =>
   A.every(
@@ -218,7 +201,6 @@ export const TheImportsEventSaysWhose: Rule = ({ after, events }) =>
  * The import's event says the text of the row's decision.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheImportsEventSaysItsText: Rule = ({ after, events }) =>
   A.every(
@@ -230,7 +212,6 @@ export const TheImportsEventSaysItsText: Rule = ({ after, events }) =>
  * And who acted: the member who sent the act.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Deciding.TheImportsEventSaysWhoActed")(function* ({
   events
@@ -243,7 +224,6 @@ export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Deciding.TheImports
  * The decision an act replaces is kept under it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnActKeepsWhichDecisionItReplaces: Rule = ({ before, after, command }) =>
   !RowState.guards.Decided(before.row)
@@ -255,7 +235,6 @@ export const AnActKeepsWhichDecisionItReplaces: Rule = ({ before, after, command
  * The decision kept under it is whose it was.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AndWhose: Rule = ({ before, after, command }) =>
   !RowState.guards.Decided(before.row)
@@ -267,7 +246,6 @@ export const AndWhose: Rule = ({ before, after, command }) =>
  * The decision kept under it keeps its text.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AndItsText: Rule = ({ before, after, command }) =>
   !RowState.guards.Decided(before.row)
@@ -279,7 +257,6 @@ export const AndItsText: Rule = ({ before, after, command }) =>
  * The decision kept under it keeps the matching it was made on.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AndItsMatching: Rule = ({ before, after, command }) =>
   !RowState.guards.Decided(before.row)
@@ -291,7 +268,6 @@ export const AndItsMatching: Rule = ({ before, after, command }) =>
  * What was below that stays below it, sealed, unless the history is let go.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
   !RowState.guards.Decided(before.row)
@@ -311,7 +287,6 @@ export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
  * this decision. Who may replace one is the rule above: whoever saw it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationChangesTheRow: Asked = Effect.fn("Deciding.OnlyItsOwnOrganizationChangesTheRow")(
   function* ({ before }) {
@@ -325,7 +300,6 @@ export const OnlyItsOwnOrganizationChangesTheRow: Asked = Effect.fn("Deciding.On
  * A viewer changes no row: the member who acts is not a viewer.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AViewerChangesNoRow: Asked = Effect.fn("Deciding.AViewerChangesNoRow")(function* () {
   const actor = yield* CurrentActor

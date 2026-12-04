@@ -36,7 +36,11 @@ import { DateField } from "../values/DateField.value.ts"
 import { RowItem } from "../values/RowItem.value.ts"
 import { RowPart } from "../values/RowPart.value.ts"
 
-/** @category getters */
+/**
+ * Keep the vendors marked as preferred.
+ *
+ * @category getters
+ */
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)
 
@@ -59,7 +63,11 @@ class FileRowSchema extends S.Opaque<FileRowSchema, { readonly brand: unique sym
     file: S.Record(Field, S.String)
   }).pipe($I.annotate("FileRowSchema", { description: "One item read from the file before decisions." }))
 ) {}
-/** @category models */
+/**
+ * A staged file row with the cells the review reads.
+ *
+ * @category models
+ */
 export type FileRow = FileRowSchema
 
 /**
@@ -90,7 +98,11 @@ export type Context = {
   readonly suggestions: ReadonlyArray<Suggestion>
 }
 
-/** @category getters */
+/**
+ * Gather the file, choices and item lookups needed to review rows.
+ *
+ * @category getters
+ */
 export const makeContext = (input: {
   readonly formatters: Formatters
   readonly table: StagedTable

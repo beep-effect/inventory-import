@@ -5,6 +5,8 @@
  * take-backs kept. One answer, not paged. Whether anything is left to take back is not here: it is the import's own
  * standing count, which `ImportStatus` follows.
  *
+ * **Details**
+ *
  * Who may read it: every member of the import's organization, whatever their role, while the organization's record
  * still holds them (decision 22), the one rule `ImportReview` and `ImportStatus` ask. A query's handler does its own
  * check: it reads the import's organization from the import itself, never from the input, and anybody else is answered
@@ -41,9 +43,11 @@ import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
 /**
- * What a take-back of one import would do now, as a member's Result step asks it.
+ * What taking an import back would do now: the items it removes and puts back, the changed items it keeps, named and counted, and the items earlier take-backs kept
  *
  * **Details**
+ *
+ * What a take-back of one import would do now, as a member's Result step asks it.
  *
  * Asked with a command's receipt as `atLeast`, it waits until `ItemRows` and `ImportBatches` have handled that
  * command's events, and fails `ConsistencyTimeout` after 10 seconds when they have not, with the command still
@@ -52,10 +56,9 @@ import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
  * **Gotchas**
  *
  * `NotPermitted` is declared and never answered today: every role may read an import, as with `ImportReview`. It is
- * here so that a role rule on this read, if Benjamin makes one, changes no client's contract.
+ * here so that a role rule on this read, if added, changes no client's contract.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakeBackPreview extends Domain.Query(
   "TakeBackPreview",
@@ -78,7 +81,6 @@ export class TakeBackPreview extends Domain.Query(
  * the kernel's `SessionLookup`, both resolved when the Layer is built.
  *
  * @category layers
- * @since 0.0.0
  */
 export const TakeBackPreviewLive = TakeBackPreview.toLayer(
   Effect.gen(function* () {

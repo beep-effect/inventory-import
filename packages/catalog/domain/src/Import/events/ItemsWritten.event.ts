@@ -14,6 +14,10 @@ import * as ImportState from "../Import.state.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
 /**
+ * The items for the import's confirmed plan were written
+ *
+ * **Details**
+ *
  * The server finished writing every item in the staged plan.
  *
  * @category models
@@ -28,6 +32,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "ItemsWritten"
     readonly plan: string
@@ -40,7 +49,49 @@ export declare namespace Event {
  * @category combinators
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Count a planned create that was already there)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({plan: "plan-1", created: 1, updated: 0, skipped: []})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.Imported(after) && after.already // => 1
+   * ImportState.guards.Imported(after) && after.writtenAt // => 4
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Count a planned create that was already there)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({plan: "plan-1", created: 1, updated: 0, skipped: []})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.Imported(after) && after.already // => 1
+   * ImportState.guards.Imported(after) && after.writtenAt // => 4
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State => {
   if (ImportState.guards.Imported(s)) {

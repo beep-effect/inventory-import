@@ -14,11 +14,14 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
+ * A take-back recorded: who and when, with no count
+ *
+ * **Details**
+ *
  * `ImportTakenBack` as the store writes it: every confirm of the import in force marked taken back, by whom and
  * when, with no count until the items' process has stored what it did.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,6 +39,11 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
   }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}
 export declare namespace BatchTookBack {
+  /**
+   * The `BatchTookBack` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: InputPlace.Encoded
     readonly importId: string

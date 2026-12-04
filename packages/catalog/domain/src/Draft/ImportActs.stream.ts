@@ -30,10 +30,13 @@ import { $I } from "../internal/identity.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 
 /**
+ * The recorded acts of one import, in the order its draft projection received them
+ *
+ * **Details**
+ *
  * The acts of one import, appended by `DraftRows`.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportActs extends Domain.Stream(
   "ImportActs",
@@ -62,7 +65,6 @@ export class ImportActs extends Domain.Stream(
  * current membership. A viewer who is still a member may read.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportActsLive = ImportActs.toLayer(
   Effect.gen(function* () {

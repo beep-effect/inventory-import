@@ -14,10 +14,13 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The Activity line for reopening or removing an import
+ *
+ * **Details**
+ *
  * The member and the words recorded when an import is reopened or removed.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -32,6 +35,11 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
 ) {}
 
 export declare namespace DraftActivity {
+  /**
+   * The `DraftActivity` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fact?: ActivityFact.Encoded
     readonly kind: "Import"

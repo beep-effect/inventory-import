@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * How many rows an act on a group covers: at least one
+ *
  * **Details**
  *
  * The count is a whole number, and it is its sender's word: the model reads no row out of a group's rows, so nothing
@@ -19,7 +21,7 @@ import { $I } from "../internal/identity.ts"
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Size from "./Size.value.ts"
+ * import * as Size from "@inventory/catalog-domain/values/Size.value"
  *
  * O.isSome(Size.Size.makeOption(1)) // => true
  * O.isNone(Size.Size.makeOption(0)) // => true
@@ -27,7 +29,6 @@ import { $I } from "../internal/identity.ts"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("Size", {
@@ -36,5 +37,10 @@ export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
 )
 export type Size = typeof Size.Type
 export declare namespace Size {
+  /**
+   * The `Size` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

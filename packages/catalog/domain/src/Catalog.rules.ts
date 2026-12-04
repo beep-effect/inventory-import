@@ -3,6 +3,8 @@
  * `sometimes` rule per command. Each is written as it was in `Catalog.model.ts`, with its type on its name: the lock
  * keeps a rule's text, and this is that text.
  *
+ * **Details**
+ *
  * A relation is proved, so the two relations call nothing. The invariants and the `sometimes` rules are searched,
  * never proved: Verify runs them as they are written and does not read their code, so they may call the helpers
  * below.
@@ -174,7 +176,6 @@ const recorded: {
  * A row that was decided belongs to the organization of its import.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowBelongsToItsImportsOrganization: (on: ImportAndRow) => boolean = ({ life, row }) => {
   if (RowState.guards.Untouched(row.state)) return true
@@ -187,7 +188,6 @@ export const ARowBelongsToItsImportsOrganization: (on: ImportAndRow) => boolean 
  * And so does an act on a group.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupBelongsToItsImportsOrganization: (on: ImportAndGroup) => boolean = ({ life, group }) =>
   GroupState.guards.Untouched(group.state)
@@ -200,7 +200,6 @@ export const AGroupBelongsToItsImportsOrganization: (on: ImportAndGroup) => bool
  * No two rows of one import ever hold a decision of the same change.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoTwoRowsHoldTheSameChange: Invariant<Rows> = (all) =>
   noTwoHold(all.Row, RowState.guards.Decided, sameChangeOfOneImport)
@@ -209,7 +208,6 @@ export const NoTwoRowsHoldTheSameChange: Invariant<Rows> = (all) =>
  * Nor a row and an act on a group, by the change that decided the group or the one that took it back.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoRowAndGroupHoldTheSameChange: Invariant<Rows & Groups> = (all) =>
   everyHeld(all.Row, RowState.guards.Decided, (row) =>
@@ -227,7 +225,6 @@ export const NoRowAndGroupHoldTheSameChange: Invariant<Rows & Groups> = (all) =>
  * Nor two acts on a group.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoTwoGroupsHoldTheSameChange: Invariant<Groups> = (all) =>
   noTwoHold(all.Group, GroupState.guards.Decided, sameChangeOfOneImport)
@@ -236,7 +233,6 @@ export const NoTwoGroupsHoldTheSameChange: Invariant<Groups> = (all) =>
  * An act on a group was recorded, and taken back, by changes its import gave.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupsChangeIsOneItsImportGave: Invariant<GroupsAndImports> = (all) =>
   everyGroupOfItsImport(
@@ -248,12 +244,10 @@ export const AGroupsChangeIsOneItsImportGave: Invariant<GroupsAndImports> = (all
   )
 
 /**
- * A row's decision, and the change its last undo took back, are changes its import gave. A row that took no undo
- * holds 0 there, so that half is bounded below by 0, not 1: a negative one is refused all the same (Benjamin,
- * 2026-11-26, from CodeRabbit's finding on pull request 32).
+ * A row's decision, and the change its last undo took back, are changes its import gave. A row that took no undo holds
+ * 0 there, so that half is bounded below by 0, not 1: a negative one is refused all the same.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowsChangeIsOneItsImportGave: Invariant<RowsAndImports> = (all) =>
   everyRowOfItsImport(
@@ -268,7 +262,6 @@ export const ARowsChangeIsOneItsImportGave: Invariant<RowsAndImports> = (all) =>
  * A group is taken back by a later change than the one that decided it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupsUndoComesAfterIt: Invariant<Groups> = (all) =>
   everyHeld(
@@ -281,7 +274,6 @@ export const AGroupsUndoComesAfterIt: Invariant<Groups> = (all) =>
  * The group an import holds as its last in force is in force.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheLastGroupInForceIsInForce: Invariant<GroupsAndImports> = (all) =>
   everyGroupOfItsImport(all, (group, life) => group.change !== life.topGroup || GroupState.inForce(group))
@@ -290,7 +282,6 @@ export const TheLastGroupInForceIsInForce: Invariant<GroupsAndImports> = (all) =
  * And no group in force is later than it: the one an import holds as its last in force is the last.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoGroupInForceIsLaterThanTheLastInForce: Invariant<GroupsAndImports> = (all) =>
   everyGroupOfItsImport(all, (group, life) => !GroupState.inForce(group) || group.change <= life.topGroup)
@@ -299,7 +290,6 @@ export const NoGroupInForceIsLaterThanTheLastInForce: Invariant<GroupsAndImports
  * No act on a group of an import is later than the one the import holds as its last.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoGroupActIsLaterThanTheImportsLast: Invariant<GroupsAndImports> = (all) =>
   everyGroupOfItsImport(
@@ -310,14 +300,13 @@ export const NoGroupActIsLaterThanTheImportsLast: Invariant<GroupsAndImports> = 
   )
 
 // Each command can be taken: some sequence of commands, from a model with nothing in it, records its event. A change
-// that made the model refuse a command shows here as "never reached". It is a search, and it says nothing of any
-// other sequence: that a valid act is taken is what the stories hold (Benjamin, 2026-11-22: "Yes, one per command").
+// that made the model refuse a command shows here as "never reached". It is a search, and it says nothing of any other
+// sequence: that a valid act is taken is what the stories hold.
 
 /**
  * An import can be staged.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportCanBeStaged: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ImportStaged)
 
@@ -325,7 +314,6 @@ export const AnImportCanBeStaged: Sometimes = (all) => recorded(all.Import, Impo
  * A column can be matched.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AColumnCanBeMatched: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ColumnMatched)
 
@@ -333,7 +321,6 @@ export const AColumnCanBeMatched: Sometimes = (all) => recorded(all.Import, Impo
  * A suggestion can be recorded.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ASuggestionCanBeRecorded: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.SuggestionRecorded)
 
@@ -341,7 +328,6 @@ export const ASuggestionCanBeRecorded: Sometimes = (all) => recorded(all.Import,
  * An import can be confirmed.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportCanBeConfirmed: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ImportConfirmed)
 
@@ -349,7 +335,6 @@ export const AnImportCanBeConfirmed: Sometimes = (all) => recorded(all.Import, I
  * An import's confirmed items can be written.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportsItemsCanBeWritten: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ItemsWritten)
 
@@ -357,7 +342,6 @@ export const AnImportsItemsCanBeWritten: Sometimes = (all) => recorded(all.Impor
  * An import can be taken back.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportCanBeTakenBack: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ImportTakenBack)
 
@@ -365,7 +349,6 @@ export const AnImportCanBeTakenBack: Sometimes = (all) => recorded(all.Import, I
  * An import can be reopened.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportCanBeReopened: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ImportReopened)
 
@@ -373,7 +356,6 @@ export const AnImportCanBeReopened: Sometimes = (all) => recorded(all.Import, Im
  * An import can be removed.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnImportCanBeRemoved: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ImportRemoved)
 
@@ -381,7 +363,6 @@ export const AnImportCanBeRemoved: Sometimes = (all) => recorded(all.Import, Imp
  * A row can be decided.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowCanBeDecided: Sometimes = (all) => recorded(all.Row, RowEvent.guards.RowDecided)
 
@@ -389,7 +370,6 @@ export const ARowCanBeDecided: Sometimes = (all) => recorded(all.Row, RowEvent.g
  * A row's decision can be undone.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARowsDecisionCanBeUndone: Sometimes = (all) => recorded(all.Row, RowEvent.guards.StepUndone)
 
@@ -397,7 +377,6 @@ export const ARowsDecisionCanBeUndone: Sometimes = (all) => recorded(all.Row, Ro
  * An act on a group can be decided.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupCanBeDecided: Sometimes = (all) => recorded(all.Group, GroupEvent.guards.GroupDecided)
 
@@ -405,7 +384,6 @@ export const AGroupCanBeDecided: Sometimes = (all) => recorded(all.Group, GroupE
  * An act on a group can be undone.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupCanBeUndone: Sometimes = (all) => recorded(all.Group, GroupEvent.guards.GroupUndone)
 
@@ -413,7 +391,6 @@ export const AGroupCanBeUndone: Sometimes = (all) => recorded(all.Group, GroupEv
  * An item can be created.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemCanBeCreated: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemCreated)
 
@@ -421,7 +398,6 @@ export const AnItemCanBeCreated: Sometimes = (all) => recorded(all.Item, ItemEve
  * An item can be replaced.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemCanBeReplaced: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemReplaced)
 
@@ -429,7 +405,6 @@ export const AnItemCanBeReplaced: Sometimes = (all) => recorded(all.Item, ItemEv
  * An item can be restored.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemCanBeRestored: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemRestored)
 
@@ -437,6 +412,5 @@ export const AnItemCanBeRestored: Sometimes = (all) => recorded(all.Item, ItemEv
  * An item can be removed.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemCanBeRemoved: Sometimes = (all) => recorded(all.Item, ItemEvent.guards.ItemRemoved)

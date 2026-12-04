@@ -10,10 +10,13 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Where an event is in its stream: what makes each write happen once
+ *
+ * **Details**
+ *
  * Where an event is in its stream: the stream and the event's number in it. A write is made once for each.
  *
  * @category models
- * @since 0.0.0
  */
 export class InputPlace extends S.Opaque<InputPlace, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -28,6 +31,11 @@ export class InputPlace extends S.Opaque<InputPlace, { readonly brand: unique sy
   )
 ) {}
 export declare namespace InputPlace {
+  /**
+   * The `InputPlace` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stream: string
     readonly seq: number

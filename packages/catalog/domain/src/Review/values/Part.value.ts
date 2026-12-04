@@ -11,7 +11,7 @@ import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
 /**
- * Some rows of a group and the one patch each of them got.
+ * Some rows of a group and the one patch each of them got
  *
  * @category models
  */
@@ -24,6 +24,11 @@ export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Part", { description: "Some rows of a group and the one patch each of them got" }))
 ) {}
 export declare namespace Part {
+  /**
+   * The `Part` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patch: Patch.Encoded
     readonly rows: ReadonlyArray<string>

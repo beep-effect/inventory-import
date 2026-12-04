@@ -53,7 +53,11 @@ import {
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
-/** @category constructors */
+/**
+ * The suggestion agent's run, with access capped at editor.
+ *
+ * @category constructors
+ */
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 
 /**
@@ -80,6 +84,10 @@ const system = A.join(
 )
 
 /**
+ * Suggestions worked out before storage.
+ *
+ * **Details**
+ *
  * What was worked out for one request, before anything is stored.
  *
  * @category models
@@ -92,6 +100,11 @@ export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol
   }).pipe($I.annotate("Proposed", { description: "Suggestions worked out before storage." }))
 ) {}
 export declare namespace Proposed {
+  /**
+   * The `Proposed` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly suggestions: ReadonlyArray<ProposedSuggestion.Encoded>
     readonly answeredBy: SuggestionAnswer.Encoded

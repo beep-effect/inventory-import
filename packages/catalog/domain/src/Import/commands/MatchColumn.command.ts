@@ -24,13 +24,14 @@ import { Columns } from "../values/Columns.value.ts"
 import { ColumnsText } from "../values/FieldColumns.value.ts"
 
 /**
+ * Match a column to a field, naming the last match the sender saw
+ *
  * **Details**
  *
  * `columns` is every field's column after the match; `saw` is the matching the sender's screen has; `opening` is the
  * import's count of confirms as the screen had it, so a match made before a confirm is not taken after a reopen.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "MatchColumn",
@@ -72,10 +73,51 @@ export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
  * The same columns again are no match: it records nothing, so neither the change number nor the matching moves.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record the next matching after a column change)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), columns: '{"sku":0}', saw: 0, opening: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.matching // => 1
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record the next matching after a column change)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), columns: '{"sku":0}', saw: 0, opening: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.matching // => 1
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

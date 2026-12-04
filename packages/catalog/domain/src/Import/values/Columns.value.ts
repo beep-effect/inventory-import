@@ -11,6 +11,10 @@ import { $I } from "../../internal/identity.ts"
 import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
 
 /**
+ * Which column fills each field, as one text
+ *
+ * **Details**
+ *
  * Which column fills each of the fifteen fields, as the one text an encoder writes for it; "none, on purpose" is a
  * value in it. No rule reads inside it: a match is the same as another when its text is.
  *
@@ -24,5 +28,10 @@ export const Columns = S.String.pipe(
 )
 export type Columns = typeof Columns.Type
 export declare namespace Columns {
+  /**
+   * The `Columns` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

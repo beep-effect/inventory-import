@@ -38,27 +38,30 @@ import { BatchCounts } from "./values/ImportBatch.value.ts"
  * The reason of a ready row whose SKU was stored by someone else before its item was written: today's words.
  *
  * @category constants
- * @since 0.0.0
  */
 export const alreadyThere = englishFailure(ReviewFailure.cases.AlreadyStoredAtWrite.make({}))
 
 /**
  * The name a confirm's or take-back's line carries when the member record holds no member for who acted: they are no
- * longer a member (Benjamin, 2026-11-30, "A name no member record gives reads A former member").
+ * longer a member.
  *
  * @category constants
- * @since 0.0.0
  */
 export const formerMember = "A former member"
 
 /**
- * The reason of a row whose replace was refused because the stored item changed after the confirm (Benjamin,
- * 2026-11-30: the other person's edit stays, and the row is not imported).
+ * The reason of a row whose replace was refused because the stored item changed after the confirm.
+ *
+ * **Example** (Naming an item changed after confirmation)
+ *
+ * ```ts
+ * import { changedAfterConfirm } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * changedAfterConfirm("HB-8")
+ * // => "HB-8 changed after you confirmed"
+ * ```
  *
  * @category formatting
- * @example changedAfterConfirm("HB-8") // "HB-8 changed after you confirmed"
- *
- * @since 0.0.0
  */
 export const changedAfterConfirm = (sku: string): string =>
   englishFailure(ReviewFailure.cases.ChangedAfterConfirm.make({ sku }))
@@ -67,7 +70,6 @@ export const changedAfterConfirm = (sku: string): string =>
  * What one row of a plan came to, its reason and who left it out.
  *
  * @category models
- * @since 0.0.0
  */
 export type RowCame = {
   readonly outcome: OutcomeKind
@@ -79,7 +81,6 @@ export type RowCame = {
  * What the saga reports it did, as `ItemsWritten` and the store's write carry it: `ItemWriteTotals`' fields.
  *
  * @category models
- * @since 0.0.0
  */
 export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped">
 
@@ -87,10 +88,16 @@ export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped
  * The key the saga that writes a confirm's items names a row by when it skips it (`CreateItems`): the contract's row
  * id, "row-7", or "row-8.2" for the second item of row 8, a part of 0 meaning none.
  *
- * @category converting
- * @example skipKeyOf({ rowNumber: 8, part: 2 }) // "row-8.2"
+ * **Example** (Keep the part number of a split row)
  *
- * @since 0.0.0
+ * ```ts
+ * import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * skipKeyOf({ rowNumber: 8, part: 2 })
+ * // => "row-8.2"
+ * ```
+ *
+ * @category converting
  */
 export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: number }): RowKey =>
   rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
@@ -99,10 +106,47 @@ export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: numb
  * Why the saga skipped `row` of the plan, if it did: the entry of `done.skipped` that names the row's key.
  *
  * @category getters
- * @since 0.0.0
  */
 export const skippedOf: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Find the skipped item of a split row)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { skippedOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   *
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const totals = { created: 0, updated: 0, skipped: [ItemWriteSkip.make({ row: RowId.make("row-8.2"), why: "ChangedSince" })] } as const
+   * const after = skippedOf(row)(totals)
+   *
+   * O.isSome(after) && after.value // => "ChangedSince"
+   * ```
+   */
   (row: PlannedRow): (done: WriteTotals) => O.Option<ItemWriteSkipReason>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Find the skipped item of a split row)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { skippedOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   *
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const totals = { created: 0, updated: 0, skipped: [ItemWriteSkip.make({ row: RowId.make("row-8.2"), why: "ChangedSince" })] } as const
+   * const after = skippedOf(totals, row)
+   *
+   * O.isSome(after) && after.value // => "ChangedSince"
+   * ```
+   */
   (done: WriteTotals, row: PlannedRow): O.Option<ItemWriteSkipReason>
 } = dual(2, (done: WriteTotals, row: PlannedRow): O.Option<ItemWriteSkipReason> => {
   const id = skipKeyOf(row)
@@ -118,16 +162,46 @@ export const skippedOf: {
  * **Details**
  *
  * - A row skipped `changedSince` is not imported, naming its SKU: the stored item changed after the confirm, and the
- *   other person's edit stays (Benjamin, 2026-11-30).
- * - A row skipped `alreadyThere` is already there, with today's reason: someone stored its SKU in between.
- * - A ready row not skipped is created, an update row not skipped is updated.
- * - A row the plan itself skipped or left out keeps the plan's reason.
+ * other person's edit stays. - A row skipped `alreadyThere` is already there, with today's reason: someone stored its
+ * SKU in between. - A ready row not skipped is created, an update row not skipped is updated. - A row the plan itself
+ * skipped or left out keeps the plan's reason.
  *
  * @category getters
- * @since 0.0.0
  */
 export const rowCame: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Report a planned row already in the catalog)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { rowCame } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const after = rowCame(O.none())(row)
+   *
+   * after.outcome // => "Already"
+   * ```
+   */
   (skipped: O.Option<ItemWriteSkipReason>): (row: PlannedRow) => RowCame
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Report a planned row already in the catalog)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { rowCame } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const after = rowCame(row, O.none())
+   *
+   * after.outcome // => "Already"
+   * ```
+   */
   (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
 } = dual(2, (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame => {
   const written: {
@@ -176,10 +250,39 @@ export const rowCame: {
  * rows' outcomes.
  *
  * @category getters
- * @since 0.0.0
  */
 export const countsOf: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Count already-stored rows alongside actual writes)
+   *
+   * ```ts
+   * import { countsOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const outcomes = [{ outcome: "Created" }, { outcome: "Already" }] as const
+   * const after = countsOf({ created: 1, updated: 0, skipped: [] })(outcomes)
+   *
+   * after.already // => 1
+   * after.created // => 1
+   * ```
+   */
   (done: WriteTotals): (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>) => BatchCounts
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Count already-stored rows alongside actual writes)
+   *
+   * ```ts
+   * import { countsOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const outcomes = [{ outcome: "Created" }, { outcome: "Already" }] as const
+   * const after = countsOf(outcomes, { created: 1, updated: 0, skipped: [] })
+   *
+   * after.already // => 1
+   * after.created // => 1
+   * ```
+   */
   (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WriteTotals): BatchCounts
 } = dual(2, (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WriteTotals): BatchCounts => {
   const count = (kind: OutcomeKind): number => A.filter(outcomes, (one) => one.outcome === kind).length
@@ -194,10 +297,16 @@ export const countsOf: {
 /**
  * The words of a confirm's line, from its stored counts: today's words.
  *
- * @category formatting
- * @example importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail // "Created 2 items and replaced 1 from items.csv"
+ * **Example** (Name creates and replacements in Activity)
  *
- * @since 0.0.0
+ * ```ts
+ * import { importedLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail
+ * // => "Created 2 items and replaced 1 from items.csv"
+ * ```
+ *
+ * @category formatting
  */
 export const importedLine = (input: {
   readonly created: number
@@ -213,10 +322,16 @@ export const importedLine = (input: {
  * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
  * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
  *
- * @category formatting
- * @example keptChangedSince("HB-8") // "HB-8 had changed since, so it was kept"
+ * **Example** (Explaining why take-back kept a changed item)
  *
- * @since 0.0.0
+ * ```ts
+ * import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * keptChangedSince("HB-8")
+ * // => "HB-8 had changed since, so it was kept"
+ * ```
+ *
+ * @category formatting
  */
 export const keptChangedSince = (sku: string): string =>
   englishFailure(ReviewFailure.cases.KeptChangedSince.make({ sku }))
@@ -225,10 +340,16 @@ export const keptChangedSince = (sku: string): string =>
  * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
  * replaced.
  *
- * @category formatting
- * @example takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail // "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
+ * **Example** (Describe what taking back the import did)
  *
- * @since 0.0.0
+ * ```ts
+ * import { takenBackLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail
+ * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
+ * ```
+ *
+ * @category formatting
  */
 export const takenBackLine = (input: {
   readonly removed: number
@@ -257,10 +378,23 @@ export const takenBackLine = (input: {
  * as a UUID (`nameUuidOf` of `ImportBatches:<stream>:<seq>`), so one event has one line on every store, and the move
  * of these lines to `activity`, which reads every line's id as a UUID, decodes them.
  *
- * @category converting
- * @example batchLineId({ stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
+ * **Example** (Give distinct events distinct Activity ids)
  *
- * @since 0.0.0
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { batchLineId } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * const stream = "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"
+ * const first = batchLineId({ stream, seq: 4 })
+ * const replay = batchLineId({ stream, seq: 4 })
+ * const next = batchLineId({ stream, seq: 5 })
+ *
+ * O.isSome(first) && O.isSome(replay) && O.isSome(next) &&
+ *   replay.value === first.value && next.value !== first.value
+ * // => true
+ * ```
+ *
+ * @category converting
  */
 export const batchLineId = (place: { readonly stream: string; readonly seq: number }): O.Option<string> =>
   nameUuidOf(`ImportBatches:${place.stream}:${place.seq}`)
@@ -279,7 +413,6 @@ type PlannedItem = Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
  * written.
  *
  * @category getters
- * @since 0.0.0
  */
 export const confirmWrote = (input: {
   readonly importId: BatchOutcome["importId"]
@@ -332,10 +465,49 @@ export const confirmWrote = (input: {
  * other row, a row an earlier take-back kept among them, stays as it is.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const afterWalk: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Mark a created row taken back once removed)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const row = BatchOutcome.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
+   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   * })
+   * const after = afterWalk({ keptRows: [] })(row)
+   *
+   * after.outcome // => "TakenBack"
+   * ```
+   */
   (walk: Pick<TakeBackWalk, "keptRows">): (row: BatchOutcome) => BatchOutcome
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Mark a created row taken back once removed)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   *
+   * const row = BatchOutcome.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
+   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   * })
+   * const after = afterWalk(row, { keptRows: [] })
+   *
+   * after.outcome // => "TakenBack"
+   * ```
+   */
   (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome
 } = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))

@@ -1,7 +1,7 @@
 /**
  * What a store holds of an import's latest confirm, as `ImportResultStore` hands it: no confirm, a confirm whose items
- * are being written, or one written with every row's outcome. The one thing not to break: nothing is counted before
- * it is stored (Benjamin, 2026-11-29, "No counts until written"), so only the written case carries outcomes.
+ * are being written, or one written with every row's outcome. The one thing not to break: nothing is counted before it
+ * is stored, so only the written case carries outcomes.
  *
  * @packageDocumentation
  */
@@ -17,10 +17,13 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * No confirm of the import is stored, its items are being written, or they are written
+ *
+ * **Details**
+ *
  * Which of the three a stored result is.
  *
  * @category models
- * @since 0.0.0
  */
 export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
   $I.annotate("StoredResultKind", {
@@ -29,6 +32,11 @@ export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"
 )
 export type StoredResultKind = typeof StoredResultKind.Type
 export declare namespace StoredResultKind {
+  /**
+   * The `StoredResultKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
 }
 
@@ -39,10 +47,13 @@ const importedAt = S.DateTimeUtc.pipe(S.annotateKey({ description: "When the con
 const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 /**
+ * The rows and the values the form-only rules changed in the rows a confirm wrote
+ *
+ * **Details**
+ *
  * What the form-only rules changed in the rows a confirm wrote: each row once, each value once.
  *
  * @category models
- * @since 0.0.0
  */
 export class FixedCounts extends S.Opaque<FixedCounts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,6 +66,11 @@ export class FixedCounts extends S.Opaque<FixedCounts, { readonly brand: unique 
   )
 ) {}
 export declare namespace FixedCounts {
+  /**
+   * The `FixedCounts` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: number
     readonly cells: number
@@ -62,10 +78,9 @@ export declare namespace FixedCounts {
 }
 
 /**
- * No confirm of the import is stored for the organization.
+ * No confirm of the import is stored for the organization
  *
  * @category models
- * @since 0.0.0
  */
 export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("NotConfirmed") }).pipe(
@@ -75,16 +90,24 @@ export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly 
   )
 ) {}
 export declare namespace NotConfirmedResult {
+  /**
+   * The `NotConfirmedResult` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "NotConfirmed"
   }
 }
 
 /**
+ * The latest confirm is stored and its items are being written
+ *
+ * **Details**
+ *
  * The latest confirm is stored and its items are being written: who and when, and no outcome yet.
  *
  * @category models
- * @since 0.0.0
  */
 export class WritingResult extends S.Opaque<WritingResult, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).pipe(
@@ -94,6 +117,11 @@ export class WritingResult extends S.Opaque<WritingResult, { readonly brand: uni
   )
 ) {}
 export declare namespace WritingResult {
+  /**
+   * The `WritingResult` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Writing"
     readonly importedBy: string
@@ -102,10 +130,13 @@ export declare namespace WritingResult {
 }
 
 /**
+ * The latest confirm's items are written, with every row's outcome
+ *
+ * **Details**
+ *
  * The latest confirm's items are written: who and when, every row's outcome, and what the rules changed.
  *
  * @category models
- * @since 0.0.0
  */
 export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -121,6 +152,11 @@ export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: uni
   )
 ) {}
 export declare namespace WrittenResult {
+  /**
+   * The `WrittenResult` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Written"
     readonly importedBy: string
@@ -134,7 +170,6 @@ export declare namespace WrittenResult {
  * What a store holds of an import's latest confirm, read with the union's own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const StoredResult = StoredResultKind.mapMembers(() =>
   Tuple.make(NotConfirmedResult, WritingResult, WrittenResult)
@@ -146,5 +181,10 @@ export const StoredResult = StoredResultKind.mapMembers(() =>
 )
 export type StoredResult = typeof StoredResult.Type
 export declare namespace StoredResult {
+  /**
+   * The `StoredResult` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = NotConfirmedResult.Encoded | WritingResult.Encoded | WrittenResult.Encoded
 }

@@ -18,7 +18,6 @@ type Rule = (transition: Transition) => boolean
  * number, whose it is.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsItsRows: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.rows === before.rows
@@ -27,7 +26,6 @@ export const AGroupKeepsItsRows: Rule = ({ before, after }) =>
  * A decided group keeps how many rows it says it covers.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsItsCount: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.count === before.count
@@ -36,7 +34,6 @@ export const AGroupKeepsItsCount: Rule = ({ before, after }) =>
  * A decided group keeps what it does to each of its rows.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsItsPatch: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.patch === before.patch
@@ -45,7 +42,6 @@ export const AGroupKeepsItsPatch: Rule = ({ before, after }) =>
  * A decided group keeps the number of the change that recorded it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsItsNumber: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.change === before.change
@@ -54,7 +50,6 @@ export const AGroupKeepsItsNumber: Rule = ({ before, after }) =>
  * A decided group keeps which group was the last in force on the import when it was decided.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsWhatWasUnderIt: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.under === before.under
@@ -63,7 +58,6 @@ export const AGroupKeepsWhatWasUnderIt: Rule = ({ before, after }) =>
  * A decided group keeps the member who made it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupKeepsItsMaker: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || !GroupState.guards.Decided(after) || after.by === before.by
@@ -72,7 +66,6 @@ export const AGroupKeepsItsMaker: Rule = ({ before, after }) =>
  * A decided group stays decided: no step makes it untouched again, and taking it back only sets its `standing`.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before) || GroupState.guards.Decided(after)
@@ -81,7 +74,6 @@ export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
  * A group taken back stays so: once its `standing` is undone at a change, no step changes it.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before)
@@ -94,7 +86,6 @@ export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
  * either.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AGroupNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
   GroupState.guards.Untouched(before)

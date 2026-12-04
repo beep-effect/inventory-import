@@ -24,6 +24,10 @@ const fields = {
 }
 
 /**
+ * One decision in a person's review history
+ *
+ * **Details**
+ *
  * A decision on a single row or a group. A group entry identifies the group by its step and change.
  *
  * @category models
@@ -43,8 +47,23 @@ export const DecisionStep = S.TaggedUnion({
 export type DecisionStep = typeof DecisionStep.Type
 
 export declare namespace DecisionStep {
+  /**
+   * A step that acts on one row.
+   *
+   * @category models
+   */
   export type Row = Extract<DecisionStep, { readonly _tag: "Row" }>
+  /**
+   * A step that acts on one row.
+   *
+   * @category models
+   */
   export namespace Row {
+    /**
+     * The `Row` shape as it is encoded.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "Row"
       readonly step: string
@@ -58,8 +77,23 @@ export declare namespace DecisionStep {
       readonly flags: string
     }
   }
+  /**
+   * A step that acts on a group of rows.
+   *
+   * @category models
+   */
   export type Group = Extract<DecisionStep, { readonly _tag: "Group" }>
+  /**
+   * A step that acts on a group of rows.
+   *
+   * @category models
+   */
   export namespace Group {
+    /**
+     * The `Group` shape as it is encoded.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "Group"
       readonly step: string
@@ -72,6 +106,11 @@ export declare namespace DecisionStep {
       readonly group: number
     }
   }
+  /**
+   * The `DecisionStep` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Row.Encoded | Group.Encoded
 }
 

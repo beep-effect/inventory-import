@@ -14,6 +14,8 @@ import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
 
 /**
+ * What one import's confirms wrote that a take-back can still reach
+ *
  * **Details**
  *
  * `created` holds the row of every stored item one of the import's confirms created, whoever changed it since.
@@ -21,7 +23,6 @@ import { ReplacedCopy } from "./ReplacedCopy.value.ts"
  * replaces were written.
  *
  * @category models
- * @since 0.0.0
  */
 export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -34,6 +35,11 @@ export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: uniqu
   )
 ) {}
 export declare namespace HeldByImport {
+  /**
+   * The `HeldByImport` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly created: ReadonlyArray<ItemRow.Encoded>
     readonly replaced: ReadonlyArray<ReplacedCopy.Encoded>

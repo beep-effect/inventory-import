@@ -46,7 +46,6 @@ export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(functio
  * Whose a decision or an undo on a row is, and the change that recorded it: what a refusal that names one hands back.
  *
  * @category models
- * @since 0.0.0
  */
 export const whose = {
   by: S.String.pipe(
@@ -60,13 +59,14 @@ export const whose = {
 }
 
 /**
+ * An act on a group of rows landed that the sender's screen had not received
+ *
  * **Details**
  *
  * It hands back no number: the screen learns the last group act only by receiving it, so nothing it is told here lets
  * the same act pass.
  *
  * @category errors
- * @since 0.0.0
  */
 export class GroupedSince extends Domain.Rejection(
   "GroupedSince",
@@ -77,6 +77,8 @@ export class GroupedSince extends Domain.Rejection(
 ) {}
 
 /**
+ * A later act on a group is still in force: the number of the import's last group in force
+ *
  * **Details**
  *
  * The later act is in force over what is being taken back. `last` is the import's last group in force, the one to
@@ -86,7 +88,6 @@ export class GroupedSince extends Domain.Rejection(
  * this one.
  *
  * @category errors
- * @since 0.0.0
  */
 export class GroupedAfter extends Domain.Rejection(
   "GroupedAfter",
@@ -97,6 +98,8 @@ export class GroupedAfter extends Domain.Rejection(
 ) {}
 
 /**
+ * An undo landed on the row that the sender's screen had not received: whose, and of which change
+ *
  * **Details**
  *
  * `by` is who took the undo and `change` is the change it took back. A press drawn before the undo may name exactly
@@ -104,7 +107,6 @@ export class GroupedAfter extends Domain.Rejection(
  * undo the screen has received does.
  *
  * @category errors
- * @since 0.0.0
  */
 export class UndoneSince extends Domain.Rejection(
   "UndoneSince",
@@ -115,13 +117,14 @@ export class UndoneSince extends Domain.Rejection(
 ) {}
 
 /**
+ * The named row or group step is unavailable to the sender for undo
+ *
  * **Details**
  *
  * When the named row or group change is still current and has a different author, `otherAuthor` records that
  * fact. When the step is absent, stale or already undone, the refusal makes no claim about its author.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotYourStep extends Domain.Rejection(
   "NotYourStep",
@@ -136,13 +139,14 @@ export class NotYourStep extends Domain.Rejection(
 ) {}
 
 /**
+ * The decision was made before a confirm that stands, so it is not undone here
+ *
  * **Details**
  *
  * A confirm that stands was made after the decision: the row is decided again, the item edited, or the import taken
  * back. What a standing confirm wrote is taken back with the import, not by an undo.
  *
  * @category errors
- * @since 0.0.0
  */
 export class DecidedBeforeTheConfirm extends Domain.Rejection(
   "DecidedBeforeTheConfirm",
@@ -204,6 +208,8 @@ type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
  * Open a decide of the review on one row: `openReview`, then refuse a row of another import or organization, an act of
  * another opening (`ConfirmedSince`) and one sent before the last act on a group (`GroupedSince`).
  *
+ * **Details**
+ *
  * `sentAgain` says whether the row holds this very act already, from the sender `by`. It is asked only inside each of
  * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
  * its comparisons would multiply every way through the decide for the prover.
@@ -211,7 +217,77 @@ type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
  * @category predicates
  */
 export const openRowReview: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Open a row with the import’s current group and confirm counts)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const rowId = RowId.make("row-2")
+   * const rowStream = `Row/${rowId}`
+   * const row = { id: rowId, stream: rowStream, state: RowState.Untouched.make({ undone: noUndo }), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(rowStream, event)
+   * }
+   * const cmd = { importId, opening: 0, sawGroup: 0 }
+   * const after = Effect.runSync(Effect.provideService(openRowReview(() => false)({ read: life, row, cmd }), CurrentActor, actor))
+   *
+   * O.isSome(after) && after.value.actor.memberId // => "ana"
+   * ```
+   */
   (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Open a row with the import’s current group and confirm counts)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const rowId = RowId.make("row-2")
+   * const rowStream = `Row/${rowId}`
+   * const row = { id: rowId, stream: rowStream, state: RowState.Untouched.make({ undone: noUndo }), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(rowStream, event)
+   * }
+   * const cmd = { importId, opening: 0, sawGroup: 0 }
+   * const after = Effect.runSync(Effect.provideService(openRowReview({ read: life, row, cmd }, () => false), CurrentActor, actor))
+   *
+   * O.isSome(after) && after.value.actor.memberId // => "ana"
+   * ```
+   */
   (self: RowOpening, sentAgain: SentAgain): Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
 } = dual(
   2,

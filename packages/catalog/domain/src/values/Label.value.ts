@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * What an act is called on screen
+ *
+ * **Details**
+ *
  * What an act is called on screen, kept with the act for the history: at most 200 characters.
  *
  * @category models
@@ -18,6 +22,11 @@ export const Label = S.String.check(S.isMaxLength(200)).pipe(
 )
 export type Label = typeof Label.Type
 export declare namespace Label {
+  /**
+   * The `Label` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

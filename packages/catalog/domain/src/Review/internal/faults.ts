@@ -35,7 +35,11 @@ import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
-/** @category models */
+/**
+ * A field that needs attention and the reason the review gives.
+ *
+ * @category models
+ */
 export type Wrong = {
   readonly kind: ProblemKindId
   readonly reason: RowReason
@@ -49,10 +53,97 @@ const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
 /**
  * What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it.
  *
+ * **Example** (Flag a required SKU with no matched column)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ *
+ * import * as English from "@beep/locale/English"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+ *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+ * })
+ * const after = review({
+ *   table, formatters: English.formatters, choices: [], decisions: {},
+ *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ * })
+ *
+ * const reasons = after.rows[0]?.reasons ?? []
+ * A.some(reasons, (reason) => reason._tag === "NoColumn" && reason.field === "sku") // => true
+ * ```
+ *
  * @category getters
  */
 export const fault: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Flag a required SKU with no matched column)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
+   * import { fault } from "./faults.ts"
+   *
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = fault("sku", row.file)(context)
+   *
+   * O.isSome(after) && after.value.kind // => "Column"
+   * ```
+   */
   (field: Field, values: Readonly<Record<Field, string>>): (ctx: Context) => O.Option<Wrong>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Flag a required SKU with no matched column)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
+   * import { fault } from "./faults.ts"
+   *
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = fault(context, "sku", row.file)
+   *
+   * O.isSome(after) && after.value.kind // => "Column"
+   * ```
+   */
   (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong>
 } = dual(3, (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong> => {
   const text = values[field]

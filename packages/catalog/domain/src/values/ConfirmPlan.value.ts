@@ -12,6 +12,10 @@ import { $I } from "../internal/identity.ts"
 import { PlannedRow } from "./PlannedRow.value.ts"
 
 /**
+ * What one confirm will do with each item of a file
+ *
+ * **Details**
+ *
  * Everything one confirm will do: the import it confirms, and its rows, one per item of the file.
  *
  * @category models
@@ -23,6 +27,11 @@ export class ConfirmPlan extends S.Opaque<ConfirmPlan, { readonly brand: unique 
   }).pipe($I.annotate("ConfirmPlan", { description: "What one confirm will do with each item of a file" }))
 ) {}
 export declare namespace ConfirmPlan {
+  /**
+   * The `ConfirmPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly draft: string
     readonly rows: ReadonlyArray<PlannedRow.Encoded>

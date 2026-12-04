@@ -15,6 +15,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A call was taken, the day's calls are used, or they could not be counted
+ *
+ * **Details**
+ *
  * The three answers to taking a call.
  *
  * @category models
@@ -26,6 +30,11 @@ export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).
 )
 export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
 export declare namespace AllowanceAnswerKind {
+  /**
+   * The `AllowanceAnswerKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Taken" | "UsedUp" | "Uncounted"
 }
 
@@ -61,6 +70,10 @@ class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * Whether a model call was taken
+ *
+ * **Details**
+ *
  * Whether a call was taken: the catalog's own union of the usage context's three cases.
  *
  * @category models
@@ -71,6 +84,11 @@ export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(T
 )
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export declare namespace AllowanceAnswer {
+  /**
+   * The `AllowanceAnswer` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Taken" }
     | { readonly kind: "UsedUp"; readonly reason: string; readonly dailyCalls?: number }

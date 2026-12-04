@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The id the screen gives one act at the press; the rows of a group act share it
+ *
+ * **Details**
+ *
  * The id the screen gives one act at the press: never empty. The rows of a group act share it.
  *
  * @category models
@@ -20,5 +24,10 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 )
 export type Step = typeof Step.Type
 export declare namespace Step {
+  /**
+   * The `Step` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

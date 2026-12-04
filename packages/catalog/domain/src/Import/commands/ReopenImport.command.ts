@@ -26,6 +26,8 @@ import * as ImportReopened from "../events/ImportReopened.event.ts"
 import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
 
 /**
+ * The import is still open
+ *
  * **Details**
  *
  * Only a confirmed or taken-back import is opened again.
@@ -35,7 +37,6 @@ import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
  * An import that was never staged, or was removed, gets it too, though it is not open.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotClosed extends Domain.Rejection(
   "NotClosed",
@@ -44,13 +45,14 @@ export class NotClosed extends Domain.Rejection(
 ) {}
 
 /**
+ * Open a confirmed or taken-back import again, naming its last change
+ *
  * **Details**
  *
  * `seen` is the last change the sender's screen received. The import opens again to fix rows its confirm did not
  * import; what is in force and what stands carry over.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "ReopenImport",
@@ -74,9 +76,35 @@ export class Command extends Domain.Command(
  * `ReviewMovedOn` when `seen` is not the last change; `ItemsStillBeingWritten` while the last confirm is writing its items.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Reopen after the confirmed items are written)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const closed = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.change // => 5
+   * ```
+   */
   (
     cmd: Command
   ): (
@@ -86,6 +114,33 @@ export const decide: {
     ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn | StillBeingTakenBack,
     CurrentActor
   >
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Reopen after the confirmed items are written)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const closed = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.change // => 5
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

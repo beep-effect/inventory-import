@@ -23,6 +23,10 @@ import { DraftRows } from "./DraftRows.projection.ts"
 import { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
+ * The sealed history to bring to an undo of the member's current row decision
+ *
+ * **Details**
+ *
  * The sealed input for undoing a current row decision, identified by its change.
  *
  * @category models

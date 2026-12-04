@@ -13,10 +13,13 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The Activity line for a staged upload
+ *
+ * **Details**
+ *
  * The line written when the file is staged. The adapter looks up the member's name when writing it.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -28,6 +31,11 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
   }).pipe($I.annotate("DraftUploadActivity", { description: "The Activity line for a staged upload" }))
 ) {}
 export declare namespace DraftUploadActivity {
+  /**
+   * The `DraftUploadActivity` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fact?: ActivityFact.Encoded
     readonly kind: "Upload"

@@ -62,6 +62,10 @@ const pieceResult = S.Array(WriteOutcome)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
 /**
+ * Write the accepted confirm's items and mark the import's item writes complete
+ *
+ * **Details**
+ *
  * The work for one confirm, with an execution key scoped by organization and confirm id.
  *
  * @category models

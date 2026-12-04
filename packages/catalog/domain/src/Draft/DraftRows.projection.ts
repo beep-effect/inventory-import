@@ -4,6 +4,8 @@
  * gets one import's inputs at a time and writes them in one batch. Delivery is at
  * least once, so every write carries its event's place and the store writes each place once (decision 18).
  *
+ * **Details**
+ *
  * An act on a group is two events on two streams, the import's `GroupCounted` and the group's `GroupDecided`, and the
  * library orders a key's inputs only as they arrive, so either may come first, and other changes of the import between
  * them. So nothing here is written in the order it came: every input adds facts, each keyed by what it is of, and the
@@ -90,13 +92,14 @@ import { HistoryRow } from "./values/HistoryRow.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
+ * The draft's start, upload Activity and place, its row decisions and history, and what its matches took back
+ *
  * **Details**
  *
  * Every row's decision of an import, its history and what its matches took back, from the import's events and the
  * group acts' rows, one import at a time.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftRows extends Domain.Projection(
   "DraftRows",
@@ -131,7 +134,6 @@ const eventGuards = DraftRowsEvent.guards
  * One input of `DraftRows`: an import's event or a group's rows, the import it is of, and its place.
  *
  * @category models
- * @since 0.0.0
  */
 export type DraftRowsInput = Projection.InputOf<typeof DraftRows>
 
@@ -248,10 +250,123 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
 /**
  * The inputs to the review fold at the place a reader will resume the stream from.
  *
+ * **Example** (Omitting a later matcher from the earlier review)
+ *
+ * ```ts
+ * import * as Context from "effect/Context"
+ * import * as Effect from "effect/Effect"
+ * import * as HashMap from "effect/HashMap"
+ * import * as Layer from "effect/Layer"
+ * import * as O from "effect/Option"
+ * import * as Ref from "effect/Ref"
+ *
+ * import * as InMemory from "@alchemy.run/domain/InMemory"
+ *
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+ * import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+ * import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+ * import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+ * import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+ * import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+ * import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+ * import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+ * import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+ * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+ * import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+ * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+ * import { Invariant } from "@inventory/kernel/Invariant"
+ * import { Member } from "@inventory/kernel/Member"
+ * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+ *
+ * const memory = InMemory.make({ manual: true })
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+ * const sessions = Layer.succeed(SessionLookup, SessionLookup.of({
+ *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() =>
+ *     Effect.die(Invariant.make({ message: "The session is supplied by the caller" }))
+ *   ),
+ *   memberNow: Effect.fn("SessionLookup.memberNow")(({ id, organizationId }) =>
+ *     Effect.succeedSome(Member.make({ id, organizationId, organizationName: "Workshop", name: "Ana", role: "editor" }))
+ *   )
+ * }))
+ * const program = Effect.gen(function* () {
+ *   const drafts = yield* Layer.build(draftRowsMemory)
+ *   const model = yield* Layer.build(Catalog.layer(CatalogHandlers).pipe(
+ *     Layer.provide(Layer.succeedContext(drafts)),
+ *     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+ *     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+ *     Layer.provide(sessions),
+ *     Layer.provide(memory.layer)
+ *   ))
+ *   const imports = Context.get(model, Import)
+ *   const staged = ImportStaged.Event.make({
+ *     organizationId: "org-1", fileName: "bolts.csv", rows: 1, columns: "{}", by: "ana"
+ *   })
+ *   yield* imports.import(Import.ref(importId), [staged], { commandId: "record-staging" })
+ *   yield* memory.control.drain
+ *
+ *   const later = DraftFact.cases.Matched.make({
+ *     matching: 1, change: 3, columns: "{}", by: O.some("ana"), byName: O.some("Ana")
+ *   })
+ *   yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
+ *     ...state, facts: HashMap.set(state.facts, importId, [later])
+ *   }))
+ *   const session = Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor))
+ *   const clients = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(
+ *     Layer.provide(Layer.merge(session, Layer.succeedContext(model)))
+ *   ))
+ *   const member = Context.get(clients, CatalogMemberApi.Client)
+ *   return yield* member.ImportReview({ importId })
+ * })
+ * const after = await program.pipe(Effect.scoped, Effect.runPromise)
+ *
+ * after.place.change // => 0
+ * after.namesByChange // => {}
+ * ```
+ *
  * @category getters
  */
 export const reviewFoldAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Omit a later matcher from the earlier review)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+   * import { reviewFoldAt } from "./DraftRows.projection.ts"
+   *
+   * const facts = [
+   *   DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "{}" }),
+   *   DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: "{}", by: O.some("ana"), byName: O.some("Ana") })
+   * ]
+   * const after = reviewFoldAt(2)(facts)
+   *
+   * after.namesByChange // => {}
+   * ```
+   */
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Omit a later matcher from the earlier review)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+   * import { reviewFoldAt } from "./DraftRows.projection.ts"
+   *
+   * const facts = [
+   *   DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "{}" }),
+   *   DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: "{}", by: O.some("ana"), byName: O.some("Ana") })
+   * ]
+   * const after = reviewFoldAt(facts, 2)
+   *
+   * after.namesByChange // => {}
+   * ```
+   */
   (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>
 } = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => foldAt(factsThrough(facts, change)))
 
@@ -487,9 +602,9 @@ const namedAt = (input: {
 
 /**
  * The "MatchedAColumn" line of a match whose place has passed, with what it took back and who made it: the name the
- * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
- * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
- * columns, or those before it, do not read: no field can be named.
+ * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or "A
+ * former member". None for a match recorded before its fact kept who made it, or whose columns, or those before it, do
+ * not read: no field can be named.
  */
 const matchedLineOf = (input: {
   readonly importId: string
@@ -546,7 +661,6 @@ const matchedLineOf = (input: {
  * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
  * @category getters
- * @since 0.0.0
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
@@ -674,7 +788,6 @@ export const writesOf = (input: {
  * retry the same batch indefinitely.
  *
  * @category layers
- * @since 0.0.0
  */
 export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {

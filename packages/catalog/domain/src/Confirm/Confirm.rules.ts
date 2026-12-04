@@ -33,10 +33,21 @@ import {
   oneItemPart
 } from "../values/PlannedRow.value.ts"
 
-/** The English projection used by outstanding plans and digests. */
+/**
+ * The English projection used by outstanding plans and digests.
+ *
+ * @category models
+ */
 export const fitted = fitReasonText(englishWords)
 /** The sentence-length limit used when fitting reasons into a Confirm plan. */
-export { maxSentence } from "@inventory/catalog-contract/Import/RowReason.catalog"
+export {
+  /**
+   * The sentence-length limit used when fitting reasons into a Confirm plan.
+   *
+   * @category models
+   */
+  maxSentence
+} from "@inventory/catalog-contract/Import/RowReason.catalog"
 
 /** Keep the ordered facts for the result and its download. */
 const storedReason = (reasons: ReadonlyArray<RowReason>) =>
@@ -58,10 +69,10 @@ export const plannedItems = (
 
 /**
  * The plan of a confirm, from the review as it stands. A ready row is created, or replaces the stored item when the
- * person chose that; a row already there is skipped; a row left out says who left it out (`authors` holds who
- * decided each row; a row left out because another was kept names who decided the kept row), and a row still waiting says nobody settled it. A decision nobody is recorded for, or whose
- * stored name is too long or empty to show, names no one: the person who confirms is never named in their place
- * (Benjamin, 2026-11-26).
+ * person chose that; a row already there is skipped; a row left out says who left it out (`authors` holds who decided
+ * each row; a row left out because another was kept names who decided the kept row), and a row still waiting says
+ * nobody settled it. A decision nobody is recorded for, or whose stored name is too long or empty to show, names no
+ * one: the person who confirms is never named in their place.
  *
  * @category getters
  */

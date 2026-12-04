@@ -13,6 +13,8 @@ import { ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 
 /**
+ * What one replace of an item put aside, kept so a take-back can put it back
+ *
  * **Details**
  *
  * What one replace put aside: the record and the version the item held, which import's confirm replaced it and who
@@ -20,7 +22,6 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * that version, and marks the copy `restored`.
  *
  * @category models
- * @since 0.0.0
  */
 export class ReplacedCopy extends S.Opaque<ReplacedCopy, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -39,6 +40,11 @@ export class ReplacedCopy extends S.Opaque<ReplacedCopy, { readonly brand: uniqu
   )
 ) {}
 export declare namespace ReplacedCopy {
+  /**
+   * The `ReplacedCopy` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly item: ItemInstance.Encoded
     readonly importId: string

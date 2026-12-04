@@ -20,10 +20,13 @@ const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 )
 
 /**
+ * One value a confirm wrote that differs from the file
+ *
+ * **Details**
+ *
  * One value a confirm wrote that differs from its file: today's `importChange` row.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,6 +43,11 @@ export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique 
   }).pipe($I.annotate("BatchChange", { description: "One value a confirm wrote that differs from the file" }))
 ) {}
 export declare namespace BatchChange {
+  /**
+   * The `BatchChange` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importId: string
     readonly batch: string

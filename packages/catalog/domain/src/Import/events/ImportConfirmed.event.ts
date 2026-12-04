@@ -21,10 +21,13 @@ import {
 } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
+ * The import was confirmed: how many rows were created, updated, already there and not imported
+ *
+ * **Details**
+ *
  * The import was confirmed: what became of its rows, as the four outcomes that add up to them.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportConfirmed",
@@ -53,8 +56,8 @@ export class Event extends Domain.Event(
  * **Example** (Confirm an open import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportConfirmed from "./ImportConfirmed.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const confirm = ImportConfirmed.Event.make({
@@ -78,10 +81,41 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Count the items a confirm created)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.Imported(after) && after.inForce // => 2
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Count the items a confirm created)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.Imported(after) && after.inForce // => 2
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

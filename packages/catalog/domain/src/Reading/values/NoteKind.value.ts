@@ -9,6 +9,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a Note is about, so the screen can group or filter notes.
+ *
+ * **Details**
+ *
  * What kind of thing a Note reports. The screen may group or filter by it.
  *
  * @category models
@@ -45,6 +49,11 @@ export const NoteKind = LiteralKit([
 ]).pipe($I.annotate("NoteKind", { description: "What a Note is about, so the screen can group or filter notes." }))
 export type NoteKind = typeof NoteKind.Type
 export declare namespace NoteKind {
+  /**
+   * The `NoteKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | "RowsAboveHeader"
     | "BlankRows"

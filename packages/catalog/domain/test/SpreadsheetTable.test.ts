@@ -1,7 +1,6 @@
 /**
  * A table read from a file has a kind and a format that agree: a csv table a csv format, an xlsx table a workbook
- * format (explorations/ideal-architecture/decisions/2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently.md).
- * Before, the two were chosen apart, so a csv table with a workbook's sheets was accepted and reached staging.
+ * format. Before, the two were chosen apart, so a csv table with a workbook's sheets was accepted and reached staging.
  *
  * @packageDocumentation
  */

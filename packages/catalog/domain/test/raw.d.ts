@@ -1,5 +1,5 @@
 /**
- * A file read as text by the test runner (`import text from "./file.md?raw"`), where `node:fs` is refused.
+ * A file read as text by the test runner (`import text from "name?raw"`), where `node:fs` is refused.
  *
  * @packageDocumentation
  */

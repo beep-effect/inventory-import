@@ -33,6 +33,11 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   )
 ) {}
 export declare namespace Note {
+  /**
+   * The `Note` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: NoteKind.Encoded
     readonly level: "Info" | "Warning"

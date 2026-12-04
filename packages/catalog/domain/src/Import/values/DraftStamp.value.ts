@@ -12,11 +12,14 @@ import { Instant } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Who confirmed an import and when
+ *
+ * **Details**
+ *
  * Who confirmed an import, as the member record held it at the press, and when. A reopened import keeps the stamp of
  * the confirm it was reopened from.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftStamp extends S.Opaque<DraftStamp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -25,6 +28,11 @@ export class DraftStamp extends S.Opaque<DraftStamp, { readonly brand: unique sy
   }).pipe($I.annotate("DraftStamp", { description: "Who confirmed an import and when" }))
 ) {}
 export declare namespace DraftStamp {
+  /**
+   * The `DraftStamp` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly by: string
     readonly at: Instant.Encoded
@@ -32,11 +40,14 @@ export declare namespace DraftStamp {
 }
 
 /**
+ * Who confirmed an import and when, as the one JSON text the import row is read with
+ *
+ * **Details**
+ *
  * The stamp as the host's import row reads it: the `importedBy` and `importedAt` columns selected as one JSON object,
  * or null for an import never confirmed.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftStampJson = S.fromJsonString(DraftStamp).pipe(
   $I.annotate("DraftStampJson", {
@@ -45,5 +56,10 @@ export const DraftStampJson = S.fromJsonString(DraftStamp).pipe(
 )
 export type DraftStampJson = typeof DraftStampJson.Type
 export declare namespace DraftStampJson {
+  /**
+   * The `DraftStampJson` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

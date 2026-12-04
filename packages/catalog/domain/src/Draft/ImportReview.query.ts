@@ -9,6 +9,8 @@
  * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
  * on a stage, and the fallback is a paged query with the place on its first page).
  *
+ * **Details**
+ *
  * The handler runs the one `review`, over the staged table `DraftStore.compared` gives, the rows' decisions carried as
  * every review carries them (`carryDecisions`) and the choices `choicesAt` reads from the columns, so "N rows need a
  * decision" is the number every other screen works out from the same rows. It never judges a row of its own. The
@@ -16,12 +18,12 @@
  * count is `review`'s.
  *
  * Who may read it: every member of the import's organization, whatever their role, while the organization's record
- * still holds them (decision 22), as `ImportStatus` lets them. A query's handler does its own check: it reads the
- * import's organization from the import itself, never from the input. Anybody else is answered `ImportNotFound`, the
- * same for another organization's import, for one never staged and for a member removed since their session was read
- * (Benjamin, 2026-11-27). The one thing not to break: a caller passes a command's receipt as `atLeast` and the read
- * waits for `DraftRows` to have handled it; a decision's receipt names its first stream only as `stream`, so a reader
- * of a group act's rows passes each of `receipt.commits`, the group's with the import's.
+ * still holds them, as `ImportStatus` lets them. A query's handler does its own check: it reads the import's
+ * organization from the import itself, never from the input. Anybody else is answered `ImportNotFound`, the same for
+ * another organization's import, for one never staged and for a member removed since their session was read. The one
+ * thing not to break: a caller passes a command's receipt as `atLeast` and the read waits for `DraftRows` to have
+ * handled it; a decision's receipt names its first stream only as `stream`, so a reader of a group act's rows passes
+ * each of `receipt.commits`, the group's with the import's.
  *
  * @packageDocumentation
  */
@@ -63,10 +65,13 @@ import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 
 /**
+ * How far the review is: rows that needed the person at first, and now
+ *
+ * **Details**
+ *
  * How far an import's review is: the rows that needed the person when the file was staged, and now, by outcome.
  *
  * @category models
- * @since 0.0.0
  */
 export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -93,6 +98,11 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
   )
 ) {}
 export declare namespace ReviewProgress {
+  /**
+   * The `ReviewProgress` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly needsAtStart: number
     readonly needs: number
@@ -106,6 +116,8 @@ export declare namespace ReviewProgress {
 }
 
 /**
+ * One import's review as it is stored, up to its place
+ *
  * **Details**
  *
  * One import's review as it is stored, up to its place: every row that holds a decision, the parts its matches took
@@ -119,7 +131,6 @@ export declare namespace ReviewProgress {
  * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -182,6 +193,11 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
   }).pipe($I.annotate("ImportReviewRead", { description: "One import's review as it is stored, up to its place" }))
 ) {}
 export declare namespace ImportReviewRead {
+  /**
+   * The `ImportReviewRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: DraftPlace.Encoded
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
@@ -221,20 +237,21 @@ export declare namespace ImportReviewRead {
 }
 
 /**
- * One import's review as a member's screen opens on it.
+ * One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force
  *
  * **Details**
+ *
+ * One import's review as a member's screen opens on it.
  *
  * Asked with a command's receipt as `atLeast`, it waits until `DraftRows` has handled that command's events, and fails
  * `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
  *
  * **Gotchas**
  *
- * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
- * on this read, if Benjamin makes one, changes no client's contract.
+ * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule on
+ * this read, if added, changes no client's contract.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportReview extends Domain.Query(
   "ImportReview",
@@ -257,7 +274,6 @@ export class ImportReview extends Domain.Query(
  * the kernel's `SessionLookup`, both resolved when the Layer is built.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportReviewLive = ImportReview.toLayer(
   Effect.gen(function* () {

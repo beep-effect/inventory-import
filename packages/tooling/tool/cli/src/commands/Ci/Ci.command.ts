@@ -21,9 +21,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
 import {
@@ -38,6 +42,7 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { prePush, preflight } from "./PrePush.task.ts"
 import { RunnerLive } from "./Runner.service.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
@@ -184,6 +189,41 @@ export const ciNightlyFailedCommand = Command.make(
   })
 )
 
+/** The Lefthook adapter for Git's pre-push protocol. */
+const ciPrePushCommand = Command.make(
+  "pre-push",
+  {
+    remote: Argument.String("remote").pipe(Argument.withDescription("The remote name supplied by Git")),
+    location: Argument.String("location").pipe(Argument.withDescription("The actual push location supplied by Git"))
+  },
+  ({ location }) =>
+    Stdio.Stdio.use((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)).pipe(
+      Effect.flatMap((input) => prePush({ input, remote: location }))
+    )
+).pipe(
+  Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
+  Command.withDescription(
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main."
+  ),
+  example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
+)
+
+/** The same check for a ref given in the terminal. */
+const ciPreflightCommand = Command.make(
+  "preflight",
+  {
+    head: Argument.String("head").pipe(Argument.withDescription("The commit or ref to check")),
+    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin"))
+  },
+  ({ head, remote }) => preflight({ ref: head, remote })
+).pipe(
+  Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
+  Command.withDescription(
+    "Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare."
+  ),
+  example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
+)
+
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
@@ -194,7 +234,9 @@ export const ciSteps = A.make(
   ciReleaseHeadCommand,
   ciReferenceCommand,
   ciSecurityCommand,
-  ciNightlyFailedCommand
+  ciNightlyFailedCommand,
+  ciPrePushCommand,
+  ciPreflightCommand
 )
 
 /** The `ci` group, with the runner's files and GitHub through `gh`. */

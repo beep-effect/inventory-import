@@ -19,25 +19,32 @@ import { Link } from "@beep/agent-record-model/Link"
 import type { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
 import { Merge } from "@beep/agent-record-model/Outcome"
 import { PullEvidence } from "@beep/agent-record-model/PullEvidence"
+import type { WitnessSession } from "@beep/agent-record-model/Witness"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { EnrolledRepository } from "./LocalEnrollment.schema.ts"
 import { sessionMergeLinks } from "./MergeLinks.rules.ts"
 import { mainTip, runOutcomeReader } from "./Outcomes.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 
 /**
- * Read the enrolled history, canonical PR evidence and private sessions; report coverage before emitting any link.
+ * Read the enrolled history, canonical PR evidence and private sessions from one Witness generation.
  *
  * @category programs
  */
-export const mergeLinks = Effect.fn("agents.links")(function* (input: {
+export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function* (input: {
   readonly repository: string
   readonly enrollment: LocalEnrollment
   readonly file: string
   readonly data: string
 }): Effect.fn.Return<
-  ReadonlyArray<string>,
+  {
+    readonly enrolled: EnrolledRepository
+    readonly tip: Merge["merge"]
+    readonly sessions: ReadonlyArray<WitnessSession>
+    readonly report: ReturnType<typeof sessionMergeLinks>
+  },
   TransferStopped | ViewStopped | PlatformError.PlatformError | S.SchemaError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
@@ -89,12 +96,32 @@ export const mergeLinks = Effect.fn("agents.links")(function* (input: {
   const current = yield* fs.realPath(pointer)
   if (current !== tables)
     return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
-  const report = sessionMergeLinks({ observations, sessions })
+  return { enrolled: enrolled.value, tip, sessions, report: sessionMergeLinks({ observations, sessions }) }
+})
+
+/**
+ * Describe link coverage over the enrolled repository's first-parent history.
+ *
+ * @category getters
+ */
+export const coverageLine = (report: ReturnType<typeof sessionMergeLinks>): string =>
+  `Coverage: ${report.witnessed}/${report.total} first-parent commits have session Git evidence; ${report.claimedOnly} additional commits have only an opener claim.`
+
+/**
+ * Emit private link evidence after its coverage line.
+ *
+ * @category programs
+ */
+export const mergeLinks = Effect.fn("agents.links")(function* (
+  input: Parameters<typeof mergeLinkEvidence>[0]
+): Effect.fn.Return<
+  ReadonlyArray<string>,
+  TransferStopped | ViewStopped | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const { report } = yield* mergeLinkEvidence(input)
   const links = yield* Effect.forEach(report.links, (link) => S.encodeEffect(S.fromJsonString(Link))(link), {
     concurrency: 1
   })
-  return [
-    `Coverage: ${report.witnessed}/${report.total} first-parent commits have session Git evidence; ${report.claimedOnly} additional commits have only an opener claim.`,
-    ...links
-  ]
+  return [coverageLine(report), ...links]
 })

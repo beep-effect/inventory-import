@@ -45,8 +45,6 @@ export const emptyText = ""
 /**
  * The text a pattern's group found, or none for a group the text left out (an optional part, as the decimals of
  * "12"): a regular expression's match holds `undefined` there, read here once as an Option.
- *
- * @example groupAt("12".match(/^(\d+)(?:\.(\d+))?$/)!, 2) // O.none()
  */
 const groupAt: {
   (index: number): (found: RegExpMatchArray) => O.Option<string>
@@ -55,8 +53,6 @@ const groupAt: {
 
 /**
  * A value an item may leave out, as the text a file's cell holds: its text, or an empty cell.
- *
- * @example asCellText(O.none()) // ""
  */
 const asCellText = (value: O.Option<string>): string => O.match(value, { onNone: () => emptyText, onSome: identity })
 
@@ -65,9 +61,27 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  * never through a float: leading zeros and trailing decimal zeros dropped, so "012.50" and "12.5" are one cost. None
  * for anything else: a "$", a comma, a sign, a word or a fifth decimal is the review's to ask about.
  *
+ * **Example** (Normalize trailing decimal zeros)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDecimal("12.50")
+ * // => O.some("12.5")
+ * ```
+ *
+ * **Example** (Reject a comma as the decimal separator)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDecimal("35,82")
+ * // => O.none()
+ * ```
+ *
  * @category converting
- * @example readDecimal("12.50") // O.some("12.5")
- * @example readDecimal("35,82") // O.none()
  */
 export const readDecimal = (text: string): O.Option<string> => O.map(readUnitCost(text), costDigits)
 
@@ -76,8 +90,18 @@ const decodeUnitCost = S.decodeOption(UnitCost)
 /**
  * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
  *
+ * **Example** (Read decimal cost from its digits)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const cost = readUnitCost("12.50")
+ * O.map(cost, BigDecimal.format) // => O.some("12.5")
+ * ```
+ *
  * @category converting
- * @example readUnitCost("12.50") // O.some(BigDecimal 12.5)
  */
 export const readUnitCost = (text: string): O.Option<UnitCost> =>
   O.map(decodeUnitCost(Str.trim(text)), (cost) => {
@@ -92,9 +116,27 @@ const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
  * A whole number written as plain digits ("120"), or none. A comma or a point is never read here: "1,200" and
  * "12.5" are the review's to ask about.
  *
+ * **Example** (Read a whole-number count)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readCount } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readCount("120")
+ * // => O.some(120)
+ * ```
+ *
+ * **Example** (Reject a fractional count)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readCount } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readCount("12.5")
+ * // => O.none()
+ * ```
+ *
  * @category converting
- * @example readCount("120") // O.some(120)
- * @example readCount("12.5") // O.none()
  */
 export const readCount = (text: string): O.Option<number> => {
   const trimmed = Str.trim(text)
@@ -102,12 +144,30 @@ export const readCount = (text: string): O.Option<number> => {
 }
 
 /**
- * A date written as an ISO date ("2026-03-04"), or none. Any other way of writing a date is read by the review, which
+ * A date written as an ISO date (`2026-03-04`), or none. Any other way of writing a date is read by the review, which
  * proposes the ISO date and, when the text has two readings (03/04/2026), asks which one.
  *
+ * **Example** (Keep an ISO calendar date)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDate(`2026-03-04`)
+ * // => O.some(`2026-03-04`)
+ * ```
+ *
+ * **Example** (Reject an ambiguous slash date)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * readDate("03/04/2026")
+ * // => O.none()
+ * ```
+ *
  * @category converting
- * @example readDate("2026-03-04") // O.some("2026-03-04")
- * @example readDate("03/04/2026") // O.none()
  */
 export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.trim(text))
 
@@ -158,8 +218,16 @@ export const booleanWord = (text: string): O.Option<"true" | "false"> => {
 /**
  * Tags as an item stores them, in one cell: split at "|", trimmed, lower case, each once, empty ones dropped.
  *
+ * **Example** (Collapse duplicate tags across case and spacing)
+ *
+ * ```ts
+ * import { canonicalTags } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * canonicalTags("Metal|metal| METAL")
+ * // => "metal"
+ * ```
+ *
  * @category converting
- * @example canonicalTags("Metal|metal| METAL") // "metal"
  */
 export const canonicalTags = (text: string): string =>
   A.join(
@@ -215,7 +283,11 @@ const protectCostTokens = (text: string): string =>
     }
   })
 
-/** Restore the intermediate numeric tuples in an encoded vendors cell to their original JSON number tokens. */
+/**
+ * Restore the intermediate numeric tuples in an encoded vendors cell to their original JSON number tokens.
+ *
+ * @category models
+ */
 export const restoreCostTokens = (text: string): string =>
   rewriteCostTokens({
     text,
@@ -281,14 +353,26 @@ const decodeVendors = S.decodeUnknownOption(VendorsCell)
 const encodeVendors = S.encodeOption(VendorsCell)
 const decodeVendorJson = S.decodeUnknownOption(VendorJson)
 
-/** Recover a vendor JSON cell for editing, retaining the spelling of each numeric cost. */
+/**
+ * Recover a vendor JSON cell for editing, retaining the spelling of each numeric cost.
+ *
+ * @category models
+ */
 export const parseVendorJson = (text: string): O.Option<unknown> => decodeVendorJson(text)
 
-/** Recover a vendor cost from a parsed cell for the editor, using the digits the file supplied. */
+/**
+ * Recover a vendor cost from a parsed cell for the editor, using the digits the file supplied.
+ *
+ * @category models
+ */
 export const vendorCostText = (value: unknown): string =>
   isNumericVendorCost(value) ? value[0] : typeof value === "string" ? value : emptyText
 
-/** Read a nonempty numeric cost token as an exact amount, including plain decimal and exponent spellings. */
+/**
+ * Read a nonempty numeric cost token as an exact amount, including plain decimal and exponent spellings.
+ *
+ * @category models
+ */
 export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
   const decimal = O.map(BigDecimal.fromString(token), BigDecimal.normalize)
   const bounded = O.filter(decimal, ({ scale }) => scale >= -11 && scale <= 4)
@@ -328,8 +412,17 @@ const bad = <A>(reason: RowReason): Read<A> => makeBad({ reason })
  * True when a cell was read: its value is there, and no sentence. Read by its case, so the review and the forms tell
  * a reading apart the one way.
  *
+ * **Example** (Recognize a complete set of measurements)
+ *
+ * ```ts
+ * import { readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { wasRead } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const measured = readDimensions('{"length":31.2,"width":41.4,"height":2,"unit":"cm"}')
+ * wasRead(measured) // => true
+ * ```
+ *
  * @category predicates
- * @example wasRead(readDimensions('{"length":31.2,"width":41.4,"height":2,"unit":"cm"}')) // true
  */
 export const wasRead = <A>(read: Read<A>): read is ReadOk<A> => isOk(read)
 
@@ -354,9 +447,19 @@ export const wholeNumber = new Intl.NumberFormat("en-US")
  * counted as a store counts them (UTF-16 units, as `Schema.isMaxLength` does), and the cut never leaves half of a
  * character that takes two.
  *
+ * **Example** (Keep short text and count the full length of long text)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { saidParts } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * saidParts("BLT-0042") // => { text: "BLT-0042", length: "" }
+ * const long = saidParts(Str.repeat("x", 5000))
+ * Str.endsWith("…")(long.text) // => true
+ * long.length // => " (5,000 characters)"
+ * ```
+ *
  * @category formatting
- * @example saidParts("BLT-0042") // { text: "BLT-0042", length: "" }
- * @example saidParts("x".repeat(5000)) // { text: "xxxx…xxxx…", length: " (5,000 characters)" }
  */
 export const saidParts = (value: string): { readonly text: string; readonly length: string } => {
   if (value.length <= maxSaid) return { text: value, length: "" }
@@ -369,9 +472,17 @@ export const saidParts = (value: string): { readonly text: string; readonly leng
 /**
  * A value in quotes, as a sentence says it back: a long one cut, with its length after the closing quote.
  *
+ * **Example** (Put the character count outside the quotes)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { said } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * said("12 boxes") // => '"12 boxes"'
+ * Str.endsWith('…" (5,000 characters)')(said(Str.repeat("x", 5000))) // => true
+ * ```
+ *
  * @category formatting
- * @example said("12 boxes") // '"12 boxes"'
- * @example said("x".repeat(5000)) // '"xxxx…xxxx…" (5,000 characters)'
  */
 export const said = (value: string): string => {
   const parts = saidParts(value)
@@ -382,9 +493,25 @@ export const said = (value: string): string => {
  * A value as a comparison of Items and the file says it: in curly quotes, a long one cut with its length after the
  * closing quote, or the word "empty" for an empty value.
  *
+ * **Example** (Quote the compared cell text)
+ *
+ * ```ts
+ * import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * compared("Oak Foam Insert XL")
+ * // => "“Oak Foam Insert XL”"
+ * ```
+ *
+ * **Example** (Describe an empty cell)
+ *
+ * ```ts
+ * import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * compared("")
+ * // => "empty"
+ * ```
+ *
  * @category formatting
- * @example compared("Oak Foam Insert XL") // "“Oak Foam Insert XL”"
- * @example compared("") // "empty"
  */
 export const compared = (value: string): string => {
   if (Str.isEmpty(value)) return "empty"
@@ -406,8 +533,18 @@ export const named = (value: string): string => {
  * The dimensions a cell holds: none for an empty cell, the three measurements and their unit, or what is wrong, in a
  * sentence that names the missing measurement.
  *
+ * **Example** (Name the missing measurement)
+ *
+ * ```ts
+ * import { wasRead } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const read = readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}')
+ * read._tag // => "Bad"
+ * !wasRead(read) && read.reason._tag === "MissingMeasurements" && read.reason.missing // => ["height"]
+ * ```
+ *
  * @category converting
- * @example readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}') // bad: RowReason.cases.MissingMeasurements.make({ missing })
  */
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   if (Str.isEmpty(Str.trim(text))) return ok(O.none())
@@ -501,8 +638,26 @@ export const withPreferred = (input: { readonly text: string; readonly keep: num
  * An item's values as the text a file's cells would hold, field by field: what a stored item is compared with a row
  * in, and shown beside it.
  *
+ * **Example** (Render missing text as empty and join stored tags)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+ * import { itemText } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const item = Effect.runSync(S.decodeEffect(ItemFields)({
+ *   sku: "BLT-0008", name: "Steel bolt", category: "Components", uom: "EA",
+ *   unitCost: "1.25", quantityOnHand: 8, description: null, reorderPoint: null, stocking: { kind: "Active" },
+ *   lotTracked: false, tags: ["fragile", "imported"], firstReceivedOn: null, dimensions: null, vendors: []
+ * }))
+ * const text = itemText(item)
+ *
+ * text.description // => ""
+ * text.tags // => "fragile|imported"
+ * ```
+ *
  * @category converting
- * @example itemText(item).tags // "fragile|imported"
  */
 export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => ({
   sku: item.sku,
@@ -590,9 +745,16 @@ const readingsOf = (input: {
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
  * year is read as 20xx.
  *
+ * **Example** (Distinguish an unambiguous date from two readings)
+ *
+ * ```ts
+ * import { dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * dateReadings("13/04/2026") // => { _tag: "DayFirst", date: "2026-04-13" }
+ * dateReadings("03/04/2026") // => { _tag: "Both", dayFirst: "2026-04-03", monthFirst: "2026-03-04" }
+ * ```
+ *
  * @category converting
- * @example dateReadings("13/04/2026") // dayFirst({ date: "2026-04-13" })
- * @example dateReadings("03/04/2026") // both({ dayFirst: "2026-04-03", monthFirst: "2026-03-04" })
  */
 export const dateReadings = (text: string): DateReadings => {
   const trimmed = Str.trim(text)

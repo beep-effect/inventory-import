@@ -58,13 +58,21 @@ const changeText =
       }
     })
 
-/** Preserve the bounded text model while reading old decision flags with their canonical choices. */
+/**
+ * Preserve the bounded text model while reading old decision flags with their canonical choices.
+ *
+ * @category models
+ */
 export const flagsVocabulary = SchemaTransformation.transform({
   decode: (text: string) => changeText((flags) => wordAt({ key: "stored", words: choices, value: flags }))(text),
   encode: (text: string) => text
 })
 
-/** Preserve the order of a group's patches and the text of the values its author typed. */
+/**
+ * Preserve the order of a group's patches and the text of the values its author typed.
+ *
+ * @category models
+ */
 export const patchVocabulary = SchemaTransformation.transform({
   decode: (text: string) =>
     changeText((value) =>
@@ -77,7 +85,11 @@ export const patchVocabulary = SchemaTransformation.transform({
   encode: (text: string) => text
 })
 
-/** Keep the field names and their order while reading the previous column cases. */
+/**
+ * Keep the field names and their order while reading the previous column cases.
+ *
+ * @category models
+ */
 export const columnsVocabulary = SchemaTransformation.transform({
   decode: (text: string) =>
     changeText((value) =>

@@ -170,7 +170,12 @@ const fromRoot =
   (file: string): string =>
     Str.startsWith(`${root}/`)(file) ? Str.slice(root.length + 1)(file) : file
 
-const isModuleBlock = (doc: ts.JSDoc): boolean =>
+/**
+ * Recognizes the package documentation block attached to a module's first statement.
+ *
+ * @category predicates
+ */
+export const isModuleBlock = (doc: ts.JSDoc): boolean =>
   doc.parent === (doc.getSourceFile().statements[0] ?? doc.getSourceFile().endOfFileToken) &&
   A.some(doc.tags ?? [], (tag) => {
     if (tag.tagName.text !== "packageDocumentation") return false

@@ -3,7 +3,7 @@
  * nobody. It stays in this package's tests: a host may not import another context's domain, and the Layer of the real
  * session (one lookup, through the kernel's port) is built by the model's Worker. The one thing not to break: this
  * file is a test's only, so no Worker's bundle may hold `sessionAs`: the site's build looks for `givenByATest`
- * (apps/inventory/src/build/ProductionIdentity.rules.ts).
+ * through the production identity rules.
  *
  * @packageDocumentation
  */

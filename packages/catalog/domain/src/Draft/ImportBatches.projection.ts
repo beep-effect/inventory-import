@@ -1,25 +1,23 @@
 /**
  * What each confirm and take-back of an import did, written on D1 to tables of its own (`importBatchRow`,
- * `importOutcomeRow`, `importChangeRow` and the confirm's and take-back's lines in `importLineRow`; decision of
- * 2026-11-30, "Tables of its own"), beside today's, which today's confirm and take-back still write and the Result step
- * and Activity still read. Keyed by the
- * import, so the handler is given one import's events at a time and in order, one at a time. Delivery is at least
- * once, so every write carries its event's place and the store writes each place once (decision 18).
+ * `importOutcomeRow`, `importChangeRow` and the confirm's and take-back's lines in `importLineRow`), beside today's, which today's confirm and take-back still write and the Result step
+ * and Activity still read. Keyed by the import, so the handler is given one import's events at a time and in order, one
+ * at a time. Delivery is at least once, so every write carries its event's place and the store writes each place once.
+ *
+ * **Details**
  *
  * `ImportStaged` is kept for the file's name, which the lines name: it is the first event of every import, so the
  * name is there before any line needs it, in this projection's own store.
  *
- * The one thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until
- * written"). `ImportConfirmed` writes the confirm as writing, with no count: the event's own four counts are what the
- * review stated, and are never written. `ItemsWritten` writes every row's outcome, the changed values, the counts and
- * the line, each from what the saga that wrote the items reports it did: the items created, the items replaced, and
- * each row skipped with why (`ItemWriteTotals`, which the event carries). `ImportTakenBack` writes who took it back and when, with no count;
- * `ItemsTakenBack` writes the take-back's counts, each kept row named, the other rows taken back and the take-back's
- * line, stamped when the walk was recorded, each from what the walk reports it did (`TakeBackWalk`; Benjamin,
- * 2026-11-30, the take-back's numbers are what its walk did). A name is read from the member record when its batch is
- * written (Benjamin, 2026-11-29, "Read at write"), never carried on an event; with no member there, it is "A former
- * member" (Benjamin, 2026-11-30). A projection never sends a command, so
- * running it again over the history (a new `version`) acts on nothing but the store.
+ * The one thing not to break: nothing is counted before it is stored. `ImportConfirmed` writes the confirm as writing,
+ * with no count: the event's own four counts are what the review stated, and are never written. `ItemsWritten` writes
+ * every row's outcome, the changed values, the counts and the line, each from what the saga that wrote the items
+ * reports it did: the items created, the items replaced, and each row skipped with why (`ItemWriteTotals`, which the
+ * event carries). `ImportTakenBack` writes who took it back and when, with no count; `ItemsTakenBack` writes the
+ * take-back's counts, each kept row named, the other rows taken back and the take-back's line, stamped when the walk
+ * was recorded, each from what the walk reports it did (`TakeBackWalk`). A name is read from the member record when its batch is written, never carried on an event;
+ * with no member there, it is "A former member". A projection never sends a command, so running it again over the
+ * history (a new `version`) acts on nothing but the store.
  *
  * @packageDocumentation
  */
@@ -60,13 +58,14 @@ import { BatchWritten } from "./values/BatchWritten.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
+ * Each confirm of an import and its take-back: who and when, and once its items are stored, every row's outcome, the values changed, the counts and the line
+ *
  * **Details**
  *
  * Each confirm of an import, its rows' outcomes, its changed values, its counts and lines, and its take-back, from the
  * import's five events, one import at a time.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportBatches extends Domain.Projection(
   "ImportBatches",
@@ -85,15 +84,13 @@ export class ImportBatches extends Domain.Projection(
  * One input of `ImportBatches`: an import's event, the import it is of, and its place.
  *
  * @category models
- * @since 0.0.0
  */
 export type ImportBatchesInput = Projection.InputOf<typeof ImportBatches>
 
 const BatchesEvent = S.Union(ImportBatches.definition.on).pipe(S.toTaggedUnion("_tag"))
 
 /**
- * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none
- * (Benjamin, 2026-11-30).
+ * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none.
  */
 const nameOf: {
   (member: {
@@ -124,7 +121,6 @@ const nameOf: {
  * An import not staged cannot have been confirmed: the handler dies, and the host hands the input again (decision 19).
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportBatchesLive = ImportBatches.toLayer(
   Effect.gen(function* () {
