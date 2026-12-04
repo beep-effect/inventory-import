@@ -12,15 +12,31 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
+
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CellExcerpt } from "@inventory/catalog-contract/Import/values/CellExcerpt.value"
 import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
+import { OutcomeReason, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowLocation, RowReason, recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 
 const ReasonJson = S.fromJsonString(RowReason)
 const decode = S.decodeUnknownEffect(ReasonJson)
 
 describe("a row reason in English", () => {
+  it.each([readerTags.english, readerTags.spanish, readerTags.mexicanSpanish, readerTags.preview])(
+    "returns the exact historical reason for %s",
+    (tag) => {
+      const text = '{"_tag":"AlreadyStoredAtWrite","text":"Legacy wording"}'
+      const words = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag })))
+      expect(sayOutcomeReason(words)(OutcomeReason.cases.AsWritten.make({ text }))).toBe(text)
+    }
+  )
+
   it("keeps vendor counts ungrouped across a thousand", () => {
     expect(englishReason(RowReason.cases.TooManyVendors.make({ count: 999 }))).toBe(
       "Vendors lists 999 vendors. An item has at most 3."

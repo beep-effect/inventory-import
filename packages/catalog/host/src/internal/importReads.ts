@@ -14,10 +14,11 @@ import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/Stored
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import type { ImportStoreKit } from "./importKit.ts"
+import type { ImportStoreKit, Scope } from "./importKit.ts"
 import { OutcomeRead } from "./importRows.ts"
 import { StoredItemFromRow, itemColumns } from "./itemRow.ts"
 import { piece } from "./pieces.ts"
+import { decodeStoredRows } from "./storage.ts"
 
 /** Every read the import store's parts and members share. */
 export const readsOf = (kit: ImportStoreKit) => {
@@ -75,9 +76,9 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or,
   // for a replace, was put back as it was; an item that was kept because someone had changed it still holds it.
-  const findChanges = SqlSchema.findAll({
+  const selectChanges = SqlSchema.findAll({
     Request: OrganizationId,
-    Result: ChangeRow,
+    Result: S.Unknown,
     execute: (org) =>
       sql`SELECT c.importId, d.fileName, c.rowNumber, c.sku, c.field, c.fromValue AS "from", c.toValue AS "to",
             c.source, c.decidedBy, c.decidedByName, c.how, c.basis, c.basisFormat, c.confidence, c.createdAt,
@@ -92,19 +93,23 @@ export const readsOf = (kit: ImportStoreKit) => {
           JOIN importBatch b ON b.organizationId = c.organizationId AND b.id = c.batchId
           WHERE c.organizationId = ${org} ORDER BY c.createdAt DESC, c.rowNumber, c.part, c.field LIMIT 5000`
   })
+  const decodeChanges = decodeStoredRows({ row: ChangeRow, step: "Imports.changes" })
+  const findChanges = (organization: OrganizationId) => decodeChanges(selectChanges(organization))
   const findChunks = SqlSchema.findAll({
     Request: Scope,
     Result: S.Struct({ rowsJson: RowsJson }),
     execute: ({ org, id }) =>
       sql`SELECT rowsJson FROM importChunk WHERE organizationId = ${org} AND importId = ${id} ORDER BY seq`
   })
-  const findOutcomes = SqlSchema.findAll({
+  const selectOutcomes = SqlSchema.findAll({
     Request: Scope,
-    Result: OutcomeRead,
+    Result: S.Unknown,
     execute: ({ org, id }) =>
       sql`SELECT rowNumber, part, sku, name, outcome, reason, reasonFormat, decidedBy, decidedByName FROM importOutcome
           WHERE organizationId = ${org} AND importId = ${id} ORDER BY rowNumber, part`
   })
+  const decodeOutcomes = decodeStoredRows({ row: OutcomeRead, step: "Imports.outcomes" })
+  const findOutcomes = (scope: Scope) => decodeOutcomes(selectOutcomes(scope))
   const findItems = SqlSchema.findAll({
     Request: OrganizationId,
     Result: StoredItemFromRow,

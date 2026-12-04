@@ -125,7 +125,7 @@ Check: `bun run beep laws imports`
 ## IM-8. In the app, `@/` when an import leaves its folder
 
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
-writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
+writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/Runtime/Api.runtime`);
 a file beside it is `./`, with its extension. A path below its folder may be written either way.
 `bun run beep laws imports --write` writes the path.
 

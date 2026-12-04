@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import type { ReviewActionNotice } from "../../Draft/values/ReviewActionNotice.value.ts"
+import { reviewActionNoticeField } from "../../Draft/values/ReviewActionNotice.value.ts"
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { undoLabelMax } from "../../Draft/values/UndoStep.value.ts"
@@ -20,6 +22,7 @@ export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique sy
     label: S.String.check(S.isMinLength(1), S.isMaxLength(undoLabelMax)).pipe(
       S.annotateKey({ description: "What the step did, in the words its undo button says" })
     ),
+    notice: reviewActionNoticeField,
     before: S.Array(S.Tuple([RowKey, S.OptionFromNullOr(ReviewDecisionFromFlags)])).pipe(
       S.annotateKey({ description: "The decisions the step's rows had before it; null for a row with none" })
     ),
@@ -30,6 +33,7 @@ export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique sy
 export declare namespace StoredStep {
   export interface Encoded {
     readonly label: string
+    readonly notice?: ReviewActionNotice.Encoded
     readonly before: ReadonlyArray<readonly [RowKey.Encoded, ReviewDecisionFromFlags.Encoded | null]>
     readonly focus: RowKey.Encoded | null
   }

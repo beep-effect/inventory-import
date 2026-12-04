@@ -6,11 +6,11 @@
  * @packageDocumentation
  */
 
-import type { Density } from "../Grid/values/Density.value.ts"
 import { ReviewWords } from "./values/ReviewWords.value.ts"
 
-/** The words when the caller gives none. */
+/**
+ * The words when the caller gives none.
+ *
+ * @category constants
+ */
 export const defaultReviewWords: ReviewWords = ReviewWords.make({})
-
-/** Each row height as the menu button reads it aloud. */
-export const densityWords: Readonly<Record<Density, string>> = { Compact: "compact", Comfortable: "comfortable" }

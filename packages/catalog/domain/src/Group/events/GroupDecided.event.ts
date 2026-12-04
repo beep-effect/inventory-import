@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
 import { InForce } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
@@ -31,6 +32,7 @@ export class Event extends Domain.Event(
   "GroupDecided",
   {
     ...GroupState.act,
+    notice: actionNoticeField,
     under: Change,
     byName: S.String.pipe(
       absentAsNone({ description: "The group author’s display name at the press" }),

@@ -559,10 +559,10 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   IntoScratchpad: [
     BoundariesFinding.cases.IntoScratchpad.make({
-      where: "apps/inventory/src/web/App.component.tsx",
-      specifier: "../../../../scratchpad/experiments/stock-count/StockCount.ts"
+      where: "apps/inventory/src/web/Shell/App.component.tsx",
+      specifier: "../../../../../scratchpad/experiments/stock-count/StockCount.ts"
     }),
-    'err:   apps/inventory/src/web/App.component.tsx imports "../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
+    'err:   apps/inventory/src/web/Shell/App.component.tsx imports "../../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
   ],
   IntoApps: [
     BoundariesFinding.cases.IntoApps.make({
@@ -658,17 +658,17 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   HostOutside: [
     BoundariesFinding.cases.HostOutside.make({
-      where: "apps/inventory/src/web/Preload.browser.ts",
+      where: "apps/inventory/src/web/Shell/Preload.browser.ts",
       specifier: "@inventory/catalog-host/ItemStore.adapter"
     }),
-    "err:   apps/inventory/src/web/Preload.browser.ts imports @inventory/catalog-host/ItemStore.adapter, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/ (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package"
+    "err:   apps/inventory/src/web/Shell/Preload.browser.ts imports @inventory/catalog-host/ItemStore.adapter, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/ (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package"
   ],
   BrowserServerHalf: [
     BoundariesFinding.cases.BrowserServerHalf.make({
-      where: "apps/inventory/src/web/Preload.browser.ts",
+      where: "apps/inventory/src/web/Shell/Preload.browser.ts",
       specifier: "@beep/d1/Drizzle"
     }),
-    "err:   apps/inventory/src/web/Preload.browser.ts imports @beep/d1/Drizzle: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries"
+    "err:   apps/inventory/src/web/Shell/Preload.browser.ts imports @beep/d1/Drizzle: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries"
   ],
   OneFileKey: [
     BoundariesFinding.cases.OneFileKey.make({
@@ -1214,8 +1214,8 @@ members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
     `react-named: lazy, Suspense from "react". Write: ${line("* as React", "react")} and React.lazy (imports.md, IM-7)`
   ],
   AppPath: [
-    ImportFault.cases.AppPath.make({ source: "../lib/Api.runtime.ts", write: "@/lib/Api.runtime" }),
-    'app-path: "../lib/Api.runtime.ts". Write: "@/lib/Api.runtime": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)'
+    ImportFault.cases.AppPath.make({ source: "../Runtime/Api.runtime.ts", write: "@/Runtime/Api.runtime" }),
+    'app-path: "../Runtime/Api.runtime.ts". Write: "@/Runtime/Api.runtime": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)'
   ]
 })
 

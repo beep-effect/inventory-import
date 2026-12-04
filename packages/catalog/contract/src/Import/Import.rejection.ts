@@ -108,6 +108,7 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
     detail: S.Union([
       ReviewFailure.cases.MovedConfirm,
       ReviewFailure.cases.MovedDownload,
+      ReviewFailure.cases.MovedReviewDownload,
       ReviewFailure.cases.MovedTakeBack,
       ReviewFailure.cases.MovedRemove,
       ReviewFailure.cases.ChangedItem,
@@ -141,6 +142,7 @@ export declare namespace DraftMoved {
         readonly _tag:
           | "MovedConfirm"
           | "MovedDownload"
+          | "MovedReviewDownload"
           | "MovedTakeBack"
           | "MovedRemove"
           | "ChangedItem"

@@ -29,6 +29,7 @@ import { fitsPastThePage, invalidate, outlivesThePage } from "@inventory/client/
 import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
 import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
@@ -38,14 +39,11 @@ import type { CatalogClient } from "../Catalog.runtime.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
 import type { ItemBoxes } from "./ItemEdit.form.ts"
-import { boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
+import { boxesOf, encodeBoxesOf, itemEditFormFor, keepChangedBoxes } from "./ItemEdit.form.ts"
 import { changedMeanwhile, newerOf, putItem, withEdit } from "./ItemEditor.rules.ts"
+import * as ItemEditorState from "./ItemEditor.state.ts"
 import { itemsPage } from "./Items.atoms.ts"
-import { EditorState } from "./values/EditorState.value.ts"
-import { ItemSave } from "./values/ItemSave.value.ts"
-
-/** An editor with nothing in it. */
-export const closedEditor = EditorState.cases.Closed.make({})
+import type { ItemSave } from "./values/ItemSave.value.ts"
 
 /**
  * The editors that are open, by item. Kept for the page's life, and small: an editor is in it only while its dialog
@@ -53,7 +51,7 @@ export const closedEditor = EditorState.cases.Closed.make({})
  * on a save that failed must find its editor whether or not the row is drawn; held with the row, it was gone. What an
  * editor opens on is one member's: another member, or another organization, has none open.
  */
-const openEditors = keptOfMember(() => HashMap.empty<string, EditorState.Open>())
+const openEditors = keptOfMember(() => HashMap.empty<string, ItemEditorState.State.Open>())
 
 /**
  * What the server answered to the last save of each item: the item as stored, at its new revision. Kept while the same
@@ -69,44 +67,41 @@ const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
  * older than the last save's answer, whether that answer came before the editor opened or while it was open.
  */
-export const itemEditorOf = perKey((id: string) =>
-  Atom.writable(
-    (get) => {
-      const saved = HashMap.get(get(savedItems), id)
-      return O.match(HashMap.get(get(openEditors), id), {
-        onNone: () => closedEditor,
-        onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
-      })
-    },
-    (ctx, next: EditorState) =>
-      ctx.set(
-        openEditors,
-        EditorState.guards.Open(next)
-          ? HashMap.set(ctx.get(openEditors), id, next)
-          : HashMap.remove(ctx.get(openEditors), id)
-      )
-  )
+export const itemEditorOf = perKey(
+  (id: StoredItem["id"]): Atom.Writable<ItemEditorState.State, ItemEditorState.Message> =>
+    Atom.writable(
+      (get) => {
+        const saved = HashMap.get(get(savedItems), id)
+        return O.match(HashMap.get(get(openEditors), id), {
+          onNone: () => ItemEditorState.initial,
+          onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
+        })
+      },
+      (ctx, message) => {
+        const current = ctx.get(itemEditorOf(id))
+        const { state, intents } = ItemEditorState.update(current, message)
+        if (state !== current) {
+          const held = ctx.get(openEditors)
+          ctx.set(
+            openEditors,
+            ItemEditorState.State.guards.Open(state) ? HashMap.set(held, id, state) : HashMap.remove(held, id)
+          )
+        }
+        for (const intent of intents) ctx.set(editItemOf(id), intent.save)
+      }
+    )
 )
 
 /**
  * Opens one item's editor on the item as it stands: its boxes as the form's codec writes them, nothing marked and no
  * notice. Pressed from the row's Edit.
  */
-export const openEditorOf = perKey((id: string) =>
+export const openEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fn<StoredItem>()(
     Effect.fnUntraced(function* (item: StoredItem): Effect.fn.Return<void, S.SchemaError, AtomRegistry.AtomRegistry> {
       const registry = yield* AtomRegistry.AtomRegistry
       const initial = yield* boxesOf(item)
-      registry.set(
-        itemEditorOf(id),
-        EditorState.cases.Open.make({
-          base: item,
-          opened: initial,
-          initial,
-          problems: noProblems,
-          notice: O.none()
-        })
-      )
+      registry.set(itemEditorOf(id), ItemEditorState.Message.cases.Opened.make({ base: item, opened: initial }))
     })
   )
 )
@@ -135,7 +130,7 @@ const itemChangedNotice =
  */
 const editAgain = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly editor: EditorState.Open
+  readonly editor: ItemEditorState.State.Open
 }): (() => void) => {
   const { editor, registry } = input
   const { base } = editor
@@ -147,7 +142,7 @@ const editAgain = (input: {
       })
       return
     }
-    registry.set(itemEditorOf(base.id), editor)
+    registry.set(itemEditorOf(base.id), ItemEditorState.Message.cases.Reopened.make({ editor }))
     const drawn = O.isSome(query({ selector: `[data-edit-item="${CSS.escape(base.id)}"]`, root: document }))
     if (!drawn) navigate(`${itemsAddress}?search=${encodeURIComponent(base.sku)}`, { replace: false })
   }
@@ -199,11 +194,11 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
       label: "Edit again",
       onClick: editAgain({
         registry,
-        editor: EditorState.cases.Open.make({
+        editor: ItemEditorState.State.cases.Open.make({
           base: save.base,
           opened: save.opened,
           initial: save.typed,
-          problems: itemEditForm.refusal(cause),
+          problems: registry.get(readerItemForm).refusal(cause),
           notice: O.none()
         })
       })
@@ -226,7 +221,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
                   label: "Edit again",
                   onClick: editAgain({
                     registry,
-                    editor: EditorState.cases.Open.make({
+                    editor: ItemEditorState.State.cases.Open.make({
                       base: now,
                       opened: latest.success,
                       initial: keepChangedBoxes(save.typed, save.opened, latest.success),
@@ -250,28 +245,19 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
 
 /** Saves from the editor's current base, including any revision the server answered while it was open. */
 export const saveEditorOf = perKey((id: StoredItem["id"]) =>
-  Atom.fnSync<ItemSaving>()((save, ctx) => {
-    const editor = ctx.registry.get(itemEditorOf(id))
-    if (EditorState.guards.Open(editor)) {
-      const { base, opened } = editor
-      ctx.set(itemEditorOf(id), closedEditor)
-      ctx.set(
-        editItemOf(id),
-        ItemSave.make({
-          base,
-          edit: ItemEdit.make({ ...save.edited, revision: base.revision }),
-          opened,
-          typed: save.typed
-        })
-      )
-    }
-  })
+  Atom.fnSync<ItemSaving>()((save, ctx) => ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(save)))
 )
 
 /** Keeps the whole typed draft when an open editor's row leaves and comes back. */
 export const keepDraftOf = perKey((id: StoredItem["id"]) =>
-  Atom.fnSync<ItemBoxes.Encoded>()((initial, ctx) => {
-    const editor = ctx.registry.get(itemEditorOf(id))
-    if (EditorState.guards.Open(editor)) ctx.set(itemEditorOf(id), { ...editor, initial })
-  })
+  Atom.fnSync<ItemBoxes.Encoded>()((initial, ctx) =>
+    ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.DraftKept.make({ initial }))
+  )
 )
+
+/**
+ * The editor reads numbers by the same rules in each language and explains them to its reader.
+ *
+ * @category constants
+ */
+export const readerItemForm = Atom.map(readerWording, itemEditFormFor)

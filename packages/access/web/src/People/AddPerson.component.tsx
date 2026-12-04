@@ -23,8 +23,7 @@ import {
 import { FieldGroup } from "@inventory/ui/components/field"
 
 import { reportFormPress } from "../Access/AccessForms.runtime.ts"
-import { drawnFormOf, letGoOfAdd } from "./AddPerson.atoms.ts"
-import { addPersonForm } from "./AddPerson.form.ts"
+import { drawnFormOf, letGoOfAdd, readerAddPersonForm } from "./AddPerson.atoms.ts"
 import { addOpen } from "./People.atoms.ts"
 import { roleChoice } from "./People.rules.ts"
 
@@ -61,6 +60,7 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
  * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
  */
 function AddPersonFields() {
+  const addPersonForm = useAtomValue(readerAddPersonForm)
   const form = addPersonForm.useForm({ initial: {}, problems: noProblems })
   useAtomMount(drawnFormOf(form.formId))
   const waiting = useAtomValue(addPersonForm.submitOf(form), (result) => result.waiting)

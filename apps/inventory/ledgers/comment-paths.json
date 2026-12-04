@@ -33,18 +33,42 @@
   "apps/inventory/src/server/WhenLeft.rules.ts": 3,
   "apps/inventory/src/server/env.d.ts": 2,
   "apps/inventory/src/server/worker.main.ts": 1,
-  "apps/inventory/src/web/Root.component.tsx": 1,
-  "apps/inventory/src/web/components/app/BrandMark.component.tsx": 1,
-  "apps/inventory/src/web/lib/Api.runtime.ts": 2,
-  "apps/inventory/src/web/lib/DevTools.layer.ts": 2,
-  "apps/inventory/src/web/lib/Failures.layer.ts": 2,
-  "apps/inventory/src/web/lib/Models.runtime.ts": 1,
-  "apps/inventory/src/web/lib/OfThisPage.rules.ts": 1,
-  "apps/inventory/src/web/lib/Otlp.layer.ts": 1,
-  "apps/inventory/src/web/lib/Settings.config.ts": 2,
-  "apps/inventory/src/web/lib/Telemetry.layer.ts": 6,
-  "apps/inventory/src/web/lib/TraceContext.layer.ts": 2,
-  "apps/inventory/src/web/pages/gallery/JobsReview.screen.tsx": 1,
+  "apps/inventory/src/web/Runtime/Api.runtime.ts": {
+    "places": 2,
+    "from": ["apps/inventory/src/web/lib/Api.runtime.ts"]
+  },
+  "apps/inventory/src/web/Runtime/Models.runtime.ts": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/lib/Models.runtime.ts"]
+  },
+  "apps/inventory/src/web/Runtime/OfThisPage.rules.ts": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/lib/OfThisPage.rules.ts"]
+  },
+  "apps/inventory/src/web/Runtime/Settings.config.ts": {
+    "places": 2,
+    "from": ["apps/inventory/src/web/lib/Settings.config.ts"]
+  },
+  "apps/inventory/src/web/Shell/BrandMark.component.tsx": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/components/app/BrandMark.component.tsx"]
+  },
+  "apps/inventory/src/web/Telemetry/DevTools.layer.ts": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/lib/DevTools.layer.ts"]
+  },
+  "apps/inventory/src/web/Telemetry/Otlp.layer.ts": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/lib/Otlp.layer.ts"]
+  },
+  "apps/inventory/src/web/Telemetry/Telemetry.layer.ts": {
+    "places": 5,
+    "from": ["apps/inventory/src/web/lib/Telemetry.layer.ts"]
+  },
+  "apps/inventory/src/web/Telemetry/TraceContext.layer.ts": {
+    "places": 2,
+    "from": ["apps/inventory/src/web/lib/TraceContext.layer.ts"]
+  },
   "apps/inventory/test/server/AbandonedUploads.slow.test.ts": 1,
   "apps/inventory/test/server/AddressLimit.test.ts": 1,
   "apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts": 1,
@@ -67,11 +91,23 @@
   "apps/inventory/test/server/support/app.ts": 3,
   "apps/inventory/test/server/support/members.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 1,
-  "apps/inventory/test/web/modelTrace.test.ts": 1,
-  "apps/inventory/test/web/samples.test.ts": 1,
+  "apps/inventory/test/web/Shell/samples.test.ts": {
+    "places": 1,
+    "from": ["apps/inventory/test/web/samples.test.ts"]
+  },
+  "apps/inventory/test/web/Shell/themeInit.test.ts": {
+    "places": 1,
+    "from": ["apps/inventory/test/web/themeInit.test.ts"]
+  },
+  "apps/inventory/test/web/Telemetry/modelTrace.test.ts": {
+    "places": 1,
+    "from": ["apps/inventory/test/web/modelTrace.test.ts"]
+  },
+  "apps/inventory/test/web/Telemetry/traceContext.test.ts": {
+    "places": 2,
+    "from": ["apps/inventory/test/web/traceContext.test.ts"]
+  },
   "apps/inventory/test/web/support/sonner.ts": 1,
-  "apps/inventory/test/web/themeInit.test.ts": 1,
-  "apps/inventory/test/web/traceContext.test.ts": 2,
   "apps/inventory/vite.config.ts": 11,
   "apps/inventory/vitest.config.ts": 3,
   "apps/inventory/vitest.slow.config.ts": 1

@@ -19,7 +19,10 @@ import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
 
 /** What `ProposedValueSource` takes: the source the caller names, or none. */
-export type ProposedValueSourceProps = { readonly source: ProposalSource | undefined }
+export type ProposedValueSourceProps = {
+  readonly source: ProposalSource | undefined
+  readonly words?: { readonly hidden: string; readonly tip?: string } | undefined
+}
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
@@ -29,7 +32,15 @@ export type ProposedValueSourceProps = { readonly source: ProposalSource | undef
 export function ProposedValueSource(props: ProposedValueSourceProps) {
   const source = O.fromUndefinedOr(props.source)
   const words = sourceWordsFor(source)
-  const hidden = <span className="sr-only"> ({words.hidden})</span>
+  const copy = O.match(O.fromUndefinedOr(props.words), {
+    onNone: () => words,
+    onSome: ({ hidden, tip }) =>
+      O.match(O.fromUndefinedOr(tip), {
+        onNone: () => ({ hidden, tip: words.tip }),
+        onSome: (translatedTip) => ({ hidden, tip: translatedTip })
+      })
+  })
+  const hidden = <span className="sr-only"> ({copy.hidden})</span>
   const shown = (icon: React.ReactNode) => (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -38,7 +49,7 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
           {hidden}
         </span>
       </TooltipTrigger>
-      <TooltipContent>{words.tip}</TooltipContent>
+      <TooltipContent>{copy.tip}</TooltipContent>
     </Tooltip>
   )
   return O.match(source, {

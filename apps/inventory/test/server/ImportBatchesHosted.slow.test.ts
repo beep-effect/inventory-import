@@ -27,6 +27,8 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
@@ -47,7 +49,6 @@ import { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResul
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"

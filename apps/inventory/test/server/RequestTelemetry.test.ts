@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -274,6 +274,33 @@ it.live(
       "url.query": expect.stringContaining("search=REDACTED"),
       "url.full": expect.stringContaining("filters=REDACTED")
     })
+  }, Effect.scoped)
+)
+
+it.live(
+  "a malformed import row selector leaves its value in no span attribute",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const recording = recordingTracer()
+    const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
+    const rejectedValue = "private-row-selector"
+    const address = `${testOrigin}/api/v1/imports/00000000-0000-4000-8000-000000000045?row=${rejectedValue}`
+    const answer = yield* served.serve(new Request(address))
+    expect(answer.status).toBe(400)
+    yield* settled(served.pending)
+    const spans = recording.spans()
+    const requestSpan = A.findFirst(spans, (span) => span.name === "GET")
+    assertSome(
+      O.map(requestSpan, (span) => {
+        const attributes = R.fromEntries(span.attributes)
+        return [attributes["url.query"], Str.includes("row=REDACTED")(String(attributes["url.full"]))]
+      }),
+      ["row=REDACTED", true]
+    )
+    expect(
+      A.some(spans, (span) =>
+        A.some(A.fromIterable(span.attributes), ([, value]) => Str.includes(rejectedValue)(String(value)))
+      )
+    ).toBe(false)
   }, Effect.scoped)
 )
 

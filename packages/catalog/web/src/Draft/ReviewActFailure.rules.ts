@@ -4,14 +4,16 @@
  * @packageDocumentation
  */
 
+import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
+import type { WordsShape } from "@beep/locale/Words"
 
-import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -19,6 +21,7 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import type { Said } from "@inventory/client/SayError.rules"
 import { sayError } from "@inventory/client/SayError.rules"
+import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 import { Role } from "@inventory/kernel/Role"
 
@@ -247,10 +250,7 @@ export const actFailureText = {
   parameters: { row: ({ value }) => Str.slice(value, 4) }
 } satisfies Book<typeof ActFailureText>
 
-const say = English.words.say(actFailureText)
 const text = ActFailureText.cases
-const title = say(text.Title.make({}))
-const words = (sentence: string) => ({ title, sentence })
 
 const Rejection = S.Union([
   ...DecideRow.Command.rejects,
@@ -259,11 +259,14 @@ const Rejection = S.Union([
   ...UndoGroup.Command.rejects
 ])
 
-/** Install the same typed Review refusal wording before any of its queue or toast presenters run. */
-export const installReviewActFailures = (): void => {
-  installRejectionSentences(Rejection, {
+type Rejection = typeof Rejection.Type
+const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
+  const say = reader.say(actFailureText)
+  const title = say(text.Title.make({}))
+  const words = (sentence: string) => ({ title, sentence })
+  return {
     NotPermitted: ({ required }) => words(say(text.NotPermitted.make({ role: required }))),
-    ImportNotFound: ({ reason }) => words(englishFailure(reason)),
+    ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
     NotOpen: () => words(say(text.NotOpen.make({}))),
     ConfirmedSince: () => words(say(text.ConfirmedSince.make({}))),
     GroupedSince: () => words(say(text.GroupedSince.make({}))),
@@ -279,26 +282,35 @@ export const installReviewActFailures = (): void => {
     NotWhatWasUnder: () => words(say(text.NotWhatWasUnder.make({}))),
     StepTaken: () => words(say(text.StepTaken.make({}))),
     ReviewMovedOn: () => words(say(text.ReviewMovedOn.make({})))
-  })
-}
-
-/** Name the affected row or group from the command that the refusal is attached to. */
-export const sayReviewActFailure = ({
-  command,
-  rejection
-}: {
-  readonly command: QueuedCommand
-  readonly rejection: unknown
-}): Said => {
-  const failure = sayError(rejection, { fields: {} })
-  const { sentence } = failure
-  return {
-    ...failure,
-    sentence: QueuedCommand.match(command, {
-      DecideRow: ({ row }) => say(text.RowDecision.make({ row, sentence })),
-      UndoRowStep: ({ row }) => say(text.RowUndo.make({ row, sentence })),
-      DecideGroup: ({ label }) => say(text.GroupDecision.make({ label, sentence })),
-      UndoGroup: () => say(text.GroupUndo.make({ sentence }))
-    })
   }
 }
+
+/** Register the reader-aware renderer for failed review actions. */
+export const installReviewActFailures = (): void => installRejectionSentences(Rejection, sentences(English.words))
+
+/**
+ * Name the affected row or group from the command that the refusal is attached to.
+ *
+ * @category formatting
+ */
+export const readerActFailure =
+  (reader: WordsShape) =>
+  ({ command, rejection }: { readonly command: QueuedCommand; readonly rejection: unknown }): Said => {
+    const failure = sayError(rejection, { fields: {}, reader })
+    const localized = S.is(Rejection)(rejection) ? Match.valueTags(rejection, sentences(reader)) : failure
+    const { sentence } = localized
+    const say = reader.say(actFailureText)
+    return {
+      ...failure,
+      title: localized.title,
+      sentence: QueuedCommand.match(command, {
+        DecideRow: ({ row }) => say(text.RowDecision.make({ row, sentence })),
+        UndoRowStep: ({ row }) => say(text.RowUndo.make({ row, sentence })),
+        DecideGroup: ({ label }) => say(text.GroupDecision.make({ label, sentence })),
+        UndoGroup: () => say(text.GroupUndo.make({ sentence }))
+      })
+    }
+  }
+
+/** Render a failed review action using the English catalog. */
+export const sayReviewActFailure = readerActFailure(English.words)

@@ -16,11 +16,11 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { RequestValidation } from "@beep/locale/RequestValidation"
 import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
@@ -39,9 +39,10 @@ import {
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
-import { DownloadRequest, RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { PastImport } from "./Import/values/PastImport.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
@@ -83,8 +84,14 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "The imports that were confirmed")
       .annotate(
         OpenApi.Description,
-        "Every import confirmed at least once, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
+        "The newest confirmed imports and a count of older imports, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
       ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("confirmed", "/confirmed", {
+      success: PastImport.annotateKey({ description: "One import confirmed at least once" })
+        .pipe(S.Opaque<PastImport>(), S.Array)
+        .annotate({ description: "Every confirmed import of this organization, last confirmed first" })
+    }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("changes", "/changes", {
       success: S.Array(ChangeRecord).annotate({
@@ -176,6 +183,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         OpenApi.Description,
         "Any member may download the left-out CSV from the displayed result. Each press records its revision, reader language, catalog edition and CSV digest."
       ),
+    HttpApiEndpoint.post("recordReviewDownload", "/:id/review-download", {
+      params: importId,
+      payload: ReviewDownloadRequest,
+      success: S.Void,
+      error: [DraftMoved, ImportNotFound]
+    })
+      .annotate(OpenApi.Summary, "Record a browser-generated Review CSV")
+      .annotate(
+        OpenApi.Description,
+        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same draft revision writes one receipt."
+      ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,

@@ -11,15 +11,17 @@ import * as O from "effect/Option"
 import { TriangleAlertIcon } from "lucide-react"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-import { lineGroups, linesAsk, linesDrawn, linesTitle } from "../Draft/LeftOver.rules.ts"
+import { lineGroups, linesAskFor, linesDrawn, linesTitleFor } from "../Draft/LeftOver.rules.ts"
 import type { LineGroup } from "../Draft/values/LineGroup.value.ts"
 import { LinePick } from "../Draft/values/LinePick.value.ts"
 import { liveReviewLinesOf } from "./LiveReview.atoms.ts"
 import { importStoppedOf, reviewLinesOf } from "./ReviewDraft.atoms.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { linesShownOf } from "./ReviewStep.atoms.ts"
 
 /**
@@ -40,23 +42,26 @@ export function ReviewLines(props: ReviewLinesProps) {
   const narrow = useAtomValue(isNarrow)
   const lines = useAtomValue(props.modeled ? liveReviewLinesOf(props.id) : reviewLinesOf(props.id))
   const stopped = useAtomValue(importStoppedOf(props.id))
-  const groups = lineGroups({ lines, canDecide: props.canDecide })
+  const words = useAtomValue(readerWording)
+  const say = words.say(reviewScreen)
+  const groups = lineGroups({ lines, canDecide: props.canDecide, words })
+  const title = linesTitleFor(words)(groups)
   if (!A.isReadonlyArrayNonEmpty(groups)) return null
   return (
     <Alert
       role="group"
-      aria-label="Rows that wait for you"
+      aria-label={say(ReviewScreen.cases.LinesLabel.make({}))}
       className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}
     >
       <TriangleAlertIcon aria-hidden />
-      <AlertTitle role="status">{linesTitle(groups)}</AlertTitle>
+      <AlertTitle role="status">{title}</AlertTitle>
       <AlertDescription>
         {stopped === 0 ? null : (
           <p key={stopped} className="text-foreground">
-            Nothing was imported: {linesTitle(groups)} first.
+            {say(ReviewScreen.cases.ResolveFirst.make({ title }))}
           </p>
         )}
-        <p>{linesAsk(groups)}</p>
+        <p>{linesAskFor(words)(groups)}</p>
         {A.map(groups, (group, at) => (
           <ReviewLinesGroup
             onGoToLine={props.onGoToLine}
@@ -84,7 +89,8 @@ export type ReviewLinesGroupProps = {
 export function ReviewLinesGroup(props: ReviewLinesGroupProps) {
   const { group, stopped } = props
   const [drawn, draw] = useAtom(linesShownOf(`${props.id}:${group.asked}`))
-  const { more, shown } = linesDrawn({ lines: group.lines, drawn })
+  const words = useAtomValue(readerWording)
+  const { more, shown } = linesDrawn({ lines: group.lines, drawn, words })
   return (
     <>
       {A.isReadonlyArrayEmpty(group.all) ? null : (

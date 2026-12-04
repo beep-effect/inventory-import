@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { D1 } from "@beep/d1/D1"
+import * as Span from "@beep/observability/Span"
 
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
@@ -27,7 +28,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -148,24 +149,32 @@ export const ImportStoreD1 = Layer.effect(
     })
 
     const downloadLine = D1.statement({
-      Request: S.Struct({ audit: ActivityLine, fact: S.fromJsonString(ActivityFact.cases.Downloaded) }),
+      Request: S.Struct({ audit: ActivityLine, fact: S.fromJsonString(DownloadFact) }),
       Result: kit.Ids,
       execute: ({ audit, fact }) => kit.sql`INSERT INTO activity
         (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${audit.id}, ${audit.org}, ${audit.actor}, ${audit.name}, 'Downloaded', '', ${audit.at}, ${fact}
+        SELECT ${audit.id}, ${audit.org}, ${audit.actor}, ${audit.name}, json_extract(${fact}, '$._tag'), '', ${audit.at}, ${fact}
         FROM importDraft WHERE organizationId = ${audit.org} AND id = json_extract(${fact}, '$.importId')
-          AND revision = json_extract(${fact}, '$.revision') AND status != 'open'
+          AND revision = json_extract(${fact}, '$.revision')
+          AND ((json_extract(${fact}, '$._tag') = 'ReviewDownload' AND status = 'Open')
+            OR (json_extract(${fact}, '$._tag') = 'Downloaded' AND status IN ('Imported', 'TakenBack')))
         ON CONFLICT (organizationId, id) DO UPDATE SET fact = excluded.fact
           WHERE activity.fact = excluded.fact AND activity.actorId = excluded.actorId
         RETURNING id`
     })
-    const recordDownload: ImportStoreShape["recordDownload"] = (write) =>
-      kit
-        .run(downloadLine(write))
-        .pipe(
+    const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
+      (write: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
+        kit.run(downloadLine(write)).pipe(
           Effect.map(A.isReadonlyArrayNonEmpty),
-          storageRefused({ step: "Imports.recordDownload", during: "Write" })
+          storageRefused({ step: "Imports.recordDownload", during: "Write" }),
+          Span.before({
+            "import.id": write.fact.importId,
+            "import.revision": write.fact.revision,
+            "import.rows": write.fact.rows
+          }),
+          Span.outcome((recorded) => !recorded)
         )
+    )
     return ImportStore.of({
       recordDownload,
       beginUpload,

@@ -23,7 +23,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessHostId } from "./internal/identity.ts"
 import { readRefused } from "./internal/storage.ts"
@@ -75,11 +75,12 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     const sql = yield* SqlClient.SqlClient
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
-      Result: StoredActivity,
+      Result: S.Unknown,
       execute: (organizationId) =>
         sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt, fact FROM activity
           WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
     })
+    const decodeActivity = S.decodeUnknownEffect(S.Array(StoredActivity))
     const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
@@ -90,7 +91,14 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
       query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
-      const rows = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const recorded = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const rows = yield* decodeActivity(recorded).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.logWarning("Activities.recent: stored records could not be read").pipe(
+            Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
+          )
+        )
+      )
       const render = sayActivity(words)
       return A.map(rows, ({ fact, ...row }) =>
         Activity.make(

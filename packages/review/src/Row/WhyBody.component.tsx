@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import { Button } from "@inventory/ui/components/button"
 
 import { choicesOf, valueText } from "../Draft/DraftWords.rules.ts"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
 import { WhyActions } from "../Region/ReviewRegion.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { Reason } from "./Reason.component.tsx"
@@ -20,6 +22,7 @@ export type WhyBodyProps = { readonly fix: Fix; readonly size: "sm" | "touch"; r
 
 /** The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix. */
 export function WhyBody(props: WhyBodyProps) {
+  const say = useControls()
   const { fix } = props
   const choices = choicesOf(fix)
   const to = valueText(fix, fix.to)
@@ -32,7 +35,7 @@ export function WhyBody(props: WhyBodyProps) {
         {WhyActions.$match(props.actions, {
           Applied: ({ onUndo }) => (
             <Button variant="outline" size={props.size} onClick={onUndo}>
-              Undo this fix
+              {say(RegionControl.cases.UndoFix.make({}))}
             </Button>
           ),
           Proposed: ({ onAccept, all, onPick, onReject }) => (
@@ -48,19 +51,21 @@ export function WhyBody(props: WhyBodyProps) {
                       className="h-auto min-h-8"
                       onClick={() => onPick(value)}
                     >
-                      <span className="py-1 whitespace-normal">Use {valueText(fix, value)}</span>
+                      <span className="py-1 whitespace-normal">
+                        {say(RegionControl.cases.Use.make({ value: valueText(fix, value) }))}
+                      </span>
                     </Button>
                   )),
                 onNone: () => (
                   <>
                     <Button variant="secondary" size={props.size} onClick={onAccept}>
-                      Use {to} here
+                      {say(RegionControl.cases.UseHere.make({ value: to }))}
                     </Button>
                     {O.match(all, {
                       onNone: () => null,
                       onSome: (all) => (
                         <Button variant="secondary" size={props.size} onClick={all.onAccept}>
-                          Use {to} for all {all.count}
+                          {say(RegionControl.cases.UseAll.make({ value: to, count: all.count }))}
                         </Button>
                       )
                     })}
@@ -71,7 +76,7 @@ export function WhyBody(props: WhyBodyProps) {
                 onNone: () => null,
                 onSome: (onReject) => (
                   <Button variant="outline" size={props.size} onClick={onReject}>
-                    Reject this proposal
+                    {say(RegionControl.cases.Reject.make({}))}
                   </Button>
                 )
               })}

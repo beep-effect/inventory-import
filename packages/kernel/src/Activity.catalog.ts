@@ -96,19 +96,22 @@ export const matchCounts = {
   "es-MX": {}
 } satisfies Book<typeof MatchCount>
 
+const downloadFields = {
+  fileName: S.String,
+  importId: S.String,
+  revision: S.Natural,
+  locale: LocaleTag,
+  catalogHash: SourceHash,
+  csvHash: SourceHash,
+  rows: S.Natural
+}
+
 /** Facts stored with an audit event so each reader can see its details in their own language. */
 export const ActivityFact = S.TaggedUnion({
   Matched: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
   MatchedWithTakeBacks: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
-  Downloaded: {
-    fileName: S.String,
-    importId: S.String,
-    revision: S.Natural,
-    locale: LocaleTag,
-    catalogHash: SourceHash,
-    csvHash: SourceHash,
-    rows: S.Natural
-  },
+  Downloaded: downloadFields,
+  ReviewDownload: downloadFields,
   AskedForView: { table: S.String, count: S.Natural, model: S.String },
   SuggestionsByModel: { fileName: S.String, count: S.Natural, model: S.String },
   SuggestionsByRules: { fileName: S.String, count: S.Natural },
@@ -173,6 +176,16 @@ export declare namespace ActivityFact {
         readonly csvHash: SourceHash.Encoded
         readonly rows: number
       }
+    | {
+        readonly _tag: "ReviewDownload"
+        readonly fileName: string
+        readonly importId: string
+        readonly revision: number
+        readonly locale: LocaleTag.Encoded
+        readonly catalogHash: SourceHash.Encoded
+        readonly csvHash: SourceHash.Encoded
+        readonly rows: number
+      }
     | { readonly _tag: "AskedForView"; readonly table: string; readonly count: number; readonly model: string }
     | { readonly _tag: "SuggestionsByModel"; readonly fileName: string; readonly count: number; readonly model: string }
     | { readonly _tag: "SuggestionsByRules"; readonly fileName: string; readonly count: number }
@@ -195,6 +208,25 @@ export declare namespace ActivityFact {
         readonly restored: number
         readonly kept: number
       }
+}
+
+/**
+ * The facts recorded for a browser-prepared or server-issued CSV
+ *
+ * @category models
+ */
+export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" })
+)
+export type DownloadFact = typeof DownloadFact.Type
+export declare namespace DownloadFact {
+  /**
+   * The two CSV receipt variants as stored.
+   *
+   * @category models
+   */
+  export type Encoded = Extract<ActivityFact.Encoded, { readonly _tag: "Downloaded" | "ReviewDownload" }>
 }
 
 const Count = S.TaggedUnion({
@@ -251,6 +283,7 @@ export const activityActionCode = ActivityFact.match({
   Matched: () => "MatchedAColumn",
   MatchedWithTakeBacks: () => "MatchedAColumn",
   Downloaded: () => "DownloadedRowsNotImported",
+  ReviewDownload: () => "PreparedReviewCsv",
   AskedForView: () => "AskedForAView",
   SuggestionsByModel: () => "AskedForSuggestions",
   SuggestionsByRules: () => "AskedForSuggestions",
@@ -276,6 +309,7 @@ export const actions = {
     Matched: "Matched a column",
     MatchedWithTakeBacks: "Matched a column",
     Downloaded: "Downloaded rows not imported",
+    ReviewDownload: "Prepared a Review CSV",
     AskedForView: "Asked for a view",
     SuggestionsByModel: "Asked for suggestions",
     SuggestionsByRules: "Asked for suggestions",
@@ -426,6 +460,13 @@ export const actions = {
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
       reviewed: false
+    }),
+    ReviewDownload: modelEntry({
+      text: "Se preparó un CSV de revisión",
+      sourceHash: "348529c38824a95e63c79ecffa97c8177fb2f1e700f133a9ec4f7166067fdf15",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
+      reviewed: false
     })
   },
   "es-MX": {}
@@ -438,6 +479,8 @@ export const details = {
     Matched: "{$parts}",
     MatchedWithTakeBacks: "{$parts}; took back {$takeBacks}",
     Downloaded:
+      ".input {$rows :integer useGrouping=never}\n.match $rows\n1 {{{$fileName}: 1 row}}\n* {{{$fileName}: {$rows} rows}}",
+    ReviewDownload:
       ".input {$rows :integer useGrouping=never}\n.match $rows\n1 {{{$fileName}: 1 row}}\n* {{{$fileName}: {$rows} rows}}",
     AskedForView:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$table}: 1 change to the view, answered by {$model}}}\n* {{{$table}: {$count} changes to the view, answered by {$model}}}",
@@ -593,6 +636,13 @@ export const details = {
       sourceHash: "6cc0ac92581cefe88db927efac194828d057811212822d7c68c599945d992d5a",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    ReviewDownload: modelEntry({
+      text: ".input {$rows :integer useGrouping=never}\n.match $rows\n1 {{{$fileName}: 1 fila}}\n* {{{$fileName}: {$rows} filas}}",
+      sourceHash: "6978334b40cdc746a68b47662a4e6f6c187d1c76e06474ab19a7a0e8e7c0f976",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
       reviewed: false
     })
   },

@@ -18,33 +18,28 @@ import { Button } from "@inventory/ui/components/button"
 import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { wholeNumber } from "../Import/ImportWords.rules.ts"
 import { pastImports } from "../Import/Imports.atoms.ts"
-import { pastImportColumnList, pastImportRows, pastImportShortColumnList } from "./PastImports.atoms.ts"
+import {
+  confirmedImportRows,
+  pastImportColumnList,
+  pastImportRows,
+  pastImportShortColumnList
+} from "./PastImports.atoms.ts"
 import { pastImportsCaption } from "./PastImports.data.ts"
 
 const importVerb = (older: number) => (older === 1 ? "import is" : "imports are")
 
-/** What the imports list takes: how many older imports it does not list. */
-export type PastImportsProps = { readonly older: number }
-
-/** The Activity page's "Imports" list: every confirmed import, each a link back to its result. */
-export function PastImports({ older }: PastImportsProps) {
+/** The Activity page's Imports list, with a link to the result of every confirmed import. */
+export function PastImports() {
   return (
-    <>
-      <ListTable
-        key="imports"
-        caption={pastImportsCaption}
-        searchLabel="Search imports"
-        columns={pastImportColumnList}
-        rows={pastImportRows}
-        rowKey={(entry) => entry.id}
-        empty="No import has been confirmed yet. Each one confirmed appears here, with a link to its result."
-      />
-      {older === 0 ? null : (
-        <p className="px-4 py-2 text-sm text-muted-foreground sm:px-9">
-          {older} older {importVerb(older)} not listed.
-        </p>
-      )}
-    </>
+    <ListTable
+      key="imports"
+      caption={pastImportsCaption}
+      searchLabel="Search imports"
+      columns={pastImportColumnList}
+      rows={confirmedImportRows}
+      rowKey={(entry) => entry.id}
+      empty="No import has been confirmed yet. Each one confirmed appears here, with a link to its result."
+    />
   )
 }
 

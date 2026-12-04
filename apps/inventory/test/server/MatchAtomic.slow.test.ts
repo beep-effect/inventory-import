@@ -25,6 +25,7 @@ import type { D1Shape } from "@beep/d1/D1"
 // matched in between, or the row's own Replace made again, is judged as it then stands. A save's rows that waited are
 // compared with what is stored, and written as one with that: what lands in between is compared again.
 import { D1 } from "@beep/d1/D1"
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -66,7 +67,6 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
