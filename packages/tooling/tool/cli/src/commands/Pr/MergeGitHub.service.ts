@@ -242,7 +242,8 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         stdin: ""
       })
       const wire = yield* decoded(MergeQueueOnWire, step)(said)
-      return O.isSome(wire.data.repository.mergeQueue) ? "Queue" : "Direct"
+      const how: MainLanding = O.isSome(wire.data.repository.mergeQueue) ? "Queue" : "Direct"
+      return how
     }).pipe(Effect.withSpan("MergeGitHub.landing"))
 
     const watch: MergeGitHubShape["watch"] = Effect.fn("MergeGitHub.watch")(function* (
