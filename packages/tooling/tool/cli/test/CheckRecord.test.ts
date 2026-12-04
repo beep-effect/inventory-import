@@ -1,0 +1,177 @@
+/**
+ * The check records (`CheckRecord.schema.ts`): a width is kept in a record's own frozen shape, so a line written today
+ * still decodes after the widths' schema gains cases and keys; a broken or newer line is passed over, never a failure;
+ * and a run with no last line is going only while a process with its pid and its start time lives.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { baselineWords } from "../src/commands/Check/CheckBaseline.schema.ts"
+import type { RecordingProcess } from "../src/commands/Check/CheckRecord.schema.ts"
+import {
+  CheckRecordLine,
+  CheckRecordText,
+  CpuUsage,
+  MemoryUsage,
+  RecordId,
+  RunOutcome,
+  RunSubject,
+  historyRuns,
+  recordWidthOf
+} from "../src/commands/Check/CheckRecord.schema.ts"
+import { Width } from "../src/commands/Check/HostBudget.schema.ts"
+import { json } from "./support/tree.ts"
+
+const decodeLine = S.decodeUnknownOption(CheckRecordText)
+
+/** A run's id. */
+const idOf = (text: string) => RecordId.make(text)
+
+/** A Started line of the run `id`, written by `pid` started at `startTicks`. */
+const startedOf = (input: { readonly id: string; readonly pid: number; readonly startTicks: O.Option<number> }) =>
+  CheckRecordLine.cases.Started.make({
+    v: 1,
+    id: idOf(input.id),
+    pid: input.pid,
+    startTicks: input.startTicks,
+    host: "test",
+    ci: false,
+    label: O.none(),
+    subject: RunSubject.cases.Tier.make({ tier: "loop" }),
+    worktree: "/w",
+    commit: O.some("6648fd24"),
+    args: [],
+    at: DateTime.makeUnsafe(1_796_000_000_000),
+    beside: 0,
+    load: O.none()
+  })
+
+/** The Ended line of the run `id`. */
+const endedOf = (id: string) =>
+  CheckRecordLine.cases.Ended.make({
+    v: 1,
+    id: idOf(id),
+    at: DateTime.makeUnsafe(1_796_000_060_000),
+    outcome: RunOutcome.cases.Passed.make({}),
+    cpu: CpuUsage.cases.NotMeasured.make({ reason: "not measured in a test" }),
+    memory: MemoryUsage.cases.NotMeasured.make({ reason: "not measured in a test" }),
+    host: O.none(),
+    besideMost: 0,
+    turbo: []
+  })
+
+describe("a width in a record", () => {
+  it("keeps the text, the count, the source's name and what the source adds", () => {
+    expect({
+      ...recordWidthOf(Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text: "50%" }))
+    }).toEqual({
+      text: "50%",
+      count: O.none(),
+      source: "Environment",
+      variable: O.some("TURBO_CONCURRENCY"),
+      runs: O.none(),
+      lanes: O.none(),
+      threads: O.none()
+    })
+    expect({ ...recordWidthOf(Width.cases.Shared.make({ count: 2, runs: 4 })) }).toEqual({
+      text: "2",
+      count: O.some(2),
+      source: "Shared",
+      variable: O.none(),
+      runs: O.some(4),
+      lanes: O.none(),
+      threads: O.none()
+    })
+  })
+
+  it("decodes a line written today after the widths gain a case and keys this reader does not know", () => {
+    const line = json({
+      _tag: "Ended",
+      v: 1,
+      id: "mabc123-xyz",
+      at: 1_796_000_060_000,
+      outcome: { _tag: "Failed", code: 1 },
+      cpu: { _tag: "Measured", time: 1_840_000 },
+      memory: { _tag: "NotMeasured", reason: "there is no /proc on this host" },
+      besideMost: 1,
+      turbo: [
+        {
+          words: ["check", "lint"],
+          turbo: { text: "3", count: 3, source: "Lanes", lanes: 2, threads: 4, perLane: "a later key" },
+          runs: 2,
+          counts: { attempted: 795, cached: 311, failed: 0 }
+        }
+      ],
+      laterKey: { anything: true }
+    })
+    const decoded = decodeLine(line)
+    expect(O.map(decoded, (read) => read._tag)).toEqual(O.some("Ended"))
+    const width = O.flatMap(O.filter(decoded, CheckRecordLine.guards.Ended), (ended) =>
+      O.flatMap(A.head(ended.turbo), (note) => note.turbo)
+    )
+    expect(O.map(width, (kept) => [kept.source, kept.lanes, kept.threads])).toEqual(
+      O.some(["Lanes", O.some(2), O.some(4)])
+    )
+  })
+
+  it("passes over a broken line and a line of a later version, never failing on them", () => {
+    expect(decodeLine("{ not json")).toEqual(O.none())
+    const written = Result.getOrThrow(S.encodeResult(CheckRecordLine)(endedOf("a-b")))
+    expect(decodeLine(json({ ...written, v: 2 }))).toEqual(O.none())
+    expect(O.isSome(decodeLine(json(written)))).toBe(true)
+  })
+})
+
+describe("the runs of the records", () => {
+  it("is going only while a process with the run's pid and start time lives, and unended once it is gone", () => {
+    const lines = [
+      startedOf({ id: "a-1", pid: 10, startTicks: O.some(500) }),
+      startedOf({ id: "b-2", pid: 11, startTicks: O.some(600) }),
+      startedOf({ id: "c-3", pid: 12, startTicks: O.some(700) }),
+      endedOf("a-1"),
+      endedOf("z-9")
+    ]
+    // pid 11 lives with the run's start time; pid 12 is alive but was given to another process since.
+    const alive = (process: RecordingProcess) =>
+      (process.pid === 11 && O.contains(process.startTicks, 600)) ||
+      (process.pid === 12 && O.contains(process.startTicks, 999))
+    expect(A.map(historyRuns({ lines, alive }), (run) => [run._tag, run.started.id])).toEqual([
+      ["Finished", "a-1"],
+      ["Going", "b-2"],
+      ["Unended", "c-3"]
+    ])
+  })
+})
+
+describe("the baseline's cases", () => {
+  it("run each case's words under bun, a push through ci preflight at its ref", () => {
+    expect(baselineWords({ case: "warm", ref: O.none() })).toEqual(["run", "check"])
+    expect(baselineWords({ case: "push-code", ref: O.some("abc123") })).toEqual([
+      "run",
+      "beep",
+      "ci",
+      "preflight",
+      "abc123"
+    ])
+    expect(baselineWords({ case: "tests", ref: O.none() })).toEqual([
+      "run",
+      "beep",
+      "check",
+      "run",
+      "--",
+      "turbo",
+      "run",
+      "test",
+      "--filter=@beep/repo-cli",
+      "--only",
+      "--force"
+    ])
+  })
+})
