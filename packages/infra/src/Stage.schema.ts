@@ -76,6 +76,34 @@ export declare namespace StagingStageName {
 }
 
 /**
+ * The isolated authentication trial.
+ *
+ * @category models
+ */
+// literal-case: the stage name people supply to Alchemy's --stage option
+export const AuthIntegrationStageName = S.Literal("auth-integration").pipe(
+  $I.annoteSchema("AuthIntegrationStageName", { description: "The isolated authentication trial" })
+)
+
+/**
+ * The isolated authentication trial.
+ *
+ * @category models
+ */
+export type AuthIntegrationStageName = typeof AuthIntegrationStageName.Type
+
+/**
+ * The isolated authentication trial.
+ *
+ * @category models
+ */
+export declare namespace AuthIntegrationStageName {
+  /** The stage name passed to Alchemy. */
+  // literal-case: the stage name people supply to Alchemy's --stage option
+  export type Encoded = "auth-integration"
+}
+
+/**
  * The name of a pull request's preview: `pr-` and the pull request's number.
  *
  * @category schemas
@@ -151,8 +179,8 @@ export declare namespace PersonalStageName {
 }
 
 /**
- * A stage's name, as this app has them: `prod`, `staging`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
- * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the five kinds is refused, `live_<user>`
+ * A stage's name, as this app has them: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
+ * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the six kinds is refused, `live_<user>`
  * among them, which is what a deploy without `--stage` would use.
  *
  * @category schemas
@@ -160,10 +188,11 @@ export declare namespace PersonalStageName {
 export const StageName = S.Union([
   ProductionStageName,
   StagingStageName,
+  AuthIntegrationStageName,
   PreviewStageName,
   TestStageName,
   PersonalStageName
-]).pipe($I.annoteSchema("StageName", { description: "A stage's name: one of the app's five kinds of stage" }))
+]).pipe($I.annoteSchema("StageName", { description: "A stage's name: one of the app's six kinds of stage" }))
 
 /**
  * Runtime type of {@link StageName}.
@@ -181,6 +210,7 @@ export declare namespace StageName {
   export type Encoded =
     | ProductionStageName.Encoded
     | StagingStageName.Encoded
+    | AuthIntegrationStageName.Encoded
     | PreviewStageName.Encoded
     | TestStageName.Encoded
     | PersonalStageName.Encoded
@@ -239,11 +269,11 @@ export declare namespace VariableName {
 /**
  * What a stage is for. Personal is one developer's machine; test is the deploy test's own copy; preview is a pull
  * request's; staging is main's head, deployed when its check passed (an older commit's check never puts it back);
- * production is the one people use.
+ * production is the one people use. AuthIntegration holds the separate provider trial.
  *
  * @category schemas
  */
-export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "Production"]).pipe(
+export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "AuthIntegration", "Production"]).pipe(
   $I.annoteSchema("StageKind", { description: "What a stage is for" })
 )
 
@@ -260,7 +290,7 @@ export type StageKind = typeof StageKind.Type
  * @category models
  */
 export declare namespace StageKind {
-  export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "Production"
+  export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "AuthIntegration" | "Production"
 }
 
 /**
@@ -358,12 +388,35 @@ export declare namespace OnHostname {
 }
 
 /**
+ * The trial hostname on the configured integration zone.
+ *
+ * @category models
+ */
+export class IntegrationHostname extends S.Opaque<IntegrationHostname, { readonly brand: unique symbol }>()(
+  S.Struct({ at: S.tag("IntegrationHostname") }).pipe(
+    $I.annoteSchema("IntegrationHostname", { description: "The trial hostname on the configured integration zone" })
+  )
+) {}
+
+/**
+ * The trial hostname on the configured integration zone.
+ *
+ * @category models
+ */
+export declare namespace IntegrationHostname {
+  /** The address policy recorded in the plan. */
+  export interface Encoded {
+    readonly at: "IntegrationHostname"
+  }
+}
+
+/**
  * Where a stage answers.
  *
  * @category schemas
  */
-export const StageAddress = LiteralKit(["WorkersDev", "Hostname"])
-  .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname))
+export const StageAddress = LiteralKit(["WorkersDev", "Hostname", "IntegrationHostname"])
+  .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname, IntegrationHostname))
   .pipe(S.toTaggedUnion("at"), $I.annoteSchema("StageAddress", { description: "Where a stage answers" }))
 
 /**
@@ -379,7 +432,7 @@ export type StageAddress = typeof StageAddress.Type
  * @category models
  */
 export declare namespace StageAddress {
-  export type Encoded = OnWorkersDev.Encoded | OnHostname.Encoded
+  export type Encoded = OnWorkersDev.Encoded | OnHostname.Encoded | IntegrationHostname.Encoded
 }
 
 /** The stage has no such value: the app's own default holds (the rules answer; sign-up is closed). */
@@ -606,7 +659,7 @@ const openToAnyone = NotGiven.pipe(
   S.annotateKey({ description: "No Access policy: anyone may open the address, and sign-in is the lock" })
 )
 
-/** Telemetry to the collector the deploy's environment names. Every deployed stage but a preview. */
+/** Telemetry to the collector the deploy's environment names. Staging and production. */
 const toTheCollector = ToCollector.pipe(
   S.withConstructorDefault(Effect.sync(() => ToCollector.make({}))),
   S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
@@ -757,6 +810,50 @@ export declare namespace ProductionPlan {
     readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
     readonly access: NotGiven.Encoded
     readonly telemetry: ToCollector.Encoded
+    readonly deployed: true
+  }
+}
+
+/**
+ * The isolated provider trial.
+ *
+ * @category models
+ */
+export class AuthIntegrationPlan extends S.Opaque<AuthIntegrationPlan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...rehearsal,
+    kind: S.tag("AuthIntegration"),
+    // literal-case: the stage name people supply to Alchemy's --stage option
+    stage: S.tag("auth-integration").pipe(S.annotateKey({ description: "The stage's name" })),
+    address: IntegrationHostname.pipe(
+      S.withConstructorDefault(Effect.sync(() => IntegrationHostname.make({}))),
+      S.annotateKey({ description: "The trial's configured address" })
+    ),
+    seeds: S.Tuple([]).pipe(
+      S.withConstructorDefault(Effect.succeed<readonly []>([])),
+      S.annotateKey({ description: "Start empty before loading the trial's synthetic fixtures" })
+    ),
+    deployed: S.tag(true)
+  }).pipe($I.annoteSchema("AuthIntegrationPlan", { description: "The isolated provider trial" }))
+) {}
+
+/**
+ * The isolated provider trial.
+ *
+ * @category models
+ */
+export declare namespace AuthIntegrationPlan {
+  /** The serialized trial plan. */
+  export interface Encoded {
+    readonly kind: "AuthIntegration"
+    // literal-case: the stage name people supply to Alchemy's --stage option
+    readonly stage: "auth-integration"
+    readonly address: IntegrationHostname.Encoded
+    readonly seeds: readonly []
+    readonly modelKey: NotGiven.Encoded
+    readonly signUp: NotGiven.Encoded
+    readonly access: NotGiven.Encoded
+    readonly telemetry: SendsNothing.Encoded
     readonly deployed: true
   }
 }
@@ -922,7 +1019,7 @@ export declare namespace PersonalPlan {
  * @category schemas
  */
 export const StagePlan = StageKind.mapMembers(() =>
-  Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, ProductionPlan)
+  Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, ProductionPlan)
 ).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("StagePlan", { description: "What one stage gets" }))
 
 /**
@@ -942,6 +1039,7 @@ export declare namespace StagePlan {
     | PersonalPlan.Encoded
     | TestPlan.Encoded
     | PreviewPlan.Encoded
+    | AuthIntegrationPlan.Encoded
     | StagingPlan.Encoded
     | ProductionPlan.Encoded
 }
@@ -980,6 +1078,7 @@ export declare namespace PlanSource {
 /** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>
   StagePlan.match(plan, {
+    AuthIntegration: (): TestPassword => "None",
     Personal: (): TestPassword => "None",
     Test: (): TestPassword => "Minted",
     Preview: (): TestPassword => "Given",

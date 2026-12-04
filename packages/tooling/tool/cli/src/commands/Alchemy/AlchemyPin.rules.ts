@@ -44,7 +44,8 @@ export const roots: ReadonlyArray<string> = [
   "@alchemy.run/cloudflare",
   "@alchemy.run/github",
   "@alchemy.run/1password",
-  "@alchemy.run/better-auth"
+  "@alchemy.run/better-auth",
+  "@alchemy.run/neon"
 ]
 
 /** The keys of a manifest that name what a package depends on. */
