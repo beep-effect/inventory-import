@@ -325,7 +325,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
 /**
  * Runs the prospective merge checks for the exact commits in Git's stdin. One fetch pins main for the whole push.
  *
- * @category tasks
+ * @category programs
  */
 export const prePush = Effect.fn("PrePush.hook")(function* ({
   input,
@@ -369,7 +369,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
 /**
  * Runs the same check explicitly for a commit resolved in this checkout.
  *
- * @category tasks
+ * @category programs
  */
 export const preflight = Effect.fn("PrePush.preflight")(function* ({
   ref,

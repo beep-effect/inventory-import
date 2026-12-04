@@ -31,7 +31,7 @@ const workflows = [
 /**
  * Refuses to claim CI coverage until the current workflows have been reviewed alongside the local plan.
  *
- * @category tasks
+ * @category programs
  */
 export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(function* (
   cwd: string
@@ -70,10 +70,16 @@ export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(funct
 const turbo = (args: ReadonlyArray<string>) => ["x", "--no-install", "turbo", "run", ...args]
 const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
 const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
+// CI's halves start in separate checkouts. Reusing Vitest's timings here would reorder the second half.
+const slowOptions = [...packageOptions, "--", "--no-cache"]
 const oneWorker = { VITEST_MAX_WORKERS: "1" }
 const twoWorkers = { VITEST_MAX_WORKERS: "2" }
 
-/** One local step selected for the candidate tree. */
+/**
+ * One local step selected for the candidate tree.
+ *
+ * @category models
+ */
 export interface PrePushStep {
   readonly name: string
   readonly args: ReadonlyArray<string>
@@ -95,7 +101,7 @@ const documentation = {
 /**
  * Selects the actual PR jobs from the merge checkout. The workstation check uses the same isolated Turbo cache.
  *
- * @category tasks
+ * @category programs
  */
 export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   cwd,
@@ -190,12 +196,12 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "CI slow tests (1/2)",
-          args: turbo(["test:slow", "--filter=@inventory/app", ...packageOptions]),
+          args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
           env: { ...twoWorkers, SLOW_SHARD: "1/2" }
         },
         {
           name: "CI slow tests (2/2)",
-          args: turbo(["test:slow", ...packageOptions]),
+          args: turbo(["test:slow", ...slowOptions]),
           env: { ...twoWorkers, SLOW_SHARD: "2/2" }
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
@@ -281,7 +287,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
 /**
  * Runs a selected check. Capture mode retains the diagnostic for comparison on the draft path.
  *
- * @category tasks
+ * @category programs
  */
 export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   cwd,

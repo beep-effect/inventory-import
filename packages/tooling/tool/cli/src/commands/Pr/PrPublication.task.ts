@@ -54,7 +54,7 @@ const requireDraft = Effect.fn("Pr.requireDraft")(function* (
 /**
  * Pushes exactly this branch and uses the hook's matching-base evidence to open or update a draft.
  *
- * @category tasks
+ * @category programs
  */
 export const publishDraft = Effect.fn("Pr.publishDraft")(function* (request: {
   readonly repair: string
@@ -154,7 +154,7 @@ export const publishDraft = Effect.fn("Pr.publishDraft")(function* (request: {
 /**
  * Marks a draft ready only after checking its head merged with freshly fetched main.
  *
- * @category tasks
+ * @category programs
  */
 export const readyAfterPreflight = Effect.fn("Pr.readyAfterPreflight")(function* (
   number: PrNumber

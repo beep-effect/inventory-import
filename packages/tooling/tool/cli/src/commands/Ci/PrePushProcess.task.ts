@@ -26,7 +26,11 @@ const toolEnvironment = Config.all({
   CHROME_PATH: Config.option(Config.String("CHROME_PATH"))
 })
 
-/** The terminal output and exit status of a local publication process. */
+/**
+ * The terminal output and exit status of a local publication process.
+ *
+ * @category models
+ */
 export interface PrePushProcessResult {
   readonly code: number
   readonly stdout: string
@@ -36,7 +40,7 @@ export interface PrePushProcessResult {
 /**
  * A command that captures its output or streams it to the push terminal.
  *
- * @category tasks
+ * @category programs
  */
 export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
   readonly cwd: string
@@ -98,7 +102,7 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
 /**
  * Captures successful commands and names the failed step with Git's exit and diagnostic.
  *
- * @category tasks
+ * @category programs
  */
 export const mustPrePushProcess = Effect.fn("PrePush.must")(function* (
   call: Parameters<typeof prePushProcess>[0]
