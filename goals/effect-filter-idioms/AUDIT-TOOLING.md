@@ -303,3 +303,7 @@ retain the original file enumeration.
 - The advisory traits MCP returned an empty file and trait selection for the explicit nested-worktree paths.
   The automated traits review therefore did not run. The audit and targeted verification took place in the
   named worktree.
+
+## Follow-up on optional singleton arrays
+
+A review of Option matches returning an empty array or `A.of` found one more collection reader in `cli/src/commands/Laws/internal/identityCode.ts`. The inner `exportedNames` loop now collects the local identifier of each value export with `A.filterMap`. Type-only specifiers and missing local names still contribute nothing. The outer statement loop retains its `A.flatMap` because a named export can contribute several names. The default export arm, the fallback in `commentsCode.declaredBy`, and the spread in the catalog draft test each expand a single existing Option.
