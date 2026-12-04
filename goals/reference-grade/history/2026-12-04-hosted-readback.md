@@ -133,8 +133,10 @@ that quoted the original command. That second refusal was triggered by the text 
 
 [PR #1075](https://github.com/beep-effect/inventory-import/pull/1075) explains the migration assertion, corrects
 the baseline fetch and Option guidance, and documents the HTTPS recovery. The item-form, Review and OpenAPI
-assertion messages follow after their owners' queued changes land. The first trial remains a finding until
-the repairs are part of the promoted reference and a fresh agent completes the rerun.
+assertion messages are in [PR #1078](https://github.com/beep-effect/inventory-import/pull/1078), opened from
+`main` after #1050 and #1053 landed. Its published head is `51bfeccf05c5ae28f6f9aa85b5ac775621eef1b3`.
+The first trial remains a finding until the repairs are part of the promoted reference and a fresh agent completes
+the rerun.
 
 At `561d3779098903ceb978bbf47f7ff8de5ac8dc6b`, #1075's
 [CI run](https://github.com/beep-effect/inventory-import/actions/runs/47329226469) passed both required checks.
@@ -156,9 +158,10 @@ accepted, and that `unit of stocks` receives no proposal. The first two cases fa
 aside. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47331118195) passed on the exact
 trial head, including the [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47331118195/job/145039545800)
 and the [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47331118195/job/145037840063).
+The agent recorded the hosted results itself. The orchestrator closed the draft unmerged.
 
 The trial repeated the ineffective single-branch baseline fetch and the HTTPS username failure from Trial A.
 The defaults, tags and dual laws named the repair, and the PR hook gave the approved command. The first retry
 of that command also named its missing body file. The agent then wrote the body and opened the draft. The agent
 did not exercise the new proposal in a browser. The exact text match and the choice of `OtherRowsSay` as evidence
-belong to this trial branch. The branch exists to test the reference and will be closed unmerged.
+belong to this trial branch.
