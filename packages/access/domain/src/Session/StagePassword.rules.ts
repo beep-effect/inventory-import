@@ -42,9 +42,9 @@ const sameText: {
  * import * as O from "effect/Option"
  * import { passwordToVerify } from "./StagePassword.rules.ts"
  *
- * passwordToVerify({ stage: O.none(), repository: "local-test-password", typed: "local-test-password" }) // O.some("local-test-password")
- * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "4f1c" }) // O.some("local-test-password")
- * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "local-test-password" }) // O.none()
+ * passwordToVerify({ stage: O.none(), repository: "local-test-password", typed: "local-test-password" }) // => O.some("local-test-password")
+ * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "4f1c" }) // => O.some("local-test-password")
+ * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "local-test-password" }) // => O.none()
  * ```
  *
  * @category getters
