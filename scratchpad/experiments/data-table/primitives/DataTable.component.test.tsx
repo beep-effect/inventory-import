@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
 
 import * as ReactDOMServer from "react-dom/server"
 
@@ -92,5 +94,27 @@ describe("today's heading, carried", () => {
 
   it("is its label alone when it can neither sort nor hide", () => {
     expect(header("None", false, false)).toBe('<div class="truncate justify-end">Qty on hand</div>')
+  })
+
+  it("gains its menu when it can change its format, even if it can neither sort nor hide", () => {
+    const formats = (options: ReadonlyArray<{ readonly id: string; readonly words: string }>) =>
+      ReactDOMServer.renderToStaticMarkup(
+        <DataTableColumnHeader
+          label="Active"
+          sorted="None"
+          canSort={false}
+          canHide={false}
+          onSort={() => undefined}
+          onHide={() => undefined}
+          formats={{
+            options: A.map(options, (option) => ({ ...option, preview: O.none() })),
+            chosen: O.none(),
+            defaultPreview: O.none(),
+            onChoose: () => undefined
+          }}
+        />
+      )
+    expect(formats([])).toBe('<div class="truncate">Active</div>')
+    expect(formats([{ id: "Boolean.Words", words: "On or Off" }])).toContain('aria-haspopup="menu"')
   })
 })

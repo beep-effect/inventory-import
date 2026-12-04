@@ -26,15 +26,16 @@ import type { PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
-import { defaultLabel } from "./Label.rules.ts"
 import type { PropertyDescription } from "./Metadata.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 
 const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
   FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
 
-// What a parameter reads as in a choice's words: the constant, or the sibling's heading.
-const sourceWords = (source: PropertyOrConstant): string =>
-  source.type === "Constant" ? source.value : defaultLabel(source.propertyApiName)
+// A choice's words with its parameter: a constant is named ("Currency (USD)"); a sibling is not, since the preview
+// beside the words shows the row's own value.
+const withSource = (words: string, source: PropertyOrConstant): string =>
+  source.type === "Constant" ? `${words} (${source.value})` : words
 
 const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
 
@@ -59,26 +60,26 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
   ...A.flatMap(O.toArray(parameters.currency), (currencyCode) => [
     choice(
       "Number.Currency",
-      `${formatWords.currency} (${sourceWords(currencyCode)})`,
+      withSource(formatWords.currency, currencyCode),
       inNumber(NumberFormat.cases.Currency.make({ style: "Standard", currencyCode, baseFormatOptions: moneyDigits }))
     ),
     choice(
       "Number.Currency.Compact",
-      `${formatWords.currencyCompact} (${sourceWords(currencyCode)})`,
+      withSource(formatWords.currencyCompact, currencyCode),
       inNumber(NumberFormat.cases.Currency.make({ style: "Compact", currencyCode }))
     )
   ]),
   ...A.map(O.toArray(parameters.unit), (unit) =>
     choice(
       "Number.CustomUnit",
-      `${formatWords.unit} (${sourceWords(unit)})`,
+      withSource(formatWords.unit, unit),
       inNumber(NumberFormat.cases.CustomUnit.make({ unit, baseFormatOptions: everyDigit }))
     )
   ),
   ...A.map(O.toArray(parameters.standardUnit), (unit) =>
     choice(
       "Number.StandardUnit",
-      `${formatWords.standardUnit} (${sourceWords(unit)})`,
+      withSource(formatWords.standardUnit, unit),
       inNumber(NumberFormat.cases.StandardUnit.make({ unit, baseFormatOptions: everyDigit }))
     )
   ),
@@ -133,7 +134,7 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
     ...A.map(O.toArray(parameters.zone), (zoneId) =>
       choice(
         `Timestamp.${id}.Zone`,
-        `${words}, ${formatWords.inZone} ${sourceWords(zoneId)}`,
+        zoneId.type === "Constant" ? `${words}, ${formatWords.inZone} ${zoneId.value}` : `${words}, ${formatWords.inItsZone}`,
         ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.Static.make({ zoneId }) })
       )
     )
@@ -215,6 +216,27 @@ export const choiceOf: {
   2,
   (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice> =>
     A.findFirst(choices, (found) => found.id === id)
+)
+
+/**
+ * The column as the view says to draw it: through the chosen format when its catalogue offers that id, else as it
+ * opened (an id it does not offer is drawn as Default; the address read refuses it with why).
+ *
+ * @category rules
+ */
+export const withFormat: {
+  (id: O.Option<FormatChoiceId>): <Row>(column: ResolvedColumn<Row>) => ResolvedColumn<Row>
+  <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row>
+} = dual(
+  2,
+  <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row> =>
+    O.match(
+      O.flatMap(id, (found) => choiceOf(column.formats, found)),
+      {
+        onNone: () => column,
+        onSome: (choice) => ({ ...column, draw: (row: Row) => column.drawAs(row, choice.rule) })
+      }
+    )
 )
 
 /**

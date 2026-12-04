@@ -38,6 +38,8 @@ export const formatWords = {
   pattern: "As",
   /** A choice in the column's fixed zone: "Time, in Asia/Tokyo". */
   inZone: "in",
+  /** A choice in the zone its row names: "Time, in its zone". */
+  inItsZone: "in its zone",
   /** A yes or no in the declared words: "On or Off". */
   or: "or"
 } as const satisfies {
@@ -57,5 +59,6 @@ export const formatWords = {
   readonly preset: { readonly [K in DatetimePreset]: string }
   readonly pattern: string
   readonly inZone: string
+  readonly inItsZone: string
   readonly or: string
 }

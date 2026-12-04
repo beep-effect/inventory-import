@@ -23,6 +23,8 @@ import { formatWhole } from "./primitives/CellFormat.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
+import { FormatChoiceId } from "./table/FormatChoice.ts"
+import { withFormat } from "./table/FormatChoice.rules.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 
 describe("data-table", () => {
@@ -252,6 +254,44 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       ])
     })
   )
+  it.effect(
+    "draws a column through the format chosen for it, each choice's preview its first value, and Default as before",
+    Effect.fnUntraced(function* () {
+      const api = yield* ScratchItemsApi.clientInProcess
+      const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const row = O.getOrThrow(A.head(A.map(stored, itemsDerived.row)))
+      const named = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+      const text = (drawn: Drawn) =>
+        Drawn.$match(drawn, {
+          Blank: () => "Not set",
+          Missing: () => "Missing",
+          Mismatch: () => "Mismatch",
+          Refused: ({ reason, text }) => `Refused ${reason} ${text}`,
+          Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
+        })
+      const chosen = (name: string, id: string) => text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row))
+      expect([
+        chosen("quantityOnHand", "Number.Scale.Thousands"),
+        chosen("quantityOnHand", "Number.Standard"),
+        chosen("quantityOnHand", "Number.CustomUnit"),
+        chosen("unitCost", "Number.Currency"),
+        chosen("unitCost", "Number.Currency.Compact"),
+        chosen("firstReceivedOn", "Date.DateFormatDate"),
+        chosen("quantityOnHand", "Not.A.Choice"),
+        text(withFormat(named("quantityOnHand"), O.none()).draw(row))
+      ]).toEqual(["3.9K", "3,911", "3,911 BX", "$4.58", "$4.6", "Wed, Jan 3, 2024", "3,911 BX", "3,911 BX"])
+      const quantity = named("quantityOnHand")
+      expect(
+        A.map(A.take(quantity.formats, 4), (choice) => [choice.words, O.getOrElse(quantity.previewAs(row, choice.rule), () => "")])
+      ).toEqual([
+        ["Number", "3,911"],
+        ["Thousands", "3.9K"],
+        ["Millions", "0M"],
+        ["Billions", "0B"]
+      ])
+    })
+  )
+
   it.effect(
     "reads Active and Discontinued as today's cells read the stored stocking, and a quantity in its unit, row by row",
     Effect.fnUntraced(function* () {

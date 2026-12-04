@@ -42,6 +42,7 @@ import {
   DataTableHead,
   DataTableRow
 } from "./primitives/DataTable.component.tsx"
+import type { HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
 import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
 import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
@@ -60,6 +61,8 @@ import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet, FacetChoice } from "./table/Facet.ts"
+import { FormatChoiceId } from "./table/FormatChoice.ts"
+import { withFormat } from "./table/FormatChoice.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -73,7 +76,7 @@ import {
 } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
-import { hideColumn, placeHeld, shownColumns, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
+import { chooseFormat, hideColumn, placeHeld, shownColumns, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 
 const isRefused = S.is(QueryRefused)
@@ -254,7 +257,13 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
       Result.fromOption(
         O.map(
           columnNamed(binding, property),
-          (column): Slot<Row> => ({ kind: "Property", id: property, width, pin: shown.pin, column })
+          (column): Slot<Row> => ({
+            kind: "Property",
+            id: property,
+            width,
+            pin: shown.pin,
+            column: withFormat(column, shown.format)
+          })
         ),
         () => undefined
       )
@@ -332,6 +341,26 @@ const DerivedTable = <Row,>(props: {
     const column = slot.column
     const name = column.property.name
     const kind = binding.headings[name] ?? HeadingMode.Enum.Label
+    // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
+    // so that no row reaches the heading.
+    const own = O.getOrElse(columnNamed(binding, name), () => column)
+    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
+    const formats = (): HeadingFormats => ({
+      options: A.map(own.formats, (choice) => ({
+        id: choice.id,
+        words: choice.words,
+        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule))
+      })),
+      chosen: O.flatMap(
+        A.findFirst(view.columns, (entry) => entry.property === name),
+        (entry) => entry.format
+      ),
+      defaultPreview: O.flatMap(firstShown, (row) => {
+        const drawn = own.draw(row)
+        return drawn._tag === "Shown" ? O.some(drawn.element) : O.none()
+      }),
+      onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
+    })
     const ariaSort = O.getOrUndefined(
       O.map(
         O.filter(first, (key) => key.property === name),
@@ -358,6 +387,7 @@ const DerivedTable = <Row,>(props: {
               )
             }
             onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
+            formats={formats()}
             {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
           />
         )}
@@ -484,7 +514,9 @@ const DerivedTable = <Row,>(props: {
             {A.map(slots, (slot) => {
               const refused =
                 slot.kind === "Property" &&
-                (Drawn.$is("Mismatch")(slot.column.draw(row)) || Drawn.$is("Missing")(slot.column.draw(row)))
+                (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
+                  Drawn.$is("Missing")(slot.column.draw(row)) ||
+                  Drawn.$is("Refused")(slot.column.draw(row)))
               return (
                 <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
                   {drawn(slot, row)}

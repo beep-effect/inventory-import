@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { ColumnLayout } from "./TableView.ts"
 import { ColumnPin } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
@@ -90,6 +91,18 @@ export const hideColumn: {
   (view: TableView, property: PropertyApiName): TableView
 } = dual(2, (view: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: true }))
+)
+
+/**
+ * Chooses a column's format by its id, or Default (none), in its place, as the heading's Format submenu does.
+ *
+ * @category rules
+ */
+export const chooseFormat: {
+  (property: PropertyApiName, format: O.Option<FormatChoiceId>): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView
+} = dual(3, (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, format }))
 )
 
 /**
