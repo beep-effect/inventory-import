@@ -704,11 +704,7 @@ export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, docLaw("
  *
  * @category programs
  */
-export const docCategoriesCommand = Command.make(
-  "doc-categories",
-  docLawFlags,
-  docLaw("doc-categories")
-).pipe(
+export const docCategoriesCommand = Command.make("doc-categories", docLawFlags, docLaw("doc-categories")).pipe(
   Command.withShortDescription("Each export has one category and agrees with its generated role"),
   Command.withDescription("Checks written and generated roles and twins with additional prose against their ledgers"),
   example({ does: "Checks the workspace against the documentation category ledgers" })
