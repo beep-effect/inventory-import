@@ -10,6 +10,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -262,7 +263,12 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     "names a workspace package in every overlay row",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const workspaces = yield* (yield* Repo).workspaces
-      const names = HashSet.fromIterable(A.getSomes(A.map(workspaces, (workspace) => workspace.manifest.name)))
+      const names = HashSet.fromIterable(
+        A.filterMap(
+          workspaces,
+          Filter.fromPredicateOption((workspace) => workspace.manifest.name)
+        )
+      )
       const missing = A.filter(R.values(BEEP_MODULE_OVERLAY), (name) => !HashSet.has(names, name))
       expect(missing).toEqual([])
     })

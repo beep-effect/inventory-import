@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 describe("the page's runtime", () => {
   it("runs an Effect before the app installs one, on the module's own empty runtime", () => {

@@ -33,6 +33,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -325,8 +326,9 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
       })
     ]
   )
-  const packages = A.getSomes(
-    A.map(modular, (ui) =>
+  const packages = A.filterMap(
+    modular,
+    Filter.fromPredicateOption((ui) =>
       O.flatMap(R.get(byDir, ui.dir), (one) =>
         O.map(one.modules, (modules) => modulePackageOf({ ui, declared: one, modules }))
       )

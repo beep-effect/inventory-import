@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { StateHolder } from "./Form.rules.ts"
 import { drawnIn } from "./FormFocus.browser.ts"

@@ -12,10 +12,12 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import * as Filter from "effect/Filter"
+import { constUndefined, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -195,8 +197,11 @@ const fromSheetJs = (input: CellObject | undefined) =>
 
 const workbookCells = (sheet: XlsxWorkbook["sheets"][number]) =>
   A.flatMap(sheet.rows, (row) =>
-    A.getSomes(
-      A.map(row.cells, (cell) => O.map(asSheetJs(cell), (payload) => [row.number, cell.column, ...payload] as const))
+    A.filterMap(
+      row.cells,
+      Filter.fromPredicateOption((cell) =>
+        O.map(asSheetJs(cell), (payload) => [row.number, cell.column, ...payload] as const)
+      )
     )
   )
 
@@ -211,9 +216,10 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
           O.match(O.fromNullishOr(row), {
             onNone: A.empty,
             onSome: (cells) =>
-              A.getSomes(
-                A.map([...cells], (cell, column) =>
-                  O.map(fromSheetJs(cell), (payload) => [index + 1, column, ...payload] as const)
+              A.filterMap([...cells], (cell, column) =>
+                Result.map(
+                  Result.fromOption(fromSheetJs(cell), constUndefined),
+                  (payload) => [index + 1, column, ...payload] as const
                 )
               )
           })

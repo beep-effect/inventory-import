@@ -120,7 +120,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts": 7,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 14,
   "packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts": 2,

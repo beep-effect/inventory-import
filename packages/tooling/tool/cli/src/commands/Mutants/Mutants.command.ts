@@ -7,6 +7,7 @@
  */
 
 import * as Console from "effect/Console"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -50,12 +51,14 @@ const nice = Flag.Int("nice").pipe(
 )
 const timeout = Flag.Int("timeout").pipe(
   Flag.withDescription("Seconds before a mutant's run is stopped"),
-  Flag.withDefault(3600)
+  Flag.withDefault(3600),
+  Flag.map(Duration.seconds)
 )
 const proofLimit = Flag.Int("proof-limit").pipe(
   Flag.withDescription(
     "Seconds a proof test may take, set in each copy only; the test file's own limit when not given"
   ),
+  Flag.map(Duration.seconds),
   Flag.optional
 )
 

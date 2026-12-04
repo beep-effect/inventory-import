@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -290,11 +291,17 @@ export const lawsOf = (keys: {
   readonly root: ReadonlyArray<string>
   readonly own: ReadonlyArray<string>
 }): ReadonlyArray<string> => {
-  const shared = A.flatMap(keys.root, (key) => O.toArray(everyTaskOf(key)))
+  const shared = A.filterMap(
+    keys.root,
+    Filter.fromPredicateOption((key) => everyTaskOf(key))
+  )
   return [
     ...A.map(A.filter(keys.root, isDocLedgerTask), taskNameOf),
     ...A.filter(
-      A.flatMap(keys.own, (key) => O.toArray(everyTaskOf(key))),
+      A.filterMap(
+        keys.own,
+        Filter.fromPredicateOption((key) => everyTaskOf(key))
+      ),
       (task) => !A.contains(shared, task)
     )
   ]

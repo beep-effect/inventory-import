@@ -17,8 +17,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -39,8 +40,9 @@ const WALKS = 5000
 
 /** The day since 1970, which picks the night's walks; `EXPLORE_SEED` picks a night's again. */
 const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Config.ConfigError> {
-  const now = yield* Clock.currentTimeMillis
-  return yield* Config.Int("EXPLORE_SEED").pipe(Config.withDefault(Math.floor(now / 86_400_000)))
+  const now = yield* DateTime.now
+  const sinceEpoch = DateTime.distance(DateTime.makeUnsafe(0), DateTime.startOf(now, "day"))
+  return yield* Config.Int("EXPLORE_SEED").pipe(Config.withDefault(Duration.toDays(sinceEpoch)))
 }, Effect.orDie)
 
 // The real clock, not the test clock: the day picks the walks.

@@ -176,7 +176,8 @@ uncommitted and untracked files. It runs all root laws, the changed packages' an
 lint, and only the changed packages' own tests and proofs. Dependents' tests wait for `bun run check` before every
 push. With only root files or docs changed it runs root laws only; a change to `turbo.json`, `bun.lock`, root
 `package.json` or `tsconfig.base.json` runs every package's own tests too. Extra arguments after `--` reach turbo.
-If `origin/main` is missing, run `git fetch origin main` first. Both commands use the same runner and failure summary.
+If `origin/main` is missing, run `git fetch origin refs/heads/main:refs/remotes/origin/main` first. The destination
+ref makes this work in a clone that tracks only `reference`. Both commands use the same runner and failure summary.
 
 On a pull request, each job on CI asks `bun run beep check profile <job> <base>` after its install and skips its own
 work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `laws` asks

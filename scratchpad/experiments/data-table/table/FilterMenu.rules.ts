@@ -1,0 +1,168 @@
+/**
+ * The filter menu's rows over the query, pure: which rows the menu shows (the query's conditions in their order, with
+ * the rows still being written among them), what each row reads as, a row made from what the person chose, and the
+ * query a list of rows writes.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { ConditionOperator, Join } from "./Condition.ts"
+import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
+import { FilterMenuRow } from "./FilterMenu.ts"
+import type { RowDraft, RowKey } from "./FilterMenu.ts"
+import type { PropertyDescription } from "./Metadata.ts"
+import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
+import { conditionOfDraft, conditionsOf, fromFilter, joinOf, toFilter, withConditions } from "./QueryEdit.rules.ts"
+import type { TableQuery } from "./TableQuery.ts"
+
+const isNoValue = S.is(NoValueOperator)
+const isSeveral = S.is(SeveralValueOperator)
+const isTwo = S.is(TwoValueOperator)
+
+/**
+ * The rows the menu shows: the query's conditions in their order, each under the key the menu held for it, and the
+ * rows still being written where the person put them. When the query's conditions no longer pair one to one with the
+ * menu's (a quick filter, Reset or the search changed them while the menu was shut), the menu starts again from the
+ * query, its rows still being written after them.
+ *
+ * @category rules
+ */
+export const menuRows: {
+  (query: TableQuery): (held: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
+  (held: ReadonlyArray<FilterMenuRow>, query: TableQuery): ReadonlyArray<FilterMenuRow>
+} = dual(2, (held: ReadonlyArray<FilterMenuRow>, query: TableQuery): ReadonlyArray<FilterMenuRow> => {
+  const conditions = conditionsOf(query)
+  const applied = A.filter(held, FilterMenuRow.guards.Applied)
+  if (applied.length === conditions.length) {
+    return A.mapAccum(held, 0, (next, row): readonly [number, FilterMenuRow] =>
+      FilterMenuRow.guards.Applied(row)
+        ? [
+            next + 1,
+            O.match(A.get(conditions, next), {
+              onNone: () => row,
+              onSome: (filter) => FilterMenuRow.cases.Applied.make({ key: row.key, filter })
+            })
+          ]
+        : [next, row]
+    )[1]
+  }
+  return A.appendAll(
+    A.map(conditions, (filter, index) => FilterMenuRow.cases.Applied.make({ key: `applied-${index}`, filter })),
+    A.filter(held, FilterMenuRow.guards.Pending)
+  )
+})
+
+/**
+ * What a row reads as. None for a condition no row of the menu writes (a quick filter's "Not set" ticked with a
+ * value, an `Or` of two fields): the menu says so and offers only Remove.
+ *
+ * @category rules
+ */
+export const draftOf: (row: FilterMenuRow) => O.Option<RowDraft> = FilterMenuRow.match({
+  // A day picked against a column of instants reads as that day first; every other condition as it was written.
+  Applied: ({ filter }) =>
+    O.orElse(daysOfInstantFilter(filter), () =>
+      O.map(fromFilter(filter, {}), (condition) => ({
+        property: condition.property,
+        operator: condition.operator,
+        texts: A.map(valuesOf(condition), (value) => String(value))
+      }))
+    ),
+  Pending: ({ property, operator, texts }) => O.some({ property, operator, texts })
+})
+
+/**
+ * The text a row keeps when its comparison changes, as today's `coerceFilterValue`: nothing for "is empty", the
+ * values picked kept for a list, the first value as a range's start, the first value typed for one value.
+ *
+ * @category rules
+ */
+export const textsFor: {
+  (operator: ConditionOperator): (texts: ReadonlyArray<string>) => ReadonlyArray<string>
+  (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string>
+} = dual(2, (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string> => {
+  if (isNoValue(operator)) return A.empty()
+  if (isSeveral(operator)) return A.filter(texts, (text) => text !== "")
+  if (isTwo(operator)) return [O.getOrElse(A.get(texts, 0), () => ""), O.getOrElse(A.get(texts, 1), () => "")]
+  return O.match(
+    A.findFirst(texts, (text) => text !== ""),
+    { onNone: A.empty<string>, onSome: A.of }
+  )
+})
+
+/**
+ * The row a draft makes: `Applied` with its condition when every value it needs is read as the column's data type (a
+ * day against a column of instants as that day's bounds), `Pending` otherwise (nothing typed yet, a range with one end, a value the column cannot read).
+ *
+ * @category rules
+ */
+export const rowFrom: {
+  (key: RowKey, draft: RowDraft): (column: { readonly property: PropertyDescription }) => FilterMenuRow
+  (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow
+} = dual(
+  3,
+  (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow =>
+    holdsInstants(column) && !isNoValue(draft.operator)
+      ? // A day picked against instants: the bounds of that day, as today's reads it.
+        O.match(instantFilterOfDays(PropertyApiName.make(column.property.name), draft.operator, draft.texts), {
+          onSome: (filter) => FilterMenuRow.cases.Applied.make({ key, filter }),
+          onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+        })
+      : Result.match(conditionOfDraft(column, draft.operator, draft.texts), {
+          onSuccess: (condition) => FilterMenuRow.cases.Applied.make({ key, filter: toFilter(condition) }),
+          onFailure: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+        })
+)
+
+/**
+ * The query a list of rows writes: the conditions of its `Applied` rows, in their order, under the join; a row still
+ * being written writes nothing. The sort and the search are kept.
+ *
+ * @category rules
+ */
+export const queryOfRows: {
+  (rows: ReadonlyArray<FilterMenuRow>, join: Join): (query: TableQuery) => TableQuery
+  (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery
+} = dual(
+  3,
+  (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery =>
+    withConditions(
+      query,
+      join,
+      A.filterMap(rows, (row): Result.Result<ObjectFilter, void> =>
+        FilterMenuRow.guards.Applied(row) ? Result.succeed(row.filter) : Result.failVoid
+      )
+    )
+)
+
+/**
+ * The rows with the one under a key replaced; a key the list does not hold changes nothing.
+ *
+ * @category rules
+ */
+export const replaceRow: {
+  (row: FilterMenuRow): (rows: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
+  (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow>
+} = dual(2, (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow> =>
+  A.map(rows, (held) => (held.key === row.key ? row : held))
+)
+
+/**
+ * The join the menu shows: the query's own whenever it holds a condition (a quick filter cleared to one condition
+ * keeps the "any" the person chose), the one the menu kept only when the query holds none.
+ *
+ * @category rules
+ */
+export const menuJoin: {
+  (kept: Join): (query: TableQuery) => Join
+  (query: TableQuery, kept: Join): Join
+} = dual(2, (query: TableQuery, kept: Join): Join =>
+  A.isReadonlyArrayNonEmpty(conditionsOf(query)) ? joinOf(query) : kept
+)

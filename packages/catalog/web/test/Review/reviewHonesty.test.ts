@@ -5,6 +5,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -193,7 +194,10 @@ describe("a second load after a confirm that took accepted proposals", () => {
         decisions: accepted,
         storedItems: []
       })
-      const stored = A.flatMap(first.rows, (each) => A.fromOption(each.item))
+      const stored = A.filterMap(
+        first.rows,
+        Filter.fromPredicateOption((each) => each.item)
+      )
       expect([first.counts.ready, stored.length]).toEqual([161, 161])
       // The same file again, nothing decided: each of the six is offered its proposal no more, its item is stored.
       const current = review({
@@ -407,7 +411,10 @@ describe("a button that could do nothing is never offered", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // Every item of the clean sample is stored, as after a first import of every row.
       const first = yield* sampleRows("items_clean.csv", [])
-      const items = A.flatMap(first.current.rows, (each) => A.fromOption(each.item))
+      const items = A.filterMap(
+        first.current.rows,
+        Filter.fromPredicateOption((each) => each.item)
+      )
       expect(items.length).toBe(25)
       const { rows } = yield* sampleRows("items_clean.csv", items)
       const counts = count(

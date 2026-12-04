@@ -6,7 +6,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+import * as Filter from "effect/Filter"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -115,7 +116,10 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
       deciders: byRow((row) => row.authorId),
       savedAt: byRow((row) => row.savedAt),
       lastSavedBy: R.fromEntries(
-        A.flatMap(stored.rows, (row) => A.map(A.fromOption(row.lastSavedBy), (id) => [row.rowId, id] as const))
+        A.filterMap(
+          stored.rows,
+          Filter.fromPredicateOption((row) => O.map(row.lastSavedBy, (id) => [row.rowId, id] as const))
+        )
       ),
       lastSavedOn: byRow((row) => row.lastSavedOn),
       ...R.getSomes({ saves: stored.saves })

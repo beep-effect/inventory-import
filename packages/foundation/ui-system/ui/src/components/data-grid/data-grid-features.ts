@@ -63,7 +63,7 @@ import {
 } from "@tanstack/react-table"
 
 // Local change: timers and the history clock run on the page's one runtime.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import {
   createDataGridCoreRowModel,
@@ -637,9 +637,9 @@ const moveColumn: {
   )
 })
 
-const DEFAULT_BATCH_UPDATE_DELAY = 500
+const DEFAULT_BATCH_UPDATE_DELAY = Duration.millis(500)
 const DEFAULT_MAX_HISTORY = 100
-const HISTORY_MERGE_DELAY = 300
+const HISTORY_MERGE_DELAY = Duration.millis(300)
 
 interface IndexedRow {
   row: RowData
@@ -657,7 +657,7 @@ interface HistoryEntry {
   changes: CellChange[]
   addedRows: IndexedRow[]
   removedRows: IndexedRow[]
-  timestamp: number
+  monotonicNanos: bigint
   editingCellKey?: string | undefined
 }
 
@@ -1063,7 +1063,7 @@ const commitCellUpdates: {
       changes: recordedChanges,
       addedRows: [],
       removedRows: [],
-      timestamp: pageRuntime().runSync(Clock.currentTimeMillis),
+      monotonicNanos: pageRuntime().runSync(Clock.monotonicTimeNanos),
       editingCellKey: getEditingCellKey(table, recordedChanges)
     })
   }
@@ -1114,13 +1114,13 @@ function cancelFrame(handle: Fiber.Fiber<void> | number) {
   }
 }
 
-// Local change: an Effect fiber that runs `run` once `ms` milliseconds have passed, for upstream's `setTimeout`;
+// Local change: an Effect fiber that runs `run` after the given delay, for upstream's `setTimeout`;
 // interrupting the fiber cancels the wait.
 const runAfter: {
-  (ms: number): (run: () => void) => Fiber.Fiber<void>
-  (run: () => void, ms: number): Fiber.Fiber<void>
-} = dual(2, (run: () => void, ms: number): Fiber.Fiber<void> =>
-  pageRuntime().runFork(Duration.millis(ms).pipe(Effect.sleep, Effect.andThen(Effect.sync(run))))
+  (delay: Duration.Duration): (run: () => void) => Fiber.Fiber<void>
+  (run: () => void, delay: Duration.Duration): Fiber.Fiber<void>
+} = dual(2, (run: () => void, delay: Duration.Duration): Fiber.Fiber<void> =>
+  pageRuntime().runFork(delay.pipe(Effect.sleep, Effect.andThen(Effect.sync(run))))
 )
 
 function notifyCells(store: CellUpdateStore) {
@@ -1203,7 +1203,7 @@ const pushHistory: {
     !store.isHistorySealed &&
     getIsCellsOnly(last) &&
     getIsCellsOnly(entry) &&
-    (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY ||
+    (Duration.isLessThan(Duration.nanos(entry.monotonicNanos - last.monotonicNanos), HISTORY_MERGE_DELAY) ||
       (entry.editingCellKey !== undefined && entry.editingCellKey === last.editingCellKey)) &&
     A.every(entry.changes, (change) => MutableHashMap.has(byKey, getCellKey(change.rowId, change.columnId)))
   ) {
@@ -1223,7 +1223,7 @@ const pushHistory: {
       A.fromIterable,
       A.filter((change) => !Object.is(change.previousValue, change.newValue))
     )
-    last.timestamp = entry.timestamp
+    last.monotonicNanos = entry.monotonicNanos
     if (A.isReadonlyArrayEmpty(last.changes)) store.undoStack.pop()
   } else {
     store.undoStack.push(entry)
@@ -1410,7 +1410,7 @@ const applyRowChanges: {
         changes: [],
         addedRows,
         removedRows,
-        timestamp: pageRuntime().runSync(Clock.currentTimeMillis)
+        monotonicNanos: pageRuntime().runSync(Clock.monotonicTimeNanos)
       })
       store.isHistorySealed = true
     }
@@ -1578,10 +1578,16 @@ const updateCells: {
           flushCellUpdates(table, store, {})
         })
       }
-      store.commitTimer ??= runAfter(() => {
-        store.commitTimer = null
-        commitCellUpdates(table, store)
-      }, table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY)
+      store.commitTimer ??= runAfter(
+        () => {
+          store.commitTimer = null
+          commitCellUpdates(table, store)
+        },
+        O.getOrElse(
+          O.map(O.fromUndefinedOr(table.options.batchUpdateDelay), Duration.millis),
+          () => DEFAULT_BATCH_UPDATE_DELAY
+        )
+      )
       return
     }
 
@@ -1616,7 +1622,9 @@ const mergeUpdates: {
 )
 
 function requestFrame(callback: () => void) {
-  return typeof requestAnimationFrame === "function" ? requestAnimationFrame(callback) : runAfter(callback, 16)
+  return typeof requestAnimationFrame === "function"
+    ? requestAnimationFrame(callback)
+    : runAfter(callback, Duration.millis(16))
 }
 
 function redo(table: DataGridInstance) {

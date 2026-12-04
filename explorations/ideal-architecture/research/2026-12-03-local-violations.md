@@ -1,10 +1,10 @@
 ---
 type: Research
-title: "Local counts before adding table checks"
-description: "Counts for each proposed check on two local databases at migration 0016. Staging awaits a sanitized export with known provenance."
+title: "Local and staging counts before adding table checks"
+description: "Counts for each proposed check on two local databases at migration 0016 and on staging's export at migration 0017: no rule has a row against it."
 ---
 
-# Local counts before adding table checks
+# Local and staging counts before adding table checks
 
 On December 3, 2026, both local SQLite databases passed all 436 predicates. The command reads a single transaction and returns a count and the smallest failing SQLite rowid per rule. A dash means there was no example. Rowids identify records only within the audited snapshot.
 
@@ -13,7 +13,21 @@ On December 3, 2026, both local SQLite databases passed all 436 predicates. The 
 | Fresh import | Fresh local D1 migrated through 0016, seeded by the app. Confirming `items_messy.csv` showed 155 imported, 45 skipped and 0 already there. | 155 | 1 | 5 |
 | Previous local data | SQLite backup of the local development D1 at migration 0008. The app's migrations ran through 0016 on the copy. | 168 | 3 | 5 |
 
-**Staging is unmeasured.** Benjamin chose local proof first. A sanitized export with known provenance is still needed. Production counting belongs to Benjamin in step 11. The local counts alone do not clear a rule for migration.
+**Staging: 444 rules, 0 rows against any of them** (December 4, 2026). The local counts alone do not clear a rule for migration; production is step 11's.
+
+| Staging | Provenance | Items | Drafts | Users | Organizations | Members | Batches |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `inventory-Database-staging-zamiw7ybyjroneae` | `wrangler d1 export --remote` (read-only) of every table but the FTS ones, on the account the previews and staging deploy to, loaded into a local SQLite file; its ledger reads 17 migrations, the last `0017_locale_records`. The export and the copy were deleted after the count. | 317 | 9 | 7 | 4 | 8 | 6 |
+
+- D1 refuses to export a database that holds a virtual table (`cannot export databases with virtual tables (like
+  FTS5)`), so the export names each of the 35 ordinary tables with `--table` and leaves out `itemSearch` and its
+  five shadow tables, which the command does not audit. `_cf_KV` is D1's own.
+- Staging is at migration 0017, one past the local copies, so it carries eight rules the local column below does not:
+  `activity_fact_encoded`, `importBatch_catalogHash_encoded`, `importBatch_locale_encoded`,
+  `importChange_basisFormat_encoded`, `importLineRow_fact_encoded`, `importOutcome_reasonFormat_encoded`,
+  `importOutcomeRow_reasonFormat_encoded` and `importSuggestion_basisFormat_encoded`. Each counted 0. Every rule of
+  the table below also counted 0 on staging.
+- `modelCall` (no rows on staging) has no declaration the command reads, and is not audited.
 
 Run `bun run beep app db violations --database /path/to/inventory.sqlite` on an existing SQLite copy with the audited schema. A missing table or unsupported declaration fails the command before it prints a report. Each encoded rule combines the column's storage type and its finite schema constraints. Declared checks and Better Auth's additional structural predicates have individual rows.
 

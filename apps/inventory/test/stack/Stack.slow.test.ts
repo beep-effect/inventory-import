@@ -30,9 +30,9 @@ import * as NodeSocket from "@effect/platform-node/NodeSocket"
 import { assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
@@ -86,6 +86,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -177,7 +178,7 @@ class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbo
 class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.Literal("Ready"),
-    actor: S.Struct({ id: S.String, organizationId: S.String })
+    actor: S.Struct({ id: MemberId, organizationId: OrganizationId })
   }).annotate({ description: "The signed-in member reported by the stack." })
 ) {}
 
@@ -801,7 +802,7 @@ test(
     )
     // The organization comes from the session, never from the payload: another one is not found.
     const elsewhere = yield* server
-      .TakeCall({ organizationId: `${member.organizationId}-other`, purpose: "View" }, withCookie)
+      .TakeCall({ organizationId: OrganizationId.make(`${member.organizationId}-other`), purpose: "View" }, withCookie)
       .pipe(answerOf)
     deepStrictEqual(S.is(AllowanceNotFound)(elsewhere), true)
 
@@ -889,16 +890,14 @@ test(
       )
     )
     deepStrictEqual(signOut.status, 200)
-    const signedOutAt = yield* Clock.currentTimeMillis
 
     // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
-    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    const waited = (yield* Clock.currentTimeMillis) - signedOutAt
+    const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
     // it opened, twice on 2026-11-27: some 10 s after the verdict ran out, for a reason not found in the library (its
     // alarm closes the read, `@alchemy.run/domain/src/DurableObjects.ts`, `makeExpiry`). Not looked at on a deploy.
-    deepStrictEqual(waited <= 75_000, true)
+    deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
   }).pipe(saidPerCall, Effect.scoped),
   { timeout: 120_000 }
 )

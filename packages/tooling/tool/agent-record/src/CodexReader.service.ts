@@ -169,7 +169,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
         .prepare(`SELECT id FROM threads WHERE ${selected} ORDER BY id`)
         .all(roots, source.repository, source.repository)
     )
-    const ids = A.getSomes(A.map(rows, (row) => S.decodeUnknownOption(CodexThreadId)(row.id)))
+    const ids = A.filterMap(rows, (row) => S.decodeUnknownResult(CodexThreadId)(row.id))
     return SourceFiles.make({
       files: A.map(ids, (id) => `${id}.codex-${suffix}`),
       unjudged: CaptureMethod.guards.Rewritten(source.capture) ? rows.length - ids.length : 0

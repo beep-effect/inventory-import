@@ -10,6 +10,7 @@
 
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -183,7 +184,7 @@ const source = PinnedPackage.make({
   registryBytes: 1,
   addressesRewritten: 1
 })
-const pin = Pin.make({ commit: "449ba5c", pinnedOn: "2026-11-29", packages: [source] })
+const pin = Pin.make({ commit: "449ba5c", pinnedOn: DateTime.makeUnsafe("2026-11-29"), packages: [source] })
 const entry = `["@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-449ba5c.tgz", {}, "sha512-old"]`
 const readme = (part: string) =>
   `# Alchemy\n\n<!-- pin:start (written from sources.json) -->\n${part}<!-- pin:end -->\n`

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -21,7 +22,7 @@ export const patchMutantsName = "mutants.json"
 export const patchCopiesFolder = ".mutants"
 
 /** Seconds before a copy's run is stopped and gives no result. */
-export const patchRunLimit = 300
+export const patchRunLimit = Duration.minutes(5)
 
 /**
  * What a copy's report comes to: the failed and passed tests, or nothing when a file ran no test (it did not load,

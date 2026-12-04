@@ -9,20 +9,27 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { and, eq, sql } from "drizzle-orm"
+
+import type { D1Error } from "@beep/d1/D1Error"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 
+import { itemRow } from "./ItemRow.table.ts"
+import { itemRowCopy } from "./ItemRowCopy.table.ts"
 import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
@@ -50,32 +57,65 @@ class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol 
  * @category layers
  * @since 0.0.0
  */
-export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = Layer.effect(
+export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Layer.effect(
   HeldItems,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
 
     const findCreated = SqlSchema.findAll({
       Request: ImportAsked,
       Result: heldItemRows.created,
-      execute: ({ organizationId, importId }) => sql`SELECT item, organizationId, createdBy, importId, confirm,
-        sourceRow, sourcePart, fields, version
-        FROM itemRow WHERE organizationId = ${organizationId} AND importId = ${importId}`
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({
+              item: itemRow.item,
+              organizationId: itemRow.organizationId,
+              createdBy: itemRow.createdBy,
+              importId: itemRow.importId,
+              confirm: itemRow.confirm,
+              sourceRow: itemRow.sourceRow,
+              sourcePart: itemRow.sourcePart,
+              fields: itemRow.fields,
+              version: itemRow.version
+            })
+            .from(itemRow)
+            .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))
+        )
     })
 
     const findCopies = SqlSchema.findAll({
       Request: ImportAsked,
       Result: heldItemRows.copy,
-      execute: ({ organizationId, importId }) => sql`SELECT item, importId, confirm, replacedById, fields, version,
-        replacedBy
-        FROM itemRowCopy WHERE organizationId = ${organizationId} AND importId = ${importId} AND restored = 0
-        ORDER BY rowid`
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({
+              item: itemRowCopy.item,
+              importId: itemRowCopy.importId,
+              confirm: itemRowCopy.confirm,
+              replacedById: itemRowCopy.replacedById,
+              fields: itemRowCopy.fields,
+              version: itemRowCopy.version,
+              replacedBy: itemRowCopy.replacedBy
+            })
+            .from(itemRowCopy)
+            .where(
+              and(
+                eq(itemRowCopy.organizationId, organizationId),
+                eq(itemRowCopy.importId, importId),
+                eq(itemRowCopy.restored, 0)
+              )
+            )
+            // The order the copies were written in: SQLite's rowid, which no column declares.
+            .orderBy(sql`rowid`)
+        )
     })
 
     const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
       function* (
         key: Parameters<HeldItemsShape["ofImport"]>[0]
-      ): Effect.fn.Return<HeldByImport, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<HeldByImport, S.SchemaError | D1Error> {
         const asked = ImportAsked.make(key)
         const created = yield* findCreated(asked)
         const replaced = yield* findCopies(asked)
@@ -86,4 +126,4 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = L
 
     return HeldItems.of({ ofImport })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))

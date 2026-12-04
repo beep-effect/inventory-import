@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableList from "effect/MutableList"
@@ -54,6 +55,7 @@ const offset = ({ segment }: Located) =>
     Whole: () => 0
   })
 const byOffset = Order.mapInput(Num.Order, offset)
+type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
 const manifestJson = S.fromJsonString(Manifest)
 const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
 const rowsJson = WitnessRow.pipe(S.Array, S.fromJsonString)
@@ -148,21 +150,20 @@ const receiptNotices = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }): ReadonlyArray<WitnessUnread> =>
-  A.getSomes(
-    A.map(
-      O.getOrElse(receipts, () => A.empty<Receipt>()),
-      ({ source, coverage }) =>
-        Coverage.guards.Unparsed(coverage)
-          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
-              WitnessUnread.make({
-                parsedBy,
-                harness: source.harness,
-                file: `${run}/receipts.json`,
-                evidence: [],
-                reason: coverage.reason
-              })
-            )
-          : O.none()
+  A.filterMap(
+    O.getOrElse(receipts, () => A.empty<Receipt>()),
+    Filter.fromPredicateOption(({ source, coverage }) =>
+      Coverage.guards.Unparsed(coverage)
+        ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
+            WitnessUnread.make({
+              parsedBy,
+              harness: source.harness,
+              file: `${run}/receipts.json`,
+              evidence: [],
+              reason: coverage.reason
+            })
+          )
+        : O.none()
     )
   )
 
@@ -170,6 +171,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
   readonly sender: O.Option<{ readonly person: GitHubLogin; readonly machine: MachineName }>
+  readonly observeUnread: ObserveUnread | undefined
 }): Effect.fn.Return<
   { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
   PlatformError.PlatformError,
@@ -200,6 +202,11 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
+  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
+    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
+    const { repository, harness, root } = receipt.source
+    input.observeUnread?.({ repository, source: encodeKey([run, harness, root]) })
+  }
   MutableList.appendAll(rows, receiptNotices({ receipts, run }))
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
@@ -231,6 +238,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
 
 interface RebuildInput {
   readonly data: string
+  readonly observeUnread?: ObserveUnread
   readonly publishRepositoryPartition?: (input: {
     readonly repository: RepositoryName
     readonly table: WitnessTable
@@ -241,7 +249,8 @@ interface RebuildInput {
 }
 const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   data,
-  senders
+  senders,
+  observeUnread
 }: RebuildInput): Effect.fn.Return<
   { readonly segments: MutableList.MutableList<Located>; readonly notices: MutableList.MutableList<DatedRows> },
   PlatformError.PlatformError,
@@ -263,15 +272,15 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
     const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
     const sent = path.join(data, "sent", run)
     const evidence = (yield* fs.exists(sent))
-      ? yield* runEvidence({ folder: sent, run, sender })
-      : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender }).pipe(
+      ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
+      : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
           Effect.result,
           Effect.flatMap((attempt) =>
             fs
               .exists(sent)
               .pipe(
                 Effect.flatMap((moved) =>
-                  moved ? runEvidence({ folder: sent, run, sender }) : Effect.fromResult(attempt)
+                  moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
                 )
               )
           )
@@ -288,7 +297,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, publishRepositoryPartition } = input
+  const { data, publishRepositoryPartition, observeUnread } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const { segments, notices } = yield* collectEvidence(input)
@@ -311,6 +320,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       publish: O.fromUndefinedOr(publishRepositoryPartition)
     })
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
+    if (input.repository !== undefined && grouped.unread !== undefined)
+      observeUnread?.({ repository: input.repository, source: key })
     for (const row of grouped.session ?? []) {
       if (WitnessRow.guards.session(row)) witnessedHarnesses = HashSet.add(witnessedHarnesses, row.session.harness)
     }

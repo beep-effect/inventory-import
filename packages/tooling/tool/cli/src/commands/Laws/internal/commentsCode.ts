@@ -22,6 +22,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -113,7 +114,7 @@ const linesOfComment = (comment: Parsed): ReadonlyArray<CommentLine> => {
  * @example commentLines([{ type: "Line", value: " a", start: 0, end: 4 }]) // [{ text: " a", at: 2, … }]
  */
 export const commentLines = (comments: ReadonlyArray<unknown>): ReadonlyArray<CommentLine> =>
-  A.flatMap(A.getSomes(A.map(comments, parsedComment)), linesOfComment)
+  A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(parsedComment)), linesOfComment)
 
 /** The lines a law reads as words: every comment line that is not code. */
 export const proseLines = (comments: ReadonlyArray<unknown>): ReadonlyArray<CommentLine> =>
@@ -232,8 +233,9 @@ export const provenanceOffsets = (input: {
   readonly comments: ReadonlyArray<unknown>
   readonly goals: ReadonlyArray<string>
 }): ReadonlyArray<number> =>
-  A.getSomes(
-    A.map(proseLines(input.comments), (line) =>
+  A.filterMap(
+    proseLines(input.comments),
+    Filter.fromPredicateOption((line) =>
       O.isSome(pointedSlug(line.text))
         ? O.none()
         : O.map(provenanceIn(input.goals)(line.text), (offset) => line.at + offset)
@@ -294,8 +296,9 @@ const isPath = (token: string): boolean => {
 export const pathOffsets = (comments: ReadonlyArray<unknown>): ReadonlyArray<number> =>
   A.flatMap(proseLines(comments), (line) => {
     const plain = blanked(webAddress)(line.text)
-    return A.getSomes(
-      A.map(A.fromIterable(Str.matchAll(pathToken)(plain)), (found) =>
+    return A.filterMap(
+      A.fromIterable(Str.matchAll(pathToken)(plain)),
+      Filter.fromPredicateOption((found) =>
         isPath(found[0]) ? O.some(line.at + O.getOrElse(O.fromUndefinedOr(found.index), () => 0)) : O.none()
       )
     )
@@ -311,8 +314,9 @@ const hazardForm = /^ hazard: \S/
 
 /** The ranges of every function's body: a hazard is marked there and nowhere else. */
 const bodiesOf = (program: Node): ReadonlyArray<{ readonly start: number; readonly end: number }> =>
-  A.getSomes(
-    A.map(nodesOf(program), (node) =>
+  A.filterMap(
+    nodesOf(program),
+    Filter.fromPredicateOption((node) =>
       (node.type === "FunctionDeclaration" ||
         node.type === "FunctionExpression" ||
         node.type === "ArrowFunctionExpression" ||
@@ -337,8 +341,9 @@ export const hazardOffsets = (input: {
   if (A.isReadonlyArrayEmpty(marked)) return []
   const bodies = bodiesOf(input.program)
   const inBody = (at: number) => A.some(bodies, (body) => at > body.start && at < body.end)
-  return A.getSomes(
-    A.map(marked, (line) =>
+  return A.filterMap(
+    marked,
+    Filter.fromPredicateOption((line) =>
       line.line && hazardForm.test(line.text) && inBody(line.comment) ? O.none() : O.some(line.at)
     )
   )
@@ -354,15 +359,19 @@ export interface Pointer {
 
 /** Every decision pointer in the comments, in order. */
 export const pointersIn = (comments: ReadonlyArray<unknown>): ReadonlyArray<Pointer> =>
-  A.getSomes(A.map(proseLines(comments), (line) => O.map(pointedSlug(line.text), (slug) => ({ slug, at: line.at }))))
+  A.filterMap(
+    proseLines(comments),
+    Filter.fromPredicateOption((line) => O.map(pointedSlug(line.text), (slug) => ({ slug, at: line.at })))
+  )
 
 /** A pointer inside a sentence: `decision:` and a slug of two words or more, with more on the line. */
 const inlinePointer = /\bdecision:\s+[a-z0-9]+(?:-[a-z0-9]+)+\b/
 
 /** The offsets of each line that holds a pointer inside a sentence, which no law can check: it is a line of its own. */
 export const inlinePointerOffsets = (comments: ReadonlyArray<unknown>): ReadonlyArray<number> =>
-  A.getSomes(
-    A.map(proseLines(comments), (line) =>
+  A.filterMap(
+    proseLines(comments),
+    Filter.fromPredicateOption((line) =>
       O.isNone(pointedSlug(line.text)) && inlinePointer.test(line.text) ? O.some(line.at) : O.none()
     )
   )
@@ -379,7 +388,10 @@ const declaredBy = (statement: Node): ReadonlyArray<string> => {
   const own = nameOf(inner["id"])
   const declared =
     inner.type === "VariableDeclaration"
-      ? A.getSomes(A.map(nodes(inner["declarations"]), (declarator) => nameOf(declarator["id"])))
+      ? A.filterMap(
+          nodes(inner["declarations"]),
+          Filter.fromPredicateOption((declarator) => nameOf(declarator["id"]))
+        )
       : O.match(own, { onNone: () => [], onSome: A.of })
   return statement.type === "ExportDefaultDeclaration" ? A.append(declared, "default") : declared
 }

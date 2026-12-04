@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -18,6 +17,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { Seconds } from "../../internal/time.ts"
 import { VitestReport } from "./Mutants.schema.ts"
 
 /** Where vitest is, from the root: the repository's own, which `bun install` puts there. */
@@ -29,7 +29,7 @@ class VitestRun extends S.Opaque<VitestRun, { readonly brand: unique symbol }>()
     copy: S.String.pipe(S.annotateKey({ description: "The copy's absolute folder, used as Vitest's root" })),
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Test files relative to the copy" })),
     nice: S.Int.pipe(S.annotateKey({ description: "Niceness, or zero for the default" })),
-    limit: S.Finite.pipe(S.annotateKey({ description: "Seconds before the run is stopped" })),
+    limit: Seconds.pipe(S.annotateKey({ description: "Seconds before the run is stopped" })),
     config: S.String.pipe(
       S.annotateKey({ description: "A configuration file to run with, absolute; the copy's own when none" }),
       S.OptionFromOptionalKey,
@@ -112,7 +112,7 @@ export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest
           .run("sh", ["-c", 'log="$1"; shift; exec "$@" > "$log" 2>&1', "sh", logFile, ...started], {
             cwd: request.copy
           })
-          .pipe(Effect.timeoutOption(Duration.seconds(request.limit)))
+          .pipe(Effect.timeoutOption(request.limit))
         const log = (yield* repo.exists(logFile)) ? yield* repo.text(logFile) : ""
         const report = (yield* repo.exists(result))
           ? yield* Effect.option(repo.json(VitestReport)(result))

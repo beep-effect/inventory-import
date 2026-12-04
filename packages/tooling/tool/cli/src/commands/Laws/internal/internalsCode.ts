@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -106,23 +107,15 @@ const baseOf = (path: string): string => O.getOrElse(A.last(segmentsOf(path)), (
 /** The first part of a file's name: `Thing` of `Thing.schema.ts`. */
 const stemOf = (path: string): string => O.getOrElse(A.head(Str.split(".")(baseOf(path))), () => "")
 
+const internalAt = (within: string): O.Option<number> =>
+  Str.startsWith("src/")(within) ? Str.indexOf("/internal/")(within) : O.none()
+
 /**
  * Whether a path from a workspace's folder is under an `internal/` folder of its `src/`.
  *
  * @example isInternalPath("src/Review/internal/rows.ts") // true
  */
-export const isInternalPath = (within: string): boolean =>
-  Str.startsWith("src/")(within) && A.contains(A.dropRight(segmentsOf(within), 1), "internal")
-
-/** The `internal/` folder a file is under, from the workspace's folder: `src/Review/internal`. */
-const internalFolderOf = (within: string): string => {
-  const parts = segmentsOf(within)
-  const at = O.getOrElse(
-    A.findFirstIndex(parts, (part) => part === "internal"),
-    () => 0
-  )
-  return A.join(A.take(parts, at + 1), "/")
-}
+export const isInternalPath = (within: string): boolean => O.isSome(internalAt(within))
 
 /**
  * What a pattern's `*` stands for in a text, when the pattern fits it. The `*` takes at least one character and may
@@ -179,8 +172,9 @@ export const openedBy = (input: {
 }): O.Option<ReadonlyArray<string>> => {
   const exact = isPattern(input.subpath) ? O.none() : R.get(input.exports, input.subpath)
   if (O.isSome(exact)) return O.liftPredicate(targetsOf(exact.value), A.isReadonlyArrayNonEmpty)
-  const fits = A.getSomes(
-    A.map(R.toEntries(input.exports), ([key, value]) =>
+  const fits = A.filterMap(
+    R.toEntries(input.exports),
+    Filter.fromPredicateOption(([key, value]) =>
       isPattern(key)
         ? O.map(captureOf({ pattern: key, text: input.subpath }), (taken): Fit => ({ key, value, taken }))
         : O.none()
@@ -212,8 +206,9 @@ export const waysInto = (input: {
 }): ReadonlyArray<Way> => {
   const file = `./${input.within}`
   const candidates = A.flatMap(R.toEntries(input.exports), ([key, value]) =>
-    A.getSomes(
-      A.map(targetsOf(value), (target) =>
+    A.filterMap(
+      targetsOf(value),
+      Filter.fromPredicateOption((target) =>
         isPattern(key)
           ? O.map(captureOf({ pattern: target, text: file }), (taken): Way => ({
               key,
@@ -515,9 +510,11 @@ const keyBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
 /** The `internal/` folders of a workspace, each from its folder. */
 const internalFolders = (pkg: PackageRead): ReadonlyArray<string> =>
   A.dedupe(
-    A.map(
-      A.filter(pkg.files, (file) => isInternalPath(file.within)),
-      (file) => internalFolderOf(file.within)
+    A.filterMap(
+      pkg.files,
+      Filter.fromPredicateOption(({ within }) =>
+        O.map(internalAt(within), (at) => Str.slice(0, at + "/internal".length)(within))
+      )
     )
   )
 
@@ -545,7 +542,10 @@ const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
     const needed = A.dedupe(
       A.flatMap(R.toEntries(exported), ([key, value]) =>
         isPattern(key)
-          ? A.getSomes(A.map(targetsOf(value), (target) => denyKeyOf({ key, target, folder })))
+          ? A.filterMap(
+              targetsOf(value),
+              Filter.fromPredicateOption((target) => denyKeyOf({ key, target, folder }))
+            )
           : A.empty<string>()
       )
     )
@@ -571,10 +571,9 @@ const fileNamed = (input: {
 }): O.Option<FileRead> => {
   const joined = normalize(`${dirOf(input.from)}/${withoutQuery(input.specifier)}`)
   return A.head(
-    A.getSomes(
-      A.map([joined, `${joined}.ts`, `${joined}.tsx`, `${joined}/index.ts`, `${joined}/index.tsx`], (candidate) =>
-        HashMap.get(input.files, candidate)
-      )
+    A.filterMap(
+      [joined, `${joined}.ts`, `${joined}.tsx`, `${joined}/index.ts`, `${joined}/index.tsx`],
+      Filter.fromPredicateOption((candidate) => HashMap.get(input.files, candidate))
     )
   )
 }
@@ -594,12 +593,22 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** A library whose keys are all exact: the one family PS-14 binds. */
+/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
+const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
+  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
+
+/**
+ * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
+ * whatever its layer (a host with a `bin`): nothing is imported from it.
+ */
 const exactLibrary = (pkg: PackageRead): boolean =>
   !pkg.ui &&
   !O.exists(pkg.layer, (layer) => A.contains(programLayers, layer)) &&
-  O.exists(pkg.exports, (exports) =>
-    A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+  O.exists(
+    pkg.exports,
+    (exports) =>
+      A.some(R.toEntries(exports), opensModule) &&
+      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
 /** The breaks of the rules read from one file. */

@@ -266,6 +266,7 @@ interface StaleOptions {
   readonly seed: boolean
   readonly write: boolean
   readonly reviewed: ReadonlyArray<string>
+  readonly preview?: boolean
 }
 
 interface PackageQueue {
@@ -273,6 +274,7 @@ interface PackageQueue {
   readonly output: string
   readonly missing: boolean
   readonly written: boolean
+  readonly update: O.Option<{ readonly before: string; readonly after: string }>
 }
 
 const readQueue = Effect.fn("Docs.readQueue")(function* (
@@ -284,7 +286,8 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   const output = `${pkg.dir}/ledgers/docs-reviewed.json`
   const file = repo.join(repo.root, output)
   const exists = yield* repo.exists(file)
-  if ((exists && seed) || (!exists && !seed)) return { candidates: [], output, missing: !exists, written: false }
+  if ((exists && seed) || (!exists && !seed))
+    return { candidates: [], output, missing: !exists, written: false, update: O.none() }
 
   const unreadable = (cause: S.SchemaError) => RepoError.make({ path: output, message: cause.message })
   const original = exists ? yield* repo.text(file) : ""
@@ -346,7 +349,8 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
     A.filter(current, (one) => one.candidate),
     ({ source }) => source
   )
-  if (!seed && !write) return { candidates, output, missing: false, written: false }
+  if (!seed && !write && input.preview !== true)
+    return { candidates, output, missing: false, written: false, update: O.none() }
 
   const data = R.fromEntries(
     A.sort(
@@ -360,8 +364,9 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
     Effect.mapError(unreadable)
   )
   const text = `${encoded}\n`
-  const written = text !== original && (yield* writeLedger({ file, text, seed }))
-  return { candidates, output, missing: false, written }
+  const update = text === original ? O.none() : O.some({ before: original, after: text })
+  const written = (seed || write) && O.isSome(update) && (yield* writeLedger({ file, text, seed }))
+  return { candidates, output, missing: false, written, update }
 })
 
 /**

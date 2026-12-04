@@ -144,7 +144,7 @@ export const runsSpec: ListedSpec = {
   check: "runs:check",
   rule: "browser code runs an Effect on the page's runtime, never on Effect's default one",
   instead:
-    "an Effect.runFork, runPromise, runSync or another Effect.run* in browser code: it runs on Effect's default runtime, where the page's loggers, its tracer and its defect reporter are not, so a failure there reaches nobody. Run it on the page's runtime: pageRuntime().runFork(effect) from @beep/browser/PageRuntime.runtime (catalogRuntime() in the catalog screens, the runtime a review region is given), or make it an atom's Effect. A form that names the services it runs on (Effect.runForkWith(services)) is not refused",
+    "an Effect.runFork, runPromise, runSync or another Effect.run* in browser code: it runs on Effect's default runtime, where the page's loggers, its tracer and its defect reporter are not, so a failure there reaches nobody. Run it on the page's runtime: pageRuntime().runFork(effect) from @beep/browser/PageRuntime (catalogRuntime() in the catalog screens, the runtime a review region is given), or make it an atom's Effect. A form that names the services it runs on (Effect.runForkWith(services)) is not refused",
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

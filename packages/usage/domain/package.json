@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./internal/*": null,
     "./*.aggregate": "./src/*.aggregate.ts",
     "./*.api": "./src/*.api.ts",
     "./*.command": "./src/*.command.ts",

@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -145,7 +146,10 @@ export const carried = A.make("cookie", pageMemberHeader)
 const carriedOf = (headers: Headers.Headers): Headers.Headers =>
   Headers.fromInput(
     R.fromEntries(
-      A.getSomes(A.map(carried, (name) => O.map(Headers.get(headers, name), (value) => [name, value] as const)))
+      A.filterMap(
+        carried,
+        Filter.fromPredicateOption((name) => O.map(Headers.get(headers, name), (value) => [name, value] as const))
+      )
     )
   )
 

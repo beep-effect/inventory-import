@@ -31,7 +31,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
-import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { abandonedAfter, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
@@ -216,7 +216,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       const made = yield* random.uuidV4()
       const id = ImportId.make(made)
       const at = yield* now
-      const before = DateTime.subtract(at, { minutes: abandonedAfterMinutes })
+      const before = DateTime.subtractDuration(at, abandonedAfter)
       const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(
         ownValue("Imports.beginUpload: the file's headings did not encode for storage")
       )

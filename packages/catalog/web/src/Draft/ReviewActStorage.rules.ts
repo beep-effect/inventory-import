@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -13,7 +14,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { BrowserStorage } from "@beep/browser/Storage.browser"
+import type { BrowserStorage } from "@beep/browser/Storage"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RequestId } from "@inventory/kernel/Ids"
@@ -121,8 +122,9 @@ export const otherReviewQueues = (input: {
   return O.match(input.storage.keys(), {
     onNone: () => [],
     onSome: (keys) =>
-      A.getSomes(
-        A.map(keys, (key) => {
+      A.filterMap(
+        keys,
+        Filter.fromPredicateOption((key) => {
           if (key === input.key || !Str.startsWith(prefix)(key)) return O.none()
           const tab = Str.slice(Str.length(prefix))(key)
           return S.is(RequestId)(tab) ? O.some({ tab, key }) : O.none()

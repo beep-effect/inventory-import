@@ -9,7 +9,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -258,12 +260,12 @@ describe("items_messy.csv", () => {
       expect(expectedSome9.value.quantityOnHand).toBe(1200)
       const expectedSome10 = rowOf(result, 44).item
       assertTrue(O.isSome(expectedSome10), "expected rowOf(result, 44).item")
-      expect(expectedSome10.value.firstReceivedOn).toEqual(O.some("2024-06-04"))
+      expect(expectedSome10.value.firstReceivedOn).toEqual(O.some(DateTime.makeUnsafe("2024-06-04")))
       expect([rowOf(result, 4).status, rowOf(result, 10).status]).toEqual(["Ready", "Out"])
       const expectedSome11 = rowOf(result, 45).item
       assertTrue(O.isSome(expectedSome11), "expected rowOf(result, 45).item")
       expect(expectedSome11.value).toMatchObject({
-        stocking: { kind: "Discontinued", on: "2025-06-30" }
+        stocking: { kind: "Discontinued", on: DateTime.makeUnsafe("2025-06-30") }
       })
       const expectedSome12 = rowOf(result, 184).item
       assertTrue(O.isSome(expectedSome12), "expected rowOf(result, 184).item")
@@ -318,7 +320,7 @@ describe("a row discontinued yet active", () => {
       assertTrue(O.isSome(expectedSome14), "expected notActive.item")
       expect([notActive.status, expectedSome14.value.stocking]).toEqual([
         "Ready",
-        { kind: "Discontinued", on: "2025-06-30" }
+        { kind: "Discontinued", on: DateTime.makeUnsafe("2025-06-30") }
       ])
       const noDate = rowOf(reviewOf(table, { "row-45": { edits: { discontinuedOn: "" } } }, []), 45)
       const expectedSome15 = noDate.item
@@ -334,7 +336,10 @@ describe("a second import", () => {
     "adds nothing for a row that says what is stored, and asks before a stored item changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* cleanTable
-      const stored = A.getSomes(A.map(reviewOf(table, {}, []).rows, (row) => row.item))
+      const stored = A.filterMap(
+        reviewOf(table, {}, []).rows,
+        Filter.fromPredicateOption((row) => row.item)
+      )
       const again = reviewOf(table, {}, stored)
       expect([again.counts.already, again.counts.ready, again.counts.needs]).toEqual([25, 0, 0])
       // The stored SHH-9574 has another name and cost than the file's row 2: the row waits, and says where.

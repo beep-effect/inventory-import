@@ -525,7 +525,7 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
 
 /**
  * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
- * goals/public-surface: it reports and refuses nothing until that goal's step 13.
+ * goals/public-surface: it refuses each break in an owned file.
  */
 export const internalsCommand = Command.make(
   "internals",
@@ -550,7 +550,7 @@ export const internalsCommand = Command.make(
     )
 ).pipe(
   Command.withDescription(
-    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report"
+    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check"
   ),
   examples([
     { does: "Reports each place a workspace breaks the public-surface standard" },

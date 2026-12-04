@@ -35,6 +35,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -472,8 +473,9 @@ export const overloadsOf =
     const signatures = input.checker.getTypeAtLocation(dual.nameNode).getCallSignatures()
     const formOf = dualForms({ checker: input.checker, call: dual.call })
     const print = printSignature(input)({ name: dual.name, node: dual.nameNode })
-    const classified = A.getSomes(
-      A.map(signatures, (signature) => O.map(formOf(signature), (form) => ({ signature, form })))
+    const classified = A.filterMap(
+      signatures,
+      Filter.fromPredicateOption((signature) => O.map(formOf(signature), (form) => ({ signature, form })))
     )
     return A.map(classified, ({ signature, form }, index): DocOverload.Encoded => {
       const declaration = O.fromNullishOr(signature.getDeclaration())
@@ -681,7 +683,10 @@ const annotationsIn =
     if (ts.isPropertyAccessExpression(callee)) {
       const method = callee.name.text
       if (method === "pipe") {
-        return [...annotationsIn(imports)(callee.expression), ...A.getSomes(A.map(node.arguments, stepAnnotation))]
+        return [
+          ...annotationsIn(imports)(callee.expression),
+          ...A.filterMap(node.arguments, Filter.fromPredicateOption(stepAnnotation))
+        ]
       }
       if (composerMember("annotate")(callee) && node.arguments.length === 3) {
         return [

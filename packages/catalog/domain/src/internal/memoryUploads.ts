@@ -28,7 +28,7 @@ import { MemDraft, MemUpload } from "../CatalogRows.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
-import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
+import { abandonedAfter } from "../Staging/Upload.rules.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
@@ -87,7 +87,7 @@ export const memoryUploads = ({
     ): Effect.fn.Return<Result.Result<ImportId, FileProblem>, S.SchemaError> {
       const made = yield* random.uuidV4()
       const now = yield* DateTime.now
-      const before = DateTime.subtract(now, { minutes: abandonedAfterMinutes })
+      const before = DateTime.subtractDuration(now, abandonedAfter)
       const headJson = yield* S.encodeEffect(StagedHeadJson)(head)
       const id = yield* Ref.modify(ref, (state): readonly [ImportId, CatalogState] => {
         // An upload left unfinished for an hour is gone before the next one of its organization starts.

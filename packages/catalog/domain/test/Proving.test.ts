@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -65,8 +66,9 @@ describe("what a decision must say of whose act it records", () => {
     })
     const count = (owner: string): number => A.filter(owners, (whose) => whose === owner).length
     // The table's rows as the page has them: the words of the first cell, and the number in the second.
-    const rows = A.getSomes(
-      A.map(Str.split("\n")(verifyDoc), (line) =>
+    const rows = A.filterMap(
+      Str.split("\n")(verifyDoc),
+      Filter.fromPredicateOption((line) =>
         O.flatMap(Str.match(/^\| ([^|]+) \| (\d+) \|/)(line), (found) =>
           O.map(
             O.all([O.fromUndefinedOr(found[1]), O.fromUndefinedOr(found[2])]),

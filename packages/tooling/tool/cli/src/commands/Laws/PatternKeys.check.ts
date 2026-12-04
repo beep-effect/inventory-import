@@ -21,6 +21,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -363,9 +364,12 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
     { concurrency: 1 }
   )
   const cleared = A.flatMap(listedStill, (file): ReadonlyArray<PatternKeysFinding> =>
-    A.flatMap(O.toArray(standingOf(ledger.success, { file, now: 0 })), (standing) =>
-      A.map(O.toArray(standingWords(standing, partOf(file))), (words) =>
-        PatternKeysFinding.cases.Standing.make({ file, words, standing })
+    A.filterMap(
+      O.toArray(standingOf(ledger.success, { file, now: 0 })),
+      Filter.fromPredicateOption((standing) =>
+        O.map(standingWords(standing, partOf(file)), (words) =>
+          PatternKeysFinding.cases.Standing.make({ file, words, standing })
+        )
       )
     )
   )

@@ -7,7 +7,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -325,14 +327,17 @@ export declare namespace EnvLine {
 }
 
 /** One line read: a variable given, one commented out (`#`, spaces allowed around), or another line. */
-const envLineOf = (text: string): EnvLine => {
-  const given = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(text)
-  if (given !== null)
-    return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: Redacted.make(given[2] ?? "") })
-  const commented = /^#\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(Str.trim(text))
-  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text: Redacted.make(text) })
-  return EnvLine.cases.Other.make({ text: Redacted.make(text) })
-}
+const envLineOf = (text: string): EnvLine =>
+  Match.value(text).pipe(
+    Match.whenFilter(Filter.fromPredicateOption(Str.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s)), ([, name, value]) =>
+      EnvLine.cases.Assignment.make({ name: name ?? "", value: Redacted.make(value ?? "") })
+    ),
+    Match.whenFilter(
+      Filter.fromPredicateOption((line: string) => Str.match(/^#\s*([A-Za-z_][A-Za-z0-9_]*)=/)(Str.trim(line))),
+      ([, name]) => EnvLine.cases.Commented.make({ name: name ?? "", text: Redacted.make(text) })
+    ),
+    Match.orElse((line) => EnvLine.cases.Other.make({ text: Redacted.make(line) }))
+  )
 
 /**
  * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same

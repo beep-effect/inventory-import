@@ -19,6 +19,7 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -49,7 +50,7 @@ import { toast } from "sonner"
 
 // Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
 // Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -97,7 +98,7 @@ const AUTO_SCROLL_EDGE_ZONE = 50
 const AUTO_SCROLL_SPEED_RAMP_ZONE = AUTO_SCROLL_EDGE_ZONE * 3
 const AUTO_SCROLL_MIN_SPEED = 8
 const AUTO_SCROLL_MAX_SPEED = 40
-const AUTO_SCROLL_SELECTION_THROTTLE_MS = 32
+const AUTO_SCROLL_SELECTION_THROTTLE = Duration.millis(32)
 const UTILITY_COLUMN_IDS = HashSet.make("select", "actions")
 const SEARCH_SHORTCUT_KEY = "f"
 
@@ -1584,7 +1585,7 @@ const autoScrollWhileDragging: {
     let mouseY = 0
     let mouseReady = false
     let active = false
-    let lastSelectionTime = 0
+    let lastSelectionTime = Duration.zero
     let resizeObserver: ResizeObserver | null = null
 
     let cachedRect: DOMRect | null = null
@@ -1609,7 +1610,7 @@ const autoScrollWhileDragging: {
       }
     }
 
-    function tick() {
+    function tick(frameMillis: DOMHighResTimeStamp) {
       if (!active) return
       const container = dataGridRef.current
       const tbl = tableRef.current
@@ -1652,8 +1653,8 @@ const autoScrollWhileDragging: {
       container.scrollTop += dy
       container.scrollLeft += dx
 
-      const now = performance.now()
-      if (now - lastSelectionTime < AUTO_SCROLL_SELECTION_THROTTLE_MS) {
+      const now = Duration.millis(frameMillis)
+      if (Duration.isLessThan(Duration.subtract(now, lastSelectionTime), AUTO_SCROLL_SELECTION_THROTTLE)) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1769,7 +1770,7 @@ const autoScrollWhileDragging: {
       active = true
       mouseReady = false
       cachedRect = null
-      lastSelectionTime = 0
+      lastSelectionTime = Duration.zero
       document.addEventListener("mousemove", onMove)
       document.addEventListener("mouseup", onUp)
       resizeObserver = new ResizeObserver(() => {

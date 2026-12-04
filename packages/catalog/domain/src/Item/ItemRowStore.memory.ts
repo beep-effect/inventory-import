@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -282,8 +283,9 @@ export const versionsIn: {
     items: ReadonlyArray<ItemInstance>
   ): HashMap.HashMap<ItemInstance, Version> =>
     HashMap.fromIterable(
-      A.getSomes(
-        A.map(items, (item) =>
+      A.filterMap(
+        items,
+        Filter.fromPredicateOption((item) =>
           O.map(
             O.filter(HashMap.get(state.rows, item), (row) => row.organizationId === organizationId),
             (row) => Tuple.make(item, row.version)

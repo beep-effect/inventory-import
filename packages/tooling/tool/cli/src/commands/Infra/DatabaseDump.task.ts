@@ -61,7 +61,7 @@ const stop = (message: string) => Effect.fail(DumpStopped.make({ message }))
 export const dumpFolder = "inventory-dumps"
 
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
-export const exportMinutes = 15
+export const exportLimit = Duration.minutes(15)
 
 /**
  * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
@@ -306,7 +306,7 @@ export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   `3. List its tables: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 execute <database> --remote --json --command "${tablesQuery}"`,
   "   wrangler uses its own login (bunx wrangler whoami): this command starts no login and reads no token.",
   `4. Make ~/${dumpFolder} readable by you alone, and in it an empty file ${options.stage}-<time>.sql readable by you alone.`,
-  `5. Export the rows, with your terminal, stopped after ${exportMinutes} minutes: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 export <database> --remote --no-schema --table <each table but the search index's, SQLite's and the migrations' ledger> --output ~/${dumpFolder}/${options.stage}-<time>.sql`,
+  `5. Export the rows, with your terminal, stopped after ${Duration.toMinutes(exportLimit)} minutes: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 export <database> --remote --no-schema --table <each table but the search index's, SQLite's and the migrations' ledger> --output ~/${dumpFolder}/${options.stage}-<time>.sql`,
   "6. Say where the file is, which rows are too long for D1 to load back, and that it is yours to delete. Nothing is uploaded.",
   'How to load it into a new stage: docs/operations.md, "A dump of a stage\'s database".'
 ]
@@ -428,7 +428,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       )
     )
     .pipe(
-      Effect.timeoutOption(Duration.minutes(exportMinutes)),
+      Effect.timeoutOption(exportLimit),
       // Stopped from outside (Ctrl-C): no sentence can follow, so the file goes without one.
       Effect.onInterrupt(() =>
         fs
@@ -446,8 +446,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     return yield* unfinished(
       O.match(exported, {
         onNone: () => ({
-          removed: `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
-          why: `The export was stopped after ${exportMinutes} minutes`
+          removed: `The export was stopped after ${Duration.toMinutes(exportLimit)} minutes and its file removed. No dump was taken.`,
+          why: `The export was stopped after ${Duration.toMinutes(exportLimit)} minutes`
         }),
         onSome: (code) => ({
           removed: `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`,

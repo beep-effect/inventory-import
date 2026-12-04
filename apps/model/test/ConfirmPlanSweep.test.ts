@@ -3,6 +3,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -43,10 +44,14 @@ const later = ExpiringConfirmPlan.make({
   organizationId,
   importId,
   commandId: ConfirmId.make("00000000-0000-4000-8000-000000000004"),
-  stagedAt: 2,
+  stagedAt: DateTime.makeUnsafe(2),
   generation: "later"
 })
-const day = Duration.toMillis(Duration.days(1))
+const epoch = DateTime.makeUnsafe(0)
+const day = Duration.days(1)
+const cutoff = DateTime.addDuration(epoch, Duration.millis(10))
+const afterFirstDay = DateTime.addDuration(cutoff, day)
+const withinFirstDay = epoch.pipe(DateTime.addDuration(day), DateTime.subtractDuration(Duration.millis(1)))
 
 const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
 
@@ -190,18 +195,43 @@ const stoppedLines = Effect.fnUntraced(function* (mark: number): Effect.fn.Retur
   return A.filter(A.drop(lines, mark), (line) => Str.includes("a step's recorded result no longer reads")(String(line)))
 })
 
+const storedPage: ReadonlyArray<ExpiringConfirmPlan.Encoded> = [
+  {
+    organizationId: first.organizationId,
+    commandId: first.commandId,
+    importId: first.importId,
+    generation: first.generation,
+    stagedAt: 0
+  },
+  {
+    organizationId: second.organizationId,
+    commandId: second.commandId,
+    importId: second.importId,
+    generation: second.generation,
+    stagedAt: 1
+  }
+]
+
 layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) => {
   it.effect(
     "keeps the original cutoff and uses the last candidate of each page on fresh and replayed steps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[first, second], [later], []])
       yield* sweep.run
       const requests = A.map(sweep.expired.mock.calls, ([request]) => request)
       expect(requests).toEqual([
-        ConfirmPlanExpiryPage.make({ before: 10, after: O.none(), take: 100 }),
-        ConfirmPlanExpiryPage.make({ before: 10, after: ExpiringConfirmPlan.makeOption(second), take: 100 }),
-        ConfirmPlanExpiryPage.make({ before: 10, after: ExpiringConfirmPlan.makeOption(later), take: 100 })
+        ConfirmPlanExpiryPage.make({ before: cutoff, after: O.none(), take: 100 }),
+        ConfirmPlanExpiryPage.make({
+          before: cutoff,
+          after: ExpiringConfirmPlan.makeOption(second),
+          take: 100
+        }),
+        ConfirmPlanExpiryPage.make({
+          before: cutoff,
+          after: ExpiringConfirmPlan.makeOption(later),
+          take: 100
+        })
       ])
       const tasks = A.map(sweep.tasks.mock.calls, ([{ name }]) => name)
       expect(tasks).toEqual([
@@ -215,7 +245,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       ])
       const cached = yield* Ref.get(sweep.cache)
       expect(HashMap.get(cached, "expiry cutoff")).toEqual(O.some(10))
-      expect(HashMap.get(cached, "expired page 0")).toEqual(O.some([first, second]))
+      expect(HashMap.get(cached, "expired page 0")).toEqual(O.some(storedPage))
       sweep.tasks.mockClear()
       sweep.expired.mockClear()
       yield* sweep.replay
@@ -229,18 +259,22 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "resumes the first uncached page with the saved cutoff and the cached page's last candidate",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[later], []])
       // The four persisted results are replayed before the first cache miss.
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
-        .mockReturnValueOnce(Effect.succeed([first, second]))
+        .mockReturnValueOnce(Effect.succeed(storedPage))
         .mockReturnValueOnce(Effect.void)
         .mockReturnValueOnce(Effect.void)
       yield* TestClock.adjust(Duration.hours(2))
       yield* sweep.run
       expect(sweep.expired.mock.calls[0]).toEqual([
-        ConfirmPlanExpiryPage.make({ before: 10, after: ExpiringConfirmPlan.makeOption(second), take: 100 })
+        ConfirmPlanExpiryPage.make({
+          before: cutoff,
+          after: ExpiringConfirmPlan.makeOption(second),
+          take: 100
+        })
       ])
     })
   )
@@ -248,11 +282,11 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "floors the cutoff at zero within the first 24 hours after the epoch",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day - 1)
+      yield* withinFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[]])
       yield* sweep.run
       const requests = A.map(sweep.expired.mock.calls, ([request]) => request)
-      expect(requests).toEqual([ConfirmPlanExpiryPage.make({ before: 0, after: O.none(), take: 100 })])
+      expect(requests).toEqual([ConfirmPlanExpiryPage.make({ before: epoch, after: O.none(), take: 100 })])
     })
   )
 
@@ -290,7 +324,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "defers a candidate after terminal authorization failure and still fences the next one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[missing, second], []])
       const mark = (yield* TestConsole.logLines).length
       yield* sweep.run
@@ -314,7 +348,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "runs a candidate's step again when D1 fails in SQL, and sweeps it once D1 answers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[first, second], []])
       yield* Ref.set(sweep.fault, (call) =>
         call.operation === "removeExpired" && call.generation === "first" && call.attempt < 2 ? O.some(inSql) : O.none()
@@ -335,7 +369,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "leaves a candidate whose D1 kept failing through its retries for a later run, and sweeps the next",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[first, second], []])
       yield* Ref.set(sweep.fault, (call) =>
         call.operation === "removeExpired" && call.generation === "first" ? O.some(inSql) : O.none()
@@ -354,7 +388,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "stops the run at a defect that is not D1 failing in SQL, without trying it again or sweeping the next",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       // What the D1 store dies with when D1 cannot decode the rows it answered.
       const undecoded = Invariant.make({
         message: "ConfirmPlanStore.removeExpired: D1 could not decode the rows it answered"
@@ -379,7 +413,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   it.effect(
     "stops at a page D1 kept failing to read with a Warn line that says so, and the next run sweeps again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
-      yield* TestClock.setTime(day + 10)
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const sweep = yield* fixture([[first]])
       yield* Ref.set(sweep.fault, (call) => (call.operation === "expired" ? O.some(inSql) : O.none()))
       const mark = (yield* TestConsole.logLines).length

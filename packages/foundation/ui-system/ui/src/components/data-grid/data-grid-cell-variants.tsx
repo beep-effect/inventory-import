@@ -20,6 +20,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 // Local change: `Effect` and `Result` carry the file actions' outcomes.
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
@@ -40,7 +41,7 @@ import { toast } from "sonner"
 
 // Local change: run file-cell actions on the page runtime.
 // Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
@@ -153,7 +154,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
       if (!readOnly) {
         cell.setValue(newValue)
       }
-    }, 300)
+    }, Duration.millis(300))
   }
 
   const onSave = (options?: StopEditingOptions) => {
@@ -846,7 +847,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   } = dual(2, (message: string, toastOptions: ExternalToast): void => {
     setError(message)
     toast(message, toastOptions)
-    errorTimer.start(clearError, 2000)
+    errorTimer.start(clearError, Duration.seconds(2))
   })
 
   // Local change: keep file validation and the upload in one Effect.

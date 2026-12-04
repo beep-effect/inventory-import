@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -38,11 +38,11 @@ const sameGeneration =
   ({ key }: StoredPlan): boolean =>
     key.generation === candidate.generation &&
     key.importId === candidate.importId &&
-    key.stagedAt === candidate.stagedAt
+    DateTime.Equivalence(key.stagedAt, candidate.stagedAt)
 
 const expiryOrder = Order.combineAll([
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.organizationId),
-  Order.mapInput(Order.Number, (key: ExpiringConfirmPlan) => key.stagedAt),
+  Order.mapInput(DateTime.Order, (key: ExpiringConfirmPlan) => key.stagedAt),
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.commandId)
 ])
 
@@ -77,7 +77,7 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
       organizationId,
       plan
     }): Effect.fn.Return<StagedConfirmPlan> {
-      const stagedAt = yield* Clock.currentTimeMillis
+      const stagedAt = yield* DateTime.now
       const generation = yield* secure.uuidV4()
       const key = ExpiringConfirmPlan.make({
         organizationId,
@@ -109,7 +109,10 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
           A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
           A.filter(({ kept }) => !kept),
           A.map(({ key }) => key),
-          A.filter((key) => key.stagedAt < before && !O.exists(after, (cursor) => expiryOrder(key, cursor) <= 0)),
+          A.filter(
+            (key) =>
+              DateTime.isLessThan(key.stagedAt, before) && !O.exists(after, (cursor) => expiryOrder(key, cursor) <= 0)
+          ),
           A.sort(expiryOrder),
           A.take(take)
         )

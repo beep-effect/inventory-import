@@ -17,6 +17,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -102,6 +103,7 @@ export interface FingerprintSource {
   readonly block: O.Option<{ readonly text: string; readonly range: DocRange.Encoded }>
   readonly range: DocRange.Encoded
   readonly line: number
+  readonly segments: ReadonlyArray<{ readonly file: string; readonly text: string }>
 }
 
 /**
@@ -525,8 +527,9 @@ const membersOfType = (type: O.Option<ts.TypeNode>): ReadonlyArray<Member> =>
 // The members of an interface, a class or a type literal that carry a block: Effect's `parseTsMembers`, private ones
 // left out.
 const membersOf = (members: ReadonlyArray<ts.TypeElement | ts.ClassElement>): ReadonlyArray<Member> =>
-  A.getSomes(
-    A.map(members, (member) => {
+  A.filterMap(
+    members,
+    Filter.fromPredicateOption((member) => {
       if (
         ts.isCallSignatureDeclaration(member) ||
         ts.isConstructSignatureDeclaration(member) ||
@@ -815,6 +818,10 @@ export const readSource = (input: {
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,
       code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),
+      segments: A.map(site.code, (node) => ({
+        file: fromRoot(context.root)(node.getSourceFile().fileName),
+        text: node.getText()
+      })),
       block: O.map(site.block, ({ raw, range }) => ({ text: Str.replaceAll("\r\n", "\n")(raw), range })),
       range: site.api.source.range,
       line: sourceFile.getLineAndCharacterOfPosition(site.api.source.range[0]).line + 1
@@ -1199,7 +1206,10 @@ export const readSource = (input: {
     apis: merged,
     fingerprintSources:
       input.captureFingerprints === true
-        ? A.getSomes(A.map(merged, (api) => MutableHashMap.get(fingerprintSources, api.id)))
+        ? A.filterMap(
+            merged,
+            Filter.fromPredicateOption((api) => MutableHashMap.get(fingerprintSources, api.id))
+          )
         : [],
     diagnostics: [...diagnostics, ...memberDiagnostics]
   }
@@ -1225,8 +1235,9 @@ const exportEntry =
     O.orElse(
       O.map(R.get(exports, subpath), (value) => ({ value, star: O.none<string>() })),
       () => {
-        const matches = A.getSomes(
-          A.map(R.toEntries(exports), ([key, value]) =>
+        const matches = A.filterMap(
+          R.toEntries(exports),
+          Filter.fromPredicateOption(([key, value]) =>
             O.flatMap(Str.indexOf("*")(key), (at): O.Option<ExportMatch> => {
               const prefix = Str.slice(0, at)(key)
               const suffix = Str.slice(at + 1)(key)

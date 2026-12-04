@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
@@ -18,7 +19,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { RowData, Table } from "@tanstack/react-table"
 
-import { closest } from "@beep/browser/Dom.browser"
+import { closest } from "@beep/browser/Dom"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { $I } from "./internal/identity.ts"
@@ -50,7 +51,7 @@ const readCommandKey = S.decodeOption(CommandKey)
 const commandK = readCommandKey("k")
 
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
-const typingPause = 300
+const typingPause = Duration.millis(300)
 
 // Whether a key pressed here belongs to a field the person is typing in, where "/" is a character.
 const typingIn = (target: EventTarget | null) =>

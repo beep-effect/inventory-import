@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -342,7 +343,10 @@ export const memberOverloads = (input: {
             ? O.map(A.get(docs, docs.length - 2), readDoc)
             : blockOf(member)
         const formOf = dualForms({ checker, call: dual.value })
-        const classified = A.getSomes(A.map(calls, (call) => O.map(formOf(call), (form) => ({ call, form }))))
+        const classified = A.filterMap(
+          calls,
+          Filter.fromPredicateOption((call) => O.map(formOf(call), (form) => ({ call, form })))
+        )
         const signatures = A.map(classified, ({ call, form }): SignatureBlock => {
           const declaration = call.getDeclaration()
           const block =
