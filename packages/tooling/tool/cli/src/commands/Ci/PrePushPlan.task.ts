@@ -153,16 +153,18 @@ export const prePushStepLine = (input: { readonly step: PrePushStep; readonly pu
     onNone: () => "",
     onSome: (each) => `, ${ceilingsWords(each)}`
   })
-  const widths = startsTurbo(step)
-    ? O.isSome(O.flatMap(input.push, (push) => push.run.file))
-      ? `takes its part of the host's widths${ceilings}.`
-      : `so it takes the widths of a run alone${ceilings}.`
-    : "it starts no turbo, so it has no width to share."
+  const turbo = startsTurbo(step)
   return O.match(
     O.flatMap(input.push, (push) => push.run.file),
     {
-      onNone: () => `${command} Not counted among the host's check runs; ${widths}`,
-      onSome: (file) => `${command} Counted among the host's check runs as ${file} (this push); ${widths}`
+      onNone: () =>
+        turbo
+          ? `${command} Not counted among the host's check runs, so it takes the widths of a run alone${ceilings}.`
+          : `${command} Not counted among the host's check runs; it starts no turbo, so it has no width to share.`,
+      onSome: (file) =>
+        `${command} Counted among the host's check runs as ${file} (this push); ${
+          turbo ? `takes its part of the host's widths${ceilings}.` : "it starts no turbo, so it has no width to share."
+        }`
     }
   )
 }

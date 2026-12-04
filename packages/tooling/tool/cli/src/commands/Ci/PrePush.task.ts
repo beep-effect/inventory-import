@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -309,6 +310,42 @@ const diagnostic = ({ cwd, output }: { readonly cwd: string; readonly output: st
   )
 }
 
+/**
+ * What the draft path says of a step that failed on the prospective merge, once it has run on untouched main: its
+ * receipt when it exited 1 on both with the same diagnostic from the check's runner, and a refusal naming the step
+ * otherwise (a different exit, a different diagnostic, or none to compare).
+ *
+ * @category programs
+ */
+export const draftVerdict = (input: {
+  readonly step: PrePushStep
+  readonly base: string
+  readonly merged: { readonly cwd: string; readonly result: PrePushProcessResult }
+  readonly main: { readonly cwd: string; readonly result: PrePushProcessResult }
+}): Result.Result<string, RepoError> => {
+  const { step, base, merged, main } = input
+  const mergedDiagnostic = diagnostic({ cwd: merged.cwd, output: merged.result.stderr })
+  const baseDiagnostic = diagnostic({ cwd: main.cwd, output: main.result.stderr })
+  if (
+    merged.result.code !== 1 ||
+    main.result.code !== merged.result.code ||
+    !Str.isNonEmpty(mergedDiagnostic) ||
+    baseDiagnostic !== mergedDiagnostic
+  )
+    return Result.fail(
+      RepoError.make({
+        path: step.name,
+        message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
+      })
+    )
+  return Result.succeed(`- ${step.name} exited ${merged.result.code} on both the prospective merge and untouched main. Each reported:
+
+${A.join(
+  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
+  "\n"
+)}`)
+}
+
 const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly cwd: string
   readonly root: string
@@ -355,24 +392,9 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
       readonly result: PrePushProcessResult
     }): Effect.fn.Return<string, PrePushError, CheckoutServices> {
       const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main" }))
-      const mergedDiagnostic = diagnostic({ cwd, output: result.stderr })
-      const baseDiagnostic = diagnostic({ cwd: baseline, output: control.stderr })
-      if (
-        result.code !== 1 ||
-        control.code !== result.code ||
-        !Str.isNonEmpty(mergedDiagnostic) ||
-        baseDiagnostic !== mergedDiagnostic
+      return yield* Effect.fromResult(
+        draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control } })
       )
-        return yield* RepoError.make({
-          path: step.name,
-          message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
-        })
-      return `- ${step.name} exited ${result.code} on both the prospective merge and untouched main. Each reported:
-
-${A.join(
-  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
-  "\n"
-)}`
     }),
     { concurrency: 1 }
   )
