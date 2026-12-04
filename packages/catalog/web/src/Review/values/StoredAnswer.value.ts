@@ -10,7 +10,11 @@ import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/Stor
 
 import { $I } from "../../internal/identity.ts"
 
-/** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
+/**
+ * The choices to keep a stored item or replace it with the file's row
+ *
+ * @category models
+ */
 export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"]).pipe(
   $I.annotate("StoredAnswer", { description: "The choices to keep a stored item or replace it with the file's row" })
 )
@@ -18,7 +22,11 @@ export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"]).pipe(
 export type StoredAnswer = typeof StoredAnswer.Type
 
 export declare namespace StoredAnswer {
-  /** The stored answer as carried by the review region. */
+  /**
+   * The stored answer as carried by the review region.
+   *
+   * @category models
+   */
   export type Encoded = "Keep" | "Replace"
 }
 

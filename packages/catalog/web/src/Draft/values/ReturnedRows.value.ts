@@ -11,7 +11,11 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 
 import { $I } from "../../internal/identity.ts"
 
-/** The decision returned for each row, including a removed decision. */
+/**
+ * Decisions returned by row, with an empty option for a removed decision
+ *
+ * @category models
+ */
 export const ReturnedRows = S.Record(S.String, S.Option(RowDecision)).pipe(
   $I.annotate("ReturnedRows", { description: "Decisions returned by row, with an empty option for a removed decision" })
 )

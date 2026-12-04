@@ -18,7 +18,15 @@ import type { ReaderProgress } from "./ReaderProgress.value.ts"
 import { StagedRows } from "./StagedRows.value.ts"
 import { ReaderWorkbook } from "./WorkbookDetails.value.ts"
 
-/** A reply as copied by the browser. The page decodes head and row codecs before staging. */
+/**
+ * A reader worker reply as copied between browser threads
+ *
+ * **Details**
+ *
+ * The page decodes head and row codecs before staging.
+ *
+ * @category models
+ */
 export const ReaderReply = S.Union([
   S.TaggedStruct("Progress", {
     rowsRead: S.Natural,

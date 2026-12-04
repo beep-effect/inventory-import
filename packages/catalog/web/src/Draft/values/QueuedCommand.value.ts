@@ -13,7 +13,15 @@ import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowS
 
 import { $I } from "../../internal/identity.ts"
 
-/** The model command a queued press carries, closed so its users branch with its own guards. */
+/**
+ * The model command carried by a queued review press
+ *
+ * **Details**
+ *
+ * The union is closed so callers can branch with its guards.
+ *
+ * @category models
+ */
 export const QueuedCommand = S.Union([
   DecideRow.Command,
   UndoRowStep.Command,

@@ -69,7 +69,15 @@ export type CatalogBinding = Api<CatalogApiClient> & {
   readonly model: O.Option<LiveReads<Context.Service.Identifier<typeof CatalogMemberApi.Client>, never>>
 }
 
-/** A catalog call ran before the app bound the screens to its runtime (`configureCatalog`): the app's start is wrong. */
+/**
+ * A catalog call ran before the app bound its runtime
+ *
+ * **Details**
+ *
+ * The app calls `configureCatalog` at startup before a screen can use its client.
+ *
+ * @category errors
+ */
 export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
   $I.id("CatalogUnbound")
 )("CatalogUnbound", { message: S.String }, { description: "A catalog call ran before the app bound its runtime" }) {}

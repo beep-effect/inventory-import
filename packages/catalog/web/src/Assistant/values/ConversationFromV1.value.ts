@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import type * as Types from "effect/Types"
 
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -69,7 +70,15 @@ const fromV1 = (old: ConversationV1): Conversation =>
     visibility: old.visibility
   })
 
-/** A version 1 conversation read as version 2. Only ever read: a conversation is written as version 2. */
+/**
+ * A saved version 1 conversation read as version 2
+ *
+ * **Details**
+ *
+ * The browser writes conversations in version 2.
+ *
+ * @category models
+ */
 export const ConversationFromV1 = ConversationV1.pipe(
   S.decodeTo(S.toType(Conversation), {
     decode: SchemaGetter.transform(fromV1),
@@ -78,14 +87,17 @@ export const ConversationFromV1 = ConversationV1.pipe(
   $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" })
 )
 
-/** A version 1 conversation decoded to the current conversation model. */
 export type ConversationFromV1 = typeof ConversationFromV1.Type
 
 export declare namespace ConversationFromV1 {
-  /** The version 1 conversation as saved before answer attribution had cases. */
+  /**
+   * The version 1 conversation as saved before answer attribution had cases.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 1
-    readonly entries: ReadonlyArray<Omit<Entry.Encoded, "answeredBy"> & { readonly answeredBy: string | null }>
+    readonly entries: ReadonlyArray<Types.MergeRight<Entry.Encoded, { readonly answeredBy: string | null }>>
     readonly visibility: Readonly<Record<string, boolean>>
   }
 }

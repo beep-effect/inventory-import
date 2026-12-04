@@ -19,7 +19,15 @@ class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()
   )
 ) {}
 
-// A browser file, passed as it is: the structured clone copies it, and the worker reads it.
+/**
+ * A file copied to the reader worker by the browser
+ *
+ * **Details**
+ *
+ * Structured clone copies the file itself so the worker can read it.
+ *
+ * @category models
+ */
 export const BrowserFile = S.instanceOf(File, {
   toCodecArbitrary: () =>
     S.link<File>()(DrawnFile, {

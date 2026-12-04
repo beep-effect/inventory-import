@@ -208,8 +208,13 @@ export declare namespace EditedItem {
 }
 
 /**
- * The item editor's boxes read into the values that are sent. Its encoded side is what the form holds; the edit's own
- * schema then checks what was read, as the server will. Active and the discontinued date become one stocking.
+ * The item editor's boxes read into an edit, with the active flag and discontinued date combined into stocking
+ *
+ * **Details**
+ *
+ * The encoded side is what the form holds. The edit uses the same schema the server checks.
+ *
+ * @category models
  */
 export const ItemEditForm = ItemBoxes.pipe(
   S.decodeTo(

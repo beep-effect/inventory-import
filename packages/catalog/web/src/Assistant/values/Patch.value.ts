@@ -61,7 +61,11 @@ class PatchModel extends S.Opaque<PatchModel, { readonly brand: unique symbol }>
   }).pipe($I.annotate("PatchModel", { description: "The table state restored by undo" }))
 ) {}
 
-/** Decodes historical filter combinations with the same precedence the undo operation always used. */
+/**
+ * A saved table change decoded with the historical undo precedence
+ *
+ * @category models
+ */
 export const Patch = StoredPatch.pipe(
   S.decodeTo(
     S.toType(PatchModel),
