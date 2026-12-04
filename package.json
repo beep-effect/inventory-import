@@ -59,6 +59,7 @@
     "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-3b8fa1b.tgz",
     "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz",
     "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-3b8fa1b.tgz",
+    "@alchemy.run/neon": "file:vendor/alchemy/alchemy.run-neon-3b8fa1b.tgz",
     "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-3b8fa1b.tgz",
     "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-3b8fa1b.tgz",
     "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-3b8fa1b.tgz",
@@ -68,6 +69,7 @@
     "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-3b8fa1b.tgz",
     "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-3b8fa1b.tgz",
     "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-3b8fa1b.tgz",
+    "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-3b8fa1b.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-3b8fa1b.tgz",
     "alchemy": "file:vendor/alchemy/alchemy-3b8fa1b.tgz"
   },

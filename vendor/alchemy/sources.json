@@ -91,6 +91,17 @@
       "addressesRewritten": 3
     },
     {
+      "package": "@alchemy.run/neon",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-neon-3b8fa1b.tgz",
+      "bytes": 340582,
+      "sha256": "8406e06257a90d75ac24eb9365541686ff6a80d9b4fdbc8621db6a046128cc19",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/neon/-/d4012f2da275c078b4fd58b37dd4e9bce8c6f3d5a95993dd46c5dcc34bd39b81.tgz",
+      "registryBytes": 337242,
+      "addressesRewritten": 6
+    },
+    {
       "package": "@alchemy.run/node-utils",
       "version": "2.0.0-beta.88",
       "license": "Apache-2.0",
@@ -187,6 +198,17 @@
       "sha256": "860a8b7969028261e6916135e49f8f44062675720660d3d3dd4b747051ba7f6a",
       "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/iceberg/-/0ce3140cdfe4304a4571a315821fcb36eb7b871fc514e665ba36ff2a7f89dff1.tgz",
       "registryBytes": 99774,
+      "addressesRewritten": 1
+    },
+    {
+      "package": "@distilled.cloud/neon",
+      "version": "1.0.0-rc.23",
+      "license": "Apache-2.0",
+      "file": "distilled.cloud-neon-3b8fa1b.tgz",
+      "bytes": 264487,
+      "sha256": "f984c217c8b08fcbe37f5ba9e55479952cb778ed895730f9faec430d8be8cb2c",
+      "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/neon/-/cf518fd57eee970049b2b2de7b4574b21919e4cb68b86608445ae0d43632fc01.tgz",
+      "registryBytes": 262279,
       "addressesRewritten": 1
     },
     {

@@ -5,7 +5,7 @@
  * no real email is ever stored on them; production takes the owner's list. Staging, main's head once its check passed
  * (decision "releases and deploys"), is a rehearsal the same way: the test accounts and no model key, since decision
  * I5 gives one to production only; it alone among the rehearsals reads the owner's sign-up list at deploy, closed
- * when the list is unset (decision "staging, invited sign-up"). A name that is none of the five kinds is refused, `live_<user>`
+ * when the list is unset (decision "staging, invited sign-up"). A name that is none of the six kinds is refused, `live_<user>`
  * among them, which is what a deploy without `--stage` would use.
  *
  * @packageDocumentation
@@ -24,6 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
   AccessEmails,
+  AuthIntegrationPlan,
   CollectorAddress,
   PersonalPlan,
   PlanSource,
@@ -48,18 +49,18 @@ const $I = $InfraId.create("StagePlan")
 export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
 
 /**
- * The stage name is none of: `prod`, `staging`, `pr-<number>`, `test_<user>`, `dev_<user>`.
+ * The stage name is none of: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
  *
  * @category errors
  */
 export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: unique symbol }>($I`UnknownStage`)(
   "UnknownStage",
   { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
-  $I.annoteError<UnknownStage>("UnknownStage", { description: "A stage name that is none of the five kinds" })
+  $I.annoteError<UnknownStage>("UnknownStage", { description: "A stage name that is none of the six kinds" })
 ) {
   /** What to do about it. */
   override get message(): string {
-    return `"${this.stage}" is not a stage of this app. Name one with --stage: prod, staging, pr-<number>, test_<user> or dev_<user>.`
+    return `"${this.stage}" is not a stage of this app. Name one with --stage: prod, staging, auth-integration, pr-<number>, test_<user> or dev_<user>.`
   }
 }
 
@@ -96,6 +97,7 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
     StageKind.match(kind, {
+      AuthIntegration: () => AuthIntegrationPlan.make({}),
       Production: () => ProductionPlan.make({}),
       Preview: () => PreviewPlan.make({ stage }),
       Staging: () => StagingPlan.make({}),
