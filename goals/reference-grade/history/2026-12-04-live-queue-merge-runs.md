@@ -292,4 +292,8 @@ records the remote ref moving from `75d83b98` to `44870c08`.
 UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47341856590) passed on
 `cc269e819dc4275111dbc1e927761992893231ce`, the first-parent successor of #1080. The
 [rule suite](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5570892008) passed.
-The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47343205927) was still running.
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47343205927) passed both
+aggregates, extending the current streak to eight. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47344757239) passed and
+[rule suite 5571286595](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5571286595)
+records the remote ref moving from `44870c08` to `cc269e81`.

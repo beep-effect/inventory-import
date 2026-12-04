@@ -194,8 +194,11 @@ instructions and links it from the reference clone instructions. Its
 [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47340586131) passed both required checks at
 `06c22651f13c7d8e30740ec8d1b126213bb41e4f`. Its
 [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47341856590) passed, and GitHub merged
-it at `cc269e819dc4275111dbc1e927761992893231ce`. The next fresh reruns wait for a promoted reference containing
-this note and the missing-body diagnostic from #1080.
+it at `cc269e819dc4275111dbc1e927761992893231ce`. The
+[main push](https://github.com/beep-effect/inventory-import/actions/runs/47343205927) passed, the
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47344757239) advanced to the same
+commit, and the live ref matched it. The orchestrator received this shared pin for the fresh A, B and C reruns.
+It contains the setup, assertion-message, missing-body and first-push fixes.
 
 ### Context-package trial
 
