@@ -35,6 +35,7 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { OutcomeReason, englishOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -45,13 +46,7 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
-import {
-  alreadyThere,
-  changedAfterConfirm,
-  formerMember,
-  keptChangedSince,
-  skipKeyOf
-} from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { formerMember, keptChangedSince, skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
@@ -84,6 +79,7 @@ import {
   PlannedRow,
   PlannedUpdate
 } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -170,7 +166,7 @@ const changesOf = ({
 const outcome = (input: {
   readonly rowNumber: number
   readonly outcome: BatchOutcome["outcome"]
-  readonly reason: string
+  readonly reason: BatchOutcome["reason"]
 }): BatchOutcome => {
   const row = O.getOrThrow(A.findFirst(plan.rows, (one) => one.rowNumber === input.rowNumber))
   return BatchOutcome.make({
@@ -329,6 +325,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
           byName: "Member ana",
           action: "ImportedItems",
           detail: `Created 1 items and replaced 1 from ${confirmTable.fileName}`,
+          fact: O.some(ActivityFact.cases.Imported.make({ created: 1, updated: 1, fileName: confirmTable.fileName })),
           at: writtenAt
         })
       ])
@@ -440,8 +437,12 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
       )
       const outcomes = O.getOrThrow(outcomesOf(written))
       expect(A.take(outcomes, 2)).toEqual([
-        outcome({ rowNumber: 2, outcome: "Already", reason: alreadyThere }),
-        outcome({ rowNumber: 3, outcome: "NotImported", reason: changedAfterConfirm(storedBolt) })
+        outcome({ rowNumber: 2, outcome: "Already", reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}) }),
+        outcome({
+          rowNumber: 3,
+          outcome: "NotImported",
+          reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku: storedBolt })
+        })
       ])
       // The outcomes still add up to the file's rows.
       expect(outcomes.length).toBe(fileRows)
@@ -542,8 +543,12 @@ describe("ImportBatches behind CreateItems", () => {
       const written = yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
       const outcomes = O.getOrThrow(outcomesOf(written))
       expect(A.take(outcomes, 2)).toEqual([
-        outcome({ rowNumber: 2, outcome: "Already", reason: alreadyThere }),
-        outcome({ rowNumber: 3, outcome: "NotImported", reason: changedAfterConfirm(storedBolt) })
+        outcome({ rowNumber: 2, outcome: "Already", reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}) }),
+        outcome({
+          rowNumber: 3,
+          outcome: "NotImported",
+          reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku: storedBolt })
+        })
       ])
       expect(outcomes.length).toBe(fileRows)
       expect(O.getOrThrow(batchOf(written)).counts).toEqual(
@@ -666,7 +671,9 @@ describe("ImportBatches, through the handler its Layer builds", () => {
         O.some(TakeBackCounts.make({ removed: 1, restored: 0, kept: 1 }))
       )
       expect(
-        O.map(outcomesOf(twice), (rows) => A.map(A.take(rows, 2), ({ outcome, reason }) => [outcome, reason]))
+        O.map(outcomesOf(twice), (rows) =>
+          A.map(A.take(rows, 2), ({ outcome, reason }) => [outcome, englishOutcomeReason(reason)])
+        )
       ).toEqual(
         O.some([
           ["TakenBack", ""],

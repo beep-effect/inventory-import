@@ -35,6 +35,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
+import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
 import { invitation } from "@inventory/access-host/Invitation.table"
 import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
@@ -42,7 +43,6 @@ import { rateLimit } from "@inventory/access-host/RateLimit.table"
 import { session } from "@inventory/access-host/Session.table"
 import { user } from "@inventory/access-host/User.table"
 import { verification } from "@inventory/access-host/Verification.table"
-import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, UserId } from "@inventory/kernel/Ids"
 
 import {
@@ -124,7 +124,8 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["detail", 0],
         ["agent", 0],
         ["createdAt", 0],
-        ["reference", 0]
+        ["reference", 0],
+        ["fact", 0]
       ])
       expect(A.map(activities.checks, (check) => [check.name, check.sql])).toEqual([
         [O.none(), "reference IS NULL OR (length(reference) = 32 AND reference NOT GLOB '*[^0-9a-f]*')"]
@@ -260,7 +261,8 @@ const rateLimitRow = RateLimitRow.make({
   count: 3,
   lastRequest: DateTime.makeUnsafe(1_763_000_000_123)
 })
-const activityRow = Activity.make({
+const activityRow = StoredActivity.make({
+  fact: O.none(),
   id: ActivityId.make("5f0c8a52-1b7e-4c11-9a1f-0d6c2e9b7a31"),
   organizationId: organizationRow.id,
   actorId: memberRow.id,
@@ -366,7 +368,7 @@ layer(Database, { timeout: "60 seconds" })("one row of each access table through
             id: "rl_round"
           }),
           activity: roundTrip({
-            Row: Activity,
+            Row: StoredActivity,
             table: activity,
             key: activity.id,
             row: activityRow,

@@ -13,7 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
@@ -82,7 +82,7 @@ const written = {
 }
 
 // A whole reason: a sentence (`Sentence`) never longer than the outcome rows store, so no plan holds a reason the store cannot write.
-const reason = Sentence.check(S.isMaxLength(maxReason)).pipe(
+const reason = S.Union([OutcomeReason.cases.RowReasons, Sentence.check(S.isMaxLength(maxReason))]).pipe(
   S.annotateKey({ description: "Every reason the row is not imported, joined: what the not-imported rows store" })
 )
 
@@ -138,7 +138,7 @@ export declare namespace PlannedAlready {
     readonly part: number
     readonly sku: string
     readonly name: string
-    readonly reason: string
+    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" }> | string
   }
 }
 
@@ -156,7 +156,7 @@ export declare namespace PlannedNotImported {
     readonly part: number
     readonly sku: string
     readonly name: string
-    readonly reason: string
+    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" }> | string
     readonly decidedBy: DecidedBy.Encoded
   }
 }

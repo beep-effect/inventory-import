@@ -5,19 +5,23 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
-import { englishFailure } from "../ReviewFailure.catalog.ts"
+import { reviewFailures } from "../ReviewFailure.catalog.ts"
+import { englishWords, fitReasonText, maxReason, rowReasons } from "../RowReason.catalog.ts"
 import { DecidedBy } from "./DecidedBy.value.ts"
 import { OutcomeKind } from "./OutcomeKind.value.ts"
 import { ReviewFailure } from "./ReviewFailure.value.ts"
+import { RowReason } from "./RowReason.value.ts"
 
 // What every outcome says of its row: where it is in the file and what it is called.
 const outcomeRow = {
@@ -38,22 +42,39 @@ const outcomeRow = {
  * plans, what the outcome rows store and what the result reads. One number for all three, so a reason written today
  * always reads back as written, and only one a past version wrote, quoting whole cells, is ever read shortened.
  */
-export const maxReason = 4000
+export { maxReason } from "../RowReason.catalog.ts"
 
 // Text as stored: a reason written before a rule on its form existed must still read, so only its length is held.
 export const OutcomeReason = S.Union([
   S.Struct({ ...ReviewFailure.cases.AsWritten.fields, text: S.String.check(S.isMaxLength(maxReason)) }),
   ReviewFailure.cases.AlreadyStoredAtWrite,
   ReviewFailure.cases.ChangedAfterConfirm,
-  ReviewFailure.cases.KeptChangedSince
+  ReviewFailure.cases.KeptChangedSince,
+  S.TaggedStruct("RowReasons", {
+    reasons: S.Array(RowReason).annotateKey({ description: "The ordered reasons from the confirmed review" })
+  })
 ]).pipe(S.toTaggedUnion("_tag"))
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
-  export type Encoded = Extract<
-    ReviewFailure.Encoded,
-    { readonly _tag: "AsWritten" | "AlreadyStoredAtWrite" | "ChangedAfterConfirm" | "KeptChangedSince" }
-  >
+  export type Encoded =
+    | Extract<
+        ReviewFailure.Encoded,
+        { readonly _tag: "AsWritten" | "AlreadyStoredAtWrite" | "ChangedAfterConfirm" | "KeptChangedSince" }
+      >
+    | { readonly _tag: "RowReasons"; readonly reasons: ReadonlyArray<RowReason.Encoded> }
 }
+
+/** A row can carry old literal words, a write outcome, or the ordered reasons found in review. */
+export const sayOutcomeReason =
+  (words: WordsShape) =>
+  (reason: OutcomeReason): string =>
+    OutcomeReason.guards.RowReasons(reason)
+      ? fitReasonText(words)(A.map(reason.reasons, words.say(rowReasons)))
+      : words.say(reason, reviewFailures)
+
+/** Render a row outcome reason for a reader using the English catalog. */
+export const englishOutcomeReason = (reason: OutcomeReason | string): string =>
+  typeof reason === "string" ? reason : sayOutcomeReason(englishWords)(reason)
 
 class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
   S.Struct({ outcome: S.tag("Created"), ...outcomeRow }).annotate({
@@ -104,7 +125,9 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
       type Cases = typeof Cases.Type
       return {
         outcomeReasonOf: (row: Cases): O.Option<string> =>
-          Cases.guards.Already(row) || Cases.guards.NotImported(row) ? O.some(englishFailure(row.reason)) : O.none()
+          Cases.guards.Already(row) || Cases.guards.NotImported(row)
+            ? O.some(englishOutcomeReason(row.reason))
+            : O.none()
       }
     })
   )
@@ -163,20 +186,21 @@ export const outcomeOf = (stored: {
   readonly sku: string
   readonly name: string
   readonly outcome: OutcomeKind
-  readonly reason: string
+  readonly reason: string | OutcomeReason
   readonly decidedBy: DecidedBy
 }): RowOutcome => {
+  const reason =
+    typeof stored.reason === "string" ? OutcomeReason.cases.AsWritten.make({ text: stored.reason }) : stored.reason
   const row = { rowNumber: stored.rowNumber, part: stored.part, sku: stored.sku, name: stored.name }
   return OutcomeKind.match(stored.outcome, {
     Created: (): RowOutcome => RowCreated.make(row),
     Updated: (): RowOutcome => RowUpdated.make(row),
     TakenBack: (): RowOutcome => RowTakenBack.make(row),
-    Already: (): RowOutcome =>
-      RowAlready.make({ ...row, reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }) }),
+    Already: (): RowOutcome => RowAlready.make({ ...row, reason }),
     NotImported: (): RowOutcome =>
       RowNotImported.make({
         ...row,
-        reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }),
+        reason,
         decidedBy: stored.decidedBy
       })
   })

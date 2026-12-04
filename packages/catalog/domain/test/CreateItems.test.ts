@@ -24,7 +24,10 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import * as English from "@beep/locale/English"
+
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -468,6 +471,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
       })
       yield* store.commit(
         ConfirmWrite.make({
+          stamp: stampFor(English.words.tag),
           draft: staged.id,
           fileName: confirmTable.fileName,
           confirm: ConfirmId.make("00000000-0000-4000-8000-000000000094"),

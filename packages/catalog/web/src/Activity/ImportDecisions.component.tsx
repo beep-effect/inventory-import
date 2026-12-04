@@ -13,14 +13,18 @@ import { ListTable } from "@inventory/ui/ListTable.component"
 import { importDecisionColumnList, importDecisionRows } from "./ImportDecisions.atoms.ts"
 import { importDecisionsCaption } from "./ImportDecisions.data.ts"
 
+interface ImportDecisionsProps {
+  readonly columns: typeof importDecisionColumnList
+}
+
 /** The decisions list. The person searches it, sorts it and narrows it by field, by who proposed and by file. */
-export function ImportDecisions() {
+export function ImportDecisions({ columns }: ImportDecisionsProps) {
   return (
     <ListTable
       key="decisions"
       caption={importDecisionsCaption}
       searchLabel="Search decisions"
-      columns={importDecisionColumnList}
+      columns={columns}
       rows={importDecisionRows}
       rowKey={(change) =>
         O.match(change.part, {

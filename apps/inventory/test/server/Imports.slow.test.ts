@@ -34,6 +34,7 @@ import type {
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
@@ -137,7 +138,9 @@ layer(TypedApp)("an import of items", (it) => {
       ).toEqual(
         O.some([
           { kind: "Nobody" },
-          OutcomeReason.cases.AsWritten.make({ text: 'Unit of measure "bx" is not one of EA, BX, KG, M, L.' })
+          OutcomeReason.cases.RowReasons.make({
+            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+          })
         ])
       )
 

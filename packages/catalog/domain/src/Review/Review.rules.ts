@@ -109,14 +109,13 @@ export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.
   })
 
 /** Where an item of the file is, for a sentence: its row, and its word when its row holds several. */
-const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }): RowLocation =>
-  RowLocation.make({
-    rowNumber: row.rowNumber,
-    label: O.filter(
-      O.map(row.part, (part) => part.label),
-      Str.isNonEmpty
-    )
-  })
+const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }) => ({
+  rowNumber: row.rowNumber,
+  label: O.filter(
+    O.map(row.part, (part) => part.label),
+    Str.isNonEmpty
+  )
+})
 
 /**
  * How one row of the file becomes items: given the row as staged and its values by field as the columns read
@@ -582,7 +581,7 @@ const typedValue: {
   (decision: RowDecision, field: Field): O.Option<string>
 } = dual(2, (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field))
 
-type Rival = { readonly id: string; readonly place: RowLocation; readonly same: boolean }
+type Rival = { readonly id: string; readonly place: ReturnType<typeof placeOf>; readonly same: boolean }
 
 /**
  * Where one of the rows that share a SKU stands, from its own decision alone: left out by the person; kept over the
@@ -734,10 +733,12 @@ const problemsOf: {
             tone: "Decision",
             field: O.some("sku"),
             reason: copies
-              ? RowReason.cases.CopyOfRows.make({ rivals: { places, remaining } })
+              ? RowReason.cases.CopyOfRows.make({
+                  rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
+                })
               : RowReason.cases.ClashingRows.make({
                   sku: inCapitals(cellValue(values.sku)),
-                  rivals: { places, remaining }
+                  rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
                 }),
             ask: O.some("Type another SKU"),
             note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
@@ -1071,7 +1072,11 @@ export const review = (input: {
           O.match(keeper, {
             onNone: () => RowReason.cases.LeftOut.make({}),
             onSome: (kept) =>
-              leftOutForKept({ sku, kept: placeOf(kept.row), copy: sameValues(entry.values, kept.values) })
+              leftOutForKept({
+                sku,
+                kept: RowLocation.make(placeOf(kept.row)),
+                copy: sameValues(entry.values, kept.values)
+              })
           })
         ),
       Already: () =>
