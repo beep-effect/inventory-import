@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
@@ -60,6 +61,9 @@ import { preferredOf } from "./context.ts"
 const evidence = ProposalEvidence.cases
 const groups = ProposalGroup.cases
 const proposalReadings = ProposalReading.cases
+
+/** The written unit the review proposes to read as Each, as the file writes it (spaces around it aside). */
+const unitOfStock = "unit of stock"
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
 const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Proposal =>
@@ -512,13 +516,29 @@ const proposeByRule: {
     }
     return O.none()
   }
+  // "unit of stock" names no unit of the list; the one an item counted by the piece has is Each. A likely reading,
+  // never a form-only fix: it waits for the person, and one acceptance settles every row written the same way.
+  const unitProposal = (): O.Option<Proposal> => {
+    if (trimmed !== unitOfStock) return O.none()
+    const to = Uom.Enum.EA
+    return O.some(
+      proposal({
+        field,
+        kind: "Uom",
+        to,
+        reading: proposalReadings.Likely.make({}),
+        basis: evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing: ctx.countOf(field, to), to }),
+        group: groups.Ask.make({ field, text: trimmed })
+      })
+    )
+  }
   const noProposal = (): O.Option<Proposal> => O.none()
   return Field.match(field, {
     sku: skuProposal,
     name: noProposal,
     description: noProposal,
     category: categoryProposal,
-    uom: noProposal,
+    uom: unitProposal,
     unitCost: costProposal,
     quantityOnHand: () => countProposal("quantityOnHand"),
     reorderPoint: () => countProposal("reorderPoint"),
