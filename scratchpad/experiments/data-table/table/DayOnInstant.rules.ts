@@ -54,6 +54,14 @@ const dayOf = (instant: DateTime.Utc): string => {
 const iso = (instant: DateTime.Utc): string => DateTime.formatIso(instant)
 
 /**
+ * The day an instant falls on for the reader, written year-month-day: today, given now. Read in the same zone as every
+ * other day here (the PROVISIONAL zone rule above), so a relative range starts on the day the reader's calendar says.
+ *
+ * @category getters
+ */
+export const todayOf = (now: DateTime.Utc): string => dayOf(now)
+
+/**
  * Whether a column holds instants: its days are read by these rules, not by its own codec.
  *
  * @category predicates

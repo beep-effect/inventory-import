@@ -21,6 +21,8 @@ import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
+import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
+import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInputOf, Offers } from "./Offers.ts"
 import { filterInputsFor } from "./Offers.ts"
@@ -51,6 +53,12 @@ export interface CellProps<A> {
  */
 export interface Entry<A, T extends PropertyTypeKind> {
   readonly cell: Component<CellProps<A>>
+  /**
+   * A value type's cell for a total of its data type that its own guard refuses (an average of costs past a cost's
+   * four decimals), so a total still reads as its column's values do. None: the floor of the data type draws it. The
+   * floor's own entries never use it.
+   */
+  readonly total?: Component<CellProps<DecodedValue[T]>> | undefined
   readonly filters: ReadonlyArray<FilterInputOf<T>>
   readonly metrics: ReadonlyArray<MetricOf<T>>
   readonly groupings: ReadonlyArray<GroupingOf<T>>
@@ -59,6 +67,11 @@ export interface Entry<A, T extends PropertyTypeKind> {
    * the filter menu and the chips say a value as its cell does. A screen's override gives its own.
    */
   readonly words?: (value: A) => string
+  /**
+   * The format rule the cell writes every value as, where one does ("$26.99" is Currency in US dollars with every
+   * digit): a column's Default then reads as that rule does, so the Format menu does not list it beside Default.
+   */
+  readonly writes?: ValueFormat | undefined
 }
 
 /**
@@ -71,7 +84,8 @@ export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedV
 
 /**
  * What drawing one cell gives: nothing to show (an absent value the property allows), a required value that is
- * missing, the element, or a value its guard refused (shown, never hidden).
+ * missing, the element, a value its guard refused (shown, never hidden), or a value the column's format could not
+ * print (said with why and the value as written, never hidden either).
  *
  * @category models
  */
@@ -80,6 +94,7 @@ export type Drawn = Data.TaggedEnum<{
   Missing: {}
   Shown: { readonly element: React.ReactElement }
   Mismatch: { readonly expected: string }
+  Refused: { readonly reason: FormatRefusedReason; readonly text: string }
 }>
 
 /**
@@ -108,6 +123,20 @@ const drawByDataType = <T extends PropertyTypeKind>(
   return guard(value) && isValueOf(property.definition.dataType)(value)
     ? Drawn.Shown({ element: element(entry.cell, value, property) })
     : Drawn.Mismatch({ expected: tag })
+}
+
+// A total through a value type's total cell, when it has one: held to its data type's guard, as the floor holds a value.
+const totalOf = <T extends PropertyTypeKind>(
+  cell: Component<CellProps<DecodedValue[T]>> | undefined,
+  tag: T,
+  value: unknown,
+  property: PropertyDescription,
+  expected: string
+): Drawn => {
+  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+  return cell !== undefined && guard(value) && isValueOf(property.definition.dataType)(value)
+    ? Drawn.Shown({ element: element(cell, value, property) })
+    : Drawn.Mismatch({ expected })
 }
 
 // The floor's words for a value of a data type, when its entry says it in words; generic, as `drawByDataType`.
@@ -161,20 +190,28 @@ class ValueEntry {
   readonly #valueEntry = "ValueEntry"
   readonly type: ValueType<unknown, PropertyTypeKind>
   readonly draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn
+  /** Draws a total its value type refuses through the entry's total cell; `Mismatch` when it has none. */
+  readonly drawTotal: (value: unknown, property: PropertyDescription) => Drawn
   /** `None` when the entry only makes the value type known: the floor of its data type draws and offers. */
   readonly offers: O.Option<Offers>
   /** The offers its data type's policy row forbids, dropped from `offers`. */
   readonly problems: ReadonlyArray<ValueTypeProblem>
+  /** The format rule its cell writes every value as; `None` when it says none, or when the floor draws it. */
+  readonly writes: O.Option<ValueFormat>
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
     draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn,
+    drawTotal: (value: unknown, property: PropertyDescription) => Drawn,
     offers: O.Option<Offers>,
-    problems: ReadonlyArray<ValueTypeProblem>
+    problems: ReadonlyArray<ValueTypeProblem>,
+    writes: O.Option<ValueFormat>
   ) {
     this.type = type
     this.draw = draw
+    this.drawTotal = drawTotal
     this.offers = offers
     this.problems = problems
+    this.writes = writes
   }
 
   /** Whether a value is a `ValueEntry` made by {@link Kit.valueType}. */
@@ -223,6 +260,11 @@ export class Kit {
     return floorWords(this.byDataType, tag)
   }
 
+  /** The format rule the floor of a data type writes every value as, when it says one. */
+  writesByDataType(tag: PropertyTypeKind): O.Option<ValueFormat> {
+    return O.fromUndefinedOr(this.byDataType[tag].writes)
+  }
+
   /** What the floor of a data type offers. */
   offersByDataType(tag: PropertyTypeKind): Offers {
     return floorOffers(this.byDataType, tag)
@@ -261,8 +303,10 @@ export class Kit {
         type,
         (value, property, floor) =>
           is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
+        () => Drawn.Mismatch({ expected }),
         O.none(),
-        []
+        [],
+        O.none()
       )
     }
     const policy = withinPolicy(type.dataType, entry)
@@ -272,15 +316,18 @@ export class Kit {
         is(value) && isValueOf(property.definition.dataType)(value)
           ? Drawn.Shown({ element: element(entry.cell, value, property) })
           : Drawn.Mismatch({ expected }),
+      (value, property) => totalOf(entry.total, type.dataType, value, property, expected),
       O.some(policy.kept),
       A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
         ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
-      )
+      ),
+      O.fromUndefinedOr(entry.writes)
     )
   }
 
-  // PROVISIONAL P4: each entry goes through the kit's own ValueTypes.add, so the first of an identity wins for the
-  // adapter and the kit alike; a later one, or one with no identity, is a problem and changes nothing.
+  // This rests on PROVISIONAL P4 (`ValueTypes.add` in `table/ValueType.ts`): each entry goes through the kit's own
+  // ValueTypes.add, so the first of an identity wins for the adapter and the kit alike; a later one, or one with no
+  // identity, is a problem and changes nothing.
   /** Refines a kit with value types' entries, in order. Returns a new kit. */
   static readonly byValueType: {
     (entries: ReadonlyArray<ValueEntry>): (kit: Kit) => Kit

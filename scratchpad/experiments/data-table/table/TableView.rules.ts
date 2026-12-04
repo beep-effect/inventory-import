@@ -11,6 +11,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { FormatChoiceId } from "./FormatChoice.ts"
+import type { GroupPath } from "./Group.ts"
+import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
 import { ColumnPin } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
@@ -77,6 +80,7 @@ const changeColumn = (
   change: (column: ColumnView) => ColumnView
 ): TableView =>
   TableView.make({
+    ...view,
     columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
   })
 
@@ -90,6 +94,98 @@ export const hideColumn: {
   (view: TableView, property: PropertyApiName): TableView
 } = dual(2, (view: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: true }))
+)
+
+/**
+ * Chooses a column's format by its id, or Default (none), in its place, as the heading's Format submenu does.
+ *
+ * @category rules
+ */
+export const chooseFormat: {
+  (property: PropertyApiName, format: O.Option<FormatChoiceId>): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView
+} = dual(3, (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, format }))
+)
+
+/**
+ * Chooses the calculation under a column in the totals row, or none ("None" in its menu), in its place.
+ *
+ * @category rules
+ */
+export const chooseTotal: {
+  (property: PropertyApiName, total: O.Option<Calculation>): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView
+} = dual(3, (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, total }))
+)
+
+/**
+ * Switches the coverage line under the headings on or off, as the View list's "Coverage" does.
+ *
+ * @category rules
+ */
+export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
+
+/**
+ * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
+ * names a group only under the grouping it was closed in. None: the rows are not grouped.
+ *
+ * @category rules
+ */
+export const groupRowsBy: {
+  (groupBy: ReadonlyArray<PropertyApiName>): (view: TableView) => TableView
+  (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView
+} = dual(2, (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView =>
+  TableView.make({ ...view, groupBy: A.dedupe(groupBy), closed: [] })
+)
+
+/**
+ * A heading's "Group by": the column is added as the innermost grouping, or, when the rows are grouped by it already,
+ * taken out.
+ *
+ * @category rules
+ */
+export const toggleGroupBy: {
+  (property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName): TableView
+} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
+  groupRowsBy(
+    view,
+    A.contains(view.groupBy, property)
+      ? A.filter(view.groupBy, (name) => name !== property)
+      : A.append(view.groupBy, property)
+  )
+)
+
+const samePath = (a: GroupPath, b: GroupPath): boolean =>
+  a.length === b.length && A.every(a, (text, index) => text === b[index])
+
+/**
+ * Whether a group is closed.
+ *
+ * @category predicates
+ */
+export const isClosed: {
+  (path: GroupPath): (view: TableView) => boolean
+  (view: TableView, path: GroupPath): boolean
+} = dual(2, (view: TableView, path: GroupPath): boolean => A.some(view.closed, (closed) => samePath(closed, path)))
+
+/**
+ * Opens a closed group or closes an open one, as its row's button does; the groups inside it keep their own state.
+ *
+ * @category rules
+ */
+export const toggleGroup: {
+  (path: GroupPath): (view: TableView) => TableView
+  (view: TableView, path: GroupPath): TableView
+} = dual(2, (view: TableView, path: GroupPath): TableView =>
+  TableView.make({
+    ...view,
+    closed: isClosed(view, path)
+      ? A.filter(view.closed, (closed) => !samePath(closed, path))
+      : A.append(view.closed, path)
+  })
 )
 
 /**

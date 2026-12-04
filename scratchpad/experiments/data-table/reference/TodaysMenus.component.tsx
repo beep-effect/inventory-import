@@ -9,11 +9,13 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { ColumnDef } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 
+import type { StoredItem as ItemRow } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
@@ -24,7 +26,6 @@ import { DataTableSliderFilter } from "@inventory/ui/components/data-table/data-
 import { DataTableSortMenu } from "@inventory/ui/components/data-table/data-table-sort-menu"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { todaysRows } from "./TodaysTable.atoms.ts"
 
 // Today's Items config (`ItemsTable.data.ts`), its sort left empty as the experiment's query starts.
@@ -87,7 +88,7 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     }
   }),
   col.accessor((row): unknown => A.join(row.tags, ", "), { id: "tags", meta: { label: labels.tags } }),
-  col.accessor((row): unknown => O.getOrUndefined(O.map(row.firstReceivedOn, (day) => Date.parse(day))), {
+  col.accessor((row): unknown => O.getOrUndefined(O.map(row.firstReceivedOn, DateTime.toEpochMillis)), {
     id: "firstReceivedOn",
     meta: { label: labels.firstReceivedOn }
   }),
