@@ -608,6 +608,29 @@ export const hostRunEnv = (input: {
   ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => ({ [hostVariables.run]: file }) })
 })
 
+/**
+ * A push among the host's check runs, as it tells its steps: the run that counts it for its whole life, and the
+ * variables (`hostRunEnv`) that name that run's file and the budget file to a step running with a home of its own.
+ *
+ * @category schemas
+ */
+export class PushHost extends S.Opaque<PushHost, { readonly brand: unique symbol }>()(
+  S.Struct({
+    run: HostRun.pipe(S.annotateKey({ description: "The run that counts the push, its steps too" })),
+    env: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "BEEP_HOST_BUDGET and BEEP_HOST_RUN, each when there is one, for every step" })
+    )
+  }).pipe($I.annotate("PushHost", { description: "A push among the host's check runs, as its steps are told it" }))
+) {}
+
+/** The encoded value of `PushHost`, written out. */
+export declare namespace PushHost {
+  export interface Encoded {
+    readonly run: HostRun.Encoded
+    readonly env: { readonly [variable: string]: string }
+  }
+}
+
 /** One sentence saying how wide the run goes, where each width came from, and where the run is counted. */
 export const widthsSentence = (input: { readonly widths: CheckWidths; readonly run: HostRun }): string => {
   const { widths, run } = input

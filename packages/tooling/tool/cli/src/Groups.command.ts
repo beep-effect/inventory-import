@@ -293,6 +293,7 @@ const groups = {
           mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
           mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           repo
         },
         { concurrency: 1 }
@@ -305,7 +306,7 @@ const groups = {
             loaded.mergeCheck.MergeCheckLive,
             loaded.sources.SessionSourcesLive,
             loaded.checkedOut.CheckedOutLive
-          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
+          ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.pr.prCommand)(call))
     ),
   purge: (call: Call) =>
