@@ -13,11 +13,15 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as McpClient from "effect/ai/McpClient"
+import type { McpClientError } from "effect/ai/McpClientError"
+import * as McpProtocol from "effect/ai/McpProtocol"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -32,6 +36,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { DuckDBInstance } from "@duckdb/node-api"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
+import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
@@ -78,7 +83,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       | S.SchemaError
       | PlatformError.PlatformError
       | TransferStopped
-      | RebuildStopped,
+      | RebuildStopped
+      | McpClientError,
       | Scope.Scope
       | Path.Path
       | FileSystem.FileSystem
@@ -278,17 +284,89 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       }
       const stale = `${url}/rebuild/current?generation=${generation}`
       strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)
+      const hashed = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))
+      const digest = Hex.encode(new Uint8Array(hashed))
+      const createdReader = yield* Effect.promise(() =>
+        worker.dispatchFetch(`${url}/witness/readers`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${admin}`, "content-type": "application/json" },
+          body: `{"writer":"${digest}"}`
+        })
+      )
+      strictEqual(createdReader.status, 200)
+      const readToken = yield* Effect.promise(() => createdReader.text())
+      const witness = `${url}/witness/current?repository=example/project`
+      strictEqual((yield* call({ method: "GET", target: witness, credential: readToken })).status, 200)
+      strictEqual((yield* call({ method: "GET", target: witness, credential: token })).status, 401)
+      strictEqual((yield* call({ method: "GET", target: list, credential: readToken })).status, 401)
+      strictEqual(
+        (yield* call({ method: "PUT", target: evidence, credential: readToken, body: "refused" })).status,
+        401
+      )
+      strictEqual(
+        (yield* call({
+          method: "GET",
+          target: `${url}/witness/current?repository=example/other`,
+          credential: readToken
+        })).status,
+        403
+      )
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const transport = yield* McpClient.stdio({
+            command: ChildProcess.make("bun", ["run", "beep", "agents", "mcp", "--repository", "example/project"], {
+              cwd: path.resolve(import.meta.dirname, "../../../../.."),
+              extendEnv: true,
+              stderr: "inherit",
+              env: { HOME: root, AGENT_RECORD_READ: readToken }
+            }),
+            protocol: McpProtocol.v2025_11_25
+          })
+          const client = yield* McpClient.make({ name: "synthetic-witness-client", version: "1.0.0" }).pipe(
+            Effect.provideService(McpClient.Transport, transport)
+          )
+          const tools = yield* client.listTools()
+          deepStrictEqual(
+            A.map(tools, (tool) => tool.name),
+            ["witness_sql"]
+          )
+          const tool = A.head(tools)
+          if (O.isNone(tool)) return
+          const selected = tool.value
+          const rows = yield* client.callTool({
+            tool: selected,
+            schema: WitnessSqlResult,
+            arguments: { sql: "SELECT repository, session.sessionId FROM session" }
+          })
+          deepStrictEqual(rows.rows, [["example/project", "invented"]])
+          const output = path.join(root, "disallowed.csv")
+          for (const sql of [
+            "INSERT INTO session SELECT * FROM session",
+            "DELETE FROM session",
+            `COPY session TO '${output}'`,
+            `ATTACH '${path.join(root, "disallowed.duckdb")}'`
+          ]) {
+            const rejected = yield* client.callTool({ tool: selected, arguments: { sql } })
+            assertTrue(rejected.isError === true)
+            assertTrue(
+              A.some(rejected.content, (part) => part.type === "text" && Str.includes("SELECT")(part.text)),
+              `${sql}: ${A.map(rejected.content, (part) => (part.type === "text" ? part.text : part.type))}`
+            )
+          }
+          const exported = yield* fs.exists(output)
+          assertTrue(!exported)
+        })
+      )
       const rotated = fake()
       yield* Effect.promise(() => worker.setOptions(options(rotated)))
       strictEqual((yield* call({ method: "GET", target: list, credential: rebuildSecret })).status, 401)
       strictEqual((yield* call({ method: "GET", target: list, credential: rotated })).status, 200)
       strictEqual((yield* put("still enrolled")).status, 409)
-      const hashed = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))
-      const digest = Hex.encode(new Uint8Array(hashed))
       const revoke = `${url}/writers/${digest}`
       strictEqual((yield* call({ method: "DELETE", target: revoke, credential: token })).status, 401)
       strictEqual((yield* call({ method: "DELETE", target: revoke, credential: admin })).status, 204)
       strictEqual((yield* put("revoked")).status, 401)
+      strictEqual((yield* call({ method: "GET", target: witness, credential: readToken })).status, 401)
       yield* fs.rename(path.join(root, "sent", run), folder)
       const rejected = yield* Effect.result(deliver)
       assertFailure(

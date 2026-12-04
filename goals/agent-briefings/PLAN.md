@@ -12,7 +12,7 @@ description: The five steps of the agent-briefings goal, a pull request each, an
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The MCP server, a command of the CLI on the agent's machine, with one tool: read-only SQL over the tables; Benjamin's: whether a reader other than the MCP server on an enrolled machine is let in, and how | `agent-record` 5, `agent-outcomes` 5 | todo |
+| 1 | The MCP server, a command of the CLI on the agent's machine, with one tool: read-only SQL over the tables; Benjamin's: whether a reader other than the MCP server on an enrolled machine is let in, and how | `agent-record` 5, `agent-outcomes` 5 | done [evidence](history/2026-12-03-step-1-witness-sql.md) |
 | 2 | Briefings built on a schedule for each package and each skill from events with a stated link only, each stamped with when it was built and what it could not see; a second tool serves them | 1, `agent-outcomes` 6 | todo |
 | 3 | What was read: which briefings a session read, taken afterwards from that session's own tool calls | 2 | todo |
 | 4 | Export to a viewer: `bun run beep agents view <session>` starts a viewer locally and sends it the session as OpenTelemetry spans | `agent-record` 5 | done [evidence](history/2026-12-03-step-4-local-viewer.md) |
