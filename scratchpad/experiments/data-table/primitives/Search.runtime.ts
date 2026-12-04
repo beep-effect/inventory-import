@@ -24,13 +24,24 @@ import type { TableQuery } from "../table/TableQuery.ts"
  */
 export type Searched = React.ComponentProps<typeof BoxScope.Provider>["value"]["table"]
 
-// A listener as the box hands it: a function, or an observer with `next`.
-const listenerOf = (listener: unknown): ((search: string) => void) =>
-  P.isFunction(listener)
-    ? (search) => listener(search)
-    : P.hasProperty(listener, "next") && P.isFunction(listener.next)
-      ? (search) => (listener.next as (value: string) => void)(search)
-      : () => undefined
+// A listener as the box hands it: a function, or an observer with `next` (called on the observer, as it expects);
+// anything else hears nothing.
+const listenerOf = (listener: unknown): ((search: string) => void) => {
+  if (P.isFunction(listener)) {
+    return (search) => {
+      Reflect.apply(listener, undefined, [search])
+    }
+  }
+  if (P.hasProperty(listener, "next")) {
+    const next = listener.next
+    if (P.isFunction(next)) {
+      return (search) => {
+        Reflect.apply(next, listener, [search])
+      }
+    }
+  }
+  return () => undefined
+}
 
 /**
  * The query's search as the box reads a table's: `get` the words held now, `subscribe` to hear them change (another
