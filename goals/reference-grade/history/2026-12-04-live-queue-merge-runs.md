@@ -367,3 +367,5 @@ The next two queue merges follow `3e50fcd0` in first-parent order. Both timeline
 
 [Rule suite 5580977122](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5580977122)
 recorded `reference` advancing from `3e50fcd0` to `ae49b844`. The remote ref matched #1096's passing push.
+[Rule suite 5581011228](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581011228)
+then recorded the advance from `ae49b844` to `5ff6c87b`. The remote ref matched #1098's passing push.
