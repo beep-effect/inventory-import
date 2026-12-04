@@ -37,6 +37,8 @@ import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
 /**
+ * The possible ways to settle a field that needs attention.
+ *
  * @category models
  */
 export type Wrong = Data.TaggedEnum<{

@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -44,27 +45,35 @@ describe("proposal schemas", () => {
 
 it.effect("group keys keep punctuation and older values", () => {
   const codec = new TestSchema.Asserts(ProposalGroupKey)
+  const group = ProposalGroup.cases
+  const keys: ReadonlyArray<readonly [string, ProposalGroup]> = [
+    ["name:form", group.Form.make({ field: "name" })],
+    ["name:first:second:form", group.ValueForm.make({ field: "name", value: "first:second" })],
+    ["sku:capitals", group.CapitalSku.make({})],
+    ["category:first:second:near", group.NearCategory.make({ value: "first:second" })],
+    ["quantityOnHand:thousands", group.Thousands.make({ field: "quantityOnHand" })],
+    ["unitCost:decimal-comma", group.DecimalComma.make({})],
+    ["firstReceivedOn:day-first", group.DayFirst.make({ field: "firstReceivedOn" })],
+    ["firstReceivedOn:month-first", group.MonthFirst.make({ field: "firstReceivedOn" })],
+    ["name:ask:first:second", group.Ask.make({ field: "name", text: "first:second" })],
+    ["name:suggested:row-9", group.Suggested.make({ field: "name", row: "row-9" })],
+    ["discontinued:ask:row-9", group.Discontinued.make({ row: "row-9" })],
+    ["vendors:preferred:row-9", group.Preferred.make({ row: "row-9" })],
+    ["original", group.Legacy.make({ key: "original" })],
+    ["unknown:form", group.Legacy.make({ key: "unknown:form" })],
+    ["name:original", group.Legacy.make({ key: "name:original" })]
+  ]
   return Effect.all(
-    [
-      codec
-        .decoding()
-        .succeedEffect("name:ask:first:second", ProposalGroup.cases.Ask.make({ field: "name", text: "first:second" })),
-      codec.decoding().succeedEffect("discontinued:ask:row-9", ProposalGroup.cases.Discontinued.make({ row: "row-9" })),
-      codec.decoding().succeedEffect("vendors:preferred:row-9", ProposalGroup.cases.Preferred.make({ row: "row-9" })),
-      codec
-        .encoding()
-        .succeedEffect(
-          ProposalGroup.cases.ValueForm.make({ field: "name", value: "first:second" }),
-          "name:first:second:form"
-        ),
-      codec.decoding().succeedEffect("original", ProposalGroup.cases.Legacy.make({ key: "original" }))
-    ],
+    A.flatMap(keys, ([key, value]) => [
+      codec.decoding().succeedEffect(key, value),
+      codec.encoding().succeedEffect(value, key)
+    ]),
     { discard: true, concurrency: 1 }
   )
 })
 
 it.effect(
-  "a proposal's suggestion id is optional on the wire",
+  "reads the existing flat proposal flags as tagged cases",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const id = SuggestionId.make("00000000-0000-4000-8000-000000000003")
     const traits = {
@@ -86,5 +95,19 @@ it.effect(
       Proposal.make({ ...traits, reading: ProposalReading.cases.Question.make({}) })
     )
     expect(withoutId).not.toHaveProperty("suggestionId")
+
+    const read = S.decodeEffect(Proposal)
+    expect((yield* read(withId)).reading).toEqual(
+      ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" })
+    )
+    expect((yield* read(withoutId)).reading).toEqual(ProposalReading.cases.Question.make({}))
+    expect((yield* read({ ...withoutId, confidence: "High", lossless: true })).reading).toEqual(
+      ProposalReading.cases.Form.make({})
+    )
+    expect((yield* read({ ...withoutId, confidence: "Medium" })).reading).toEqual(ProposalReading.cases.Likely.make({}))
+    const legacy = { ...withId, lossless: true, alternatives: ["Pin"] }
+    const decoded = yield* read(legacy)
+    expect(ProposalReading.guards.Legacy(decoded.reading)).toBe(true)
+    expect(yield* S.encodeEffect(Proposal)(decoded)).toEqual(legacy)
   })
 )
