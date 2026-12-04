@@ -309,6 +309,19 @@ export const setJoin: {
 } = dual(2, (query: TableQuery, join: Join): TableQuery => withChips(query, join, conditionsOf(query)))
 
 /**
+ * Sets the conditions and how they join, the sort and the search kept: the filter menu writes its rows this way (a
+ * row added, changed, removed or dragged). None leaves no filter.
+ *
+ * @category rules
+ */
+export const withConditions: {
+  (join: Join, filters: ReadonlyArray<ObjectFilter>): (query: TableQuery) => TableQuery
+  (query: TableQuery, join: Join, filters: ReadonlyArray<ObjectFilter>): TableQuery
+} = dual(3, (query: TableQuery, join: Join, filters: ReadonlyArray<ObjectFilter>): TableQuery =>
+  withChips(query, join, filters)
+)
+
+/**
  * Removes every chip; the sort and the search are kept.
  *
  * @category rules
@@ -419,6 +432,143 @@ export const setFacet: {
 })
 
 // -----------------------------------------------------------------------------
+// The slider and the calendar
+// -----------------------------------------------------------------------------
+
+// The first condition of the query a quick control owns on a property: one that reads back as one of its operators
+// there, and its place among the conditions.
+const ownedBy = (
+  query: TableQuery,
+  property: PropertyApiName,
+  operators: ReadonlyArray<ConditionOperator>
+): O.Option<{ readonly index: number; readonly condition: Condition }> =>
+  A.findFirst(conditionsOf(query), (filter, index) =>
+    pipe(
+      fromFilter(filter, {}),
+      O.filter((condition) => condition.property === property && A.contains(operators, condition.operator)),
+      O.map((condition) => ({ index, condition }))
+    )
+  )
+
+// Writes a quick control's condition in its place: added at the end when it had none, removed when there is none
+// now, the other conditions and the join kept.
+const setOwned = (
+  query: TableQuery,
+  property: PropertyApiName,
+  operators: ReadonlyArray<ConditionOperator>,
+  next: O.Option<Condition>
+): TableQuery =>
+  O.match(ownedBy(query, property, operators), {
+    onNone: () => O.match(next, { onNone: () => query, onSome: (condition) => addCondition(query, toFilter(condition)) }),
+    onSome: ({ index }) =>
+      O.match(next, {
+        onNone: () => removeCondition(query, index),
+        onSome: (condition) => replaceCondition(query, index, toFilter(condition))
+      })
+  })
+
+const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
+
+/**
+ * The range today's slider shows chosen on a property: the first "is between" on it, as its two ends.
+ *
+ * @category rules
+ */
+export const rangeChosen: {
+  (property: PropertyApiName): (query: TableQuery) => O.Option<readonly [ScalarValue, ScalarValue]>
+  (query: TableQuery, property: PropertyApiName): O.Option<readonly [ScalarValue, ScalarValue]>
+} = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<readonly [ScalarValue, ScalarValue]> =>
+  O.flatMap(ownedBy(query, property, rangeOperators), ({ condition }) =>
+    Condition.guards.Two(condition) ? O.some([condition.from, condition.to] as const) : O.none()
+  )
+)
+
+/**
+ * Sets the range today's slider writes on a property: an "is between" of its two ends in place of the one it wrote,
+ * or none, which removes it.
+ *
+ * @category rules
+ */
+export const setRange: {
+  (property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): (query: TableQuery) => TableQuery
+  (query: TableQuery, property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): TableQuery
+} = dual(
+  3,
+  (query: TableQuery, property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): TableQuery =>
+    setOwned(
+      query,
+      property,
+      rangeOperators,
+      O.map(range, ([from, to]) => Condition.cases.Two.make({ property, operator: "Between", from, to }))
+    )
+)
+
+const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
+
+/**
+ * The days today's calendar filter shows chosen on a property: one day ("is"), or a first and a last ("is between").
+ *
+ * @category rules
+ */
+export const daysChosen: {
+  (property: PropertyApiName): (
+    query: TableQuery
+  ) => O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  (
+    query: TableQuery,
+    property: PropertyApiName
+  ): O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+} = dual(2, (query: TableQuery, property: PropertyApiName) =>
+  O.flatMap(ownedBy(query, property, dayOperators), ({ condition }) =>
+    Condition.match(condition, {
+      None: () => O.none(),
+      One: ({ value }) => O.some({ from: value, to: O.none<ScalarValue>() }),
+      Two: ({ from, to }) => O.some({ from, to: O.some(to) }),
+      Several: () => O.none()
+    })
+  )
+)
+
+/**
+ * Sets the days today's calendar filter writes on a property: one day as "is", a first and a last as "is between"
+ * (the same day twice is one day, as today's), none removes it.
+ *
+ * @category rules
+ */
+export const setDays: {
+  (
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  ): TableQuery
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  ): TableQuery =>
+    setOwned(
+      query,
+      property,
+      dayOperators,
+      O.map(days, ({ from, to }) =>
+        O.match(
+          O.filter(to, (last) => last !== from),
+          {
+            onNone: (): Condition => Condition.cases.One.make({ property, operator: "Is", value: from }),
+            onSome: (last): Condition => Condition.cases.Two.make({ property, operator: "Between", from, to: last })
+          }
+        )
+      )
+    )
+)
+
+// -----------------------------------------------------------------------------
 // The sort
 // -----------------------------------------------------------------------------
 
@@ -488,6 +638,50 @@ export const addSortKey: {
     O.isSome(indexOf(query, property))
       ? query
       : withParts(query, { orderBy: A.append(query.orderBy, key(property, "Asc")) })
+)
+
+/**
+ * Sets the sort keys as the sort menu lists them (a drag, a change of field or of direction, a key removed).
+ *
+ * @category rules
+ */
+export const setOrderBy: {
+  (orderBy: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
+  (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery
+} = dual(2, (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery => withParts(query, { orderBy }))
+
+/**
+ * The sort menu's change of one key: the key on a property given another property or direction, in its place, as
+ * today's `onSortUpdate`. A property already sorted elsewhere changes nothing (today's list never offers it).
+ *
+ * @category rules
+ */
+export const updateSortKey: {
+  (
+    property: PropertyApiName,
+    next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
+  ): TableQuery
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
+  ): TableQuery =>
+    next.property !== undefined && next.property !== property && O.isSome(indexOf(query, next.property))
+      ? query
+      : withParts(query, {
+          orderBy: A.map(query.orderBy, (ordering) =>
+            ordering.property === property
+              ? key(next.property ?? ordering.property, next.direction ?? directionOf(ordering))
+              : ordering
+          )
+        })
 )
 
 /**
@@ -610,7 +804,8 @@ export const conditionKindOf = (definition: PropertyDefinition): ConditionKind =
           String: (): ConditionKind => "Text",
           Date: (): ConditionKind => "Date",
           Timestamp: (): ConditionKind => "Date",
-          Array: (): ConditionKind => "List",
+          // A list of groups of fields has no value a person can pick: it is said empty or not, as a group is.
+          Array: ({ elementType }): ConditionKind => (PropertyType.guards.Struct(elementType) ? "Fields" : "List"),
           Struct: (): ConditionKind => "Fields"
         },
         (): ConditionKind => "Number"
@@ -640,16 +835,32 @@ const inputsFor: { readonly [K in ConditionOperator]: ReadonlyArray<FilterInput>
 
 /**
  * The operators a column offers, in today's order for its kind, each one its kit entry gives an input for. "Is empty"
- * and "is not empty" are offered on every kind today offers them on, a required column too (today's table does).
+ * and "is not empty" are offered on every kind today offers them on, a required column too (today's table does). The
+ * kind is the property's own unless a screen says otherwise (today's Items lists the unit's values, `variant:
+ * "select"`).
  *
  * @category rules
  */
 export const operatorsFor = (
   column: Pick<ResolvedColumn<never>, "filters" | "property">
-): ReadonlyArray<ConditionOperator> =>
-  A.filter(operatorOrder[conditionKindOf(column.property.definition)], (operator: ConditionOperator) =>
-    A.some(inputsFor[operator], (input) => A.contains(column.filters, input))
-  )
+): ReadonlyArray<ConditionOperator> => operatorsAs(column, conditionKindOf(column.property.definition))
+
+/**
+ * The operators a column offers when a screen reads it as another kind than its property's own: today's Items lists
+ * the unit's values (`variant: "select"`), so the unit offers "has any of" where its text would offer "contains".
+ *
+ * @category rules
+ */
+export const operatorsAs: {
+  (kind: ConditionKind): (column: Pick<ResolvedColumn<never>, "filters" | "property">) => ReadonlyArray<ConditionOperator>
+  (column: Pick<ResolvedColumn<never>, "filters" | "property">, kind: ConditionKind): ReadonlyArray<ConditionOperator>
+} = dual(
+  2,
+  (column: Pick<ResolvedColumn<never>, "filters" | "property">, kind: ConditionKind): ReadonlyArray<ConditionOperator> =>
+    A.filter(operatorOrder[kind], (operator: ConditionOperator) =>
+      A.some(inputsFor[operator], (input) => A.contains(column.filters, input))
+    )
+)
 
 // The data types whose operand is written as the text typed: their digits or their day are kept exactly.
 const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Timestamp", "String"]))

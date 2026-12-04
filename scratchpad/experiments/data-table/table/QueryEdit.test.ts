@@ -8,6 +8,7 @@ import * as Str from "effect/String"
 
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import {
@@ -28,17 +29,24 @@ import {
   conditionOfDraft,
   conditionsOf,
   cycleSort,
+  daysChosen,
   facetChosen,
   fromFilter,
   joinOf,
   operandOf,
   operatorsFor,
+  rangeChosen,
   removeCondition,
   removeSortKey,
   removeSortOf,
   reverseSortKey,
+  setDays,
   setFacet,
   setJoin,
+  setOrderBy,
+  setRange,
+  updateSortKey,
+  withConditions,
   setSearch,
   sortFirst,
   sortPriority,
@@ -398,5 +406,73 @@ describe("the quick facets", () => {
     const busy = pipe(TableQuery.empty, addCondition(supplies), setSearch("steel"), sortFirst(name("name"), "Asc"))
     const reset = clearAll(busy)
     expect([reset.where, reset.search, reset.orderBy]).toEqual([O.none(), "", busy.orderBy])
+  })
+})
+
+describe("the slider and the calendar", () => {
+  const qty = name("quantityOnHand")
+  const day = name("firstReceivedOn")
+
+  it("writes the slider's range as one 'is between' in its place, reads it back, and removes it", () => {
+    const start = addCondition(TableQuery.empty, toFilter(several("category", "IsAnyOf", ["Supplies"])))
+    const ranged = setRange(start, qty, O.some([10, 500] as const))
+    expect(conditionsOf(ranged)).toEqual([
+      toFilter(several("category", "IsAnyOf", ["Supplies"])),
+      toFilter(two("quantityOnHand", "Between", 10, 500))
+    ])
+    expect(rangeChosen(ranged, qty)).toEqual(O.some([10, 500]))
+    const moved = setRange(ranged, qty, O.some([20, 30] as const))
+    expect(conditionsOf(moved)[1]).toEqual(toFilter(two("quantityOnHand", "Between", 20, 30)))
+    expect(conditionsOf(setRange(moved, qty, O.none()))).toEqual([toFilter(several("category", "IsAnyOf", ["Supplies"]))])
+  })
+
+  it("writes one day as 'is', a first and last day as 'is between', the same day twice as one day", () => {
+    const oneDay = setDays(TableQuery.empty, day, O.some({ from: "2024-01-03", to: O.none() }))
+    expect(conditionsOf(oneDay)).toEqual([toFilter(one("firstReceivedOn", "Is", "2024-01-03"))])
+    const range = setDays(oneDay, day, O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
+    expect(conditionsOf(range)).toEqual([toFilter(two("firstReceivedOn", "Between", "2024-01-03", "2024-02-01"))])
+    expect(daysChosen(range, day)).toEqual(O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
+    expect(conditionsOf(setDays(range, day, O.some({ from: "2024-01-03", to: O.some("2024-01-03") })))).toEqual([
+      toFilter(one("firstReceivedOn", "Is", "2024-01-03"))
+    ])
+    expect(O.isNone(setDays(range, day, O.none()).where)).toBe(true)
+  })
+})
+
+describe("the sort menu", () => {
+  const key = (property: string, direction: "Asc" | "Desc") =>
+    PropertyOrdering.make({ property: name(property), direction: O.some(direction) })
+
+  it("changes a key's field or direction in its place, and never sorts one field twice", () => {
+    const sorted = setOrderBy(TableQuery.empty, [key("category", "Asc"), key("unitCost", "Desc")])
+    expect(updateSortKey(sorted, name("category"), { property: name("name") }).orderBy).toEqual([
+      key("name", "Asc"),
+      key("unitCost", "Desc")
+    ])
+    expect(updateSortKey(sorted, name("unitCost"), { direction: "Asc" }).orderBy).toEqual([
+      key("category", "Asc"),
+      key("unitCost", "Asc")
+    ])
+    expect(updateSortKey(sorted, name("category"), { property: name("unitCost") })).toBe(sorted)
+  })
+
+  it("keeps the filter and the search when the keys are set in a new order", () => {
+    const query = TableQuery.make({ where: O.some(Filter.eq("category", "Supplies")), search: "tape" })
+    const next = setOrderBy(query, [key("unitCost", "Desc"), key("category", "Asc")])
+    expect([next.where, next.search, next.orderBy]).toEqual([
+      query.where,
+      "tape",
+      [key("unitCost", "Desc"), key("category", "Asc")]
+    ])
+  })
+})
+
+describe("the filter menu's conditions", () => {
+  it("writes the conditions under the join it is given, and none as no filter", () => {
+    const a = Filter.eq("category", "Supplies")
+    const b = Filter.lt("quantityOnHand", 500)
+    expect(withConditions(TableQuery.empty, "Or", [a, b]).where).toEqual(O.some(Filter.some([a, b])))
+    expect(withConditions(TableQuery.empty, "And", [a]).where).toEqual(O.some(Filter.every([a])))
+    expect(O.isNone(withConditions(TableQuery.make({ where: O.some(a) }), "And", []).where)).toBe(true)
   })
 })
