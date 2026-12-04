@@ -31,22 +31,29 @@ import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } fr
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
 
 /**
- * The one field of a `package.json` the law must tell absent from empty: `exports`.
+ * The manifest fields that declare imports and runnable entry points.
  *
  * @category schemas
  */
 export class ExportsField extends S.Opaque<ExportsField, { readonly brand: unique symbol }>()(
   S.Struct({
+    bin: S.Union([S.String, S.Record(S.String, S.String)]).pipe(
+      S.annotateKey({ description: "The executable entry point or names and paths of executable entry points" }),
+      S.OptionFromOptionalKey
+    ),
     exports: S.Record(S.String, S.Unknown).pipe(
       S.annotateKey({ description: "The export map, entry to target; absent when the package closes nothing" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annotate("ExportsField", { description: "A package.json's exports field, absent or present" }))
+  }).pipe(
+    $I.annotate("ExportsField", { description: "The manifest fields that declare imports and executable entries" })
+  )
 ) {}
 
 /** The encoded value of `ExportsField`, written out. */
 export declare namespace ExportsField {
   export interface Encoded {
+    readonly bin?: string | { readonly [x: string]: string }
     readonly exports?: { readonly [x: string]: unknown }
   }
 }
@@ -125,12 +132,30 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
     ({ target }) => Effect.map(repo.exists(repo.join(workspace.dir, target)), (there) => !there),
     { concurrency: 1 }
   )
+  const hostEntry = "src/bin.main.ts"
+  const hostProgram =
+    O.contains(layer, "host") &&
+    A.some(files, (file) => file.code && file.within === hostEntry) &&
+    O.exists(field.bin, (bin) => {
+      const entries = P.isString(bin) ? [bin] : R.values(bin)
+      return (
+        A.isReadonlyArrayNonEmpty(entries) &&
+        A.every(entries, (target) => target === hostEntry || target === `./${hostEntry}`)
+      )
+    }) &&
+    O.exists(field.exports, (exports) =>
+      A.every(
+        R.toEntries(exports),
+        ([key, target]) => key === "./package.json" || A.isReadonlyArrayEmpty(targetsOf(target))
+      )
+    )
   return {
     dir,
     name: workspace.manifest.name,
     exports: field.exports,
     manifest,
     layer,
+    hostProgram,
     ui: !O.contains(layer, "app") && O.isSome(uiPackageOf({ dir, family, layer: declared })),
     vendored: yield* repo.exists(repo.join(workspace.dir, "vendor.json")),
     missing: A.dedupe(A.map(missing, ({ key }) => key)),

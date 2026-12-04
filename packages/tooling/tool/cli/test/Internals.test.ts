@@ -168,6 +168,31 @@ describe("laws internals", () => {
   )
 
   it.effect(
+    "classifies a canonical executable host with no source exports as a program",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const folder = "packages/briefings/host"
+      const manifest = {
+        name: "@t/briefing-host",
+        exports: { "./package.json": "./package.json" },
+        beep: { family: "context", context: "briefings", layer: "host" }
+      }
+      const source: Tree = {
+        [`${folder}/src/bin.main.ts`]: 'import { serve } from "./Briefing.mcp.ts"\nserve()\n',
+        [`${folder}/src/Briefing.mcp.ts`]: "export const serve = () => undefined\n"
+      }
+      const inspect = (bin: string) =>
+        inTree(
+          { ...source, [`${folder}/package.json`]: json({ ...manifest, bin: { briefings: bin } }) },
+          report(only("unexported-public"))
+        )
+      const program = yield* inspect("./src/bin.main.ts")
+      expect(A.filter(printed(program), Str.startsWith("out: unexported-public "))).toEqual([])
+      const other = yield* inspect("./src/nested/bin.main.ts")
+      expect(A.filter(printed(other), Str.startsWith("out: unexported-public "))).toHaveLength(2)
+    })
+  )
+
+  it.effect(
     "a null entry closes an internal folder to a pattern key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const closed: Tree = {

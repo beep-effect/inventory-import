@@ -76,6 +76,8 @@ export interface PackageRead {
   /** The text of its `package.json`, for the line of a key. */
   readonly manifest: string
   readonly layer: O.Option<Layer>
+  /** A host run through its canonical CLI entry with no importable source modules. */
+  readonly hostProgram: boolean
   /** A UI package, where private means "not in `exports`". */
   readonly ui: boolean
   /** A package vendored whole: it has a `vendor.json`. */
@@ -597,6 +599,7 @@ const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 /** A library whose keys are all exact: the one family PS-14 binds. */
 const exactLibrary = (pkg: PackageRead): boolean =>
   !pkg.ui &&
+  !pkg.hostProgram &&
   !O.exists(pkg.layer, (layer) => A.contains(programLayers, layer)) &&
   O.exists(pkg.exports, (exports) =>
     A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))

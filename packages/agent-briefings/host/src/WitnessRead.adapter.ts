@@ -19,6 +19,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
+import type { Briefing, BriefingSubject } from "@beep/agent-record-model/Briefing"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { WitnessPartition } from "@beep/agent-record-model/WitnessReadApi"
@@ -42,7 +43,9 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
   readonly worker: string
   readonly token: Redacted.Redacted<string>
 }): Effect.fn.Return<
-  WitnessSqlShape,
+  WitnessSqlShape & {
+    readonly briefing: (subject: BriefingSubject) => Effect.Effect<Briefing, WitnessSqlRefused>
+  },
   WitnessSqlRefused,
   FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | Scope.Scope
 > {
@@ -87,6 +90,16 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
   const context = yield* Layer.build(witnessSqlLayer(snapshot))
   const reader = Context.get(context, WitnessSql)
   return {
+    briefing: (subject) =>
+      witness
+        .briefing({ query: { repository: input.repository, generation, ...subject } })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "NotFound"
+              ? WitnessSqlRefused.make({ reason: "No briefing has been built for that package or skill." })
+              : unavailable()
+          )
+        ),
     query: Effect.fn("witness.query")(function* (request): Effect.fn.Return<WitnessSqlResult, WitnessSqlRefused> {
       const published = yield* current
       if (published.generation !== generation) {

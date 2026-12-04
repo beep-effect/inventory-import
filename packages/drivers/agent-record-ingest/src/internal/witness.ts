@@ -14,12 +14,13 @@ import * as Hex from "effect/encoding/Hex"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
+import { Briefing } from "@beep/agent-record-model/Briefing"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { WriterGrant } from "@beep/agent-record-model/Ingest"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
-import { witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
+import { briefingKey, witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential } from "./bucket.ts"
@@ -140,6 +141,14 @@ export const witnessHandlers = (env: IngestBindings) => {
       .handle("current", ({ request, query }) =>
         readable({ authorization: request.headers.authorization, ...query }).pipe(Effect.andThen(current))
       )
+      .handle("briefing", ({ request, query }) => {
+        const { kind, name, ...scope } = query
+        const key = briefingKey({ ...scope, subject: { kind, name } })
+        return select({ ...scope, authorization: request.headers.authorization }).pipe(
+          Effect.andThen(text(key)),
+          Effect.flatMap((body) => S.decodeEffect(S.fromJsonString(Briefing))(body).pipe(Effect.mapError(failed)))
+        )
+      })
       .handle(
         "list",
         Effect.fnUntraced(function* ({ request, query }): Effect.fn.Return<EvidencePage, ReaderFailure> {

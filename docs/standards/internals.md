@@ -29,7 +29,8 @@ held by review.
   opens every file its pattern fits; a **null key** has the target `null` and closes what it names.
 - **A public file** is a file under `src/` that a key opens. **An internal file** is a file under a folder named
   `internal/`, at any depth.
-- **A program** is a workspace that is run and not imported: the CLI, ontology and the apps.
+- **A program** is a workspace that is run and not imported: the CLI, ontology, apps and hosts with only a
+  `src/bin.main.ts` executable entry and no source exports.
 - **A UI package** is a slice's web package, the client, the review region, the kit, the form package and the app's
   web folder.
 

@@ -231,6 +231,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
 
 interface RebuildInput {
   readonly data: string
+  readonly observeUnread?: (repository: RepositoryName, source: string) => void
   readonly publishRepositoryPartition?: (input: {
     readonly repository: RepositoryName
     readonly table: WitnessTable
@@ -288,7 +289,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, publishRepositoryPartition } = input
+  const { data, publishRepositoryPartition, observeUnread } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const { segments, notices } = yield* collectEvidence(input)
@@ -311,6 +312,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       publish: O.fromUndefinedOr(publishRepositoryPartition)
     })
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
+    if (input.repository !== undefined && grouped.unread !== undefined) observeUnread?.(input.repository, key)
     for (const row of grouped.session ?? []) {
       if (WitnessRow.guards.session(row)) witnessedHarnesses = HashSet.add(witnessedHarnesses, row.session.harness)
     }

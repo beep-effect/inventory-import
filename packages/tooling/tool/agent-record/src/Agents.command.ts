@@ -32,6 +32,7 @@ import { helpTreeCommand } from "@beep/cli-help/Mount"
 import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
+import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
@@ -46,7 +47,7 @@ import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
-import { sharedRebuild } from "./SharedRebuild.task.ts"
+import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 import { viewCommand } from "./View.command.ts"
@@ -244,6 +245,35 @@ const mergeReportArgs = {
   data: Flag.String("data").pipe(Flag.withDescription("The local rebuilt record directory"), Flag.optional)
 }
 
+const buildBriefingsCommand = Command.make(
+  "build-briefings",
+  {
+    enrollment: Flag.String("enrollment").pipe(
+      Flag.withDescription("The rebuild machine's enrollment file"),
+      Flag.optional
+    ),
+    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
+  },
+  Effect.fnUntraced(function* (args) {
+    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
+    const enrollment = yield* readEnrollment(where.enrollment)
+    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+    const url = yield* urlOf(origin)
+    const publication = yield* publishSharedRebuild(url, ({ data, unread, publish }) =>
+      Effect.forEach(
+        enrollment.repositories,
+        ({ repository }) =>
+          buildRepositoryBriefings({ file: where.enrollment, data, enrollment, repository, unread, publish }),
+        { concurrency: 1, discard: true }
+      )
+    )
+    yield* Console.log(`Published Witness generation ${publication.generation} with private briefings.`)
+  }, Effect.scoped)
+).pipe(
+  Command.withDescription("Build private package and skill briefings as part of a new shared Witness generation."),
+  example({ does: "Rebuilds from private evidence and publishes briefings for the enrolled repositories" })
+)
+
 const mergeReportInput = Effect.fn("agents.mergeReportInput")(function* (args: {
   readonly repository: string
   readonly enrollment: O.Option<string>
@@ -298,6 +328,7 @@ export const agentsCommand = Command.make("agents").pipe(
       eraseCommand,
       viewCommand,
       briefingsCommand,
+      buildBriefingsCommand,
       scheduleCommand,
       outcomesCommand,
       linksCommand,

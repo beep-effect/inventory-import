@@ -20,18 +20,24 @@ import { DecisionState, agreementOf } from "../Decisions/Decisions.schema.ts"
 import { stateOf } from "../Decisions/Supersession.rules.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import { Frontmatter } from "./Corpus.schema.ts"
-import { enrolledHistory } from "./Units.task.ts"
+import { type EnrolledHistory, enrolledHistory } from "./Units.task.ts"
 
 /**
- * Emit one decision outcome row per regular decision file in the enrolled main tree.
+ * Read decision agreement and the corresponding declared document fields at the pinned commit.
  *
  * @category programs
  */
-export const decisionOutcomes = Effect.fn("docs.decisionOutcomes")(function* (input: {
-  readonly repository: string
-  readonly enrollment: string
-}): Effect.fn.Return<ReadonlyArray<string>, RepoError | S.SchemaError, Repo> {
-  const { git, merge: through, repository } = yield* enrolledHistory({ ...input, merge: O.none() })
+export const decisionRecords = Effect.fn("docs.decisionRecords")(function* ({
+  git,
+  merge: through,
+  repository
+}: EnrolledHistory): Effect.fn.Return<
+  ReadonlyArray<{
+    readonly outcome: DecisionOutcome
+    readonly frontmatter: ReturnType<typeof frontmatterOf>
+  }>,
+  RepoError
+> {
   const tree = yield* git(
     "ls-tree",
     "-rz",
@@ -48,7 +54,7 @@ export const decisionOutcomes = Effect.fn("docs.decisionOutcomes")(function* (in
   })
   return yield* Effect.forEach(
     decisions,
-    Effect.fnUntraced(function* (decision: string): Effect.fn.Return<string, RepoError | S.SchemaError> {
+    Effect.fnUntraced(function* (decision: string) {
       const text = yield* git("show", through + ":" + decision)
       const frontmatter = frontmatterOf(text)
       let agreement: Agreement = Agreement.Enum.Unknown
@@ -60,10 +66,27 @@ export const decisionOutcomes = Effect.fn("docs.decisionOutcomes")(function* (in
         )
         if (answered) agreement = agreementOf(choiceOf(fields).choice)
       }
-      return yield* S.encodeEffect(S.fromJsonString(DecisionOutcome))(
-        DecisionOutcome.make({ kind: "Decision", repository, through, decision, agreement })
-      )
+      return {
+        outcome: DecisionOutcome.make({ kind: "Decision", repository, through, decision, agreement }),
+        frontmatter
+      }
     }),
     { concurrency: 8 }
   )
+})
+
+/**
+ * Emit one decision outcome row per regular decision file in the enrolled main tree.
+ *
+ * @category programs
+ */
+export const decisionOutcomes = Effect.fn("docs.decisionOutcomes")(function* (input: {
+  readonly repository: string
+  readonly enrollment: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError | S.SchemaError, Repo> {
+  const history = yield* enrolledHistory({ ...input, merge: O.none() })
+  const records = yield* decisionRecords(history)
+  return yield* Effect.forEach(records, ({ outcome }) => S.encodeEffect(S.fromJsonString(DecisionOutcome))(outcome), {
+    concurrency: 1
+  })
 })

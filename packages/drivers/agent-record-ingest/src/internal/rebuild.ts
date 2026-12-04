@@ -13,10 +13,11 @@ import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
+import { Briefing } from "@beep/agent-record-model/Briefing"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
-import { witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
+import { briefingKey, witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential } from "./bucket.ts"
@@ -151,6 +152,24 @@ export const rebuildHandlers = (env: IngestBindings) => {
               : Effect.tryPromise({ try: () => object.value.text(), catch: failed }).pipe(
                   Effect.map((generation) => WitnessGeneration.make({ generation }))
                 )
+          )
+        )
+      )
+      .handle("briefing", ({ query, payload, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(S.encodeEffect(S.fromJsonString(Briefing))(payload)),
+          Effect.mapError((error) => (error._tag === "SchemaError" ? failed() : error)),
+          Effect.flatMap((body) =>
+            Effect.tryPromise({
+              try: () =>
+                bucket.put(briefingKey({ ...query, ...payload }), body, {
+                  onlyIf: { etagDoesNotMatch: "*" }
+                }),
+              catch: failed
+            })
+          ),
+          Effect.flatMap((stored) =>
+            O.isNone(O.fromNullOr(stored)) ? Effect.fail(HttpApiError.Conflict.make({})) : Effect.void
           )
         )
       )

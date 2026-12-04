@@ -9,6 +9,8 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -18,7 +20,8 @@ import type * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 
-import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
+import type { Briefing } from "@beep/agent-record-model/Briefing"
+import { GitHubLogin, MachineName, type RepositoryName } from "@beep/agent-record-model/Common"
 import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
 
@@ -39,9 +42,14 @@ const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunNa
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 
 /** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
-export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* (
-  url: string
-): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure, Services> {
+export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(
+  url: string,
+  build?: (input: {
+    readonly data: string
+    readonly unread: (repository: RepositoryName) => number
+    readonly publish: (briefing: Briefing) => Effect.Effect<void, RebuildStopped>
+  }) => Effect.Effect<void, E, R>
+): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure | E, Services | R> {
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const client = (yield* remote({ url, credential })).rebuild
   const previous = yield* client
@@ -81,9 +89,15 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     cursor = page.cursor
   } while (cursor !== undefined)
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
+  let unreadByRepository = HashMap.empty<RepositoryName, HashSet.HashSet<string>>()
   const summary = yield* rebuild({
     data,
     senders,
+    observeUnread: (repository, source) => {
+      unreadByRepository = HashMap.modifyAt(unreadByRepository, repository, (sources) =>
+        O.some(HashSet.add(O.getOrElse(sources, HashSet.empty<string>), source))
+      )
+    },
     publishRepositoryPartition: ({ file, repository, table, partition }) =>
       fs.readFile(file).pipe(
         Effect.flatMap((payload) => client.partition({ query: { generation, repository, table, partition }, payload })),
@@ -106,6 +120,18 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
       }
     }
   }
+  if (build !== undefined)
+    yield* build({
+      data,
+      unread: (repository) =>
+        O.map(HashMap.get(unreadByRepository, repository), HashSet.size).pipe(O.getOrElse(() => 0)),
+      publish: (payload) =>
+        client
+          .briefing({ query: { generation }, payload })
+          .pipe(
+            Effect.mapError(stopped("Could not store a private briefing. The previous generation is still current."))
+          )
+    })
   yield* client
     .publish({ query: { generation, ...(previous.generation === undefined ? {} : { previous: previous.generation }) } })
     .pipe(
