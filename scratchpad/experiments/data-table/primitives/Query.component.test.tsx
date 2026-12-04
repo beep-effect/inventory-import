@@ -18,7 +18,7 @@ import { NotOrderable } from "../core/Ordering/Ordering.policy.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
 import { itemsTable } from "../DataTable.data.ts"
 import { Condition } from "../table/Condition.ts"
-import type { ConditionOperator } from "../table/Condition.ts"
+import type { ConditionOperator, OneValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
 import { conditionOfDraft } from "../table/QueryEdit.rules.ts"
 import { OperandUnreadable } from "../table/QueryRefused.ts"
 import { TableQuery } from "../table/TableQuery.ts"
@@ -37,8 +37,12 @@ const table = Result.getOrThrow(itemsTable)
 const name = (text: string) => PropertyApiName.make(text)
 const column = (property: string) =>
   O.getOrThrow(A.findFirst(table.columns, (found) => found.property.name === property))
-const condition = (property: string, operator: ConditionOperator, values: ReadonlyArray<ScalarValue>) =>
-  Condition.make({ property: name(property), operator, values })
+const one = (property: string, operator: OneValueOperator, value: ScalarValue) =>
+  Condition.cases.One.make({ property: name(property), operator, value })
+const two = (property: string, operator: TwoValueOperator, from: ScalarValue, to: ScalarValue) =>
+  Condition.cases.Two.make({ property: name(property), operator, from, to })
+const several = (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<ScalarValue>) =>
+  Condition.cases.Several.make({ property: name(property), operator, values })
 
 // Drawn as the browser first receives it, under a registry of its own.
 const render = (node: React.ReactNode): string =>
@@ -60,12 +64,15 @@ const underFiveHundred = Filter.lte(name("quantityOnHand"), 499)
 describe("the toolbar's sentences", () => {
   it("say a chip in the column's words, a code in its owner's", () => {
     expect([
-      conditionSentence(column("category"), condition("category", "IsAnyOf", ["Supplies", "RawMaterials"])),
-      conditionSentence(column("quantityOnHand"), condition("quantityOnHand", "Between", [10, 1500])),
-      conditionSentence(column("name"), condition("name", "Contains", ["steel"])),
-      conditionSentence(column("unitCost"), condition("unitCost", "AtLeast", ["4.50"])),
-      conditionSentence(column("lotTracked"), condition("lotTracked", "Is", [true])),
-      conditionSentence(column("firstReceivedOn"), condition("firstReceivedOn", "IsNotSet", []))
+      conditionSentence(column("category"), several("category", "IsAnyOf", ["Supplies", "RawMaterials"])),
+      conditionSentence(column("quantityOnHand"), two("quantityOnHand", "Between", 10, 1500)),
+      conditionSentence(column("name"), one("name", "Contains", "steel")),
+      conditionSentence(column("unitCost"), one("unitCost", "AtLeast", "4.50")),
+      conditionSentence(column("lotTracked"), one("lotTracked", "Is", true)),
+      conditionSentence(
+        column("firstReceivedOn"),
+        Condition.cases.None.make({ property: name("firstReceivedOn"), operator: "IsNotSet" })
+      )
     ]).toEqual([
       "Category is any of supplies, raw-materials",
       "Quantity on hand is between 10 and 1,500",
@@ -112,7 +119,8 @@ describe("the toolbar's sentences", () => {
       said("Between", "unitCost", ["4.50", ""]),
       said("IsAnyOf", "category", []),
       said("OnOrAfter", "firstReceivedOn", ["2024-02-30"]),
-      said("IsSet", "firstReceivedOn", [])
+      said("IsSet", "firstReceivedOn", []),
+      said("Between", "quantityOnHand", ["500", "10"])
     ]).toEqual([
       "Type a whole number.",
       "written",
@@ -120,7 +128,8 @@ describe("the toolbar's sentences", () => {
       "Type both ends of the range.",
       "Choose at least one value.",
       "Type a day.",
-      "written"
+      "written",
+      "From must not be after To."
     ])
   })
 })
@@ -156,9 +165,9 @@ describe("the toolbar's primitives, as the browser receives them", () => {
     const second = render(<SortIndicator sorted={O.some({ index: 1, direction: "Desc" })} keys={2} />)
     const only = render(<SortIndicator sorted={O.some({ index: 0, direction: "Asc" })} keys={1} />)
     expect(second).toMatch(/>2<\/span>/)
-    expect(second).toContain("sorted descending, second")
+    expect(second).toContain("(sorted descending, 2 of 2)")
     expect(only).not.toMatch(/>1<\/span>/)
-    expect(only).toContain("sorted ascending, first")
+    expect(only).toContain("(sorted ascending)")
   })
 
   it("offer no sort on Tags, and Remove sort only on a sorted column", () => {
@@ -188,7 +197,7 @@ describe("the toolbar's primitives, as the browser receives them", () => {
 
   it("list the categories in the owner's words, the chip's own ticked", () => {
     const category = column("category")
-    const editing = O.some({ index: 0, condition: condition("category", "IsAnyOf", ["Supplies"]) })
+    const editing = O.some({ index: 0, condition: several("category", "IsAnyOf", ["Supplies"]) })
     const html = render(
       <Popover>
         <FilterPopupScope.Provider value={{ column: category, editing }}>
@@ -202,7 +211,7 @@ describe("the toolbar's primitives, as the browser receives them", () => {
       A.map((label) => pipe(Str.split(label, ">"), A.get(1), O.getOrElse(() => ""), Str.split("<"), A.headNonEmpty))
     )
     expect(labels).toEqual(["Condition", "raw-materials", "components", "finished-goods", "packaging", "supplies"])
-    expect(optionsOf(html)).toEqual(["contains", "starts with", "ends with", "is any of", "is none of"])
+    expect(optionsOf(html)).toEqual(["is any of", "is none of"])
     expect(Str.split(html, 'aria-checked="true"').length - 1).toBe(1)
   })
 

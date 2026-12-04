@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -92,37 +93,133 @@ export declare namespace Join {
 }
 
 /**
- * One condition of the filter bar: a property, an operator and the values it takes (none for "is set", two for "is
- * between", one or more for "is any of", one otherwise).
+ * The operators that take no value: "is not set", "is set".
  *
  * @category models
  */
-export class Condition extends S.Opaque<Condition, { readonly brand: unique symbol }>()(
-  S.Struct({
-    property: PropertyApiName.annotateKey({ description: "The property the condition tests." }),
-    operator: ConditionOperator.annotateKey({ description: "What the condition asks of the property." }),
-    values: S.Array(ScalarValue).annotateKey({ description: "The values the operator takes, in order." })
-  }).pipe(
-    $I.annotate("Condition", {
-      description: "One condition of the filter bar: a property, an operator and the values it takes."
-    })
-  )
-) {}
+export const NoValueOperator = ConditionOperator.pick(["IsNotSet", "IsSet"]).pipe(
+  $I.annotate("NoValueOperator", { description: "A filter condition's operator that takes no value." })
+)
 
 /**
- * Companion namespace for {@link Condition}.
+ * Runtime type of {@link NoValueOperator}.
  *
- * @category type-level
+ * @category models
  */
-export declare namespace Condition {
-  /**
-   * Encoded form of {@link Condition}.
-   *
-   * @category type-level
-   */
-  export interface Encoded {
-    readonly property: PropertyApiName.Encoded
-    readonly operator: ConditionOperator.Encoded
-    readonly values: ReadonlyArray<ScalarValue.Encoded>
+export type NoValueOperator = typeof NoValueOperator.Type
+
+
+/**
+ * The operators that take one value.
+ *
+ * @category models
+ */
+export const OneValueOperator = ConditionOperator.pick([
+  "Contains",
+  "StartsWith",
+  "EndsWith",
+  "AtLeast",
+  "AtMost",
+  "OnOrAfter",
+  "OnOrBefore",
+  "Is",
+  "Has"
+]).pipe($I.annotate("OneValueOperator", { description: "A filter condition's operator that takes one value." }))
+
+/**
+ * Runtime type of {@link OneValueOperator}.
+ *
+ * @category models
+ */
+export type OneValueOperator = typeof OneValueOperator.Type
+
+
+/**
+ * The operators that take both ends of a range.
+ *
+ * @category models
+ */
+export const TwoValueOperator = ConditionOperator.pick(["Between", "DateBetween"]).pipe(
+  $I.annotate("TwoValueOperator", { description: "A filter condition's operator that takes both ends of a range." })
+)
+
+/**
+ * Runtime type of {@link TwoValueOperator}.
+ *
+ * @category models
+ */
+export type TwoValueOperator = typeof TwoValueOperator.Type
+
+
+/**
+ * The operators that take one or more values chosen from a list.
+ *
+ * @category models
+ */
+export const SeveralValueOperator = ConditionOperator.pick(["IsAnyOf", "IsNoneOf"]).pipe(
+  $I.annotate("SeveralValueOperator", {
+    description: "A filter condition's operator that takes one or more values chosen from a list."
+  })
+)
+
+/**
+ * Runtime type of {@link SeveralValueOperator}.
+ *
+ * @category models
+ */
+export type SeveralValueOperator = typeof SeveralValueOperator.Type
+
+const property = PropertyApiName.annotateKey({ description: "The property the condition tests." })
+
+/**
+ * One condition of the filter bar: a property, an operator and exactly the values that operator takes, its case named
+ * by how many it takes (none, one, the two ends of a range, or one or more chosen). "is between" with one end, or
+ * "is set" with a value, cannot be made.
+ *
+ * @category models
+ */
+export const Condition = S.TaggedUnion({
+  None: {
+    property,
+    operator: NoValueOperator.annotateKey({ description: "What the condition asks of the property." })
+  },
+  One: {
+    property,
+    operator: OneValueOperator.annotateKey({ description: "What the condition asks of the property." }),
+    value: ScalarValue.annotateKey({ description: "The one value the operator takes." })
+  },
+  Two: {
+    property,
+    operator: TwoValueOperator.annotateKey({ description: "What the condition asks of the property." }),
+    from: ScalarValue.annotateKey({ description: "The range's start, kept." }),
+    to: ScalarValue.annotateKey({ description: "The range's end, kept." })
+  },
+  Several: {
+    property,
+    operator: SeveralValueOperator.annotateKey({ description: "What the condition asks of the property." }),
+    values: S.NonEmptyArray(ScalarValue).annotateKey({ description: "The values chosen, at least one." })
   }
-}
+}).pipe(
+  $I.annotate("Condition", {
+    description: "One condition of the filter bar: a property, an operator and exactly the values it takes."
+  })
+)
+
+/**
+ * Runtime type of {@link Condition}.
+ *
+ * @category models
+ */
+export type Condition = typeof Condition.Type
+
+/**
+ * The values a condition holds, in order: none, one, the two ends, or the values chosen.
+ *
+ * @category getters
+ */
+export const valuesOf: (condition: Condition) => ReadonlyArray<ScalarValue> = Condition.match({
+  None: () => A.empty(),
+  One: ({ value }) => A.of(value),
+  Two: ({ from, to }) => [from, to],
+  Several: ({ values }) => values
+})

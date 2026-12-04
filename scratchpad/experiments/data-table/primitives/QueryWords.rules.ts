@@ -9,18 +9,19 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { OperandFamily, PropertyOperator } from "../core/Filter/Filter.policy.ts"
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { operandType } from "../core/Property/Property.behavior.ts"
-import type { PropertySelector } from "../core/Property/Property.model.ts"
+import { PropertySelector } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
-import type { Condition } from "../table/Condition.ts"
+import { Condition, OneValueOperator } from "../table/Condition.ts"
 import type { Metadata } from "../table/Metadata.ts"
-import { DraftProblem, operatorArity } from "../table/QueryEdit.rules.ts"
-import type { Refusal } from "../table/QueryRefused.ts"
+import { DraftProblem } from "../table/QueryEdit.rules.ts"
+import { Refusal } from "../table/QueryRefused.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import { cellWords } from "./CellWords.data.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
@@ -36,8 +37,7 @@ export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "wo
 
 const kindOf = (column: NamedColumn): PropertyTypeKind => operandType(column.property.definition.dataType).type
 
-const isWhole = (kind: PropertyTypeKind): boolean =>
-  kind === "Integer" || kind === "Byte" || kind === "Short" || kind === "Long"
+const isWhole = S.is(PropertyTypeKind.pick(["Integer", "Byte", "Short", "Long"]))
 
 // One value as the chip says it: a code in its owner's words, a whole number with its separators, yes or no, and
 // anything else (a cost, a day, a word) as it was typed.
@@ -57,8 +57,8 @@ const valueWords = (column: NamedColumn, value: ScalarValue): string => {
 
 const quoted = (text: string): string => `“${text}”`
 
-// A small exhaustive switch over a string literal.
-const Match = <K extends string, B>(key: K, cases: { readonly [k in K]: () => B }): B => cases[key]()
+// The one-value operators whose value is free text, said in quotes.
+const isFreeText = S.is(OneValueOperator.pick(["Contains", "StartsWith", "EndsWith", "Has"]))
 
 /**
  * A chip's sentence: the column's label, the operator's words and the values, a code in its owner's words ("Category
@@ -70,14 +70,12 @@ export const conditionSentence: {
   (condition: Condition): (column: NamedColumn) => string
   (column: NamedColumn, condition: Condition): string
 } = dual(2, (column: NamedColumn, condition: Condition): string => {
-  const said = A.map(condition.values, (value) => valueWords(column, value))
-  const free = condition.operator === "Contains" || condition.operator === "StartsWith" ||
-    condition.operator === "EndsWith" || condition.operator === "Has"
-  const values = Match(operatorArity[condition.operator], {
+  const say = (value: ScalarValue) => valueWords(column, value)
+  const values = Condition.match(condition, {
     None: () => "",
-    One: () => A.join(free ? A.map(said, quoted) : said, ""),
-    Two: () => A.join(said, ` ${queryWords.and} `),
-    Several: () => A.join(said, ", ")
+    One: ({ operator, value }) => (isFreeText(operator) ? quoted(say(value)) : say(value)),
+    Two: ({ from, to }) => `${say(from)} ${queryWords.and} ${say(to)}`,
+    Several: ({ values: chosen }) => A.join(A.map(chosen, say), ", ")
   })
   return pipe(
     [column.label, queryWords.operators[condition.operator], values],
@@ -126,15 +124,21 @@ export const directionSentence: {
 })
 
 /**
- * What a screen reader hears of a sorted heading: "sorted ascending, first".
+ * What a screen reader hears of a sorted heading, after its label: "sorted ascending" for the one sort key, "sorted
+ * descending, 2 of 3" when several columns sort.
  *
  * @category rules
  */
-export const sortedSentence = ({ direction, index }: { readonly direction: SortDirection; readonly index: number }): string =>
-  `${direction === "Asc" ? queryWords.sortedAscending : queryWords.sortedDescending}, ${O.getOrElse(
-    A.get(queryWords.ordinals, index),
-    () => `${index + 1}`
-  )}`
+export const sortedSentence = (sorted: {
+  readonly direction: SortDirection
+  readonly index: number
+  readonly keys: number
+}): string => {
+  const way = sorted.direction === "Asc" ? queryWords.sortedAscending : queryWords.sortedDescending
+  return sorted.keys >= 2
+    ? `${way}, ${formatWhole(sorted.index + 1)} ${queryWords.of} ${formatWhole(sorted.keys)}`
+    : way
+}
 
 /**
  * The filter popup's problem under its field: "Type a whole number.", "Choose at least one value.".
@@ -146,7 +150,8 @@ export const problemSentence = (problem: DraftProblem): string =>
     Unreadable: ({ kind }) =>
       kind === "Boolean" ? queryWords.chooseYesOrNo : `${queryWords.typeA} ${cellWords.kinds[kind]}.`,
     NoneChosen: () => queryWords.chooseAtLeastOne,
-    OneEnd: () => queryWords.typeBothEnds
+    OneEnd: () => queryWords.typeBothEnds,
+    Reversed: () => queryWords.fromAfterTo
   })
 
 const portOperatorWords: { readonly [K in PropertyOperator]: string } = {
@@ -180,13 +185,12 @@ export const selectorLabel =
   (selector: PropertySelector | string): SelectorLabel => {
   const name = P.isString(selector)
     ? selector
-    : selector.type === "Property"
-      ? selector.apiName
-      : selector.type === "StructField"
-        ? selector.propertyApiName
-        : selector.type === "TitleProperty"
-          ? table.metadata.objectType.titleProperty
-          : table.metadata.objectType.primaryKey
+    : PropertySelector.match(selector, {
+        Property: ({ apiName }): string => apiName,
+        StructField: ({ propertyApiName }) => propertyApiName,
+        TitleProperty: () => table.metadata.objectType.titleProperty,
+        PrimaryKeyProperty: () => table.metadata.objectType.primaryKey
+      })
   const column = A.findFirst(table.columns, (candidate) => candidate.property.name === name)
   return {
     label: O.match(column, { onNone: () => name, onSome: (found) => found.label }),
@@ -216,37 +220,25 @@ type LabelOf = (selector: PropertySelector | string) => SelectorLabel
  * @category rules
  */
 export const refusalSentence: {
-  (
-    labelOf: LabelOf
-  ): (refusal: Refusal) => string
-  (
-    refusal: Refusal,
-    labelOf: LabelOf
-  ): string
-} = dual(
-  2,
-  (
-    refusal: Refusal,
-    labelOf: LabelOf
-  ): string => {
-    switch (refusal.type) {
-      case "UnknownProperty":
-        return `${labelOf(refusal.property).label} ${queryWords.notAColumn}`
-      case "UnknownSortProperty":
-        return `${labelOf(refusal.property).label} ${queryWords.notAColumn}`
-      case "OperatorNotAllowed":
-        return `${labelOf(refusal.property).label} ${queryWords.cannotCompare.before}${portOperatorWords[refusal.operator]}${queryWords.cannotCompare.after}`
-      case "OperandMismatch":
-        return `${labelOf(refusal.property).label} ${queryWords.operandKind.before} ${familyWords[refusal.operand]}${queryWords.operandKind.after}`
-      case "EmptyCombinator":
-        return queryWords.emptyJoin
-      case "NotOrderable":
-        return `${labelOf(refusal.property).label} ${queryWords.cannotSort}`
-      case "OperandUnreadable": {
-        const named = labelOf(refusal.property)
-        const kind = O.match(named.kind, { onNone: () => cellWords.kinds.String, onSome: (found) => cellWords.kinds[found] })
-        return `${refusal.operand} ${queryWords.notReadable.before} ${kind}, ${queryWords.notReadable.so} ${named.label} ${queryWords.notReadable.cannotUse}`
-      }
+  (labelOf: LabelOf): (refusal: Refusal) => string
+  (refusal: Refusal, labelOf: LabelOf): string
+} = dual(2, (refusal: Refusal, labelOf: LabelOf): string =>
+  Refusal.match(refusal, {
+    UnknownProperty: ({ property }) => `${labelOf(property).label} ${queryWords.notAColumn}`,
+    UnknownSortProperty: ({ property }) => `${labelOf(property).label} ${queryWords.notAColumn}`,
+    OperatorNotAllowed: ({ property, operator }) =>
+      `${labelOf(property).label} ${queryWords.cannotCompare.before}${portOperatorWords[operator]}${queryWords.cannotCompare.after}`,
+    OperandMismatch: ({ property, operand }) =>
+      `${labelOf(property).label} ${queryWords.operandKind.before} ${familyWords[operand]}${queryWords.operandKind.after}`,
+    EmptyCombinator: () => queryWords.emptyJoin,
+    NotOrderable: ({ property }) => `${labelOf(property).label} ${queryWords.cannotSort}`,
+    OperandUnreadable: ({ property, operand }) => {
+      const named = labelOf(property)
+      const kind = O.match(named.kind, {
+        onNone: () => cellWords.kinds.String,
+        onSome: (found) => cellWords.kinds[found]
+      })
+      return `${operand} ${queryWords.notReadable.before} ${kind}, ${queryWords.notReadable.so} ${named.label} ${queryWords.notReadable.cannotUse}`
     }
-  }
+  })
 )

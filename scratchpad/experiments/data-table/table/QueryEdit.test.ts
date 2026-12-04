@@ -3,19 +3,28 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
-import { Condition } from "./Condition.ts"
-import type { ConditionOperator } from "./Condition.ts"
+import {
+  Condition,
+  ConditionOperator,
+  NoValueOperator,
+  OneValueOperator,
+  SeveralValueOperator,
+  TwoValueOperator
+} from "./Condition.ts"
 import { interpret } from "./Interpret.rules.ts"
 import {
+  DraftProblem,
   addCondition,
   addSortKey,
   clearFilters,
+  conditionOfDraft,
   conditionsOf,
   cycleSort,
   fromFilter,
@@ -43,26 +52,32 @@ const name = (text: string) => PropertyApiName.make(text)
 const column = (property: string) =>
   O.getOrThrow(A.findFirst(table.columns, (found) => found.property.name === property))
 
-const condition = (property: string, operator: ConditionOperator, values: ReadonlyArray<ScalarValue>) =>
-  Condition.make({ property: name(property), operator, values })
+const none = (property: string, operator: NoValueOperator) =>
+  Condition.cases.None.make({ property: name(property), operator })
+const one = (property: string, operator: OneValueOperator, value: ScalarValue) =>
+  Condition.cases.One.make({ property: name(property), operator, value })
+const two = (property: string, operator: TwoValueOperator, from: ScalarValue, to: ScalarValue) =>
+  Condition.cases.Two.make({ property: name(property), operator, from, to })
+const several = (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<ScalarValue>) =>
+  Condition.cases.Several.make({ property: name(property), operator, values })
 
 // One condition of every operator, each on a column of the items table that offers it.
 const everyOperator: ReadonlyArray<Condition> = [
-  condition("name", "Contains", ["tape"]),
-  condition("name", "StartsWith", ["steel"]),
-  condition("name", "EndsWith", ["größe"]),
-  condition("category", "IsAnyOf", ["Supplies", "Packaging"]),
-  condition("category", "IsNoneOf", ["Supplies"]),
-  condition("quantityOnHand", "Between", [10, 500]),
-  condition("quantityOnHand", "AtLeast", [10]),
-  condition("quantityOnHand", "AtMost", [499]),
-  condition("firstReceivedOn", "OnOrAfter", ["2024-01-01"]),
-  condition("firstReceivedOn", "OnOrBefore", ["2024-12-31"]),
-  condition("firstReceivedOn", "DateBetween", ["2024-01-01", "2024-12-31"]),
-  condition("lotTracked", "Is", [true]),
-  condition("tags", "Has", ["hazmat"]),
-  condition("firstReceivedOn", "IsNotSet", []),
-  condition("firstReceivedOn", "IsSet", [])
+  one("name", "Contains", "tape"),
+  one("name", "StartsWith", "steel"),
+  one("name", "EndsWith", "größe"),
+  several("category", "IsAnyOf", ["Supplies", "Packaging"]),
+  several("category", "IsNoneOf", ["Supplies"]),
+  two("quantityOnHand", "Between", 10, 500),
+  one("quantityOnHand", "AtLeast", 10),
+  one("quantityOnHand", "AtMost", 499),
+  one("firstReceivedOn", "OnOrAfter", "2024-01-01"),
+  one("firstReceivedOn", "OnOrBefore", "2024-12-31"),
+  two("firstReceivedOn", "DateBetween", "2024-01-01", "2024-12-31"),
+  one("lotTracked", "Is", true),
+  one("tags", "Has", "hazmat"),
+  none("firstReceivedOn", "IsNotSet"),
+  none("firstReceivedOn", "IsSet")
 ]
 
 const supplies = Filter.eq("category", "Supplies")
@@ -72,13 +87,17 @@ const lotTracked = Filter.eq("lotTracked", true)
 const query = (where: Filter.ObjectFilter) => TableQuery.make({ where: O.some(where) })
 
 describe("a condition and the port's tree", () => {
-  it("covers every operator once", () => {
+  it("covers every operator once, and each operator is in exactly one case", () => {
     expect(A.dedupe(A.map(everyOperator, (found) => found.operator))).toHaveLength(15)
+    const cases = [NoValueOperator, OneValueOperator, TwoValueOperator, SeveralValueOperator]
+    expect(
+      A.map(ConditionOperator.literals, (operator) => A.filter(cases, (kit) => A.contains(kit.literals, operator)).length)
+    ).toEqual(A.makeBy(15, () => 1))
   })
 
   it("reads back every condition it writes, and each one passes the port's checks", () => {
     A.forEach(everyOperator, (written) => {
-      const filter = O.getOrThrow(toFilter(written))
+      const filter = toFilter(written)
       expect(fromFilter(filter, properties)).toEqual(O.some(written))
       expect(Result.isSuccess(interpret(query(filter), [], metadata, { locale: "en", search: itemsSearch }))).toBe(
         true
@@ -87,38 +106,42 @@ describe("a condition and the port's tree", () => {
   })
 
   it("writes the port's shapes: a text leaf, a Not of an In, an And of two bounds, an IsNull", () => {
-    const typeOf = (written: Condition) => O.map(toFilter(written), (filter) => filter.type)
-    expect(A.map(everyOperator, typeOf)).toEqual(
-      A.map(
-        [
-          "ContainsText",
-          "StartsWith",
-          "EndsWith",
-          "In",
-          "Not",
-          "And",
-          "Gte",
-          "Lte",
-          "Gte",
-          "Lte",
-          "And",
-          "Eq",
-          "Contains",
-          "IsNull",
-          "IsNull"
-        ],
-        O.some
-      )
-    )
+    const typeOf = (written: Condition) => toFilter(written).type
+    expect(A.map(everyOperator, typeOf)).toEqual([
+      "ContainsText",
+      "StartsWith",
+      "EndsWith",
+      "In",
+      "Not",
+      "And",
+      "Gte",
+      "Lte",
+      "Gte",
+      "Lte",
+      "And",
+      "Eq",
+      "Contains",
+      "IsNull",
+      "IsNull"
+    ])
   })
 
-  it("writes nothing for values its operator does not take, an empty 'is any of' first", () => {
-    expect([
-      toFilter(condition("category", "IsAnyOf", [])),
-      toFilter(condition("quantityOnHand", "Between", [10])),
-      toFilter(condition("name", "Contains", ["a", "b"])),
-      toFilter(condition("firstReceivedOn", "IsSet", ["x"]))
-    ]).toEqual([O.none(), O.none(), O.none(), O.none()])
+  // A condition holds exactly the values its operator takes: an empty "is any of" (which would keep every row), a range
+  // with one end, two values for "contains" or a value for "is set" cannot be decoded, so none reaches `toFilter`.
+  it("cannot hold values its operator does not take, an empty 'is any of' first", () => {
+    const decode = S.decodeUnknownResult(Condition)
+    expect(
+      A.map(
+        [
+          { _tag: "Several", property: "category", operator: "IsAnyOf", values: [] },
+          { _tag: "Two", property: "quantityOnHand", operator: "Between", from: 10 },
+          { _tag: "One", property: "name", operator: "Contains", value: ["a", "b"] },
+          { _tag: "None", property: "firstReceivedOn", operator: "IsSet", value: "x" },
+          { _tag: "One", property: "quantityOnHand", operator: "Between", value: 10 }
+        ],
+        (input) => Result.isFailure(decode(input, { onExcessProperty: "error" }))
+      )
+    ).toEqual([true, true, true, true, true])
   })
 
   it("cannot edit a strict bound, a lone Or or a range over two properties", () => {
@@ -250,7 +273,7 @@ describe("what the filter popup offers", () => {
       ])
     ).toEqual([
       ["name", ["Contains", "StartsWith", "EndsWith"]],
-      ["category", ["Contains", "StartsWith", "EndsWith", "IsAnyOf", "IsNoneOf"]],
+      ["category", ["IsAnyOf", "IsNoneOf"]],
       ["quantityOnHand", ["Between", "AtLeast", "AtMost"]],
       ["unitCost", ["Between", "AtLeast", "AtMost"]],
       ["lotTracked", ["Is"]],
@@ -280,6 +303,34 @@ describe("what the filter popup offers", () => {
       Result.succeed("hazmat"),
       Result.succeed(true),
       Result.fail("String")
+    ])
+  })
+})
+
+describe("the filter popup's draft", () => {
+  it("writes each case with exactly its values, and refuses a range whose start is after its end", () => {
+    const written = (operator: ConditionOperator, property: string, typed: ReadonlyArray<string>) =>
+      conditionOfDraft(column(property), operator, typed)
+    expect([
+      written("IsSet", "firstReceivedOn", ["stray"]),
+      written("AtMost", "quantityOnHand", [" 499 "]),
+      written("Between", "quantityOnHand", ["10", "500"]),
+      written("Between", "quantityOnHand", ["500", "10"]),
+      written("Between", "quantityOnHand", ["10", "10"]),
+      written("DateBetween", "firstReceivedOn", ["2024-12-31", "2024-01-01"]),
+      written("Between", "unitCost", ["10.5", "9.75"]),
+      written("IsAnyOf", "category", ["Supplies", " ", "Packaging"]),
+      written("IsAnyOf", "category", [" "])
+    ]).toEqual([
+      Result.succeed(none("firstReceivedOn", "IsSet")),
+      Result.succeed(one("quantityOnHand", "AtMost", 499)),
+      Result.succeed(two("quantityOnHand", "Between", 10, 500)),
+      Result.fail(DraftProblem.Reversed()),
+      Result.succeed(two("quantityOnHand", "Between", 10, 10)),
+      Result.fail(DraftProblem.Reversed()),
+      Result.fail(DraftProblem.Reversed()),
+      Result.succeed(several("category", "IsAnyOf", ["Supplies", "Packaging"])),
+      Result.fail(DraftProblem.NoneChosen())
     ])
   })
 })

@@ -15,18 +15,26 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
+import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
-import { Condition } from "./Condition.ts"
+import {
+  Condition,
+  NoValueOperator,
+  OneValueOperator,
+  SeveralValueOperator,
+  TwoValueOperator
+} from "./Condition.ts"
 import type { ConditionOperator, Join } from "./Condition.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
+import { sortable } from "./Order.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { TableQuery } from "./TableQuery.ts"
 
@@ -51,83 +59,65 @@ const withParts = (
 // A condition and the tree
 // -----------------------------------------------------------------------------
 
-type Write = (property: PropertyApiName, values: ReadonlyArray<ScalarValue>) => O.Option<ObjectFilter>
-
-const none =
-  (make: (property: PropertyApiName) => ObjectFilter): Write =>
-  (property, values) =>
-    A.isReadonlyArrayEmpty(values) ? O.some(make(property)) : O.none()
-
-const one =
-  (make: (property: PropertyApiName, value: ScalarValue) => ObjectFilter): Write =>
-  (property, values) =>
-    values.length === 1 ? O.map(A.head(values), (value) => make(property, value)) : O.none()
-
-const two =
-  (make: (property: PropertyApiName, from: ScalarValue, to: ScalarValue) => ObjectFilter): Write =>
-  (property, values) =>
-    values.length === 2
-      ? O.zipWith(A.get(values, 0), A.get(values, 1), (from, to) => make(property, from, to))
-      : O.none()
-
-const several =
-  (make: (property: PropertyApiName, values: ReadonlyArray<ScalarValue>) => ObjectFilter): Write =>
-  (property, values) =>
-    A.isReadonlyArrayNonEmpty(values) ? O.some(make(property, values)) : O.none()
-
 const between = (property: PropertyApiName, from: ScalarValue, to: ScalarValue): ObjectFilter =>
   Filter.every([Filter.gte(property, from), Filter.lte(property, to)])
 
-// The shape of the port's tree each operator writes. "is any of" with no value would keep every row (the port's
-// gotcha), so it, and any other count of values its operator does not take, writes nothing.
-const writers: { readonly [K in ConditionOperator]: Write } = {
-  Contains: one(Filter.containsText),
-  StartsWith: one(Filter.startsWith),
-  EndsWith: one(Filter.endsWith),
-  IsAnyOf: several(Filter.oneOf),
-  IsNoneOf: several((property, values) => Filter.not(Filter.oneOf(property, values))),
-  Between: two(between),
-  AtLeast: one(Filter.gte),
-  AtMost: one(Filter.lte),
-  OnOrAfter: one(Filter.gte),
-  OnOrBefore: one(Filter.lte),
-  DateBetween: two(between),
-  Is: one(Filter.eq),
-  Has: one(Filter.contains),
-  IsNotSet: none(Filter.isNull),
-  IsSet: none(Filter.isNotNull)
+const oneValue: {
+  readonly [K in OneValueOperator]: (property: PropertyApiName, value: ScalarValue) => ObjectFilter
+} = {
+  Contains: Filter.containsText,
+  StartsWith: Filter.startsWith,
+  EndsWith: Filter.endsWith,
+  AtLeast: Filter.gte,
+  AtMost: Filter.lte,
+  OnOrAfter: Filter.gte,
+  OnOrBefore: Filter.lte,
+  Is: Filter.eq,
+  Has: Filter.contains
 }
 
 /**
  * The port's filter a condition writes: "contains" a `ContainsText` leaf, "is any of" an `In`, "is none of" a `Not`
- * of an `In`, "is between" an `And` of `Gte` and `Lte`, "is set" an `IsNull(false)`. None when the values do not fit
- * the operator (one for most, two for a range, at least one for a list, none for "is set").
+ * of an `In`, "is between" an `And` of `Gte` and `Lte`, "is set" an `IsNull(false)`. A condition holds exactly the
+ * values its operator takes, so every one writes a filter.
  *
- * @category rules
+ * @category converting
  */
-export const toFilter = (condition: Condition): O.Option<ObjectFilter> =>
-  writers[condition.operator](condition.property, condition.values)
+export const toFilter: (condition: Condition) => ObjectFilter = Condition.match({
+  None: ({ property, operator }) =>
+    NoValueOperator.match(operator, {
+      IsNotSet: () => Filter.isNull(property),
+      IsSet: () => Filter.isNotNull(property)
+    }),
+  One: ({ property, operator, value }) => oneValue[operator](property, value),
+  Two: ({ property, from, to }) => between(property, from, to),
+  Several: ({ property, operator, values }) =>
+    SeveralValueOperator.match(operator, {
+      IsAnyOf: () => Filter.oneOf(property, values),
+      IsNoneOf: () => Filter.not(Filter.oneOf(property, values))
+    })
+})
 
 const isDay = (properties: PropertyTable, property: PropertyApiName): boolean =>
   pipe(
     R.get(properties, property),
-    O.exists((definition) => {
-      const type = operandType(definition.dataType).type
-      return type === "Date" || type === "Timestamp"
-    })
+    O.exists((definition) => PropertyType.isAnyOf(["Date", "Timestamp"])(operandType(definition.dataType)))
   )
 
 const byName = (filter: Filter.PropertyFilter): O.Option<PropertyApiName> =>
-  filter.property.type === "Property" ? O.some(filter.property.apiName) : O.none()
+  PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
 
-const condition = (property: PropertyApiName, operator: ConditionOperator, values: ReadonlyArray<ScalarValue>) =>
-  Condition.make({ property, operator, values })
+const one = (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
+  O.map(byName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
 
-const leaf = (
+const several = (
   filter: Filter.PropertyFilter,
-  operator: ConditionOperator,
+  operator: SeveralValueOperator,
   values: ReadonlyArray<ScalarValue>
-): O.Option<Condition> => O.map(byName(filter), (property) => condition(property, operator, values))
+): O.Option<Condition> =>
+  A.isReadonlyArrayNonEmpty(values)
+    ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
+    : O.none()
 
 const isGte = Filter.ObjectFilter.guards.Gte
 const isLte = Filter.ObjectFilter.guards.Lte
@@ -150,17 +140,19 @@ export const fromFilter: {
   return Filter.ObjectFilter.matchOrElse(
     filter,
     {
-      ContainsText: (found) => leaf(found, "Contains", [found.value]),
-      StartsWith: (found) => leaf(found, "StartsWith", [found.value]),
-      EndsWith: (found) => leaf(found, "EndsWith", [found.value]),
-      In: (found) => (A.isReadonlyArrayNonEmpty(found.value) ? leaf(found, "IsAnyOf", found.value) : O.none()),
-      Gte: (found) => leaf(found, day(found) ? "OnOrAfter" : "AtLeast", [found.value]),
-      Lte: (found) => leaf(found, day(found) ? "OnOrBefore" : "AtMost", [found.value]),
-      Eq: (found) => leaf(found, "Is", [found.value]),
-      Contains: (found) => leaf(found, "Has", [found.value]),
-      IsNull: (found) => leaf(found, found.value ? "IsNotSet" : "IsSet", []),
-      Not: ({ filter: inner }) =>
-        isIn(inner) && A.isReadonlyArrayNonEmpty(inner.value) ? leaf(inner, "IsNoneOf", inner.value) : O.none(),
+      ContainsText: (found) => one(found, "Contains", found.value),
+      StartsWith: (found) => one(found, "StartsWith", found.value),
+      EndsWith: (found) => one(found, "EndsWith", found.value),
+      In: (found) => several(found, "IsAnyOf", found.value),
+      Gte: (found) => one(found, day(found) ? "OnOrAfter" : "AtLeast", found.value),
+      Lte: (found) => one(found, day(found) ? "OnOrBefore" : "AtMost", found.value),
+      Eq: (found) => one(found, "Is", found.value),
+      Contains: (found) => one(found, "Has", found.value),
+      IsNull: (found) =>
+        O.map(byName(found), (property) =>
+          Condition.cases.None.make({ property, operator: found.value ? "IsNotSet" : "IsSet" })
+        ),
+      Not: ({ filter: inner }) => (isIn(inner) ? several(inner, "IsNoneOf", inner.value) : O.none()),
       And: ({ filters }) =>
         pipe(
           O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
@@ -170,8 +162,13 @@ export const fromFilter: {
               ? pipe(
                   O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
                   O.filter(({ from, to }) => from === to),
-                  O.map(({ from }) =>
-                    condition(from, isDay(properties, from) ? "DateBetween" : "Between", [low.value, high.value])
+                  O.map(({ from: property }) =>
+                    Condition.cases.Two.make({
+                      property,
+                      operator: isDay(properties, property) ? "DateBetween" : "Between",
+                      from: low.value,
+                      to: high.value
+                    })
                   )
                 )
               : O.none()
@@ -439,16 +436,25 @@ export const setSearch: {
 
 // PROVISIONAL R20 and R21: a facet ("is any of") is offered only where the property lists its values (values read
 // from the rows, with counts, are slice 3), and "is not set" only where a blank can occur.
+// PROVISIONAL R29 (asked of Benjamin): the text conditions are not offered on a property that lists its values (a
+// code such as the category). The text leaves compare the stored code ("RawMaterials"), while the cell, the chip and
+// the search say the owner's words ("raw-materials"), so "contains raw-materials" would find nothing; the facet's
+// ticks in the owner's words cover such a column. The other answer, a text leaf compiled against the words (each code
+// whose words match becoming an `In` of codes), changes this line and the interpreter's text leaves.
+const offersText = (definition: PropertyDefinition): boolean => O.isNone(definition.options)
+
 const offered: { readonly [I in FilterInput]: (definition: PropertyDefinition) => ReadonlyArray<ConditionOperator> } =
   {
-    Text: () => ["Contains", "StartsWith", "EndsWith"],
+    Text: (definition) => (offersText(definition) ? ["Contains", "StartsWith", "EndsWith"] : []),
     Facet: (definition) => (O.isSome(definition.options) ? ["IsAnyOf", "IsNoneOf"] : []),
     Range: () => ["Between", "AtLeast", "AtMost"],
     DateRange: () => ["OnOrAfter", "OnOrBefore", "DateBetween"],
     Toggle: () => ["Is"],
     Contains: () => ["Has"],
     Blank: (definition) =>
-      definition.presence !== "Required" || definition.dataType.type === "Array" ? ["IsNotSet", "IsSet"] : []
+      definition.presence !== "Required" || PropertyType.guards.Array(definition.dataType)
+        ? ["IsNotSet", "IsSet"]
+        : []
   }
 
 /**
@@ -460,6 +466,9 @@ export const operatorsFor = (
   column: Pick<ResolvedColumn<never>, "filters" | "property">
 ): ReadonlyArray<ConditionOperator> =>
   A.flatMap(column.filters, (input) => offered[input](column.property.definition))
+
+// The data types whose operand is written as the text typed: their digits or their day are kept exactly.
+const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Timestamp", "String"]))
 
 /**
  * Reads what a person typed as the operand of a column: decoded by the port's codec for the column's data type
@@ -485,7 +494,7 @@ export const operandOf: {
       S.decodeResult(operandCodec(type))(text),
       Result.mapError(() => tag),
       Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
-        tag === "Decimal" || tag === "Long" || tag === "Date" || tag === "Timestamp" || tag === "String"
+        isKeptAsText(tag)
           ? Result.succeed(text)
           : P.isNumber(decoded) || P.isBoolean(decoded)
             ? Result.succeed(decoded)
@@ -501,8 +510,8 @@ export const operandOf: {
 
 /**
  * Why the filter popup's draft writes no condition yet: a value its column cannot read (with the data type, so the
- * popup can say "Type a whole number", and which of the values it is), no value chosen of a list, or one end of a
- * range left empty.
+ * popup can say "Type a whole number", and which of the values it is), no value chosen of a list, one end of a range
+ * left empty, or a range whose start is after its end (never swapped silently: the person's values are theirs).
  *
  * @category models
  */
@@ -510,6 +519,7 @@ export type DraftProblem = Data.TaggedEnum<{
   Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
   NoneChosen: {}
   OneEnd: {}
+  Reversed: {}
 }>
 
 /**
@@ -519,29 +529,27 @@ export type DraftProblem = Data.TaggedEnum<{
  */
 export const DraftProblem = Data.taggedEnum<DraftProblem>()
 
-/**
- * How many values each operator takes from the popup: none ("is set"), one, both ends of a range, or one or more
- * chosen from a list.
- *
- * @category data
- */
-export const operatorArity = {
-  Contains: "One",
-  StartsWith: "One",
-  EndsWith: "One",
-  IsAnyOf: "Several",
-  IsNoneOf: "Several",
-  Between: "Two",
-  AtLeast: "One",
-  AtMost: "One",
-  OnOrAfter: "One",
-  OnOrBefore: "One",
-  DateBetween: "Two",
-  Is: "One",
-  Has: "One",
-  IsNotSet: "None",
-  IsSet: "None"
-} as const satisfies { readonly [K in ConditionOperator]: "None" | "One" | "Two" | "Several" }
+const isNoValue = S.is(NoValueOperator)
+const isOneValue = S.is(OneValueOperator)
+const isTwoValue = S.is(TwoValueOperator)
+
+const isBlankText = (text: string): boolean => Str.isEmpty(Str.trim(text))
+
+// Whether a range's two read ends are in order (a start equal to its end is one value). A range is offered only on
+// numbers and days, which no language orders differently, so no locale is asked for. Ends the codec cannot read are
+// left to the interpreter, which refuses them.
+const inOrder = (column: { readonly property: PropertyDescription }, from: ScalarValue, to: ScalarValue): boolean => {
+  const type = column.property.definition.dataType
+  const decode = S.decodeUnknownResult(operandCodec(type))
+  return O.match(sortable(operandType(type), "und"), {
+    onNone: () => true,
+    onSome: (scalar) =>
+      Result.match(Result.all([decode(from), decode(to)]), {
+        onFailure: () => true,
+        onSuccess: ([start, end]) => scalar.order(start, end) <= 0
+      })
+  })
+}
 
 /**
  * The condition the filter popup's draft says: each value it needs read by {@link operandOf}, in order, the first
@@ -566,24 +574,39 @@ export const conditionOfDraft: {
     operator: ConditionOperator,
     typed: ReadonlyArray<string>
   ): Result.Result<Condition, DraftProblem> => {
-    const arity = operatorArity[operator]
-    const given = arity === "Several" ? A.filter(typed, (text) => Str.isNonEmpty(Str.trim(text))) : typed
-    // The values the operator takes, in order: a missing one is empty text, which no column reads.
-    const first = (count: number) => A.makeBy(count, (index) => O.getOrElse(A.get(given, index), () => ""))
-    const needed: ReadonlyArray<string> =
-      arity === "None" ? [] : arity === "One" ? first(1) : arity === "Two" ? first(2) : given
-    if (arity === "Several" && A.isReadonlyArrayEmpty(needed)) {
-      return Result.fail(DraftProblem.NoneChosen())
+    const property = PropertyApiName.make(column.property.name)
+    // The value typed at a place, read as the column's data type; a missing one is empty text, which no column reads.
+    const at = (index: number) =>
+      Result.mapError(operandOf(column, O.getOrElse(A.get(typed, index), () => "")), (kind) =>
+        DraftProblem.Unreadable({ kind, index })
+      )
+    const isEmptyAt = (index: number) => O.match(A.get(typed, index), { onNone: () => true, onSome: isBlankText })
+    if (isNoValue(operator)) {
+      return Result.succeed(Condition.cases.None.make({ property, operator }))
     }
-    const blank = A.filter(needed, (text) => Str.isEmpty(Str.trim(text))).length
-    if (arity === "Two" && blank === 1) {
-      return Result.fail(DraftProblem.OneEnd())
+    if (isOneValue(operator)) {
+      return Result.map(at(0), (value) => Condition.cases.One.make({ property, operator, value }))
     }
-    const read = A.map(needed, (text, index) =>
-      Result.mapError(operandOf(column, text), (kind) => DraftProblem.Unreadable({ kind, index }))
-    )
-    return Result.map(Result.all(read), (values) =>
-      Condition.make({ property: PropertyApiName.make(column.property.name), operator, values })
+    if (isTwoValue(operator)) {
+      return isEmptyAt(0) !== isEmptyAt(1)
+        ? Result.fail(DraftProblem.OneEnd())
+        : Result.flatMap(Result.all([at(0), at(1)]), ([from, to]) =>
+            inOrder(column, from, to)
+              ? Result.succeed(Condition.cases.Two.make({ property, operator, from, to }))
+              : Result.fail(DraftProblem.Reversed())
+          )
+    }
+    const chosen = A.filter(typed, (text) => !isBlankText(text))
+    return Result.flatMap(
+      Result.all(
+        A.map(chosen, (text, index) =>
+          Result.mapError(operandOf(column, text), (kind) => DraftProblem.Unreadable({ kind, index }))
+        )
+      ),
+      (values) =>
+        A.isReadonlyArrayNonEmpty(values)
+          ? Result.succeed(Condition.cases.Several.make({ property, operator, values }))
+          : Result.fail(DraftProblem.NoneChosen())
     )
   }
 )

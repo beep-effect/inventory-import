@@ -22,8 +22,9 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 import { PopoverClose, PopoverContent, PopoverHeader, PopoverTitle } from "@inventory/ui/components/popover"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
+import { PropertyType } from "../core/Property/Property.model.ts"
 import { ConditionOperator } from "../table/Condition.ts"
-import { applyCondition, conditionOfDraft, operatorsFor, toFilter } from "../table/QueryEdit.rules.ts"
+import { DraftProblem, applyCondition, conditionOfDraft, operatorsFor, toFilter } from "../table/QueryEdit.rules.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 import type { Draft, FilterPopupInput } from "./FilterDraft.rules.ts"
 import { chooseOperator, tickValue, typeValue, withProblem } from "./FilterDraft.rules.ts"
@@ -32,6 +33,8 @@ import { queryWords } from "./QueryWords.data.ts"
 import { problemSentence } from "./QueryWords.rules.ts"
 
 const isOperator = S.is(ConditionOperator)
+const isDayBound = S.is(ConditionOperator.pick(["OnOrAfter", "OnOrBefore"]))
+const isNumberBound = S.is(ConditionOperator.pick(["AtLeast", "AtMost"]))
 
 /**
  * What {@link FilterPopup} and {@link FilterForm} take: the column, the chip it edits, and the query it writes.
@@ -64,18 +67,24 @@ interface ValueProps {
   readonly ids: { readonly value: string; readonly problem: string }
 }
 
+// Whether the field at a place is the one Apply found wrong: the value it could not read, or either end of a range.
 const invalid = (draft: Draft, index: number): boolean =>
   O.exists(draft.problem, (problem) =>
-    problem._tag === "Unreadable" ? problem.index === index : problem._tag === "OneEnd"
+    DraftProblem.$match(problem, {
+      Unreadable: (found) => found.index === index,
+      NoneChosen: () => false,
+      OneEnd: () => true,
+      Reversed: () => true
+    })
   )
 
 // The field's own description: the problem under it, when Apply found one.
 const described = (draft: Draft, id: string) => (O.isSome(draft.problem) ? { "aria-describedby": id } : {})
 
 const OneValue = ({ draft, set, ids, operator, props }: ValueProps) => {
-  const kind = props.column.property.definition.dataType.type
-  const day = operator === "OnOrAfter" || operator === "OnOrBefore"
-  const numeric = operator === "AtLeast" || operator === "AtMost"
+  const type = props.column.property.definition.dataType
+  const day = isDayBound(operator)
+  const numeric = isNumberBound(operator)
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={ids.value}>{queryWords.value}</Label>
@@ -84,7 +93,7 @@ const OneValue = ({ draft, set, ids, operator, props }: ValueProps) => {
         type={day ? "date" : "text"}
         {...(numeric ? { inputMode: "decimal" as const } : {})}
         autoComplete="off"
-        spellCheck={kind === "String" || kind === "Array"}
+        spellCheck={PropertyType.isAnyOf(["String", "Array"])(type)}
         value={O.getOrElse(A.get(draft.values, 0), () => "")}
         aria-invalid={invalid(draft, 0)}
         {...described(draft, ids.problem)}
@@ -95,7 +104,7 @@ const OneValue = ({ draft, set, ids, operator, props }: ValueProps) => {
 }
 
 const TwoValues = ({ draft, set, ids, operator }: ValueProps) => {
-  const day = operator === "DateBetween"
+  const day = ConditionOperator.is.DateBetween(operator)
   return (
     <div className="grid grid-cols-2 gap-2">
       {A.map([queryWords.from, queryWords.to], (label, index) => (
@@ -206,20 +215,16 @@ export const FilterForm = (props: FilterPopupProps) => {
             set(withProblem(problem))
             return false
           },
-          onSuccess: (condition) =>
-            O.match(toFilter(condition), {
-              onNone: () => false,
-              onSome: (filter) => {
-                setQuery((query) =>
-                  applyCondition(
-                    query,
-                    O.map(props.editing, ({ index }) => index),
-                    filter
-                  )
-                )
-                return true
-              }
-            })
+          onSuccess: (condition) => {
+            setQuery((query) =>
+              applyCondition(
+                query,
+                O.map(props.editing, ({ index }) => index),
+                toFilter(condition)
+              )
+            )
+            return true
+          }
         })
     })
   return (

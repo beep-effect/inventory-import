@@ -29,9 +29,8 @@ import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 import type { QueryTable } from "./FilterBar.rules.ts"
 import { FilterPopup } from "./FilterPopup.component.tsx"
-import { HeadingFilterScope } from "./FilterPopup.atoms.ts"
-import type { HeadingItem } from "./HeaderMenu.rules.ts"
-import { headingItems } from "./HeaderMenu.rules.ts"
+import { HeadingFilterScope, PopupState } from "./FilterPopup.atoms.ts"
+import { HeadingItem, headingItems } from "./HeaderMenu.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import { sortedSentence } from "./QueryWords.rules.ts"
 import { HeaderCell } from "./Table.component.tsx"
@@ -63,7 +62,7 @@ export const SortIndicator = (props: SortIndicatorProps) =>
             {index + 1}
           </span>
         ) : null}
-        <span className="sr-only">, {sortedSentence({ direction, index })}</span>
+        <span className="sr-only">({sortedSentence({ direction, index, keys: props.keys })})</span>
       </span>
     )
   })
@@ -95,21 +94,15 @@ const Heading = (props: HeaderMenuProps) => {
   const openAtom = HeadingFilterScope.use()
   const popup = useAtomValue(openAtom)
   const setPopup = useAtomSet(openAtom)
-  const open = popup === "Open"
+  const open = PopupState.is.Open(popup)
   const name = PropertyApiName.make(props.column.property.name)
   const sorted = sortPriority(query, name)
-  const act = (item: HeadingItem) => {
-    switch (item) {
-      case "SortAscending":
-        return setQuery((now) => sortOnly(now, name, "Asc"))
-      case "SortDescending":
-        return setQuery((now) => sortOnly(now, name, "Desc"))
-      case "RemoveSort":
-        return setQuery((now) => removeSortOf(now, name))
-      case "Filter":
-        return setPopup("Opening")
-    }
-  }
+  const act = HeadingItem.match({
+    SortAscending: () => setQuery((now) => sortOnly(now, name, "Asc")),
+    SortDescending: () => setQuery((now) => sortOnly(now, name, "Desc")),
+    RemoveSort: () => setQuery((now) => removeSortOf(now, name)),
+    Filter: () => setPopup("Opening")
+  })
   return (
     <Popover open={open} onOpenChange={(next) => setPopup(next ? "Open" : "Closed")}>
       <PopoverAnchor asChild>
@@ -126,14 +119,14 @@ const Heading = (props: HeaderMenuProps) => {
               // Filter… opens the popup once the menu has closed, so the focus the menu gives back to the heading does
               // not close it at once; the popup then takes the focus.
               onCloseAutoFocus={(event) => {
-                if (popup === "Opening") {
+                if (PopupState.is.Opening(popup)) {
                   event.preventDefault()
                   setPopup("Open")
                 }
               }}
             >
               {A.flatMap(headingItems(props.column, sorted), (item) =>
-                item === "Filter" && props.column.sortable
+                HeadingItem.is.Filter(item) && props.column.sortable
                   ? [<DropdownMenuSeparator key="separator" />, menuItem(item, act)]
                   : [menuItem(item, act)]
               )}

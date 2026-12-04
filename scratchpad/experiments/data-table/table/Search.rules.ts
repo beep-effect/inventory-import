@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { PropertyType } from "../core/Property/Property.model.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
@@ -103,7 +103,11 @@ export const matchesSearch: {
 })
 
 const isText = (type: PropertyType): boolean =>
-  type.type === "String" || (type.type === "Array" && type.elementType.type === "String")
+  PropertyType.matchOrElse(
+    type,
+    { String: () => true, Array: ({ elementType }) => PropertyType.guards.String(elementType) },
+    () => false
+  )
 
 // PROVISIONAL R15 (asked of Benjamin): the search box reads the table's named columns that hold text, or a list of
 // texts, each as the person reads it: in the owner's words where the column gives them, else as stored. A different

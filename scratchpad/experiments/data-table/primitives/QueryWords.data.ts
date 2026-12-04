@@ -94,8 +94,6 @@ export const queryWords = {
   noSort: "Not sorted. Sort from a column's heading.",
   sortedAscending: "sorted ascending",
   sortedDescending: "sorted descending",
-  /** The ordinal said after a sort's direction for a screen reader ("sorted ascending, first"). */
-  ordinals: ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"],
   noRowsMatch: "No rows match these filters.",
   /** "No rows match “{search}”.", around the words searched for. */
   noRowsMatchSearch: { before: "No rows match “", after: "”." },
@@ -103,6 +101,7 @@ export const queryWords = {
   typeA: "Type",
   chooseAtLeastOne: "Choose at least one value.",
   typeBothEnds: "Type both ends of the range.",
+  fromAfterTo: "From must not be after To.",
   chooseYesOrNo: "Choose yes or no.",
   /** A filter the bar cannot edit (from elsewhere): its general sentence. */
   otherFilter: "A filter set elsewhere",
@@ -116,6 +115,5 @@ export const queryWords = {
 } as const satisfies {
   readonly operators: { readonly [K in ConditionOperator]: string }
   readonly directions: { readonly [K in PropertyTypeKind]: DirectionWords }
-  readonly ordinals: ReadonlyArray<string>
   readonly [key: string]: unknown
 }

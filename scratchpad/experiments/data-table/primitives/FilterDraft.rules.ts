@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { Condition, ConditionOperator } from "../table/Condition.ts"
+import { valuesOf } from "../table/Condition.ts"
 import type { DraftProblem } from "../table/QueryEdit.rules.ts"
 import { operatorsFor } from "../table/QueryEdit.rules.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
@@ -44,7 +45,7 @@ export const draftStart = (input: FilterPopupInput): Draft =>
     onNone: () => ({ operator: A.head(operatorsFor(input.column)), values: [], problem: O.none() }),
     onSome: ({ condition }) => ({
       operator: O.some(condition.operator),
-      values: A.map(condition.values, (value) => `${value}`),
+      values: A.map(valuesOf(condition), (value) => `${value}`),
       problem: O.none()
     })
   })
