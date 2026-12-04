@@ -485,8 +485,8 @@ active stays open with its owner named.
 | --- | --- | --- |
 | [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
 | [repository-acceptance](../repository-acceptance/PLAN.md) | The two reviewers' journey passing, and the staging import with its take-back. Seven of the 18 lines are two-tab cases; step 9 says which of them that journey and the uptake settle | active |
-| [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | active |
-| [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | active |
+| [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | done [closing note](../package-quality-loop/history/2026-12-03-close.md) |
+| [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | both done |
 
 ## Current blocker
 

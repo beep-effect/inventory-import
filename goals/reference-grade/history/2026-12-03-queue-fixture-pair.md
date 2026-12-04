@@ -45,4 +45,9 @@ lands is removed through a normal cleanup pull request after the refusal is reco
 
 The queue built B first. Its [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286911763)
 checks `9b656f70c6d8633db417fd945c141239291ae09a`, whose second parent is B's independently green head. That
-merge adds only B's test to its first parent. A remained next in the queue with its combined run still due.
+merge adds only B's test to its first parent.
+
+A's [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47287410283) checks
+`e20728ef8496742bdb6cbeb119de899ef5047d58`. GitHub returned B's queue commit as its first parent and A's
+independently green head as its second parent. Both fixture files are present in the tree. The catalog-domain
+job had started at the time of this readback. The assertions and removal reason still need to be verified.
