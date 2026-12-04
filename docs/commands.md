@@ -123,7 +123,7 @@ ledger rises once for a new rule").
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |
-| `private-paths:check` | No home path or private folder is named in any file of the scratchpad |
+| `private-paths:check` | Check every repository file for private home paths and the scratchpad for private folders |
 | `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `provenance:check` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
@@ -175,7 +175,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
-| `bun run beep i18n` | Translations of the inventory application's messages |
+| `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
 | `bun run beep laws` | The repository's rules over its own source |
 | `bun run beep lint` | The lint's fixers |
@@ -292,11 +292,11 @@ The checks Claude Code's hooks run around a tool call, as commands
 
 ### `bun run beep i18n`
 
-Translations of the inventory application's messages
+The inventory application's message catalogs
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep i18n fill` | Fill missing or stale Spanish catalog entries and check their message variables and approved vocabulary |
+| `bun run beep i18n fill` | Fill a language's missing and stale entries through the inventory application |
 
 ### `bun run beep infra`
 
@@ -373,7 +373,7 @@ The repository's rules over its own source
 | `bun run beep laws pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
 | `bun run beep laws plural-helpers` | Plural words come from the catalog |
-| `bun run beep laws private-paths` | No home path or private folder is named in any file of the scratchpad |
+| `bun run beep laws private-paths` | Check every repository file for private home paths and the scratchpad for private folders |
 | `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `bun run beep laws provenance` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |

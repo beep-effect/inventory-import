@@ -158,9 +158,16 @@ describe("a sample of each record decodes", () => {
     decodes(Claim)(
       A.map(["SameRun", "PartOf", "SpawnedBy"], (kind) => ({
         kind,
-        left: session,
-        right: { harness: "T3Code", sessionId: "t-1" },
+        left: { session, writer, repository: "example/widgets", root: "/fixture", file: "s-1.jsonl" },
+        right: {
+          session: { harness: "T3Code", sessionId: "t-1" },
+          writer,
+          repository: "example/widgets",
+          root: "/fixture",
+          file: "t-1.jsonl"
+        },
         rule: { name: "own-ids", version: 1 },
+        evidence: [hash],
         trust: "Recorded"
       }))
     )

@@ -19,15 +19,15 @@ import type * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 
-import type { IngestBindings } from "../Bucket.service.ts"
-import { bucketLayer } from "../Bucket.service.ts"
-import type { QuietBindings } from "../QuietBucket.service.ts"
-import { quietBucketLayer } from "../QuietBucket.service.ts"
-import { QuietWatch } from "../QuietWatch.service.ts"
-import type { WriterTokensShape } from "../WriterTokens.service.ts"
-import { WriterTokens } from "../WriterTokens.service.ts"
-import { rebuildHandlers } from "./Rebuild.ts"
+import type { IngestBindings } from "./bucket.ts"
+import { bucketLayer } from "./bucket.ts"
 import { eraseHandlers } from "./erase.ts"
+import type { QuietBindings } from "./quietBucket.ts"
+import { quietBucketLayer } from "./quietBucket.ts"
+import { QuietWatch } from "./quietWatch.ts"
+import { rebuildHandlers } from "./rebuild.ts"
+import type { WriterTokensShape } from "./writerTokens.ts"
+import { WriterTokens } from "./writerTokens.ts"
 
 const bearer = (
   request: HttpServerRequest.HttpServerRequest

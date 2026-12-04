@@ -22,6 +22,8 @@ import * as Command from "effect/cli/Command"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { App } from "./App.service.ts"
@@ -72,7 +74,9 @@ Layer.build(services).pipe(
   Effect.flatMap((context) => Effect.provideContext(run, context)),
   Effect.scoped,
   Effect.tapErrorTag("CommandFailed", (error) => Console.error(error.message)),
-  Effect.tapErrorTag("ToolUnstarted", (error) => Console.error(`${error.tool} could not be started: ${error.reason}`)),
+  Effect.tapErrorTag("ToolUnstarted", (error) =>
+    Console.error(diagnosticPath({ text: `${error.tool} could not be started: ${error.reason}`, file: error.tool }))
+  ),
   Effect.tapDefect((defect) => Console.error(Cause.die(defect).pipe(Cause.pretty))),
   BunRuntime.runMain({ disableErrorReporting: true })
 )

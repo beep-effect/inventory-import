@@ -533,6 +533,13 @@ belongs to several senders, pass both `--person` and `--machine` to select one. 
 SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
 
+Each rebuilt generation also publishes `claim/date=*/*.parquet`. A claim endpoint identifies a stamped writer,
+repository, source root, file and harness session ID. Successive chunks of the file extend that observation.
+The Claude Code rules link copies with the same session ID and a shared segment that records it (`SameRun`),
+a companion transcript to the parent named by its path (`PartOf`), and a child to the parent whose tool call
+recorded its identifier (`SpawnedBy`). The rows carry their evidence digests, rule version and trust level.
+The rebuild reports how many captured sub-agent or workflow files have a missing or conflicting parent.
+
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
 

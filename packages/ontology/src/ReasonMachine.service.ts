@@ -31,6 +31,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { MachineShape, RobotRequest } from "./Reason.service.ts"
@@ -115,7 +117,10 @@ const machine = Effect.gen(function* () {
             )
           )
         return yield* Result.match(spawned, {
-          onFailure: (refused) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(refused) })),
+          onFailure: (refused) =>
+            Effect.succeed(
+              ProcessResult.cases.Stopped.make({ reason: diagnosticPath({ text: String(refused), file: command }) })
+            ),
           onSuccess: (handle) =>
             Effect.all(
               [

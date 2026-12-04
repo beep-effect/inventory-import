@@ -129,6 +129,7 @@
     "compression": "1.8.2",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
+    "messageformat": "4.1.0",
     "n3": "^2.13.12",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

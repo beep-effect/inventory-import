@@ -15,6 +15,7 @@ import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisi
 import { entriesOf, field, isDecisionFile, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
 import { PacketFolder } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
+import { verdictsOrigin } from "../src/commands/Docs/Origins.rules.ts"
 import { inGitTree, inTree, json, onMain, printed } from "./support/tree.ts"
 
 const log = "explorations/a/DECISIONS.md"
@@ -56,19 +57,25 @@ describe("docs check, the decisions", () => {
       {},
       Effect.gen(function* () {
         const repo = yield* Repo
-        const file = "goals/defaults-at-boundaries/VERDICTS.md"
-        const actual = yield* repo.text(repo.resolve(import.meta.dirname, "../../../../..", file))
-        const old = Str.replace(/^about: /m, "from: ")(actual)
+        const file = verdictsOrigin.path
+        // Exercise the historical digest transition without copying the private path from either historical blob.
+        const old = "---\ntype: Decisions\nfrom: goals/example\n---\n"
         const migrated = Str.replace(/^from: /m, "about: ")(old)
+        const historical = Repo.of({
+          ...repo,
+          sha256: Effect.fn("test.historicalVerdictDigest")((bytes: Uint8Array) => {
+            const content = new TextDecoder().decode(bytes)
+            if (content === old) return Effect.succeed(verdictsOrigin.before)
+            if (content === migrated) return Effect.succeed(verdictsOrigin.after)
+            return repo.sha256(bytes)
+          })
+        })
         const help = "---\ntype: History\ntitle: Origins\ndescription: Origins.\n---\n"
         yield* repo.write(
           repo.join(repo.root, "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"),
           help
         )
-        yield* repo.write(
-          repo.join(repo.root, frozenPath),
-          json({ [file]: "9f7686b16a8a0ead754a93a34f2730bd1b328b38d0d20ba341cdf64d9387c567" })
-        )
+        yield* repo.write(repo.join(repo.root, frozenPath), json({ [file]: verdictsOrigin.after }))
         for (const closed of [false, true]) {
           if (closed)
             yield* repo.write(
@@ -81,7 +88,7 @@ describe("docs check, the decisions", () => {
             [migrated + "!", true]
           ] as const) {
             yield* repo.write(repo.join(repo.root, file), text)
-            const report = yield* checked
+            const report = yield* checked.pipe(Effect.provideService(Repo, historical))
             expect(report.failed).toBe(failed)
           }
         }

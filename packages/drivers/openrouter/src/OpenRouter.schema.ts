@@ -20,9 +20,7 @@ import type * as AiError from "effect/ai/AiError"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { OpenRouterSettings } from "./OpenRouter.config.ts"
-import { $OpenrouterId } from "./internal/identity.ts"
-
-const $I = $OpenrouterId.create("OpenRouterModel")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A vendor/model id as OpenRouter names models (`anthropic/claude-haiku-5.5`).
@@ -31,7 +29,7 @@ const $I = $OpenrouterId.create("OpenRouterModel")
  */
 export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._:~-]+$/)).pipe(
   S.brand("ModelId"),
-  $I.annoteSchema("ModelId", { description: "A vendor/model id, as OpenRouter names models" })
+  $I.annotate("ModelId", { description: "A vendor/model id, as OpenRouter names models" })
 )
 
 /**
@@ -56,7 +54,7 @@ export declare namespace ModelId {
  * @category schemas
  */
 export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
-  $I.annoteSchema("ModelName", { description: "The model that answered, as the provider reported it" })
+  $I.annotate("ModelName", { description: "The model that answered, as the provider reported it" })
 )
 
 /**
@@ -107,7 +105,7 @@ export const isFallbackOf: {
  * @category schemas
  */
 export const OffReason = LiteralKit(["NoKey", "Disabled"]).pipe(
-  $I.annoteSchema("OffReason", {
+  $I.annotate("OffReason", {
     description: "noKey: no key is set, and AI is not turned off. Disabled: AI is turned off, with or without a key"
   })
 )
@@ -129,7 +127,7 @@ export declare namespace OffReason {
 }
 
 const AccessKind = LiteralKit(["On", "Off"]).pipe(
-  $I.annoteSchema("AccessKind", { description: "Whether the driver can call a model" })
+  $I.annotate("AccessKind", { description: "Whether the driver can call a model" })
 )
 
 const onModelFields = {
@@ -152,14 +150,14 @@ class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
     ...onModelFields
   }).pipe(
     S.annotateKey({ description: "AI is on: the key, the model and its fallbacks" }),
-    $I.annoteSchema("AccessOn", { description: "AI is on: the key, the model and its fallbacks" })
+    $I.annotate("AccessOn", { description: "AI is on: the key, the model and its fallbacks" })
   )
 ) {}
 
 class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()(
   S.Struct(offFields).pipe(
     S.annotateKey({ description: "AI is off, and why" }),
-    $I.annoteSchema("AccessOff", { description: "AI is off, and why" })
+    $I.annotate("AccessOff", { description: "AI is off, and why" })
   )
 ) {}
 
@@ -170,7 +168,7 @@ class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()
  */
 export const ModelAccess = AccessKind.mapMembers(() => Tuple.make(AccessOn, AccessOff)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ModelAccess", { description: "Whether a model can be called, and with what" })
+  $I.annotate("ModelAccess", { description: "Whether a model can be called, and with what" })
 )
 
 /**
@@ -228,14 +226,14 @@ class StatusOn extends S.Opaque<StatusOn, { readonly brand: unique symbol }>()(
     ...onModelFields
   }).pipe(
     S.annotateKey({ description: "AI is on: the model and its fallbacks" }),
-    $I.annoteSchema("StatusOn", { description: "AI is on: the model and its fallbacks" })
+    $I.annotate("StatusOn", { description: "AI is on: the model and its fallbacks" })
   )
 ) {}
 
 class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()(
   S.Struct(offFields).pipe(
     S.annotateKey({ description: "AI is off, and why" }),
-    $I.annoteSchema("StatusOff", { description: "AI is off, and why" })
+    $I.annotate("StatusOff", { description: "AI is off, and why" })
   )
 ) {}
 
@@ -246,7 +244,7 @@ class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()
  */
 export const ModelStatus = AccessKind.mapMembers(() => Tuple.make(StatusOn, StatusOff)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ModelStatus", { description: "What will answer a model call" })
+  $I.annotate("ModelStatus", { description: "What will answer a model call" })
 )
 
 /**
@@ -301,7 +299,7 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
  * @category schemas
  */
 export const ModelTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
-  $I.annoteSchema("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
+  $I.annotate("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
 /**
@@ -331,7 +329,7 @@ export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }
     retryable: S.Boolean.pipe(
       S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
     )
-  }).pipe($I.annoteSchema("Trouble", { description: "A model failure as its kind, and whether to ask again" }))
+  }).pipe($I.annotate("Trouble", { description: "A model failure as its kind, and whether to ask again" }))
 ) {}
 
 /**
@@ -411,7 +409,7 @@ export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique 
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("ModelPrompt", { description: "One structured question to a model" }))
+  }).pipe($I.annotate("ModelPrompt", { description: "One structured question to a model" }))
 ) {}
 
 /**
@@ -447,7 +445,7 @@ const reportedTokenCount = (annotations: S.Annotations.Key<number | null | undef
  * @category schemas
  */
 export const ReportedTokenCount = reportedTokenCount({}).pipe(
-  $I.annoteSchema("ReportedTokenCount", { description: "A provider token total, zero when not reported" })
+  $I.annotate("ReportedTokenCount", { description: "A provider token total, zero when not reported" })
 )
 
 /** The decoded provider token total.
@@ -471,7 +469,7 @@ export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonl
   S.Struct({
     inputTokens: reportedTokenCount({ description: "Tokens sent, zero when not reported" }),
     outputTokens: reportedTokenCount({ description: "Tokens answered, zero when not reported" })
-  }).pipe($I.annoteSchema("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
+  }).pipe($I.annotate("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
 ) {}
 
 /**
@@ -499,7 +497,7 @@ export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique sy
       S.annotateKey({ description: "The cost in millionths of a dollar, when the provider reported it" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("ModelUsage", { description: "What a model call used" }))
+  }).pipe($I.annotate("ModelUsage", { description: "What a model call used" }))
 ) {}
 
 /**
@@ -525,7 +523,7 @@ export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: uni
     model: ModelName.pipe(S.annotateKey({ description: "The model that answered, as the provider reported it" })),
     fallback: S.Boolean.pipe(S.annotateKey({ description: "True when a fallback model answered" })),
     usage: S.toEncoded(ModelUsage).pipe(S.annotateKey({ description: "What the call used" }), S.decodeTo(ModelUsage))
-  }).pipe($I.annoteSchema("ModelAnswered", { description: "Which model answered, and what the call used" }))
+  }).pipe($I.annotate("ModelAnswered", { description: "Which model answered, and what the call used" }))
 ) {}
 
 /**

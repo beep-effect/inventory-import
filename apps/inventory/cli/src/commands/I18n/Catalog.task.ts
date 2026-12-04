@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { ObjectLiteralExpression, SourceFile } from "ts-morph"
-import { Node, Project, SyntaxKind } from "ts-morph"
+import { Node, Project, VariableDeclarationKind } from "ts-morph"
 
 import { Entry, sourceHashOf } from "@beep/locale/Entry"
 
@@ -47,10 +47,15 @@ export interface MissingRow {
   readonly spanish: ObjectLiteralExpression
 }
 
+const unwrapped = (node: Node | undefined): Node | undefined => {
+  if (Node.isSatisfiesExpression(node) || Node.isParenthesizedExpression(node) || Node.isAsExpression(node))
+    return unwrapped(node.getExpression())
+  return node
+}
+
 const bookObjects = (source: SourceFile) =>
   A.flatMap(source.getVariableDeclarations(), (declaration) => {
-    const init = declaration.getInitializer()
-    const value = Node.isSatisfiesExpression(init) ? init.getExpression() : init
+    const value = unwrapped(declaration.getInitializer())
     if (
       !Node.isObjectLiteralExpression(value) ||
       value.getProperty("cases") === undefined ||
@@ -58,9 +63,17 @@ const bookObjects = (source: SourceFile) =>
     )
       return []
     const es = value.getProperty("es")
-    if (!Node.isPropertyAssignment(es)) return []
-    const spanish = es.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
-    return spanish !== undefined ? [{ book: declaration.getName(), spanish }] : []
+    const binding = Node.isShorthandPropertyAssignment(es)
+      ? es.getNameNode()
+      : Node.isPropertyAssignment(es)
+        ? unwrapped(es.getInitializer())
+        : undefined
+    const local = Node.isIdentifier(binding) ? source.getVariableDeclaration(binding.getText()) : undefined
+    const spanish =
+      local?.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const
+        ? unwrapped(local.getInitializer())
+        : binding
+    return [{ book: declaration.getName(), spanish }]
   })
 
 /** Read only the message books in repository source. A book with computed English is read through its exported value. */
@@ -104,6 +117,11 @@ export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn
       catch: () => catalogFailure({ path, message: "Could not load the module containing this catalog" })
     })
     for (const { book, spanish } of books) {
+      if (!Node.isObjectLiteralExpression(spanish))
+        return yield* catalogFailure({
+          path,
+          message: `Give the Spanish entries of ${book} an object literal or a local constant object literal`
+        })
       const current = yield* decodeBook(module[book]).pipe(
         Effect.mapError((error) =>
           catalogFailure({

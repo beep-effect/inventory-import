@@ -126,16 +126,12 @@ const translate = Effect.fn("I18n.translate")(function* (input: {
   }
 })
 
-/** Fill the repository's Spanish catalogs using the model configured for the inventory application. */
-export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (): Effect.fn.Return<
-  void,
-  CommandFailed | S.SchemaError,
-  App | FileSystem.FileSystem | Scope.Scope
+const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.fn.Return<
+  Layer.Layer<OpenRouter>,
+  CommandFailed,
+  App | FileSystem.FileSystem
 > {
   const app = yield* App
-  const rows = yield* catalogRows()
-  if (A.isReadonlyArrayEmpty(rows)) return yield* Console.log("Spanish is current. No files changed.")
-  const terms = yield* termList()
   const path = app.file("wrangler.jsonc")
   const source = yield* readCatalogFile(path)
   const config = ts.parseConfigFileTextToJson(path, source)
@@ -155,11 +151,21 @@ export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (): Effect.fn
   const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(
     A.filter(A.map(Str.split(vars.AI_FALLBACK_MODELS, ","), Str.trim), Str.isNonEmpty)
   ).pipe(Effect.mapError(() => catalogFailure({ path, message: "Invalid fallback model identifier" })))
-  const layer = OpenRouter.layerFetch(
+  return OpenRouter.layerFetch(
     OpenRouterSettings.make({ model: vars.AI_MODEL, fallbackModels, apiKey: O.some(key) }),
     ModelPolicy.default
   )
+})
+
+/** Fill the repository's Spanish catalogs using the model configured for the inventory application. */
+export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (
+  model: Effect.Effect<Layer.Layer<OpenRouter>, CommandFailed, App | FileSystem.FileSystem> = configuredModel()
+): Effect.fn.Return<void, CommandFailed | S.SchemaError, App | FileSystem.FileSystem | Scope.Scope> {
+  const rows = yield* catalogRows()
+  if (A.isReadonlyArrayEmpty(rows)) return yield* Console.log("Spanish is current. No files changed.")
+  const terms = yield* termList()
   const files = HashMap.fromIterable(A.map(rows, (row) => [row.file.getFilePath(), row] as const))
+  const layer = yield* model
   const context = yield* Layer.build(layer)
   yield* translate({ rows, terms }).pipe(Effect.provideContext(context))
   for (const [path, row] of files) {
