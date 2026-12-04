@@ -33,6 +33,8 @@ import { Views } from "@inventory/ui/Views.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
+import { readerDecisionColumns } from "@/Activity/ActivityPage.atoms"
+
 /** The three lists of the page. */
 const ActivityView = LiteralKit(["Decisions", "Events", "Imports"]).annotate({
   description: "The lists of the Activity page: import decisions, audit events, confirmed imports"
@@ -149,7 +151,7 @@ export function ActivityPage() {
               loading ? (
                 <TableSkeleton caption={importDecisionsCaption} columns={skeletonColumns(importDecisionColumns)} />
               ) : (
-                <ImportDecisions />
+                <ImportDecisions columns={readerDecisionColumns} />
               ),
             Events: () =>
               loading ? (

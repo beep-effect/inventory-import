@@ -21,8 +21,6 @@ import { RelationKind, Term } from "@beep/vocabulary/Taxonomy"
 import { classEdges, classNode, isHierarchy, layoutClassGraph } from "./Graph.rules.ts"
 import { $I } from "./internal/identity.ts"
 
-import "./graph.css"
-
 class GraphInput extends S.Opaque<GraphInput, { readonly brand: unique symbol }>()(
   S.Struct({
     term: Term,

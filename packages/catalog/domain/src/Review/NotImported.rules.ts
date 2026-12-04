@@ -11,7 +11,9 @@ import * as R from "effect/Record"
 import * as Csv from "@beep/csv/Csv"
 import { CsvWriteOptions } from "@beep/csv/CsvOptions"
 import type { CsvRecord } from "@beep/csv/CsvTable"
+import type { WordsShape } from "@beep/locale/Words"
 
+import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 import { shownAt } from "./CellRules.rules.ts"
@@ -33,10 +35,11 @@ const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, fo
  *
  * @category formatting
  * @example
- * notImportedCsv({ table, rows: [{ rowNumber: 9, label: O.none(), reason: "No name" }] })
+ * notImportedCsv({ words, table, rows: [{ rowNumber: 9, label: O.none(), reason: "No name" }] })
  * // "\uFEFFsku,name,Row,Why it was not imported\r\nZZZ-0003,,9,Name is empty.\r\n"
  */
 export const notImportedCsv = (input: {
+  readonly words: WordsShape
   readonly table: StagedTable
   readonly rows: ReadonlyArray<{
     readonly rowNumber: number
@@ -44,9 +47,10 @@ export const notImportedCsv = (input: {
     readonly reason: string
   }>
 }): string => {
+  const say = input.words.say(reviewNotices)
   const head: CsvRecord = A.appendAll(
     A.map(input.table.columns, (column) => column.label),
-    ["Row", "Why it was not imported"] as const
+    [say(ReviewNotice.cases.DownloadRow.make({})), say(ReviewNotice.cases.DownloadReason.make({}))]
   )
   const byNumber = R.fromEntries(A.map(input.table.rows, (row) => [`${row.rowNumber}`, row] as const))
   const body = keepSome(input.rows, (held) =>

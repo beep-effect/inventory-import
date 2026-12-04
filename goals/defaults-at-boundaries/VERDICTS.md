@@ -2087,7 +2087,7 @@ remain unchanged.
 The final full command used temporary Bun/XDG/Turbo caches and Wrangler registry/log paths under `/tmp`, with
 Turbo loose environment mode. Earlier attempts exposed the required helper signatures, nested pipe diagnostics,
 React cleanup/undefined types and new helper strict findings; these were corrected. Earlier D1 attempts failed
-writing `/home/elpresidank/.config/.wrangler/registry/beep-d1-test`; the final temporary registry run completed
+writing `~/.config/.wrangler/registry/beep-d1-test`; the final temporary registry run completed
 with no D1 failure. The last full run has no failing code or test gate.
 
 No browser was opened: Upload, Match, Review, Result and Items were **not seen on screen**. No dedicated

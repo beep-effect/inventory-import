@@ -55,10 +55,10 @@ the file's locale are the later goals of the brief's Map.
       committed and a test shows the refusal.
 - [x] A row's reason, a proposal and each failure the Review step can show cross the wire as a case with typed
       parameters; sending the server a bad row returns a case, not a sentence (a test at the API).
-- [ ] After an import on a fresh database, the new rows of `importOutcome.reason`, `importChange.how`, `basis` and
+- [x] After an import on a fresh database, the new rows of `importOutcome.reason`, `importChange.how`, `basis` and
       Activity hold a case and its parameters; a row stored before this goal still reads as written, in English
       (a test with both kinds of row).
-- [ ] Each Confirm and download records the locale and the catalog's hash.
+- [x] Each Confirm and download records the locale and the catalog's hash.
 - [x] A person's language is stored on the user, the organization's default on the organization, and the order
       person, organization, `Accept-Language` is shown by a test of the middleware; the user menu has the switch and
       `html lang` follows it.

@@ -22,16 +22,11 @@ import type { D1Error } from "@beep/d1/D1Error"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { matchActivityFact } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
-import {
-  planMatch,
-  sameColumn,
-  takenBackOfMatch,
-  takenBackWords,
-  withTakeBacks
-} from "@inventory/catalog-domain/Import/Rematch.rules"
+import { planMatch, sameColumn, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
@@ -100,8 +95,8 @@ export const columnsOf = (
   const matchedLine = D1.statement({
     Request: S.Struct({ ...MatchRequest.fields, ...ItemsGuard.fields }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'MatchedAColumn', ${r.detail}, ${r.at}
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Matched', '', ${r.at}, ${r.fact}
         WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'
           AND revision = ${r.revision} AND choicesJson = ${r.before})
           AND ${itemsAsRead(r.org, r.id, r)}`
@@ -147,7 +142,7 @@ export const columnsOf = (
         draft: Draft,
         actor: Member,
         choice: { readonly field: Field; readonly column: O.Option<number> },
-        detail: string,
+        _detail: string,
         compare: CompareAtMatch
       ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable> {
         const org = actor.organizationId
@@ -195,7 +190,16 @@ export const columnsOf = (
             revision: current.revision,
             before: current.choicesJson,
             activity,
-            detail: `${detail}${takenBackWords(took)}`,
+            fact: matchActivityFact({
+              fileName: current.fileName,
+              fields: [
+                {
+                  key: choice.field,
+                  column: O.flatMap(choice.column, (index) => A.findFirst(head.columns, (one) => one.index === index))
+                }
+              ],
+              took
+            }),
             at
           }
           // A match that compared nothing read nothing: its guard holds over the empty read.
@@ -270,7 +274,7 @@ export const columnsOf = (
       sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows, COUNT(*) AS cells FROM importChange c
           JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
             AND o.rowNumber = c.rowNumber AND o.part = c.part
-          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'AppliedByRule'
+          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how IN ('AppliedByRule', 'appliedByRule')
             AND o.outcome IN ('Created', 'Updated')
             AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
               ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`

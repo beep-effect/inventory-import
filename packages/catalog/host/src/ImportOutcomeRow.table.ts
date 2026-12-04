@@ -25,7 +25,8 @@ export const importOutcomeRow = sqliteTable(
     name: text("name").notNull(),
     outcome: text("outcome").notNull(),
     reason: text("reason").notNull(),
-    decidedBy: text("decidedBy").notNull()
+    decidedBy: text("decidedBy").notNull(),
+    reasonFormat: text("reasonFormat")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.importId, t.rowNumber, t.part] }),

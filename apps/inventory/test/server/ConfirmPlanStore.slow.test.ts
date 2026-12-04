@@ -131,7 +131,7 @@ for (const [name, store] of stores) {
       })
     )
     it.effect(
-      "stages and rereads typed evidence through the existing English storage codec",
+      "preserves typed proposal evidence when the staged plan is read again",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c69")
@@ -179,20 +179,7 @@ for (const [name, store] of stores) {
         const staged = yield* plans.stage({ ...key, plan })
         const saved = yield* plans.get(key)
         expect(saved).toEqual(O.some(staged))
-        expect(staged.plan.rows).toMatchObject([
-          {
-            changes: [
-              {
-                change: {
-                  basis: ProposalEvidence.cases.Legacy.make({
-                    text: '" Oak Crate " has spaces around it on 1 row; the text itself is kept.'
-                  })
-                },
-                decidedByName: O.some("Stock editor")
-              }
-            ]
-          }
-        ])
+        expect(staged.plan.rows).toEqual([row])
       })
     )
     it.effect(
