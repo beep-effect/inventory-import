@@ -22,6 +22,7 @@ import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
+import type { ConditionKind } from "./table/Condition.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
@@ -252,3 +253,40 @@ export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
   onFailure: (): ReadonlyArray<CodeWords> => [],
   onSuccess: codeWordsOf
 })
+
+/**
+ * The columns today's Items filter menu offers, in its order (`ItemsTable.data.ts`, each with a `variant`); the menu
+ * offers the experiment's other columns after them.
+ */
+export const itemsFilterOrder: ReadonlyArray<string> = [
+  "name",
+  "sku",
+  "category",
+  "uom",
+  "unitCost",
+  "quantityOnHand",
+  "lotTracked"
+]
+
+/**
+ * The columns today's Items reads as a list of values (`variant: "select"`) where their own type would read
+ * otherwise: the unit is text and lot tracking a yes or no, and today's lists each column's values.
+ */
+export const itemsFilterKinds: Readonly<Record<string, ConditionKind>> = {
+  uom: "Select",
+  lotTracked: "Select"
+}
+
+/** The columns the strip gives today's slider (numbers) or calendar (days). */
+export const itemsRangeFilters: ReadonlyArray<string> = ["quantityOnHand", "unitCost", "firstReceivedOn"]
+
+/** The columns the menus list the values of, with their counts. */
+export const itemsListedFacets: ReadonlyArray<PropertyApiName> = A.map(
+  ["category", "uom", "lotTracked", "tags"],
+  (id) => PropertyApiName.make(id)
+)
+
+/** The number columns whose lowest and highest value the sliders show. */
+export const itemsBoundedFacets: ReadonlyArray<PropertyApiName> = A.map(["quantityOnHand", "unitCost"], (id) =>
+  PropertyApiName.make(id)
+)

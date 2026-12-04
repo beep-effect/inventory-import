@@ -12,7 +12,14 @@ import { intlLocaleOf } from "@beep/locale/LocaleTag"
 
 import { readerLanguage } from "@inventory/client/Reader.atoms"
 
-import { itemsMetadata, itemsQuickFacets, itemsSearch, itemsWords } from "./DataTable.data.tsx"
+import {
+  itemsBoundedFacets,
+  itemsListedFacets,
+  itemsMetadata,
+  itemsQuickFacets,
+  itemsSearch,
+  itemsWords
+} from "./DataTable.data.tsx"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -64,8 +71,9 @@ export const shownRows = runtime.atom(
 )
 
 /**
- * The quick facets' counts under the table's query: for Category and UoM, each value with the rows it would show, and
- * the rows with none ("Not set").
+ * The facets' counts under the table's query: for Category and UoM (the quick filters), lot tracking and tags (the
+ * filter menu's lists), each value with the rows it would show and the rows with none ("Not set"); for the quantity
+ * on hand and the unit cost (the sliders), the lowest and highest value.
  */
 export const facetsShown = runtime.atom(
   Effect.fnUntraced(function* (get) {
@@ -74,7 +82,10 @@ export const facetsShown = runtime.atom(
     return yield* ItemsSource.use((items) =>
       items.facets(
         query,
-        A.map(itemsQuickFacets, (property) => FacetRequest.cases.Values.make({ property }))
+        A.appendAll(
+          A.map(A.union(itemsQuickFacets, itemsListedFacets), (property) => FacetRequest.cases.Values.make({ property })),
+          A.map(itemsBoundedFacets, (property) => FacetRequest.cases.Bounds.make({ property }))
+        )
       )
     ).pipe(Effect.provideService(ItemsSource, source))
   })

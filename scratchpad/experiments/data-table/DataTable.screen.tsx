@@ -1,6 +1,7 @@
 /**
  * The screen: the derived items table over the rows the scratch query reads, in today's frame (the search, Reset, the
- * Category and UoM quick filters with their counts, View, and a sort menu on each heading), the count of the rows the
+ * Category and UoM quick filters with their counts, the Sort and Filter menus, View, and a sort menu on each heading),
+ * a strip of today's slider and calendar filters, the count of the rows the
  * query leaves in the header, what could not be typed, and a "Today's" tab with today's own table for comparison.
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
@@ -30,6 +31,7 @@ import {
   sampleFileNames,
   skeletonColumns
 } from "./DataTable.data.tsx"
+import { ItemsFilterMenu, ItemsRangeStrip, ItemsSortMenu } from "./DataTableMenus.component.tsx"
 import { tableView } from "./DataTableView.atoms.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
@@ -271,6 +273,8 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
       {A.map(itemsQuickFacets, (property) => (
         <QuickFacet key={property} table={props.table} property={property} />
       ))}
+      <ItemsSortMenu table={props.table} />
+      <ItemsFilterMenu table={props.table} />
     </DataTableToolbar>
   )
   return (
@@ -371,6 +375,7 @@ export const DataTableScreen = () => {
             onFailure: (fields) => <UntypedNote fields={fields} />,
             onSuccess: (table) => (
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+                <ItemsRangeStrip table={table} />
                 {AsyncResult.matchWithError(shown, {
                   onInitial: () => <TableSkeleton caption="Items" columns={skeletonColumns} />,
                   onError: (error) =>
