@@ -25,6 +25,7 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { CandidateStore } from "@beep/agent-record-model/CandidateStore"
 import { Harness } from "@beep/agent-record-model/Common"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
@@ -48,6 +49,8 @@ import { mergeLinks } from "./MergeLinks.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
+import { cutLines, replayCandidates } from "./ReplayCut.task.ts"
+import { workerStore } from "./LoopStore.service.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
@@ -342,6 +345,35 @@ const ratesCommand = Command.make("rates", mergeReportArgs, (args) =>
   })
 )
 
+const replayCandidatesCommand = Command.make(
+  "replay-candidates",
+  {
+    ...mergeReportArgs,
+    worker: Flag.String("worker").pipe(
+      Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
+      Flag.optional
+    )
+  },
+  Effect.fnUntraced(function* (args) {
+    const input = yield* mergeReportInput(args)
+    const origin =
+      O.getOrUndefined(args.worker) ?? input.enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+    const url = yield* urlOf(origin)
+    const credential = yield* Config.Redacted("AGENT_LOOP")
+    const store = yield* workerStore({ url, credential })
+    const summary = yield* replayCandidates(input).pipe(Effect.provideService(CandidateStore, store))
+    yield* Effect.forEach(cutLines(summary), (line) => Console.log(line), { discard: true, concurrency: 1 })
+  })
+).pipe(
+  Command.withDescription(
+    "Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason"
+  ),
+  example({
+    words: "octocat/example",
+    does: "Reads the enrolled repository and the local record, and writes only what is not stored yet"
+  })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
   Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
@@ -361,6 +393,7 @@ export const agentsCommand = Command.make("agents").pipe(
       outcomesCommand,
       linksCommand,
       ratesCommand,
+      replayCandidatesCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
