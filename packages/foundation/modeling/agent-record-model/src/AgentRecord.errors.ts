@@ -145,3 +145,34 @@ export declare namespace TableUnreadable {
     readonly reason: string
   }
 }
+
+/**
+ * The agent loop's store of replay candidates could not be read or written: the bucket did not answer, a key lies
+ * outside the loop's own prefix, or a stored candidate does not decode.
+ *
+ * @category errors
+ */
+export class CandidateStoreFailed extends S.TaggedError<CandidateStoreFailed, { readonly brand: unique symbol }>(
+  $I.id("CandidateStoreFailed")
+)(
+  "CandidateStoreFailed",
+  {
+    key: S.NonEmptyString.pipe(S.annotateKey({ description: "The key or prefix the store was asked for" })),
+    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" }))
+  },
+  { description: "The store of replay candidates could not be read or written" }
+) {
+  /** The key and the reason, in one sentence. */
+  override get message(): string {
+    return `The store of replay candidates failed at ${this.key}: ${this.reason}`
+  }
+}
+
+/** `CandidateStoreFailed` on the wire. */
+export declare namespace CandidateStoreFailed {
+  export interface Encoded {
+    readonly _tag: "CandidateStoreFailed"
+    readonly key: string
+    readonly reason: string
+  }
+}
