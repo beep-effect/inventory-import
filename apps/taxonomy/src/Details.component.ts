@@ -46,7 +46,7 @@ export const detailsView = <Msg>(options: {
   const relatedTerms = (kind: RelationKind): ReadonlyArray<Term> =>
     A.sort(
       A.filter(terms, (candidate) =>
-        A.some(candidate.relations, (relation) => relation.kind === kind && relation.target === term.id)
+        A.some(Term.outgoing(candidate), (relation) => relation.kind === kind && relation.target === term.id)
       ),
       TermOrder.byLabel
     )
@@ -55,7 +55,7 @@ export const detailsView = <Msg>(options: {
   const rows = A.map(RelationKind.literals, (kind) => ({
     label: relationLabel(kind),
     values: A.map(
-      A.filter(term.relations, (relation) => relation.kind === kind),
+      A.filter(Term.outgoing(term), (relation) => relation.kind === kind),
       (relation) =>
         O.match(
           A.findFirst(terms, (candidate) => candidate.id === relation.target),
