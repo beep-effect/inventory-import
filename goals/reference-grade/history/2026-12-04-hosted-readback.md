@@ -142,3 +142,18 @@ At `561d3779098903ceb978bbf47f7ff8de5ac8dc6b`, #1075's
 [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47329226449) also passed at that head.
 [CodeRabbit reported a review limit](https://github.com/beep-effect/inventory-import/pull/1075#issuecomment-7410681105).
 The orchestrator received the checked head for the normal merge gate.
+
+### Review-rule trial
+
+[Draft #1076](https://github.com/beep-effect/inventory-import/pull/1076) adds a proposal of `EA` when the trimmed
+unit text is exactly `unit of stock`. GitHub confirms its head `db8026a717a9e1b72ea80364e59ee1e3f6a09aae` is one
+commit on `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The agent reported 498 of 498 successful tasks in the worker's
+`check:changed`. Its focused test showed that the proposal requires acceptance, that a row gains `EA` when
+accepted, and that `unit of stocks` receives no proposal. The first two cases failed when it set the implementation
+aside. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47331118195) was still running at readback.
+
+The trial repeated the ineffective single-branch baseline fetch and the HTTPS username failure from Trial A.
+The defaults, tags and dual laws named the repair, and the PR hook gave the approved command. The first retry
+of that command also named its missing body file. The agent then wrote the body and opened the draft. The agent
+did not exercise the new proposal in a browser. The exact text match and the choice of `OtherRowsSay` as evidence
+belong to this trial branch. The branch exists to test the reference and will be closed unmerged.

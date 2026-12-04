@@ -217,3 +217,14 @@ On #1060's final group, [Two reviewers on one draft](https://github.com/beep-eff
 passed in 2m2s, and the [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
 that timed out in the prior group passed in 2m22s. The batch's [main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47329894945)
 started at the final commit and was still running when the merges were verified. The push can add one run to the streak.
+
+Three further queue merges produced three separate pushes. Each timeline records removal for reason `merged`.
+The merge commits are consecutive on the first-parent chain after `9294545824a5ca0275adf223ef9b683dcab09431`.
+
+| Pull request | Merge time UTC | Merge commit | Passing merge-group CI | Passing rule suite | Push CI |
+| --- | --- | --- | --- | --- | --- |
+| [#1065](https://github.com/beep-effect/inventory-import/pull/1065) | 12:05:46 | `084867c65d5450d44c842a4870defcab31b4ecde` | [47329646750](https://github.com/beep-effect/inventory-import/actions/runs/47329646750) | [5569129043](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569129043) | [47331080454](https://github.com/beep-effect/inventory-import/actions/runs/47331080454) |
+| [#1073](https://github.com/beep-effect/inventory-import/pull/1073) | 12:06:22 | `0e942f46136831eb71e5261bc6b87a736fd53a5e` | [47329808179](https://github.com/beep-effect/inventory-import/actions/runs/47329808179) | [5569275284](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569275284) | [47331171341](https://github.com/beep-effect/inventory-import/actions/runs/47331171341) |
+| [#1072](https://github.com/beep-effect/inventory-import/pull/1072) | 12:07:06 | `3e29f7073cc77fdb09da52d5ac0a25f83f9d1965` | [47329975870](https://github.com/beep-effect/inventory-import/actions/runs/47329975870) | [5569298041](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569298041) | [47331281451](https://github.com/beep-effect/inventory-import/actions/runs/47331281451) |
+
+The suite evaluations report `pass` for the active rules. The push runs were still in progress at readback.
