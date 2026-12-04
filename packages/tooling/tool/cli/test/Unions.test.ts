@@ -84,7 +84,7 @@ switch (row.kind) {
   case "Open":
     break
 }
-export const U = S.Union([S.Struct({ kind: S.Literal("A") }), S.String])
+export const U = S.Union([S.Struct({ kind: S.Literal("A") }), ImportedRow])
 export const node = (n: Node) => n.type === "Identifier"
 `
 
@@ -104,6 +104,15 @@ export const said = 'x.status === "Open"'
 `
 
 describe("laws unions", () => {
+  it("allows one struct alongside a string and still checks multiple struct cases", () => {
+    const source = `const Piece = S.Struct({ prefix: S.String })
+const Text = S.Union([S.String, Piece])
+const Open = S.Union([S.String, Piece, OtherPiece])`
+    expect(
+      A.map(readUnions({ file: "packages/x/src/text.ts", source }).found, ({ line, form }) => [line, form])
+    ).toEqual([[3, "Union"]])
+  })
+
   it("reads each form from the syntax tree, with the word compared and the words the file declares", () => {
     const read = readUnions({ file: "packages/x/src/a.ts", source: byHand })
     expect(A.map(read.found, ({ line, form }) => [line, form])).toEqual([

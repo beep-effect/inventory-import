@@ -137,6 +137,7 @@ export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (inpu
   const report = yield* S.decodeEffect(Report)(input.text).pipe(
     Effect.mapError((cause) =>
       CommandFailed.make({
+        file: reportFolder,
         message: `${reportFolder}/${input.preset}.report.json is not a Lighthouse report: ${cause.message}`
       })
     )

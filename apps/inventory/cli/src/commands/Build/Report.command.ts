@@ -35,6 +35,7 @@ export const report = Effect.fn("build.report")(function* (input: {
   const text = yield* fs.readFileString(file).pipe(
     Effect.mapError((cause) =>
       CommandFailed.make({
+        file: file,
         message: `${file} could not be read: ${cause.message}. \`bun run build:report\` writes it with the build.`
       })
     )

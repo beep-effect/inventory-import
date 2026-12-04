@@ -97,7 +97,7 @@ export const viewCommand = Command.make(
     "View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends"
   ),
   example({
-    words: "example-session --data /home/me/record",
+    words: "example-session --data ~/record",
     does: "Prints the local viewer URL for the exact session ID"
   })
 )

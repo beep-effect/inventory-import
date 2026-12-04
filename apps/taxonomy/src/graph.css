@@ -21,7 +21,7 @@
   min-width: 2.25rem;
   padding-inline: 0.55rem;
   border: 1px solid var(--border, GrayText);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
   background: var(--background, Canvas);
   color: var(--foreground, CanvasText);
   font: inherit;
@@ -52,7 +52,7 @@
 .taxonomy-graph-zoom {
   min-width: 2.75rem;
   color: var(--muted-foreground, CanvasText);
-  font-size: 0.8rem;
+  font-size: var(--text-table);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -102,7 +102,7 @@
   border-radius: 0.35rem;
   background: var(--background, Canvas);
   color: var(--foreground, CanvasText);
-  font-size: 13px;
+  font-size: var(--text-table);
   font-weight: 600;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -161,7 +161,7 @@ a.taxonomy-graph-node:focus-visible {
 .taxonomy-graph-links p {
   margin: 0;
   color: var(--muted-foreground, CanvasText);
-  font-size: 0.83rem;
+  font-size: var(--text-table);
 }
 
 .taxonomy-graph-links {
@@ -177,7 +177,7 @@ a.taxonomy-graph-node:focus-visible {
 
 .taxonomy-graph-links h4,
 .taxonomy-graph-links ul {
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .taxonomy-graph-links ul {

@@ -121,6 +121,10 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     session,
     writer: Writer.pipe(S.annotateKey({ description: "The person, machine and account" })),
     repository: RepositoryName.pipe(S.annotateKey({ description: "The repository it worked in" })),
+    root: S.optionalKey(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The source root, present on rebuilt file observations" })
+    ),
+    file: S.optionalKey(S.NonEmptyString).pipe(S.annotateKey({ description: "The source-relative transcript path" })),
     worktree: TextSetting.pipe(S.annotateKey({ description: "The working directory, when recorded" })),
     branch: TextSetting.pipe(S.annotateKey({ description: "The git branch, when recorded" })),
     settings: RunSettings.pipe(S.annotateKey({ description: "The run's settings" })),
@@ -137,6 +141,8 @@ export declare namespace WitnessSession {
     readonly session: SessionKey.Encoded
     readonly writer: Writer.Encoded
     readonly repository: string
+    readonly root?: string
+    readonly file?: string
     readonly worktree: TextSetting.Encoded
     readonly branch: TextSetting.Encoded
     readonly settings: RunSettings.Encoded

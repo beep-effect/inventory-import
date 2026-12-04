@@ -9,8 +9,9 @@
  * worktree's laws, against its ledgers and baselines. When the file's checkout is the one this program is in, the
  * laws run here, in this process, with the repository rooted there. Otherwise that checkout's own program is started
  * with the same payload (`bun <root>/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, one process more) and
- * what it says is said: the laws of a branch are its own code, which this program's may not be. A checkout whose
- * `Hook.command.ts` does not make the command (one cut before it came in), or that has none, says nothing.
+ * its refusals are relayed: the laws of a branch are its own code, which this program's may not be. The invoking
+ * program reads the edited file and renders any advisory switch hint itself. A checkout whose `Hook.command.ts`
+ * does not make the command (one cut before it came in), or that has none, supplies no refusal.
  *
  * The one thing not to break: a hook never stops an agent because the hook broke. A payload it cannot read, a file
  * it does not read, a law that cannot run and a checkout it cannot start all end with nothing said and exit 0; only
@@ -220,7 +221,7 @@ const switchHint = Effect.fn("EditHook.switchHint")(function* (
                   A.map(
                     statements,
                     ({ line, inExample }) =>
-                      switchFindingSentence(SwitchFinding.cases.At.make({ place: `${file}:${line}`, inExample })).text
+                      switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
                   ),
                   "\n"
                 )
@@ -231,41 +232,44 @@ const switchHint = Effect.fn("EditHook.switchHint")(function* (
   })
 })
 
-/** A law hook's refusal or advisory output, whether produced here or in the edited file's checkout. */
+/** A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook. */
+interface LawHookAnswer {
+  readonly refusal: O.Option<string>
+  readonly hint: string
+}
+
 const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
   function* (input: {
     readonly hook: LawHook
     readonly payload: string
     readonly here: string
-  }): Effect.fn.Return<
-    O.Option<Pick<ToolAnswer, "code" | "stderr" | "stdout">>,
-    RepoError | PlatformError.BadArgument,
-    Repo | Platform
-  > {
+  }): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError | PlatformError.BadArgument, Repo | Platform> {
     const spec = lawHooks[input.hook]
     const edited = yield* editedIn({ payload: input.payload, endings: spec.endings })
     if (O.isNone(edited)) return O.none()
-    if (edited.value.root !== input.here) {
-      return yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload })
-    }
-    const said = yield* lawWords({ spec, edited: edited.value })
-    if (A.isReadonlyArrayNonEmpty(said)) return O.some({ code: 2, stderr: A.join(said, "\n"), stdout: "" })
+    const refusal =
+      edited.value.root === input.here
+        ? yield* lawWords({ spec, edited: edited.value }).pipe(
+            Effect.map(A.match({ onEmpty: O.none, onNonEmpty: (lines) => O.some(A.join(lines, "\n")) }))
+          )
+        : yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload }).pipe(
+            Effect.map(
+              O.flatMap(({ code, stderr }) => (code === 2 && Str.isNonEmpty(stderr) ? O.some(stderr) : O.none()))
+            )
+          )
+    if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
     if (input.hook !== "idioms") return O.none()
     const hint = yield* switchHint(edited.value).pipe(Effect.orElseSucceed(() => ""))
-    return O.some({ code: 0, stderr: "", stdout: hint })
+    return O.some({ refusal, hint })
   },
-  Effect.catchCause((cause) =>
-    Effect.logDebug("An edit hook failed", cause).pipe(
-      Effect.as(O.none<Pick<ToolAnswer, "code" | "stderr" | "stdout">>())
-    )
-  )
+  Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
 )
 
 /** The refusal text an edit hook returns for a payload, if any. */
 export const lawHookSays = (input: Parameters<typeof lawHookAnswer>[0]) =>
   Effect.map(
     lawHookAnswer(input),
-    O.flatMap(({ code, stderr }) => (code === 2 && Str.isNonEmpty(stderr) ? O.some(stderr) : O.none()))
+    O.flatMap(({ refusal }) => refusal)
   )
 
 /** The checkout this program is in: git's answer for the folder `hereRepo` starts in. */
@@ -292,7 +296,7 @@ const fromHere = <Value, E>(
   )
 
 /**
- * The program of a hook that refuses: the law's words on standard error and `HookRefused` (exit 2), or nothing.
+ * A hook emits a refusal on standard error with exit 2, an advisory on standard output, or nothing.
  *
  * @category use-cases
  */
@@ -302,11 +306,11 @@ export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
 }): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const answer = yield* fromHere((here) => lawHookAnswer({ ...input, here }))
   if (O.isNone(answer)) return
-  const { code, stderr, stdout } = answer.value
-  if (code === 2 && Str.isNonEmpty(stderr)) return yield* refuse(stderr)
-  if (input.hook === "idioms" && code === 0 && Str.isNonEmpty(stdout)) {
+  const { refusal, hint } = answer.value
+  if (O.isSome(refusal)) return yield* refuse(refusal.value)
+  if (Str.isNonEmpty(hint)) {
     const stdio = yield* Stdio.Stdio
-    yield* Stream.run(Stream.make(`${Str.trimEnd(stdout)}\n`), stdio.stdout()).pipe(
+    yield* Stream.run(Stream.make(`${hint}\n`), stdio.stdout()).pipe(
       Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
     )
   }

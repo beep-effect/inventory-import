@@ -4,11 +4,13 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
  * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
@@ -21,6 +23,7 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     suggestions: S.Array(Suggestion).pipe(
       S.annotateKey({ description: "The suggestions to store, each with its id already made" })
     ),
+    fact: ActivityFact.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     audit: Activity.pipe(S.annotateKey({ description: '"AskedForSuggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
@@ -28,12 +31,14 @@ export declare namespace StoreSuggestions {
   export interface Encoded {
     readonly draft: string
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+    readonly fact?: ActivityFact.Encoded
     readonly audit: {
       readonly id: string
       readonly organizationId: string
       readonly actorId: string
       readonly actorName: string
       readonly action: string
+      readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
       readonly reference: string | null

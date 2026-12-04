@@ -8,13 +8,14 @@ import * as S from "effect/Schema"
 
 import { Count } from "../../Item/values/Count.value.ts"
 import { UnitCost } from "../../Item/values/UnitCost.value.ts"
+import { CaseText, storedText } from "./CellExcerpt.value.ts"
 
 /** One value a review compares between the stored item and the file. */
 export const ComparedValue = S.TaggedUnion({
   Empty: {},
   Yes: {},
   No: {},
-  Text: { text: S.String.annotateKey({ description: "The value as text, before the reason quotes it" }) },
+  Text: { text: CaseText.annotateKey({ description: "The value as text, before the reason quotes it" }) },
   Quantity: {
     count: Count.annotateKey({ description: "How many items this value counts" }),
     unit: S.String.annotateKey({ description: "The unit paired with this side's count" })
@@ -40,7 +41,7 @@ export declare namespace ComparedValue {
   }
   export type Text = Extract<ComparedValue, { readonly _tag: "Text" }>
   export namespace Text {
-    export type Encoded = { readonly _tag: "Text"; readonly text: string }
+    export type Encoded = { readonly _tag: "Text"; readonly text: CaseText.Encoded }
   }
   export type Quantity = Extract<ComparedValue, { readonly _tag: "Quantity" }>
   export namespace Quantity {
@@ -52,3 +53,7 @@ export declare namespace ComparedValue {
   }
   export type Encoded = Empty.Encoded | Yes.Encoded | No.Encoded | Text.Encoded | Quantity.Encoded | Dollars.Encoded
 }
+
+/** Keep the evidence shown for a compared cell when recording its outcome. */
+export const recordedComparison = (value: ComparedValue): ComparedValue =>
+  ComparedValue.guards.Text(value) ? ComparedValue.cases.Text.make({ text: storedText(value.text) }) : value

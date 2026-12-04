@@ -127,7 +127,10 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
   const data = yield* S.decodeEffect(VisualizerData)(input.text).pipe(
     Effect.mapError((cause) =>
-      CommandFailed.make({ message: `${bundleFolder}/client.json is not the visualizer's data: ${cause.message}` })
+      CommandFailed.make({
+        file: bundleFolder,
+        message: `${bundleFolder}/client.json is not the visualizer's data: ${cause.message}`
+      })
     )
   )
   const chunks = MutableHashMap.empty<string, Chunk>()

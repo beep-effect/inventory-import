@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
@@ -31,7 +32,9 @@ export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: uniqu
     sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review read it" })),
     name: S.String.pipe(S.annotateKey({ description: "The row's name as the review read it" })),
     outcome: OutcomeKind.pipe(S.annotateKey({ description: "What became of the row" })),
-    reason: S.String.pipe(S.annotateKey({ description: "Why it was not created or replaced; empty when it was" })),
+    reason: S.Union([S.String, OutcomeReason]).pipe(
+      S.annotateKey({ description: "Why it was not created or replaced; empty when it was" })
+    ),
     decidedBy: DecidedBy.pipe(S.annotateKey({ description: "Who left it out; nobody for every other row" }))
   }).annotate({ description: "What became of one item of the file, counted from what is stored" })
 ) {}
@@ -43,7 +46,7 @@ export declare namespace BatchOutcome {
     readonly sku: string
     readonly name: string
     readonly outcome: OutcomeKind.Encoded
-    readonly reason: string
+    readonly reason: string | OutcomeReason.Encoded
     readonly decidedBy: DecidedBy.Encoded
   }
 }

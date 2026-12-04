@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
@@ -199,3 +200,17 @@ describe("a changed value in the activity view", () => {
     { refused: "a part past the last", sent: { ...change, part: maxPart + 1 } }
   ])("refuses $refused", ({ sent }) => Effect.flip(S.decodeEffect(ChangeRecord)(sent)))
 })
+
+it.effect(
+  "keeps a staged change’s evidence as a case and reads an old basis literally",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const evidence = ProposalEvidence.cases.TrimSpaces.make({ cell: " blue ", rows: 2 })
+    const change = { how: "AppliedByRule", field: "name", from: " blue ", to: "blue" } as const
+    const decode = S.decodeUnknownEffect(StoredJsonChange)
+    const encoded = yield* decode({ ...change, basis: evidence }).pipe(Effect.flatMap(S.encodeEffect(StoredJsonChange)))
+    expect(encoded).toMatchObject({ basis: evidence })
+    const text = '{"_tag":"TrimSpaces","cell":" blue ","rows":2}'
+    const previous = yield* decode({ ...change, basis: text })
+    expect(previous).toMatchObject({ basis: ProposalEvidence.cases.Legacy.make({ text }) })
+  })
+)

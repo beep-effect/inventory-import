@@ -10,11 +10,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { D1 } from "@beep/d1/D1"
 
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
@@ -23,10 +27,12 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { ActivityLine } from "./internal/auditLine.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
 import { failedOf } from "./internal/importFailed.ts"
@@ -141,7 +147,27 @@ export const ImportStoreD1 = Layer.effect(
       return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "Read" }))
     })
 
+    const downloadLine = D1.statement({
+      Request: S.Struct({ audit: ActivityLine, fact: S.fromJsonString(ActivityFact.cases.Downloaded) }),
+      Result: kit.Ids,
+      execute: ({ audit, fact }) => kit.sql`INSERT INTO activity
+        (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${audit.id}, ${audit.org}, ${audit.actor}, ${audit.name}, 'Downloaded', '', ${audit.at}, ${fact}
+        FROM importDraft WHERE organizationId = ${audit.org} AND id = json_extract(${fact}, '$.importId')
+          AND revision = json_extract(${fact}, '$.revision') AND status != 'open'
+        ON CONFLICT (organizationId, id) DO UPDATE SET fact = excluded.fact
+          WHERE activity.fact = excluded.fact AND activity.actorId = excluded.actorId
+        RETURNING id`
+    })
+    const recordDownload: ImportStoreShape["recordDownload"] = (write) =>
+      kit
+        .run(downloadLine(write))
+        .pipe(
+          Effect.map(A.isReadonlyArrayNonEmpty),
+          storageRefused({ step: "Imports.recordDownload", during: "Write" })
+        )
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,

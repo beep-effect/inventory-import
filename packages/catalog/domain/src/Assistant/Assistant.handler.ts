@@ -24,6 +24,7 @@ import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCo
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -183,8 +184,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const n = Result.isSuccess(checked) ? checked.success.length : 0
   const id = yield* random.uuidV4()
   const createdAt = yield* DateTime.now
-  yield* log.record(
-    Activity.make({
+  yield* log.record({
+    line: Activity.make({
       id: ActivityId.make(id),
       organizationId: actor.organizationId,
       actorId: actor.id,
@@ -193,8 +194,9 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
       detail: `${request.table}: ${n} ${n === 1 ? "change" : "changes"} to the view, answered by ${model}`,
       agent: O.some(viewReader.agent),
       createdAt
-    })
-  )
+    }),
+    fact: ActivityFact.cases.AskedForView.make({ table: request.table, count: n, model })
+  })
   const cannot = Str.isEmpty(command.cannot) ? O.none() : O.some(command.cannot)
   if (Result.isFailure(checked)) {
     return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))

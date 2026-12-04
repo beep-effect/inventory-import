@@ -12,6 +12,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
@@ -261,7 +262,10 @@ export const lastLine = (wrong: number): string =>
  * @category rules
  */
 export const noBrowser = (places: ReadonlyArray<string>): string =>
-  `no browser at ${A.join(places, ", ")}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`
+  `no browser at ${A.join(
+    A.map(places, (place) => diagnosticPath({ text: place, file: place })),
+    ", "
+  )}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`
 
 /**
  * What a step threw, as the last line says it: an error's own message, or else the value written out.

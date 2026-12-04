@@ -30,6 +30,7 @@ import {
   CommitRejection,
   DecideRejection,
   DraftBusy,
+  DraftMoved,
   ImportNotFound,
   MatchRejection,
   RemoveRejection,
@@ -38,7 +39,7 @@ import {
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
-import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DownloadRequest, RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
@@ -164,6 +165,17 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Repeat the row query parameter for reasons and proposals from this review revision. Requested items appear once in file order. Missing rows are omitted. If the draft keeps changing while those details are read, try the request again. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
+    HttpApiEndpoint.post("download", "/:id/not-imported", {
+      params: importId,
+      payload: DownloadRequest,
+      success: S.String,
+      error: [DraftMoved, ImportNotFound]
+    })
+      .annotate(OpenApi.Summary, "Download the rows left out of a result")
+      .annotate(
+        OpenApi.Description,
+        "Any member may download the left-out CSV from the displayed result. Each press records its revision, reader language, catalog edition and CSV digest."
+      ),
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,

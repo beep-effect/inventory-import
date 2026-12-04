@@ -9,6 +9,8 @@
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 /**
  * The command could not do its work. `message` is the whole sentence for the person; the CLI prints it on standard
  * error and exits with 1.
@@ -17,7 +19,17 @@ import * as S from "effect/Schema"
  */
 export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand: unique symbol }>()("CommandFailed", {
   message: S.String.pipe(S.annotateKey({ description: "The sentence for the person, naming what failed" }))
-}) {}
+}) {
+  /** Preserve the schema constructor's options when formatting the diagnostic fields. */
+  static override make(
+    ...[fields, options]: [
+      fields: Pick<CommandFailed.Encoded, "message"> & { readonly file?: string },
+      options?: S.MakeOptions
+    ]
+  ): CommandFailed {
+    return super.make({ message: diagnosticPath({ text: fields.message, file: fields.file }) }, options)
+  }
+}
 
 /**
  * `CommandFailed` as it is written.

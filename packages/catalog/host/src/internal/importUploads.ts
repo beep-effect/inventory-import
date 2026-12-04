@@ -32,6 +32,7 @@ import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -328,12 +329,12 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       ...Acting.fields,
       upload: S.String,
       activity: S.String,
-      detail: S.String,
+      fact: S.fromJsonString(ActivityFact),
       at: D1Instant
     }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'UploadedAFile', ${r.detail}, ${r.at}
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Uploaded', '', ${r.at}, ${r.fact}
         WHERE ${stillUploading(r.org, r.actor, r.upload)}`
   })
   const dropUploadChunks = D1.statement({
@@ -366,7 +367,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
           ...Acting.ofMember(actor),
           upload: upload.id,
           activity,
-          detail: `${upload.fileName}: ${upload.rowCount} rows staged, nothing imported yet`,
+          fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
           at
         }),
         dropUploadChunks(scope),

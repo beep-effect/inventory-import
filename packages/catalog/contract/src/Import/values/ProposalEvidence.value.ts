@@ -4,15 +4,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
+import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
 
 const positive = S.Natural.check(S.isGreaterThan(0))
 const key = S.annotateKey
 const row = RowNumber.pipe(key({ description: "The row's position in the source file" }))
-const cell = S.String.pipe(key({ description: "The source cell text supporting the proposal" }))
+const cell = CaseText.pipe(key({ description: "The source cell text supporting the proposal" }))
 const matchingRows = positive.pipe(key({ description: "The number of rows with the source cell's value" }))
 const rows = S.Natural.pipe(key({ description: "The number of data rows in the source file" }))
 const agreeing = S.Natural.pipe(key({ description: "The number of other rows with the suggested value" }))
@@ -20,14 +22,15 @@ const to = S.String.pipe(key({ description: "The suggested value" }))
 const date = S.String.pipe(key({ description: "The date this reading would write" }))
 const description = S.String.pipe(key({ description: "The row's description" }))
 const count = positive.pipe(key({ description: "The number of categories on the list" }))
-const written = S.String.pipe(key({ description: "The category as written in the file" }))
+const written = CaseText.pipe(key({ description: "The category as written in the file" }))
 const fieldLabel = Field.pipe(key({ description: "The field without a matched column" }))
-const heading = S.String.pipe(key({ description: "The suggested file column's heading" }))
+const heading = CaseText.pipe(key({ description: "The suggested file column's heading" }))
 const filled = S.Natural.pipe(key({ description: "The number of filled cells under the heading" }))
-const clippedDigits = S.String.pipe(key({ description: "The digits after removing grouping commas" }))
+const clippedDigits = CaseText.pipe(key({ description: "The digits after removing grouping commas" }))
 const dates = positive.pipe(key({ description: "The number of dates that admit only the proposed order" }))
+const nonEmptyCell = S.Union([S.NonEmptyString, CellExcerpt])
 const countMatchesNames = S.makeFilter(
-  ({ count, names }: { readonly count: number; readonly names: ReadonlyArray<string> }) => count === names.length,
+  ({ count, names }: { readonly count: number; readonly names: ReadonlyArray<CaseText> }) => count === names.length,
   { identifier: "preferredChoiceCount", description: "The preferred vendor count agrees with the list of names" }
 )
 const isPeerCount = S.makeFilter(
@@ -53,7 +56,7 @@ export const ProposalEvidence = S.Union([
   S.TaggedStruct("CanonicalTags", {
     cell,
     rows: matchingRows,
-    quotedTo: S.String.pipe(key({ description: "The normalized tags, displayed in quotes" }))
+    quotedTo: CaseText.pipe(key({ description: "The normalized tags, displayed in quotes" }))
   }),
   S.TaggedStruct("CapitalSku", { cell, to }),
   S.TaggedStruct("CapitalSkuShared", {
@@ -99,7 +102,7 @@ export const ProposalEvidence = S.Union([
     count: S.Natural.check(S.isBetween({ minimum: 2, maximum: 3 })).pipe(
       key({ description: "The number of vendors marked preferred" })
     ),
-    names: S.Array(S.NonEmptyString.pipe(key({ description: "A vendor marked preferred" })))
+    names: S.Array(nonEmptyCell.pipe(key({ description: "A vendor marked preferred" })))
       .check(S.isMinLength(2), S.isMaxLength(3))
       .pipe(key({ description: "The names of all vendors marked preferred" }))
   }).check(countMatchesNames),
@@ -107,7 +110,7 @@ export const ProposalEvidence = S.Union([
   S.TaggedStruct("DayFirstLabel", { date }),
   S.TaggedStruct("NotActive", {}),
   S.TaggedStruct("NoDiscontinuedDate", {}),
-  S.TaggedStruct("PreferredLabel", { name: S.String.pipe(key({ description: "The vendor that would be preferred" })) }),
+  S.TaggedStruct("PreferredLabel", { name: CaseText.pipe(key({ description: "The vendor that would be preferred" })) }),
   S.TaggedStruct("NameFirstWords", { row, description }),
   S.TaggedStruct("NameFromDescription", { row, description }),
   S.TaggedStruct("NameOtherWords", { row, description }),
@@ -120,7 +123,7 @@ export const ProposalEvidence = S.Union([
     peers: positive.pipe(
       key({ description: "The number of other rows sharing the first name word and having a valid category" })
     ),
-    first: S.NonEmptyString.pipe(key({ description: "The first word shared by the item names" })),
+    first: nonEmptyCell.pipe(key({ description: "The first word shared by the item names" })),
     to
   }).check(isPeerCount),
   S.TaggedStruct("ColumnEvidence", { fieldLabel, heading, filled, rows }).check(
@@ -156,7 +159,7 @@ export declare namespace ProposalEvidence {
   export namespace TrimSpaces {
     export interface Encoded {
       readonly _tag: "TrimSpaces"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
     }
   }
@@ -164,7 +167,7 @@ export declare namespace ProposalEvidence {
   export namespace EquivalentSpelling {
     export interface Encoded {
       readonly _tag: "EquivalentSpelling"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
       readonly to: string
     }
@@ -173,7 +176,7 @@ export declare namespace ProposalEvidence {
   export namespace OtherRowsSay {
     export interface Encoded {
       readonly _tag: "OtherRowsSay"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
       readonly agreeing: number
       readonly to: string
@@ -183,7 +186,7 @@ export declare namespace ProposalEvidence {
   export namespace DollarSign {
     export interface Encoded {
       readonly _tag: "DollarSign"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
       readonly writing: number
     }
@@ -192,16 +195,16 @@ export declare namespace ProposalEvidence {
   export namespace CanonicalTags {
     export interface Encoded {
       readonly _tag: "CanonicalTags"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
-      readonly quotedTo: string
+      readonly quotedTo: CaseText.Encoded
     }
   }
   export type CapitalSku = Extract<ProposalEvidence, { readonly _tag: "CapitalSku" }>
   export namespace CapitalSku {
     export interface Encoded {
       readonly _tag: "CapitalSku"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly to: string
     }
   }
@@ -209,7 +212,7 @@ export declare namespace ProposalEvidence {
   export namespace CapitalSkuShared {
     export interface Encoded {
       readonly _tag: "CapitalSkuShared"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly to: string
       readonly rivals: number
     }
@@ -218,7 +221,7 @@ export declare namespace ProposalEvidence {
   export namespace NearCategory {
     export interface Encoded {
       readonly _tag: "NearCategory"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
       readonly to: string
       readonly count: number
@@ -229,7 +232,7 @@ export declare namespace ProposalEvidence {
   export namespace PossibleCommaReadings {
     export interface Encoded {
       readonly _tag: "PossibleCommaReadings"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly digits: string
       readonly decimal: string
     }
@@ -238,15 +241,15 @@ export declare namespace ProposalEvidence {
   export namespace ThousandsCost {
     export interface Encoded {
       readonly _tag: "ThousandsCost"
-      readonly cell: string
-      readonly clippedDigits: string
+      readonly cell: CaseText.Encoded
+      readonly clippedDigits: CaseText.Encoded
     }
   }
   export type DecimalCommaCost = Extract<ProposalEvidence, { readonly _tag: "DecimalCommaCost" }>
   export namespace DecimalCommaCost {
     export interface Encoded {
       readonly _tag: "DecimalCommaCost"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly decimal: string
       readonly costs: number
       readonly filled: number
@@ -256,9 +259,9 @@ export declare namespace ProposalEvidence {
   export namespace ThousandsCount {
     export interface Encoded {
       readonly _tag: "ThousandsCount"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
-      readonly clippedDigits: string
+      readonly clippedDigits: CaseText.Encoded
       readonly field: "quantityOnHand" | "reorderPoint"
     }
   }
@@ -266,7 +269,7 @@ export declare namespace ProposalEvidence {
   export namespace UnknownBoolean {
     export interface Encoded {
       readonly _tag: "UnknownBoolean"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly rows: number
       readonly agreeing: number
       readonly falseCount: number
@@ -290,7 +293,7 @@ export declare namespace ProposalEvidence {
   export namespace AmbiguousDate {
     export interface Encoded {
       readonly _tag: "AmbiguousDate"
-      readonly cell: string
+      readonly cell: CaseText.Encoded
       readonly monthFirst: string
       readonly dayFirst: string
     }
@@ -314,7 +317,7 @@ export declare namespace ProposalEvidence {
     export interface Encoded {
       readonly _tag: "PreferredChoice"
       readonly count: number
-      readonly names: ReadonlyArray<string>
+      readonly names: ReadonlyArray<CaseText.Encoded>
     }
   }
   export type MonthFirstLabel = Extract<ProposalEvidence, { readonly _tag: "MonthFirstLabel" }>
@@ -347,7 +350,7 @@ export declare namespace ProposalEvidence {
   export namespace PreferredLabel {
     export interface Encoded {
       readonly _tag: "PreferredLabel"
-      readonly name: string
+      readonly name: CaseText.Encoded
     }
   }
   export type NameFirstWords = Extract<ProposalEvidence, { readonly _tag: "NameFirstWords" }>
@@ -378,7 +381,7 @@ export declare namespace ProposalEvidence {
   export namespace CategoryNoPeers {
     export interface Encoded {
       readonly _tag: "CategoryNoPeers"
-      readonly written: string
+      readonly written: CaseText.Encoded
       readonly row: number
       readonly count: number
     }
@@ -387,12 +390,12 @@ export declare namespace ProposalEvidence {
   export namespace CategoryPeers {
     export interface Encoded {
       readonly _tag: "CategoryPeers"
-      readonly written: string
+      readonly written: CaseText.Encoded
       readonly row: number
       readonly count: number
       readonly agree: number
       readonly peers: number
-      readonly first: string
+      readonly first: CaseText.Encoded
       readonly to: string
     }
   }
@@ -401,7 +404,7 @@ export declare namespace ProposalEvidence {
     export interface Encoded {
       readonly _tag: "ColumnEvidence"
       readonly fieldLabel: Field.Encoded
-      readonly heading: string
+      readonly heading: CaseText.Encoded
       readonly filled: number
       readonly rows: number
     }
@@ -411,7 +414,7 @@ export declare namespace ProposalEvidence {
     export interface Encoded {
       readonly _tag: "ColumnExamples"
       readonly fieldLabel: Field.Encoded
-      readonly heading: string
+      readonly heading: CaseText.Encoded
       readonly filled: number
       readonly rows: number
       readonly examples: readonly [string, ...ReadonlyArray<string>]
@@ -458,3 +461,16 @@ export declare namespace ProposalEvidence {
     | ColumnExamples.Encoded
     | Legacy.Encoded
 }
+
+/** A recorded proposal keeps a bounded excerpt and original length for the cell values the reader sees clipped. */
+export const recordedEvidence = (basis: ProposalEvidence): ProposalEvidence => ({
+  ...basis,
+  ...("written" in basis ? { written: storedText(basis.written) } : {}),
+  ...("first" in basis ? { first: storedText(basis.first) } : {}),
+  ...("heading" in basis ? { heading: storedText(basis.heading) } : {}),
+  ...("name" in basis ? { name: storedText(basis.name) } : {}),
+  ...("names" in basis ? { names: A.map(basis.names, storedText) } : {}),
+  ...("cell" in basis ? { cell: storedText(basis.cell) } : {}),
+  ...("clippedDigits" in basis ? { clippedDigits: storedText(basis.clippedDigits) } : {}),
+  ...("quotedTo" in basis ? { quotedTo: storedText(basis.quotedTo) } : {})
+})

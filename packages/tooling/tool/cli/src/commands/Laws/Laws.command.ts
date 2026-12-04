@@ -857,12 +857,12 @@ export const placesCommand = Command.make(
   })
 )
 
-/** `laws private-paths`: no home path or private folder named in the scratchpad. */
+/** `laws private-paths`: no private home path in the repository or private folder in the scratchpad. */
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(
-  Command.withDescription("No home path or private folder is named in any file of the scratchpad"),
-  example({ does: "Checks that no file of the scratchpad names a home path or a private folder" })
+  Command.withDescription("Check every repository file for private home paths and the scratchpad for private folders"),
+  example({ does: "Checks repository files for private paths" })
 )
 
 /** `laws promises`: no Promise is written, but in what its three lists name. */

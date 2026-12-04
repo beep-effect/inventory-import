@@ -50,7 +50,11 @@ const made = Effect.fn("dev.https.made")(function* (
   const folder = app.file(".wrangler", "certs")
   yield* fs
     .makeDirectory(folder, { recursive: true })
-    .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${folder} could not be made: ${cause.message}` })))
+    .pipe(
+      Effect.mapError((cause) =>
+        CommandFailed.make({ file: folder, message: `${folder} could not be made: ${cause.message}` })
+      )
+    )
   const code = yield* app.attach({ command: "mkcert", args: mkcertArgs(pair), env: {} })
   if (code !== 0) return yield* ToolExited.make({ tool: "mkcert", code })
   yield* Effect.forEach(madeLines, (line) => Console.log(line), { concurrency: 1, discard: true })
@@ -83,7 +87,11 @@ export const https = Effect.fn("dev.https")(function* (input: {
   const read = (path: string) =>
     fs
       .readFileString(path)
-      .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${path} could not be read: ${cause.message}` })))
+      .pipe(
+        Effect.mapError((cause) =>
+          CommandFailed.make({ file: path, message: `${path} could not be read: ${cause.message}` })
+        )
+      )
   const certPem = yield* read(pair.cert)
   const keyPem = yield* read(pair.key).pipe(Effect.map(Redacted.make))
   const code = yield* app.attach({
