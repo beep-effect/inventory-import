@@ -100,7 +100,7 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
 
 if (import.meta.main) {
   const [, , cwd, at] = process.argv
-  if (cwd && (at === "BeforeCheckout" || at === "BeforeRename")) {
+  if (P.isString(cwd) && Str.isNonEmpty(cwd) && (at === "BeforeCheckout" || at === "BeforeRename")) {
     BunRuntime.runMain(interruptDocLoop({ cwd, at }))
   } else {
     process.exitCode = 2
