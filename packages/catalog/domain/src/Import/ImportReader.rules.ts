@@ -71,6 +71,8 @@ export const organizationOf = (state: ImportState.State): O.Option<string> =>
  * }
  *
  * Effect.runSync(mayRead({ organization: O.some("org-1"), actor, sessions })) // => true
+ * const formerMember = Actor.make({ ...actor, memberId: "former-member" })
+ * Effect.runSync(mayRead({ organization: O.some("org-1"), actor: formerMember, sessions })) // => false
  * Effect.runSync(mayRead({ organization: O.some("org-2"), actor, sessions })) // => false
  * ```
  *

@@ -59,7 +59,7 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  * never through a float: leading zeros and trailing decimal zeros dropped, so "012.50" and "12.5" are one cost. None
  * for anything else: a "$", a comma, a sign, a word or a fifth decimal is the review's to ask about.
  *
- * **Example** (Checking result 1)
+ * **Example** (Normalize trailing decimal zeros)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -69,7 +69,7 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  * // => O.some("12.5")
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Reject a comma as the decimal separator)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -114,7 +114,7 @@ const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
  * A whole number written as plain digits ("120"), or none. A comma or a point is never read here: "1,200" and
  * "12.5" are the review's to ask about.
  *
- * **Example** (Checking result 1)
+ * **Example** (Read a whole-number count)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -124,7 +124,7 @@ const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
  * // => O.some(120)
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Reject a fractional count)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -145,7 +145,7 @@ export const readCount = (text: string): O.Option<number> => {
  * A date written as an ISO date (`2026-03-04`), or none. Any other way of writing a date is read by the review, which
  * proposes the ISO date and, when the text has two readings (03/04/2026), asks which one.
  *
- * **Example** (Checking result 1)
+ * **Example** (Keep an ISO calendar date)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -155,7 +155,7 @@ export const readCount = (text: string): O.Option<number> => {
  * // => O.some(`2026-03-04`)
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Reject an ambiguous slash date)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -216,7 +216,7 @@ export const booleanWord = (text: string): O.Option<"true" | "false"> => {
 /**
  * Tags as an item stores them, in one cell: split at "|", trimmed, lower case, each once, empty ones dropped.
  *
- * **Example** (Checking the result)
+ * **Example** (Collapse duplicate tags across case and spacing)
  *
  * ```ts
  * import { canonicalTags } from "@inventory/catalog-domain/Review/CellReading.rules"
@@ -491,7 +491,7 @@ export const said = (value: string): string => {
  * A value as a comparison of Items and the file says it: in curly quotes, a long one cut with its length after the
  * closing quote, or the word "empty" for an empty value.
  *
- * **Example** (Checking result 1)
+ * **Example** (Quote the compared cell text)
  *
  * ```ts
  * import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
@@ -500,7 +500,7 @@ export const said = (value: string): string => {
  * // => "“Oak Foam Insert XL”"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Describe an empty cell)
  *
  * ```ts
  * import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
@@ -539,7 +539,7 @@ export const named = (value: string): string => {
  *
  * const read = readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}')
  * read._tag // => "Bad"
- * !wasRead(read) && read.reason._tag // => "MissingMeasurements"
+ * !wasRead(read) && read.reason._tag === "MissingMeasurements" && read.reason.missing // => ["height"]
  * ```
  *
  * @category converting

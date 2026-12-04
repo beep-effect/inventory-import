@@ -223,11 +223,15 @@ export interface ImportStoreShape {
      * const program = Effect.gen(function* () {
      *   const service: ImportStoreShape = yield* ImportStore
      *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   return yield* service.findUpload(actor)(id)
+     *   const otherMember = Member.make({ ...actor, id: MemberId.make("ben"), name: "Ben" })
+     *   const owner = yield* service.findUpload(actor)(id)
+     *   const other = yield* service.findUpload(otherMember)(id)
+     *   return { owner, other }
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
      *
-     * O.isSome(after) && after.value.fileName // => "bolts.csv"
+     * O.isSome(after.owner) && after.owner.value.fileName // => "bolts.csv"
+     * O.isNone(after.other) // => true
      * ```
      */
     (actor: Member): (self: string) => Effect.Effect<O.Option<Upload>, StorageUnavailable>
@@ -258,11 +262,15 @@ export interface ImportStoreShape {
      * const program = Effect.gen(function* () {
      *   const service: ImportStoreShape = yield* ImportStore
      *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   return yield* service.findUpload(id, actor)
+     *   const otherMember = Member.make({ ...actor, id: MemberId.make("ben"), name: "Ben" })
+     *   const owner = yield* service.findUpload(id, actor)
+     *   const other = yield* service.findUpload(id, otherMember)
+     *   return { owner, other }
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
      *
-     * O.isSome(after) && after.value.fileName // => "bolts.csv"
+     * O.isSome(after.owner) && after.owner.value.fileName // => "bolts.csv"
+     * O.isNone(after.other) // => true
      * ```
      */
     (self: string, actor: Member): Effect.Effect<O.Option<Upload>, StorageUnavailable>

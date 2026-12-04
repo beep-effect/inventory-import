@@ -1053,7 +1053,7 @@ const Standing = Data.taggedEnum<Standing>()
  *
  * const kept = RowLocation.make({ rowNumber: 4, label: O.none() })
  * const reason = leftOutForKept({ sku: "ABC-0001", kept, copy: true })
- * reason._tag // => "KeptCopy"
+ * reason._tag === "KeptCopy" && reason.kept.rowNumber // => 4
  * ```
  *
  * @category formatting
