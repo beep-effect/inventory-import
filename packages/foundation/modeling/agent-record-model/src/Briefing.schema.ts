@@ -14,13 +14,13 @@ import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-const SubjectKind = LiteralKit(["Package", "Skill"]).pipe(
+const BriefingSubjectKind = LiteralKit(["Package", "Skill"]).pipe(
   $I.annotate("BriefingSubjectKind", { description: "Whether a briefing covers a package or a skill" })
 )
-const EventKind = LiteralKit(["Revert", "DecisionAgainst", "QualityHold"]).pipe(
+const BriefingEventKind = LiteralKit(["Revert", "DecisionAgainst", "QualityHold"]).pipe(
   $I.annotate("BriefingEventKind", { description: "The recorded outcome a briefing cites" })
 )
-const LinkOrigin = LiteralKit(["Stated", "Inferred"]).pipe(
+const BriefingLinkOrigin = LiteralKit(["Stated", "Inferred"]).pipe(
   $I.annotate("BriefingLinkOrigin", { description: "How the record associates an event with its subject" })
 )
 
@@ -34,7 +34,7 @@ const evidenceReference = S.String.check(S.isPattern(/^[A-Za-z0-9_-][A-Za-z0-9_.
  */
 export class BriefingSubject extends S.Opaque<BriefingSubject, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: SubjectKind.pipe(S.annotateKey({ description: "The subject kind" })),
+    kind: BriefingSubjectKind.pipe(S.annotateKey({ description: "The subject kind" })),
     name: subjectName.pipe(S.annotateKey({ description: "The package or skill identifier" }))
   }).pipe($I.annotate("BriefingSubject", { description: "The package or skill the briefing covers" }))
 ) {}
@@ -58,7 +58,7 @@ export declare namespace BriefingSubject {
  */
 export class BriefingEvent extends S.Opaque<BriefingEvent, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: EventKind.pipe(S.annotateKey({ description: "The recorded outcome" })),
+    kind: BriefingEventKind.pipe(S.annotateKey({ description: "The recorded outcome" })),
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the source recorded the outcome" })),
     reference: evidenceReference.pipe(
       S.annotateKey({ description: "The commit, decision file or private receipt to verify" })
@@ -90,7 +90,9 @@ export class BriefingCandidate extends S.Opaque<BriefingCandidate, { readonly br
       S.annotateKey({ description: "The enrolled repository that recorded the outcome" })
     ),
     subject: BriefingSubject.pipe(S.annotateKey({ description: "The package or skill associated with the outcome" })),
-    link: LinkOrigin.pipe(S.annotateKey({ description: "Whether the source names the association explicitly" })),
+    link: BriefingLinkOrigin.pipe(
+      S.annotateKey({ description: "Whether the source names the association explicitly" })
+    ),
     event: BriefingEvent.pipe(S.annotateKey({ description: "The recorded outcome" }))
   }).pipe(
     $I.annotate("BriefingCandidate", {
@@ -221,7 +223,7 @@ export const buildBriefing = (input: {
   const { candidates, ...stamp } = input
   const events = A.filterMap(candidates, (candidate) =>
     candidate.repository === stamp.repository &&
-    LinkOrigin.is.Stated(candidate.link) &&
+    BriefingLinkOrigin.is.Stated(candidate.link) &&
     sameSubject(candidate.subject, stamp.subject)
       ? Result.succeed(candidate.event)
       : Result.failVoid

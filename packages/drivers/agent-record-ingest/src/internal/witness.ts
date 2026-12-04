@@ -96,19 +96,32 @@ export const witnessHandlers = (env: IngestBindings) => {
       if (O.isNone(O.fromNullOr(completed))) return yield* stale()
     }
   })
-  const current = text("witness/current").pipe(
-    Effect.map((generation) => WitnessGeneration.make({ generation })),
-    Effect.catchTag("NotFound", () => Effect.succeed(WitnessGeneration.make({})))
-  )
+  const current = Effect.gen(function* (): Effect.fn.Return<
+    {
+      readonly witness: WitnessGeneration
+      readonly briefings: O.Option<string>
+    },
+    HttpApiError.InternalServerError
+  > {
+    const object = yield* Effect.tryPromise({ try: () => bucket.get("witness/current"), catch: failed }).pipe(
+      Effect.map(O.fromNullOr)
+    )
+    if (O.isNone(object)) return { witness: WitnessGeneration.make({}), briefings: O.none() }
+    const generation = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
+    return {
+      witness: WitnessGeneration.make({ generation }),
+      briefings: O.fromUndefinedOr(object.value.customMetadata?.briefingsGeneration)
+    }
+  })
   const select = Effect.fn("witness.selectGeneration")(function* (input: {
     readonly authorization: string | undefined
     readonly repository: RepositoryName
     readonly generation: string
-  }): Effect.fn.Return<string, ReaderFailure> {
+  }): Effect.fn.Return<O.Option<string>, ReaderFailure> {
     yield* readable(input)
     const published = yield* current
-    if (published.generation !== input.generation) return yield* stale()
-    return witnessRepositoryPrefix(input)
+    if (published.witness.generation !== input.generation) return yield* stale()
+    return published.briefings
   })
   return HttpApiBuilder.group(IngestApi, "witness", (handlers) =>
     handlers
@@ -139,20 +152,28 @@ export const witnessHandlers = (env: IngestBindings) => {
         )
       )
       .handle("current", ({ request, query }) =>
-        readable({ authorization: request.headers.authorization, ...query }).pipe(Effect.andThen(current))
+        readable({ authorization: request.headers.authorization, ...query }).pipe(
+          Effect.andThen(current),
+          Effect.map(({ witness }) => witness)
+        )
       )
       .handle("briefing", ({ request, query }) => {
         const { kind, name, ...scope } = query
-        const key = briefingKey({ ...scope, subject: { kind, name } })
         return select({ ...scope, authorization: request.headers.authorization }).pipe(
-          Effect.andThen(text(key)),
+          Effect.flatMap(
+            O.match({
+              onNone: () => Effect.fail(missing()),
+              onSome: (generation) => text(briefingKey({ ...scope, generation, subject: { kind, name } }))
+            })
+          ),
           Effect.flatMap((body) => S.decodeEffect(S.fromJsonString(Briefing))(body).pipe(Effect.mapError(failed)))
         )
       })
       .handle(
         "list",
         Effect.fnUntraced(function* ({ request, query }): Effect.fn.Return<EvidencePage, ReaderFailure> {
-          const prefix = yield* select({ authorization: request.headers.authorization, ...query })
+          yield* select({ authorization: request.headers.authorization, ...query })
+          const prefix = witnessRepositoryPrefix(query)
           const page = yield* Effect.tryPromise({
             try: () =>
               bucket.list(
@@ -175,7 +196,8 @@ export const witnessHandlers = (env: IngestBindings) => {
           request,
           query
         }): Effect.fn.Return<Uint8Array, ReaderFailure | HttpApiError.NotFound> {
-          const prefix = yield* select({ authorization: request.headers.authorization, ...query })
+          yield* select({ authorization: request.headers.authorization, ...query })
+          const prefix = witnessRepositoryPrefix(query)
           const object = yield* Effect.tryPromise({
             try: () => bucket.get(`${prefix}${query.table}/${query.partition}`),
             catch: failed

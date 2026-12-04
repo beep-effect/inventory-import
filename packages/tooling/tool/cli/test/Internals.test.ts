@@ -189,6 +189,18 @@ describe("laws internals", () => {
       expect(A.filter(printed(program), Str.startsWith("out: unexported-public "))).toEqual([])
       const other = yield* inspect("./src/nested/bin.main.ts")
       expect(A.filter(printed(other), Str.startsWith("out: unexported-public "))).toHaveLength(2)
+      const aliased = yield* inTree(
+        {
+          ...source,
+          [`${folder}/package.json`]: json({
+            ...manifest,
+            bin: { briefings: "./src/bin.main.ts" },
+            exports: { "./package.json": "./src/Briefing.mcp.ts" }
+          })
+        },
+        report(only("unexported-public"))
+      )
+      expect(A.filter(printed(aliased), Str.startsWith("out: unexported-public "))).toHaveLength(1)
     })
   )
 

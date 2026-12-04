@@ -239,6 +239,15 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       yield* Effect.promise(() => bucket.put(`${replica}000001/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/segments/${sha256}.seg`, "damaged"))
+      const unreadReceipt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))([
+        {
+          writer,
+          ranAt: capturedAt,
+          source: { ...manifest.segments[0]?.source, harness: "Codex", root: "/unread" },
+          coverage: { kind: "Unparsed", reason: "Synthetic unread source" }
+        }
+      ])
+      yield* Effect.promise(() => bucket.put(`${replica}000003/receipts.json`, unreadReceipt))
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const shared = spawner.string(
         ChildProcess.make("bun", ["run", "beep", "agents", "rebuild"], {
@@ -259,28 +268,31 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         eventCount: 0,
         coverage: { unreadSessions: 0, unlinkedMerges: 2 }
       })
-      const candidate = (link: "Stated" | "Inferred", reference: string) =>
+      const candidate = ({ link, reference }: { readonly link: "Stated" | "Inferred"; readonly reference: string }) =>
         S.decodeEffect(BriefingCandidate)({
           repository: "example/project",
           subject,
           link,
           event: { kind: "Revert", at: capturedAt, reference }
         })
-      const candidates = [yield* candidate("Stated", "commit-1"), yield* candidate("Inferred", "commit-2")]
-      const publication = yield* publishSharedRebuild(url, ({ publish, unread }) =>
-        publish(
-          buildBriefing({
-            ...stamp,
-            candidates,
-            coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
-          })
-        )
-      ).pipe(
+      const candidates = [
+        yield* candidate({ link: "Stated", reference: "commit-1" }),
+        yield* candidate({ link: "Inferred", reference: "commit-2" })
+      ]
+      const rebuildConfig = ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
+      const publication = yield* publishSharedRebuild({
+        url,
+        build: ({ publish, unread }) =>
+          publish(
+            buildBriefing({
+              ...stamp,
+              candidates,
+              coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
+            })
+          )
+      }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
-        )
+        Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )
       strictEqual(publication.summary, Str.trim(firstSummary))
       const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
@@ -406,7 +418,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
               A.map(result.events, (event) => event.reference),
               ["commit-1"]
             )
-            deepStrictEqual(result.coverage, { unreadSessions: 0, unlinkedMerges: 2 })
+            deepStrictEqual(result.coverage, { unreadSessions: 1, unlinkedMerges: 2 })
           }
           if (O.isNone(tool)) return
           const selected = tool.value
@@ -432,8 +444,40 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
           const exported = yield* fs.exists(output)
           assertTrue(!exported)
+          const refreshed = yield* publishSharedRebuild({ url }).pipe(
+            Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+            Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
+          )
+          const retained = yield* call({
+            method: "GET",
+            target: Str.replace(generation, refreshed.generation)(briefingPath) + "example/project",
+            credential: readToken
+          })
+          strictEqual(retained.status, 200)
+          const retainedBody = yield* Effect.promise(() => retained.text())
+          strictEqual(retainedBody, briefingBody)
+          if (O.isSome(brief)) {
+            const staleBriefing = yield* client.callTool({ tool: brief.value, arguments: subject })
+            assertTrue(staleBriefing.isError === true)
+            assertTrue(
+              A.some(
+                staleBriefing.content,
+                (part) => part.type === "text" && Str.includes("Restart the MCP server")(part.text)
+              )
+            )
+          }
         })
       )
+      const erased = yield* publishSharedRebuild({ url, erase: true }).pipe(
+        Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+        Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
+      )
+      const cleared = yield* call({
+        method: "GET",
+        target: Str.replace(generation, erased.generation)(briefingPath) + "example/project",
+        credential: readToken
+      })
+      strictEqual(cleared.status, 404)
       const rotated = fake()
       yield* Effect.promise(() => worker.setOptions(options(rotated)))
       strictEqual((yield* call({ method: "GET", target: list, credential: rebuildSecret })).status, 401)

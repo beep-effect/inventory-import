@@ -39,12 +39,12 @@ export const rebuildHandlers = (env: IngestBindings) => {
     })
   })
   const bucket = env.EVIDENCE
-  const storeOnce = Effect.fn("rebuild.storeOnce")(function* (
-    key: string,
-    body: string | Uint8Array
-  ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
+  const storeOnce = Effect.fn("rebuild.storeOnce")(function* (input: {
+    readonly key: string
+    readonly body: string | Uint8Array
+  }): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
     const stored = yield* Effect.tryPromise({
-      try: () => bucket.put(key, body, { onlyIf: { etagDoesNotMatch: "*" } }),
+      try: () => bucket.put(input.key, input.body, { onlyIf: { etagDoesNotMatch: "*" } }),
       catch: failed
     })
     if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
@@ -53,6 +53,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
   const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
     readonly key: string
     readonly previous: string | undefined
+    readonly briefings?: "Replace" | "Retain"
   }): Effect.fn.Return<
     (value: string) => Effect.Effect<void, HttpApiError.InternalServerError | HttpApiError.Conflict>,
     HttpApiError.InternalServerError | HttpApiError.Conflict
@@ -68,8 +69,20 @@ export const rebuildHandlers = (env: IngestBindings) => {
       value: string
     ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
       const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
+      const briefingsGeneration =
+        input.briefings === "Replace"
+          ? O.some(value)
+          : O.filter(object, () => input.briefings === "Retain").pipe(
+              O.flatMap((current) => O.fromUndefinedOr(current.customMetadata?.briefingsGeneration))
+            )
       const stored = yield* Effect.tryPromise({
-        try: () => bucket.put(input.key, value, { onlyIf }),
+        try: () =>
+          bucket.put(input.key, value, {
+            onlyIf,
+            ...(O.isSome(briefingsGeneration)
+              ? { customMetadata: { briefingsGeneration: briefingsGeneration.value } }
+              : {})
+          }),
         catch: failed
       })
       if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
@@ -167,9 +180,8 @@ export const rebuildHandlers = (env: IngestBindings) => {
       )
       .handle("briefing", ({ query, payload, request }) =>
         authorize(request.headers.authorization).pipe(
-          Effect.andThen(S.encodeEffect(S.fromJsonString(Briefing))(payload)),
-          Effect.mapError((error) => (error._tag === "SchemaError" ? failed() : error)),
-          Effect.flatMap((body) => storeOnce(briefingKey({ ...query, ...payload }), body))
+          Effect.andThen(S.encodeEffect(S.fromJsonString(Briefing))(payload).pipe(Effect.mapError(failed))),
+          Effect.flatMap((body) => storeOnce({ key: briefingKey({ ...query, ...payload }), body }))
         )
       )
       .handle("partition", ({ query, payload, request }) => {
@@ -178,7 +190,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
           onSome: (repository) => witnessRepositoryPrefix({ generation: query.generation, repository })
         })
         return authorize(request.headers.authorization).pipe(
-          Effect.andThen(storeOnce(`${prefix}${query.table}/${query.partition}`, payload))
+          Effect.andThen(storeOnce({ key: `${prefix}${query.table}/${query.partition}`, body: payload }))
         )
       })
       .handle(
@@ -191,7 +203,11 @@ export const rebuildHandlers = (env: IngestBindings) => {
           HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
         > {
           yield* authorize(request.headers.authorization)
-          const advance = yield* prepareAdvance({ key: pointer, previous: query.previous })
+          const advance = yield* prepareAdvance({
+            key: pointer,
+            previous: query.previous,
+            ...(query.briefings === undefined ? {} : { briefings: query.briefings })
+          })
           yield* advance(query.generation)
         })
       )

@@ -107,7 +107,11 @@ export const rebuildGroup = HttpApiGroup.make("rebuild").add(
     error: [...errors, HttpApiError.Conflict]
   }),
   HttpApiEndpoint.put("publish", "/rebuild/current", {
-    query: { generation, previous: S.optionalKey(generation) },
+    query: {
+      generation,
+      previous: S.optionalKey(generation),
+      briefings: S.optionalKey(S.Literals(["Replace", "Retain"]))
+    },
     error: [...errors, HttpApiError.Conflict]
   })
 )

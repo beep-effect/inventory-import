@@ -20,7 +20,8 @@ import { DecisionState, agreementOf } from "../Decisions/Decisions.schema.ts"
 import { stateOf } from "../Decisions/Supersession.rules.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import { Frontmatter } from "./Corpus.schema.ts"
-import { type EnrolledHistory, enrolledHistory } from "./Units.task.ts"
+import type { EnrolledHistory } from "./Units.task.ts"
+import { enrolledHistory } from "./Units.task.ts"
 
 /**
  * Read decision agreement and the corresponding declared document fields at the pinned commit.
@@ -54,7 +55,13 @@ export const decisionRecords = Effect.fn("docs.decisionRecords")(function* ({
   })
   return yield* Effect.forEach(
     decisions,
-    Effect.fnUntraced(function* (decision: string) {
+    Effect.fnUntraced(function* (decision: string): Effect.fn.Return<
+      {
+        readonly outcome: DecisionOutcome
+        readonly frontmatter: ReturnType<typeof frontmatterOf>
+      },
+      RepoError
+    > {
       const text = yield* git("show", through + ":" + decision)
       const frontmatter = frontmatterOf(text)
       let agreement: Agreement = Agreement.Enum.Unknown

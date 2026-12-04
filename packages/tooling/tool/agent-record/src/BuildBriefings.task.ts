@@ -6,13 +6,18 @@
 
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { type Briefing, BriefingEvidence, buildBriefing } from "@beep/agent-record-model/Briefing"
+import type { Briefing } from "@beep/agent-record-model/Briefing"
+import { BriefingEvidence, buildBriefing } from "@beep/agent-record-model/Briefing"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 
-import { type RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { RebuildStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
+import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { mergeLinkEvidence } from "./MergeLinks.task.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
 
@@ -26,7 +31,11 @@ export const buildRepositoryBriefings = Effect.fn("agents.buildRepositoryBriefin
     readonly unread: (repository: RepositoryName) => number
     readonly publish: (briefing: Briefing) => Effect.Effect<void, RebuildStopped>
   }
-) {
+): Effect.fn.Return<
+  void,
+  TransferStopped | ViewStopped | RebuildStopped | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> {
   const { enrolled, tip, report } = yield* mergeLinkEvidence(input)
   const path = yield* Path.Path
   const raw = yield* runOutcomeReader({

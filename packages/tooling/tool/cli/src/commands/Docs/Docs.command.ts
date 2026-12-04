@@ -387,7 +387,7 @@ const briefingEvidenceCommand = Command.make(
 ).pipe(
   Command.withDescription("Read package and skill inventory and stated outcome references from enrolled main."),
   example({
-    words: "octocat/example --enrollment /home/me/enrollment.json --through <commit>",
+    words: "octocat/example --enrollment enrollment.json --through <commit>",
     does: "Prints the subject inventory and its decision and revert references at that commit"
   })
 )

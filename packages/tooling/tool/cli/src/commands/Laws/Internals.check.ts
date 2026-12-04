@@ -146,7 +146,8 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
     O.exists(field.exports, (exports) =>
       A.every(
         R.toEntries(exports),
-        ([key, target]) => key === "./package.json" || A.isReadonlyArrayEmpty(targetsOf(target))
+        ([key, target]) =>
+          (key === "./package.json" && target === "./package.json") || A.isReadonlyArrayEmpty(targetsOf(target))
       )
     )
   return {

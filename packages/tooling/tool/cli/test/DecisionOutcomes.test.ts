@@ -39,6 +39,7 @@ it.effect("emits agree, against and unknown once per decision from the enrolled 
       ),
       [held]: `# Held for review\n\n| \`${model}:15\` | A held finding | Decide later |\n`,
       [skill]: "# Example skill\n",
+      "xagents/skills/example-other/SKILL.md": "# Unrelated directory\n",
       [model]: "export const width = 2\n",
       "packages/model/package.json": json({ name: "@example/model" }),
       "packages/other/package.json": json({ name: "@example/other" }),

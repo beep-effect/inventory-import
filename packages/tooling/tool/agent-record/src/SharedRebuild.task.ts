@@ -21,7 +21,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import type { Briefing } from "@beep/agent-record-model/Briefing"
-import { GitHubLogin, MachineName, type RepositoryName } from "@beep/agent-record-model/Common"
+import type { RepositoryName } from "@beep/agent-record-model/Common"
+import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
 import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
 
@@ -42,14 +43,16 @@ const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunNa
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 
 /** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
-export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(
-  url: string,
-  build?: (input: {
+export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
+  readonly url: string
+  readonly erase?: true
+  readonly build?: (input: {
     readonly data: string
     readonly unread: (repository: RepositoryName) => number
     readonly publish: (briefing: Briefing) => Effect.Effect<void, RebuildStopped>
   }) => Effect.Effect<void, E, R>
-): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure | E, Services | R> {
+}): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure | E, Services | R> {
+  const { url, build } = input
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const client = (yield* remote({ url, credential })).rebuild
   const previous = yield* client
@@ -93,7 +96,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   const summary = yield* rebuild({
     data,
     senders,
-    observeUnread: (repository, source) => {
+    observeUnread: ({ repository, source }) => {
       unreadByRepository = HashMap.modifyAt(unreadByRepository, repository, (sources) =>
         O.some(HashSet.add(O.getOrElse(sources, HashSet.empty<string>), source))
       )
@@ -133,7 +136,13 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
           )
     })
   yield* client
-    .publish({ query: { generation, ...(previous.generation === undefined ? {} : { previous: previous.generation }) } })
+    .publish({
+      query: {
+        generation,
+        ...(previous.generation === undefined ? {} : { previous: previous.generation }),
+        ...(input.erase === true ? {} : { briefings: build === undefined ? "Retain" : "Replace" })
+      }
+    })
     .pipe(
       Effect.mapError(stopped("Could not confirm publication of the Witness generation. Check the Worker and retry."))
     )
@@ -141,4 +150,4 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
 })
 
 /** Rebuild and print coverage through the existing command. */
-export const sharedRebuild = (url: string) => publishSharedRebuild(url).pipe(Effect.map((result) => result.summary))
+export const sharedRebuild = (url: string) => publishSharedRebuild({ url }).pipe(Effect.map((result) => result.summary))

@@ -11,7 +11,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { BriefingCandidate, BriefingEvidence, BriefingEvent, BriefingSubject } from "@beep/agent-record-model/Briefing"
+import { BriefingCandidate, BriefingEvent, BriefingEvidence, BriefingSubject } from "@beep/agent-record-model/Briefing"
 import { Agreement } from "@beep/agent-record-model/Outcome"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -43,7 +43,10 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
   const packages = A.filter(files, (file) => file === "package.json" || Str.endsWith("/package.json")(file))
   const inventory = yield* Effect.forEach(
     packages,
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<
+      O.Option<{ readonly subject: BriefingSubject; readonly prefix: string }>,
+      RepoError
+    > {
       const text = yield* git("show", `${through}:${file}`)
       const subject = O.flatMap(packageName(text), ({ name }) => BriefingSubject.makeOption({ kind: "Package", name }))
       return O.map(subject, (subject) => ({ subject, prefix: Str.slice(0, -"package.json".length)(file) }))
@@ -51,7 +54,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     { concurrency: 8 }
   )
   const skills = A.flatMap(files, (file) => {
-    const match = /^(.agents\/skills\/([^/]+)\/)SKILL.md$/.exec(file)
+    const match = /^(\.agents\/skills\/([^/]+)\/)SKILL\.md$/.exec(file)
     const prefix = match?.[1]
     const name = match?.[2]
     if (prefix === undefined || name === undefined) return []
@@ -70,7 +73,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
       ({ subject }) => subject
     )
   }
-  const associate = (event: BriefingEvent, paths: ReadonlyArray<string>) =>
+  const associate = ({ event, paths }: { readonly event: BriefingEvent; readonly paths: ReadonlyArray<string> }) =>
     A.map(A.dedupeWith(A.flatMap(paths, owningSubjects), subjectKey), (subject) =>
       BriefingCandidate.make({ repository, subject, link: "Stated", event })
     )
@@ -86,12 +89,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
         at: `${date}T00:00:00Z`,
         reference: outcome.decision
       })
-      return A.flatMap(O.toArray(event), (event) =>
-        associate(
-          event,
-          A.map(governs, ({ file }) => file)
-        )
-      )
+      return A.flatMap(O.toArray(event), (event) => associate({ event, paths: A.map(governs, ({ file }) => file) }))
     })
   })
   const revertLog = yield* git(
@@ -105,7 +103,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
   const namedReverts = pathsOf(revertLog)
   const reverts = yield* Effect.forEach(
     A.filter(namedReverts, Str.isNonEmpty),
-    Effect.fnUntraced(function* (record) {
+    Effect.fnUntraced(function* (record): Effect.fn.Return<ReadonlyArray<BriefingCandidate>, RepoError> {
       const [sha, at] = Str.split(record, "\n")
       const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
       if (target === undefined || !A.contains(history.history, target) || target === sha) return []
@@ -127,10 +125,10 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
       }
       const original = yield* changed(target)
       const reverted = yield* changed(sha)
-      return associate(
-        event.value,
-        A.filter(reverted, (file) => file !== "" && A.contains(original, file))
-      )
+      return associate({
+        event: event.value,
+        paths: A.filter(reverted, (file) => Str.isNonEmpty(file) && A.contains(original, file))
+      })
     }),
     { concurrency: 4 }
   )
@@ -160,7 +158,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
           at,
           reference: `${through}:${heldLedger}#L${line}`
         })
-        return A.flatMap(O.toArray(event), (event) => associate(event, [file]))
+        return A.flatMap(O.toArray(event), (event) => associate({ event, paths: [file] }))
       })
     )
   }

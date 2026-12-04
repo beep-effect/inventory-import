@@ -16,10 +16,12 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -29,7 +31,7 @@ import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
@@ -262,15 +264,35 @@ const mergeReportArgs = {
 const buildBriefingsCommand = Command.make(
   "build-briefings",
   rebuildMachineFlags,
-  Effect.fnUntraced(function* (args) {
+  Effect.fnUntraced(function* (
+    args
+  ): Effect.fn.Return<
+    void,
+    | Config.ConfigError
+    | EnrollmentUnreadable
+    | TransferStopped
+    | RebuildStopped
+    | ViewStopped
+    | S.SchemaError
+    | PlatformError.PlatformError,
+    | FileSystem.FileSystem
+    | Path.Path
+    | ChildProcessSpawner.ChildProcessSpawner
+    | Scope.Scope
+    | HttpClient.HttpClient
+    | Digest.Digest
+    | SecureRandom.SecureRandom
+  > {
     const { file, enrollment, url } = yield* rebuildMachine(args)
-    const publication = yield* publishSharedRebuild(url, ({ data, unread, publish }) =>
-      Effect.forEach(
-        enrollment.repositories,
-        ({ repository }) => buildRepositoryBriefings({ file, data, enrollment, repository, unread, publish }),
-        { concurrency: 1, discard: true }
-      )
-    )
+    const publication = yield* publishSharedRebuild({
+      url,
+      build: ({ data, unread, publish }) =>
+        Effect.forEach(
+          enrollment.repositories,
+          ({ repository }) => buildRepositoryBriefings({ file, data, enrollment, repository, unread, publish }),
+          { concurrency: 1, discard: true }
+        )
+    })
     yield* Console.log(`Published Witness generation ${publication.generation} with private briefings.`)
   }, Effect.scoped)
 ).pipe(
