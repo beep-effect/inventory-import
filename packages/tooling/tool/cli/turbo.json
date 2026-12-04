@@ -634,6 +634,10 @@
       ],
       "outputs": []
     },
+    "logging-privacy:check": {
+      "cache": false,
+      "outputs": []
+    },
     // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
     "metrics:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.

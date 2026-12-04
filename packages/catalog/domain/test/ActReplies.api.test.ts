@@ -58,6 +58,7 @@ const press = {
   flags: '{"out":true}',
   madeOn: 0,
   label: "Decide",
+  redoes: O.none(),
   notice: ""
 }
 
@@ -87,6 +88,7 @@ const group = {
   rows: '[["row-2","row-3"]]',
   count: 2,
   label: "2 fixes accepted",
+  redoes: O.none(),
   notice: ""
 }
 

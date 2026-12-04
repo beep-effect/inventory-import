@@ -136,19 +136,22 @@ export declare namespace GridActionFailed {
 }
 
 /**
- * Local change: what a refused step leaves: its cause logged at Warn, and the grid's `sentence` for the step as the
+ * Local change: what a refused step leaves: its tag logged at Warn, and the grid's `sentence` for the step as the
  * failure the notice shows.
  */
 export const saidInstead: {
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
 } = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
-  Effect.andThen(Effect.logWarning(sentence, failed), Effect.fail(sentence))
+  Effect.logWarning(sentence).pipe(
+    Effect.annotateLogs("error.type", failed.name),
+    Effect.andThen(Effect.fail(sentence))
+  )
 )
 
 /**
  * Local change: grid callbacks may finish inline or return an Effect. A synchronous throw is said with the grid's
- * `sentence` for the step, its cause logged; a typed failure, the screen's own words, reaches the notice as it is.
+ * `sentence` for the step with a log of the failure tag. A typed failure reaches the notice in the screen's own words.
  * Callbacks start inside the event that asked for them.
  */
 export const settle: {

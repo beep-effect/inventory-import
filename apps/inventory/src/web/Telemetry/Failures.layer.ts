@@ -33,6 +33,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
+import * as Span from "@beep/observability/Span"
+
 import { TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
@@ -115,7 +117,7 @@ export const browserReporter: ErrorReporter.ErrorReporter = (() => {
     written.add(cause)
     Effect.runSyncExitWith(fiber.context)(
       Effect.logError("A defect in the browser", cause).pipe(
-        Effect.annotateLogs({
+        Span.logAnnotations({
           "error.kind": "defect",
           ...R.getSomes({ [errorType]: tagOfCause(cause), reference: referenceOf(fiber) })
         })

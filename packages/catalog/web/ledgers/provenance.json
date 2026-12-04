@@ -21,7 +21,7 @@
   "packages/catalog/web/test/Notices/MatchWords.test.ts": 1,
   "packages/catalog/web/test/Review/CellFormsFocus.test.ts": 1,
   "packages/catalog/web/test/Review/KeepOrReplaceChoices.test.ts": 1,
-  "packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts": 4,
+  "packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts": 2,
   "packages/catalog/web/test/Review/ReviewModelFoldChanged.fold.test.ts": 2,
   "packages/catalog/web/test/Review/ReviewModelFoldOnePerson.fold.test.ts": 1,
   "packages/catalog/web/test/Review/ReviewModelFoldTwoPeople.fold.test.ts": 1,

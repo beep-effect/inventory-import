@@ -21,8 +21,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import type * as Tracer from "effect/Tracer"
 
-import type { SpanAttributes, SpanValue } from "./Keys.vocab.ts"
-import { Outcome, SpanKind } from "./Keys.vocab.ts"
+import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
+import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -109,6 +109,17 @@ export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
     )
   )
 
+const isLogKey = S.is(LogKey)
+
+/**
+ * Adds registered attributes to every log line from an effect.
+ *
+ * @category combinators
+ */
+export const logAnnotations = <Attributes extends LogAttributes>(
+  attributes: Attributes & Readonly<Record<Exclude<keyof Attributes, LogKey>, never>>
+) => Effect.annotateLogs(R.filter(attributes, (_value, key) => isLogKey(key)))
+
 /**
  * One Info line for an outcome a person could ask about (a Confirm, a take-back, a sign-in, a model's answer): the
  * words say what happened, and `attributes` say which and how many, by the registry's keys alone, so a name, an
@@ -127,7 +138,7 @@ export const line: {
   (attributes: SpanAttributes): (message: string) => Effect.Effect<void>
   (message: string, attributes: SpanAttributes): Effect.Effect<void>
 } = dual(2, (message: string, attributes: SpanAttributes): Effect.Effect<void> =>
-  Effect.logInfo(message).pipe(Effect.annotateLogs(attributes))
+  Effect.logInfo(message).pipe(logAnnotations(attributes))
 )
 
 /**

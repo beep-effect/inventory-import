@@ -140,7 +140,7 @@ export const ask = Effect.fnUntraced(
           // The attempt's failure by its name alone: the provider's reason, or the timeout.
           const failed = AiError.isAiError(error) ? error.reason : error
           return Effect.logWarning("Model call failed").pipe(
-            Effect.annotateLogs({
+            Span.logAnnotations({
               "gen_ai.request.model": options.model,
               "error.type": Span.errorType(failed),
               ...O.match(options.providerText, {

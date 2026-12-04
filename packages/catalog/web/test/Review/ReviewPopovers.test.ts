@@ -4,7 +4,9 @@ import * as O from "effect/Option"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import { Proposal } from "@inventory/catalog-domain/Review/values/Proposal.value"
 import { firstSentence } from "@inventory/catalog-web/Review/CellForms.rules"
 import { DimensionsForm } from "@inventory/catalog-web/Review/DimensionsForm.component"
@@ -32,14 +34,13 @@ it("names the source and each reading when a proposal asks a question", () => {
         field: "sku",
         kind: "Spaces",
         to: "A",
-        alternatives: [""],
-        labels: [ProposalEvidence.cases.Legacy.make({ text: "Printed code" })],
+        reading: ProposalReading.cases.Question.make({
+          alternatives: [""],
+          labels: [ProposalEvidence.cases.Legacy.make({ text: "Printed code" })]
+        }),
         by: "Rule",
-        confidence: "Low",
         basis: ProposalEvidence.cases.Legacy.make({ text: "As printed" }),
-        suggestionId: O.none(),
-        group: "sku",
-        lossless: false
+        group: ProposalGroup.cases.Legacy.make({ key: "sku" })
       })
     )
   ).toBe("A rule asks: Printed code or empty?")

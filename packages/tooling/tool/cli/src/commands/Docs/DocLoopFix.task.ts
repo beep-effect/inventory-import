@@ -11,18 +11,15 @@ import * as FileSystem from "effect/FileSystem"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-
-const $I = $RepoCliId.create("DocLoopFix.task")
+import { $I } from "../../internal/identity.ts"
 
 class FindingReplacement extends S.Opaque<FindingReplacement, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The verified finding's ID" })),
     replacement: S.String.pipe(S.annotateKey({ description: "The exact text that should replace the evidence" }))
-  }).pipe($I.annoteSchema("FindingReplacement", { description: "Replacement text for one confirmed finding" }))
+  }).pipe($I.annotate("FindingReplacement", { description: "Replacement text for one confirmed finding" }))
 ) {}
 
 const replacementsFromJson = FindingReplacement.pipe(S.Array, S.fromJsonString)

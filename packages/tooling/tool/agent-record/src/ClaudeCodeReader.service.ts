@@ -13,7 +13,6 @@
  */
 
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -25,27 +24,15 @@ import * as Str from "effect/String"
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import type { Enrollment } from "@beep/agent-record-model/Evidence"
-import {
-  AppendOnly,
-  ByteRange,
-  CaptureMethod,
-  Cursor,
-  Rewritten,
-  Source,
-  WholeFile
-} from "@beep/agent-record-model/Evidence"
+import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
 
+import { readLines } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
-
-/** The most of a transcript read at once; a run reads on until the file holds nothing new. */
-const window = 16 * 1024 * 1024
 
 /** How far into a transcript the reader looks for the working directory before it counts the session unjudged. */
 const cwdWindow = 1024 * 1024
-
-const newline = 0x0a
 
 /**
  * The name Claude Code gives the folder of a working directory: every character but a letter or a digit written as a
@@ -84,14 +71,6 @@ const mayHold =
     A.some(clones, (clone) => folder === projectFolder(clone) || Str.startsWith(`${projectFolder(clone)}-`)(folder))
 
 const isTranscript = Str.endsWith(".jsonl")
-
-/** The last newline's index, if the bytes hold one. */
-const lastNewline = (bytes: Uint8Array): O.Option<number> => {
-  // A typed array, which effect/Array does not take: the last newline found by walking back from the end.
-  let at = bytes.length - 1
-  while (at >= 0 && bytes[at] !== newline) at -= 1
-  return at >= 0 ? O.some(at) : O.none()
-}
 
 /**
  * The reader of Claude Code's store for the repositories the machine enrolled, made for one enrollment.
@@ -203,38 +182,6 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   })
 
   /** The whole lines of a transcript past an offset, or none when no new line has ended. */
-  const readLines = Effect.fn("ClaudeCodeReader.readLines")(function* (at: {
-    readonly file: string
-    readonly from: number
-  }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
-    const { file, from } = at
-    const size = yield* fs
-      .stat(file)
-      .pipe(Effect.mapBoth({ onFailure: unreadable(file), onSuccess: (info) => Number(ByteSize.toBigInt(info.size)) }))
-    if (size < from) {
-      return yield* SourceUnreadable.make({
-        file,
-        reason: `it holds ${size} bytes, fewer than the ${from} already captured, so it was not only appended to`
-      })
-    }
-    const readFrom = (length: number) =>
-      Effect.scoped(
-        Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(length, { position: BigInt(from) }))
-      ).pipe(Effect.mapError(unreadable(file)))
-    const first = yield* readFrom(Math.min(window, size - from))
-    // A line longer than the window is read whole: a window with no newline is read on to the end of the file.
-    const bytes = yield* O.match(first, {
-      onNone: () => Effect.succeed(O.none<Uint8Array>()),
-      onSome: (got) =>
-        O.isNone(lastNewline(got)) && got.length < size - from ? readFrom(size - from) : Effect.succeedSome(got)
-    })
-    return O.flatMap(bytes, (got) =>
-      O.map(lastNewline(got), (at) =>
-        Chunk.make({ cursor: ByteRange.make({ from, to: from + at + 1 }), bytes: got.subarray(0, at + 1) })
-      )
-    )
-  })
-
   const read: SourceReaderShape["read"] = Effect.fn("ClaudeCodeReader.read")(function* (
     request: ReadRequest
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
@@ -244,7 +191,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         onNone: () => 0,
         onSome: (cursor) => cursor.to
       })
-      return yield* readLines({ file, from })
+      return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
     return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes }))

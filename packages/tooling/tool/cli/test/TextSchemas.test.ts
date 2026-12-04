@@ -94,6 +94,10 @@ describe("a quoted line", () => {
 })
 
 describe("a repository path", () => {
+  it("generates valid path parts", () => {
+    new TestSchema.Asserts(RepoPath).arbitrary().verifyGeneration()
+  })
+
   it.effect(
     "reads its folder, name, stem, ending, extension and whether it is a test, and writes the path back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {

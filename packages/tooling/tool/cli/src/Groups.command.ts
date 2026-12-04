@@ -272,6 +272,13 @@ const groups = {
           ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.pr.prCommand)(call))
     ),
+  purge: (call: Call) =>
+    withRepo(
+      Effect.flatMap(
+        Effect.promise(() => import("./commands/Purge/Purge.command.ts")),
+        ({ purgeCommand }) => alone(purgeCommand)(call)
+      )
+    ),
   quality: (call: Call) =>
     withRepo(
       Effect.flatMap(

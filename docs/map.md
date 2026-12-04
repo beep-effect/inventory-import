@@ -134,6 +134,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
+| `logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
 | `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |

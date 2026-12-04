@@ -16,10 +16,9 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { GitHub } from "../Pr/GitHub.service.ts"
 import { openPr, openRequest, outcomeLines } from "../Pr/Pr.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
@@ -104,15 +103,13 @@ const reviewBranch = Effect.fn("Docs.reviewBranch")(function* (
   yield* git(["switch", "--create", receipt.branch, receipt.base])
 })
 
-const $I = $RepoCliId.create("DocLoopPublication.task")
-
 class ReviewFile extends S.Opaque<ReviewFile, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.NonEmptyString.annotateKey({ description: "The worktree-relative package path" }),
     before: S.NullOr(S.String).annotateKey({ description: "Original text, or null for a new file" }),
     content: S.String.annotateKey({ description: "The exact checked text" }),
     mode: S.Int.annotateKey({ description: "The Git file mode" })
-  }).pipe($I.annoteSchema("ReviewFile", { description: "An exact source or ledger update to publish" }))
+  }).pipe($I.annotate("ReviewFile", { description: "An exact source or ledger update to publish" }))
 ) {}
 
 class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique symbol }>()(
@@ -130,7 +127,7 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
     planned: S.Boolean.annotateKey({ description: "Whether the final fingerprint ledger has been calculated" }),
     title: S.NonEmptyString.annotateKey({ description: "The commit and pull request title" }),
     body: S.NonEmptyString.annotateKey({ description: "The original review and verdicts" })
-  }).pipe($I.annoteSchema("ReviewReceipt", { description: "The local evidence needed to resume a package review" }))
+  }).pipe($I.annotate("ReviewReceipt", { description: "The local evidence needed to resume a package review" }))
 ) {}
 
 const receiptJson = S.fromJsonString(ReviewReceipt)
