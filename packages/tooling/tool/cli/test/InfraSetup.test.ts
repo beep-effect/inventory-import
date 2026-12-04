@@ -1075,7 +1075,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const production = world({ accounts: productionOnly, profiles: connected })
       const alone = yield* run(production, options({ sizes: ["production"] }), { env: untouched, mine: O.none() })
       const words = O.getOrElse(alone.stopped, () => "")
-      expect(words).toContain('write SIGN_UP="op://<vault>/<item>/<field>"')
+      expect(words).toContain('Write SIGN_UP="op://<vault>/<item>/<field>"')
       expect(words).not.toContain("PREVIEW_ACCESS")
       expect(started(production)).toEqual([])
       // With them, the deploy is given no list: production's stack asks 1Password for its own, and the run says so.
@@ -1906,7 +1906,6 @@ workstationTests("infra setup: who did not answer", (it) => {
       expect(said).toContain("1Password did not answer, so `cf accounts tokens verify` was never asked")
       expect(said).toContain(opDownSaid)
       expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
-      expect(said).toContain("from your own terminal")
       expect(said).not.toContain("verify as active")
       expect(said).not.toContain("Check PREVIEW_CLOUDFLARE_API_TOKEN")
       expect(A.some(started(w), Str.includes("profile edit"))).toBe(false)

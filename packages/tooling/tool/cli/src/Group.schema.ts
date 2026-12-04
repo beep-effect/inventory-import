@@ -27,6 +27,7 @@ export const Group = LiteralKit([
   "deps",
   "docs",
   "effect-idioms",
+  "goals",
   "hook",
   "i18n",
   "infra",
@@ -65,6 +66,7 @@ export declare namespace Group {
     | "deps"
     | "docs"
     | "effect-idioms"
+    | "goals"
     | "hook"
     | "i18n"
     | "infra"

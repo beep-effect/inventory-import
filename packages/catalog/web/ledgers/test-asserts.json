@@ -5,7 +5,6 @@
   "packages/catalog/web/test/Draft/DraftModel.test.ts": 1,
   "packages/catalog/web/test/Draft/DraftPicks.test.ts": 2,
   "packages/catalog/web/test/Draft/DraftRegion.test.ts": 2,
-  "packages/catalog/web/test/Draft/DraftServer.test.ts": 1,
   "packages/catalog/web/test/Draft/KeptRows.test.ts": 17,
   "packages/catalog/web/test/Draft/RefusedStorage.test.ts": 1,
   "packages/catalog/web/test/Draft/ReviewActStorage.test.ts": 1,

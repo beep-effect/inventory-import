@@ -27,13 +27,14 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
-import { inTree, json, repoRunLayer } from "./support/tree.ts"
+import { inTree, json, repoRunLayer, testHost } from "./support/tree.ts"
 
 const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
 
@@ -115,7 +116,8 @@ const step = Effect.fn("CiTest.step")(function* (
     ...run.vars
   }
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
-  const services = Layer.merge(RunnerLive, standIn({ given, writes }))
+  // The host of a run alone, counted by nobody: no test writes under the real home.
+  const services = Layer.mergeAll(RunnerLive, standIn({ given, writes }), HostBudget.layerOf(testHost))
   const context = yield* Layer.build(
     O.match(O.fromUndefinedOr(run.tools), {
       onNone: () => services,

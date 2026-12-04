@@ -50,8 +50,8 @@ import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import {
-  envFilesFor,
   diagnoseOp,
+  envFilesFor,
   failedInOnePassword,
   fileSaid,
   gitHubRepository,
