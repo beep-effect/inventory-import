@@ -449,3 +449,67 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - Millions and Billions of a quantity read "0M" and "0B" (one decimal, as Thousands): the rule's own rounding.
 - "Currency, short" rounds, by what it is; "Currency" never does.
 - A Date's "Date" preset writes the weekday ("Wed, Sep 11, 2024"), as the port's preset says.
+
+## Build 2 step B, "Totals, coverage and the median"
+
+### What was built
+
+- The port's metrics gain Filled (the rows holding a value) and the percentile, taken as the median
+  (`core/Aggregation`). The policy rows: every type counts Filled and Distinct; numbers add Sum, Average, Min, Max and
+  the median; a day Min, Max and the median; an instant Min and Max, no median (PROVISIONAL PT7). The kit reads each
+  type's calculations from the policy, never a list of its own.
+- The totals row as data (`table/Totals.ts`): a calculation per column, kept in the view (`ColumnView.total`) and the
+  coverage switch (`TableView.coverage`); a summary request, and what comes back: a count, a value held exactly with
+  the data type it is drawn as and its unit, Not set, Mixed units, or Too large to show.
+- The arithmetic (`table/Calculate.rules.ts`), pure: blanks skipped; decimals and longs summed exactly, whole numbers
+  bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
+  held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3); the median of an
+  even count the exact mean of the middle two, of days the earlier (PT2); a list's distinct values by element (PT4);
+  Mixed units for every calculation of a quantity when its rows hold more than one unit (PT1).
+- A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
+  in held order; each calculation held first to the port's metrics policy (a refused one is `MetricNotAllowed`, said
+  in words); coverage for each shown column when it is on. The summary atom is a function of the view
+  (`summaryOf`, `everyTypeSummaryOf`) and is in each table's binding.
+- The address: `total=<column>.<calculation>` (a list) and `coverage=on`, each written only when it differs from the
+  opened view; a column or a calculation it does not know, or another coverage, is refused with why.
+- On screen: the totals row held at the foot of the table's own scroll region over a hairline, no colour, the row
+  count under the first column while nothing is chosen there ("155 items"); under each other column a menu (None, then
+  the column's calculations), its trigger saying "Calculate" only on hover or focus. A result reads its calculation's
+  name, muted, then the value in the column's format (the chosen one, else its own), every digit kept: a number rule
+  with no cap of its own shows as many decimals as the value holds (`everyDigit`). Counts are plain whole counts
+  (PROVISIONAL PT5). A total of another data type than its column (a sum of bytes, an average) is drawn by that type's
+  floor; a value its column's value type refuses (an average of unit costs with six decimals) by the decimal floor.
+- The coverage line: View > Coverage adds a second heading row, "110 of 155" under each column, small and muted.
+- On a phone the totals read as one block after the cards: the row count, then each chosen calculation. The block
+  reads them; choosing one is done under the table's columns, so a phone cannot choose (see below).
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-B-*`)
+
+The oracle is a throwaway script in the session scratchpad (never committed): Python's Decimal over the stored rows of
+the messy sample, apart from the engine. Its numbers are also written into `DataTable.totals.test.ts`, which compares
+every calculation of every column in four slices with them.
+
+- Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and chrome as build A's screenshot, and the
+  totals row at the foot reads "155 items" under Name, every other cell empty.
+- Unit cost > Sum: "Sum $20,580.0011" (oracle 20580.0011); the address `?total=unitCost.Sum`. Qty on hand > Sum: "Sum
+  Mixed units", its title "BX, L, KG, EA, M".
+- Category finished-goods (26 rows): Unit cost Sum "$11,179.75", Qty on hand Sum "61,542 EA" (oracle 11179.75 and 61542
+  EA); then Median "2,778.5 EA" and Average "$429.9904" (oracle 2778.5, 429.9904); the count reads "26 items".
+- View > Coverage: `coverage=on`; the line reads 26 of 26 under each column but Vendors "20 of 26" (oracle 20). A reload
+  of that address keeps the two calculations and the line.
+- UoM BX (44 rows), dark theme, First received shown: Name Filled "44 of 44", Unit cost Median "$11.27", Qty on hand Sum
+  "87,424 BX", First received Median "2022-03-16"; coverage First received "36 of 44", Vendors "34 of 44". All as the
+  oracle says.
+- Every type: the menus list Count, Filled and Distinct for every type, then Sum, Average, Min, Max and Median for
+  numbers, Min, Max and Median for Date, Min and Max for Timestamp. Long Sum "665,000,004,655", Byte Average "-12.12",
+  Timestamp Max "Dec 24, 2024, 5:30 PM" (not oracle-checked; the matrix test draws each).
+- 390x844 dark: after the 44 cards, "44 items", "Name · Filled 44 of 44", "Unit cost · Median $11.27", "Qty on hand ·
+  Sum 87,424 BX"; no sideways scroll.
+
+### Differences left, each explained
+
+- A phone cannot choose a calculation: the block after the cards only reads what was chosen (rule 5 asks for the block;
+  a menu for each of fifteen columns in it would be a list of its own).
+- The average of unit costs shows six decimals, so it is drawn as a plain decimal without "$" when its digits pass
+  four (PT3, asked). In a narrow column the calculation's name gives way ("Aver…") before the number does.
+- Display-only columns (Every type's Blanks) have no calculation.

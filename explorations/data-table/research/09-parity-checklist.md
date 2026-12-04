@@ -123,3 +123,16 @@ Build 2 step A (derived properties and formats), seen at 1440x900 and 390x844 on
 | A4 | A column's Format in the heading menu | Same, plus | An addition: after Asc, Desc and Hide, Default and each choice beside the column's first value drawn in it. Seen on Qty on hand, Unit cost, First received and every Every type column. Plain headings (Active, Lot tracked, Tags, Discontinued, Dimensions, Vendors) have none, as asked (PH1). |
 | A5 | The chosen format kept | Same, plus | An addition: `format=<column>.<id>` in the address, written only when it differs from the opened view. A reload keeps it, and Default removes the key. Seen. |
 | A6 | Money never rounded | Same | Currency (USD) keeps $3.3756 whole. Seen. "Currency, short" rounds by what it is. |
+
+## Rows build 2 step B adds or changes
+
+Build 2 step B (totals, coverage and the median), seen at 1440x900 light and dark and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| B1 | A totals row | Same, plus | An addition (today's Items has none): held at the foot of the scroll region, hairline, no colour; the row count under the first column while nothing is chosen. Seen: "155 items", "26 items" under a filter. |
+| B2 | A calculation under each column | Same, plus | An addition: None, Count, Filled, Distinct, and by type Sum, Average, Min, Max, Median, read from the port's policy. Seen against the oracle: Unit cost Sum $20,580.0011, Qty on hand Sum 61,542 EA (finished goods), Median 2,778.5 EA. |
+| B3 | Mixed units | Same, plus | A quantity in more than one unit reads "Mixed units" with the units on hover. Seen on all 155 rows. |
+| B4 | Coverage line | Same, plus | An addition: View > Coverage, "20 of 26" under each heading. Off by default. Seen. |
+| B5 | Totals kept in the address | Same, plus | `total=<column>.<calculation>` and `coverage=on`, written only when they differ; a reload keeps them. Seen. |
+| B6 | Totals on a phone | Same, plus | One block after the cards that reads the count and each chosen total. Seen. A phone cannot choose one. |
