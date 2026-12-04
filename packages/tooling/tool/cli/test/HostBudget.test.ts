@@ -17,7 +17,9 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -27,7 +29,9 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
+import { lawPackageDir } from "../src/Turbo.schema.ts"
+import { checkLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { checkRun, turboWords } from "../src/commands/Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import {
   Ceilings,
@@ -50,6 +54,7 @@ import {
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 import { inTree, json, testHost } from "./support/tree.ts"
 
@@ -340,25 +345,36 @@ const readingsWith = (input: {
     })
   )
 
-/** How many check runs the real host counts with the repository `tree` as `$HOME`, and its run files while counted. */
-const joinedWith = (tree: Readonly<Record<string, string>>) =>
+/**
+ * How the real host counts this run with the repository `tree` as `$HOME`, and the run files while it is counted and
+ * after; `variables` names more of the environment, each `<root>` in them the repository's root.
+ */
+const joinedWith = (tree: Readonly<Record<string, string>>, variables: Readonly<Record<string, string>> = {}) =>
   inTree(
     tree,
     Effect.gen(function* () {
       const repo = yield* Repo
       const built = yield* Layer.build(HostBudget.layer)
       const host = Context.get(built, HostBudget)
-      const home = ConfigProvider.fromUnknown({ HOME: repo.root })
+      const home = ConfigProvider.fromUnknown({
+        HOME: repo.root,
+        ...R.map(variables, (value) => Str.replaceAll("<root>", repo.root)(value))
+      })
       const folder = repo.join(repo.root, ".cache/beep/host-runs")
+      const names = Effect.map(repo.entries(folder), (files) =>
+        A.sort(
+          A.map(files, (file) => file.name),
+          Str.Order
+        )
+      )
       const during = yield* Effect.scoped(
         Effect.gen(function* () {
-          const runs = yield* host.joined
-          const files = yield* repo.entries(folder)
-          return { runs, names: A.map(files, (file) => file.name) }
+          const run = yield* host.joined
+          const others = yield* host.others
+          return { run, runs: run.runs, others, names: yield* names }
         })
       ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, home))
-      const after = yield* repo.entries(folder)
-      return { ...during, after: A.map(after, (file) => file.name) }
+      return { ...during, after: yield* names, root: repo.root }
     })
   )
 
@@ -366,9 +382,10 @@ describe("the check runs the host counts", () => {
   it.effect(
     "counts a run alone as one, in a file of its own that is gone when the run ends",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { runs, names, after } = yield* joinedWith({})
+      const { run, runs, names, after, root } = yield* joinedWith({})
       expect(runs).toBe(1)
       expect(A.map(names, (name) => Str.startsWith(`${process.pid}-`)(name))).toEqual([true])
+      expect(run.file).toEqual(A.head(A.map(names, (name) => `${root}/.cache/beep/host-runs/${name}`)))
       expect(after).toEqual([])
     })
   )
@@ -414,6 +431,53 @@ describe("the check runs the host counts", () => {
       )
       expect(others).toBe(1)
       expect(after).toEqual(A.sort([`${process.pid}-own`, `${process.ppid}-parent`], Str.Order))
+    })
+  )
+
+  it.effect(
+    "counts a step as its push when BEEP_HOST_RUN names a run still going, and writes no file of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      // The push is a live process (this test's parent), as the hook's own bun is for its steps.
+      const push = `${process.ppid}-push`
+      const { run, others, names, after, root } = yield* joinedWith(
+        { [`.cache/beep/host-runs/${push}`]: "" },
+        { BEEP_HOST_RUN: `<root>/.cache/beep/host-runs/${push}` }
+      )
+      expect(run).toEqual(HostRun.make({ runs: 1, file: O.some(`${root}/.cache/beep/host-runs/${push}`) }))
+      expect(names).toEqual([push])
+      // The step counts no run beside it: the push is the run it is counted as.
+      expect(others).toBe(0)
+      expect(after).toEqual([push])
+    })
+  )
+
+  it.effect(
+    "writes a run of its own beside a BEEP_HOST_RUN whose run is gone, and removes the gone one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { run, names, after, root } = yield* joinedWith(
+        { ".cache/beep/host-runs/2147483646-gone": "" },
+        { BEEP_HOST_RUN: "<root>/.cache/beep/host-runs/2147483646-gone" }
+      )
+      expect(run.runs).toBe(1)
+      expect(A.map(names, Str.startsWith(`${process.pid}-`))).toEqual([true])
+      expect(run.file).toEqual(O.some(`${root}/.cache/beep/host-runs/${names[0] ?? ""}`))
+      expect(after).toEqual([])
+    })
+  )
+
+  it.effect(
+    "counts in the folder of BEEP_HOST_RUN's file, not under the step's own home",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const push = `${process.ppid}-push`
+      const { run } = yield* joinedWith(
+        {
+          [`real-home/.cache/beep/host-runs/${push}`]: "",
+          [`real-home/.cache/beep/host-runs/${process.ppid}-check`]: ""
+        },
+        { BEEP_HOST_RUN: `<root>/real-home/.cache/beep/host-runs/${push}` }
+      )
+      expect(run.runs).toBe(2)
+      expect(O.map(run.file, Str.endsWith(`/real-home/.cache/beep/host-runs/${push}`))).toEqual(O.some(true))
     })
   )
 })
@@ -462,6 +526,60 @@ describe("the host's readings", () => {
       expect(readings.turboVariable).toEqual(O.none())
       expect(readings.vitestVariable).toEqual(O.none())
       expect(readings.file).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "reads the budget file BEEP_HOST_BUDGET names before the one under HOME, and passes over a relative one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const tree = {
+        ".config/beep/host-budget.json": json({
+          schema: "fleet-host-budget/v1",
+          budget: { turbo_concurrency: 3, vitest_max_workers: 2 }
+        }),
+        "host/budget.json": json({
+          schema: "fleet-host-budget/v1",
+          budget: { turbo_concurrency: 5, vitest_max_workers: 5 }
+        })
+      }
+      const named = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const built = yield* Layer.build(HostBudget.layer)
+          const host = Context.get(built, HostBudget)
+          const where = repo.join(repo.root, "host/budget.json")
+          const readings = yield* host.readings.pipe(
+            Effect.provideService(
+              ConfigProvider.ConfigProvider,
+              ConfigProvider.fromUnknown({ HOME: repo.root, BEEP_HOST_BUDGET: where })
+            )
+          )
+          return { readings, where }
+        })
+      )
+      expect(named.readings.file).toEqual(O.some(budgetFile({ turbo: 5, vitest: 5 })))
+      expect(named.readings.budgetPath).toEqual(O.some(named.where))
+      const relative = yield* readingsWith({ tree, variables: { BEEP_HOST_BUDGET: "host/budget.json" } })
+      expect(relative.file).toEqual(O.some(budgetFile({ turbo: 3, vitest: 2 })))
+      expect(O.map(relative.budgetPath, Str.endsWith("/.config/beep/host-budget.json"))).toEqual(O.some(true))
+    })
+  )
+
+  it.effect(
+    "reads both ceilings as counts, and a percentage in neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const mark = yield* consoleMark
+      const readings = yield* readingsWith({
+        tree: {},
+        variables: { BEEP_TURBO_CEILING: "10", BEEP_VITEST_CEILING: "50%" }
+      })
+      expect(readings.turboCeiling).toEqual(O.some("10"))
+      expect(readings.vitestCeiling).toEqual(O.none())
+      const [, errors] = yield* linesSince(mark)
+      expect(errors).toEqual([
+        "BEEP_VITEST_CEILING=50% is not a ceiling (a count of at least 1, and no percentage), so it is passed over."
+      ])
     })
   )
 
@@ -520,7 +638,7 @@ const dispatched = (input: {
               HostBudget,
               HostBudget.of({
                 readings: Effect.succeed(input.host),
-                joined: Effect.succeed(input.runs ?? 1),
+                joined: Effect.succeed(HostRun.make({ runs: input.runs ?? 1, file: O.none() })),
                 others: Effect.succeed(0)
               })
             )
@@ -582,6 +700,128 @@ describe("the check runner's widths", () => {
       const { words, workers } = yield* dispatched({ args: ["run", "check", "--concurrency=2"], host })
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
       expect(workers).toBe("1")
+    })
+  )
+
+  it.effect(
+    "puts its own words before turbo's -- and leaves the task's after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const { words } = yield* dispatched({
+        args: ["run", "test:slow", "--filter=a", "--", "--no-cache", "--log-file=task.log", "--concurrency=9"],
+        host: twelve
+      })
+      const separator = words.indexOf("--")
+      const before = A.take(words, separator)
+      expect(A.filter(before, (word) => !Str.startsWith("--log-file=.turbo/check-output.")(word))).toEqual([
+        "run",
+        "test:slow",
+        "--filter=a",
+        "--continue",
+        "--summarize",
+        "--concurrency=3"
+      ])
+      // The runner kept its own log: the --log-file after the -- is the task's, as is the --concurrency.
+      expect(A.filter(before, Str.startsWith("--log-file=.turbo/check-output."))).toHaveLength(1)
+      expect(A.drop(words, separator)).toEqual(["--", "--no-cache", "--log-file=task.log", "--concurrency=9"])
+    })
+  )
+
+  it("builds turbo's words with nothing after them when the caller gave no --", () => {
+    expect(turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], logArgs: [] })).toEqual([
+      "run",
+      "check",
+      "--continue",
+      "--summarize",
+      "--concurrency=2"
+    ])
+  })
+
+  it.effect(
+    "hands a hook step its ceilings: the budget's part, never above them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const budget = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+      const laws = yield* dispatched({
+        args: ["run", "check"],
+        host: HostReadings.make({ ...budget, turboCeiling: O.some("10"), vitestCeiling: O.some("1") })
+      })
+      expect(A.filter(laws.words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=4"])
+      expect(laws.workers).toBe("1")
+      const slow = yield* dispatched({
+        args: ["run", "test:slow"],
+        host: HostReadings.make({ ...budget, turboCeiling: O.some("2"), vitestCeiling: O.some("2") }),
+        runs: 4
+      })
+      expect(A.filter(slow.words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
+      expect(slow.workers).toBe("2")
+    })
+  )
+
+  it.effect(
+    "counts check laws once, and splits its part between its two turbo runs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | CheckRunFailed | Config.ConfigError | PlatformError
+    > {
+      const joins = yield* Ref.make(0)
+      const written = yield* inTree(
+        {
+          "turbo.json": json({ tasks: { "//#defaults:check": {}, check: {} } }),
+          [`${lawPackageDir}/turbo.json`]: json({ tasks: { "promises:check": {}, "words:check": {} } }),
+          "bin/turbo": A.join(
+            [
+              "#!/bin/sh",
+              'printf \'%s\\n\' "$@" > "words-$$.txt"',
+              'printf \'%s\' "${VITEST_MAX_WORKERS-unset}" > "workers-$$.txt"'
+            ],
+            "\n"
+          )
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const bin = repo.join(repo.root, "bin")
+          expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])).code).toBe(0)
+          const oldPath = yield* Config.String("PATH")
+          yield* Effect.acquireUseRelease(
+            Effect.sync(() => {
+              vi.stubEnv("PATH", `${bin}:${oldPath}`)
+              vi.stubEnv("VITEST_MAX_WORKERS", "")
+            }),
+            () =>
+              checkLaws({ args: [], shard: "all" }).pipe(
+                Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})),
+                Effect.provideService(
+                  HostBudget,
+                  HostBudget.of({
+                    readings: Effect.succeed(twelve),
+                    joined: Effect.as(
+                      Ref.update(joins, (count) => count + 1),
+                      HostRun.make({ runs: 1, file: O.none() })
+                    ),
+                    others: Effect.succeed(0)
+                  })
+                ),
+                Effect.scoped
+              ),
+            () => Effect.sync(() => vi.unstubAllEnvs())
+          )
+          const files = yield* repo.entries(repo.root)
+          const read = (prefix: string) =>
+            Effect.forEach(
+              A.filter(files, (file) => Str.startsWith(prefix)(file.name)),
+              (file) => repo.text(file.path),
+              { concurrency: 1 }
+            )
+          return { words: yield* read("words-"), workers: yield* read("workers-") }
+        })
+      )
+      const joined = yield* Ref.get(joins)
+      expect(joined).toBe(1)
+      expect(written.words).toHaveLength(2)
+      expect(A.map(written.words, (text) => A.filter(Str.split("\n")(text), Str.startsWith("--concurrency")))).toEqual([
+        ["--concurrency=2"],
+        ["--concurrency=2"]
+      ])
+      expect(written.workers).toEqual(["2", "2"])
     })
   )
 })
