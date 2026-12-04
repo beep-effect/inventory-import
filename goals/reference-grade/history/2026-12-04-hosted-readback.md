@@ -136,8 +136,10 @@ the baseline fetch and Option guidance, and documents the HTTPS recovery. The it
 assertion messages are in [PR #1078](https://github.com/beep-effect/inventory-import/pull/1078), opened from
 `main` after #1050 and #1053 landed. Its first head `51bfeccf05c5ae28f6f9aa85b5ac775621eef1b3` failed only
 the root formatter check on `ReviewRules.test.ts`. The formatter changed the assertion's layout at
-`1cbc9521df4e10a3886d41ec1f7e1a672a5028dd`, and [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47334339196)
-started on that head.
+`1cbc9521df4e10a3886d41ec1f7e1a672a5028dd`. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47334339196)
+passed both required aggregates at that head; [Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47334339094)
+and [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47334339144) also passed. GitHub
+reported that the orchestrator queued the same head at 12:34:36 UTC.
 The first trial remains a finding until the repairs are part of the promoted reference and a fresh agent completes
 the rerun.
 
