@@ -40,6 +40,7 @@ export const member = sqliteTable(
     unique().on(t.organizationId, t.id),
     check("member_role_known", sql`${t.role} IN ('admin', 'editor', 'viewer')`),
     uniqueIndex("member_organizationId_userId_uidx").on(t.organizationId, t.userId),
-    index("member_userId_idx").on(t.userId)
+    index("member_userId_idx").on(t.userId),
+    index("member_userId_createdAt_idx").on(t.userId, t.createdAt)
   ]
 )

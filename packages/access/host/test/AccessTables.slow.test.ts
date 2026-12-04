@@ -74,6 +74,23 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
 
 layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {
   it.effect(
+    "looks up a session by token and the earliest membership in index order",
+    Effect.fnUntraced(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const sessionPlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
+        SELECT * FROM session WHERE token = ${"fixture-token"} LIMIT 1`
+      const memberPlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
+        SELECT organizationId FROM member WHERE userId = ${"fixture-user"} ORDER BY createdAt LIMIT 1`
+      expect(A.map(sessionPlan, (step) => step.detail)).toEqual([
+        expect.stringMatching(/SEARCH session USING INDEX .* \(token=\?\)/)
+      ])
+      expect(A.map(memberPlan, (step) => step.detail)).toEqual([
+        expect.stringContaining("SEARCH member USING INDEX member_userId_createdAt_idx")
+      ])
+    })
+  )
+
+  it.effect(
     "each declares exactly what is stored",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
       yield* Effect.forEach(
