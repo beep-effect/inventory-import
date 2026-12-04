@@ -33,8 +33,8 @@ const distinctCounts = ["Filled", "ExactDistinct"] as const
 
 const dayMetrics = ["Filled", "ExactDistinct", "Min", "Max", "Percentile"] as const
 
-// PROVISIONAL PT7 (asked of Benjamin: a median of instants): an instant has no median, as the port's percentile
-// reads numbers only; days were ruled in, instants were not asked. Adding "Percentile" here is the other answer.
+// PT7: a Timestamp has no median, read from the port's percentile policy (it reads numbers only; days were ruled in by
+// explorations/data-table/decisions/2026-12-04-median-and-relative-dates-come-back.md), and not asked.
 const instantMetrics = ["Filled", "ExactDistinct", "Min", "Max"] as const
 
 const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"] as const

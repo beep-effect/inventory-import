@@ -152,9 +152,10 @@ const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean 
     onSome: (precision) => wholeDigits(value) <= precision - O.getOrElse(type.scale, () => 0)
   })
 
-// PROVISIONAL PT6 (grounded, not asked: the port's Sum gives a Numeric, not a value of the column's own type): a sum of
-// bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer), not by the
-// column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as `floatTotal` says).
+// PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
+// so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),
+// not by the column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as
+// `floatTotal` says).
 const sumOf = (
   type: PropertyType,
   values: A.NonEmptyReadonlyArray<unknown>,

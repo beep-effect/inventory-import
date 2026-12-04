@@ -308,7 +308,8 @@ export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(items
 
 /**
  * The columns the items table's search box reads: the name, the SKU, the category in the catalog's words, the unit and
- * the tags (PROVISIONAL, `searchColumnsOf`). None when the table failed, which the tests say.
+ * the tags (`searchColumnsOf`, as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says). None when the
+ * table failed, which the tests say.
  *
  * @category data
  */

@@ -144,10 +144,9 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
   ])
 ]
 
-// PROVISIONAL PF3 (asked of Benjamin: whether "Relative to today, within a day" is listed on a column none of whose
-// values is within a day of today, where it reads as Date, or Date and time, does): it is listed whatever the column
-// holds, since a menu read from the data would change as days pass, and it comes last on a day and an instant alike,
-// after every preset that writes the value out.
+// PF3: "Relative to today, within a day" is listed wherever the type admits it, whatever the column holds, as
+// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md
+// lists every admitted rule; it comes last on a day and an instant alike, after every preset that writes the value out.
 const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<DatetimePreset> =>
   A.appendAll(
     A.filter(presets, (preset) => preset !== "DateFormatRelativeToNow"),
