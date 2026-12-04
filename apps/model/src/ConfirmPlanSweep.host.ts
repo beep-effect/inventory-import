@@ -5,8 +5,8 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -27,7 +27,8 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { HostedModels } from "./Models.host.ts"
 import { $I } from "./internal/identity.ts"
 
-const retention = Duration.toMillis(Duration.hours(24))
+const retention = Duration.hours(24)
+const epoch = DateTime.makeUnsafe(0)
 const pageSize = 100
 const ExpiryCutoff = ConfirmPlanExpiryPage.fields.before
 const ExpiryCandidates = S.Array(ExpiringConfirmPlan)
@@ -92,8 +93,8 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
   return Effect.fn("ConfirmPlanSweep.run")(function* (): Effect.fn.Return<void, never, WorkflowStep> {
     const cutoff = yield* Cloudflare.Workflows.task(
       "expiry cutoff",
-      Clock.currentTimeMillis.pipe(
-        Effect.map((now) => Math.max(0, now - retention)),
+      DateTime.now.pipe(
+        Effect.map((now) => DateTime.max(epoch, DateTime.subtractDuration(now, retention))),
         Effect.flatMap(S.encodeEffect(ExpiryCutoff)),
         Effect.catchTag("SchemaError", () =>
           Effect.die(Invariant.make({ message: "The sweep's expiry cutoff, a time it worked out, did not encode" }))

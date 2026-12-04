@@ -126,6 +126,14 @@ const DUPLICATE_LINE = lines(
 )
 
 describe("schema idiom hints", () => {
+  it("recognizes an epoch-day alias and a native date decoder", () => {
+    expect(
+      hintsOf(
+        lines("const UtcDay = S.Int;", "export const Row = S.Struct({day: UtcDay, createdAt: S.DateFromString});")
+      )
+    ).toEqual(["L3 day (UtcDay) CalendarDay number", "L3 createdAt Instant string"])
+  })
+
   it("hints the named byte-size schema of a builder output and not its bare address field", () => {
     expect(hintsOf(OPUS_O3_REDUCED)).toEqual(["L37 diskFreeBytes (DiskFreeBytes) ByteSize number"])
   })
@@ -204,7 +212,7 @@ describe("schema idiom hints", () => {
         lines(
           "export const Wire = S.Struct({",
           "  listenPort: S.String,",
-          "  timeoutMs: S.String,",
+          "  timeoutMs: S.Boolean,",
           "  homepageUrl: S.Number,",
           "  agentVersion: S.Int,",
           "  sizeBytes: S.String,",

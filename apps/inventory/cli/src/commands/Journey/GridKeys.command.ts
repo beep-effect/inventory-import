@@ -62,15 +62,19 @@ type Failures = MutableRef.MutableRef<ReadonlyArray<string>>
 const pressed = Effect.fn("journey.gridKeys.pressed")(function* (input: {
   readonly page: Page
   readonly key: string
-  readonly delay: number
+  readonly delay: Duration.Duration
 }): Effect.fn.Return<void, StepThrew> {
   const keyboard = input.page.keyboard
   // Letters are sent in one call, so with no pause the second follows the first inside the same frame.
   yield* O.match(namedKey(input.key), {
     onSome: (key) => Effect.tryPromise({ try: () => keyboard.press(key), catch: threw }),
-    onNone: () => Effect.tryPromise({ try: () => keyboard.type(input.key, { delay: input.delay }), catch: threw })
+    onNone: () =>
+      Effect.tryPromise({
+        try: () => keyboard.type(input.key, { delay: Duration.toMillis(input.delay) }),
+        catch: threw
+      })
   })
-  yield* Effect.sleep(Duration.millis(input.delay))
+  yield* Effect.sleep(input.delay)
 })
 
 /** Whether the cell's line reads `wanted` within 15 s. */
@@ -131,7 +135,7 @@ const typeOne = Effect.fn("journey.gridKeys.typeOne")(function* (input: {
 const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
   readonly browser: Browser
   readonly origin: string
-  readonly delay: number
+  readonly delay: Duration.Duration
 }): Effect.fn.Return<ReadonlyArray<string>, StepThrew> {
   const failures: Failures = MutableRef.make([])
   const page = yield* Effect.tryPromise({

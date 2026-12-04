@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as Duration from "effect/Duration"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableList from "effect/MutableList"
@@ -213,7 +212,7 @@ const appendWait = ({
     WitnessWait.make({
       ...base,
       evidence,
-      waited: Duration.millis(DateTime.toEpochMillis(result.value.line.timestamp) - DateTime.toEpochMillis(base.at))
+      waited: DateTime.distance(base.at, result.value.line.timestamp)
     })
   )
 }

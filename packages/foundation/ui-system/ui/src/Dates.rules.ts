@@ -7,6 +7,18 @@
 
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+const decodeBrowserDateText = S.decodeOption(S.DateFromString.pipe(S.decodeTo(S.DateTimeUtcFromDate)))
+
+/**
+ * Decode text from a browser date control or clipboard using the browser's legacy date grammar.
+ * An unzoned time is read in the browser's local timezone.
+ *
+ * @category converting
+ */
+export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => decodeBrowserDateText(text)
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 

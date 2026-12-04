@@ -27,6 +27,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -39,12 +40,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { CalendarDay } from "@beep/schema/LocalDate"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
@@ -216,8 +217,8 @@ export const OkfFinding = S.TaggedUnion({
   LogOrder: {
     file: fileKey,
     line: lineKey,
-    date: CalendarDay.pipe(S.annotateKey({ description: "The date on this line" })),
-    previous: CalendarDay.pipe(S.annotateKey({ description: "The date of the heading before it" }))
+    date: CivilDay.pipe(S.annotateKey({ description: "The date on this line" })),
+    previous: CivilDay.pipe(S.annotateKey({ description: "The date of the heading before it" }))
   },
   NothingRead: {},
   NoRootIndex: {
@@ -421,7 +422,7 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
     ),
   LogOrder: ({ file, line, date, previous }) =>
     fail(
-      `${file}:${line} dates a group ${date}, after one dated ${previous}: a log.md has one group a day, the newest\n` +
+      `${file}:${line} dates a group ${DateTime.formatIsoDateUtc(date)}, after one dated ${DateTime.formatIsoDateUtc(previous)}: a log.md has one group a day, the newest\n` +
         `    first ${cite("§9")}.`
     ),
   NothingRead: () =>
@@ -535,9 +536,9 @@ const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
   const dated = A.filter(document.headings, (heading) => heading.level === 2)
   const walked = A.reduce(
     dated,
-    { refused: A.empty<OkfFinding>(), last: O.none<CalendarDay>() },
+    { refused: A.empty<OkfFinding>(), last: O.none<CivilDay>() },
     ({ refused, last }, heading) =>
-      O.match(S.decodeOption(CalendarDay)(heading.text), {
+      O.match(S.decodeOption(CivilDay)(heading.text), {
         onNone: () => ({
           refused: A.append(
             refused,
@@ -547,7 +548,7 @@ const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
         }),
         onSome: (date) => ({
           refused: O.match(
-            O.filter(last, (previous) => previous <= date),
+            O.filter(last, (previous) => DateTime.isLessThanOrEqualTo(previous, date)),
             {
               onNone: () => refused,
               onSome: (previous) =>

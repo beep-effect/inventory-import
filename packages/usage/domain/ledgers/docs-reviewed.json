@@ -7,7 +7,6 @@
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/Allowance.state.State.Encoded": "a834fc2d45a13ccf61711ef92178c947a177d3cfc5b93cca1b20db7ac1a713f9:-",
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/Allowance.state.UtcDay.Encoded": "4a7552f7e64d8b0d75c0a2f275d0462f898b485268b38415ead64ef2a5541818:-",
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/AllowanceToday.view.AllowanceTodayState.Encoded": "21636767bf8e617c61e71462ee8d8fc734c4d5147af439db18264e56000a12e3:-",
-    "NamespaceDeclaration:Type:@inventory/usage-domain/values/IdText.value.IdText.Encoded": "77b6b22e4436ae8e11f85b8970cec73a429f7fa5bffb7497c968348679d7dae3:-",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Actor.context.Actor": "b1866e9648f0c62b83bd89655f13f1bab5666cc3e6ae6cdccb762ffcd68f79ce:2c5ddf6eaa02e926a2e44d81075a6f807034e3c8231b773615b4d60aff89efe6",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Actor.context.CurrentActor": "2f77c4141c83881735199d4001da7c8ce65ad7dcbc2e0aafcd0f75488d0038f9:a9701c4f09c4bdd8515343207c8af3b480b0c6ed08897993e5e76924c02d2b41",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Session.middleware.Session": "95184fb778ae71144d90fef1dd9137974ba9cf949e9b96ae9d940388b4f363e3:f0e1e7c9d610a0e2fc326aa52eb04d7258e75a9d83e6e1c63fe9683e9a453235",
@@ -43,7 +42,6 @@
     "RootDeclaration:Value:@inventory/usage-domain/Allowance/events/CallTaken.event.evolve": "ba787a7e94630d28799c7bd7de58da8839fe891af939add2ac0c876e36e40ad4:11e326e934541d986df894f2a907340d779bd49bdb0bc9eaad5db0113ac7078d",
     "RootDeclaration:Value:@inventory/usage-domain/Usage.api.UsageServerApi": "1bd08a529d583c3e5afb4093d42933d21abe397864a98f4272b3869890162f0e:65c4d3492e8b3cb08969dd13302e855533add5af6c46ad634957e32ae1d4eb27",
     "RootDeclaration:Value:@inventory/usage-domain/Usage.model.Usage": "7b9ffba7e3f447d6ea5699f8d0c0a127ea95125e0fd56b58401bd916baa7950c:8770f6a06b3393a6656b4be19818da6b3f342887fcc9ab50945f36fc2835577c",
-    "RootDeclaration:Value:@inventory/usage-domain/UsageMember.api.UsageMemberApi": "b0bc44e5e1fcad3999d4c503f464a0d5f1cb1c8e38292c17ff7afc168cfba2a3:6e6fe59bc94a95b161818f2ffbe03316af64536f91b6d9749bcefa6b213b7c0d",
-    "RootDeclaration:Value:@inventory/usage-domain/values/IdText.value.IdText": "044c70761fa0b137304c665b851bdb7e135a7641cd7b65fb631421d6ae2cbfba:d68a82cd870992c7a72f17895c0df202e97414e57e364dd9cdc8ee90baf47f07"
+    "RootDeclaration:Value:@inventory/usage-domain/UsageMember.api.UsageMemberApi": "b0bc44e5e1fcad3999d4c503f464a0d5f1cb1c8e38292c17ff7afc168cfba2a3:6e6fe59bc94a95b161818f2ffbe03316af64536f91b6d9749bcefa6b213b7c0d"
   }
 }

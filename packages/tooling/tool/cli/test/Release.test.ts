@@ -813,7 +813,11 @@ describe("release's rules", () => {
 
   it("groups the notes by kind and leaves merges out", () => {
     expect(
-      notesOf({ tag: "v1.0.0", date: "2026-11-22", subjects: ["Merge main", "feat!: one", "a subject with no type"] })
+      notesOf({
+        tag: "v1.0.0",
+        date: DateTime.makeUnsafe("2026-11-22"),
+        subjects: ["Merge main", "feat!: one", "a subject with no type"]
+      })
     ).toBe("## v1.0.0 — 2026-11-22\n\nAdded\n\n- one\n\nOther\n\n- a subject with no type\n")
   })
 })

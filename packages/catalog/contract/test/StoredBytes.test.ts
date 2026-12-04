@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -68,9 +69,9 @@ describe("stocking", () => {
     "is what the two stored columns say, and says them back; active with a day has no way to be written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pairs = [
-        { isActive: true, discontinuedOn: O.none<string>(), kind: "Active" },
-        { isActive: false, discontinuedOn: O.none<string>(), kind: "Inactive" },
-        { isActive: false, discontinuedOn: O.some("2025-02-26"), kind: "Discontinued" }
+        { isActive: true, discontinuedOn: O.none<DateTime.Utc>(), kind: "Active" },
+        { isActive: false, discontinuedOn: O.none<DateTime.Utc>(), kind: "Inactive" },
+        { isActive: false, discontinuedOn: O.some(DateTime.makeUnsafe("2025-02-26")), kind: "Discontinued" }
       ]
       for (const pair of pairs) {
         const stocking = stockingOf(pair)

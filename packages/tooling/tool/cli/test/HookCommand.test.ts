@@ -238,6 +238,62 @@ layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Cla
   )
 
   it.effect(
+    "hook idioms advises on native clock differences and arithmetic over imported time projections",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        "age.ts": `${header}import * as Utc from "effect/DateTime"
+import * as Span from "effect/Duration"
+export const elapsed = (a: Utc.Utc, b: Utc.Utc) => Utc.toEpochMillis(b) - Utc.toEpochMillis(a)
+export const timeout = (d: Span.Duration) => Span.toMillis(d) + 1000
+`,
+        "wall.ts": `${header}export const age = (since: number) => Date.now() - since
+export const elapsed = () => { const first = globalThis.Date.now(); const last = new Date().getTime(); return last - first }
+`
+      })
+      const age = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "age.ts")) })
+      const wall = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "wall.ts")) })
+      assertSuccess(age.ended, undefined)
+      assertSuccess(wall.ended, undefined)
+      expect(age.out).toContain("DateTime.distance")
+      expect(age.out).toContain("Duration.Order")
+      expect(wall.out).toContain("Line 7  Use DateTime.now")
+      expect(wall.out).toContain("Line 8  Use DateTime.now")
+      expect(wall.out).toContain("Clock.monotonicTimeNanos")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hook idioms respects local clock bindings and leaves conversions and nonnumeric uses alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const source = `${header}import * as Utc from "effect/DateTime"
+import * as Span from "effect/Duration"
+`
+      const folder = yield* planted({
+        "wire.ts": `${source}export const wire = (a: Utc.Utc) => ({ asOf: Utc.toEpochMillis(a), written: Date.now() })
+export const format = (a: Utc.Utc, suffix: string) => Utc.toEpochMillis(a) + suffix
+export const checked = (a: Utc.Utc) => Utc.toEpochMillis(a) === 0 || Date.now() != null || Span.toMillis(Span.zero) < null
+export const text = "Date.now() - 1"
+`,
+        "scopes.ts": `${source}export const local = (Utc: { toEpochMillis(n: number): number }) => Utc.toEpochMillis(3) - 1
+export const clock = ({ Date }: { Date: { now(): number } }) => Date.now() - 1
+export const shadowed = () => { const Span = { toMillis: (n: number) => n }; return Span.toMillis(3) - 1 }
+export const unshadowed = (a: Utc.Utc) => Utc.toEpochMillis(a) - 1
+`
+      })
+      const wire = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "wire.ts")) })
+      const scopes = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "scopes.ts")) })
+      silent(wire)
+      assertSuccess(scopes.ended, undefined)
+      expect(scopes.out).toContain("Line 12  Use DateTime.distance")
+      expect(scopes.out).not.toContain("Line 9  ")
+      expect(scopes.out).not.toContain("Line 10  ")
+      expect(scopes.out).not.toContain("Line 11  ")
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "hook idioms renders its own hint for an edit in another checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
       const fs = yield* FileSystem.FileSystem

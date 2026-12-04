@@ -16,7 +16,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -36,6 +36,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { Seconds, stopwatch } from "../../internal/time.ts"
 
 const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -90,7 +91,7 @@ export const StrictFinding = S.TaggedUnion({
   Total: {
     total: S.Int.pipe(S.annotateKey({ description: "Every counted finding" })),
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded ceiling" })),
-    seconds: S.Finite.pipe(S.annotateKey({ description: "How long the count took, in seconds" }))
+    seconds: Seconds.pipe(S.annotateKey({ description: "How long the count took, in seconds" }))
   },
   Above: { by: S.Int.pipe(S.annotateKey({ description: "How many findings are above the ceiling" })) },
   Below: {
@@ -211,7 +212,7 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
   More: ({ count }) => out(`    and ${count} more (--all lists them)`),
   Total: ({ total, ceiling, seconds }) =>
-    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(seconds, 1).toFixed(1)} s).`),
+    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(Duration.toSeconds(seconds), 1).toFixed(1)} s).`),
   Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })
@@ -311,7 +312,7 @@ export const strict: {
     all: boolean
   ): Effect.fn.Return<ReadonlyArray<StrictFinding>, RepoError, Repo> {
     const repo = yield* Repo
-    const started = yield* Clock.currentTimeMillis
+    const elapsed = yield* stopwatch
 
     /**
      * The plugin options a project resolves to: its own, or the first found up its `extends` chain. `seen` holds the
@@ -428,8 +429,7 @@ export const strict: {
         found.length > shown.length ? [StrictFinding.cases.More.make({ count: found.length - shown.length })] : []
       ])
     })
-    const finished = yield* Clock.currentTimeMillis
-    const seconds = (finished - started) / 1000
+    const seconds = yield* elapsed
     return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
       drift,
       [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],

@@ -11,6 +11,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -164,7 +165,7 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   keep: false,
   baseline: true,
   nice: 0,
-  timeout: 60,
+  timeout: Duration.seconds(60),
   proofLimit: O.none(),
   ...given
 })
@@ -629,7 +630,7 @@ mutantTests("beep mutants <package>", (it) => {
       const none = yield* run({}, {})
       const two = yield* run({ all: true, sample: true }, {})
       const unknown = yield* run({ only: O.some("sell-negative,sell-gone") }, {})
-      const limit = yield* run({ all: true, proofLimit: O.some(60) }, {})
+      const limit = yield* run({ all: true, proofLimit: O.some(Duration.seconds(60)) }, {})
       expect([
         ...printed(none.report),
         ...printed(two.report),
@@ -962,13 +963,19 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
         ...tree,
         "packages/shop/domain/test/Shop.prove.test.ts": 'it.effect("Shop is proved", () => proved,\n    600_000\n  )\n'
       }
-      const result = yield* run({ only: O.some("sell-negative"), proofLimit: O.some(30) }, { files: limited })
+      const result = yield* run(
+        { only: O.some("sell-negative"), proofLimit: O.some(Duration.seconds(30)) },
+        { files: limited }
+      )
       expect(result.report.failed).toBe(false)
       expect(result.proofs).toEqual([
         'it.effect("Shop is proved", () => proved,\n    30000\n  )\n',
         'it.effect("Shop is proved", () => proved,\n    30000\n  )\n'
       ])
-      const none = yield* run({ only: O.some("sell-negative"), proofLimit: O.some(30), baseline: false }, {})
+      const none = yield* run(
+        { only: O.some("sell-negative"), proofLimit: O.some(Duration.seconds(30)), baseline: false },
+        {}
+      )
       expect(ranLine(none, "sell-negative")).toEqual([
         "out: sell-negative                        error        #s  error       the proof's time limit is found 0 times in test/Shop.prove.test.ts, where it must be once"
       ])
@@ -1198,7 +1205,7 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
       expect(written.shared).toBe("export const limits = {}\n")
       expect(written.copies).toEqual([])
       const proof = yield* runEnded(
-        { all: true, proofLimit: O.some(30) },
+        { all: true, proofLimit: O.some(Duration.seconds(30)) },
         holdingRaw({ ...wireMutant(sellNegative), proof: "../../../vitest.shared.ts" })
       )
       expect(Result.isFailure(proof.ended)).toBe(true)

@@ -13,10 +13,10 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
-import { IdText } from "../values/IdText.value.ts"
 
 /**
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the
@@ -24,16 +24,16 @@ import { IdText } from "../values/IdText.value.ts"
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
-    organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
-    memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the person acts in" })),
+    memberId: MemberId.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer takes only the assistant's call" }))
   }).pipe($I.annotate("Actor", { description: "The person a command or a read of the usage model acts as" }))
 ) {}
 /** `Actor` on the wire. */
 export declare namespace Actor {
   export interface Encoded {
-    readonly organizationId: IdText.Encoded
-    readonly memberId: IdText.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly memberId: MemberId.Encoded
     readonly role: Role.Encoded
   }
 }
