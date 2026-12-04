@@ -34,7 +34,11 @@ export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: uniqu
 ) {}
 
 export declare namespace PullEvidence {
-  /** The serialized merge identifier, optional head reference and opener claims. */
+  /**
+   * The serialized merge identifier, optional head reference and opener claims.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly merge: string
     readonly headRepository?: string

@@ -1,0 +1,9 @@
+{
+  "packages/drivers/d1/src/CheckRule.schema.ts": 9,
+  "packages/drivers/d1/src/D1.errors.ts": 7,
+  "packages/drivers/d1/src/D1.service.ts": 2,
+  "packages/drivers/d1/src/D1.test-layer.ts": 1,
+  "packages/drivers/d1/src/D1Check.schema.ts": 3,
+  "packages/drivers/d1/src/D1Instant.schema.ts": 2,
+  "packages/drivers/d1/src/StoredTable.schema.ts": 12
+}

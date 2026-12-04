@@ -1,0 +1,7 @@
+{
+  "packages/usage/contract/src/Allowance/ModelAllowance.port.ts": 5,
+  "packages/usage/contract/src/Allowance/ModelCall.payload.ts": 1,
+  "packages/usage/contract/src/Allowance/values/AllowanceAnswer.value.ts": 11,
+  "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts": 2,
+  "packages/usage/contract/src/internal/identity.ts": 1
+}
