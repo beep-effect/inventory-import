@@ -6,6 +6,7 @@
  */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 
 import type { Facet } from "./Facet.ts"
 import { FacetRequest } from "./Facet.ts"
@@ -14,7 +15,9 @@ import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { QueryRefused } from "./QueryRefused.ts"
+import { summarize } from "./Summary.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
+import type { SummaryRequest, TableSummary } from "./Totals.ts"
 
 /**
  * A table's source of rows: the rows a query leaves, in its order, and the facets of its columns, or every reason the
@@ -23,8 +26,9 @@ import type { TableQuery } from "./TableQuery.ts"
  * **Details**
  *
  * A facet counts, for one column, the rows the query's search and its other conditions leave (`facetScope`): its
- * values with their counts and its blank rows, or its lowest and highest value. The summary of a column and the
- * coverage row are later steps of the experiment; they are not declared here until they are built.
+ * values with their counts and its blank rows, or its lowest and highest value. A summary works out, over the rows the
+ * whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
+ * and, when the coverage line is on, how many rows hold a value in each column.
  *
  * @category models
  */
@@ -34,6 +38,7 @@ export interface TableSource<Row> {
     query: TableQuery,
     requests: A.NonEmptyReadonlyArray<FacetRequest>
   ) => Effect.Effect<ReadonlyArray<Facet>, QueryRefused>
+  readonly summary: (query: TableQuery, request: SummaryRequest) => Effect.Effect<TableSummary, QueryRefused>
 }
 
 /**
@@ -44,7 +49,8 @@ export interface TableSource<Row> {
 export const TableSource = {
   /**
    * A source over rows held in memory: each query is run by the experiment's own interpreter when the effect runs,
-   * each facet by its pure rules (`Facet.rules.ts`), and a refused one fails with `QueryRefused`.
+   * each facet by its pure rules (`Facet.rules.ts`), each summary by its own (`Summary.rules.ts`), and a refused one
+   * fails with `QueryRefused`.
    */
   held: <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>): TableSource<Row> => ({
     rows: (query) => Effect.suspend(() => Effect.fromResult(interpret(query, rows, metadata, options))),
@@ -61,6 +67,14 @@ export const TableSource = {
         return A.isReadonlyArrayNonEmpty(refused)
           ? Effect.fail(QueryRefused.make({ reasons: refused }))
           : Effect.succeed(A.getSuccesses(results))
-      })
+      }),
+    summary: (query, request) =>
+      Effect.suspend(() =>
+        Effect.fromResult(
+          Result.mapError(summarize({ rows, metadata, options }, query, request), (reasons) =>
+            QueryRefused.make({ reasons })
+          )
+        )
+      )
   })
 }

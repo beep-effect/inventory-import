@@ -1,0 +1,159 @@
+/**
+ * What a held source sums up over the rows a query leaves, pure: the rows its filter and search keep, in the order they
+ * are held (a sort never changes a total), each chosen calculation held first to the port's metrics policy, then worked
+ * out by `Calculate.rules.ts`, and each column's coverage asked for.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
+import type { Aggregation } from "../core/Aggregation/Aggregation.model.ts"
+import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
+import { checkAggregation } from "../core/Aggregation/Aggregation.policy.ts"
+import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyByName } from "../core/Property/Property.model.ts"
+import { calculate, coverageOf } from "./Calculate.rules.ts"
+import type { TotalCell } from "./Calculate.rules.ts"
+import type { Held } from "./Facet.rules.ts"
+import { interpret } from "./Interpret.rules.ts"
+import type { PropertyReader } from "./Metadata.ts"
+import type { Refusal } from "./QueryRefused.ts"
+import { TableQuery } from "./TableQuery.ts"
+import type { Calculation } from "./Totals.ts"
+import { ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
+import type { SummaryRequest, TotalRequest } from "./Totals.ts"
+
+type Summed<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
+
+const readerOf = <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+  A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
+
+const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
+  A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
+
+// The port's metric a calculation is held to; Count reads no property and is always offered.
+const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> => {
+  switch (calculation) {
+    case "Count":
+      return O.none()
+    case "Sum":
+      return O.some(sum(property))
+    case "Avg":
+      return O.some(avg(property))
+    case "Min":
+      return O.some(min(property))
+    case "Max":
+      return O.some(max(property))
+    case "ExactDistinct":
+      return O.some(exactDistinct(property))
+    case "Filled":
+      return O.some(filled(property))
+    case "Median":
+      return O.some(median(property))
+  }
+}
+
+// A sibling's text, as a format reads a unit: a present text that is not empty.
+const textOf = (value: O.Option<unknown>): O.Option<string> =>
+  O.flatMap(value, (found) => (P.isString(found) ? O.liftPredicate(found, Str.isNonEmpty) : O.none()))
+
+const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal> =>
+  O.match(readerOf(held, request.property), {
+    onNone: () => Result.fail(unknownProperty(request.property)),
+    onSome: (reader) => {
+      const refused = O.match(metricOf(request.calculation, request.property), {
+        onNone: A.empty<Refusal>,
+        onSome: (metric) =>
+          A.map(
+            checkAggregation(AggregateRequest.make({ aggregations: [metric] }), held.metadata.objectType.properties),
+            (violation): Refusal =>
+              violation.type === "MetricNotAllowed" ? violation : unknownProperty(request.property)[0]
+          )
+      })
+      const unitReader = O.flatMap(request.unit, (unit) => readerOf(held, unit))
+      if (A.isReadonlyArrayNonEmpty(refused)) return Result.fail(refused)
+      if (O.isSome(request.unit) && O.isNone(unitReader)) return Result.fail(unknownProperty(request.unit.value))
+      const cells = A.map(
+        rows,
+        (row): TotalCell => ({
+          value: reader.get(row),
+          unit: O.flatMap(unitReader, (sibling) => textOf(sibling.get(row)))
+        })
+      )
+      const result = calculate(
+        cells,
+        { type: reader.definition.dataType, readsUnit: O.isSome(unitReader), locale: held.options.locale },
+        request.calculation
+      )
+      return Result.succeed(
+        ColumnTotal.make({ property: request.property, calculation: request.calculation, result })
+      )
+    }
+  })
+
+const coverageFor = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage> =>
+  O.match(readerOf(held, property), {
+    onNone: () => Result.fail(unknownProperty(property)),
+    onSome: (reader) =>
+      Result.succeed(
+        ColumnCoverage.make({
+          property,
+          filled: coverageOf(
+            A.map(rows, (row): TotalCell => ({ value: reader.get(row), unit: O.none() })),
+            reader.definition.dataType
+          )
+        })
+      )
+  })
+
+const collect = <A>(results: ReadonlyArray<Summed<A>>): Summed<ReadonlyArray<A>> => {
+  const refused = A.flatten(A.getFailures(results))
+  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
+}
+
+const refusalsOf = <A>(summed: Summed<A>): ReadonlyArray<Refusal> =>
+  Result.match(summed, { onFailure: (refused): ReadonlyArray<Refusal> => refused, onSuccess: A.empty })
+
+/**
+ * The summary of the rows a query leaves: how many, each chosen calculation and each column's coverage asked for.
+ *
+ * **Details**
+ *
+ * The rows are the ones the query's filter and search keep, in the order they are held: the query's sort is not run,
+ * so a float sum is added in one order whatever the sort. A calculation the column's data type does not admit (a sum
+ * of a text) is refused by the port's metrics policy, an unknown column too; a refusal of the query's filter is
+ * returned with every reason, as the rows would be.
+ *
+ * @category rules
+ */
+export const summarize: {
+  (query: TableQuery, request: SummaryRequest): <Row>(held: Held<Row>) => Summed<TableSummary>
+  <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary>
+} = dual(3, <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary> => {
+  const unsorted = TableQuery.make({ ...query, orderBy: [] })
+  return Result.match(interpret(unsorted, held.rows, held.metadata, held.options), {
+    onFailure: (refused) => Result.fail(refused.reasons),
+    onSuccess: ({ rows }) => {
+      const totals = collect(A.map(request.totals, (total) => totalOf(held, rows, total)))
+      const coverage = collect(A.map(request.coverage, (property) => coverageFor(held, rows, property)))
+      // Every reason at once: a refused total and an unknown coverage column are both said.
+      const refused = A.appendAll(refusalsOf(totals), refusalsOf(coverage))
+      return A.isReadonlyArrayNonEmpty(refused)
+        ? Result.fail(refused)
+        : Result.succeed(
+            TableSummary.make({
+              rows: rows.length,
+              totals: Result.getOrElse(totals, A.empty),
+              coverage: Result.getOrElse(coverage, A.empty)
+            })
+          )
+    }
+  })
+})
