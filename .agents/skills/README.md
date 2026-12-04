@@ -4,6 +4,8 @@
 
 ## Benjamin's own
 
+`deps-update`: this repository’s dependency update, Alchemy repin, checks and pull request through merge.
+
 `create-beep-app`: how to use his project starter tool, which made this repository (`beep.json` records the modules).
 
 `documentation`: this repository's own, written here. It teaches the documentation standard
