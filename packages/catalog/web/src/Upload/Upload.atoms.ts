@@ -636,7 +636,11 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
   )
 }
 
-/** What starting an upload takes: the file, the sheet of a workbook, and who to tell how the upload ended. */
+/**
+ * What starting an upload takes: the file, the sheet of a workbook, and who to tell how the upload ended.
+ *
+ * @category models
+ */
 export interface UploadStart {
   readonly file: File
   readonly sheet: O.Option<string>

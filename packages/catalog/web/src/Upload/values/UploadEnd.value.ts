@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { UploadFailureStep } from "./UploadFailureStep.value.ts"
 
-/** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
+/**
+ * The outcome reported to the caller when an upload ends
+ *
+ * **Details**
+ *
+ * A caller can keep the chosen file for Continue until it receives this outcome.
+ *
+ * @category models
+ */
 export const UploadEnd = S.TaggedUnion({
   Arrived: {},
   Cancelled: {},
@@ -19,10 +27,13 @@ export const UploadEnd = S.TaggedUnion({
   identifier: "UploadEnd",
   description: "The outcome reported to the caller when an upload ends"
 })
-/** The decoded upload outcome. */
 export type UploadEnd = typeof UploadEnd.Type
 export declare namespace UploadEnd {
-  /** The outcome sent to the caller, with the failed step when the upload fails. */
+  /**
+   * The outcome sent to the caller, with the failed step when the upload fails.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Arrived" }
     | { readonly _tag: "Cancelled" }

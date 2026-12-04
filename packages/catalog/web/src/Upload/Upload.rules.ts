@@ -43,6 +43,8 @@ class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique s
  * O.getOrNull(progressOf({ state }).total)
  * // => 52000
  * ```
+ *
+ * @category getters
  */
 export const progressOf = (input: { readonly state: UploadState.State }): UploadProgress =>
   UploadState.State.matchOrElse(
@@ -78,6 +80,8 @@ export const progressOf = (input: { readonly state: UploadState.State }): Upload
  * fileNameOf(UploadState.State.cases.Refused.make({ problem }))
  * // => "items_messy.csv"
  * ```
+ *
+ * @category getters
  */
 export const fileNameOf: (state: UploadState.State) => string = UploadState.State.match({
   Idle: () => "",

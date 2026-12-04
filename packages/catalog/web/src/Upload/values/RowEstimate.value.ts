@@ -12,30 +12,50 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { ReaderProgress } from "../../Reading/values/ReaderProgress.value.ts"
 
-/** What is known of how many rows a file has while it is read. */
+/**
+ * Nothing yet, an estimate, or a count
+ *
+ * @category models
+ */
 export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annotate({
   description: "Nothing yet, an estimate, or a count"
 })
 export type RowEstimateKind = typeof RowEstimateKind.Type
 export declare namespace RowEstimateKind {
-  /** The word identifying the kind of total reported by the reader. */
+  /**
+   * The word identifying the kind of total reported by the reader.
+   *
+   * @category models
+   */
   export type Encoded = "Unknown" | "About" | "Counted"
 }
 
-/** Nobody can say yet: a workbook that is still being opened */
+/**
+ * Nobody can say yet: a workbook that is still being opened
+ *
+ * @category models
+ */
 export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Unknown") }).annotate({
     description: "Nobody can say yet: a workbook that is still being opened"
   })
 ) {}
 export declare namespace RowsUnknown {
-  /** A reader report that carries no row count yet. */
+  /**
+   * A reader report that carries no row count yet.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unknown"
   }
 }
 
-/** An estimate: the screen says "about" */
+/**
+ * An estimate: the screen says "about"
+ *
+ * @category models
+ */
 export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("About"),
@@ -43,14 +63,22 @@ export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symb
   }).annotate({ description: 'An estimate: the screen says "about"' })
 ) {}
 export declare namespace RowsAbout {
-  /** The estimated row count sent with a partial read. */
+  /**
+   * The estimated row count sent with a partial read.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "About"
     readonly n: number
   }
 }
 
-/** A count */
+/**
+ * A count
+ *
+ * @category models
+ */
 export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Counted"),
@@ -58,22 +86,33 @@ export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique 
   }).annotate({ description: "A count" })
 ) {}
 export declare namespace RowsCounted {
-  /** The exact number of rows reported by the reader. */
+  /**
+   * The exact number of rows reported by the reader.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Counted"
     readonly n: number
   }
 }
 
-/** How many rows a file has, as far as it is known: not yet, about so many, or exactly so many. */
+/**
+ * How many rows a file has, as far as it is known
+ *
+ * @category models
+ */
 export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
   S.annotate({ description: "How many rows a file has, as far as it is known" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `RowEstimate`. */
 export type RowEstimate = typeof RowEstimate.Type
 export declare namespace RowEstimate {
-  /** The total as the reader reports it, including whether the count is approximate. */
+  /**
+   * The total as the reader reports it, including whether the count is approximate.
+   *
+   * @category models
+   */
   export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
 }
 
@@ -90,6 +129,8 @@ export declare namespace RowEstimate {
  * rowsOf({ rowsAbout: O.some(49600), exact: false }).kind
  * // => "About"
  * ```
+ *
+ * @category getters
  */
 export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
   O.match(progress.rowsAbout, {

@@ -6,14 +6,21 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** The step where an upload failed. */
+/**
+ * Reading the file or saving its rows
+ *
+ * @category models
+ */
 export const UploadFailureStep = LiteralKit(["Read", "Save"]).annotate({
   identifier: "UploadFailureStep",
   description: "Reading the file or saving its rows"
 })
-/** The decoded upload failure step. */
 export type UploadFailureStep = typeof UploadFailureStep.Type
 export declare namespace UploadFailureStep {
-  /** The step named in a failure reported to the caller. */
+  /**
+   * The step named in a failure reported to the caller.
+   *
+   * @category models
+   */
   export type Encoded = "Read" | "Save"
 }
