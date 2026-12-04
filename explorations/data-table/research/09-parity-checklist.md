@@ -177,3 +177,15 @@ browser in America/Chicago.
 | D2 | The calendar and relative ranges on First received | Same | Dec 1 to Dec 3 keeps CCS-4847 2025-12-02; Last 30 days keeps CCS-4847 and KUX-3681. Seen. |
 | D3 | Totals and groups of days | Same | Min 2019-01-02, Max 2025-12-06, Median 2022-07-15 under First received; 133 groups, Not set 22 last. Seen, as the oracle. |
 | D4 | An override of a catalog day's column | Changed | It receives the instant the row holds, as today's Items cell does; the table's own cells, filters and totals read the Day. |
+
+## Rows the second review's fixes change
+
+Seen at 1440x900 light and dark and 390x844 dark on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| S1 | A total's calculation name | Same, plus | Always shown, quiet and small on its own line above the value; the totals row is two lines high once any calculation is chosen, one while none is. A group's subtotal is the value alone. Seen: "Distinct" over "2" in the 97 px Active column. Replaces R1's "whole or not drawn". |
+| S2 | A Timestamp's Format choices | Same, plus | A zone variant only of a format the zone changes: ISO 8601 is listed once. Seen on Every type's Timestamp. |
+| S3 | Day cells' hover | Same | First received and Discontinued set no title and line their figures up, as today's Items; Name carries one title. Seen. |
+| S4 | The slider's boxes | Same | An end the column cannot hold (21.5 on Qty on hand) marks the box and keeps the range set. Seen. |
+| S5 | The held Blanks column on Every type | Same | At rest it covers the end of the Decimal values: today's sticky behaviour, so nothing changed. |

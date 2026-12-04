@@ -719,3 +719,60 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
 - Today's: both days read as Derived does (BMV-3215 2019-09-11 and 2026-04-14); Asc on First received puts the 22
   blanks first, as before the merge; its menus' calendar opens on December 2025 and the Filter count reads 1 after
   picking. Not seen: the phone width and the dark theme, which this change does not touch.
+
+## The second review's fixes
+
+### What changed
+
+- CodeRabbit's comments on the pull request, each fixed with a test first where a rule was wrong, or declined with why:
+  a quick facet ticks and unticks by the value's text (`tickedChoice`); the slider keeps the range it set when a box
+  gives an end the column cannot hold (21.5 on a whole number: the box is marked, `setRangeOf`); the local atoms of a
+  table that keeps its state in its own atoms outlive an unmount (`Atom.keepAlive`); the filter menu's value box is
+  keyed by field and operator, its one-value list stays controlled, and its rows made again from the query never reuse
+  a key a pending row holds; only a text column sorts by the words shown; a list condition is read back only when every
+  leaf names the column; the address names a refused type with the right article ("is not an Integer"); days picked in
+  the calendar on a column of instants are written and read back as the filter menu writes them there
+  (`setInstantDays`, `instantDaysChosen`). Today's tab shows today's skeleton while its rows load, says why when they
+  cannot be read, counts its rows in the header line, sorts Added by time, and passes today's blank rule to its cards.
+- PH1, PT5 and PC1 are each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
+  (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by), `formatCount`
+  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts) and `groupIconAlone`
+  (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the menu loads).
+  `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1.
+- A chosen calculation always shows its name, in quiet small text on its own line above the value; the value is lined
+  up with its column below. The totals row is one line high while nothing is chosen and two once anything is, every
+  cell's words on the lower line, and the scroll region keeps rows clear of it (`scroll-pb-14`). A group row's subtotals
+  are the value alone, on one line.
+- A Timestamp's Format menu lists "<format>, in <zone>" only for a format the zone changes (`readsTheZone`): ISO 8601
+  prints the instant in UTC whatever the zone, so it is listed once. A test reads every choice of every Every type
+  column over every row of the fixture and one at the moment it runs, and finds no two that read the same.
+- A day cell (First received, Discontinued) sets no hover title and lines its figures up, as today's Items day cells;
+  the Name cell says its title on hover once.
+
+### Kept as they are
+
+- On Every type at 1440 the end-pinned Blanks column covers the end of the Decimal values at rest: this is today's
+  sticky behaviour (a held column lies over what scrolls under it), so nothing changed.
+- A refused address entry stays in the address; the refusal is said above the table, as before.
+- Every type keeps its view in its own local atoms, not in the address.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-fix2-*`)
+
+- 1440x900 light, `?total=name.Filled,unitCost.Sum,quantityOnHand.Sum&group=category,uom`: the totals row 52 px high;
+  "Filled" over "155 of 155" under Name, "Sum" over "$20,580.0011" under Unit cost and "Sum" over "Mixed units" under
+  Qty on hand, each name at the column's end above its value; the group rows "compon… · 29 items 29 of 29 $554.7511
+  Mixed units", one line with no names. The scroll region's bottom padding reads 56 px.
+- 1440x900 dark, `?total=uom.Filled,isActive.ExactDistinct,unitCost.Avg`: "Filled" over "155 of 155" in the 107 px
+  UoM column, "Average" over "$132.774201" in Unit cost, "Distinct" over "2" in the 97 px Active column, every name
+  and value whole; "155 items" under Name on the lower line. With nothing chosen the row is 36 px and the padding 40 px.
+- Derived with First received and Discontinued shown: ABA-6174's "2024-09-11" and BMV-3215's "2026-04-14" carry no
+  title and line their figures up; the Name cell carries one title ("Oak Sanding Disc").
+- Every type, Timestamp > Format, dark: Default, then each preset beside its "in Asia/Tokyo" variant, "ISO 8601
+  2024-01-01T00:30:00.000Z" once, with no zone variant.
+- Qty on hand's slider: 20 typed in the first box gives `quantityOnHand=between.20,4869` and "124 of 155 items"; 21.5
+  then marks the box (`aria-invalid`) and the address and count stay.
+- 390x844 dark: the totals block after the cards reads "155 items", "UoM · Filled 155 of 155", "Unit cost · Average
+  $132.774201", "Active · Distinct 2"; no sideways scroll. Today's cards leave out a blank line (AAT-7076 has no Reorder
+  point, First received, Discontinued or Vendors line), as the Items page's cards.
+- Not seen on screen: the Group stand-in (it shows only while the menu's code loads), the calendar on a column of
+  instants (no table puts one there), and the light theme at 390x844.
