@@ -161,13 +161,6 @@ and the model proof rollup. Its [package shard](https://github.com/beep-effect/i
 was cancelled with the same 15-minute execution-limit annotation as the #1051 push. GitHub removed the pull
 request for reason `failed_checks` at 10:34:01 UTC.
 
-The next [#1060 merge group](https://github.com/beep-effect/inventory-import/actions/runs/47328520492) tested
-`dc2eaf8c0d0b82479d0e10bc0227f819bb01f771` against `ad277c494c5c856b5d3190db1543c783dedf6efe`.
-[Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840993)
-passed in 2m2s. The [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
-that timed out in the prior group passed in 2m22s. The [root laws](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840964)
-were still running when these results were read. Only a green push following an actual merge can extend the streak.
-
 [PR #1055](https://github.com/beep-effect/inventory-import/pull/1055) was removed for reason `merged` at
 10:11:43 UTC on December 4. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47312749577)
 passed at `99621e87e8f2c550b74a5c85481934d175c4a105`, whose first parent is the #1051 commit.
@@ -198,3 +191,19 @@ The [main push CI run](https://github.com/beep-effect/inventory-import/actions/r
 second commit. The two merges were one push, bringing the streak to four.
 The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47322376200) passed, and
 GitHub returned `ad277c494c5c856b5d3190db1543c783dedf6efe` for `refs/heads/reference`.
+
+GitHub advanced `main` through five consecutive first-parent commits in one push at 11:58:00 UTC. All five
+pull request timelines record removal from the queue for reason `merged` at that time.
+
+| Pull request | Merge commit | Passing merge-group CI |
+| --- | --- | --- |
+| [#1060](https://github.com/beep-effect/inventory-import/pull/1060) | `dc2eaf8c0d0b82479d0e10bc0227f819bb01f771` | [47328520492](https://github.com/beep-effect/inventory-import/actions/runs/47328520492) |
+| [#1059](https://github.com/beep-effect/inventory-import/pull/1059) | `5be62356edb17b00c457d9340487a90c71b21b10` | [47328522382](https://github.com/beep-effect/inventory-import/actions/runs/47328522382) |
+| [#1050](https://github.com/beep-effect/inventory-import/pull/1050) | `0fbfb35c9d8cce5a5617e1bb9ff40d7c94455e72` | [47328525452](https://github.com/beep-effect/inventory-import/actions/runs/47328525452) |
+| [#1062](https://github.com/beep-effect/inventory-import/pull/1062) | `4564b7294b03bbdd927c343cc08ea5c23e6a0fe1` | [47328527750](https://github.com/beep-effect/inventory-import/actions/runs/47328527750) |
+| [#1071](https://github.com/beep-effect/inventory-import/pull/1071) | `9294545824a5ca0275adf223ef9b683dcab09431` | [47328533479](https://github.com/beep-effect/inventory-import/actions/runs/47328533479) |
+
+On #1060's final group, [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840993)
+passed in 2m2s, and the [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
+that timed out in the prior group passed in 2m22s. The batch's [main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47329894945)
+started at the final commit and was still running when the merges were verified. The push can add one run to the streak.
