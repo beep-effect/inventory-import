@@ -269,6 +269,25 @@
         "react-dom": "catalog:",
       },
     },
+    "packages/agent-briefings/host": {
+      "name": "@inventory/agent-briefings-host",
+      "version": "0.0.0",
+      "bin": {
+        "agent-briefings-host": "./src/bin.main.ts",
+      },
+      "dependencies": {
+        "@beep/agent-record-model": "workspace:*",
+        "@beep/duckdb": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/catalog/contract": {
       "name": "@inventory/catalog-contract",
       "version": "0.0.0",
@@ -1454,6 +1473,8 @@
     "@inventory/access-host": ["@inventory/access-host@workspace:packages/access/host"],
 
     "@inventory/access-web": ["@inventory/access-web@workspace:packages/access/web"],
+
+    "@inventory/agent-briefings-host": ["@inventory/agent-briefings-host@workspace:packages/agent-briefings/host"],
 
     "@inventory/app": ["@inventory/app@workspace:apps/inventory"],
 
