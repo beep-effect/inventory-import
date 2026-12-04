@@ -44,9 +44,57 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - Slow tests pass: `HeldItems`, `TakeBack`, `ItemRowsRebuilt`, `TakeBackPreviewHosted` (13 tests).
   - `apps/model`'s fast tests pass.
 
+## SuggestionStore and AssistantLog
+
+Only these two stores use catalog's `internal/auditLine.ts`, so they moved together.
+
+- **Moved:**
+  - `auditLine` is now a `Drizzle.statement` of `db.insert(activity).values(…)`, on access-host's `activity`
+    table. It is an Effect resolved where a store's Layer is built.
+  - The suggestion list is a Drizzle select. Its columns are selected under the suggestion's names, as the raw
+    `AS` did.
+  - The suggestion insert is `INSERT … SELECT` from `importDraft`, with every value an aliased `sql` field.
+    - `(organizationId, id)` is the draft's key, so the select answers at most the open draft's one row. That
+      writes exactly when the raw `WHERE EXISTS` wrote.
+    - It keeps `ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`.
+- **Stays raw, with a reason:**
+  - The whole-suggestion condition is an `sql` fragment over the table's columns (`wholeSuggestionWhere`). It is a
+    `CASE` with a fixed length cap, which no builder writes.
+  - The raw `wholeSuggestion` stays for `internal/importLists.ts`, ImportStore's, until that moves.
+- **Checked:**
+  - Type-checks pass.
+  - catalog-host's `Suggestions`, `DraftStore`, `StorageLogging`, `TakeBack` and `Confirm` pass (14 tests).
+  - The app's slow `Assistant`, `SuggestionRecorded` and `Suggestions` pass (12 tests), and fast `Suggestions`
+    passes (4 tests).
+
+## ConfirmPlanStore
+
+- **Moved:** every statement, all of them `Drizzle.statement` in the same `D1.batch` calls as before.
+  - The header read and the piece reads.
+  - The seal (`ON CONFLICT (organizationId, commandId) DO NOTHING`).
+  - The piece inserts.
+  - The expiry page, the keep and the removal.
+- **The piece insert:**
+  - It is `INSERT … SELECT … FROM (SELECT 1) WHERE NOT EXISTS (the sealed plan)`, as the raw SQL was.
+  - Each piece's JSON is now encoded before the statement is built, so the statement's request is plain text. One
+    statement per piece kind is resolved once, where it was made per piece; a generic payload schema hid the
+    request's fields from the builder.
+  - A piece that cannot be encoded is still a `D1Error` at encode, and nothing is sent.
+- **Stays raw, with a reason:**
+  - The page cursor `(organizationId, stagedAt, commandId) > (…)`. It is a row-value comparison, which no builder
+    writes.
+  - The `(SELECT 1)` source of the piece insert. Drizzle has no select without a source.
+- **Checked:**
+  - Type-checks pass.
+  - Slow tests pass: `ConfirmPlanStore`, `ImportBatchStore`, `ConfirmBehind`, `ConfirmResult`, `ConfirmRevision`,
+    `ConfirmRefusedAfterModel` (31 tests).
+  - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
 | --- | --- | --- |
 | `ImportResultStore` | the distinct count of `rowNumber \|\| '.' \|\| part` | no Drizzle builder for a distinct count over an expression; an `sql` fragment inside the select |
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
+| `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
+| `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
