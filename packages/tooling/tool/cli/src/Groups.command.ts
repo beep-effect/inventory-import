@@ -43,6 +43,23 @@ const repo = Effect.promise(() => import("./Repo.service.ts"))
 /** Runs with the repository given, for a group whose commands use no other service. */
 const withRepo = <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.flatMap(repo, ({ Repo }) => given(Repo.layer())(run))
 
+/** The recorder of check runs and the process table and meter it measures with, loaded for a group that records. */
+const recording = Effect.all(
+  {
+    recorder: Effect.promise(() => import("./commands/Check/CheckRecorder.service.ts")),
+    meter: Effect.promise(() => import("./commands/Check/ProcessMeter.service.ts")),
+    table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts"))
+  },
+  { concurrency: 1 }
+)
+
+/** The recorder's layer, measuring with the process meter over the process table; it asks for the host's budget. */
+const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
+  loaded.recorder.CheckRecorder.layer.pipe(
+    Layer.provideMerge(loaded.meter.ProcessMeter.layer),
+    Layer.provideMerge(loaded.table.ProcessTable.layer)
+  )
+
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
 const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
@@ -75,7 +92,8 @@ const whole = (call: Call) =>
       registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-      fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient"))
+      fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      recording
     },
     { concurrency: 1 }
   ).pipe(
@@ -92,8 +110,8 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
-          loaded.host.HostBudget.layer
-        ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
+          recorderLayer(loaded.recording)
+        ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
       )(
         Command.runWith(loaded.root.rootCommand, { version: call.version })(
           loaded.changed.changedCheckArguments(call.args)
@@ -109,7 +127,8 @@ const groups = {
   // The coding-agent record's own CLI.
   agents: forwarded("agents"),
   app: forwarded("app"),
-  // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`).
+  // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
+  // (`CheckRecorder.service.ts`).
   check: (call: Call) =>
     Effect.flatMap(
       Effect.all(
@@ -117,21 +136,38 @@ const groups = {
           check: Effect.promise(() => import("./commands/Check/Check.command.ts")),
           changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          recording,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ check, changed, host, repo: loaded }) =>
-        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(
-          alone(check.checkCommand)({ ...call, args: changed.changedCheckArguments(call.args) })
-        )
+      ({ check, changed, host, recording: recorder, repo: loaded }) =>
+        given(
+          recorderLayer(recorder).pipe(
+            Layer.provideMerge(host.HostBudget.layer),
+            Layer.provideMerge(loaded.Repo.layer())
+          )
+        )(alone(check.checkCommand)({ ...call, args: changed.changedCheckArguments(call.args) }))
     ),
+  // The pre-push check and `ci preflight` record the push and each of its steps.
   ci: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Ci/Ci.command.ts")),
-        ({ ciCommand }) => alone(ciCommand)(call)
-      )
+    Effect.flatMap(
+      Effect.all(
+        {
+          ci: Effect.promise(() => import("./commands/Ci/Ci.command.ts")),
+          host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          recording,
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          recorderLayer(loaded.recording).pipe(
+            Layer.provideMerge(loaded.host.HostBudget.layer),
+            Layer.provideMerge(loaded.repo.Repo.layer())
+          )
+        )(alone(loaded.ci.ciCommand)(call))
     ),
   "config-sync": (call: Call) =>
     withRepo(
