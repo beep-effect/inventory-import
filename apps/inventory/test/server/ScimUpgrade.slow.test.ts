@@ -516,36 +516,41 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses the user's
       // surviving D1 membership. The local recipient keeps the code redacted until the redemption request.
       const mail = yield* Layer.build(SignInCodeDelivery.synthetic)
-      const trial = yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          toServe(
-            makeApp({
-              ...shared,
-              access: (build) =>
-                accessServices({ ...build, emailCode: true }).pipe(
-                  Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
-                ),
-              auth: trialSignIn({
-                d1: source,
-                connection: Effect.succeed(pool),
-                production: false,
-                credential: Redacted.make(credential),
-                delivery: Context.get(mail, SignInCodeDelivery)
-              })
-            }).pipe(Layer.provide(settings))
-          )
-        ),
-        (site) => site.dispose
-      )
+      const openSite = (emailCodes: boolean) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            toServe(
+              makeApp({
+                ...shared,
+                access: (build) =>
+                  accessServices({ ...build, emailCode: emailCodes }).pipe(
+                    Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
+                  ),
+                auth: trialSignIn({
+                  d1: source,
+                  connection: Effect.succeed(pool),
+                  production: false,
+                  credential: Redacted.make(credential),
+                  delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
+                })
+              }).pipe(Layer.provide(settings))
+            )
+          ),
+          (site) => site.dispose
+        )
+      const trial = yield* openSite(true)
+      const accessTrial = yield* openSite(false)
       const post = Effect.fnUntraced(function* ({
         path,
-        data
+        data,
+        site = trial
       }: {
+        readonly site?: typeof trial
         readonly path: string
         readonly data: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
         const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(data)
-        return yield* trial.serve(
+        return yield* site.serve(
           new Request(testOrigin + "/api/auth/" + path, {
             method: "POST",
             headers: { origin: testOrigin, "content-type": "application/json" },
@@ -554,6 +559,18 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         )
       })
       const address = "dana@example-works.test"
+      const accessPassword = yield* post({
+        site: accessTrial,
+        path: "sign-in/email",
+        data: { email: address, password: testAccountPassword }
+      })
+      expect(accessPassword.status).toBe(200)
+      const accessCode = yield* post({
+        site: accessTrial,
+        path: "email-otp/send-verification-otp",
+        data: { email: address, type: "sign-in" }
+      })
+      expect(accessCode.status).toBe(404)
       const asked = yield* post({ path: "email-otp/send-verification-otp", data: { email: address, type: "sign-in" } })
       expect(asked.status).toBe(200)
       const messages = yield* Context.get(mail, SyntheticMailbox).received

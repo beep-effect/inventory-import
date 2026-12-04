@@ -8,6 +8,16 @@ description: "Operator steps and the observations needed for the storage adoptio
 
 Benjamin operates the integration stage in the preview account. Use the exact commit tested in #1042 after its Preview succeeds and the separate state-store compatibility change has landed. The approved ceiling is zero incremental spend. Confirm free capacity for one temporary Neon project and its child branch, uncached Hyperdrive and Cloudflare Email to one verified destination. Record the account match and entitlement before provisioning. [Operating authority](../../../docs/operations.md) · [Decision and cleanup scope](../../../explorations/better-auth/decisions/2026-12-04-free-capacity-hosted-trial.md)
 
+## Run access first on the dedicated Worker address
+
+Benjamin chose [access before email](../../../explorations/better-auth/decisions/2026-12-04-test-access-before-email.md). The `auth-access` stage owns its two Workers, D1 roster and Neon project. Its website uses the preview account’s Worker address. The model is private. Ordinary PR previews and the separate `auth-integration` inbox stage have their own resources.
+
+1. Confirm the preview account, the free Neon organization and available capacity. Load the preview provider credentials, `AUTH_INTEGRATION_NEON_ORG` and a random private `AUTH_INTEGRATION_SCIM_TOKEN`. Keep both fixture passwords in separate 1Password fields. The access stage needs no DNS zone, recipient or sender.
+2. Plan and apply `--stage auth-access --profile inventory-preview`. Record the deployed commit and IDs, then repeat the apply. Retain the stack’s `authSiteWorker` as `AUTH_INTEGRATION_SITE_WORKER`; copy the project, branch, parent, roster and Hyperdrive IDs using the table below. Record the stage URL.
+3. Run `bun run beep app auth trial --access-only` to verify the public Worker route, its access-only marker, the private model binding and the two database bindings. For fixture preparation, load `AUTH_INTEGRATION_DANA_PASSWORD` and `AUTH_INTEGRATION_REVIEWER_PASSWORD`, each at least twenty characters. Run `bun run beep app auth trial --access-only --prepare`. Both accounts are synthetic. Preparation preserves previously removed memberships.
+4. Sign Dana in by password as `dana@inventory-trial.invalid` in two browser profiles. Use Prairie in one and Northline in the other. Sign in the reviewer as `reviewer@inventory-trial.invalid` in a third. Exercise the directory, both open sessions, the draft and the live update using the procedure below, substituting the observed Worker origin for the custom hostname. Record all outcomes, timings and actual resource disposition.
+5. Keep inbox delivery pending. The custom-domain and sender checks below apply to the separate `auth-integration` stage. Review the two stages’ receipts together before the broader adoption decision.
+
 ## Deploy and verify
 
 The [state-store upgrade](https://github.com/beep-effect/inventory-import/pull/1046) landed on main as `8e1fb7b0b`. The trial branch integrated it in `ecb32cd3a`. Use the commit whose own hosted Preview succeeds in [the trial PR](https://github.com/beep-effect/inventory-import/pull/1042).

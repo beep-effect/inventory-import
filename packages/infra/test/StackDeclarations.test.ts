@@ -554,6 +554,46 @@ layer(
   )
 })
 
+layer(
+  declarationLayer({
+    stage: "auth-access",
+    env: { AUTH_INTEGRATION_NEON_ORG: "org-synthetic", AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential" }
+  })
+)("access trial on workers.dev", (it) => {
+  it.effect(
+    "shares the isolated databases without configuring a domain, sender or public model",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const outputs = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const bindings = { DB: { LogicalId: "Database" }, AUTH_DATABASE: { LogicalId: "AuthDatabase" } }
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        workersDev: true,
+        env: { ...bindings, AUTH_TRIAL_ACCESS_ONLY: "true", MODEL: { LogicalId: "ModelWorker" } }
+      })
+      expect(resourceProps(stack, "ModelWorker")).toMatchObject({ workersDev: false, env: bindings })
+      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({
+        orgId: "org-synthetic",
+        defaultBranchName: "synthetic-parent"
+      })
+      expect(resourceProps(stack, "AuthDatabase")).toMatchObject({ caching: { disabled: true } })
+      expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      expect(outputs).not.toHaveProperty("authSenderId")
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      for (const worker of ["Website", "ModelWorker"]) {
+        expect(resourceProps(stack, worker)).not.toHaveProperty("domain")
+        expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL")
+        expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL_FROM")
+      }
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_SCIM_TOKEN")
+    })
+  )
+})
+
 layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured auth integration", (it) => {
   it.effect(
     "requires the dedicated settings before declaring any resources",

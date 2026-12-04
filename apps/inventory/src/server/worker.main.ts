@@ -65,6 +65,14 @@ const hasText = S.is(S.NonEmptyString)
 const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (binding) =>
   trialConnection(Effect.sync(() => binding.connectionString))
 )
+const accessOnly = env.AUTH_TRIAL_ACCESS_ONLY === "true"
+const trialDelivery =
+  P.isNotUndefined(env.AUTH_EMAIL) && hasText(env.AUTH_EMAIL_FROM)
+    ? O.some(emailSignInDelivery({ binding: env.AUTH_EMAIL, from: env.AUTH_EMAIL_FROM }))
+    : O.none()
+const trialBindingsReady = accessOnly
+  ? P.isUndefined(env.AUTH_EMAIL) && P.isUndefined(env.AUTH_EMAIL_FROM)
+  : O.isSome(trialDelivery)
 const auth = O.match(trial, {
   onNone: () =>
     signIn({
@@ -75,13 +83,13 @@ const auth = O.match(trial, {
       signInCodes: O.none()
     }),
   onSome: (connection) =>
-    P.isNotUndefined(env.AUTH_EMAIL) && hasText(env.AUTH_EMAIL_FROM) && hasText(env.AUTH_SCIM_TOKEN)
+    trialBindingsReady && hasText(env.AUTH_SCIM_TOKEN)
       ? trialSignIn({
           connection,
           d1: env.DB,
           production: import.meta.env.PROD,
           credential: Redacted.make(env.AUTH_SCIM_TOKEN),
-          delivery: emailSignInDelivery({ binding: env.AUTH_EMAIL, from: env.AUTH_EMAIL_FROM })
+          delivery: trialDelivery
         })
       : Layer.effect(
           BetterAuth,
@@ -94,7 +102,7 @@ const app = makeApp({
     O.match(trial, {
       onNone: () => AccessLive(build),
       onSome: (connection) =>
-        accessServices({ ...build, emailCode: true }).pipe(
+        accessServices({ ...build, emailCode: O.isSome(trialDelivery) }).pipe(
           Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection)))
         )
     }),

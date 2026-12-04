@@ -26,31 +26,17 @@ const TrialZone = Hostname.check(
 ).pipe($I.annotate("TrialZone", { description: "The DNS zone containing the integration site and sender" }))
 
 /**
- * Declare the resources once in the trial stage. The only public address is the site's custom hostname.
+ * Configure the site and restricted sender for the real inbox trial.
  *
  * @category programs
  */
-export const authIntegration = Effect.gen(function* () {
+export const trialEmail = Effect.gen(function* () {
   const zoneName = yield* Config.schema(TrialZone, "AUTH_INTEGRATION_ZONE")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
-  const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
-  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
-  const path = yield* Path.Path
   const hostname = `auth-integration.${zoneName}`
   const sendingDomain = `mail.${hostname}`
   const sender = `noreply@${sendingDomain}`
   const zone = Cloudflare.Zone.Zone.lookup({ name: zoneName })
-  const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })
-  const branch = yield* Neon.Branch("AuthTrialBranch", {
-    project,
-    parentBranch: { branchId: project.defaultBranchId },
-    initSource: "parent-data",
-    migrations: path.resolve(import.meta.dirname, "../../auth-integration/postgres")
-  })
-  const connection = yield* Cloudflare.Hyperdrive.Connection("AuthDatabase", {
-    origin: branch.origin,
-    caching: { disabled: true }
-  })
   const subdomain = yield* Cloudflare.Email.SendingSubdomain("AuthSender", {
     zoneId: zone.zoneId,
     name: sendingDomain,
@@ -63,12 +49,31 @@ export const authIntegration = Effect.gen(function* () {
   return {
     domain: { name: hostname, zoneName },
     origin: `https://${hostname}`,
-    project,
-    branch,
-    connection,
-    credential,
     mail,
     sender,
     subdomain
   }
+}).pipe(Effect.withSpan("AuthIntegration.email"))
+
+/**
+ * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.
+ *
+ * @category programs
+ */
+export const authIntegration = Effect.gen(function* () {
+  const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
+  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
+  const path = yield* Path.Path
+  const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })
+  const branch = yield* Neon.Branch("AuthTrialBranch", {
+    project,
+    parentBranch: { branchId: project.defaultBranchId },
+    initSource: "parent-data",
+    migrations: path.resolve(import.meta.dirname, "../../auth-integration/postgres")
+  })
+  const connection = yield* Cloudflare.Hyperdrive.Connection("AuthDatabase", {
+    origin: branch.origin,
+    caching: { disabled: true }
+  })
+  return { project, branch, connection, credential }
 }).pipe(Effect.withSpan("AuthIntegration.stack"))

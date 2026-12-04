@@ -43,19 +43,26 @@ const read =
   <A, E, R>(task: Effect.Effect<A, E, R>) =>
     Effect.mapError(task, () => failed(operation))
 
+const fixturePassword = Effect.fn("auth.fixturePassword")(function* (variable: string) {
+  const secret = yield* Config.Redacted(variable)
+  if (Redacted.value(secret).length < 20) return yield* failed(`Supply at least twenty characters for ${variable}.`)
+  return yield* Effect.tryPromise({
+    try: () => secret.pipe(Redacted.value, hashPassword),
+    catch: () => failed("The trial password could not be prepared.")
+  })
+})
+
 const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   readonly accountId: string
   readonly databaseId: string
   readonly connection: Redacted.Redacted<string>
+  readonly accessOnly: boolean
   readonly mailbox: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope | CfCredentials | HttpClient.HttpClient> {
-  const adminPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
-  if (Redacted.value(adminPassword).length < 20)
-    return yield* failed("Supply a private reviewer password of at least twenty characters.")
-  const password = yield* Effect.tryPromise({
-    try: () => adminPassword.pipe(Redacted.value, hashPassword),
-    catch: () => failed("The reviewer password could not be prepared.")
-  })
+  const password = yield* fixturePassword("AUTH_INTEGRATION_REVIEWER_PASSWORD")
+  const danaPassword = input.accessOnly
+    ? yield* Effect.asSome(fixturePassword("AUTH_INTEGRATION_DANA_PASSWORD"))
+    : O.none<string>()
   const pool = yield* Effect.acquireRelease(
     Effect.sync(() => new Pool({ connectionString: Redacted.value(input.connection), max: 1 })),
     (pool) => Effect.promise(() => pool.end())
@@ -113,12 +120,14 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
         ON CONFLICT(id) DO NOTHING RETURNING id
     ), credential AS (
       INSERT INTO account(id,"accountId","userId","providerId",password,"createdAt","updatedAt")
-        VALUES ('trial_reviewer_password','usr_reviewer','usr_reviewer','credential',$3,now(),now())
+        SELECT id,who,who,'credential',hash,now(),now()
+        FROM (VALUES ('trial_reviewer_password','usr_reviewer',$3::text), ('trial_dana_password','usr_dana',$4::text)) AS fixture(id,who,hash)
+        WHERE hash IS NOT NULL
         ON CONFLICT(id) DO NOTHING
     ) INSERT INTO "directoryLink"(id,"connectionId","organizationId","externalId","userId","memberId","actorId",active,"desiredRole",revision,applied)
       VALUES ('prairie-staff-1','prairie-directory','org_prairie','employee-1','usr_dana','mem_dana','mem_directory',true,'editor',0,0)
       ON CONFLICT(id) DO NOTHING`,
-        [mailbox, reviewer, password]
+        [mailbox, reviewer, password, O.getOrNull(danaPassword)]
       ),
     catch: () => failed("PostgreSQL could not prepare the trial identities. The D1 fixture can be replayed.")
   })
@@ -136,26 +145,11 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   yield* Console.log("Prepared the two synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 
-/** Follow the public hostname to its actual private binding before trusting either database ID. */
-const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
-  accountId,
-  hostname,
-  zone,
-  databaseId,
-  hyperdriveId,
-  mailbox
-}: {
-  readonly accountId: string
-  readonly hostname: string
-  readonly zone: string
-  readonly databaseId: string
-  readonly hyperdriveId: string
-  readonly mailbox: Redacted.Redacted<string>
-}): Effect.fn.Return<
-  { readonly site: string; readonly model: string; readonly zoneId: string },
-  CommandFailed,
-  CfCredentials | HttpClient.HttpClient
-> {
+/** Verify the provider address before checking the Worker or writing any fixtures. */
+const emailSite = Effect.fn("auth.emailSite")(function* (accountId: string) {
+  const zone = yield* Config.NonEmptyString("AUTH_INTEGRATION_ZONE")
+  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
+  const hostname = `auth-integration.${zone}`
   const domains = yield* Workers.listDomains({ accountId, hostname }).pipe(
     read("Cloudflare could not confirm the integration hostname.")
   )
@@ -164,12 +158,60 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
     (domain) => domain.enabled && domain.hostname === hostname && domain.zoneName === zone
   )
   if (O.isNone(site)) return yield* failed("The integration hostname has no enabled attachment in the preview account.")
+  const subdomainId = yield* Config.NonEmptyString("AUTH_INTEGRATION_SENDER_ID")
+  const sender = yield* EmailSending.getSubdomain({ zoneId: site.value.zoneId, subdomainId }).pipe(
+    read("Cloudflare could not read the sending subdomain.")
+  )
+  if (
+    sender.tag !== subdomainId ||
+    sender.name !== `mail.${hostname}` ||
+    !sender.enabled ||
+    sender.previewEnabled !== false
+  )
+    return yield* failed("Cloudflare must confirm the expected sender is enabled with message previews off.")
+  return { site: site.value.service, hostname, mailbox }
+})
+
+const accessSite = Effect.fn("auth.accessSite")(function* (accountId: string) {
+  const site = yield* Config.NonEmptyString("AUTH_INTEGRATION_SITE_WORKER")
+  const domain = yield* Workers.getSubdomain({ accountId }).pipe(
+    read("Cloudflare could not read the account Worker address.")
+  )
+  const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: site }).pipe(
+    read("Cloudflare could not read the access trial route.")
+  )
+  if (!route.enabled) return yield* failed("The access trial has no enabled workers.dev route.")
+  return {
+    site,
+    hostname: `${site}.${domain.subdomain}.workers.dev`,
+    mailbox: Redacted.make("dana@inventory-trial.invalid")
+  }
+})
+
+/** Follow the site's model binding and verify both Workers before preparing a fixture. */
+const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
+  accountId,
+  site,
+  hostname,
+  databaseId,
+  hyperdriveId,
+  mailbox,
+  accessOnly
+}: {
+  readonly accountId: string
+  readonly site: string
+  readonly hostname: string
+  readonly databaseId: string
+  readonly hyperdriveId: string
+  readonly mailbox: Redacted.Redacted<string>
+  readonly accessOnly: boolean
+}): Effect.fn.Return<string, CommandFailed, CfCredentials | HttpClient.HttpClient> {
   const bindingsFor = (scriptName: string) =>
     Workers.getScriptScriptAndVersionSetting({ accountId, scriptName }).pipe(
       read("Cloudflare could not read the Worker bindings."),
       Effect.map((settings) => settings.bindings ?? [])
     )
-  const siteBindings = yield* bindingsFor(site.value.service)
+  const siteBindings = yield* bindingsFor(site)
   const serviceBinding = S.decodeUnknownOption(
     S.Struct({
       // literal-case: Cloudflare spells the service binding discriminator in lower case.
@@ -191,7 +233,22 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
       return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
     }
   }
-  if (
+  if (A.some(modelBindings, (b) => b.type === "send_email" || b.name === "AUTH_SCIM_TOKEN"))
+    return yield* failed("The private model has a site-only mail or SCIM binding.")
+  if (accessOnly) {
+    const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: model.value.service }).pipe(
+      read("Cloudflare could not confirm the private model route.")
+    )
+    if (
+      route.enabled ||
+      !A.some(
+        siteBindings,
+        (b) => b.type === "plain_text" && b.name === "AUTH_TRIAL_ACCESS_ONLY" && b.text === "true"
+      ) ||
+      A.some(siteBindings, (b) => b.type === "send_email" || b.name === "AUTH_EMAIL_FROM")
+    )
+      return yield* failed("The access trial requires its dedicated marker, disabled email and a private model.")
+  } else if (
     !A.some(
       siteBindings,
       (b) =>
@@ -200,12 +257,11 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
         b.destinationAddress === Redacted.value(mailbox) &&
         b.allowedSenderAddresses?.length === 1 &&
         b.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
-    ) ||
-    A.some(modelBindings, (b) => b.name === "AUTH_EMAIL" || b.name === "AUTH_SCIM_TOKEN")
+    )
   ) {
-    return yield* failed("The observed send binding or the private model bindings differ from the dedicated stage.")
+    return yield* failed("The send binding differs from the controlled inbox trial.")
   }
-  return { site: site.value.service, model: model.value.service, zoneId: site.value.zoneId }
+  return model.value.service
 })
 
 /** Compare the branch returned by Neon with the origin Hyperdrive actually uses. */
@@ -260,33 +316,23 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
 })
 
 const trial = Effect.fn("auth.trial")(function* (
-  seed: boolean
+  seed: boolean,
+  accessOnly: boolean
 ): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
-  const zone = yield* Config.NonEmptyString("AUTH_INTEGRATION_ZONE")
   const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
   const projectId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PROJECT_ID")
   const branchId = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
   const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
-  const subdomainId = yield* Config.NonEmptyString("AUTH_INTEGRATION_SENDER_ID")
-  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
-  const hostname = `auth-integration.${zone}`
-  const workers = yield* checkWorkers({ accountId, hostname, zone, databaseId, hyperdriveId, mailbox })
-  const sender = yield* EmailSending.getSubdomain({ zoneId: workers.zoneId, subdomainId }).pipe(
-    read("Cloudflare could not read the sending subdomain in the integration site's zone.")
-  )
-  if (sender.tag !== subdomainId || sender.name !== `mail.${hostname}`)
-    return yield* failed("The sending subdomain differs from the one deployed for the integration site.")
-  if (!sender.enabled) return yield* failed("Cloudflare has not enabled the sending subdomain. Check its DNS status.")
-  if (sender.previewEnabled !== false)
-    return yield* failed("Cloudflare must confirm that email message previews are off.")
+  const target = yield* accessOnly ? accessSite(accountId) : emailSite(accountId)
+  const model = yield* checkWorkers({ ...target, accountId, databaseId, hyperdriveId, accessOnly })
   const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
-    `Verified ${hostname}, Workers ${workers.site} and ${workers.model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}, enabled sender ${sender.tag} with message previews off.`
+    `Verified ${target.hostname}, Workers ${target.site} and ${model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
   )
-  if (seed) yield* prepare({ accountId, databaseId, connection, mailbox })
+  if (seed) yield* prepare({ accountId, databaseId, connection, mailbox: target.mailbox, accessOnly })
 })
 
 /**
@@ -297,11 +343,14 @@ const trial = Effect.fn("auth.trial")(function* (
 export const authTrialCommand = Command.make(
   "trial",
   {
+    accessOnly: Flag.Boolean("access-only").pipe(
+      Flag.withDescription("Read the dedicated workers.dev access trial with email disabled")
+    ),
     prepare: Flag.Boolean("prepare").pipe(
       Flag.withDescription("Create the synthetic fixture after verifying the deployed stage")
     )
   },
-  ({ prepare }) => trial(prepare)
+  ({ prepare, accessOnly }) => trial(prepare, accessOnly)
 ).pipe(
   Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
   Command.withDescription("Verify the deployed integration hostname, both Worker bindings and the trial branch."),

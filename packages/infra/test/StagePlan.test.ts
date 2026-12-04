@@ -428,7 +428,10 @@ describe("the plan of a stage", () => {
   it.prop("every plan the schema allows is the one its stage name gives", [Arbitrary.schema(StagePlan)], ([value]) => {
     expect(planFor(value.stage)).toEqual(Result.succeed(value))
     expect(testPasswordOf(value) === "None").toBe(
-      value.kind === "Production" || value.kind === "Personal" || value.kind === "AuthIntegration"
+      value.kind === "Production" ||
+        value.kind === "Personal" ||
+        value.kind === "AuthIntegration" ||
+        value.kind === "AuthAccess"
     )
   })
 

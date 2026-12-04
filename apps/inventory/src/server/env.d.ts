@@ -11,6 +11,8 @@ interface Env {
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */
   readonly AUTH_SCIM_TOKEN?: string
+  /** Set only on the password-only access trial. */
+  readonly AUTH_TRIAL_ACCESS_ONLY?: string
   /** Mail restricted to the integration stage's controlled recipient. */
   readonly AUTH_EMAIL?: SendEmail
   /** Approved sender on the integration stage's sending subdomain. */

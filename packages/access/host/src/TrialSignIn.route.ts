@@ -59,7 +59,7 @@ export const trialSignIn = (input: {
   readonly connection: Effect.Effect<Pool, never, Scope.Scope>
   readonly d1: D1Database
   readonly credential: Redacted.Redacted<string>
-  readonly delivery: SignInCodeDeliveryShape
+  readonly delivery: O.Option<SignInCodeDeliveryShape>
   readonly production: boolean
 }) =>
   Layer.effect(
@@ -92,7 +92,12 @@ export const trialSignIn = (input: {
             backgroundTasks: O.none(),
             logContext
           })
-          if (!directory) return withSignInCodes(rules, input.delivery)
+          if (!directory) {
+            return O.match(input.delivery, {
+              onNone: () => rules,
+              onSome: (delivery) => withSignInCodes(rules, delivery)
+            })
+          }
           const plugin = scim({
             ...linkedDirectory,
             connections: [
