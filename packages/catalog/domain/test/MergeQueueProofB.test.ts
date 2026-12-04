@@ -1,5 +1,5 @@
 /**
- * Temporary fixture for the reference-grade merge queue proof.
+ * Detect when the two independent merge queue fixtures are checked together.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import * as Path from "effect/Path"
 layer(NodeServices.layer)("merge queue proof", (it) => {
   it.effect(
     "fixture B cannot coexist with fixture A",
-    Effect.gen(function* () {
+    Effect.fnUntraced(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const fixture = yield* path.fromFileUrl(new URL(import.meta.url))
