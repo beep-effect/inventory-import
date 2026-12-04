@@ -54,27 +54,28 @@ describe("the Every type table", () => {
   })
 
   // Its tab unmounts the table: what the person set there is still there when they come back.
-  it.live("keeps its query and its view in its own atoms while nothing reads them", () =>
-    Effect.gen(function* () {
-    const registry = AtomRegistry.make()
-    // The table's own atoms, made as the page makes them (the page's view also reads the window's width).
-    const everyTypeQuery = keptQuery(everyTypeKeep, { columns: [] }).query
-    const everyTypeView = keptView(everyTypeKeep, Atom.make(initialView(everyTypeLayout, 1440, everyTypeAround)), {
-      formats: [],
-      totals: [],
-      groupable: []
-    }).view
-    const filtered = addCondition(TableQuery.empty, Filter.isNull("flag"))
-    const unmountQuery = registry.mount(everyTypeQuery)
-    const unmountView = registry.mount(everyTypeView)
-    registry.set(everyTypeQuery, filtered)
-    const hidden = hideColumn(registry.get(everyTypeView), PropertyApiName.make("byte"))
-    registry.set(everyTypeView, hidden)
-    unmountQuery()
-    unmountView()
-    // The registry lets go of an atom nothing reads once the page's other work has run.
-    yield* Effect.sleep("20 millis")
-    expect([registry.get(everyTypeQuery), registry.get(everyTypeView)]).toEqual([filtered, hidden])
+  it.live(
+    "keeps its query and its view in its own atoms while nothing reads them",
+    Effect.fnUntraced(function* () {
+      const registry = AtomRegistry.make()
+      // The table's own atoms, made as the page makes them (the page's view also reads the window's width).
+      const everyTypeQuery = keptQuery(everyTypeKeep, { columns: [] }).query
+      const everyTypeView = keptView(everyTypeKeep, Atom.make(initialView(everyTypeLayout, 1440, everyTypeAround)), {
+        formats: [],
+        totals: [],
+        groupable: []
+      }).view
+      const filtered = addCondition(TableQuery.empty, Filter.isNull("flag"))
+      const unmountQuery = registry.mount(everyTypeQuery)
+      const unmountView = registry.mount(everyTypeView)
+      registry.set(everyTypeQuery, filtered)
+      const hidden = hideColumn(registry.get(everyTypeView), PropertyApiName.make("byte"))
+      registry.set(everyTypeView, hidden)
+      unmountQuery()
+      unmountView()
+      // The registry lets go of an atom nothing reads once the page's other work has run.
+      yield* Effect.sleep("20 millis")
+      expect([registry.get(everyTypeQuery), registry.get(everyTypeView)]).toEqual([filtered, hidden])
     })
   )
 

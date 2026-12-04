@@ -61,8 +61,9 @@ describe("each data type's calculations in the totals row of the Every type tabl
     expect(offered).toEqual(calculationsOf(allowedMetrics[type]))
   })
 
-  it.effect.each(matrix)("%s works out every calculation it offers and draws each value", ([type, listed]) =>
-    Effect.gen(function* () {
+  it.effect.each(matrix)(
+    "%s works out every calculation it offers and draws each value",
+    Effect.fnUntraced(function* ([type, listed]) {
       const column = columnOf(type)
       const property = PropertyApiName.make(column.property.name)
       const unit = O.flatMap(column.format, unitSiblingOf)

@@ -150,8 +150,9 @@ describe("a table's query in the address", () => {
     expect(readQuery([["unitCost", "lt.cheap"]], page).refused).toEqual(['unitCost: "cheap" is not a Decimal'])
   })
 
-  it.effect("reads back every query of the menu's conditions it wrote, in compact keys", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back every query of the menu's conditions it wrote, in compact keys",
+    Effect.fnUntraced(function* () {
       const indexOf = (count: number) => S.Int.check(S.isBetween({ minimum: 0, maximum: count - 1 }))
       const indexes = Arbitrary.schema(indexOf(pool.length).pipe(S.Array))
       const sortKeys = Arbitrary.schema(S.Tuple([indexOf(sortable.length), S.Literals(["Asc", "Desc", "None"])]).pipe(S.Array))
@@ -183,8 +184,9 @@ describe("a table's query in the address", () => {
     })
   )
 
-  it.effect("reads back any query at all it wrote, or refuses by name what the table does not hold", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back any query at all it wrote, or refuses by name what the table does not hold",
+    Effect.fnUntraced(function* () {
       const notHeld = ["is not a column of this table", "cannot be sorted", "is not one of its values", "is after"]
       const result = yield* Arbitrary.checkEffect(Arbitrary.schema(TableQuery), (asked) => {
         const back = readQuery(writeQuery(asked, beside), beside)
@@ -321,8 +323,9 @@ describe("a table's view in the address", () => {
     expect(readView(old, options)).toEqual(readView(old, { prefix: "", base }))
   })
 
-  it.effect("reads back every view it wrote", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back every view it wrote",
+    Effect.fnUntraced(function* () {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
       const changes = Arbitrary.schema(
         S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(

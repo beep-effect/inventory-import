@@ -59,8 +59,9 @@ describe("each data type's grouping in the Every type table", () => {
     expect(A.contains(groupableColumns(table.columns), column.property.name)).toBe(offered)
   })
 
-  it.effect.each(matrix)("%s groups the table's rows into groups that add up, or is refused naming it", ([type, offered]) =>
-    Effect.gen(function* () {
+  it.effect.each(matrix)(
+    "%s groups the table's rows into groups that add up, or is refused naming it",
+    Effect.fnUntraced(function* ([type, offered]) {
       const property = PropertyApiName.make(columnOf(type).property.name)
       const asked = source.summary(
         TableQuery.make({}),
