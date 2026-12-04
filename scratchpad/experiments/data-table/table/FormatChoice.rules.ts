@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as React from "react"
@@ -37,6 +38,7 @@ import { readerSettings } from "./Formatted.ts"
 import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import type { TableView } from "./TableView.ts"
 import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
 const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
@@ -309,9 +311,19 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
         : drawn
   })
 
+// One set of words per column, read from the chosen format
+// (decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md): a yes or no chosen in its table's
+// declared words is said in them by the facet list and the filter menu too, as its cells, cards and group headings draw
+// it. A yes-or-no rule is the one choice that names a column's words; every other keeps the column's own.
+const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<string>> =>
+  rule.type === "Boolean"
+    ? O.some((value: unknown) => (P.isBoolean(value) ? O.some(value ? rule.valueIfTrue : rule.valueIfFalse) : O.none()))
+    : O.none()
+
 /**
- * The column as the view says to draw it, its cells and its total: through the chosen format when its catalogue offers
- * that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it with why).
+ * The column as the view says to draw it, its cells, its total and its words: through the chosen format when its
+ * catalogue offers that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it
+ * with why).
  *
  * @category rules
  */
@@ -333,9 +345,33 @@ export const withFormat: {
             namingUnit(
               column.drawValue(value, O.some(choice.rule), unit),
               A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-            )
+            ),
+          words: O.orElse(wordsOfRule(choice.rule), () => column.words)
         })
       }
+    )
+)
+
+/**
+ * Every column as the view says to draw it (`withFormat` with the format the view chose for it), for what says a
+ * column's values outside its cells: the quick filters and the filter menu.
+ *
+ * @category rules
+ */
+export const withFormats: {
+  (view: TableView): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ReadonlyArray<ResolvedColumn<Row>>
+  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>>
+} = dual(
+  2,
+  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>> =>
+    A.map(columns, (column) =>
+      withFormat(
+        column,
+        O.flatMap(
+          A.findFirst(view.columns, (viewed) => viewed.property === column.property.name),
+          (viewed) => viewed.format
+        )
+      )
     )
 )
 

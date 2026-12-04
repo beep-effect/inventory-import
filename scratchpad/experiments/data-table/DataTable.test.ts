@@ -351,6 +351,54 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     })
   )
 
+  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
+  it.effect(
+    "offers Active and Lot tracked their table's own pair of words, said alike by the cell, the words and a group's value",
+    Effect.fnUntraced(function* () {
+      const api = yield* ScratchItemsApi.clientInProcess
+      const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const rows = A.map(stored, itemsDerived.row)
+      const named = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+      const shown = (drawn: Drawn) => (drawn._tag === "Shown" ? textOf(drawn.element) : drawn._tag)
+      const said = (column: ResolvedColumn<ItemRow>, value: boolean) =>
+        O.getOrElse(
+          O.flatMap(column.words, (say) => say(value)),
+          () => "no words"
+        )
+      const words = FormatChoiceId.make("Boolean.Words")
+      const read = (name: string) => {
+        const column = named(name)
+        const chosen = withFormat(column, O.some(words))
+        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "Yes"))
+        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "No"))
+        return {
+          menu: A.map(column.formats, (choice) => [choice.id, choice.words]),
+          // Default: today's Yes and No, in the cell and in the words the facet list and the filter menu read.
+          before: [shown(column.draw(active)), shown(column.draw(inactive)), said(column, true), said(column, false)],
+          // The pair chosen: the cell (the card draws the same), the words, and a group's value.
+          after: [
+            shown(chosen.draw(active)),
+            shown(chosen.draw(inactive)),
+            said(chosen, true),
+            said(chosen, false),
+            shown(chosen.drawValue(true, O.none(), O.none())),
+            shown(chosen.drawValue(false, O.none(), O.none()))
+          ]
+        }
+      }
+      expect(read("isActive")).toEqual({
+        menu: [["Boolean.Words", "Active or Inactive"]],
+        before: ["Yes", "No", "Yes", "No"],
+        after: ["Active", "Inactive", "Active", "Inactive", "Active", "Inactive"]
+      })
+      expect(read("lotTracked")).toEqual({
+        menu: [["Boolean.Words", "Lot tracked or Not tracked"]],
+        before: ["Yes", "No", "Yes", "No"],
+        after: ["Lot tracked", "Not tracked", "Lot tracked", "Not tracked", "Lot tracked", "Not tracked"]
+      })
+    })
+  )
+
   it.effect(
     "reads Active and Discontinued as today's cells read the stored stocking, and a quantity in its unit, row by row",
     Effect.fnUntraced(function* () {

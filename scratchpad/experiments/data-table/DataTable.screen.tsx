@@ -80,7 +80,7 @@ import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet } from "./table/Facet.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
-import { withFormat } from "./table/FormatChoice.rules.ts"
+import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
@@ -399,6 +399,9 @@ const DerivedTable = <Row,>(props: {
   const setView = useAtomSet(binding.view)
   const narrow = useAtomValue(isNarrow)
   const slots = useSlots(binding)
+  // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
+  // view chose, as the cells, the cards and a group's heading do.
+  const said: TableBinding<Row> = { ...binding, columns: withFormats(binding.columns, view) }
   // The last summary worked out, kept while the next is on its way so the totals row does not flicker.
   const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
   // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
@@ -529,7 +532,7 @@ const DerivedTable = <Row,>(props: {
         }
       >
         {A.map(binding.quickFacets, (property) => (
-          <QuickFacet key={property} binding={binding} property={property} />
+          <QuickFacet key={property} binding={said} property={property} />
         ))}
         {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
         <React.Suspense
@@ -549,7 +552,7 @@ const DerivedTable = <Row,>(props: {
           <LazySortMenu table={binding} />
         </React.Suspense>
         <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
-          <LazyFilterMenu table={binding} />
+          <LazyFilterMenu table={said} />
         </React.Suspense>
         {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
         <React.Suspense

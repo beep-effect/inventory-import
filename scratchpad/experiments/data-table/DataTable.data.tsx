@@ -29,7 +29,7 @@ import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
-import { FormatParameters } from "./table/FormatChoice.ts"
+import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
 import { everyDigitOptions } from "./table/FormatChoice.rules.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
@@ -90,6 +90,10 @@ const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
 const inDollars = FormatParameters.make({
   currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
 })
+// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
+// pair of words of its own; Default stays today's Yes and No.
+const inWords = (valueIfTrue: string, valueIfFalse: string) =>
+  FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
 
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
   DataTable.of(metadata, experimentKit)
@@ -121,8 +125,8 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     .column("unitCost", { label: labels.unitCost, formats: inDollars })
     .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom, formats: inItsUnit })
     .column("reorderPoint", { label: labels.reorderPoint, format: inUom, formats: inItsUnit })
-    .column("isActive", { label: labels.isActive })
-    .column("lotTracked", { label: labels.lotTracked })
+    .column("isActive", { label: labels.isActive, formats: inWords("Active", "Inactive") })
+    .column("lotTracked", { label: labels.lotTracked, formats: inWords("Lot tracked", "Not tracked") })
     .column("tags", {
       label: labels.tags,
       // An empty list is drawn blank before the cell (`resolveReader`), as today's card leaves it off.
