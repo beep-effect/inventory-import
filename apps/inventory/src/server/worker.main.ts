@@ -63,7 +63,9 @@ const app = makeApp({
     database: env.DB,
     production: import.meta.env.PROD,
     backgroundTasks: O.some(waitUntil),
-    rateLimit: true
+    rateLimit: true,
+    // No sign-in by code on a deployed Worker: no provider that really sends a code is configured yet.
+    signInCodes: O.none()
   }),
   production: import.meta.env.PROD,
   docs: import.meta.env.DEV,

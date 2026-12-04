@@ -12,6 +12,7 @@
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -21,6 +22,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { BetterAuthOptions } from "better-auth"
 import { verifyPassword } from "better-auth/crypto"
+import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
@@ -30,7 +32,9 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { Shipped } from "@beep/locale/LocaleTag"
 
 import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
+import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
@@ -426,3 +430,98 @@ export const authRules = (input: AuthRulesInput) => {
     ]
   } satisfies Omit<BetterAuthOptions, "database" | "secret">
 }
+
+/** Five minutes, then a code is refused as expired; the person asks for another. */
+const signInCodeLifetime = Duration.minutes(5)
+
+/** Wrong codes allowed for one issued code before it is spent; the person then asks for another. */
+const signInCodeAttempts = 3
+
+/**
+ * The email-code plugin's routes this app does not serve: verifying an address, resetting a password and changing
+ * an email by code, and checking a code without signing in (which would spend attempts outside the sign-in). Only
+ * asking for a sign-in code and signing in with it are left.
+ */
+export const signInCodeClosedPaths = [
+  "/email-otp/check-verification-otp",
+  "/email-otp/verify-email",
+  "/email-otp/request-password-reset",
+  "/forget-password/email-otp",
+  "/email-otp/reset-password",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email"
+] as const
+
+/**
+ * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. Only a sign-in code is sent:
+ * the other kinds the plugin can make are never redeemable here (their routes are closed), so none leaves the Worker.
+ * A message that does not decode, or a provider that refuses it, is logged naming neither the address nor the code;
+ * Better Auth keeps its answer the same as for any address, so a refusal says nothing about whether an account exists.
+ */
+const signInCodeSent = ({
+  delivery,
+  data
+}: {
+  readonly delivery: SignInCodeDeliveryShape
+  readonly data: { readonly email: string; readonly otp: string; readonly type: string }
+}): Effect.Effect<void> =>
+  data.type !== "sign-in"
+    ? Effect.void
+    : S.decodeEffect(SignInCodeMessage)({ to: data.email, code: data.otp }).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.logError("A sign-in code's address or digits did not decode; nothing was sent").pipe(
+            Effect.andThen(Effect.die(AuthCallRejected.make({ call: "SignInCode.decode" })))
+          )
+        ),
+        Effect.flatMap(delivery.deliver),
+        Effect.catchTag("SignInCodeUndelivered", (refused) =>
+          Effect.logError("A sign-in code was not accepted for sending", refused).pipe(
+            Effect.andThen(Effect.die(refused))
+          )
+        )
+      )
+
+/** Everything of Better Auth's configuration but its database and its secret. */
+type AuthRules = ReturnType<typeof authRules>
+
+/** The configuration `rules` with the email-code plugin and its closed routes added. */
+const signInCodesAdded = <Rules extends AuthRules>({
+  rules,
+  delivery
+}: {
+  readonly rules: Rules
+  readonly delivery: SignInCodeDeliveryShape
+}) => ({
+  ...rules,
+  disabledPaths: [...rules.disabledPaths, ...signInCodeClosedPaths],
+  plugins: [
+    ...rules.plugins,
+    emailOTP({
+      sendVerificationOTP: (data) => hook(signInCodeSent({ delivery, data })),
+      otpLength: 6,
+      expiresIn: Duration.toSeconds(signInCodeLifetime),
+      allowedAttempts: signInCodeAttempts,
+      storeOTP: "hashed",
+      disableSignUp: true,
+      sendVerificationOnSignUp: false,
+      overrideDefaultEmailVerification: false,
+      changeEmail: { enabled: false }
+    })
+  ]
+})
+
+/** Better Auth's configuration with sign-in by emailed code added. */
+type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdded<Rules>>
+
+/**
+ * Better Auth's configuration with sign-in by emailed code added, delivered through `delivery`. Only an account that
+ * already exists can receive a code or sign in with one, so an unknown address makes no account and is told nothing
+ * different. A code is six digits, stored hashed, lasts five minutes, opens one session and allows three wrong tries.
+ * The session opens in the person's earliest organization, as a password sign-in does (`authRules`'s session hook).
+ */
+export const withSignInCodes: {
+  (delivery: SignInCodeDeliveryShape): <Rules extends AuthRules>(rules: Rules) => WithSignInCodes<Rules>
+  <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules>
+} = dual(2, <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules> =>
+  signInCodesAdded({ rules, delivery })
+)
