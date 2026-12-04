@@ -242,8 +242,9 @@ const recordedStep = Effect.fnUntraced(function* (
     const answer = yield* run
     yield* Ref.set(answered, O.some(answer))
     const note = stepNote({ step, counts: yield* newCounts({ cwd, before }) })
+    // When the step's own Started line could not be written, the current recording is still the push's.
     const own = yield* CurrentRecording
-    if (O.isSome(own)) yield* own.value.note(note)
+    if (O.isSome(own) && own.value.id !== push.value.id) yield* own.value.note(note)
     yield* push.value.note(note)
     if (answer.code !== 0) return yield* CheckRunFailed.make({ code: answer.code })
     return answer

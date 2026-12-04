@@ -544,6 +544,63 @@ describe("the check recorder", () => {
     )
   )
 
+  it.effect("notes a step to the push once when the step's own start could not be written", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const { recorder, file } = yield* recorderIn({})
+        const path = yield* Config.String("PATH")
+        const push = RunStart.make({
+          subject: RunSubject.cases.Push.make({ via: "Preflight", destination: "feat/x", head: "abc", base: "def" }),
+          args: [],
+          where: O.some({ worktree: repo.root, commit: O.some("abc") })
+        })
+        const records = JSON.stringify(file)
+        yield* recorder
+          .recorded(
+            checkGreenSteps({
+              cwd: repo.root,
+              root: repo.root,
+              head: "abc",
+              steps: [
+                // The records file is read-only after this step, so the next step's Started line cannot be written.
+                { name: "Locks the records", args: ["-e", `require("fs").chmodSync(${records},0o444)`] },
+                {
+                  name: "Writes a summary and unlocks",
+                  args: [
+                    "-e",
+                    `require("fs").mkdirSync(".turbo/runs",{recursive:true});` +
+                      `require("fs").writeFileSync(".turbo/runs/a.json",JSON.stringify({execution:{attempted:2,cached:0,failed:0}}));` +
+                      `require("fs").chmodSync(${records},0o644)`
+                  ]
+                }
+              ]
+            }),
+            push
+          )
+          .pipe(Effect.provideService(CheckRecorder, recorder), withEnvironment({ PATH: path }))
+        const lines = yield* linesOf(file)
+        // The push's Started, the first step's Started (its Ended found the file read-only), the push's Ended.
+        const [pushStarted, , pushEnded] = lines
+        assertTrue(
+          lines.length === 3 &&
+            pushStarted !== undefined &&
+            CheckRecordLine.guards.Started(pushStarted) &&
+            pushEnded !== undefined &&
+            CheckRecordLine.guards.Ended(pushEnded) &&
+            pushEnded.id === pushStarted.id,
+          "expected the push's Started line, one step's, and the push's Ended line"
+        )
+        // One note a step: the first step's, which wrote no summary, and the second's.
+        expect(A.map(pushEnded.turbo, (kept) => kept.counts)).toEqual([
+          O.none(),
+          O.some(TurboCounts.make({ attempted: 2, cached: 0, failed: 0 }))
+        ])
+      })
+    )
+  )
+
   it.effect("records nothing inside a recording that measures it, or when turned off, on the runner too", () =>
     inTree(
       {},
