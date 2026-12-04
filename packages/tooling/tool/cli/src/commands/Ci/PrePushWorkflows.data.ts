@@ -1,7 +1,7 @@
 /**
- * The workflow files the pre-push plan (`PrePushPlan.task.ts`) was last reviewed against, each with the SHA-256 of its
+ * The workflow files the pre-push plan (`prePushPlan`) was last reviewed against, each with the SHA-256 of its
  * bytes then. Writing a new fingerprint here is the review: read the changed file's jobs and conditions against the
- * plan first (`docs/publication.md`).
+ * plan first (the publication guide).
  *
  * @packageDocumentation
  */
@@ -9,7 +9,7 @@
 import { WorkflowFingerprint } from "./PrePushWorkflows.schema.ts"
 
 /**
- * Every workflow file of `.github/workflows` and the fingerprint the plan was reviewed against, by name.
+ * Every workflow file of the workflows folder and the fingerprint the plan was reviewed against, by name.
  *
  * @category constants
  */

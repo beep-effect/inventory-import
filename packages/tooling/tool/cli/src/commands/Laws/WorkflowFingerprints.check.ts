@@ -1,12 +1,14 @@
 /**
- * Every workflow file in `.github/workflows` has the fingerprint the pre-push plan was reviewed against
- * (`Ci/PrePushWorkflows.data.ts`), and the plan names no file the folder does not hold.
+ * Every workflow file in the repository's workflows folder has the fingerprint the pre-push plan was reviewed against
+ * (`plannedWorkflows`), and the plan names no file the folder does not hold.
+ *
+ * **Details**
  *
  * The publication hook refuses every push while a workflow differs from its fingerprint. Without this law a pull
- * request that edits a workflow and not its fingerprint passes its own checks and merges, and the next push of every
- * other branch is refused (#1043). The law makes the pull request that edits the workflow fail instead, and the hook
+ * request that edits a workflow and not its fingerprint passes its own checks and merges, and then the next push of
+ * every other branch is refused. The law makes the pull request that edits the workflow fail instead, and the hook
  * reads the difference through the same `workflowDrift`, so the two cannot disagree. There is no `--write`: writing
- * the new fingerprint is the review of the changed workflow against `PrePushPlan.task.ts` (`docs/publication.md`).
+ * the new fingerprint is the review of the changed workflow against `prePushPlan` (the publication guide).
  *
  * @packageDocumentation
  */
@@ -23,9 +25,9 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { plannedWorkflows } from "../Ci/PrePushWorkflows.data.ts"
 import type { WorkflowFingerprint } from "../Ci/PrePushWorkflows.schema.ts"
-import { Sha256Hex, WorkflowDrift, WorkflowFile } from "../Ci/PrePushWorkflows.schema.ts"
+import { Sha256Hex, WorkflowDrift, WorkflowFileName } from "../Ci/PrePushWorkflows.schema.ts"
 
-/** The workflows folder, from the root. */
+/** The folder of the workflow files, from the root. */
 const workflowsFolder = ".github/workflows"
 
 /** A workflow file's name: what the hook has always read in the folder. */
@@ -36,7 +38,7 @@ const isWorkflowName = (name: string) => /\.ya?ml$/.test(name)
  * another SHA-256, then a planned file the folder does not hold, in the plan's order; then each workflow file the plan
  * does not name, by name. Nothing when they agree.
  *
- * @category rules
+ * @category programs
  */
 export const workflowDrift = Effect.fn("WorkflowFingerprints.workflowDrift")(function* ({
   folder,
@@ -77,9 +79,13 @@ export const workflowDrift = Effect.fn("WorkflowFingerprints.workflowDrift")(fun
 })
 
 /**
- * What `laws workflow-fingerprints` finds: every workflow file matching its fingerprint, or a refusal and each drift.
+ * Every workflow file matching the fingerprint the pre-push plan was reviewed against, or each drift
  *
- * @category schemas
+ * **Details**
+ *
+ * What `laws workflow-fingerprints` finds: a count when they all match, or a refusal and each drift.
+ *
+ * @category models
  */
 export const WorkflowFingerprintsFinding = S.TaggedUnion({
   Matched: {
@@ -87,15 +93,15 @@ export const WorkflowFingerprintsFinding = S.TaggedUnion({
   },
   Refused: {},
   Changed: {
-    file: WorkflowFile.pipe(S.annotateKey({ description: "The file in .github/workflows" })),
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in .github/workflows" })),
     planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
     actual: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the file's bytes now" }))
   },
   Unplanned: {
-    file: WorkflowFile.pipe(S.annotateKey({ description: "A workflow file the plan does not name" }))
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "A workflow file the plan does not name" }))
   },
   Missing: {
-    file: WorkflowFile.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
   }
 }).pipe(
   $I.annotate("WorkflowFingerprintsFinding", {
@@ -103,29 +109,68 @@ export const WorkflowFingerprintsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `WorkflowFingerprintsFinding`.
- *
- * @category models
- */
 export type WorkflowFingerprintsFinding = typeof WorkflowFingerprintsFinding.Type
-/** `WorkflowFingerprintsFinding` encoded, and each of its cases. */
 export declare namespace WorkflowFingerprintsFinding {
+  /**
+   * The `Matched` case.
+   *
+   * @category models
+   */
   export type Matched = Extract<WorkflowFingerprintsFinding, { readonly _tag: "Matched" }>
+  /**
+   * The `Matched` case, encoded.
+   *
+   * @category models
+   */
   export namespace Matched {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Matched"
       readonly count: number
     }
   }
+  /**
+   * The `Refused` case.
+   *
+   * @category models
+   */
   export type Refused = Extract<WorkflowFingerprintsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The `Refused` case, encoded.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * The `Changed` case.
+   *
+   * @category models
+   */
   export type Changed = Extract<WorkflowFingerprintsFinding, { readonly _tag: "Changed" }>
+  /**
+   * The `Changed` case, encoded.
+   *
+   * @category models
+   */
   export namespace Changed {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Changed"
       readonly file: string
@@ -133,20 +178,55 @@ export declare namespace WorkflowFingerprintsFinding {
       readonly actual: string
     }
   }
+  /**
+   * The `Unplanned` case.
+   *
+   * @category models
+   */
   export type Unplanned = Extract<WorkflowFingerprintsFinding, { readonly _tag: "Unplanned" }>
+  /**
+   * The `Unplanned` case, encoded.
+   *
+   * @category models
+   */
   export namespace Unplanned {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unplanned"
       readonly file: string
     }
   }
+  /**
+   * The `Missing` case.
+   *
+   * @category models
+   */
   export type Missing = Extract<WorkflowFingerprintsFinding, { readonly _tag: "Missing" }>
+  /**
+   * The `Missing` case, encoded.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
     }
   }
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
   export type Encoded = Matched.Encoded | Refused.Encoded | Changed.Encoded | Unplanned.Encoded | Missing.Encoded
 }
 
@@ -160,7 +240,7 @@ const driftFinding: (drift: WorkflowDrift) => WorkflowFingerprintsFinding = Work
 /**
  * Compares the workflow files of the repository with the fingerprints of the pre-push plan.
  *
- * @category rules
+ * @category programs
  */
 export const workflowFingerprints = Effect.fn("WorkflowFingerprints.workflowFingerprints")(
   function* (): Effect.fn.Return<ReadonlyArray<WorkflowFingerprintsFinding>, RepoError, Repo> {
@@ -183,7 +263,7 @@ const short = (sha256: string) => `${Str.slice(0, 8)(sha256)}…`
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const workflowFingerprintsSentence: (finding: WorkflowFingerprintsFinding) => Line =
   WorkflowFingerprintsFinding.match({

@@ -1408,7 +1408,7 @@
       "cache": false
     },
     // Every workflow file has the fingerprint the pre-push plan was reviewed against (`beep laws
-    // workflow-fingerprints`, #1043). It reads no git and no main, so its result is replayed while these hold.
+    // workflow-fingerprints`). It reads no git and no main, so its result is replayed while these hold.
     "workflow-fingerprints:check": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_ROOT$/.github/workflows/**", "src/**", "$TURBO_ROOT$/package.json", "$TURBO_ROOT$/turbo.json"],

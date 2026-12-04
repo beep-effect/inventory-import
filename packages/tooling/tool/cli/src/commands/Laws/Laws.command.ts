@@ -1306,7 +1306,11 @@ export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words
   example({ does: "Checks that every ...Words table is in a .data.ts and every ...Sentence function in a .rules.ts" })
 )
 
-/** `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against. */
+/**
+ * `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against.
+ *
+ * @category programs
+ */
 export const workflowFingerprintsCommand = Command.make("workflow-fingerprints", {}, () =>
   Effect.flatMap(workflowFingerprints(), emit(workflowFingerprintsSentence))
 ).pipe(
