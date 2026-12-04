@@ -154,7 +154,7 @@ export const levelReader: {
         },
         unitOf: (row: Row) => O.flatMap(unitReader, (sibling) => textOf(sibling.value(row))),
         equals: scalar.value.equals,
-        order: byWords(scalar.value.order, level.property, held.options),
+        order: byWords(scalar.value.order, level.property, type, held.options),
         // One text for equal decimals (1.5 and 1.50 are one group, named once).
         encode: (value: unknown) =>
           O.map(encode(BigDecimal.isBigDecimal(value) ? BigDecimal.normalize(value) : value), (operand) =>

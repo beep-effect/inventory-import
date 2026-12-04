@@ -201,18 +201,19 @@ export const codeWordsOf = <Row>(table: { readonly columns: ReadonlyArray<Resolv
   )
 
 /**
- * The order of one column's values: a column of codes by the words shown, compared as other text in the person's
- * language (decision a-code-sorts-by-the-words-shown), a code with no words by its stored value; any other column in
- * its own order. The sort and the facets' lists both read it, so a list of values and the rows sort alike.
+ * The order of one column's values: a column of codes (text) by the words shown, compared as other text in the
+ * person's language (decision a-code-sorts-by-the-words-shown), a code with no words by its stored value; any other
+ * column in its own order, whatever words it is given (a number, a yes or no, a day). The sort, the facets' lists and
+ * the groups all read it, so a list of values and the rows sort alike.
  *
  * @category rules
  */
 export const byWords: {
-  (name: string, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
-  (own: Order.Order<unknown>, name: string, reading: OrderReading): Order.Order<unknown>
-} = dual(3, (own: Order.Order<unknown>, name: string, reading: OrderReading): Order.Order<unknown> =>
+  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
+} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
   O.match(
-    A.findFirst(reading.words ?? [], (entry) => entry.property === name),
+    A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
     {
       onNone: () => own,
       onSome: (entry) =>
@@ -249,7 +250,7 @@ export const orderFor: {
             onSome: (found) => {
               const read = (row: Row) => O.filter(reader.value(row), (value) => !isBlankFor(found.is)(O.some(value)))
               return A.of(
-                keyOrder(read, byWords(found.order, key.property, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
+                keyOrder(read, byWords(found.order, key.property, reader.definition.dataType, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
               )
             }
           })

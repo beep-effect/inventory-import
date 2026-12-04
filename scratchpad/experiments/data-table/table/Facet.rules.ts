@@ -180,7 +180,7 @@ export const facetValues: {
       )
       const encode = S.encodeUnknownOption(operandCodec(type))
       // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
-      const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : byWords(own.order, property, options)
+      const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : byWords(own.order, property, type, options)
       const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) => O.toArray(encode(value)))
       const count = counter(held, query)
       const leafOf = (value: ScalarValue): ObjectFilter =>
