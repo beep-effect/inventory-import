@@ -35,7 +35,7 @@ const labels: { readonly [K in SpanKey]?: string } = {
 }
 
 const spanRow = (span: ViewerSpan) => {
-  const formatted = DateTime.formatIso(DateTime.makeUnsafe(Number(span.startTimeUnixNano / 1_000_000n)))
+  const formatted = DateTime.formatIso(span.startTimeUnixNano)
   const fields = A.join(
     A.map(
       span.attributes,

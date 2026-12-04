@@ -26,6 +26,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -1043,8 +1044,9 @@ describe("the projector, for the party slice's constructs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { vocabulary } = context
-      const criteria = A.getSomes(
-        A.map(R.values(vocabulary.classes), (entry) =>
+      const criteria = A.filterMap(
+        R.values(vocabulary.classes),
+        Filter.fromPredicateOption((entry) =>
           O.flatMap(entry.identity, (identity) =>
             IdentityCriterion.guards.Stated(identity) ? O.some(identity.criterion) : O.none()
           )

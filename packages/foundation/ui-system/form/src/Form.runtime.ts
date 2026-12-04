@@ -16,6 +16,7 @@ import { useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as F from "effect/Function"
 import { dual, identity } from "effect/Function"
 import * as Match from "effect/Match"
@@ -34,7 +35,7 @@ import type { StandardSchemaV1, ValidationLogicFn } from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 import type * as React from "react"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type {
   Across,
@@ -207,7 +208,10 @@ const define =
     const blank = (initial: Opening<Schema>): Values => filled(spec.schema, initial)
 
     const brokenAcross = (values: Values): ReadonlyArray<PathIssue> =>
-      A.getSomes(A.map(rules, (rule) => O.map(rule.problem(values), (message) => ({ path: [rule.path], message }))))
+      A.filterMap(
+        rules,
+        Filter.fromPredicateOption((rule) => O.map(rule.problem(values), (message) => ({ path: [rule.path], message })))
+      )
 
     const evaluate = (input: {
       readonly values: unknown

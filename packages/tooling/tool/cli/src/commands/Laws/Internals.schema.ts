@@ -1,7 +1,7 @@
 /**
  * What `laws internals` says: the rules of docs/standards/internals.md it reads (PS-1 to PS-14), what a file of a
  * workspace is to its package, one break of a rule, and the lines the law prints. The law is the reader of
- * goals/public-surface: it reports and refuses nothing until that goal's step 13.
+ * goals/public-surface: it refuses breaks in files the repository owns.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Line } from "../../Report.schema.ts"
-import { out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -235,7 +235,7 @@ const classWords = (counts: ClassCountsEncoded): string =>
   `${counts.files} files: ${counts.open} public, ${counts.internal} internal, ${counts.test} test, ${counts.vendored} vendored, ${counts.generated} generated`
 
 /**
- * The line each finding prints. Every line goes to standard output: the law reports and refuses nothing yet.
+ * The line each finding prints. Owned breaks go to standard error and fail the check. Vendored breaks go to standard output.
  *
  * @category rendering
  */
@@ -244,7 +244,9 @@ export const internalsSentence: (finding: InternalsFinding) => Line = InternalsF
   Tally: ({ rule, count, vendored }) =>
     out(`internals:check  ${rule}: ${count}${vendored > 0 ? ` (${vendored} vendored)` : ""}`),
   Broken: ({ at }) =>
-    out(`${at.rule}  ${at.dir}  ${at.file}:${at.line}  ${at.detail}${at.vendored ? "  (vendored)" : ""}`),
+    (at.vendored ? out : err)(
+      `${at.rule}  ${at.dir}  ${at.file}:${at.line}  ${at.detail}${at.vendored ? "  (vendored)" : ""}`
+    ),
   Workspace: (workspace) =>
     out(
       `workspace  ${workspace.dir}  ${workspace.keys < 0 ? "no exports field" : `${workspace.keys} keys, ${workspace.wild} pattern, ${workspace.denied} null`}, ${classWords(workspace)}`

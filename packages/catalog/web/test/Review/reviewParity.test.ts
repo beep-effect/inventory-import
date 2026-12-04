@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -443,7 +444,13 @@ describe("a row discontinued yet active, on the screen", () => {
             (item) => item.stocking
           ),
           answer
-        ).toEqual(O.some(answer === "Not active" ? { kind: "Discontinued", on: "2025-06-30" } : { kind: "Active" }))
+        ).toEqual(
+          O.some(
+            answer === "Not active"
+              ? { kind: "Discontinued", on: DateTime.makeUnsafe("2025-06-30") }
+              : { kind: "Active" }
+          )
+        )
         // Undone, the row asks again on both sides.
         s.press({ type: "Undo" as const })
         expect(A.filter(s.agree().current.rows, (candidate) => candidate.id === "row-45")[0]?.outcome).toBe("Decision")

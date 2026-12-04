@@ -12,6 +12,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
@@ -44,7 +45,7 @@ import {
   getIsActiveFilter,
   getIsPlainFilter,
   getPlainFilterValue,
-  parseFilterDate,
+  parseFilterInstant,
   stringifyFilterValue
 } from "@inventory/ui/components/data-table/data-table-utils"
 
@@ -205,35 +206,28 @@ const getIsSameDay: {
   (value: unknown): (cellValue: unknown) => boolean
   (cellValue: unknown, value: unknown): boolean
 } = dual(2, (cellValue: unknown, value: unknown): boolean => {
-  const cell = parseTime(cellValue)
-  const target = parseTime(value)
-  if (Number.isNaN(cell) || Number.isNaN(target)) return false
-  return cell >= startOfDay(target) && cell <= endOfDay(target)
+  const cell = parseFilterInstant(cellValue)
+  const target = parseFilterInstant(value)
+  if (O.isNone(cell) || O.isNone(target)) return false
+  const at = cell.value
+  return (
+    O.exists(dayBound(target.value, true), DateTime.isLessThanOrEqualTo(at)) &&
+    O.exists(dayBound(target.value, false), DateTime.isGreaterThanOrEqualTo(at))
+  )
 })
 
-function parseTime(value: unknown) {
-  return parseFilterDate(value)?.getTime() ?? Number.NaN
-}
-
-// The local clock set on the instant, as `Date#setHours` sets it; NaN where the instant is not a date.
-const setLocalTime: {
-  (hours: number, minutes: number, seconds: number, milliseconds: number): (time: number) => number
-  (time: number, hours: number, minutes: number, seconds: number, milliseconds: number): number
-} = dual(5, (time: number, hours: number, minutes: number, seconds: number, milliseconds: number): number =>
-  O.match(DateTime.make(time), {
-    onNone: () => Number.NaN,
-    onSome: (instant) =>
-      DateTime.toEpochMillis(DateTime.mutate(instant, (date) => date.setHours(hours, minutes, seconds, milliseconds)))
+// Native calendar adjustments preserve the browser's local timezone and its choice of occurrence
+// if a clock change repeats the boundary. The predicate holds UTC instants on either side of that adapter.
+const dayBound: {
+  (start: boolean): (at: DateTime.Utc) => O.Option<DateTime.Utc>
+  (at: DateTime.Utc, start: boolean): O.Option<DateTime.Utc>
+} = dual(2, (at: DateTime.Utc, start: boolean): O.Option<DateTime.Utc> =>
+  DateTime.withDateUtc(at, (date) => {
+    if (start) date.setHours(0, 0, 0, 0)
+    else date.setHours(23, 59, 59, 999)
+    return S.decodeOption(S.DateTimeUtcFromDate)(date)
   })
 )
-
-function startOfDay(time: number) {
-  return setLocalTime(time, 0, 0, 0, 0)
-}
-
-function endOfDay(time: number) {
-  return setLocalTime(time, 23, 59, 59, 999)
-}
 
 function parseNumber(value: unknown) {
   if ((P.isString(value) && Str.isEmpty(value)) || value == null) return Number.NaN
@@ -246,18 +240,20 @@ const compare: {
 } = dual(4, (cellValue: unknown, value: unknown, operator: "lt" | "lte" | "gt" | "gte", isDate: boolean): boolean => {
   if (A.isArray(value)) return true
 
-  let cell: number
-  let target: number
-
   if (isDate) {
-    cell = parseTime(cellValue)
-    const time = parseTime(value)
-    target = operator === "lt" || operator === "gte" ? startOfDay(time) : endOfDay(time)
-  } else {
-    cell = parseNumber(cellValue)
-    target = parseNumber(value)
+    const cell = parseFilterInstant(cellValue)
+    const target = O.flatMap(parseFilterInstant(value), dayBound(operator === "lt" || operator === "gte"))
+    if (O.isNone(cell) || O.isNone(target)) return false
+    return OrderingOperators.match(operator, {
+      lt: () => DateTime.isLessThan(cell.value, target.value),
+      lte: () => DateTime.isLessThanOrEqualTo(cell.value, target.value),
+      gt: () => DateTime.isGreaterThan(cell.value, target.value),
+      gte: () => DateTime.isGreaterThanOrEqualTo(cell.value, target.value)
+    })
   }
 
+  const cell = parseNumber(cellValue)
+  const target = parseNumber(value)
   if (Number.isNaN(cell) || Number.isNaN(target)) return false
 
   return OrderingOperators.match(operator, {
@@ -280,14 +276,19 @@ const getIsBetween: {
 
   if (!hasStart && !hasEnd) return true
 
-  const cell = isDate ? parseTime(cellValue) : parseNumber(cellValue)
-  if (Number.isNaN(cell)) return false
-
   if (isDate) {
-    const start = hasStart ? startOfDay(parseTime(rawStart)) : null
-    const end = hasEnd ? endOfDay(parseTime(rawEnd)) : null
-    return (start === null || cell >= start) && (end === null || cell <= end)
+    const cell = parseFilterInstant(cellValue)
+    if (O.isNone(cell)) return false
+    const at = cell.value
+    return (
+      (!hasStart ||
+        O.exists(O.flatMap(parseFilterInstant(rawStart), dayBound(true)), DateTime.isLessThanOrEqualTo(at))) &&
+      (!hasEnd || O.exists(O.flatMap(parseFilterInstant(rawEnd), dayBound(false)), DateTime.isGreaterThanOrEqualTo(at)))
+    )
   }
+
+  const cell = parseNumber(cellValue)
+  if (Number.isNaN(cell)) return false
 
   const start = hasStart ? parseNumber(rawStart) : null
   const end = hasEnd ? parseNumber(rawEnd) : null

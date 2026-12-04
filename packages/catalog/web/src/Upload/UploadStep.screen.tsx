@@ -7,17 +7,17 @@
 
 import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import * as React from "react"
 
-import { inputInPicker } from "@beep/browser/Dom.browser"
+import { inputInPicker } from "@beep/browser/Dom"
 
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { request } from "@inventory/client/Http.browser"
@@ -93,14 +93,12 @@ export function UploadStep(props: UploadStepProps) {
     keepFile(file)
     save({
       step: "upload",
-      file: O.some(
-        StoredFile.make({
-          name: file.name,
-          size: ByteSize.bytes(file.size),
-          lastModified: DateTime.makeUnsafe(file.lastModified),
-          sheet: O.none()
-        })
-      ),
+      file: S.decodeOption(StoredFile)({
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        sheet: null
+      }),
       review: O.none()
     })
     startOne({

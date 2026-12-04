@@ -6,6 +6,5 @@
   "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 4,
   "packages/usage/domain/src/Usage.api.ts": 1,
   "packages/usage/domain/src/Usage.model.ts": 1,
-  "packages/usage/domain/src/UsageMember.api.ts": 1,
-  "packages/usage/domain/src/values/IdText.value.ts": 2
+  "packages/usage/domain/src/UsageMember.api.ts": 1
 }

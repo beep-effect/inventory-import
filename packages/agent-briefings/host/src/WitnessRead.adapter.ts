@@ -16,9 +16,11 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
+import type { Briefing, BriefingSubject } from "@beep/agent-record-model/Briefing"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { WitnessPartition } from "@beep/agent-record-model/WitnessReadApi"
@@ -31,6 +33,8 @@ const unavailable = () =>
   WitnessSqlRefused.make({
     reason: "Could not read this repository's Witness snapshot. Check enrollment, the worker, and the read token."
   })
+const restart = () =>
+  WitnessSqlRefused.make({ reason: "The Witness generation changed. Restart the MCP server to open it." })
 
 /**
  * Wait for a complete authorized snapshot before accepting any SQL.
@@ -42,7 +46,9 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
   readonly worker: string
   readonly token: Redacted.Redacted<string>
 }): Effect.fn.Return<
-  WitnessSqlShape,
+  WitnessSqlShape & {
+    readonly briefing: (subject: BriefingSubject) => Effect.Effect<Briefing, WitnessSqlRefused>
+  },
   WitnessSqlRefused,
   FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | Scope.Scope
 > {
@@ -87,13 +93,18 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
   const context = yield* Layer.build(witnessSqlLayer(snapshot))
   const reader = Context.get(context, WitnessSql)
   return {
+    briefing: (subject) =>
+      witness.briefing({ query: { repository: input.repository, generation, ...subject } }).pipe(
+        Effect.mapError((error) => {
+          if (S.is(HttpApiError.Conflict)(error)) return restart()
+          if (S.is(HttpApiError.NotFound)(error))
+            return WitnessSqlRefused.make({ reason: "No briefing has been built for that package or skill." })
+          return unavailable()
+        })
+      ),
     query: Effect.fn("witness.query")(function* (request): Effect.fn.Return<WitnessSqlResult, WitnessSqlRefused> {
       const published = yield* current
-      if (published.generation !== generation) {
-        return yield* WitnessSqlRefused.make({
-          reason: "The Witness generation changed. Restart the MCP server to open it."
-        })
-      }
+      if (published.generation !== generation) return yield* restart()
       return yield* reader.query(request)
     })
   }

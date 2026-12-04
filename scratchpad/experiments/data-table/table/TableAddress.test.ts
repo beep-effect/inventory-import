@@ -1,0 +1,286 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Base64Url from "effect/encoding/Base64Url"
+
+import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
+import * as Filter from "../core/Filter/index.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import type { OneValueOperator, SeveralValueOperator } from "./Condition.ts"
+import { Condition as ConditionSchema } from "./Condition.ts"
+import { toFilter } from "./QueryEdit.rules.ts"
+import type { AddressEntry } from "./TableAddress.ts"
+import { readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
+import { TableQuery } from "./TableQuery.ts"
+import { hideColumn, initialView } from "./TableView.rules.ts"
+import { ColumnView, TableView } from "./TableView.ts"
+
+const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
+const page = { prefix: "", columns }
+const beside = { prefix: "audit", columns }
+const name = PropertyApiName.make
+
+const one = (property: string, operator: OneValueOperator, value: string | number | boolean) =>
+  toFilter(ConditionSchema.cases.One.make({ property: name(property), operator, value }))
+const several = (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>) =>
+  toFilter(ConditionSchema.cases.Several.make({ property: name(property), operator, values }))
+
+const anyCategory = several("category", "IsAnyOf", ["Supplies", "Packaging"])
+const containsName = one("name", "Contains", "steel")
+const quantityBetween = toFilter(
+  ConditionSchema.cases.Two.make({ property: name("quantityOnHand"), operator: "Between", from: 10, to: 500 })
+)
+const noneOfUom = several("uom", "IsNoneOf", ["BX", "EA"])
+const isName = one("name", "Is", 'Crate, large "x"')
+
+// Conditions the filter menu writes on today's Items columns, one of each shape and kind of value.
+const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
+  anyCategory,
+  containsName,
+  one("name", "DoesNotContain", "tape"),
+  one("sku", "StartsWith", "XR"),
+  quantityBetween,
+  one("quantityOnHand", "Lt", 500),
+  one("unitCost", "Gte", "4.50"),
+  one("lotTracked", "Is", true),
+  one("firstReceivedOn", "Gte", "2024-01-03"),
+  several("tags", "HasAnyOf", ["fragile", "hazmat"]),
+  several("tags", "HasAllOf", ["fragile", "heavy"]),
+  several("tags", "HasNoneOf", ["fragile"]),
+  noneOfUom,
+  toFilter(ConditionSchema.cases.None.make({ property: name("firstReceivedOn"), operator: "IsNotSet" })),
+  isName
+]
+
+const sortable = A.filter(columns, (column) => column.sortable)
+
+const query = (parts: {
+  readonly chips?: ReadonlyArray<Filter.ObjectFilter>
+  readonly or?: boolean
+  readonly orderBy?: ReadonlyArray<PropertyOrdering>
+  readonly search?: string
+}) =>
+  TableQuery.make({
+    where: A.isReadonlyArrayNonEmpty(parts.chips ?? [])
+      ? O.some(parts.or === true ? Filter.some(parts.chips ?? []) : Filter.every(parts.chips ?? []))
+      : O.none(),
+    orderBy: parts.orderBy ?? [],
+    search: parts.search ?? ""
+  })
+
+// A query as JSON text, to compare two by what they say.
+const queryJson = S.encodeResult(TableQuery.pipe(S.fromJsonString))
+const sameQuery = (a: TableQuery, b: TableQuery): boolean =>
+  queryJson(a).pipe(Result.getSuccess, O.getOrUndefined) === queryJson(b).pipe(Result.getSuccess, O.getOrUndefined)
+
+const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
+  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
+}
+
+describe("a table's query in the address", () => {
+  it("writes today's compact keys: the sort, the search, one key a filtered column, the join", () => {
+    expect(
+      writeQuery(
+        query({
+          chips: [anyCategory, quantityBetween, containsName],
+          or: true,
+          orderBy: [
+            PropertyOrdering.make({ property: name("sku"), direction: O.some("Asc") }),
+            PropertyOrdering.make({ property: name("name"), direction: O.some("Desc") })
+          ],
+          search: "steel"
+        }),
+        page
+      )
+    ).toEqual([
+      ["sort", "sku.asc,name.desc"],
+      ["search", "steel"],
+      ["category", "in.Supplies,Packaging"],
+      ["quantityOnHand", "between.10,500"],
+      ["name", "ilike.steel"],
+      ["joinOperator", "or"]
+    ])
+  })
+
+  it("puts the table's prefix before each key, and quotes a value as today's list does", () => {
+    expect(writeQuery(query({ chips: [isName, noneOfUom] }), beside)).toEqual([
+      ["audit.name", 'eq.Crate, large "x"'],
+      ["audit.uom", "not.in.BX,EA"]
+    ])
+    // A list's values are free text (the unit's are codes, which a comma never is).
+    expect(writeQuery(query({ chips: [several("tags", "HasAnyOf", ["B,X", 'E"A'])] }), page)).toEqual([
+      ["tags", 'has."B,X","E""A"']
+    ])
+  })
+
+  it("writes a tree the keys cannot say back exactly whole, in where", () => {
+    // A quick facet's "supplies or not set" is no condition of the menu's.
+    const facet = Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])
+    const written = writeQuery(query({ chips: [facet] }), page)
+    expect(A.map(written, ([key]) => key)).toEqual(["where"])
+    expect(sameQuery(readQuery(written, page).value, query({ chips: [facet] }))).toBe(true)
+  })
+
+  it("refuses a bad key with its reason and reads the rest as if it were absent", () => {
+    const read = readQuery(
+      [
+        ["quantityOnHand", "lt.lots"],
+        ["category", "in.Supplies"],
+        ["joinOperator", "xor"],
+        ["where", "%%%"],
+        ["tab", "Todays"]
+      ],
+      page
+    )
+    expect([read.refused, sameQuery(read.value, query({ chips: [several("category", "IsAnyOf", ["Supplies"])] }))]).toEqual([
+      ['joinOperator: "xor"', "where: not base64url", 'quantityOnHand: "lots" is not a Integer'],
+      true
+    ])
+  })
+
+  it.effect("reads back every query of the menu's conditions it wrote, in compact keys", () =>
+    Effect.gen(function* () {
+      const indexOf = (count: number) => S.Int.check(S.isBetween({ minimum: 0, maximum: count - 1 }))
+      const indexes = Arbitrary.schema(indexOf(pool.length).pipe(S.Array))
+      const sortKeys = Arbitrary.schema(S.Tuple([indexOf(sortable.length), S.Literals(["Asc", "Desc", "None"])]).pipe(S.Array))
+      const queries = Arbitrary.map(
+        Arbitrary.all([indexes, Arbitrary.schema(S.Boolean), sortKeys, Arbitrary.schema(S.Literals(["", "steel", "a,b"]))]),
+        ([picked, or, keys, search]) =>
+          query({
+            chips: A.map(picked, (index) => pool[index] ?? pool[0]),
+            or,
+            orderBy: A.map(A.dedupeWith(keys, (a, b) => a[0] === b[0]), ([index, direction]) =>
+              PropertyOrdering.make({
+                property: name(sortable[index]?.property.name ?? "name"),
+                direction: direction === "None" ? O.none() : O.some(direction)
+              })
+            ),
+            search
+          })
+      )
+      const result = yield* Arbitrary.checkEffect(queries, (asked) => {
+        const written = writeQuery(asked, page)
+        const back = readQuery(written, page)
+        return (
+          !A.some(written, ([key]) => key === "where") &&
+          A.isReadonlyArrayEmpty(back.refused) &&
+          sameQuery(back.value, asked)
+        )
+      }, { runs: 200 })
+      passed(result)
+    })
+  )
+
+  it.effect("reads back any query at all it wrote, or refuses by name what the table does not hold", () =>
+    Effect.gen(function* () {
+      const notHeld = ["is not a column of this table", "cannot be sorted", "is not one of its values", "is after"]
+      const result = yield* Arbitrary.checkEffect(Arbitrary.schema(TableQuery), (asked) => {
+        const back = readQuery(writeQuery(asked, beside), beside)
+        return A.isReadonlyArrayEmpty(back.refused)
+          ? sameQuery(back.value, asked)
+          : A.every(back.refused, (why) => A.some(notHeld, (words) => Str.includes(words)(why)))
+      }, { runs: 200 })
+      passed(result)
+    })
+  )
+
+  it("holds each key to the table: a sort to a sortable column, a code to its values, a range in order", () => {
+    const refusedOf = (entries: ReadonlyArray<AddressEntry>) => readQuery(entries, page).refused
+    expect(refusedOf([["sort", "!!!"]])).toEqual(['sort: "!!!" is not a column of this table'])
+    expect(refusedOf([["sort", "nosuch.desc"]])).toEqual(['sort: "nosuch" is not a column of this table'])
+    expect(refusedOf([["sort", "tags.asc"]])).toEqual(["sort: tags cannot be sorted"])
+    expect(refusedOf([["category", "in.Nope"]])).toEqual(['category: "Nope" is not one of its values'])
+    expect(refusedOf([["quantityOnHand", "between.500,5"]])).toEqual(['quantityOnHand: "500" is after "5"'])
+    // The other keys still apply.
+    const kept = readQuery([["sort", "nosuch.desc"], ["category", "in.Supplies"]], page)
+    expect(sameQuery(kept.value, query({ chips: [several("category", "IsAnyOf", ["Supplies"])] }))).toBe(true)
+  })
+
+  it("refuses a where naming another table's column, and a column key beside a where, each by name", () => {
+    const instant = writeQuery(query({ chips: [one("instant", "Gt", "2024-01-01T00:00:00.000Z")], or: true }), page)
+    const where = A.filter(instant, ([key]) => key === "where")
+    expect(readQuery(where, page).refused).toEqual(['where: "instant" is not a column of this table'])
+    const both = readQuery(A.append(where, ["category", "in.Supplies"] as const), {
+      ...page,
+      columns: A.append(columns, { ...columns[0]!, property: { ...columns[0]!.property, name: "instant" } })
+    })
+    expect(both.refused).toEqual(["category: left out, the address holds the whole filter in where"])
+  })
+
+  it("refuses a where too long or nested too deep to decode, and never throws", () => {
+    const nested = (depth: number) => {
+      const json = `${Str.repeat(depth)('{"type":"Not","filter":')}{"type":"IsNull","property":{"type":"Property","apiName":"name"},"value":true}${Str.repeat(depth)("}")}`
+      return Base64Url.encode(json)
+    }
+    expect(readQuery([["where", nested(3000)]], page).refused).toEqual(["where: longer than 4000 characters"])
+    expect(() => readQuery([["where", nested(60)]], page)).not.toThrow()
+  })
+
+  it("replaces only the table's own keys, keeping the others in place", () => {
+    const current: ReadonlyArray<AddressEntry> = [
+      ["tab", "Todays"],
+      ["sort", "sku.asc"],
+      ["audit.sort", "name.asc"],
+      ["category", "in.Supplies"]
+    ]
+    expect(replaceOwned(current, ownsQueryKey(page), [["search", "steel"]])).toEqual([
+      ["tab", "Todays"],
+      ["audit.sort", "name.asc"],
+      ["search", "steel"]
+    ])
+  })
+})
+
+describe("a table's view in the address", () => {
+  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const options = { prefix: "", base }
+
+  it("writes nothing for the view the table opened with, and the hidden and held columns when they differ", () => {
+    const hidden = hideColumn(base, name("sku"))
+    expect([writeView(base, options), writeView(hidden, options)]).toEqual([
+      [],
+      [["hide", "sku,reorderPoint,lotTracked,tags,firstReceivedOn,dimensions,createdAt"]]
+    ])
+  })
+
+  it("refuses a column the table does not have", () => {
+    const read = readView([["hide", "sku,nope"], ["pin", "name.middle"]], options)
+    expect(read.refused).toEqual(['hide: no column "nope"', 'pin: "name.middle"'])
+  })
+
+  it.effect("reads back every view it wrote", () =>
+    Effect.gen(function* () {
+      const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
+      const changes = Arbitrary.schema(S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None"])]).pipe(S.Array))
+      const views = Arbitrary.map(changes, (list) =>
+        TableView.make({
+          columns: A.map(base.columns, (column, index) =>
+            A.reduce(
+              A.filter(list, ([at]) => at === index),
+              column,
+              (now, [, change]) =>
+                ColumnView.make({
+                  ...now,
+                  hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
+                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin
+                })
+            )
+          )
+        })
+      )
+      const json = S.encodeResult(TableView.pipe(S.fromJsonString))
+      const encode = (view: TableView) => json(view).pipe(Result.getSuccess, O.getOrUndefined)
+      const result = yield* Arbitrary.checkEffect(views, (view) => {
+        const back = readView(writeView(view, options), options)
+        return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(view)
+      }, { runs: 200 })
+      passed(result)
+    })
+  )
+})

@@ -75,6 +75,7 @@
     "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@effect/sql-d1": "catalog:",
     "@inventory/access-host": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/catalog-domain": "workspace:*",

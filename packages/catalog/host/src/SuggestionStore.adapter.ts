@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -135,7 +136,7 @@ export const SuggestionStoreD1 = Layer.effect(
           organizationId: OrganizationId
         ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
           const rows = yield* decodeSuggestions(findAll({ org: organizationId, id: self }))
-          return A.getSomes(A.map(rows, suggestionFromStored))
+          return A.filterMap(rows, Filter.fromPredicateOption(suggestionFromStored))
         },
         storageRefused({ step: "Suggestions.list", during: "Read" })
       )

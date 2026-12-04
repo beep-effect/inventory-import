@@ -19,7 +19,7 @@ import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 import * as React from "react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"

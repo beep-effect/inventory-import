@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -20,8 +21,9 @@ export const blameLines = (output: string): ReadonlyArray<{ readonly commit: str
   })
 
 const step = (units: ReadonlyArray<string>) => {
-  const steps = A.getSomes(
-    A.map(units, (id) => {
+  const steps = A.filterMap(
+    units,
+    Filter.fromPredicateOption((id) => {
       const match = /^(goals\/[^/#]+)#(0|[1-9]\d*)$/.exec(id)
       return match?.[1] === undefined || match[2] === undefined
         ? O.none()

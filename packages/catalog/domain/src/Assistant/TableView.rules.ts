@@ -9,8 +9,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -247,58 +249,12 @@ const groupOf =
 const searchWords = (clause: string): O.Option<string> =>
   groupOf(/^(?:find|search(?: for)?|look for|look up)\s+(?:(?:all|every)\s+)?(?:the\s+)?(.+)$/)(clause)
 
-const readClause: {
-  (clause: string, columns: ColumnCatalog): O.Option<ViewChange>
-  (columns: ColumnCatalog): (clause: string) => O.Option<ViewChange>
-} = dual(2, (clause: string, columns: ColumnCatalog): O.Option<ViewChange> => {
-  if (/^(clear|reset)( all| everything| the view| it)?$/.test(clause) || /^show (all|everything)$/.test(clause)) {
-    return O.some(ClearChange.make({ what: "Everything" }))
-  }
-  const clearPart = groupOf(/^(?:clear|reset) (?:the )?(filters?|sort|sorting|order|search|columns)$/)(clause)
-  if (O.isSome(clearPart)) {
-    const part = clearPart.value
-    return O.some(
-      ClearChange.make({
-        what: Str.startsWith("filter")(part)
-          ? "Filters"
-          : part === "search"
-            ? "Search"
-            : part === "columns"
-              ? "Columns"
-              : "Sorting"
-      })
-    )
-  }
-  const sort = groupOf(/^(?:sort|order)(?: it| them| the items| items| the rows| rows| the table)? by (.+)$/)(clause)
-  if (O.isSome(sort)) {
-    const rest = sort.value
-    const desc = descending.test(rest)
-    const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
-    return O.map(
-      O.filter(columnNamed(columns, named), (column) => column.sortable),
-      (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" })
-    )
-  }
-  const hide = groupOf(/^hide (.+)$/)(clause)
-  if (O.isSome(hide)) {
-    return O.map(
-      O.filter(columnNamed(columns, hide.value), (column) => column.hideable),
-      (column): ViewChange => HideChange.make({ column: column.id })
-    )
-  }
-  const show = groupOf(/^show (.+)$/)(clause)
-  if (O.isSome(show)) {
-    const column = columnNamed(columns, show.value)
-    if (O.isSome(column)) return O.some(ShowChange.make({ column: column.value.id }))
-  }
-  const asked = O.orElse(
-    groupOf(/^(?:show |list )?(?:only )?(?:the )?(?:items|rows) (?:that )?we (\w+)$/)(clause),
-    () => groupOf(/^(?:show |keep )?(?:only|just) (.+)$/)(clause)
-  )
-  if (O.isNone(asked)) return O.none()
-  const wanted = asked.value
+const flagChange: {
+  (columns: ColumnCatalog): (wanted: string) => O.Option<ViewChange>
+  (wanted: string, columns: ColumnCatalog): O.Option<ViewChange>
+} = dual(2, (wanted: string, columns: ColumnCatalog): O.Option<ViewChange> => {
   const flag = flagNamed(columns, wanted)
-  if (O.isSome(flag)) return O.some(flag.value)
+  if (O.isSome(flag)) return flag
   const valued = A.findFirst(
     columns,
     (column) =>
@@ -314,6 +270,66 @@ const readClause: {
     })
   )
 })
+
+const askedFlag = (clause: string): O.Option<string> =>
+  O.orElse(groupOf(/^(?:show |list )?(?:only )?(?:the )?(?:items|rows) (?:that )?we (\w+)$/)(clause), () =>
+    groupOf(/^(?:show |keep )?(?:only|just) (.+)$/)(clause)
+  )
+
+const readClause: {
+  (clause: string, columns: ColumnCatalog): O.Option<ViewChange>
+  (columns: ColumnCatalog): (clause: string) => O.Option<ViewChange>
+} = dual(2, (clause: string, columns: ColumnCatalog): O.Option<ViewChange> =>
+  Match.value(clause).pipe(
+    Match.when(
+      (clause) =>
+        /^(clear|reset)( all| everything| the view| it)?$/.test(clause) || /^show (all|everything)$/.test(clause),
+      () => O.some(ClearChange.make({ what: "Everything" }))
+    ),
+    Match.whenFilter(
+      Filter.fromPredicateOption(groupOf(/^(?:clear|reset) (?:the )?(filters?|sort|sorting|order|search|columns)$/)),
+      (part) =>
+        O.some(
+          ClearChange.make({
+            what: Str.startsWith("filter")(part)
+              ? "Filters"
+              : part === "search"
+                ? "Search"
+                : part === "columns"
+                  ? "Columns"
+                  : "Sorting"
+          })
+        )
+    ),
+    Match.whenFilter(
+      Filter.fromPredicateOption(
+        groupOf(/^(?:sort|order)(?: it| them| the items| items| the rows| rows| the table)? by (.+)$/)
+      ),
+      (rest) => {
+        const desc = descending.test(rest)
+        const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
+        return O.map(
+          O.filter(columnNamed(columns, named), (column) => column.sortable),
+          (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" })
+        )
+      }
+    ),
+    Match.whenFilter(Filter.fromPredicateOption(groupOf(/^hide (.+)$/)), (name) =>
+      O.map(
+        O.filter(columnNamed(columns, name), (column) => column.hideable),
+        (column): ViewChange => HideChange.make({ column: column.id })
+      )
+    ),
+    Match.whenFilter(
+      Filter.fromPredicateOption((clause: string) =>
+        O.flatMap(groupOf(/^show (.+)$/)(clause), (name) => columnNamed(columns, name))
+      ),
+      (column) => O.some(ShowChange.make({ column: column.id }))
+    ),
+    Match.whenFilter(Filter.fromPredicateOption(askedFlag), (wanted) => flagChange(wanted, columns)),
+    Match.orElse(() => O.none())
+  )
+)
 
 /**
  * Reads a request with the fixed rules: each part joined by "and", a comma or "then" must be one they read, or the

@@ -267,9 +267,13 @@ export const eraseHandlers = (env: IngestBindings) => {
           if (
             O.isNone(current) ||
             (yield* textOf(current.value)) !== query.generation ||
-            current.value.uploaded < object.uploaded
+            DateTime.isLessThan(
+              DateTime.fromDateUnsafe(current.value.uploaded),
+              DateTime.fromDateUnsafe(object.uploaded)
+            )
           )
             return yield* conflict()
+          const publishedAt = DateTime.fromDateUnsafe(current.value.uploaded)
           let cursor = O.none<string>()
           do {
             const page = yield* Effect.tryPromise({
@@ -281,7 +285,7 @@ export const eraseHandlers = (env: IngestBindings) => {
               (part) =>
                 /^witness\/[0-9a-f-]{36}\//.test(part.key) &&
                 !Str.startsWith(part.key, `witness/${query.generation}/`) &&
-                part.uploaded < current.value.uploaded
+                DateTime.isLessThan(DateTime.fromDateUnsafe(part.uploaded), publishedAt)
             )
             if (A.isReadonlyArrayNonEmpty(old))
               yield* Effect.tryPromise({ try: () => bucket.delete(A.map(old, (part) => part.key)), catch: failed })

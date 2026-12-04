@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -49,6 +50,7 @@ import {
   importsOf,
   isNode,
   list,
+  localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
@@ -239,7 +241,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   })
   const oldImportNames = A.flatMap(oldImports, (statement) =>
-    A.getSomes(A.map(list(statement, "specifiers"), (specifier) => O.flatMap(field(specifier, "local"), identifierOf)))
+    A.filterMap(
+      list(statement, "specifiers"),
+      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierOf))
+    )
   )
   const composerLike = (name: string): boolean => /^\$[A-Za-z0-9]*$/.test(name)
 
@@ -260,8 +265,9 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   })
 
   // `const $I = $KernelId.create("Role")`: the file's own composers, at the top of the file, deleted by the fix.
-  const aliases = A.getSomes(
-    A.map(body, (statement) => {
+  const aliases = A.filterMap(
+    body,
+    Filter.fromPredicateOption((statement) => {
       if (statement.type !== "VariableDeclaration") return O.none()
       const declarators = list(statement, "declarations")
       if (A.length(declarators) !== 1) return O.none()
@@ -1151,19 +1157,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   ]
 
   const exported = HashSet.fromIterable(
-    A.flatMap(body, (statement): ReadonlyArray<string> => {
-      if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
-      if (O.isSome(field(statement, "source"))) return []
-      const declared = O.match(field(statement, "declaration"), {
-        onNone: () => [],
-        onSome: (declaration): ReadonlyArray<string> =>
-          declaration.type === "VariableDeclaration"
-            ? A.getSomes(A.map(list(declaration, "declarations"), (d) => O.flatMap(field(d, "id"), identifierOf)))
-            : A.getSomes([O.flatMap(field(declaration, "id"), identifierOf)])
-      })
-      const listed = A.getSomes(A.map(list(statement, "specifiers"), (s) => O.flatMap(field(s, "local"), identifierOf)))
-      return A.appendAll(declared, listed)
-    })
+    A.flatMap(body, (statement) => localNamedExports({ statement, includeTypeSpecifiers: true }))
   )
 
   const aliasStatements = HashSet.fromIterable(A.map(aliases, (alias) => alias.statement.start))
@@ -1253,7 +1247,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   // Every use of the old composer must be one a rewrite replaced, or the file is left as it was.
   const stray: Array<Node> = []
   const aliasIds = HashSet.fromIterable(
-    A.getSomes(A.map(aliases, (alias) => O.map(field(alias.declarator, "id"), (id) => id.start)))
+    A.filterMap(
+      aliases,
+      Filter.fromPredicateOption((alias) => O.map(field(alias.declarator, "id"), (id) => id.start))
+    )
   )
   const findStray: { (parent: O.Option<Node>): (node: Node) => void; (node: Node, parent: O.Option<Node>): void } =
     dual(2, (node: Node, parent: O.Option<Node>): void => {

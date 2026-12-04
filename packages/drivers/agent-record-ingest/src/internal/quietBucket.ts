@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -36,6 +37,8 @@ export interface QuietBindings {
   readonly QUIET_FROM: string
   readonly QUIET_TO: string
 }
+
+const claimLifetime = Duration.hours(1)
 
 const failed = () => HttpApiError.InternalServerError.make({})
 type Failed = HttpApiError.InternalServerError
@@ -153,7 +156,10 @@ const notify = Effect.fnUntraced(function* ({
   if (
     O.isSome(prior) &&
     (O.isSome(O.fromUndefinedOr(prior.value.customMetadata?.sentAt)) ||
-      prior.value.uploaded.getTime() > DateTime.toEpochMillis(DateTime.subtract(now, { hours: 1 })))
+      DateTime.isGreaterThan(
+        DateTime.fromDateUnsafe(prior.value.uploaded),
+        DateTime.subtractDuration(now, claimLifetime)
+      ))
   )
     return
   const claim = yield* Effect.tryPromise({

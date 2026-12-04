@@ -306,7 +306,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts"
       ],
       "outputs": ["test/Encoded.types.test.ts"]
     },
@@ -344,7 +345,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts"
       ],
       "outputs": ["test/doc-examples/**"]
     },

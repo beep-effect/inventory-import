@@ -6,6 +6,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { Column } from "@tanstack/react-table"
@@ -94,13 +95,13 @@ export type ItemCellFirstReceivedProps = ItemCellRow
 export const ItemCellFirstReceived = ({ row }: ItemCellFirstReceivedProps) =>
   O.match(row.original.firstReceivedOn, {
     onNone: () => <NotSet />,
-    onSome: (day) => <span className="tabular-nums">{day}</span>
+    onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
   })
 export type ItemCellDiscontinuedProps = ItemCellRow
 export const ItemCellDiscontinued = ({ row }: ItemCellDiscontinuedProps) =>
   O.match(discontinuedOn(row.original.stocking), {
     onNone: () => <NotSet />,
-    onSome: (day) => <span className="tabular-nums">{day}</span>
+    onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
   })
 export type ItemCellDimensionsProps = ItemCellRow
 export const ItemCellDimensions = ({ row }: ItemCellDimensionsProps) =>

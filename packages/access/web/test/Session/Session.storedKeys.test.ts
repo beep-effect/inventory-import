@@ -14,6 +14,7 @@ import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
@@ -36,7 +37,7 @@ import { afterEach, vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials } from "@beep/better-auth/ClientSchema"
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -299,8 +300,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
       })
       registry.refresh(session)
       const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
-        Stream.filter(O.isSome),
-        Stream.map(({ value }) => value),
+        Stream.filterMap(Filter.fromPredicateOption((stale) => stale)),
         Stream.runHead
       )
       expect(unsubscribe).toHaveBeenCalledTimes(1)
@@ -487,8 +487,7 @@ describe("a browser that refuses every write to its storage", () => {
       server.answer = yield* encodeSession(nobody)
       registry.refresh(session)
       const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
-        Stream.filter(O.isSome),
-        Stream.map(({ value }) => value),
+        Stream.filterMap(Filter.fromPredicateOption((stale) => stale)),
         Stream.runHead
       )
       expect(O.map(stale, ({ ended }) => ended)).toEqual(O.some(true))
@@ -951,7 +950,7 @@ it.effect(
       catch: () => SessionUnreadable.make({})
     })
     const page = yield* Effect.tryPromise({
-      try: () => import("@beep/browser/PageRuntime.runtime"),
+      try: () => import("@beep/browser/PageRuntime"),
       catch: () => SessionUnreadable.make({})
     })
     const previousFresh = page.pageRuntime()

@@ -20,6 +20,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -427,12 +428,18 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
     : O.match(child(statement, "declaration"), {
         onSome: (declaration) =>
           declaration.type === "VariableDeclaration"
-            ? A.flatMap(nodesOf(declaration, "declarations"), (one) => O.toArray(nameOf(one, "id")))
+            ? A.filterMap(
+                nodesOf(declaration, "declarations"),
+                Filter.fromPredicateOption((one) => nameOf(one, "id"))
+              )
             : O.toArray(nameOf(declaration, "id")),
         onNone: () =>
           O.isSome(child(statement, "source"))
             ? []
-            : A.flatMap(specifiersOf(statement), (specifier) => O.toArray(writtenName(specifier, "exported")))
+            : A.filterMap(
+                specifiersOf(statement),
+                Filter.fromPredicateOption((specifier) => writtenName(specifier, "exported"))
+              )
       })
 
 /**

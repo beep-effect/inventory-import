@@ -29,8 +29,8 @@ class RecordedUsage extends S.Opaque<RecordedUsage, { readonly brand: unique sym
   }).pipe($I.annotate("RecordedUsage", { description: "The token counters on a Claude Code reply" }))
 ) {}
 class ToolInput extends S.Opaque<ToolInput, { readonly brand: unique symbol }>()(
-  S.Struct({ skill: text, subagent_type: text }).pipe(
-    $I.annotate("ToolInput", { description: "The recorded skill or agent type" })
+  S.Struct({ skill: text, subagent_type: text, kind: S.optionalKey(S.Unknown), name: S.optionalKey(S.Unknown) }).pipe(
+    $I.annotate("ToolInput", { description: "The recorded skill, sub-agent type, or briefing subject" })
   )
 ) {}
 class ContentBlock extends S.Opaque<ContentBlock, { readonly brand: unique symbol }>()(

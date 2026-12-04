@@ -5,13 +5,14 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
+import { sharedStorage } from "@beep/browser/Storage"
 
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
@@ -27,8 +28,9 @@ const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<Progress
   A.dedupeWith(
     [
       ...A.map(A.fromOption(actor), ({ id, organizationId }) => ({ memberId: id, organizationId, screen: "" })),
-      ...A.getSomes(
-        A.map(organizations, ({ id, memberId }) =>
+      ...A.filterMap(
+        organizations,
+        Filter.fromPredicateOption(({ id, memberId }) =>
           O.map(memberId, (member) => ({ memberId: member, organizationId: id, screen: "" }))
         )
       )

@@ -22,7 +22,7 @@ import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 import { onTestFinished, vi } from "vitest"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { screenOf } from "@inventory/catalog-web/Catalog/LazyScreen.atoms"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"

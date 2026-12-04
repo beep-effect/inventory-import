@@ -83,7 +83,7 @@ layer(stores)("D1 take-back", (it) => {
         name: "First replacement",
         quantityOnHand: 8,
         description: O.none(),
-        stocking: discontinued("2025-02-26")
+        stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
       })
       const second = ItemFields.make({ ...first, name: "Second replacement", quantityOnHand: 16, lotTracked: true })
       const firstConfirm = yield* confirm({

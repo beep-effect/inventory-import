@@ -7,7 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
-import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -107,8 +107,15 @@ for (const [name, store] of stores) {
         yield* plans.stage({ organizationId: prairie, plan })
         yield* TestClock.adjust("1 second")
         yield* plans.stage({ organizationId: northline, plan })
-        const now = yield* Clock.currentTimeMillis
-        const page = ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 1 })
+        const now = yield* DateTime.now
+        const page = ConfirmPlanExpiryPage.make({
+          before: DateTime.add(now, { milliseconds: 1 }),
+          after: O.none(),
+          take: 1
+        })
+        // At the cutoff only the earlier plan is expired, even though its organization sorts last.
+        const strictlyOlder = yield* plans.expired(ConfirmPlanExpiryPage.make({ ...page, before: now }))
+        expect(A.head(strictlyOlder)).toMatchObject(O.some({ organizationId: prairie }))
         const first = yield* plans.expired(page)
         const cursor = A.head(first)
         expect(cursor).toMatchObject(O.some({ organizationId: northline }))
@@ -247,8 +254,12 @@ for (const [name, store] of stores) {
         const otherTenant = planWith({ commandId, digest: "northline" })
         yield* plans.stage({ ...key, plan: first })
         yield* plans.stage({ organizationId: northline, plan: otherTenant })
-        const now = yield* Clock.currentTimeMillis
-        const page = ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 100 })
+        const now = yield* DateTime.now
+        const page = ConfirmPlanExpiryPage.make({
+          before: DateTime.add(now, { milliseconds: 1 }),
+          after: O.none(),
+          take: 100
+        })
         const belongs = (one: { readonly commandId: ConfirmId; readonly organizationId: string }) =>
           one.commandId === commandId && one.organizationId === prairie
         const found = yield* plans.expired(page)
@@ -262,8 +273,8 @@ for (const [name, store] of stores) {
         yield* plans.stage({ ...key, plan: second })
         yield* plans.removeExpired(candidate)
         yield* plans.keepAccepted(candidate)
-        const restagedAt = yield* Clock.currentTimeMillis
-        const later = ConfirmPlanExpiryPage.make({ ...page, before: restagedAt + 1 })
+        const restagedAt = yield* DateTime.now
+        const later = ConfirmPlanExpiryPage.make({ ...page, before: DateTime.add(restagedAt, { milliseconds: 1 }) })
         const current = yield* plans.expired(later)
         const restaged = yield* A.findFirst(current, belongs).pipe(Effect.fromOption, Effect.orDie)
         expect(restaged.generation).not.toBe(candidate.generation)

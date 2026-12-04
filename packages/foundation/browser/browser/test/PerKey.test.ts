@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 describe("perKey", () => {
   it("gives the same atom for the same key, and makes each key's atom once", () => {

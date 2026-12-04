@@ -142,6 +142,7 @@
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
+        "@effect/sql-d1": "catalog:",
         "@inventory/access-domain": "workspace:*",
         "@inventory/access-host": "workspace:*",
         "@inventory/catalog-domain": "workspace:*",
@@ -340,6 +341,7 @@
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@effect/sql-d1": "catalog:",
         "@inventory/access-host": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/catalog-domain": "workspace:*",
@@ -692,6 +694,11 @@
     "packages/foundation/testing/test-throw": {
       "name": "@beep/test-throw",
       "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "effect": "catalog:",
+        "vitest": "catalog:",
+      },
     },
     "packages/foundation/typing/unsafe-assert": {
       "name": "@beep/unsafe-assert",
@@ -913,6 +920,7 @@
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
+        "@iarna/toml": "2.2.5",
         "@types/node": "catalog:",
         "esbuild": "0.28.2",
         "miniflare": "5.20261129.0-beta",

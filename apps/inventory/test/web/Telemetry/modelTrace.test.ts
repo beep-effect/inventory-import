@@ -15,6 +15,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -170,8 +171,8 @@ it.live(
     /** A press on the page, in the page's telemetry: a read of the day's count, then its live read's first state. */
     const press = Effect.gen(function* () {
       const usage = yield* memberApi.UsageMemberApi.Client
-      yield* usage.AllowanceToday.get("org_prairie", { atLeast: [] })
-      yield* usage.AllowanceToday.watch("org_prairie").pipe(Stream.take(1), Stream.runDrain)
+      yield* usage.AllowanceToday.get(dana.organizationId, { atLeast: [] })
+      yield* usage.AllowanceToday.watch(dana.organizationId).pipe(Stream.take(1), Stream.runDrain)
     }).pipe(
       Effect.withSpan("press"),
       Effect.provideContext(client),
@@ -189,7 +190,10 @@ it.live(
     // child.
     telemetry.plugIn({ tracer: page.tracer, loggers: [] })
     yield* press
-    const callers = A.getSomes(A.map(A.drop(received, tags.length), (call) => call.caller))
+    const callers = A.filterMap(
+      A.drop(received, tags.length),
+      Filter.fromPredicateOption((call) => call.caller)
+    )
     const sentByPage = (id: string) => A.some(page.spans, (span) => span.spanId === id && span.kind === "client")
     expect([callers.length, A.every(callers, sentByPage)]).toEqual([tags.length, true])
     const continued = A.filter(

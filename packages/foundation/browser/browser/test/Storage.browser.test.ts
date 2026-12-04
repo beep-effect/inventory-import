@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { browserStorage, sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
+import { browserStorage, sharedStorage, tabStorage } from "@beep/browser/Storage"
 import { throwInTest } from "@beep/test-throw"
 
 /** A storage that keeps what it is given, and refuses whatever `refuse` names. */

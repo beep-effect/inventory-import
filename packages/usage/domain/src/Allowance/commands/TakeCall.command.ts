@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
@@ -22,7 +23,6 @@ import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/Mod
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { IdText } from "../../values/IdText.value.ts"
 import { AllowanceNotFound } from "../Allowance.rejection.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 import * as CallTaken from "../events/CallTaken.event.ts"
@@ -89,7 +89,7 @@ export class Command extends Domain.Command(
   {
     middleware: [Session],
     input: {
-      organizationId: IdText.pipe(S.annotateKey({ description: "The organization the call is taken from" })),
+      organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the call is taken from" })),
       purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call is for" }))
     },
     events: [CallTaken.Event],
@@ -137,7 +137,7 @@ export const decide: {
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
     const today = AllowanceState.dayOf(now)
     // A later day starts its own count; a clock behind the stored day counts against the stored day.
-    if (AllowanceState.guards.Fresh(s) || today > s.day) {
+    if (AllowanceState.guards.Fresh(s) || DateTime.isGreaterThan(today, s.day)) {
       return [
         CallTaken.Event.make({
           organizationId: cmd.organizationId,

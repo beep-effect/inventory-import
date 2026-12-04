@@ -44,3 +44,13 @@ Benjamin, 2026-12-04, while the second round was open:
 > I think in: `~/YeeBois/dev/osdk-ts/packages/react` `~/YeeBois/dev/osdk-ts/packages/react-components`
 >
 > the idea I'm shooting for is there.
+
+Benjamin, 2026-12-04, on seeing slice 2 of the experiment (three messages):
+
+> This looks like a degradation & loss of features compared to our original data-table. Where are the faceted
+> filters.
+
+> It also isn't using canonical shadcn components.
+
+> It should look the same, have more features, more specific filters, table cells, rendering options. It should
+> support aggregation & more. Just like how I originally defined the datatypes.

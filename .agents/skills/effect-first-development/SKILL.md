@@ -191,3 +191,9 @@ Three of the laws above read differently here (decision "guidance-home", 2026-11
 - **Rule 36** holds, and goes further. `Effect.die` takes an `Invariant` (`@inventory/kernel/Invariant`) or another
   tagged error, never a text (`bun run die:check`), and what the person is meant to read is a typed failure with its
   words in `sayError` (the reference, "A broken invariant").
+
+### Selecting and extracting values
+
+- For a pure unary reader returning Option, `A.filterMap(rows, Filter.fromPredicateOption(read))` can replace `A.getSomes(A.map(rows, read))`. A Result reader can go directly into `A.filterMap`. Check the callback's index and whether a rejected value carries a diagnostic. [Collection trait](../../traits/collect-with-a-filter.md)
+- When several ordered cases parse an open input, `Match.whenFilter(filter, handle)` passes the extracted value to the handler. A rejected filter continues with the original input. Keep the same fallback and use the union's own matcher for its tags. [Extraction trait](../../traits/match-on-the-extracted-value.md)
+- Define multi-rule file selection with `PathFilter.select` and test a path relative to the selection root with `PathFilter.excludes`. Positive globs skip dotfiles by default. Check hidden ancestors, directory barriers and rule order against the original predicate. [File-selection trait](../../traits/select-paths-with-path-filter.md)

@@ -39,6 +39,7 @@ describe("thirty-day rework", () => {
           RepoError
         > {
           yield* git("add", ".")
+          const timestamp = Str.includes("T")(date) ? date : date + "T12:00:00Z"
           const result = yield* repo.run(
             "git",
             [
@@ -52,7 +53,7 @@ describe("thirty-day rework", () => {
               "-qm",
               title
             ],
-            { env: { GIT_AUTHOR_DATE: date + "T12:00:00Z", GIT_COMMITTER_DATE: date + "T12:00:00Z" } }
+            { env: { GIT_AUTHOR_DATE: timestamp, GIT_COMMITTER_DATE: timestamp } }
           )
           expect(result.code).toBe(0)
           return yield* git("rev-parse", "HEAD").pipe(Effect.map((answer) => Str.trim(answer.stdout)))
@@ -81,7 +82,7 @@ describe("thirty-day rework", () => {
         yield* write("label.ts")('export const label = "OK"\n')
         const style = yield* commit(["2026-01-06", "Apply quote convention without changing output"])
         yield* write("grace.ts")("export const grace = 5\n")
-        const boundary = yield* commit(["2026-02-01", "Correct grace period on day thirty"])
+        const boundary = yield* commit(["2026-02-01T07:00:00-05:00", "Correct grace period on day thirty"])
         yield* write("limit.ts")("export const limit = 20\n")
         const late = yield* commit(["2026-02-02", "Adjust limit on day thirty-one"])
         yield* git("update-ref", "refs/remotes/origin/main", late)

@@ -5,5 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Duration from "effect/Duration"
+
 /** How long a record is kept for a tab that does not come back, and for how many tabs and imports of one member. */
-export const keptFor = { days: 30, tabs: 20, imports: 20 } as const
+export const keptFor = { age: Duration.days(30), tabs: 20, imports: 20 } as const

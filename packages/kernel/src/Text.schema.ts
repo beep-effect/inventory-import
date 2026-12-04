@@ -6,7 +6,9 @@
  */
 
 import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { $I } from "./internal/identity.ts"
 
@@ -75,29 +77,56 @@ const earliest = DateTime.makeUnsafe("0000-01-01T00:00:00.000Z")
 const latest = DateTime.makeUnsafe("9999-12-31T23:59:59.999Z")
 const isBetweenMoments = S.makeIsBetween({ order: DateTime.Order })
 
+const writtenInstant =
+  /^(?:[0-9]{4}|[+-][0-9]{6})-[0-9]{2}-[0-9]{2}[Tt](?:(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]+)?)?|24:00(?::00(?:\.0+)?)?)(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])(?![\s\S])/
+
+// Validate the written day before applying the offset. The native parser can otherwise roll February 30 into March.
+const isWrittenCalendarDay = (text: string): boolean => {
+  const expanded = Str.startsWith("+")(text) || Str.startsWith("-")(text)
+  const day = Str.slice(0, expanded ? 13 : 10)(text)
+  const canonical = Str.startsWith("+00")(day) ? Str.slice(3)(day) : day
+  return O.exists(DateTime.make(`${day}T00:00:00.000Z`), (moment) => DateTime.formatIsoDateUtc(moment) === canonical)
+}
+
+const InstantText = S.String.check(
+  S.isPattern(writtenInstant, {
+    description: "An ISO date-time with Z or a numeric offset"
+  }),
+  S.makeFilter(isWrittenCalendarDay, {
+    expected: "a real Gregorian calendar day",
+    description: "The written date must exist on the Gregorian calendar"
+  })
+)
+
 /**
- * A moment the server recorded, an ISO 8601 instant on the wire and a `DateTime.Utc` in code, with a four-digit year
- * so its text sorts as the moments do. Contract fields move onto it with their context (decision "rules reach").
+ * A moment the server recorded, as an ISO 8601 instant in UTC
+ *
+ * **Details**
+ *
+ * Decode an ISO date-time with an explicit zone into `DateTime.Utc`. The normalized year must have four digits.
+ * Encoding uses UTC with millisecond precision so the text sorts in time order.
  *
  * @category schemas
  */
-export const Instant = S.DateTimeUtcFromString.check(
-  isBetweenMoments(
-    { minimum: earliest, maximum: latest },
-    {
-      description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time"
-    }
+export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
+  .check(
+    isBetweenMoments(
+      { minimum: earliest, maximum: latest },
+      {
+        description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time"
+      }
+    )
   )
-).pipe(
-  $I.annotate("Instant", { description: "A moment the server recorded, as an ISO 8601 instant in UTC" }),
-  // The wire side named too: inside a `S.Result` the document is written from the wire side alone, and an unnamed
-  // one would be a second, different copy of every schema that holds an instant.
-  S.annotateEncoded(
-    $I.named("Instant", {
-      description: "A moment the server recorded, as an ISO 8601 instant in UTC"
-    })
+  .pipe(
+    $I.annotate("Instant", { description: "A moment the server recorded, as an ISO 8601 instant in UTC" }),
+    // The wire side named too: inside a `S.Result` the document is written from the wire side alone, and an unnamed
+    // one would be a second, different copy of every schema that holds an instant.
+    S.annotateEncoded(
+      $I.named("Instant", {
+        description: "A moment the server recorded, as an ISO 8601 instant in UTC"
+      })
+    )
   )
-)
 
 /**
  * The decoded value of `Instant`.

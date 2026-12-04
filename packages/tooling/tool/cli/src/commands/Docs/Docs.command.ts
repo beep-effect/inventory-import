@@ -34,11 +34,13 @@ import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { ChoiceFinding, DecisionsFinding } from "../Decisions/Decisions.schema.ts"
 import { compareDecisions, freezeSentence } from "../Decisions/Freeze.check.ts"
+import { briefingEvidence } from "./BriefingEvidence.task.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
+import { docsLoopCommand } from "./DocLoop.command.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
@@ -376,6 +378,21 @@ const decisionOutcomesCommand = Command.make("decision-outcomes", enrolledReposi
   })
 )
 
+const briefingEvidenceCommand = Command.make(
+  "briefing-evidence",
+  {
+    ...enrolledRepositoryArgs,
+    through: Flag.String("through").pipe(Flag.withDescription("The pinned first-parent main commit"))
+  },
+  (input) => briefingEvidence(input).pipe(Effect.flatMap((row) => emit(identity<Line>)([out(row)])))
+).pipe(
+  Command.withDescription("Read package and skill inventory and stated outcome references from enrolled main."),
+  example({
+    words: "octocat/example --enrollment enrollment.json --through <commit>",
+    does: "Prints the subject inventory and its decision and revert references at that commit"
+  })
+)
+
 const docsReworkCommand = Command.make(
   "rework",
   {
@@ -598,6 +615,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsExamplesCommand,
       docsFixCommand,
+      docsLoopCommand,
       docsGraphCommand,
       glossaryCommand,
       migrateGlossaryCommand,
@@ -611,6 +629,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsStaleCommand,
       docsUnitsCommand,
       docsReworkCommand,
-      decisionOutcomesCommand
+      decisionOutcomesCommand,
+      briefingEvidenceCommand
     ])
   )

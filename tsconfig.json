@@ -45,6 +45,7 @@
     { "path": "./packages/drivers/agent-record-ingest/tsconfig.test.json" },
     { "path": "./packages/drivers/duckdb/tsconfig.test.json" },
     { "path": "./packages/agent-briefings/host/tsconfig.test.json" },
+    { "path": "./packages/foundation/testing/test-throw/tsconfig.test.json" },
     { "path": "./packages/warehouse-bin/contract/tsconfig.test.json" }
   ]
 }
