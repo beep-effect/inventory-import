@@ -16,7 +16,7 @@ import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { census } from "./Conflicts.task.ts"
-import { installDriver, runDriver } from "./Driver.task.ts"
+import { runDriver, runInstall } from "./Driver.task.ts"
 import { regeneratePages } from "./Regenerate.task.ts"
 
 /** `conflicts census`. */
@@ -82,15 +82,15 @@ export const conflictsMergeCommand = Command.make(
   ])
 )
 
-/** `conflicts install`: the merge driver registered in this clone's git configuration. */
-export const conflictsInstallCommand = Command.make("install", {}, () =>
-  Effect.flatMap(installDriver(), emit<Line>(identity))
-).pipe(
-  Command.withShortDescription("Register the merge driver, documentation hooks and Lefthook publication adapter"),
-  Command.withDescription(
-    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It writes the same values each time, and outside a git clone it says so and writes nothing."
+/** `conflicts install`: the merge driver and a push's SSH keepalive in this clone's git configuration. */
+export const conflictsInstallCommand = Command.make("install", {}, () => runInstall()).pipe(
+  Command.withShortDescription(
+    "Register the merge driver, documentation hooks and Lefthook publication adapter, and set a push's SSH keepalive"
   ),
-  examples([{ does: "Registers the merge driver in this clone" }])
+  Command.withDescription(
+    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where the clone has no `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing."
+  ),
+  examples([{ does: "Registers the merge driver and sets a push's SSH keepalive in this clone" }])
 )
 
 /** The command the two merge commit hooks share. */
