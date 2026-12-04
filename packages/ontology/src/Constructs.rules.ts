@@ -91,7 +91,10 @@ export declare namespace Difference {
  * **Example** (Comparing identical texts)
  *
  * ```ts
- * firstDifference(projected, projected) // => None
+ * import * as O from "effect/Option"
+ * import { firstDifference } from "./Constructs.rules.ts"
+ *
+ * firstDifference("one\ntwo", "one\ntwo") // => O.none()
  * ```
  *
  * @category getters
@@ -128,7 +131,12 @@ export const firstDifference: {
  * **Example** (Reporting the first differing line)
  *
  * ```ts
- * differenceSentence("generated/inventory.owl.ttl", difference) // => "… differs from what the projector writes at line 51 …" when difference.line is 51
+ * import * as Str from "effect/String"
+ * import { Difference, differenceSentence } from "./Constructs.rules.ts"
+ *
+ * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
+ * const report = differenceSentence("generated/inventory.owl.ttl", difference)
+ * Str.includes("at line 51")(report) // => true
  * ```
  *
  * @category formatting
@@ -180,7 +188,12 @@ export declare namespace Reparse {
  * **Example** (Checking a successful round trip)
  *
  * ```ts
- * reparse(given, readBack) // => { missing: [], extra: [] } when both contain the same triples
+ * import { reparse } from "./Constructs.rules.ts"
+ * import { link } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * const result = reparse([triple], [triple])
+ * result.missing.length + result.extra.length // => 0
  * ```
  *
  * @category getters
@@ -374,7 +387,16 @@ const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
  * **Example** (Checking the statements in an OWL file)
  *
  * ```ts
- * constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })) // => [] when all checks pass
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ConstructInput, constructFindings } from "./Constructs.rules.ts"
+ * import { generatedFiles } from "./Generated.data.ts"
+ * import { parseTurtle } from "./Turtle.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * const [owl] = await Effect.runPromise(generatedFiles())
+ * const statements = await Effect.runPromise(parseTurtle(vocabulary.base, owl.text))
+ * constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })).length // => 0
  * ```
  *
  * @category getters

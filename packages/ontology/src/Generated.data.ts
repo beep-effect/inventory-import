@@ -116,7 +116,12 @@ const fileOf: {
  * **Example** (Generating the OWL, SKOS, and fixture graph files)
  *
  * ```ts
- * generatedFiles() // yields inventory.owl.ttl, inventory.skos.ttl, and fixtures/CQ-P06.graph.ttl
+ * import * as Effect from "effect/Effect"
+ * import * as A from "effect/Array"
+ * import { generatedFiles } from "./Generated.data.ts"
+ *
+ * const files = await Effect.runPromise(generatedFiles())
+ * A.map(files, (file) => file.path) // => ["generated/inventory.owl.ttl", "generated/inventory.skos.ttl", "generated/fixtures/CQ-P06.graph.ttl"]
  * ```
  *
  * @category programs

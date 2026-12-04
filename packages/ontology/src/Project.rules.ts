@@ -152,7 +152,12 @@ const headerOf: {
  * **Example** (Getting the OWL document IRI)
  *
  * ```ts
- * ontologyIri(vocabulary) // => the base followed by "/ontology"
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ontologyIri } from "./Project.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * ontologyIri(vocabulary) // => "https://example.org/inventory-import/ontology"
  * ```
  *
  * @category getters
@@ -165,7 +170,12 @@ export const ontologyIri = (vocabulary: Vocabulary): Iri => Str.slice(0, -1)(voc
  * **Example** (Getting the SKOS document IRI)
  *
  * ```ts
- * taxonomyIri(vocabulary) // => the base followed by "/taxonomy"
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { taxonomyIri } from "./Project.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * taxonomyIri(vocabulary) // => "https://example.org/inventory-import/taxonomy"
  * ```
  *
  * @category getters
@@ -272,7 +282,12 @@ const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =
  * **Example** (Building the IRI for the admin role concept)
  *
  * ```ts
- * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => "…/ontology/MemberRoleScheme-admin"
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { conceptIri } from "./Project.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => "https://example.org/inventory-import/ontology/MemberRoleScheme-admin"
  * ```
  *
  * @category constructors
@@ -353,7 +368,12 @@ const skosPredicates: ReadonlyArray<Iri> = [
  * **Example** (Projecting the vocabulary as OWL)
  *
  * ```ts
- * owlProjection(context, "packages/kernel/src/Terms.vocab.ts") // => seven sections
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+ *
+ * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+ * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
  * ```
  *
  * @category converting
@@ -505,7 +525,12 @@ export const owlProjection: {
  * **Example** (Projecting the vocabulary as SKOS)
  *
  * ```ts
- * skosProjection(context, "packages/kernel/src/Terms.vocab.ts") // => three sections
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ProjectContext, skosProjection } from "./Project.rules.ts"
+ *
+ * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+ * skosProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 3
  * ```
  *
  * @category converting
@@ -551,7 +576,12 @@ export const skosProjection: {
  * **Example** (Projecting a graph from fixture and member sources)
  *
  * ```ts
- * graphProjection(context, "…/CQ-P06.fixture.ttl and …/CQ-P06.members.json", graph)
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ProjectContext, graphProjection } from "./Project.rules.ts"
+ *
+ * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+ * graphProjection(context, "fixture.ttl", []).sections.length // => 1
  * ```
  *
  * @category converting

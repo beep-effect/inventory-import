@@ -1062,11 +1062,7 @@ type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
 /**
  * Runs P1 to P15 and returns every finding: none when every enrolled schema is marked as section 3 says.
  *
- * **Example** (Checking enrolled schemas)
- *
- * ```ts
- * pointerFindings(input, enrolled, variants) // => [] when all checks pass
- * ```
+ * An empty findings list means all enrolled schemas and their variants satisfy the pointer rules.
  *
  * @category getters
  */

@@ -53,7 +53,13 @@ export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocab
  * **Example** (Combining member rows with a Turtle fixture)
  *
  * ```ts
- * graphOf(context, Member, rows, fixtureText) // yields the lifted triples followed by the hand-written ones
+ * import * as Effect from "effect/Effect"
+ * import { Member } from "@inventory/kernel/Member"
+ * import { graphOf, threadContext, threadHandWritten, threadRows } from "./Thread.rules.ts"
+ *
+ * const context = await Effect.runPromise(threadContext)
+ * const graph = await Effect.runPromise(graphOf(context, Member, threadRows, threadHandWritten))
+ * graph.length // => 24
  * ```
  *
  * @category converting
@@ -103,7 +109,11 @@ export const threadRows: ReadonlyArray<unknown> = members
  * **Example** (Building the thread graph)
  *
  * ```ts
- * threadGraph() // yields twenty-four triples, fourteen lifted and ten hand-written
+ * import * as Effect from "effect/Effect"
+ * import { threadGraph } from "./Thread.rules.ts"
+ *
+ * const graph = await Effect.runPromise(threadGraph())
+ * graph.length // => 24
  * ```
  *
  * @category programs

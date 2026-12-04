@@ -177,7 +177,11 @@ const nodeOf = (term: N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
  * **Example** (Parsing Turtle statements that may contain blank nodes)
  *
  * ```ts
- * parseTurtle(vocabulary.base, text)
+ * import * as Effect from "effect/Effect"
+ * import { parseTurtle } from "./Turtle.rules.ts"
+ *
+ * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
+ * statements.length // => 1
  * ```
  *
  * @category converting
@@ -221,10 +225,15 @@ export const parseTurtle: {
 /**
  * The statements as a graph, when none of them holds a blank node.
  *
- * **Example** (Converting parsed statements to a graph)
+ * **Example** (Refusing a blank subject)
  *
  * ```ts
- * asGraph(parsed) // => Some(triples), or None if any statement contains a blank node
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import { asGraph, parseTurtle } from "./Turtle.rules.ts"
+ *
+ * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
+ * O.isNone(asGraph(statements)) // => true
  * ```
  *
  * @category converting
@@ -235,10 +244,14 @@ export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyA
 /**
  * The triples a Turtle text states, as a graph. It fails when the text does not parse or holds a blank node.
  *
- * **Example** (Reading the hand-written CQ-P06 fixture)
+ * **Example** (Reading one named triple)
  *
  * ```ts
- * readTurtle(vocabulary.base, fixtureText) // yields the fixture triples
+ * import * as Effect from "effect/Effect"
+ * import { readTurtle } from "./Turtle.rules.ts"
+ *
+ * const graph = await Effect.runPromise(readTurtle("https://example.org", "<s> <p> <o> ."))
+ * graph.length // => 1
  * ```
  *
  * @category converting

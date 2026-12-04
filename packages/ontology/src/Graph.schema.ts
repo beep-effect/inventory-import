@@ -217,7 +217,10 @@ export declare namespace Triple {
  * **Example** (Linking a member to a tenant)
  *
  * ```ts
- * link(member, membershipIn, tenant) // => <member> inv:membershipIn <tenant>
+ * import { link, Triple } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
  * ```
  *
  * @category constructors
@@ -235,7 +238,10 @@ export const link: {
  * **Example** (Stating an ontology version)
  *
  * ```ts
- * literal(ontology, versionInfo, "0.1.0", xsdString)
+ * import { literal } from "./Graph.schema.ts"
+ *
+ * const version = literal("https://example.org/ontology", "https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")
+ * version.object.kind // => "Literal"
  * ```
  *
  * @category constructors
@@ -253,7 +259,10 @@ export const literal: {
  * **Example** (Giving a member an English label)
  *
  * ```ts
- * text(member, prefLabel, "Member", "en") // => <member> skos:prefLabel "Member"@en
+ * import { text, Triple } from "./Graph.schema.ts"
+ *
+ * const label = text("https://example.org/member", "https://example.org/label", "Member", "en")
+ * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
  * ```
  *
  * @category constructors
@@ -287,10 +296,13 @@ export const byCodePoint: {
  * A graph as the sorted lines of its distinct triples. Two graphs hold the same statements exactly when their lines
  * are equal, whatever order and however often each was written.
  *
- * **Example** (Rendering a graph with one type assertion)
+ * **Example** (Deduplicating a repeated statement)
  *
  * ```ts
- * linesOf([link(member, type, Member)]) // => ["<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"]
+ * import { link, linesOf } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * linesOf([triple, triple]).length // => 1
  * ```
  *
  * @category converting
@@ -301,10 +313,13 @@ export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
 /**
  * The triples of `graph` that `other` does not hold.
  *
- * **Example** (Keeping the lifted triples from the thread graph)
+ * **Example** (Removing a triple already present in the other graph)
  *
  * ```ts
- * without(threadGraph, handWritten) // => the lifted triples
+ * import { link, without } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * without([triple], [triple]).length // => 0
  * ```
  *
  * @category getters

@@ -198,7 +198,8 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
      * }))
      * const development = forSettings(BetterAuthSettings.make({ production: false }))
      * const production = forSettings(BetterAuthSettings.make({ production: true }))
-     * [Layer.isLayer(development), Layer.isLayer(production)]
+     * const layers = [Layer.isLayer(development), Layer.isLayer(production)]
+     * layers
      * // => [true, true]
      * ```
      */

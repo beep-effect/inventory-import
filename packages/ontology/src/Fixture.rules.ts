@@ -25,10 +25,14 @@ import type { Triple } from "./Graph.schema.ts"
  * by hand a property the lift writes on other subjects. None when the hand-written part holds only what no record
  * holds.
  *
- * **Example** (Checking the committed fixture against the lift)
+ * **Example** (Detecting a fixture that repeats a lifted statement)
  *
  * ```ts
- * overreach(handWritten, lifted) // => [] for the committed fixture
+ * import { overreach } from "./Fixture.rules.ts"
+ * import { link } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * overreach([triple], [triple]).length // => 1
  * ```
  *
  * @category getters
@@ -50,7 +54,16 @@ export const overreach: {
  * **Example** (Checking for missing fixture evidence)
  *
  * ```ts
- * unshown(vocabulary, handWritten) // => [] when the fixture uses every property that claims fixture evidence
+ * import * as Effect from "effect/Effect"
+ * import * as A from "effect/Array"
+ * import { threadContext, threadHandWritten } from "./Thread.rules.ts"
+ * import { readTurtle } from "./Turtle.rules.ts"
+ * import { unshown } from "./Fixture.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * const written = await Effect.runPromise(readTurtle(vocabulary.base, threadHandWritten))
+ * A.contains(unshown(vocabulary, []), "membershipOf") // => true
+ * A.contains(unshown(vocabulary, written), "membershipOf") // => false
  * ```
  *
  * @category getters

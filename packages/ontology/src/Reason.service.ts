@@ -1002,11 +1002,7 @@ export type ReasonRefusal =
  * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
  * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.
  *
- * **Example** (Running the reasoner with Java 17 and the approved jar)
- *
- * ```ts
- * reason() // yields seventeen report lines when all runs succeed
- * ```
+ * With Java 17 and the pinned jar, a successful gate returns seventeen report lines.
  *
  * @category programs
  */

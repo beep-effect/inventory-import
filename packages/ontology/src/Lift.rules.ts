@@ -546,11 +546,7 @@ const pathTriples: {
  * when a literal's value is not one its datatype writes. A path ending in an attribute that reuses a node two fields
  * fill, or fixes a concept on it, states nothing and is not refused (decision 178).
  *
- * **Example** (Lifting a member record)
- *
- * ```ts
- * lift(context, Member, member) // yields triples for the member, its tenant, its role grant, and the tenant's name
- * ```
+ * Lifting a member creates triples for its tenant, its role grant and the name of its tenant.
  *
  * @category converting
  */

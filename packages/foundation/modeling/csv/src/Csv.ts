@@ -336,17 +336,14 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  *
  * ```ts
  * import * as Csv from "@beep/csv/Csv"
- * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+ * import { CsvFixedDelimiter, CsvReadOptions } from "@beep/csv/CsvOptions"
  * import { CsvRead } from "@beep/csv/CsvRead"
- * import * as Effect from "effect/Effect"
+ * import * as Result from "effect/Result"
  *
- * const program = Effect.gen(function* () {
- *   const read = yield* Csv.parse('SKU;Name\nBRK-040;Brack"et\n', CsvReadOptions.default)
- *   return { records: read.table.records, delimiter: read.delimiter.delimiter, warnings: CsvRead.warnings(read).length }
- * })
- * const answer = Effect.runSync(program)
- * answer.delimiter // => ";"
- * answer.warnings > 0 // => true
+ * const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: ";" }) })
+ * const read = Result.getOrThrow(Csv.parseResult('SKU;Name\nBRK-040;Brack"et\n', options))
+ * read.delimiter.delimiter // => ";"
+ * CsvRead.warnings(read).length > 0 // => true
  * ```
  *
  * @category converting
