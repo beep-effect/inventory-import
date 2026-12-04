@@ -177,7 +177,9 @@ passed at the same commit.
 [PR #1058](https://github.com/beep-effect/inventory-import/pull/1058) was removed for reason `merged` at
 10:50:24 UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47318612235)
 passed at `bba832b668701c865f7e6365c2b95cdb8cdd90c9`, the first-parent successor of #1061.
-Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47319664080) is pending.
+Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47319664080) passed, bringing
+the streak to three. The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47321070078)
+passed and the remote ref matched the same commit.
 
 [PR #1064](https://github.com/beep-effect/inventory-import/pull/1064) and
 [#1067](https://github.com/beep-effect/inventory-import/pull/1067) landed in one push at 10:53:59 UTC.
