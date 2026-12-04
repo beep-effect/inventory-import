@@ -13,7 +13,7 @@ root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 day=$(date +%m-%d-%y)
 branch="@chore/deps-update-$day"
 tree="$root/.claude/worktrees/deps-update-$day"
-git -C "$root" fetch origin main
+git -C "$root" fetch origin refs/heads/main:refs/remotes/origin/main
 git -C "$root" worktree list --porcelain
 ```
 
