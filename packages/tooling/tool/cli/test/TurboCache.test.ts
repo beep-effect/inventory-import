@@ -26,6 +26,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
+import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
@@ -36,6 +37,7 @@ const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
 
 class Task extends S.Opaque<Task, { readonly brand: unique symbol }>()(
   S.Struct({
+    cache: S.Boolean.pipe(S.OptionFromOptionalKey),
     dependsOn: Globs,
     // literal-case: Turbo reads the input hashing mode as "jit" in turbo.json.
     inputs: S.Array(S.Union([S.String, S.Struct({ mode: S.Literal("jit"), globs: S.Array(S.String) })])).pipe(
@@ -56,7 +58,8 @@ class TurboFile extends S.Opaque<TurboFile, { readonly brand: unique symbol }>()
 class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
   S.Struct({
     dependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
-    devDependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String))
+    devDependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
+    scripts: S.OptionFromOptionalKey(S.Record(S.String, S.String))
   })
 ) {}
 
@@ -214,6 +217,33 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(slow).toContain(`$TURBO_ROOT$/${compilerProfileSource}`)
       expect(slow).toContain("$TURBO_EXTENDS$")
+    })
+  )
+
+  it.effect(
+    "the workflow-fingerprints law is cached on the workflow folder and the CLI's source, and runs in every tier",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json"
+          ? O.toArray(R.get(decoded.tasks, "workflow-fingerprints:check"))
+          : []
+      )
+      expect(task).toHaveLength(1)
+      // It reads no git and no main: nothing but its inputs can change its answer, so it is replayed.
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([])
+      expect(A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))).toEqual(
+        expect.arrayContaining(["$TURBO_ROOT$/.github/workflows/**", "src/**"])
+      )
+      const source = yield* repo.text(repo.join(repo.root, "packages/tooling/tool/cli/package.json"))
+      const cli = yield* decodeJsonc(Manifest)("packages/tooling/tool/cli/package.json", source)
+      expect(cli.scripts.pipe(O.flatMap(R.get("workflow-fingerprints:check")), O.getOrUndefined)).toBe(
+        "bun src/bin.main.ts laws workflow-fingerprints"
+      )
+      // lawsOf makes it a law of every tier and of CI's root shard.
+      const laws = yield* rootLaws()
+      expect(laws).toContain("@beep/repo-cli#workflow-fingerprints:check")
     })
   )
 
