@@ -147,7 +147,11 @@ export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
   })
 }
 
-/** The style used when the workbook supplies no applicable format. */
+/**
+ * The style used when the workbook supplies no applicable format.
+ *
+ * @category constants
+ */
 export const generalStyle = styleOf(XlsxNumberFormat.general)
 
 const malformed: {

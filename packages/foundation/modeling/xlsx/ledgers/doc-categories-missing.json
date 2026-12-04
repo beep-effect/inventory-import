@@ -11,6 +11,5 @@
   "packages/foundation/modeling/xlsx/src/internal/ooxml.ts": 2,
   "packages/foundation/modeling/xlsx/src/internal/serial.ts": 2,
   "packages/foundation/modeling/xlsx/src/internal/sheet.ts": 3,
-  "packages/foundation/modeling/xlsx/src/internal/trusted.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/workbookPart.ts": 3
+  "packages/foundation/modeling/xlsx/src/internal/trusted.ts": 1
 }
