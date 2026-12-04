@@ -1,0 +1,32 @@
+{
+  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "exports": {
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelCallsUncounted.Encoded": "f3cc72bb818b4eb8e5df1ff6cb7ad70dfee27456cdfd0dcbd39d16a9a9e56ec2:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelCallsUsedUp.Encoded": "1f636225374565b0b84eb2f223734b8ff7cf963ece40ae09f8ca11a1c30602d1:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.AllowanceAnswer.Encoded": "31975db3dd7ad632940a57b6374293691fe13e24366e6c3013a20bac97017cbe:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.AllowanceAnswerKind.Encoded": "0cbaebf091529f8aec448249b812b7e71795b0df771df78b857386e31c2c7d76:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.Taken.Encoded": "29b86de05e832ccfdb29386c9f228bc83a5e23ee4679fcab4029721bb5e8d18a:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.Uncounted.Encoded": "6ae74ce0799a30032815b04350fafe479f31c6a4bcab70611bf53abad787f079:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.UsedUp.Encoded": "4aff4fb2bbc68fd89e5e4461b452548da9454c0054840ede1e216401ecb6f777:-",
+    "NamespaceDeclaration:Type:@inventory/usage-contract/Allowance/values/ModelCallPurpose.value.ModelCallPurpose.Encoded": "5d55b630ea8603c9072763684a7aa385cccf1cae185ec466ce8ad15b8dca71de:-",
+    "RootDeclaration:Type:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelAllowanceGatewayShape": "c76abed61c463ed9366f863ef11d60b186c7c68fbd64197551a28697407f3237:f417ad9294bcedc08538a5ec8b8708ebd5ccb0538724f9d754c4de7f1d726eea",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelAllowanceGateway": "41f554ab30ffd94e16fbf5c891b30f5c64819c8e4869e8b6e2125f9c38dffb52:158011b890771650746f18ffa7068553d4ffd4838827b0f38444c0c5bb394b9d",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelCallsUncounted": "c24263ec5c69a4cbe5dc8e0680148a20dcec51c5fb25df9fe8f00e722a6e9105:ac227160790701947732d5c3f2ea19882d44d74b6f4d43297dd1a106f93dd917",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.ModelCallsUsedUp": "3c4b0f3f77c280e926a8d86f268ec58cfe0953fac7e841044bda7e747aa5d175:3b7238a29284d479c196f032c998e9728e563d98f6d585ee4141e2ba6ed096eb",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.uncountedSentence": "7b888b03d07f13b62436572d493a31629403d14dab107772fc6186898686adc5:3c0bf7968dec057abfedd7df11074e9f54ecf0c71828e6dd666c3040007d4f6e",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.usedUpSentence": "703c143109d59081f03fbd768687360f490c399408105437da0a4280ae6b54fd:b47a0bac34eaf66aa966d71a4a0fbbd508c764e10cf1d6f8502fb76ec3139429",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelAllowance.port.usedUpWords": "d3eb45599dca965e6f26b357aa9cde340c78a478af313ebdb40d22d8040ddf2d:437a21b3af6170bc9329e5f692568f329e093aacd4169c8a8dbb173232f5215e",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/ModelCall.payload.dailyModelCalls": "51d914bca4273cf46e0b8515ea50d92c14ee24313925213260b1c43c02315e56:34159a52bf9774c1c20b73d02fcac34daf7e1854310a887299aa564f9ec0bf81",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.AllowanceAnswer": "854acc23734d38a89a1525759cac4e04c94782b8f01e3ddbeef4f45af6b5e984:905d5d38846ae3ae1e324de8d2a87277680ae6198935a29c02279117ced92f60",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.AllowanceAnswerKind": "628ba3fa566deb3627acc93c403d702d0233631b5002a735673bef8b9772100d:92a931e5638814fdf4827ee0d8c33490b0021503e3b3c80f8a7c483661266dc0",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.Taken": "c8e0d06160adec51cb3910b4981d08f7ad66e4fedc12f8f7fd5fabe28bd8a602:444b254327c7de4ed3a4224e64f7d957aad0dfd6f30c5dad9ccca12c62141330",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.Uncounted": "5b6cf1dfe2c6256eb0398fc6c0c26562be30804986280063055e0be74b6ed85e:8c42286c0ca5e274e7e426926d80e228f1a8373f9f60d3896264417b3b1f2f9c",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.UsedUp": "06f824c10cdf9621b51e557e6ca4dbfe3086291ac0d7f7f32dd9320316be1f18:9853bb2b7d54beaa75e1b8a1f9f538b5c4286d02a31dc4a1a875b87b0e463cca",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.taken": "f99ad515ae82ed1d0cf99855d11e8d07fe21fe095fc53febeb3faac256d7755e:444b254327c7de4ed3a4224e64f7d957aad0dfd6f30c5dad9ccca12c62141330",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.uncounted": "bf28a678c8ab0c0f25e1211776fa622338dc43d4139956bd36bff1b9dfed2cab:24c6704250fce0367519cae9242337a5461c7c1cbbfe7a799898d749a48a6540",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/AllowanceAnswer.value.usedUp": "a6757abab0577fe024f5d3b53f6fd7dade30377f7f1e09073e7c0d12189896f6:e66e0f1a701b4baaf4fb8015e55fd371bead4fa45735798cfdb5424669d5e0d2",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/ModelCallPurpose.value.ModelCallPurpose": "eda4c76647355fd1cbab106be9b6bf256e46c0233624f1ea89e6e6b8a37745d8:869ca74662f06c2277e0f3c8353758de04724d7eadfb90846be10d89651d4acf",
+    "RootDeclaration:Value:@inventory/usage-contract/Allowance/values/ModelCallPurpose.value.modelCallPurposeNotation": "7c0ee897b3528962746d2dbb3b19946a0c261fe55be32683dc214ec67b02d3be:d0da5ae5f78df16a0c63466a60e70f38c03a458e7a8d4290d7d34f00c12341a0",
+    "RootDeclaration:Value:@inventory/usage-contract/internal/identity.$UsageContractId": "d8ec90a3e21a57b6fe4fc697a519fcebc817801c13961104058208ec1b22f85c:75e1b161cfd227c2d94eed64fa6808fb703e909d8db2fcf83bb509a8efca1c4d"
+  }
+}

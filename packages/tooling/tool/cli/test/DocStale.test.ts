@@ -1,0 +1,331 @@
+/**
+ * The documentation queue through the repository CLI in a Git fixture with two packages.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
+
+const bin = new URL("../src/bin.main.ts", import.meta.url).pathname
+const first = "packages/first/src/read.ts"
+const second = "packages/second/src/read.ts"
+const barrel = "packages/second/src/index.ts"
+const firstLedger = "packages/first/ledgers/docs-reviewed.json"
+const secondLedger = "packages/second/ledgers/docs-reviewed.json"
+const oneId = "RootDeclaration:Value:@fixture/first/read.one"
+const twoId = "RootDeclaration:Value:@fixture/first/read.two"
+const newId = "RootDeclaration:Value:@fixture/first/read.newReading"
+const secondId = "RootDeclaration:Value:@fixture/second/read.other"
+const emptyQueue = "docs stale  no changed code with unchanged documentation"
+
+const original = `/** Reads one. */
+export function one(value: number) {
+  return value + 1
+}
+
+/** Reads grouped values. */
+export const two = 2, three = 3
+export const missing = 4
+`
+
+const fixture = {
+  "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { beep: `bun ${bin}` } }),
+  "packages/first/package.json": json({ name: "@fixture/first" }),
+  "packages/first/tsconfig.json": json({ include: ["src"] }),
+  "packages/second/package.json": json({ name: "@fixture/second" }),
+  "packages/second/tsconfig.json": json({ include: ["src"] }),
+  [first]: original,
+  [second]: "/** Reads another value. */\nexport const other = 5\n",
+  [barrel]: '/** Passes on the readings. */\nexport { one, two } from "../../first/src/read.ts"\n'
+}
+
+const stale = Effect.fn("DocStaleTest.stale")(function* (
+  flags: ReadonlyArray<string> = []
+): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const result = yield* repo.run("bun", ["run", "beep", "docs", "stale", ...flags])
+  expect(result.code, result.stderr).toBe(0)
+  return Str.trim(result.stdout)
+})
+
+const assertQueue = Effect.fn("DocStaleTest.assertQueue")(function* (input: {
+  readonly expected: string
+  readonly flags?: ReadonlyArray<string>
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const output = yield* stale(input.flags)
+  expect(output).toBe(input.expected)
+})
+
+it.effect(
+  "queues just the changed export and preserves acknowledgments for other packages and pending IDs",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* stale(["--seed"])
+        const seedA = yield* repo.text(repo.join(repo.root, firstLedger))
+        const seedB = yield* repo.text(repo.join(repo.root, secondLedger))
+        expect(seedA).toMatch(/read\.missing": "[0-9a-f]{64}:-"/)
+        yield* assertQueue({ expected: emptyQueue })
+
+        const spacing = Str.replace("return value + 1", "return  value /* unchanged */ + 1")(original)
+        yield* repo.write(repo.join(repo.root, first), spacing)
+        yield* assertQueue({ expected: emptyQueue })
+
+        const bodyOnly = Str.replace("return value + 1", "return value + 10")(original)
+        yield* repo.write(repo.join(repo.root, first), bodyOnly)
+        const single = `${first}:2  ${oneId}`
+        yield* assertQueue({ expected: single })
+        yield* assertQueue({ expected: single })
+        const afterRead = yield* repo.text(repo.join(repo.root, firstLedger))
+        expect(afterRead).toBe(seedA)
+
+        yield* repo.write(repo.join(repo.root, second), "/** Reads another value. */\nexport const other = 50\n")
+        yield* repo.write(repo.join(repo.root, first), Str.replace("two = 2", "two = 20")(bodyOnly))
+        yield* assertQueue({ expected: `${single}\n${first}:7  ${twoId}\n${second}:2  ${secondId}` })
+        yield* stale(["--package", "@fixture/first", "--write", "--reviewed", oneId])
+        yield* assertQueue({ expected: `${first}:7  ${twoId}\n${second}:2  ${secondId}` })
+        const otherLedger = yield* repo.text(repo.join(repo.root, secondLedger))
+        expect(otherLedger).toBe(seedB)
+        const reviewed = yield* repo.text(repo.join(repo.root, firstLedger))
+        expect(reviewed).not.toBe(seedA)
+        yield* assertQueue({ flags: ["--package", "@fixture/first", "--write"], expected: `${first}:7  ${twoId}` })
+        const repeated = yield* repo.text(repo.join(repo.root, firstLedger))
+        expect(repeated).toBe(reviewed)
+
+        yield* repo.write(repo.join(repo.root, first), Str.replace("return value + 10", "return value + 11")(bodyOnly))
+        yield* assertQueue({ flags: ["--package", "@fixture/first"], expected: single })
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "compares later body edits with a committed block revision and new export without a ledger refresh",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* stale(["--seed"])
+        const paired =
+          Str.replace(
+            "Reads one.",
+            "Reads the adjusted value."
+          )(Str.replace("return value + 1", "return value + 10")(original)) +
+          "\n/** Reads a new value. */\nexport const newReading = 30\n"
+        yield* repo.write(repo.join(repo.root, first), paired)
+        yield* assertQueue({ expected: emptyQueue })
+        const committed = yield* repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-qm",
+          "paired and new blocks",
+          "--",
+          first
+        ])
+        expect(committed.code, committed.stderr).toBe(0)
+        const later = Str.replace(
+          "return value + 10",
+          "return value + 11"
+        )(Str.replace("newReading = 30", "newReading = 31")(paired))
+        yield* repo.write(repo.join(repo.root, first), later)
+        yield* assertQueue({ expected: `${first}:2  ${oneId}\n${first}:11  ${newId}` })
+        yield* stale(["--package", "@fixture/first", "--write", "--reviewed", oneId, "--reviewed", newId])
+        yield* assertQueue({ expected: emptyQueue })
+      })
+    ),
+  60_000
+)
+
+const commitAll = Effect.fn("DocStaleTest.commitAll")(function* (
+  message: string
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const staged = yield* repo.run("git", ["add", "--all"])
+  expect(staged.code, staged.stderr).toBe(0)
+  const committed = yield* repo.run("git", [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.test",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-qm",
+    message
+  ])
+  expect(committed.code, committed.stderr).toBe(0)
+})
+
+it.effect(
+  "distinguishes a restored block from its earlier identical text",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, first)
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+        const body = Str.replace("return value + 1", "return value + 2")(original)
+        yield* repo.write(file, Str.replace("Reads one.", "Reads two.")(body))
+        yield* commitAll("Revise body and block")
+        yield* repo.write(file, body)
+        yield* commitAll("Restore the first block's words")
+        yield* assertQueue({ expected: emptyQueue })
+        yield* repo.write(file, original)
+        yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+        yield* stale(["--package", "@fixture/first", "--write", "--reviewed", oneId])
+        yield* assertQueue({ expected: emptyQueue })
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "finds the block's origin on the second parent of a merge",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, first)
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+        const branch = yield* repo.run("git", ["checkout", "-qb", "feature"])
+        expect(branch.code, branch.stderr).toBe(0)
+        const body = Str.replace(
+          "return value + 1",
+          "return value + 2"
+        )(Str.replace("Reads one.", "Reads two.")(original))
+        yield* repo.write(file, body)
+        yield* commitAll("Revise body and block")
+        yield* repo.write(file, Str.replace("return value + 2", "return value + 3")(body))
+        yield* commitAll("Revise body only")
+        yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+        const checkout = yield* repo.run("git", ["checkout", "-q", "work"])
+        expect(checkout.code, checkout.stderr).toBe(0)
+        const merged = yield* repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "merge",
+          "--no-ff",
+          "--no-edit",
+          "feature"
+        ])
+        expect(merged.code, merged.stderr).toBe(0)
+        yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "matches an inferred type re-export by its written alias across historical snapshots",
+  () =>
+    inTree(
+      {
+        ...fixture,
+        [first]: "export type A = string\n",
+        [second]: "export type B = number\n",
+        [barrel]: '/** An alias. */\nexport { A as Public } from "../../first/src/read.ts"\n'
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+        const file = repo.join(repo.root, barrel)
+        yield* repo.write(file, '/** A revised alias. */\nexport { A as Public } from "../../first/src/read.ts"\n')
+        yield* commitAll("Revise the alias block")
+        yield* repo.write(file, '/** A revised alias. */\nexport { B as Public } from "./read.ts"\n')
+        yield* assertQueue({ expected: `${barrel}:2  RootDeclaration:Type:@fixture/second.Public` })
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "preserves simultaneous acknowledgments in one ledger",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* stale(["--seed"])
+        const changed = Str.replace(
+          "two = 2",
+          "two = 20"
+        )(Str.replace("return value + 1", "return value + 10")(original))
+        yield* repo.write(repo.join(repo.root, first), changed)
+        yield* Effect.all(
+          [
+            stale(["--package", "@fixture/first", "--write", "--reviewed", oneId]),
+            stale(["--package", repo.join(repo.root, "packages/first"), "--write", "--reviewed", twoId])
+          ],
+          { concurrency: 2 }
+        )
+        yield* assertQueue({ expected: emptyQueue })
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "follows a rename recognized by Git from the index and committed history",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+        const dest = "packages/first/src/renamed.ts"
+        const moved = yield* repo.run("git", ["mv", first, dest])
+        expect(moved.code, moved.stderr).toBe(0)
+        const body = Str.replace("return value + 1", "return value + 10")(original)
+        yield* repo.write(repo.join(repo.root, dest), body)
+        const expected = `${dest}:2  RootDeclaration:Value:@fixture/first/renamed.one`
+        yield* assertQueue({ expected })
+        yield* commitAll("Rename and change body")
+        yield* assertQueue({ expected })
+        yield* stale([
+          "--package",
+          "@fixture/first",
+          "--write",
+          "--reviewed",
+          "RootDeclaration:Value:@fixture/first/renamed.one"
+        ])
+        yield* assertQueue({ expected: emptyQueue })
+        const renamedAgain = yield* repo.run("git", ["mv", dest, "packages/first/src/final.ts"])
+        expect(renamedAgain.code, renamedAgain.stderr).toBe(0)
+        yield* assertQueue({ expected: emptyQueue })
+        yield* commitAll("Rename a reviewed export without changes")
+        yield* assertQueue({ expected: emptyQueue })
+      })
+    ),
+  60_000
+)
