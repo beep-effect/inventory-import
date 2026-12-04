@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -21,7 +21,7 @@ import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
-import { classify } from "./Classify.rules.ts"
+import { classify, symbolKey } from "./Classify.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
 import type { ValueTypes } from "./ValueType.ts"
@@ -152,10 +152,49 @@ export interface Spec<Properties extends { readonly [name: string]: PropertySpec
   readonly properties: Properties
 }
 
+// One field of a row: its name decoded as a property's, then its type classified; its words read from its key.
+const field = (
+  name: string,
+  signature: SchemaAST.PropertySignature,
+  valueTypes: ValueTypes
+): Result.Result<readonly [PropertyApiName, PropertyDefinition], A.NonEmptyReadonlyArray<UntypedField>> =>
+  O.match(decodePropertyName(name), {
+    onNone: () => Result.fail(A.of(UntypedField.make({ path: [name], reason: { _tag: "NotAName", name } }))),
+    onSome: (apiName) =>
+      Result.map(classify(signature.type, valueTypes, [name]), (classified) => {
+        const words = keyWords(signature)
+        const definition = PropertyDefinition.make({
+          dataType: classified.dataType,
+          displayName: words.displayName,
+          description: words.description,
+          valueTypeApiName: classified.valueType,
+          valueFormatting: classified.format,
+          presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
+          options: classified.options
+        })
+        return [apiName, definition] as const
+      })
+  })
+
 type Derived<Row> = Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
 
 const refuse = <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row> =>
   Result.fail(A.of(UntypedField.make({ path, reason })))
+
+const decodePropertyName = S.decodeOption(PropertyApiName)
+const decodeObjectName = S.decodeOption(ObjectTypeApiName)
+
+// A field's key annotations: its title, when the schema gives one, is its label (in sentence case); its description
+// is the property's description.
+const keyWords = (signature: SchemaAST.PropertySignature) => {
+  const annotations = O.fromUndefinedOr(signature.type.context?.annotations)
+  const text = (key: "title" | "description") =>
+    O.flatMap(annotations, (found) => {
+      const value = found[key]
+      return P.isString(value) ? O.some(value) : O.none()
+    })
+  return { displayName: O.map(text("title"), defaultLabel), description: text("description") }
+}
 
 const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
 
@@ -292,47 +331,54 @@ export class Metadata<Row> {
     if (!SchemaAST.isObjects(ast)) {
       return refuse([], { _tag: "NotARow" })
     }
-    const omitted: ReadonlyArray<string> = options.omit ?? []
-    const results = A.flatMap(ast.propertySignatures, (signature) =>
-      P.isString(signature.name) && !A.contains(omitted, signature.name)
-        ? [
-            Result.map(classify(signature.type, valueTypes, [signature.name]), (classified) => {
-              const definition = PropertyDefinition.make({
-                dataType: classified.dataType,
-                valueTypeApiName: classified.valueType,
-                valueFormatting: classified.format,
-                presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
-                options: classified.options
-              })
-              return [PropertyApiName.make(String(signature.name)), definition] as const
-            })
-          ]
-        : []
+    const omitted = O.getOrElse(O.fromUndefinedOr(options.omit), (): ReadonlyArray<string> => [])
+    const results = A.flatMap(
+      ast.propertySignatures,
+      (signature): Array<
+        Result.Result<readonly [PropertyApiName, PropertyDefinition], A.NonEmptyReadonlyArray<UntypedField>>
+      > =>
+      P.isSymbol(signature.name)
+        ? [symbolKey(signature.name, [])]
+        : P.isString(signature.name) && !A.contains(omitted, signature.name)
+          ? [field(signature.name, signature, valueTypes)]
+          : []
     )
     const refused = A.flatten(A.getFailures(results))
     if (A.isReadonlyArrayNonEmpty(refused)) {
       return Result.fail(refused)
     }
     const properties = R.fromEntries(A.getSuccesses(results))
-    const apiName = SchemaAST.resolveIdentifier(ast) ?? "Row"
-    const primaryKey = PropertyApiName.make(options.primaryKey)
+    const apiName = O.getOrElse(
+      O.flatMap(O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)), decodeObjectName),
+      () => ObjectTypeApiName.make("Row")
+    )
     return pipe(
-      ObjectType.makeOption({
-        apiName: ObjectTypeApiName.make(apiName),
-        displayName: defaultLabel(apiName),
-        primaryKey,
-        titleProperty: PropertyApiName.make(options.titleProperty),
-        properties
+      O.all({
+        primaryKey: O.filter(decodePropertyName(options.primaryKey), (name) => R.has(properties, name)),
+        titleProperty: O.filter(decodePropertyName(options.titleProperty), (name) => R.has(properties, name))
       }),
+      O.flatMap(({ primaryKey, titleProperty }) =>
+        ObjectType.makeOption({
+          apiName,
+          displayName: defaultLabel(apiName),
+          primaryKey,
+          titleProperty,
+          properties
+        })
+      ),
       O.match({
-        // The names are typed by the row, so the only check left to fail is the primary key's type. Should a name
-        // reach here that the row does not declare, it is said as the row's, never guessed as a type.
-        onNone: () =>
-          O.match(R.get(properties, primaryKey), {
-            onNone: () => refuse<Row>([options.primaryKey], { _tag: "NotARow" }),
-            onSome: (definition) =>
-              refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
-          }),
+        // The names are typed by the row's type, which can hold a name the schema has no field of (a getter): each
+        // name is checked here, the title first, and a key that is a field fails only on its type.
+        onNone: () => {
+          const fieldOf = (name: string) => O.flatMap(decodePropertyName(name), (key) => R.get(properties, key))
+          return O.isNone(fieldOf(options.titleProperty))
+            ? refuse<Row>([options.titleProperty], { _tag: "NotAField" })
+            : O.match(fieldOf(options.primaryKey), {
+                onNone: () => refuse<Row>([options.primaryKey], { _tag: "NotAField" }),
+                onSome: (definition) =>
+                  refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
+              })
+        },
         onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType))
       })
     )

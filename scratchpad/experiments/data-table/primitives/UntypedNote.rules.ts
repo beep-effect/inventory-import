@@ -1,8 +1,8 @@
 /**
- * The sentence for a field the table could not type: where it is, what it holds, and what to do about it.
+ * The sentences for a field the table could not type: where it is, what it holds, and, for the person writing the
+ * table, what to do about it.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
@@ -24,31 +24,78 @@ const fieldLabel = (path: ReadonlyArray<string>): string =>
       )
     : "The row"
 
+// What the field holds, said of the field, and what the person writing the table does about it.
+const said = (reason: UntypedReason): { readonly holds: string; readonly todo: string } =>
+  UntypedReason.match(reason, {
+    UnknownDeclaration: ({ identifier }) => ({
+      holds: O.match(identifier, {
+        onNone: () => "a kind of value the table does not know",
+        onSome: (name) => `a kind of value the table does not know (${name})`
+      }),
+      todo: "Name it with a value type, or leave it out."
+    }),
+    MixedUnion: ({ members }) => ({
+      holds: `one of ${members} different shapes`,
+      todo: "A column shows one kind of value: leave it out of the table by name."
+    }),
+    NonStringLiterals: () => ({
+      holds: "a choice of numbers or yes and no",
+      todo: "A column offers only text choices: leave it out."
+    }),
+    Tuple: () => ({ holds: "a fixed list of different values", todo: "No column shows one: leave it out." }),
+    IndexSignature: () => ({
+      holds: "a record whose keys are not known in advance",
+      todo: "No column shows one: leave it out."
+    }),
+    Recursive: () => ({
+      holds: "a value that holds values of its own kind, a tree",
+      todo: "No column shows one: leave it out."
+    }),
+    NoTableType: ({ astTag }) => ({ holds: `nothing a column can show (${astTag})`, todo: "Leave it out." }),
+    NestedAbsence: () => ({
+      holds: "a value that may be missing inside a value that may be missing",
+      todo: "A cell cannot tell the two apart: make one of them present."
+    }),
+    AbsentElement: () => ({
+      holds: "a list whose items may be missing",
+      todo: "A list has no empty places: make its items present, or leave it out."
+    }),
+    SymbolKey: ({ description }) => ({
+      holds: O.match(description, {
+        onNone: () => "a value keyed by a symbol",
+        onSome: (name) => `a value keyed by the symbol ${name}`
+      }),
+      todo: "Key it by a name, or leave it out of the schema."
+    }),
+    NotAName: ({ name }) => ({ holds: `a value under the name "${name}", which is not a name`, todo: "Rename it." }),
+    ValueTypeDisagrees: ({ identity, declared, found }) => ({
+      holds: `${cellWords.kinds[found]}, named ${identity}, which is ${cellWords.kinds[declared]}`,
+      todo: "Fix the name or the value type."
+    }),
+    NotAPrimaryKey: ({ found }) => ({
+      holds: `${cellWords.kinds[found]}, which cannot identify a row`,
+      todo: "Choose another primary key."
+    }),
+    NotAField: () => ({ holds: "not a field of the row", todo: "Name one of the row's fields." }),
+    NotARow: () => ({ holds: "not a row of named fields", todo: "Give the row's own schema." })
+  })
+
 /**
- * One line of the "Could not type" note, in a person's words: the field, why no column shows it, and what to do.
+ * One line of the "Could not type" note, for the person writing the table: the field, why no column shows it, and
+ * what to do. Shown where the table itself could not be made.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const untypedFieldSentence = (field: UntypedField): string => {
-  const label = fieldLabel(field.path)
-  const why = UntypedReason.match(field.reason, {
-    UnknownDeclaration: ({ identifier }) =>
-      O.match(identifier, {
-        onNone: () => "a kind of value the table does not know. Name it with a value type, or leave it out.",
-        onSome: (name) => `a kind of value the table does not know (${name}). Name it with a value type, or leave it out.`
-      }),
-    MixedUnion: ({ members }) =>
-      `one of ${members} different shapes, and a column shows one kind of value. Leave it out of the table by name.`,
-    NonStringLiterals: () => "a choice of numbers or yes and no, and a column offers only text choices. Leave it out.",
-    Tuple: () => "a fixed list of different values, which no column shows. Leave it out.",
-    IndexSignature: () => "a record whose keys are not known in advance, which no column shows. Leave it out.",
-    Recursive: () => "a value that holds values of its own kind, a tree, which no column shows. Leave it out.",
-    NoTableType: ({ astTag }) => `nothing a column can show (${astTag}). Leave it out.`,
-    ValueTypeDisagrees: ({ identity, declared, found }) =>
-      `named ${identity}, which is ${cellWords.kinds[declared]}, but it holds ${cellWords.kinds[found]}. Fix the name or the value type.`,
-    NotAPrimaryKey: ({ found }) => `${cellWords.kinds[found]}, which cannot identify a row. Choose another primary key.`,
-    NotARow: () => "not a row of named fields. Give the row's own schema."
-  })
-  return `${label}: ${why}`
+  const { holds, todo } = said(field.reason)
+  return `${fieldLabel(field.path)}: ${holds}. ${todo}`
 }
+
+/**
+ * One line of the note under a working table, for the person reading it: a field the table left out, and why, said
+ * as what happened.
+ *
+ * @category formatting
+ */
+export const leftOutSentence = (field: UntypedField): string =>
+  `${fieldLabel(field.path)} is not shown: it holds ${said(field.reason).holds}.`

@@ -1,38 +1,51 @@
 /**
- * The note under a table: the fields the table could not type, one line each, in a person's words.
+ * The notes under a table: the fields it could not type, for the person writing it, and the fields a working table
+ * left out, for the person reading it. One line each, in a person's words.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 
 import type { UntypedField } from "../table/UntypedField.schema.ts"
-import { untypedFieldSentence } from "./UntypedNote.rules.ts"
+import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 
 /**
- * What {@link UntypedNote} takes: the fields the adapter refused.
+ * What a note takes: the fields it names.
  *
  * @category models
- * @since 0.0.0
  */
 export interface UntypedNoteProps {
   readonly fields: ReadonlyArray<UntypedField>
 }
 
-/**
- * "Could not type", then one line for each refused field. Nothing when every field was typed.
- *
- * @category components
- * @since 0.0.0
- */
-export const UntypedNote = (props: UntypedNoteProps) =>
+const Note = (props: UntypedNoteProps & { readonly heading: string; readonly line: (field: UntypedField) => string }) =>
   A.isReadonlyArrayEmpty(props.fields) ? null : (
-    <section aria-label="Could not type" className="flex flex-col gap-1 text-sm text-muted-foreground">
-      <h2 className="font-medium">Could not type</h2>
+    <section aria-label={props.heading} className="flex flex-col gap-1 text-sm text-muted-foreground">
+      <h2 className="font-medium">{props.heading}</h2>
       <ul className="flex flex-col gap-1">
         {A.map(props.fields, (field) => (
-          <li key={A.join(field.path, ".")}>{untypedFieldSentence(field)}</li>
+          <li key={A.join(field.path, ".")}>{props.line(field)}</li>
         ))}
       </ul>
     </section>
   )
+
+/**
+ * "Could not type", then one line for each field the adapter refused and what to do. Shown in place of a table that
+ * could not be made. Nothing when every field was typed.
+ *
+ * @category components
+ */
+export const UntypedNote = (props: UntypedNoteProps) => (
+  <Note fields={props.fields} heading="Could not type" line={untypedFieldSentence} />
+)
+
+/**
+ * "Not shown", then one line for each field the table left out and why. Shown under a working table. Nothing when
+ * the table left nothing out.
+ *
+ * @category components
+ */
+export const LeftOutNote = (props: UntypedNoteProps) => (
+  <Note fields={props.fields} heading="Not shown" line={leftOutSentence} />
+)

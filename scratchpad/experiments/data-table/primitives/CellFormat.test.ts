@@ -12,7 +12,7 @@ import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import { UntypedField, UntypedReason } from "../table/UntypedField.schema.ts"
 import { alignsRight, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
-import { untypedFieldSentence } from "./UntypedNote.rules.ts"
+import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 
 const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits), formatMoney)
 
@@ -60,8 +60,13 @@ describe("untypedFieldSentence", () => {
     UntypedReason.cases.IndexSignature.make({}),
     UntypedReason.cases.Recursive.make({}),
     UntypedReason.cases.NoTableType.make({ astTag: "Unknown" }),
+    UntypedReason.cases.NestedAbsence.make({}),
+    UntypedReason.cases.AbsentElement.make({}),
+    UntypedReason.cases.SymbolKey.make({ description: O.some("probe") }),
+    UntypedReason.cases.NotAName.make({ name: "" }),
     UntypedReason.cases.ValueTypeDisagrees.make({ identity: ValueTypeApiName.make("Sku"), declared: "String", found: "Integer" }),
     UntypedReason.cases.NotAPrimaryKey.make({ found: "Struct" }),
+    UntypedReason.cases.NotAField.make({}),
     UntypedReason.cases.NotARow.make({})
   ]
 
@@ -77,11 +82,16 @@ describe("untypedFieldSentence", () => {
     }
   })
 
-  it("reads stocking as the screen shows it", () => {
+  it("tells the person writing the table what to do with stocking", () => {
     const field = UntypedField.make({ path: ["stocking"], reason: UntypedReason.cases.MixedUnion.make({ members: 3 }) })
     expect(untypedFieldSentence(field)).toBe(
-      "Stocking: one of 3 different shapes, and a column shows one kind of value. Leave it out of the table by name."
+      "Stocking: one of 3 different shapes. A column shows one kind of value: leave it out of the table by name."
     )
+  })
+
+  it("tells the person reading a working table what was left out, as what happened", () => {
+    const field = UntypedField.make({ path: ["stocking"], reason: UntypedReason.cases.MixedUnion.make({ members: 3 }) })
+    expect(leftOutSentence(field)).toBe("Stocking is not shown: it holds one of 3 different shapes.")
   })
 
   it("names the row when the path is empty", () => {

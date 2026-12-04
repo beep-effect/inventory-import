@@ -185,6 +185,76 @@ describe("the adapter's refusals", () => {
     ])
   })
 
+  it.each([
+    { name: "an Option of an Option", field: S.Int.pipe(S.Option, S.Option) },
+    { name: "a null or an Option", field: S.Int.pipe(S.Option, S.NullOr) },
+    { name: "an Option of a null", field: S.Int.pipe(S.NullOr, S.Option) }
+  ])("refuses $name: two absences one cell cannot tell apart", ({ field }) => {
+    expect(refusals(deriveField(field))).toEqual([{ path: ["field"], reason: { _tag: "NestedAbsence" } }])
+  })
+
+  it("refuses a list whose elements may be absent, at its element", () => {
+    expect(refusals(deriveField(S.Array(S.NullOr(S.Finite))))).toEqual([
+      { path: ["field", "[]"], reason: { _tag: "AbsentElement" } }
+    ])
+  })
+
+  it("refuses a field keyed by a symbol, in the row and in a struct, never dropping it", () => {
+    const key = Symbol.for("probe")
+    const row = S.Struct({ id: S.String, [key]: S.Unknown })
+    expect(refusals(Metadata.fromSchema(row, ValueTypes.empty, { primaryKey: "id", titleProperty: "id" }))).toEqual([
+      { path: ["Symbol(probe)"], reason: { _tag: "SymbolKey", description: O.some("probe") } }
+    ])
+    expect(refusals(deriveField(S.Struct({ a: S.String, [key]: S.String })))).toEqual([
+      { path: ["field", "Symbol(probe)"], reason: { _tag: "SymbolKey", description: O.some("probe") } }
+    ])
+  })
+
+  it("refuses a field named by the empty string as a Result, in the row and in a struct, never throwing", () => {
+    const row = S.Struct({ k: S.String, "": S.String })
+    expect(refusals(Metadata.fromSchema(row, ValueTypes.empty, { primaryKey: "k", titleProperty: "k" }))).toEqual([
+      { path: [""], reason: { _tag: "NotAName", name: "" } }
+    ])
+    expect(refusals(deriveField(S.Struct({ "": S.String })))).toEqual([
+      { path: ["field", ""], reason: { _tag: "NotAName", name: "" } }
+    ])
+  })
+
+  it("refuses a title the schema has no field of at the title, not as the key's type", () => {
+    // The row's type has a getter the schema has no field of, so the title compiles and only the run time refuses it.
+    class Thing extends S.Opaque<Thing, { readonly brand: unique symbol }>()(S.Struct({ k: S.String, n: S.Int })) {
+      // @effect-diagnostics-next-line schemaOpaqueInstanceMember:off
+      get loud(): string {
+        return this.k
+      }
+    }
+    expect(
+      refusals(Metadata.fromSchema(Thing, ValueTypes.empty, { primaryKey: "k", titleProperty: "loud" }))
+    ).toEqual([{ path: ["loud"], reason: { _tag: "NotAField" } }])
+    expect(refusals(Metadata.fromSchema(Thing, ValueTypes.empty, { primaryKey: "loud", titleProperty: "k" }))).toEqual(
+      [{ path: ["loud"], reason: { _tag: "NotAField" } }]
+    )
+  })
+
+  it.each([
+    { name: "a tree", field: S.suspend((): S.Codec<string> => S.String), reason: { _tag: "Recursive" } },
+    { name: "a tuple", field: S.Tuple([S.String, S.Finite]), reason: { _tag: "Tuple" } },
+    { name: "a record", field: S.Record(S.String, S.String), reason: { _tag: "IndexSignature" } },
+    { name: "Unknown", field: S.Unknown, reason: { _tag: "NoTableType", astTag: "Unknown" } }
+  ])("keeps $name refused when it carries a known value type's identifier", ({ field, reason }) => {
+    expect(refusals(deriveField(field.annotate({ identifier: "Sku" }), skuTypes))).toEqual([{ path: ["field"], reason }])
+  })
+
+  it("lets a value type settle only an unknown declaration at the node it names", () => {
+    const declared = S.declare((input: unknown): input is string => typeof input === "string", { identifier: "Sku" })
+    expect(fieldOf(declared, skuTypes).dataType.type).toBe("String")
+    const below = S.Struct({ code: S.declare((input: unknown): input is string => typeof input === "string") })
+    const named = below.annotate({ identifier: "Sku" })
+    expect(refusals(deriveField(named, skuTypes))).toEqual([
+      { path: ["field", "code"], reason: { _tag: "UnknownDeclaration", identifier: O.none() } }
+    ])
+  })
+
   it("refuses a paged query that has no row", () => {
     const row = S.Struct({ key: S.String })
     const result = Metadata.fromQuery<typeof row>({ definition: { paged: true } }, ValueTypes.empty, {
@@ -280,6 +350,13 @@ describe("the catalog's StoredItem", () => {
   it("reads the same object type from the paged query", () => {
     const fromQuery = succeeded(Metadata.fromQuery(ScratchItems, catalogValueTypes, storedItemOptions))
     expect(fromQuery.objectType).toEqual(metadata.objectType)
+  })
+
+  it("reads each field's description from its key annotation, and its label from its title when it has one", () => {
+    expect(definitionOf(metadata, "id").description).toEqual(O.some("The item's id, given when the import created it"))
+    const row = S.Struct({ k: S.String, qty: S.Int.pipe(S.annotateKey({ title: "On hand", description: "Counted" })) })
+    const qty = definitionOf(succeeded(Metadata.fromSchema(row, ValueTypes.empty, { primaryKey: "k", titleProperty: "k" })), "qty")
+    expect([qty.displayName, qty.description]).toEqual([O.some("On hand"), O.some("Counted")])
   })
 
   it("names exactly StoredItem's fields less stocking, in order", () => {

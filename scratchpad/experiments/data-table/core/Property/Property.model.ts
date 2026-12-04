@@ -85,7 +85,11 @@ const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(
 export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symbol }>()(
   S.Struct({
     type: S.tag("Array"),
-    elementType: suspendedPropertyType.annotateKey({ description: "Property type of every element." })
+    elementType: suspendedPropertyType.annotateKey({ description: "Property type of every element." }),
+    elementValueTypeApiName: S.OptionFromOptionalKey(ValueTypeApiName).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Value type of every element, when the elements are a named domain value." })
+    )
   }).pipe($I.annoteSchema("ArrayType", { description: "Property type of a homogeneous list." }))
 ) {}
 
@@ -105,6 +109,7 @@ export declare namespace ArrayType {
   export interface Encoded {
     readonly type: "Array"
     readonly elementType: PropertyType.Encoded
+    readonly elementValueTypeApiName?: ValueTypeApiName.Encoded
   }
 }
 
@@ -118,6 +123,10 @@ export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand:
   S.Struct({
     apiName: StructFieldApiName.annotateKey({ description: "Name of the field within its struct." }),
     dataType: suspendedPropertyType.annotateKey({ description: "Property type of the field's value." }),
+    valueTypeApiName: S.OptionFromOptionalKey(ValueTypeApiName).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Value type of the field's value, when it is a named domain value." })
+    ),
     presence: requiredByDefault.pipe(
       S.annotateKey({ description: "Whether a value of the struct always has the field; Required unless said." })
     )
@@ -140,6 +149,7 @@ export declare namespace StructFieldType {
   export interface Encoded {
     readonly apiName: StructFieldApiName.Encoded
     readonly dataType: PropertyType.Encoded
+    readonly valueTypeApiName?: ValueTypeApiName.Encoded
     readonly presence: Presence.Encoded
   }
 }
