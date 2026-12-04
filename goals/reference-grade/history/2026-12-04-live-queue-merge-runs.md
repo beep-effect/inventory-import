@@ -328,3 +328,15 @@ Three more commits followed in first-parent order. Each PR timeline records remo
 The passing pushes for #1068 and #1085 extend the streak to twelve. [Rule suite 5579390059](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579390059)
 recorded the advance from `f2da8757` to `8138ca42`. The remote `reference` matched `8138ca42` before the
 new pin was sent to the orchestrator.
+
+GitHub removed [#1089](https://github.com/beep-effect/inventory-import/pull/1089) and
+[#1070](https://github.com/beep-effect/inventory-import/pull/1070) for reason `merged` at 19:20:36 UTC. Both
+merge groups passed, [#1089 at `ad5d9130`](https://github.com/beep-effect/inventory-import/actions/runs/47405710739)
+and [#1070 at `4d47bf6d`](https://github.com/beep-effect/inventory-import/actions/runs/47405782826).
+[Rule suite 5579089430](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579089430)
+and [5579098122](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579098122)
+passed. Their first-parent order after #1084 is `d8c0328a`, `ad5d9130`, `4d47bf6d`. GitHub ran one
+[main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47407302034) for that batch. It
+passed on its first attempt. The remote `reference` advanced to `4d47bf6d` under
+[rule suite 5579505887](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579505887).
+The streak still stands at twelve while the earlier #1084 main push is in progress.
