@@ -395,7 +395,57 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### Differences left, each explained
 
 - Active and Discontinued are not on Derived: they read `stocking`, which the adapter leaves out, and a decision says
-  a left-out field is never read. Asked of Benjamin.
+  a left-out field is never read. Asked of Benjamin. (Since answered: build 2 step A derives them.)
 - A Boolean offers no "is empty" in the filter menu, as today's (rule 1 says every column): asked.
 - Back does not step back through edits: the address is replaced, as today's.
 - No cell holds a control (People's role, Remove): asked whether the parity bar covers it.
+
+## Build 2 step A, "Derived properties and formats"
+
+### What was built
+
+- A table may add a derived property (`table/Derived.ts`, `Metadata.withDerived`): Active and Discontinued are
+  computed once from the stored stocking where the rows are held (`ItemsDerived.data.ts`), so they sort, filter, facet
+  and draw as stored properties. They are back on the items table in today's places, headings, widths and words;
+  Active is a select filter, as today's. Stocking is still left out by name, and nothing is said to be "not shown":
+  the note is gone.
+- A formats policy per data type (`core/ValueFormat/ValueFormat.policy.ts`): the kinds of rule, number formats and
+  presets each of the thirteen types admits, and `checkFormat`, which refuses a rule the type does not admit or a
+  sibling that is missing or not text, naming both fields. A thirteen-row matrix test holds it.
+- Printing (`core/ValueFormat/ValueFormat.behavior.ts`): a number goes to Intl as its own decimal digits, a scale or a
+  ratio moves its decimal point exactly, a duration is written by hand, a day from its own parts, an instant in the
+  rule's zone. A value a rule cannot print is refused with why (`Drawn.Refused`, said in the cell in red).
+- A column's own format (`Override.format`): Qty on hand and Reorder point are a custom unit read from the row's UoM,
+  and their hand-written cells are gone. "3,911 BX" is checked row by row against the old cell's text, on both samples.
+- Format choices (`table/FormatChoice.ts`, `FormatChoice.rules.ts`): each rule a column's type admits, with the
+  parameters its table declares (PROVISIONAL PF2). Items declares Unit cost in USD and the quantities in their UoM;
+  Every type declares one of each parametric rule, so every number format, every preset and a yes or no's words are
+  reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
+  `format=<column>.<id>` only where it differs from the opened view, and refuses a column or an id it does not know.
+- The heading menu's Format entry, after Asc, Desc and Hide: Default, then each choice beside the column's first shown
+  value drawn in it. The screen works the previews out, so no row reaches the heading.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-A*`)
+
+- Derived and Today's, both with every column shown, read the same text in all 155 rows by 15 columns, headings in the
+  same order (compared cell by cell by SKU over Today's four pages).
+- Qty on hand > Format lists Default 2,455 BX (ticked), Number 2,455, Thousands 2.5K, Millions 0M, Billions 0B,
+  Percent 245,500%, Per mille 2,455,000‰, Basis points 24,550,000 bp, With its unit 2,455 BX. Thousands: row 1 reads
+  2.5K and the address `?format=quantityOnHand.Number.Scale.Thousands`; a reload keeps it; Default gives 2,455 BX
+  back and the key goes.
+- Unit cost > Currency, short (USD): $27, $24, $312, $3.4. Currency (USD) keeps $3.3756 and $18.2055 whole. First
+  received > Date: "Wed, Sep 11, 2024". An address naming no column or a format its column lacks is refused above
+  the table with why.
+- Every type: String, Array and Struct have no Format entry; each other column lists its choices; Timestamp > "Time, in
+  Asia/Tokyo" reads 9:30:00 AM for 00:30Z. The submenu was looked at in the dark theme too.
+- 390 wide: the cards carry Active and Discontinued lines, and a chosen format.
+- A throwaway oracle (session scratchpad, never committed) recomputed Thousands, Currency and Percent from the shown
+  Default text with Python's Decimal: 465 cells, no difference.
+
+### Differences left, each explained
+
+- Lot tracked, Active, Tags, Discontinued, Dimensions and Vendors keep today's plain headings, so they have no Format
+  entry (PROVISIONAL PH1, asked).
+- Millions and Billions of a quantity read "0M" and "0B" (one decimal, as Thousands): the rule's own rounding.
+- "Currency, short" rounds, by what it is; "Currency" never does.
+- A Date's "Date" preset writes the weekday ("Wed, Sep 11, 2024"), as the port's preset says.

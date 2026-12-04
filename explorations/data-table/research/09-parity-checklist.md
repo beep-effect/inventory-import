@@ -110,3 +110,16 @@ The states:
 | C10 | People, Result, Match needs | Missing | No cell holds a control yet; whether this parity bar covers People's role select and Remove is asked of Benjamin. The review's groups are rule 9's. |
 | C11 | Keyboard movement through cells | Missing | Not built in steps A to C. |
 | C12 | The table assistant | Items goal | As row 69. |
+
+## Rows build 2 step A adds or changes
+
+Build 2 step A (derived properties and formats), seen at 1440x900 and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| A1 | Items columns beyond nine (changes C9) | Same | 15 of 15. Active and Discontinued are derived from the stored stocking. Seen: Derived and Today's, every column shown, read the same text in all 155 rows by 15 columns, in the same order. The "Not shown" note is gone. |
+| A2 | Active filterable | Same | A select filter with a facet, as today's Active. From the source (`itemsFilterKinds`, `itemsListedFacets`). Not seen. |
+| A3 | Qty on hand and Reorder point with their unit | Same | Now a format that reads the row's UoM, not a hand-written cell. Checked row by row against the old cell's text on both samples. Seen: "2,455 BX". |
+| A4 | A column's Format in the heading menu | Same, plus | An addition: after Asc, Desc and Hide, Default and each choice beside the column's first value drawn in it. Seen on Qty on hand, Unit cost, First received and every Every type column. Plain headings (Active, Lot tracked, Tags, Discontinued, Dimensions, Vendors) have none, as asked (PH1). |
+| A5 | The chosen format kept | Same, plus | An addition: `format=<column>.<id>` in the address, written only when it differs from the opened view. A reload keeps it, and Default removes the key. Seen. |
+| A6 | Money never rounded | Same | Currency (USD) keeps $3.3756 whole. Seen. "Currency, short" rounds by what it is. |
