@@ -39,7 +39,14 @@ const named = A.map(A.filter(calls, isLiteral), ({ argument }) => Str.slice(1, -
 // Every module that declares the experiment's schemas, loaded: a name given through a factory such as Page, or written
 // into an identifier annotation by hand, shows only on the schema itself.
 const modules: Record<string, Record<string, unknown>> = import.meta.glob(
-  ["../core/**/*.ts", "../table/**/*.ts", "../kit/**/*.ts", "../source/**/*.ts", "!../**/*.test.ts", "!../**/*.types.ts"],
+  [
+    "../core/**/*.ts",
+    "../table/**/*.ts",
+    "../kit/**/*.ts",
+    "../source/**/*.ts",
+    "!../**/*.test.ts",
+    "!../**/*.types.ts"
+  ],
   { eager: true }
 )
 
