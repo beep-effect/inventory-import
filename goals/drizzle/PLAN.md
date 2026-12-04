@@ -21,7 +21,7 @@ description: "The steps that bring Drizzle v1 rc in: the pins and the standard, 
 | 8 | The baseline and the commands: `drizzle.config.ts` in the app; `db make-migrations --name [--custom] [--check]` calling drizzle-kit in process; the baseline `snapshot.json` in the fourteenth folder; `--check` in CI (tables against snapshot, and against a database built from the folders, the FTS table and the ledgers filtered); `db studio [--target dev\|vite]` on 127.0.0.1; the root and app `db:` lines and their rows in the commands page; the parity test of tables against row schemas | `apps/inventory/cli`, `apps/inventory/test` | steps 2, 6, 7 | done [step 8](history/2026-12-03-step-8-baseline.md) |
 | 9 | Better Auth on Drizzle: the site Worker on `drizzleAdapter` (relations-v2) over `drizzle-orm/d1` with `better-auth/minimal`; the model Worker on `@alchemy.run/better-auth/Drizzle`; joins on; sign-in, sign-up by invitation and sign-out seen on screen on a fresh database, and the model Worker's slow test | `packages/drivers/better-auth`, `packages/access/host`, both apps | steps 6, 8 | done [step 9](history/2026-12-03-step-9-auth.md) |
 | 10 | The violations command and the first count: for every check the tables would gain (type guards, derived rules, the auth structural ones), the rows that break it, on a local database and on staging's dump; a research report with each rule's count and one example | `apps/inventory/cli` | step 8 | done [local and staging counts](history/2026-12-03-step-10-violations.md) |
-| 11 | Production's count: a delegate runs wrangler's read-only `d1 export` once Benjamin approves that one export (his answer of 2026-12-04, "Agent exports, I approve"), and records counts and rowids only; then one question for Benjamin for each rule with rows against it | step 10's report | step 10 | todo |
+| 11 | Production's count: a delegate runs wrangler's read-only `d1 export` once Benjamin approves that one export (his answer of 2026-12-04, "Agent exports, I approve"), and records counts and rowids only; then one question for Benjamin for each rule with rows against it | step 10's report | step 10 | done [no rule has a row](history/2026-12-04-step-11-production.md) |
 | 12 | The checks ship, one hand-written rebuild migration a family of tables (auth, items, imports, the rest), each on 0008's pattern with the twin property tests; the `member(userId, createdAt)` index and the query-plan test; the law refusing `PRAGMA foreign_keys`; the search-triggers test | the tables, `apps/inventory/migrations` | steps 9, 11 | todo |
 | 13 | Access's stores on Drizzle: `PeopleStore`, `MemberDirectory`, `AuditTrailStore`; reads direct, writes through the bridge in their batches | `packages/access/host` | step 4, 6 | done [step 13](history/2026-12-03-step-13-access-stores.md) |
 | 14 | Catalog's stores on Drizzle, one pull request a store, the read-only ones first and `ImportStore`'s confirm and take-back last; what stays raw is listed with its reason | `packages/catalog/host` | steps 7, 13 | doing [store by store](history/2026-12-04-step-14-catalog-stores.md) |
@@ -34,7 +34,7 @@ a release Benjamin cuts, after his count in step 11.
 
 ## Benjamin's steps
 
-- Step 11: approve the one read-only export of production's database, and answer each rule that has rows against it.
+- Step 11: done. He approved the one export on 2026-12-04; no rule had a row against it, so no question was left.
 - Step 5: send the upstream note to beep-effect, if he wants it sent.
 - Every release that carries a migration of step 12.
 
@@ -56,5 +56,5 @@ a release Benjamin cuts, after his count in step 11.
 - **The bundle sizes** for `better-auth/minimal` were measured by one explorer and not re-measured.
 - **That `PRAGMA foreign_keys=OFF` does nothing inside D1's migration batch** was reproduced on SQLite inside a
   transaction, not on D1.
-- **Production's rows.** Staging was counted on 2026-12-04 (step 10: no rule has a row against it); production is
-  step 11's.
+- **Production's rows.** Counted on 2026-12-04 (steps 10 and 11): no rule has a row against it on staging or
+  production.
