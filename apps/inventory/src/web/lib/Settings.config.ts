@@ -35,11 +35,7 @@ const readFlag = <A>({
   config
     .pipe(Config.withDefault(fallback))
     .parse(publicFlags)
-    .pipe(
-      Effect.catch((error) =>
-        Effect.as(Effect.logWarning("A VITE_* flag is not valid; using the default.", error), fallback)
-      )
-    )
+    .pipe(Effect.catch(() => Effect.as(Effect.logWarning("A VITE_* flag is not valid; using the default."), fallback)))
 
 /** The decoded public flags, each recovered on its own: an invalid flag leaves the other as read. */
 const readPublicSettings = Effect.all(

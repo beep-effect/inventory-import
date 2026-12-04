@@ -286,12 +286,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               )
             )
             // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
-            // a 503 with no body, which the sign-in form says in its own words, and logged with the cause.
+            // a 503 with no body, which the form explains. Log the driver tag, since its cause can carry request data.
             return yield* auth.handle(web).pipe(
               Effect.map(HttpServerResponse.fromWeb),
-              Effect.catchTag("BetterAuthError", (failed) =>
+              Effect.catchTag("BetterAuthError", () =>
                 Effect.as(
-                  Effect.logError("Better Auth could not answer an /api/auth request", failed.cause),
+                  Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+                    Effect.annotateLogs("error.type", "BetterAuthError")
+                  ),
                   HttpServerResponse.empty({ status: 503 })
                 )
               )

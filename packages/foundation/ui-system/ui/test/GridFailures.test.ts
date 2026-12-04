@@ -1,8 +1,7 @@
 /**
  * What the data grid says when the browser or a callback the screen gave refuses a step: the grid's own sentence for
- * the step, with what to do, and the cause in the log at Warn. The rule that would hurt if wrong: a thrown error's own
- * text reaches the person, and it can hold a provider's message or a path (decision "every failure in the app's
- * words").
+ * the step, with what to do, and the failure type in the log at Warn. A thrown error's text can include a provider's
+ * message or a path, so the test checks the rendered log for the fixture text.
  *
  * @packageDocumentation
  */
@@ -10,6 +9,7 @@
 import { afterEach, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Logger from "effect/Logger"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -20,7 +20,7 @@ import { throwInTest } from "@beep/test-throw"
 
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ClipboardNotice } from "@inventory/ui/components/data-grid/data-grid-types"
-import { GridActionFailed, settle } from "@inventory/ui/components/data-grid/data-grid-utils"
+import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 import { makeTable } from "./support/Table.twin.ts"
 
@@ -33,12 +33,12 @@ class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
 /** What a provider's error can say, which the person must never read. */
 const leaked = "EACCES: /srv/clipboard-bridge/token=abc123"
 
-/** Each line the tests log: its level, its words, and whether it kept the refused step's cause. */
-const logged = vi.fn<(level: string, said: string, kept: boolean) => void>()
+/** Each line the tests log, with the failure type taken from the rendered annotations. */
+const logged = vi.fn<(level: string, said: unknown, errorType: unknown) => void>()
 
-const keeping = Logger.make<unknown, void>(({ message, logLevel }) => {
-  const parts = A.ensure(message)
-  logged(logLevel, A.join(A.filter(parts, S.is(S.String)), " "), A.some(parts, S.is(GridActionFailed)))
+const keeping = Logger.map(Logger.formatStructured, (line) => {
+  expect(Formatter.formatJson(line)).not.toContain(leaked)
+  logged(line.level, line.message, line.annotations["error.type"])
 })
 
 /** A new row, as a screen's `createRow` makes one. */
@@ -69,7 +69,7 @@ afterEach(() => {
 
 it.layer(Logger.layer([keeping]))("a step of the grid's that is refused", (it) => {
   it.effect(
-    "says a refused copy and a refused cut in the grid's words, with what to do, and logs the cause",
+    "says what to do after a refused copy or cut and logs the failure type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       refusingClipboard()
       const notify = vi.fn<(notice: ClipboardNotice) => void>()
@@ -84,8 +84,8 @@ it.layer(Logger.layer([keeping]))("a step of the grid's that is refused", (it) =
         [{ variant: "error", message: cut }]
       ])
       expect(logged.mock.calls).toStrictEqual([
-        ["Warn", copied, true],
-        ["Warn", cut, true]
+        ["WARN", copied, "GridActionFailed"],
+        ["WARN", cut, "GridActionFailed"]
       ])
     })
   )
@@ -132,7 +132,7 @@ it.layer(Logger.layer([keeping]))("a step of the grid's that is refused", (it) =
       )
       expect(thrown).toStrictEqual(Result.fail("The row was not added. Try again."))
       expect(failed).toStrictEqual(Result.fail("That name is taken."))
-      expect(logged.mock.calls).toStrictEqual([["Warn", "The row was not added. Try again.", true]])
+      expect(logged.mock.calls).toStrictEqual([["WARN", "The row was not added. Try again.", "GridActionFailed"]])
     })
   )
 })

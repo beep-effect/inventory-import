@@ -145,7 +145,9 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
    * written as "unreadable", since whoever sent the request wrote it: a forged Origin with a path or credentials, or a
    * Sec-Fetch-Site no browser sends, never reaches the log as written. A header the request did not carry is left out.
    */
-  static readonly said = (source: Pick<RequestSource, "fetchSite" | "origin">) =>
+  static readonly said = (
+    source: Pick<RequestSource, "fetchSite" | "origin">
+  ): { readonly "http.origin"?: string; readonly "http.sec_fetch_site"?: string } =>
     R.getSomes({
       "http.origin": O.map(source.origin, (raw) => (S.is(SaidOrigin)(raw) ? raw : unreadable)),
       "http.sec_fetch_site": O.map(source.fetchSite, (raw) => (S.is(FetchSite)(raw) ? raw : unreadable))

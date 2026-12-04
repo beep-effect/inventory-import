@@ -109,6 +109,7 @@ ledger rises once for a new rule").
 | `locale-format:check` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `lockfile:check` | Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
 | `loggers:check` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `logging-privacy:check` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `metrics:check` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
 | `model-inputs:check` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
 | `module-folders:check` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
@@ -370,6 +371,7 @@ The repository's rules over its own source
 | `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
 | `bun run beep laws locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `bun run beep laws loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `bun run beep laws logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
 | `bun run beep laws model-inputs` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |

@@ -556,7 +556,10 @@ export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: M
                   Effect.sync(() => letRemovedGo({ registry, id, organizationId: of.organizationId, also: O.some(of) }))
                 )
               ),
-            onNone: () => Effect.logDebug("A kept import was not read at page start; its rows stay kept", cause)
+            onNone: () =>
+              Effect.logDebug("A kept import was not read at page start; its rows stay kept").pipe(
+                Effect.annotateLogs("error.kind", Cause.hasDies(cause) ? "defect" : "failure")
+              )
           }
         )
       )

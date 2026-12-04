@@ -414,14 +414,15 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.map((line) => Activity.make({ ...line, reference })),
         Effect.flatMap(failure.write),
         Effect.flatMap(imports.failed),
-        Effect.flatMap((written) =>
-          written
-            ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
-              Effect.logInfo(activityActionWord(failedAction[failure.kind])).pipe(
-                Effect.annotateLogs(R.getSomes({ reference }))
-              )
-            : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
-        ),
+        Effect.flatMap((written) => {
+          if (!written)
+            return Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
+          const line = Effect.logInfo(activityActionWord(failedAction[failure.kind]))
+          return O.match(reference, {
+            onNone: () => line,
+            onSome: (id) => line.pipe(Effect.annotateLogs("reference", id))
+          })
+        }),
         Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
       )
     )
@@ -1570,12 +1571,8 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.logWarning(
-                "The catalog's model has no record of the import, so its confirm is written as before",
-                {
-                  importId: draft.id,
-                  press: payload.commandId
-                }
-              ),
+                "The catalog's model has no record of the import, so its confirm is written as before"
+              ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed
             // at once): this press is answered as already imported, and D1 writes only the press the model took. A
@@ -1672,12 +1669,8 @@ export const importsEndpoints = Effect.gen(function* () {
               // An import the model has no record of is taken back as before, and logged.
               ImportNotFound: () =>
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its take-back is written as before",
-                  {
-                    importId: draft.id,
-                    press: payload.commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its take-back is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
               // A refusal in words the Result step shows. Nothing was written.
               NotPermitted: () => Effect.fail(notPermitted(actor)),
               ItemsStillBeingWritten: () =>
@@ -1734,12 +1727,8 @@ export const importsEndpoints = Effect.gen(function* () {
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its reopen is written as before",
-                  {
-                    importId: draft.id,
-                    press: commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its reopen is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })),
                 false
               ),
             ReviewMovedOn: () =>
@@ -1781,12 +1770,8 @@ export const importsEndpoints = Effect.gen(function* () {
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its removal is written as before",
-                  {
-                    importId: draft.id,
-                    press: payload.commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its removal is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
                 false
               ),
             // Logged with both where it was sent; D1's removal goes ahead.

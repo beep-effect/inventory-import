@@ -69,7 +69,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
           Span.under(who),
-          Effect.annotateLogs(who)
+          Span.logAnnotations(who)
         )
       })
     )

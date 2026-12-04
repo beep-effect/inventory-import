@@ -26,6 +26,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+import * as Span from "@beep/observability/Span"
 
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
@@ -124,7 +125,7 @@ export const SignInRoute = BetterAuth.route({
       const source = read.value
       if (RequestSource.allows(source)) return O.none()
       yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
-        Effect.annotateLogs(RequestSource.said(source))
+        Span.logAnnotations(RequestSource.said(source))
       )
       const answer = yield* refused
       return O.some(answer)

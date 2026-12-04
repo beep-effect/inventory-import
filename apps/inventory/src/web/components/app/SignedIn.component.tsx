@@ -82,8 +82,9 @@ const developmentSignIn = Atom.make((get) => {
   return signInWithPassword({ email, password: Redacted.make(password) }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.as(DevelopmentSignIn.Enum.Idle),
-    Effect.catch((cause) =>
-      Effect.logError("Signing in as the first test account failed", cause).pipe(
+    Effect.catch((failure) =>
+      Effect.logError("Signing in as the first test account failed").pipe(
+        Effect.annotateLogs("error.type", failure.name),
         Effect.as(DevelopmentSignIn.Enum.Failed)
       )
     )

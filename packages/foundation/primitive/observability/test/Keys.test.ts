@@ -14,7 +14,7 @@ import type * as Tracer from "effect/Tracer"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
-import { MetricLabel, Outcome, SpanKey, SpanKind } from "@beep/observability/Keys"
+import { LogKey, MetricLabel, Outcome, SpanKey, SpanKind } from "@beep/observability/Keys"
 import { LogFormat } from "@beep/observability/Logging"
 
 describe("the key registry", () => {
@@ -33,6 +33,10 @@ describe("the key registry", () => {
 
   it("names no key twice", () => {
     expect(A.dedupe(SpanKey.literals).length).toBe(SpanKey.literals.length)
+    expect(A.dedupe(LogKey.literals).length).toBe(LogKey.literals.length)
+    expect(A.every(SpanKey.literals, S.is(LogKey))).toBe(true)
+    expect(A.filter(["ai.detail"], S.is(LogKey))).toEqual(["ai.detail"])
+    expect(A.filter(["ai.detail"], S.is(SpanKey))).toEqual([])
   })
 
   it("allows as a metric label only a span key, and never an id", () => {

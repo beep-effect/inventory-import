@@ -64,8 +64,9 @@ export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShap
     Layer.sync(AddressLimit, () => {
       const take: AddressLimitShape["take"] = Effect.fn("AddressLimit.take")(
         count,
-        Effect.catch((failed) =>
-          Effect.logWarning("The address limit could not be counted; the request went on", failed.cause).pipe(
+        Effect.catch(() =>
+          Effect.logWarning("The address limit could not be counted; the request went on").pipe(
+            Effect.annotateLogs("error.type", "CounterFailed"),
             Effect.as(true)
           )
         )

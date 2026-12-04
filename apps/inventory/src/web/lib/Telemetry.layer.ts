@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Layer from "effect/Layer"
@@ -65,9 +64,7 @@ export const browserTelemetry = Layer.mergeAll(
 const telemetryIsOn = HttpClient.get(otlpStatusPath).pipe(
   Effect.flatMap(HttpClientResponse.schemaBodyJson(OtlpStatus)),
   Effect.map((answer) => answer.on),
-  Effect.catch((failure) =>
-    Effect.as(Effect.logDebug("Telemetry status could not be read; the page sends nothing", failure), false)
-  )
+  Effect.catch(() => Effect.as(Effect.logDebug("Telemetry status could not be read; the page sends nothing"), false))
 )
 
 /** Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start. */
@@ -76,8 +73,11 @@ export const startTelemetry = Effect.gen(function* () {
   // The exporters' code may not load (a deploy replaced it): the app runs on without telemetry, and says so at Warn.
   const exporters = yield* loadChunk(() => import("./Otlp.layer.ts")).pipe(
     Effect.asSome,
-    Effect.catchTag("ChunkNotLoaded", (unloaded) =>
-      Effect.as(Effect.logWarning("The telemetry exporters' code did not load", Cause.fail(unloaded)), O.none())
+    Effect.catchTag("ChunkNotLoaded", () =>
+      Effect.logWarning("The telemetry exporters' code did not load").pipe(
+        Effect.annotateLogs("error.type", "ChunkNotLoaded"),
+        Effect.as(O.none())
+      )
     )
   )
   if (O.isSome(exporters)) yield* exporters.value.start

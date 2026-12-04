@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -350,12 +351,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           state.walkedAt !== change &&
           (state.kept !== done.kept || state.removed !== done.removed)
         ) {
-          yield* Effect.logWarning("The catalog's model and D1 disagree: D1's write goes ahead", {
-            importId,
-            takeBack: change,
+          const counts = Formatter.formatJson({
             d1: { removed: state.removed, kept: state.kept },
-            model: { removed: done.removed, kept: done.kept, keptRows: done.keptRows }
+            model: { removed: done.removed, kept: done.kept }
           })
+          yield* Effect.logWarning(`The catalog's model and D1 disagree: D1's write goes ahead ${counts}`).pipe(
+            Effect.annotateLogs({ "import.id": importId, "import.revision": change })
+          )
         }
       })
       yield* Activity.make({

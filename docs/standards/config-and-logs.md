@@ -45,6 +45,12 @@ reach: kit
   `apps/inventory/test/server/RefusalLines.test.ts`, for a viewer's write (the actor's id, the refused method, path
   and error, and none of the request's cookie, token or body), and `apps/inventory/test/server/Security.test.ts`, for a
   write another site asked for, which is refused before identity is read, so who acted is the site the browser named.
+- **Log details are a Cause or a declared tagged error with bounded fields.** A tagged error can render every
+  field, and a Cause can render nested messages and stacks. For failures from storage, auth or a model transport,
+  log the error tag and the operation. These drivers can include input in their own errors. Use literal registry keys
+  with `Effect.annotateLogs` and `Span.logAnnotations` for a computed record. Keep `Redacted.value` out of templates,
+  `String()`, logs and spans. Decode options leave `reportInput` off. The checks are in
+  `bun run beep laws logging-privacy`, with synthetic D1 write and model binding failure tests that inspect JSON logs.
 - **An outcome a person could ask about is logged once, by ids and counts**: a Confirm ("Confirm wrote the
   import", or "Confirm wrote nothing" with why in `import.result`), a take-back, a write to sign-in ("Auth request
   answered", by the endpoint's template and the status), a model's answer ("Model answered" with the model, the

@@ -48,7 +48,7 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
                 onNone: () => Effect.void,
                 onSome: (body) =>
                   Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
-                    Effect.catch((error) => Effect.logDebug("Could not cancel the rejected model response body", error))
+                    Effect.catch(() => Effect.logDebug("Could not cancel the rejected model response body"))
                   )
               })
             )

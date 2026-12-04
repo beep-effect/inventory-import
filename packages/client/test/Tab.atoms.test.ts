@@ -214,7 +214,7 @@ describe("owning a tab id with Web Locks", () => {
         {
           logLevel: "Warn",
           message: ["The browser refused a tab lock."],
-          annotations: { errorTag: "LockRefused" }
+          annotations: { "error.type": "LockRefused" }
         }
       ])
       vi.stubGlobal("navigator", {})

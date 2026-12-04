@@ -194,8 +194,11 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
 ): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
   const signedOut = yield* auth.signOut.pipe(
     Effect.as(true),
-    Effect.catchTag("BetterAuthRefused", (refused) =>
-      Effect.logWarning("Signing out before signing in as another account was refused", refused).pipe(Effect.as(false))
+    Effect.catchTag("BetterAuthRefused", () =>
+      Effect.logWarning("Signing out before signing in as another account was refused").pipe(
+        Effect.annotateLogs("error.type", "BetterAuthRefused"),
+        Effect.as(false)
+      )
     )
   )
   yield* auth.signIn(Credentials.make(account)).pipe(
@@ -210,7 +213,8 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
         }),
       onFailure: (failure) =>
         signedOut
-          ? Effect.logWarning("Signing in as another account was refused after signing out", failure).pipe(
+          ? Effect.logWarning("Signing in as another account was refused after signing out").pipe(
+              Effect.annotateLogs("error.type", failure.name),
               Effect.andThen(Effect.sync(leaveSignedOut))
             )
           : Effect.fail(failure)

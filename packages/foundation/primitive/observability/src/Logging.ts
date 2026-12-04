@@ -19,6 +19,7 @@ import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -29,6 +30,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import * as Meter from "./Meter.rules.ts"
 import { refusals } from "./Refusals.metrics.ts"
+import { logAnnotations } from "./Span.rules.ts"
 import { $ObservabilityId } from "./internal/identity.ts"
 
 const $I = $ObservabilityId.create("Logging")
@@ -192,11 +194,9 @@ const referenceOf = (context: Context.Context<never>): { readonly reference?: st
  * 429, Info for the rest, `bun run beep laws reporting`), and who was refused, by the actor and organization ids the
  * identity middleware puts on every line inside a request. Interruptions are not reported.
  *
- * What it can print is safe by construction: a refusal's line names its tag and never its `reason` or another field
- * (an error's own `ErrorReporter.attributes` aside, which hold no row content), `Cause.pretty` prints a defect's tag
- * and stack, schema errors name the field and the rule but never the value, and a secret is a `Redacted` that prints
- * as "<redacted>". It never throws: logging runs as an Effect on the failing fiber's own services, and its exit is
- * dropped.
+ * A refusal's line names its tag and its declared `ErrorReporter.attributes`. `Cause.pretty` can print a defect's
+ * message as well as its tag and stack. When constructing a defect, keep external input out of its message. Logging
+ * runs as an Effect on the failing fiber's own services and drops its exit.
  *
  * @category reporters
  */
@@ -207,15 +207,20 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
   return ErrorReporter.make(({ attributes, cause, error, fiber, severity }) => {
     if (written.has(cause)) return
     written.add(cause)
+    const string = S.decodeUnknownOption(S.String)
+    const details = R.getSomes({
+      "app.storage.during": string(attributes["app.storage.during"]),
+      "app.not_signed_in.cause": string(attributes["app.not_signed_in.cause"])
+    })
     const line = Cause.hasDies(cause)
       ? cause.pipe(
           Cause.pretty,
           Effect.logWithLevel("Error"),
           // The reference the person was shown (`RequestReference`): with it a report finds this line.
-          Effect.annotateLogs({ ...attributes, ...referenceOf(fiber.context), "error.kind": "defect" })
+          logAnnotations({ ...details, ...referenceOf(fiber.context), "error.kind": "defect" })
         )
       : Effect.logWithLevel(severity)(refusedLine(shortName(error.name), requestOf(fiber.context))).pipe(
-          Effect.annotateLogs({ ...attributes, "error.kind": "failure", "error.type": error.name }),
+          logAnnotations({ ...details, "error.kind": "failure", "error.type": error.name }),
           // Counted as it is said, by the same short name the line carries.
           Effect.andThen(Meter.put(refusals, { "error.type": shortName(error.name) }, 1))
         )

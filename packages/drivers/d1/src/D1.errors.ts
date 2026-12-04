@@ -44,8 +44,8 @@ export declare namespace D1Stage {
 /**
  * One statement could not be encoded, run or decoded. `statement` is its zero-based position for encode and decode
  * failures. It is 0 for a statement run alone and for batch-wide execute failures, where the adapter has no index.
- * `cause` keeps the underlying error for the log. A service maps it to its own error
- * or dies; it never reaches a person as itself.
+ * `cause` keeps the underlying error for diagnosis. It can contain bound values. Services log the driver tag
+ * and operation when translating the failure.
  *
  * @category errors
  */

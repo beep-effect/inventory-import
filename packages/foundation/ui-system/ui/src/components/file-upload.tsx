@@ -541,8 +541,11 @@ const makeInstance: {
             }),
           catch: (cause) => UploadThrew.make({ cause })
         }).pipe(
-          Effect.catchTag("UploadThrew", (threw) =>
-            Effect.andThen(Effect.logWarning(notUploaded, threw), Effect.fail(notUploaded))
+          Effect.catchTag("UploadThrew", () =>
+            Effect.logWarning(notUploaded).pipe(
+              Effect.annotateLogs("error.type", "UploadThrew"),
+              Effect.andThen(Effect.fail(notUploaded))
+            )
           )
         )
         if (upload !== undefined) yield* upload

@@ -353,6 +353,7 @@ copied tests included, with no override.
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/Reading/Reader.main.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
@@ -381,6 +382,12 @@ copied tests included, with no override.
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
 - **Indexing can miss**: `rows[0]` is `T | undefined`. Take it as an Option: `A.head(rows)`, `A.get(rows, i)`.
+- **Logging privacy** (`bun run beep laws logging-privacy`) checks four source forms. Log details after the message
+  come from a Cause parameter or a locally declared tagged error constructed with bounded fields. Inline annotations
+  use literal registry keys, and computed records go through `Span.logAnnotations`. Direct `Redacted.value` openings
+  are refused inside templates, `String()`, or calls that write logs and spans, with the named boundary openings
+  allowed for interpolation. Decode options leave `reportInput` off. The laws read expressions in source files.
+  Review still checks the content of a Cause and values passed through intermediate variables.
 - **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
   (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
   `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
