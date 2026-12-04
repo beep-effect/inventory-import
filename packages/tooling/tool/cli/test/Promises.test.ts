@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
+import { API } from "typescript/unstable/async"
 import { vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -213,6 +214,40 @@ export const d = go
       },
       Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
     )
+  )
+
+  it.effect(
+    "closes each compiler before opening the next batch and reports a violation in the final file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = Object.fromEntries(
+        A.makeBy(129, (i) => [
+          `src/file${String(i).padStart(3, "0")}.ts`,
+          i === 128 ? "export const kept = fetch('/')" : "export const n = 1"
+        ])
+      )
+      const opened = vi.spyOn(API.prototype, "updateSnapshot")
+      const closed = vi.spyOn(API.prototype, "close")
+      const said = yield* inTree(files, checkedRepository).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            const starts = opened.mock.invocationCallOrder
+            const stops = closed.mock.invocationCallOrder
+            expect(starts.length).toBeGreaterThan(1)
+            expect(stops).toHaveLength(starts.length)
+            for (const [i, next] of A.drop(starts, 1).entries()) expect(stops[i]).toBeLessThan(next)
+          })
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            opened.mockRestore()
+            closed.mockRestore()
+          })
+        )
+      )
+      expect(said).toContainEqual(
+        expect.stringContaining("src/file128.ts:1  a value typed as a Promise that no slot asks for")
+      )
+    })
   )
 
   it.effect(
