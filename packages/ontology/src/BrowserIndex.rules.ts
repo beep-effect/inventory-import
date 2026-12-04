@@ -22,110 +22,97 @@ const local = (key: string): string => `inv:${key}`
 const external = (key: string): string => `gist:${key}`
 
 const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
-  const localTerm = ({
+  const localFields = ({
     key,
-    kind,
-    words,
-    relations,
-    iriKey
-  }: Pick<Term.Encoded, "key" | "kind" | "relations"> & {
-    readonly words: Pick<ClassTerm, "prefLabel" | "altLabels" | "definition">
+    iriKey,
+    words
+  }: {
+    readonly key: string
     readonly iriKey: string
-  }): Term.Encoded => ({
+    readonly words: Pick<ClassTerm, "prefLabel" | "altLabels" | "definition">
+  }) => ({
     id: local(iriKey),
     key,
     iri: `${source.namespace}${iriKey}`,
-    kind,
     label: words.prefLabel,
     aliases: words.altLabels,
-    definition: words.definition,
-    relations
+    definition: words.definition
   })
-
-  const externalTerm = ({ key, kind, relations }: Pick<Term.Encoded, "key" | "kind" | "relations">): Term.Encoded => ({
+  const externalFields = (key: string) => ({
     id: external(key),
     key,
     iri: `${source.gist.namespace}${key}`,
-    kind,
     label: key,
     aliases: [],
-    definition: "",
-    relations
+    definition: ""
   })
 
-  const classRelations = (term: ClassTerm): ReadonlyArray<Relation.Encoded> => [
+  const classRelations = (term: ClassTerm): ReadonlyArray<Relation.Encoded<"Parent">> => [
     ...ParentLink.match(term.parent, {
-      Gist: ({ name }): ReadonlyArray<Relation.Encoded> => [{ kind: "Parent", target: external(name) }],
-      Local: ({ key }): ReadonlyArray<Relation.Encoded> => [{ kind: "Parent", target: local(key) }],
+      Gist: ({ name }): ReadonlyArray<Relation.Encoded<"Parent">> => [{ kind: "Parent", target: external(name) }],
+      Local: ({ key }): ReadonlyArray<Relation.Encoded<"Parent">> => [{ kind: "Parent", target: local(key) }],
       None: () => []
     }),
-    ...A.map(term.categoryParents, (key): Relation.Encoded => ({ kind: "Parent", target: local(key) }))
+    ...A.map(term.categoryParents, (key): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: local(key) }))
   ]
 
-  const propertyRelations = (term: ObjectPropertyTerm | DatatypePropertyTerm): ReadonlyArray<Relation.Encoded> =>
+  const propertyRelations = (
+    term: ObjectPropertyTerm | DatatypePropertyTerm
+  ): ReadonlyArray<Relation.Encoded<"Domain" | "SubPropertyOf">> =>
     A.getSomes([
-      O.map(term.domain, (key): Relation.Encoded => ({ kind: "Domain", target: local(key) })),
-      O.map(term.subPropertyOf, ({ name }): Relation.Encoded => ({ kind: "SubPropertyOf", target: external(name) }))
+      O.map(term.domain, (key): Relation.Encoded<"Domain"> => ({ kind: "Domain", target: local(key) })),
+      O.map(term.subPropertyOf, ({ name }): Relation.Encoded<"SubPropertyOf"> => ({
+        kind: "SubPropertyOf",
+        target: external(name)
+      }))
     ])
 
   return [
-    ...A.map(R.toEntries(source.classes), ([key, term]) =>
-      localTerm({ key, iriKey: key, kind: "Class", words: term, relations: classRelations(term) })
-    ),
-    ...A.map(R.toEntries(source.objectProperties), ([key, term]) =>
-      localTerm({
-        key,
-        iriKey: key,
-        kind: "ObjectProperty",
-        words: term,
-        relations: [
-          ...propertyRelations(term),
-          RangeTarget.match(term.range, {
-            Class: ({ key }): Relation.Encoded => ({ kind: "Range", target: local(key) }),
-            Scheme: ({ key }): Relation.Encoded => ({ kind: "ValueScheme", target: local(key) })
-          })
-        ]
-      })
-    ),
-    ...A.map(R.toEntries(source.datatypeProperties), ([key, term]) =>
-      localTerm({
-        key,
-        iriKey: key,
-        kind: "DatatypeProperty",
-        words: term,
-        relations: [...propertyRelations(term), { kind: "Datatype", target: term.datatype }]
-      })
-    ),
-    ...A.flatMap(R.toEntries(source.schemes), ([schemeKey, scheme]) => [
-      localTerm({ key: schemeKey, iriKey: schemeKey, kind: "Scheme", words: scheme, relations: [] }),
-      ...A.map(R.toEntries(scheme.concepts), ([notation, concept]) =>
-        localTerm({
-          key: notation,
-          iriKey: `${schemeKey}-${notation}`,
-          kind: "Concept",
-          words: concept,
-          relations: [
-            { kind: "InScheme", target: local(schemeKey) },
-            ...O.toArray(
-              O.map(concept.alsoInstanceOf, (key): Relation.Encoded => ({ kind: "InstanceOf", target: local(key) }))
-            )
-          ]
+    ...A.map(R.toEntries(source.classes), ([key, term]): Term.Encoded => ({
+      ...localFields({ key, iriKey: key, words: term }),
+      kind: "Class",
+      relations: classRelations(term)
+    })),
+    ...A.map(R.toEntries(source.objectProperties), ([key, term]): Term.Encoded => ({
+      ...localFields({ key, iriKey: key, words: term }),
+      kind: "ObjectProperty",
+      relations: [
+        ...propertyRelations(term),
+        RangeTarget.match(term.range, {
+          Class: ({ key }): Relation.Encoded<"Range"> => ({ kind: "Range", target: local(key) }),
+          Scheme: ({ key }): Relation.Encoded<"ValueScheme"> => ({ kind: "ValueScheme", target: local(key) })
         })
-      )
-    ]),
-    ...A.map(R.toEntries(source.gist.classes), ([key, term]) =>
-      externalTerm({
-        key,
-        kind: "Class",
-        relations: O.toArray(
-          O.map(term.parent, (name): Relation.Encoded => ({ kind: "Parent", target: external(name) }))
-        )
+      ]
+    })),
+    ...A.map(R.toEntries(source.datatypeProperties), ([key, term]): Term.Encoded => ({
+      ...localFields({ key, iriKey: key, words: term }),
+      kind: "DatatypeProperty",
+      relations: [...propertyRelations(term), { kind: "Datatype", target: term.datatype }]
+    })),
+    ...A.flatMap(R.toEntries(source.schemes), ([schemeKey, scheme]): ReadonlyArray<Term.Encoded> => [
+      { ...localFields({ key: schemeKey, iriKey: schemeKey, words: scheme }), kind: "Scheme", relations: [] },
+      ...A.map(R.toEntries(scheme.concepts), ([notation, concept]): Term.Encoded => {
+        const membership: Relation.Encoded<"InScheme"> = { kind: "InScheme", target: local(schemeKey) }
+        return {
+          ...localFields({ key: notation, iriKey: `${schemeKey}-${notation}`, words: concept }),
+          kind: "Concept",
+          relations: O.isSome(concept.alsoInstanceOf)
+            ? [membership, { kind: "InstanceOf", target: local(concept.alsoInstanceOf.value) }]
+            : [membership]
+        }
       })
-    ),
-    ...A.map(R.toEntries(source.gist.properties), ([key, term]) =>
+    ]),
+    ...A.map(R.toEntries(source.gist.classes), ([key, term]): Term.Encoded => ({
+      ...externalFields(key),
+      kind: "Class",
+      relations: O.toArray(
+        O.map(term.parent, (name): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: external(name) }))
+      )
+    })),
+    ...A.map(R.toEntries(source.gist.properties), ([key, term]): Term.Encoded =>
       GistProperty.match(term, {
-        Object: () => externalTerm({ key, kind: "ObjectProperty", relations: [] }),
-        Datatype: () => externalTerm({ key, kind: "DatatypeProperty", relations: [] })
+        Object: (): Term.Encoded => ({ ...externalFields(key), kind: "ObjectProperty", relations: [] }),
+        Datatype: (): Term.Encoded => ({ ...externalFields(key), kind: "DatatypeProperty", relations: [] })
       })
     )
   ]

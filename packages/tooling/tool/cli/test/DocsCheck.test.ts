@@ -7,7 +7,7 @@
  * plan; a laws page with no list; a standard whose one rule ends with its `Check:` line; each kind's file to copy
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
  * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to
- * and each folder's root `index.md`.
+ * and the links from the commands page, with each folder's root `index.md`.
  * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
  * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
@@ -92,6 +92,8 @@ const passing: Tree = {
   "apps/model/package.json": json({ name: "model", scripts: {} }),
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
   "docs/laws.md": "---\ntype: Standard\ntitle: Laws\ndescription: The laws.\n---\n\n# Laws\n\nNone listed.\n",
+  "CLAUDE.md": "# How we work\n",
+  "docs/releasing.md": "---\ntype: Guide\ntitle: Releasing\ndescription: How to release.\n---\n\n# Releasing\n",
   "docs/a.md": "---\ntype: Note\ntitle: A\ndescription: A note.\n---\n\nSee [the laws](laws.md).\n",
   "docs/reference.md":
     "---\ntype: Reference\ntitle: R\ndescription: A reference.\n---\n\nThe commit to read the map at.\n",

@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Vocabulary } from "@beep/vocabulary/Model"
-import { Taxonomy } from "@beep/vocabulary/Taxonomy"
+import { Taxonomy, Term } from "@beep/vocabulary/Taxonomy"
 
 import { vocabulary } from "@inventory/kernel/Terms"
 
@@ -47,7 +47,7 @@ describe("public vocabulary index", () => {
         A.map(R.keys(scheme.concepts), (notation) => `inv:${key}-${notation} in inv:${key}`)
       )
       const actualMemberships = A.flatMap(index.terms, (term) =>
-        A.filterMap(term.relations, (relation) =>
+        A.filterMap(Term.outgoing(term), (relation) =>
           relation.kind === "InScheme" ? Result.succeed(`${term.id} in ${relation.target}`) : Result.failVoid
         )
       )
@@ -67,8 +67,17 @@ describe("public vocabulary index", () => {
 
       const ids = A.map(index.terms, (term) => term.id)
       for (const term of index.terms) {
-        expect(R.keys(term)).toEqual(["id", "key", "iri", "kind", "label", "aliases", "definition", "relations"])
-        for (const relation of term.relations) {
+        expect(R.keys<keyof Term, unknown>(term)).toEqual([
+          "id",
+          "key",
+          "iri",
+          "kind",
+          "label",
+          "aliases",
+          "definition",
+          "relations"
+        ])
+        for (const relation of Term.outgoing(term)) {
           expect(R.keys(relation)).toEqual(["kind", "target"])
           if (relation.kind === "Datatype") {
             expect(Str.startsWith("xsd:")(relation.target)).toBe(true)

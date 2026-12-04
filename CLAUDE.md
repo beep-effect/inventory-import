@@ -140,6 +140,14 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   Benjamin. Never remove it.
 - **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push or push a tag. Merge your own
   green pull request on work Benjamin has started and tell him after it lands.
+- **A goal is done when a command says so, never before** (Benjamin, 2026-12-04). A goal packet is done when all its
+  success criteria are met and its pull requests are all merged into `main`, and the one proof is
+  `bun run beep goals done <slug>` printing `goals/<slug>: complete`. Until it printed that in your run, never say
+  the goal is complete and never mark it complete in your harness (Codex: its goal tool; Claude Code: the `/goal`
+  condition in [goals/README.md](goals/README.md#running-a-goal-with-goal)). Launching `/goal` on a packet is his ask
+  for the merge of that goal's pull requests when green, through the gate below and nothing else: no deploy, and no
+  step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
+  background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
 - **Merge through the gate** with `bun run beep pr merge <n> --wait --head <sha>`. The gate refuses while `main` or the
   pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that
   run, and merges at once with `--match-head-commit`. It deletes the branch. `--auto` is gone: it merged later, on a
