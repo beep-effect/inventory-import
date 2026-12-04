@@ -187,7 +187,8 @@ Each sits in one named place.
 - R15 the search reads the named text and list-of-text columns in the owner's words: `searchColumnsOf` in
   `table/Search.rules.ts`.
 - R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`.
-- R18 a code sorts by its stored value: `orderFor` in `table/Order.rules.ts`.
+- R18 replaced: a code sorts by the words shown (decision `2026-12-04-a-code-sorts-by-the-words-shown`), `orderFor`
+  and `codeWordsOf` in `table/Order.rules.ts`.
 - R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
 - R20, R21 "is any of" only where the property lists its values, "is not set" only where a blank can occur:
   `offered` in `table/QueryEdit.rules.ts`.
@@ -273,5 +274,40 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - `ListTable` pins its first column and shows the pager (the page footer is the ruled removal; pins come in step C).
 - Not set is always listed, first (where today's held list lists an empty text), with its count.
 - Added draws the full time and who added it; today's says a relative day (`formatDate` is not imported, ruling 8).
-- The Sort and Filter menus and the assistant are not in the toolbar yet.
+- The assistant is not in the toolbar (the Sort and Filter menus came in step B).
 
+
+## Rework step B, "The menus"
+
+### What was built
+
+- Today's sort menu, filter menu, slider, calendar and range boxes carried into `primitives/` over the query: the
+  rows of the filter menu are `FilterMenuRow` (`table/FilterMenu.ts`: a condition of the query, or one still being
+  written), held per menu in `FilterMenuScope` (`primitives/FilterMenu.atoms.ts`) and read and written through
+  `table/FilterMenu.rules.ts` and `table/QueryEdit.rules.ts` (`setOrderBy`, `setRange`, `setDays`, `withConditions`).
+  Pure helpers of the slider and calendar: `primitives/RangeFilter.rules.ts`; the keys: `primitives/MenuKeys.rules.ts`.
+- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, today's Items columns
+  first in the filter menu (`itemsFilterOrder`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
+  counts and the sliders' bounds from the facets. Today's Items shows no slider or calendar: a strip above the table
+  draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
+  (`reference/TodaysMenus.component.tsx`).
+- A code sorts by the words shown (`codeWordsOf`), and one matrix test of thirteen data types
+  (`table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-B-*`)
+
+- Through the menus, the oracle's rows: Q1 (Qty on hand Desc: XPT-5900, GWV-6853, KZW-7683), Q2 (Category Asc, Unit
+  cost Desc: GQE-1239, TLE-8163, PHG-5450 … VBM-0657), Q3 (First received Asc: TAP-3952, YFK-3237, EBV-7767 …
+  CVZ-8180), Q5b (Name starts with steel, sorted by Name: 11, MAS-4587 … GCV-0767), Q10 (Name contains TAPE: 4,
+  YTY-5462 … EZN-7803), Q6 (Category has any of supplies: 37), Q7 (and Qty on hand is less than 500: 13,
+  RTN-7687, YTY-5462, KVV-6957), Q8 (the join set to or: 66). All agree.
+- The sort menu with two keys, the filter menu with two rows, the slider open and the calendar open: the same class
+  strings on both tabs (compared element by element). The slider's bounds read 0 to 4426 on both.
+- The calendar's range wrote "2026-12-04 - 2026-12-11" on its button (ruling 8's provisional label); Clear removed it.
+
+### Differences left, each explained
+
+- The filter menu's lists show each value's count from the facets; today's client table lists none.
+- The sort menu offers Lot tracked (the ordering policy orders a yes or no); today's Items turns its sort off.
+- Reset sorting empties the sort; today's Items goes back to SKU ascending (the experiment's query has no sort of its
+  own).
