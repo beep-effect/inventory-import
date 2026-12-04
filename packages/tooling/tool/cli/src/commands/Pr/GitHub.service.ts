@@ -24,7 +24,7 @@ import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
-import { PullRequest } from "./Sources.schema.ts"
+import { OpenPullRequest, PullRequest } from "./Sources.schema.ts"
 
 /** What `gh pr create` is asked for. */
 class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique symbol }>()(
@@ -80,6 +80,8 @@ export interface GitHubShape {
   readonly latestForBranch: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
   /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
   readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
+  /** Every open pull request of the repository, with its title. */
+  readonly openPullRequests: Effect.Effect<ReadonlyArray<OpenPullRequest>, RepoError>
   /** One pull request by its number. */
   readonly view: (number: PrNumber) => Effect.Effect<PullRequest, RepoError>
   /** Opens a pull request; its number. */
@@ -154,6 +156,18 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       )
     })
 
+    const openPullRequests: GitHubShape["openPullRequests"] = Effect.gen(function* () {
+      const step = "Reading the open pull requests"
+      const said = yield* gh({
+        step,
+        args: ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,url,body,headRefName"],
+        stdin: ""
+      })
+      return yield* S.decodeEffect(OpenPullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+    })
+
     const view: GitHubShape["view"] = Effect.fn("GitHub.view")(function* (
       number: PrNumber
     ): Effect.fn.Return<PullRequest, RepoError> {
@@ -205,6 +219,6 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       })
     })
 
-    return GitHub.of({ openFor, latestForBranch, openSweeps, view, create, setBody })
+    return GitHub.of({ openFor, latestForBranch, openSweeps, openPullRequests, view, create, setBody })
   })
 )

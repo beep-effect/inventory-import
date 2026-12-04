@@ -1,0 +1,306 @@
+/**
+ * The kernel's words about processes and the host, read from `/proc` text by pure functions: one process's stat line
+ * and memory, the host's memory, swap, load and pressure, a process's descendants by parent, and the name a program
+ * goes by in a record. Every memory number here is KiB and every time a clock tick, as the kernel writes them; bytes
+ * and durations are made where a record is written.
+ *
+ * **Details**
+ *
+ * `ProcessTable.service.ts` is the one reader of `/proc` for processes; these functions are what it makes of the text.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+
+import { $I } from "../../internal/identity.ts"
+
+/** A count of zero or more. */
+const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+/** A count of at least one: a pid. */
+const Pid = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/**
+ * One process as /proc/<pid>/stat says it
+ *
+ * **Details**
+ *
+ * One process as `/proc/<pid>/stat` says it: the fields a meter and a reaper read. `name` is the text between the
+ * first `(` and the last `)`, since a command's name may hold both and spaces too.
+ *
+ * @category models
+ */
+export class ProcStat extends S.Opaque<ProcStat, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pid: Pid.pipe(S.annotateKey({ description: "Field 1: the process" })),
+    name: S.String.pipe(S.annotateKey({ description: "Field 2, comm: the command's name, at most 15 characters" })),
+    ppid: Count0.pipe(S.annotateKey({ description: "Field 4: the parent; 0 for the kernel's own first processes" })),
+    group: Count0.pipe(S.annotateKey({ description: "Field 5: the process group" })),
+    ownTicks: Count0.pipe(S.annotateKey({ description: "utime + stime (fields 14 and 15), in clock ticks" })),
+    reapedTicks: Count0.pipe(
+      S.annotateKey({
+        description: "cutime + cstime (fields 16 and 17): the children it has waited for, in clock ticks"
+      })
+    ),
+    threads: Count0.pipe(S.annotateKey({ description: "Field 20, num_threads" })),
+    startTicks: Count0.pipe(
+      S.annotateKey({ description: "Field 22: clock ticks after boot when it started, which tells a reused pid apart" })
+    )
+  }).pipe($I.annotate("ProcStat", { description: "One process as /proc/<pid>/stat says it" }))
+) {}
+
+export declare namespace ProcStat {
+  /**
+   * `ProcStat` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pid: number
+    readonly name: string
+    readonly ppid: number
+    readonly group: number
+    readonly ownTicks: number
+    readonly reapedTicks: number
+    readonly threads: number
+    readonly startTicks: number
+  }
+}
+
+/** A whole number written in decimal, as the kernel writes every field read here. */
+const decimal = S.decodeOption(
+  S.String.check(S.isPattern(/^-?[0-9]+$/)).pipe(S.decodeTo(S.Int, SchemaTransformation.numberFromString))
+)
+
+/**
+ * One process from its `/proc/<pid>/stat` line, or none for text that is not one. The name is cut at the last `)`, so
+ * a name holding `)` and spaces is read whole and every field after it keeps its place.
+ *
+ * @category converting
+ */
+export const procStatOf = (text: string): O.Option<ProcStat> =>
+  O.gen(function* () {
+    const open = yield* Str.indexOf("(")(text)
+    const close = yield* Str.lastIndexOf(")")(text)
+    if (close < open) return yield* O.none()
+    const pid = yield* decimal(Str.trim(Str.slice(0, open)(text)))
+    const name = Str.slice(open + 1, close)(text)
+    // Field 3 (the state) is the first word after the name, so field n is at n - 3.
+    const fields = A.filter(Str.split(" ")(Str.trim(Str.slice(close + 1)(text))), Str.isNonEmpty)
+    const field = (n: number) => O.flatMap(A.get(fields, n - 3), decimal)
+    const utime = yield* field(14)
+    const stime = yield* field(15)
+    const cutime = yield* field(16)
+    const cstime = yield* field(17)
+    return yield* S.decodeOption(ProcStat)({
+      pid,
+      name,
+      ppid: yield* field(4),
+      group: yield* field(5),
+      ownTicks: utime + stime,
+      reapedTicks: cutime + cstime,
+      threads: yield* field(20),
+      startTicks: yield* field(22)
+    })
+  })
+
+/**
+ * A process's memory from /proc/<pid>/status, in KiB
+ *
+ * **Details**
+ *
+ * A process's memory as `/proc/<pid>/status` says it, in KiB. A kernel thread has no `Rss` lines and reads as zeros.
+ *
+ * @category models
+ */
+export class ProcMemory extends S.Opaque<ProcMemory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    anonKib: Count0.pipe(
+      S.annotateKey({ description: "RssAnon: heap and stacks, shared only by a fork's copy-on-write pages" })
+    ),
+    residentKib: Count0.pipe(
+      S.annotateKey({ description: "VmRSS: RssAnon + RssFile + RssShmem; a shared file page counts once per process" })
+    ),
+    peakKib: Count0.pipe(S.annotateKey({ description: "VmHWM: this process's own high-water mark of VmRSS" }))
+  }).pipe($I.annotate("ProcMemory", { description: "A process's memory from /proc/<pid>/status, in KiB" }))
+) {}
+
+export declare namespace ProcMemory {
+  /**
+   * `ProcMemory` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly anonKib: number
+    readonly residentKib: number
+    readonly peakKib: number
+  }
+}
+
+/**
+ * The value of the line `<key>:` of a `/proc` key-value file (`status`, `meminfo`), its first word read as a whole
+ * number: `VmRSS:	  1234 kB` is 1234.
+ */
+const keyedNumber = (input: { readonly text: string; readonly key: string }): O.Option<number> =>
+  A.findFirst(Str.split("\n")(input.text), (line) =>
+    Str.startsWith(`${input.key}:`)(line)
+      ? O.flatMap(
+          A.head(A.filter(Str.split(/\s+/)(Str.trim(Str.slice(input.key.length + 1)(line))), Str.isNonEmpty)),
+          decimal
+        )
+      : O.none()
+  )
+
+/**
+ * A process's memory from its `/proc/<pid>/status` text. A line that is missing, as on a kernel thread, reads as 0.
+ *
+ * @category converting
+ */
+export const procMemoryOf = (text: string): ProcMemory => {
+  const kib = (key: string) => O.getOrElse(keyedNumber({ text, key }), () => 0)
+  return ProcMemory.make({ anonKib: kib("RssAnon"), residentKib: kib("VmRSS"), peakKib: kib("VmHWM") })
+}
+
+/**
+ * One reading of the host's memory, swap and load
+ *
+ * **Details**
+ *
+ * One reading of the host from `/proc/meminfo`, `/proc/loadavg` and `/proc/pressure/memory`.
+ *
+ * @category models
+ */
+export class HostSample extends S.Opaque<HostSample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    totalKib: Count0.pipe(S.annotateKey({ description: "MemTotal, in KiB" })),
+    availableKib: Count0.pipe(S.annotateKey({ description: "MemAvailable, in KiB" })),
+    swapTotalKib: Count0.pipe(S.annotateKey({ description: "SwapTotal, in KiB" })),
+    swapFreeKib: Count0.pipe(S.annotateKey({ description: "SwapFree, in KiB" })),
+    load1: S.Finite.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "The load average over one minute, the first word of /proc/loadavg" })
+    ),
+    memoryPressure10: S.Finite.check(S.isBetween({ minimum: 0, maximum: 100 })).pipe(
+      S.annotateKey({ description: "PSI memory `some avg10`, a percentage; none where the kernel has no PSI" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annotate("HostSample", { description: "One reading of the host's memory, swap and load" }))
+) {}
+
+export declare namespace HostSample {
+  /**
+   * `HostSample` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly totalKib: number
+    readonly availableKib: number
+    readonly swapTotalKib: number
+    readonly swapFreeKib: number
+    readonly load1: number
+    readonly memoryPressure10?: number
+  }
+}
+
+/** A decimal number with a fraction, as `/proc/loadavg` and `/proc/pressure/memory` write one. */
+const fraction = S.decodeOption(
+  S.String.check(S.isPattern(/^[0-9]+(\.[0-9]+)?$/)).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
+)
+
+/** The `avg10` of the `some` line of `/proc/pressure/memory`. */
+const someAvg10 = (pressure: string): O.Option<number> =>
+  A.findFirst(Str.split("\n")(pressure), (line) =>
+    Str.startsWith("some ")(line)
+      ? A.findFirst(Str.split(" ")(line), (word) =>
+          Str.startsWith("avg10=")(word) ? fraction(Str.slice("avg10=".length)(word)) : O.none()
+        )
+      : O.none()
+  )
+
+/**
+ * The host from its files' text, or none when `meminfo` or `loadavg` lacks what is read: memory pressure is none where
+ * the kernel has no PSI, and the rest is still read.
+ *
+ * @category converting
+ */
+export const hostSampleOf = (input: {
+  readonly meminfo: string
+  readonly loadavg: string
+  readonly pressure: O.Option<string>
+}): O.Option<HostSample> =>
+  O.gen(function* () {
+    const kib = (key: string) => keyedNumber({ text: input.meminfo, key })
+    return yield* S.decodeOption(HostSample)({
+      totalKib: yield* kib("MemTotal"),
+      availableKib: yield* kib("MemAvailable"),
+      swapTotalKib: yield* kib("SwapTotal"),
+      swapFreeKib: yield* kib("SwapFree"),
+      load1: yield* O.flatMap(A.head(Str.split(" ")(Str.trim(input.loadavg))), fraction),
+      ...O.match(O.flatMap(input.pressure, someAvg10), {
+        onNone: () => ({}),
+        onSome: (memoryPressure10) => ({ memoryPressure10 })
+      })
+    })
+  })
+
+/**
+ * `root` and every process descended from it by parent, root first and each generation after the one before; nothing
+ * else, so a sibling, the parent and an orphan taken in by pid 1 are left out. None of `stats` being `root` gives an
+ * empty tree.
+ *
+ * @category getters
+ */
+export const treeOf = (input: {
+  readonly stats: ReadonlyArray<ProcStat>
+  readonly root: number
+}): ReadonlyArray<ProcStat> => {
+  const children = MutableHashMap.empty<number, Array<ProcStat>>()
+  A.forEach(input.stats, (stat) => {
+    const siblings = MutableHashMap.get(children, stat.ppid)
+    if (O.isSome(siblings)) siblings.value.push(stat)
+    else MutableHashMap.set(children, stat.ppid, [stat])
+  })
+  const tree: Array<ProcStat> = []
+  let generation = A.filter(input.stats, (stat) => stat.pid === input.root)
+  // A pid is its own child only in a broken table; the walk stops at the size of the table whatever it holds.
+  while (A.isReadonlyArrayNonEmpty(generation) && tree.length < input.stats.length) {
+    tree.push(...generation)
+    generation = A.flatMap(generation, (stat) =>
+      O.getOrElse(MutableHashMap.get(children, stat.pid), (): ReadonlyArray<ProcStat> => [])
+    )
+  }
+  return tree
+}
+
+/** The programs that run a script named by their first argument, whose name alone says nothing. */
+const runners = ["bun", "node"]
+
+/** Bun's words that only say how to run what follows (`bun run check`, `bun x vitest`), so the name is the next. */
+const runnerWords = ["run", "x", "exec"]
+
+/**
+ * What a program is called in a record: its name, and for `bun` and `node` the base name of the script it runs, the
+ * first argument that is not a flag nor one of bun's `run`, `x` and `exec` (`bun vitest` for `bun x vitest run`,
+ * `bun check` for `bun run check`, `node tsserver.js`). `cmdline` is `/proc/<pid>/cmdline`, its arguments ended by
+ * NUL; none, or one with no script, gives the name alone.
+ *
+ * @category getters
+ */
+export const programOf = (input: { readonly name: string; readonly cmdline: O.Option<string> }): string => {
+  if (!A.contains(runners, input.name)) return input.name
+  const script = O.flatMap(input.cmdline, (cmdline) =>
+    A.findFirst(A.drop(Str.split("\u0000")(cmdline), 1), (argument) =>
+      Str.isNonEmpty(argument) && !Str.startsWith("-")(argument) && !A.contains(runnerWords, argument)
+        ? A.last(Str.split("/")(argument))
+        : O.none()
+    )
+  )
+  return O.match(script, { onNone: () => input.name, onSome: (name) => `${input.name} ${name}` })
+}

@@ -1,0 +1,163 @@
+/**
+ * The one reader of `/proc` for processes: every process's stat, one process's stat, memory and command line, the
+ * host's memory and load, and this process's own stat. What the text means is `ProcessTable.schema.ts`'s; this only
+ * reads it.
+ *
+ * **Details**
+ *
+ * The one thing not to break: a process may end between the listing of `/proc` and the read of its files, and one
+ * that does is skipped (or none), never an error. Only `/proc` itself, or this process's own stat, missing is a
+ * failure, and it says why.
+ *
+ * @packageDocumentation
+ */
+
+import * as Process from "node:process"
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+import { HostSample, ProcMemory, ProcStat, hostSampleOf, procMemoryOf, procStatOf } from "./ProcessTable.schema.ts"
+
+/**
+ * /proc could not be read for what was asked
+ *
+ * **Details**
+ *
+ * There is no `/proc` on this host, or this process's own stat is not there. `reason` is the sentence a record keeps
+ * in place of a number.
+ *
+ * @category errors
+ */
+export class ProcUnreadable extends S.TaggedError<ProcUnreadable, { readonly brand: unique symbol }>(
+  $I.id("ProcUnreadable")
+)(
+  "ProcUnreadable",
+  { reason: S.String.pipe(S.annotateKey({ description: "Why /proc could not be read, as a sentence" })) },
+  { description: "/proc could not be read for what was asked" }
+) {}
+
+export declare namespace ProcUnreadable {
+  /**
+   * `ProcUnreadable` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ProcUnreadable"
+    readonly reason: string
+  }
+}
+
+/**
+ * What a meter or a reaper asks of the host's process table.
+ *
+ * @category services
+ */
+export interface ProcessTableShape {
+  /** Every process now, as its stat says it. A process that ends mid-scan is left out; only no `/proc` fails. */
+  readonly stats: Effect.Effect<ReadonlyArray<ProcStat>, ProcUnreadable>
+  /** One process's stat; none when it is gone. */
+  readonly stat: (pid: number) => Effect.Effect<O.Option<ProcStat>>
+  /** One process's memory; none when it is gone. A kernel thread reads as zeros. */
+  readonly memory: (pid: number) => Effect.Effect<O.Option<ProcMemory>>
+  /** One process's command line as `/proc/<pid>/cmdline` holds it, its arguments ended by NUL; none when it is gone. */
+  readonly commandLine: (pid: number) => Effect.Effect<O.Option<string>>
+  /** The host's memory, swap, load and memory pressure; none where `/proc/meminfo` cannot be read. */
+  readonly host: Effect.Effect<O.Option<HostSample>>
+  /** This process's own stat: its CPU, and its children's once reaped. */
+  readonly self: Effect.Effect<ProcStat, ProcUnreadable>
+}
+
+/** A whole number of at least one, as a folder of `/proc` is named for a process. */
+const pidOfName = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)))
+
+/** The table over the `/proc` at `procRoot`, with `self` taken as this process. */
+const tableAt = Effect.fnUntraced(function* (input: {
+  readonly procRoot: string
+  readonly self: number
+}): Effect.fn.Return<ProcessTableShape, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { procRoot } = input
+
+  /** A file of `/proc` as text; none when it cannot be read, as when its process is gone. */
+  const read = (...parts: ReadonlyArray<string>) => Effect.option(fs.readFileString(path.join(procRoot, ...parts)))
+
+  /** Why `/proc` could not be read: none on this host, or `what` is not there. */
+  const unreadable = (what: string) =>
+    fs.exists(procRoot).pipe(
+      Effect.orElseSucceed(() => false),
+      Effect.flatMap((root) =>
+        Effect.fail(
+          ProcUnreadable.make({ reason: root ? `${what} could not be read` : "there is no /proc on this host" })
+        )
+      )
+    )
+
+  const stat: ProcessTableShape["stat"] = (pid) => Effect.map(read(`${pid}`, "stat"), O.flatMap(procStatOf))
+
+  const stats: ProcessTableShape["stats"] = Effect.gen(function* () {
+    const names = yield* fs.readDirectory(procRoot).pipe(Effect.option)
+    if (O.isNone(names)) return yield* unreadable(procRoot)
+    const each = yield* Effect.forEach(A.getSomes(A.map(names.value, (name) => pidOfName(name))), stat, {
+      concurrency: 16
+    })
+    return A.getSomes(each)
+  })
+
+  const memory: ProcessTableShape["memory"] = (pid) => Effect.map(read(`${pid}`, "status"), O.map(procMemoryOf))
+
+  const commandLine: ProcessTableShape["commandLine"] = (pid) => read(`${pid}`, "cmdline")
+
+  const host: ProcessTableShape["host"] = Effect.gen(function* () {
+    const meminfo = yield* read("meminfo")
+    const loadavg = yield* read("loadavg")
+    const pressure = yield* read("pressure", "memory")
+    return O.flatMap(O.all({ meminfo, loadavg }), (files) => hostSampleOf({ ...files, pressure }))
+  })
+
+  const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
+    O.match(own, {
+      onNone: () => unreadable(path.join(procRoot, `${input.self}`, "stat")),
+      onSome: Effect.succeed
+    })
+  )
+
+  return { stats, stat, memory, commandLine, host, self }
+})
+
+/**
+ * The host's process table, read from `/proc`.
+ *
+ * @category services
+ */
+export class ProcessTable extends Context.Service<ProcessTable, ProcessTableShape>()($I.id("ProcessTable")) {
+  /**
+   * The real host: `/proc`, and this process's pid as `self`.
+   *
+   * @category layers
+   */
+  static readonly layer: Layer.Layer<ProcessTable, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
+    ProcessTable,
+    Effect.map(tableAt({ procRoot: "/proc", self: Process.pid }), ProcessTable.of)
+  )
+
+  /**
+   * A `/proc` at `procRoot` and a pid taken as this process's: for a test, a folder of fixture files.
+   *
+   * @category layers
+   */
+  static readonly layerAt = (input: {
+    readonly procRoot: string
+    readonly self: number
+  }): Layer.Layer<ProcessTable, never, FileSystem.FileSystem | Path.Path> =>
+    Layer.effect(ProcessTable, Effect.map(tableAt(input), ProcessTable.of))
+}

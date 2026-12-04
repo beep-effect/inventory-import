@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3858
 Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
   replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision
@@ -99,7 +99,7 @@ index a54d4bf..4e97321 100644
    );
 +};
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3862
 Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
   `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
@@ -892,7 +892,7 @@ index f0fa77c..8da1040 100644
  export interface Unbuildable {
    readonly _tag: "Unbuildable";
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3859
 Why: A lock keeps each rule as the text written at its place in the aggregate, the decision or the model. For a
   rule listed by name (`transitions: { ARule }`, `ARule: Rules.ARule`) that text is the name. A transition moved to
@@ -1074,7 +1074,7 @@ index 98d616c..8b8b20f 100644
        }
      }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
@@ -1208,7 +1208,7 @@ index 8e221f4..0e6856b 100644
          }
          return (
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the
@@ -1267,7 +1267,7 @@ index 6052032..ff42e0f 100644
          clock = now;
        }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4018
 Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
   its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
@@ -1307,7 +1307,7 @@ index d8cb83c..91aeb66 100644
  
  /** A receipt on the wire. */
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4019
 Why: `Verify.report` of a model proves each decision's rules inside its search, on an interpreter made without the
   solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`
@@ -1368,7 +1368,7 @@ index 675d3a0..cc26f0a 100644
      const policies = located.policies.filter((policy) => !skipped.has(policy.name));
      const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: not yet reported
 Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
   and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the
