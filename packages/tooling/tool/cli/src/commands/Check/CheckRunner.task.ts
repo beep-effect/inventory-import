@@ -26,7 +26,14 @@ import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckReco
 import { CurrentRecording } from "./CheckRecorder.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import { checkWidths, sharedWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
+import {
+  HostRun,
+  checkWidths,
+  sharedWidths,
+  turboWidthArgs,
+  vitestWidthEnv,
+  widthsSentence
+} from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 
 /**
@@ -136,7 +143,8 @@ export const checkRun = Effect.fn("Check.run")(function* (
   const widths = O.map(host, (readings) =>
     sharedWidths({ widths: checkWidths({ args: A.drop(args, 1), host: readings }), runs })
   )
-  if (O.isSome(widths)) yield* Console.log(widthsSentence(widths.value))
+  if (O.isSome(widths))
+    yield* Console.log(widthsSentence({ widths: widths.value, run: HostRun.make({ runs, file: O.none() }) }))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
   const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })

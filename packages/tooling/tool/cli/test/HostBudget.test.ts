@@ -30,15 +30,24 @@ import { Repo } from "../src/Repo.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import {
+  Ceilings,
+  CheckWidths,
   HostBudgetFile,
   HostReadings,
+  HostRun,
   Width,
   callerConcurrency,
+  ceilingsEnv,
+  ceilingsWords,
   checkWidths,
   derivedWidths,
+  hostRunEnv,
+  runWidths,
   sharedWidths,
   turboWidthArgs,
-  vitestWidthEnv
+  vitestWidthEnv,
+  widthText,
+  widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
@@ -87,6 +96,13 @@ describe("the widths of a check run", () => {
     expect(callerConcurrency(["run", "check", "--concurrency", "50%", "--force"])).toEqual(O.some("50%"))
     expect(callerConcurrency(["run", "check", "--concurrency=2", "--concurrency=6"])).toEqual(O.some("6"))
     expect(callerConcurrency(["run", "check", "--force"])).toEqual(O.none())
+  })
+
+  it("reads the caller's --concurrency only before turbo's --: the words after it are the tasks'", () => {
+    expect(callerConcurrency(["run", "x", "--", "--concurrency=9"])).toEqual(O.none())
+    expect(callerConcurrency(["run", "x", "--concurrency", "--", "9"])).toEqual(O.none())
+    expect(callerConcurrency(["run", "x", "--concurrency=3", "--", "--concurrency=9"])).toEqual(O.some("3"))
+    expect(callerConcurrency(["run", "x", "--concurrency", "4", "--", "--no-cache"])).toEqual(O.some("4"))
   })
 
   it("takes turbo's from the caller, then TURBO_CONCURRENCY, then the budget file, then the host", () => {
@@ -173,6 +189,134 @@ describe("the widths of a check run", () => {
       host: HostReadings.make({ ...twelve, turboVariable: O.some("50%") })
     })
     expect(sharedWidths({ widths: percentage, runs: 4 })).toEqual(percentage)
+  })
+
+  it("lowers a width to a ceiling below it and never raises one above it", () => {
+    const fourByFour = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+    const withCeilings = (turbo: string, vitest: string) =>
+      HostReadings.make({ ...fourByFour, turboCeiling: O.some(turbo), vitestCeiling: O.some(vitest) })
+    const alone = HostRun.make({ runs: 1, file: O.none() })
+    const tenByOne = runWidths({ args: ["run", "check"], host: withCeilings("10", "1"), run: alone, lanes: 1 })
+    expect(tenByOne).toEqual(
+      CheckWidths.make({
+        turbo: Width.cases.HostFile.make({ count: 4 }),
+        vitest: Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })
+      })
+    )
+    const twoByEight = runWidths({ args: ["run", "check"], host: withCeilings("2", "8"), run: alone, lanes: 1 })
+    expect(twoByEight).toEqual(
+      CheckWidths.make({
+        turbo: Width.cases.Ceiling.make({ variable: "BEEP_TURBO_CEILING", count: 2 }),
+        vitest: Width.cases.HostFile.make({ count: 4 })
+      })
+    )
+    expect(runWidths({ args: ["run", "check"], host: fourByFour, run: alone, lanes: 1 })).toEqual(
+      checkWidths({ args: ["run", "check"], host: fourByFour })
+    )
+  })
+
+  it("shares the host's part first and caps it with the ceiling after", () => {
+    const fourByFour = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+    const capped = (input: {
+      readonly turbo: string
+      readonly vitest: string
+      readonly runs: number
+      readonly lanes: number
+    }) => {
+      const widths = runWidths({
+        args: ["run", "check"],
+        host: HostReadings.make({
+          ...fourByFour,
+          turboCeiling: O.some(input.turbo),
+          vitestCeiling: O.some(input.vitest)
+        }),
+        run: HostRun.make({ runs: input.runs, file: O.none() }),
+        lanes: input.lanes
+      })
+      return [widthText(widths.turbo), widthText(widths.vitest)]
+    }
+    // A step that asks for little keeps it at 1, 2 and 4 runs: its ceiling is under its part.
+    expect(A.map([1, 2, 4], (runs) => capped({ turbo: "2", vitest: "1", runs, lanes: 1 }))).toEqual([
+      ["2", "1"],
+      ["2", "1"],
+      ["2", "1"]
+    ])
+    // The hook's root laws: the budget's 4 alone, 3 in each of two lanes, 2 in each beside one other run.
+    expect(capped({ turbo: "10", vitest: "1", runs: 1, lanes: 1 })).toEqual(["4", "1"])
+    expect(capped({ turbo: "10", vitest: "1", runs: 1, lanes: 2 })).toEqual(["3", "1"])
+    expect(capped({ turbo: "10", vitest: "1", runs: 2, lanes: 2 })).toEqual(["2", "1"])
+  })
+
+  it("splits a run's part between its lanes, so a lone check laws is as wide as it was", () => {
+    const alone = checkWidths({ args: ["run", "check"], host: twelve })
+    const lanes = sharedWidths({ widths: alone, runs: 1, lanes: 2 })
+    const before = sharedWidths({ widths: alone, runs: 2 })
+    expect([widthText(lanes.turbo), widthText(lanes.vitest)]).toEqual([
+      widthText(before.turbo),
+      widthText(before.vitest)
+    ])
+    expect(lanes.turbo).toEqual(Width.cases.Shared.make({ count: 2, runs: 1, lanes: 2 }))
+    // Nine CPUs' part between three runs of two lanes: one each, and turbo still starts two tasks.
+    const three = sharedWidths({ widths: alone, runs: 3, lanes: 2 })
+    expect([widthText(three.turbo), widthText(three.vitest)]).toEqual(["2", "1"])
+  })
+
+  it("compares a percentage with a ceiling on this host's CPUs", () => {
+    const half = (ceiling: string) =>
+      runWidths({
+        args: ["run", "check"],
+        host: HostReadings.make({ ...twelve, turboVariable: O.some("50%"), turboCeiling: O.some(ceiling) }),
+        run: HostRun.make({ runs: 1, file: O.none() }),
+        lanes: 1
+      }).turbo
+    expect(half("4")).toEqual(Width.cases.Ceiling.make({ variable: "BEEP_TURBO_CEILING", count: 4 }))
+    expect(half("10")).toEqual(Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text: "50%" }))
+  })
+
+  it("ignores every ceiling for a run whose caller named turbo's width", () => {
+    const host = HostReadings.make({
+      ...twelve,
+      vitestVariable: O.some("1"),
+      turboCeiling: O.some("1"),
+      vitestCeiling: O.some("1")
+    })
+    const args = ["run", "check", "--concurrency=2"]
+    const widths = runWidths({ args, host, run: HostRun.make({ runs: 4, file: O.none() }), lanes: 2 })
+    expect(widths).toEqual(checkWidths({ args, host }))
+    expect(Width.guards.Caller(widths.turbo)).toBe(true)
+    expect(Width.guards.Environment(widths.vitest)).toBe(true)
+  })
+
+  it("says each width's source and where the run is counted", () => {
+    const widths = CheckWidths.make({
+      turbo: Width.cases.Shared.make({ count: 3, runs: 1, lanes: 2 }),
+      vitest: Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })
+    })
+    expect(
+      widthsSentence({ widths, run: HostRun.make({ runs: 1, file: O.some("/h/.cache/beep/host-runs/7-a") }) })
+    ).toBe(
+      "Check width: turbo runs 3 tasks at once (this run's part, 1 check runs share this host, split between 2 turbo runs of it), each vitest run 1 workers (at most 1 by BEEP_VITEST_CEILING). Counted as /h/.cache/beep/host-runs/7-a."
+    )
+  })
+
+  it("hands a step its ceilings and the push's budget file and run by name", () => {
+    expect(ceilingsEnv(Ceilings.make({ turbo: 10, vitest: O.some(1) }))).toEqual({
+      BEEP_TURBO_CEILING: "10",
+      BEEP_VITEST_CEILING: "1"
+    })
+    expect(ceilingsEnv(Ceilings.make({ turbo: 2, vitest: O.none() }))).toEqual({ BEEP_TURBO_CEILING: "2" })
+    expect(ceilingsWords(Ceilings.make({ turbo: 10, vitest: O.some(1) }))).toBe(
+      "at most 10 tasks at once and 1 test worker"
+    )
+    expect(ceilingsWords(Ceilings.make({ turbo: 2, vitest: O.none() }))).toBe("at most 2 tasks at once")
+    const readings = HostReadings.make({ ...twelve, budgetPath: O.some("/h/.config/beep/host-budget.json") })
+    expect(
+      hostRunEnv({ readings, run: HostRun.make({ runs: 2, file: O.some("/h/.cache/beep/host-runs/7-a") }) })
+    ).toEqual({
+      BEEP_HOST_BUDGET: "/h/.config/beep/host-budget.json",
+      BEEP_HOST_RUN: "/h/.cache/beep/host-runs/7-a"
+    })
+    expect(hostRunEnv({ readings: twelve, run: HostRun.make({ runs: 1, file: O.none() }) })).toEqual({})
   })
 })
 
@@ -477,12 +621,28 @@ layer(here)("CI's check", (it) => {
       })
       for (const step of runs) {
         const run = step.run ?? ""
-        const words = A.filter(Str.split(/\s+/)(run), Str.isNonEmpty)
+        // The words that reach turbo: those after beep's own `--`, as `check laws` and `check packages` hand them on.
+        const words = A.drop(
+          A.dropWhile(A.filter(Str.split(/\s+/)(run), Str.isNonEmpty), (word) => word !== "--"),
+          1
+        )
         const variable = O.map(
           O.flatMap(O.fromUndefinedOr(step.env), R.get("VITEST_MAX_WORKERS")),
           (value) => `${value}`
         )
         const widths = checkWidths({ args: words, host: HostReadings.make({ ...host, vitestVariable: variable }) })
+        // Both ceilings set, and the budget file named: CI's widths are still its own, shared or not.
+        const capped = HostReadings.make({
+          ...host,
+          vitestVariable: variable,
+          turboCeiling: O.some("1"),
+          vitestCeiling: O.some("1"),
+          budgetPath: O.some("/elsewhere/host-budget.json")
+        })
+        expect(
+          runWidths({ args: words, host: capped, run: HostRun.make({ runs: 3, file: O.none() }), lanes: 2 }),
+          run
+        ).toEqual(widths)
         expect(Width.guards.Caller(widths.turbo), run).toBe(true)
         expect(turboWidthArgs(widths), run).toEqual([])
         expect(Width.guards.Environment(widths.vitest), run).toBe(true)

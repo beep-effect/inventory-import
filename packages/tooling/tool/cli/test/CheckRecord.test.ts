@@ -163,6 +163,65 @@ describe("a width in a record", () => {
     )
   })
 
+  it("decodes two lines the recorder wrote on the workstation before ceilings and lanes came", () => {
+    // Two real lines of one run, copied from a host's records file as they were written: a Started line and its Ended
+    // line, whose turbo run was shared by two runs. This text is never regenerated.
+    const started =
+      '{"_tag":"Started","v":1,"id":"mx9dej6l-y5on0u","pid":2233492,"startTicks":13840266,"host":"DankStati' +
+      'on","ci":false,"subject":{"_tag":"Changed"},"worktree":"/home/elpresidank/YeeBois/opportunities/inve' +
+      'ntory-import/.claude/worktrees/cf-recorder","commit":"c2d31bb46dff2909bc9c13d157f240ddbcf22d65","arg' +
+      's":[],"at":1796412135837,"beside":1,"load":{"cpus":48,"memory":134351122432,"available":80829763584,' +
+      '"swapUsed":18924531712,"load1":27.37,"memoryPressure10":0.02}}'
+    const ended =
+      '{"_tag":"Ended","v":1,"id":"mx9dej6l-y5on0u","at":1796412505251,"outcome":{"_tag":"Passed"},"cpu":{"' +
+      '_tag":"Measured","time":1757640},"memory":{"_tag":"Measured","peakAnon":7470043136,"peakResident":78' +
+      '63484416,"largestProcess":4776935424,"processesMost":18,"threadsMost":555,"samples":184,"every":2000' +
+      ',"leftRunning":0,"heaviest":[{"program":"bun beep-cli","processesMost":3,"largestProcess":4776935424' +
+      ',"threadsMost":33},{"program":"tsrs","processesMost":1,"largestProcess":4496125952,"threadsMost":132' +
+      '},{"program":"tsc","processesMost":1,"largestProcess":3190566912,"threadsMost":210},{"program":"tsgo' +
+      'lint","processesMost":1,"largestProcess":1681940480,"threadsMost":83},{"program":"bash","processesMo' +
+      'st":1,"largestProcess":1197203456,"threadsMost":38},{"program":"node oxlint","processesMost":1,"larg' +
+      'estProcess":670425088,"threadsMost":108},{"program":"turbo","processesMost":1,"largestProcess":66312' +
+      '6016,"threadsMost":108},{"program":"node suppress-warnings.cjs","processesMost":3,"largestProcess":6' +
+      '29256192,"threadsMost":13}]},"host":{"leastAvailable":75360350208,"mostSwapUsed":21339590656,"mostMe' +
+      'moryPressure10":2.21},"besideMost":2,"turbo":[{"words":["check","lint","@beep/repo-cli#doc-ledgers:c' +
+      'heck","@beep/repo-cli#alchemy:check","@beep/repo-cli#assertions:check","@beep/repo-cli#atom-builds:c' +
+      'heck","@beep/repo-cli#atom-names:check","@beep/repo-cli#block-files:check","@beep/repo-cli#boundarie' +
+      's:check","@beep/repo-cli#cause-string:check","@beep/repo-cli#ceilings:check","@beep/repo-cli#collect' +
+      'ions:check","and 81 more"],"turbo":{"text":"3","count":3,"source":"Shared","runs":2},"vitest":{"text' +
+      '":"2","count":2,"source":"Shared","runs":2},"runs":2,"counts":{"attempted":474,"cached":0,"failed":0' +
+      "}}]}"
+    const decoded = A.map([started, ended], (line) => decodeLine(line))
+    expect(A.map(decoded, (line) => O.map(line, (each) => [each._tag, each.id]))).toEqual([
+      O.some(["Started", "mx9dej6l-y5on0u"]),
+      O.some(["Ended", "mx9dej6l-y5on0u"])
+    ])
+    const note = O.flatMap(
+      O.filter(
+        O.flatMap(A.get(decoded, 1), (line) => line),
+        CheckRecordLine.guards.Ended
+      ),
+      (line) => A.head(line.turbo)
+    )
+    expect(
+      O.map(note, (kept) => O.map(kept.turbo, (width) => [width.source, width.count, width.runs, width.lanes]))
+    ).toEqual(O.some(O.some(["Shared", O.some(3), O.some(2), O.none()])))
+  })
+
+  it("keeps a ceiling's variable, and a shared width's lanes only when its run's part was split", () => {
+    expect({ ...recordWidthOf(Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })) }).toEqual({
+      text: "1",
+      count: O.some(1),
+      source: "Ceiling",
+      variable: O.some("BEEP_VITEST_CEILING"),
+      runs: O.none(),
+      lanes: O.none(),
+      threads: O.none()
+    })
+    expect(recordWidthOf(Width.cases.Shared.make({ count: 3, runs: 1, lanes: 2 })).lanes).toEqual(O.some(2))
+    expect(recordWidthOf(Width.cases.Shared.make({ count: 2, runs: 2, lanes: 1 })).lanes).toEqual(O.none())
+  })
+
   it("passes over a broken line and a line of a later version, never failing on them", () => {
     expect(decodeLine("{ not json")).toEqual(O.none())
     const written = Result.getOrThrow(S.encodeResult(CheckRecordLine)(endedOf("a-b")))

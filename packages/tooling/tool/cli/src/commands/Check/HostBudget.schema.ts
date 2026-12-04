@@ -10,16 +10,24 @@
  *
  * Those widths are what one run may use when it is the only one. Check runs at the same time on one host share them:
  * a run that starts beside others takes its part of the CPUs (`sharedWidths`), so four runs on a 12-CPU host start two
- * tasks with one worker each and not three with three. A run whose caller named turbo's width is taken as it is.
+ * tasks with one worker each and not three with three. A run that starts several turbo runs side by side (`check
+ * laws`) is one run whose turbo runs split its part. A run whose caller named turbo's width is taken as it is.
+ *
+ * A ceiling is not a width the caller names: `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING` are maxima, which the
+ * environment, the budget file and the sharing may lower and never raise. They are applied after the sharing
+ * (`ceilingWidths`), so a run gets the lower of its ceiling and its part of the host. The pre-push hook gives them to
+ * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
+ * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
  * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
- * what they were; and `VITEST_MAX_WORKERS` is let through by turbo without being hashed (`passThroughEnv`), so no
- * width enters a cache key.
+ * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
+ * (`passThroughEnv`), and the four `BEEP_*` variables are in no `turbo.json` list, so no width enters a cache key.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -71,9 +79,39 @@ export declare namespace WorkerCountText {
 }
 
 /**
+ * A width a caller names as a maximum (`BEEP_TURBO_CEILING`, `BEEP_VITEST_CEILING`): a count of at least one, never a
+ * percentage, which only lowers a width.
+ *
+ * @category schemas
+ */
+export const CeilingText = S.String.check(
+  S.isPattern(/^[1-9][0-9]*$/, { expected: "a count of at least 1 (a ceiling is no percentage)" })
+).pipe($I.annotate("CeilingText", { description: "A width a caller names as a maximum: a count, no percentage" }))
+
+/** A width a caller names as a maximum. */
+export type CeilingText = typeof CeilingText.Type
+
+/** The encoded value of `CeilingText`, written out. */
+export declare namespace CeilingText {
+  export type Encoded = string
+}
+
+/**
+ * The variables a check run reads besides `TURBO_CONCURRENCY` and `VITEST_MAX_WORKERS`: the budget file's path, the
+ * run file that already counts this run (a push's), and the two ceilings. None is named in a `turbo.json` list, so
+ * under turbo's strict environment none reaches a task or a hash.
+ */
+export const hostVariables = {
+  budget: "BEEP_HOST_BUDGET",
+  run: "BEEP_HOST_RUN",
+  turboCeiling: "BEEP_TURBO_CEILING",
+  vitestCeiling: "BEEP_VITEST_CEILING"
+} as const
+
+/**
  * One width of a check run and where it came from, highest first: the caller's own (`--concurrency` as written, which
  * turbo reads), a variable of the environment, the host's budget file, or derived from the host; or this run's part
- * of one of the last three, when check runs share the host.
+ * of one of the last three, when check runs share the host; or a ceiling the caller named, when it is lower.
  *
  * @category schemas
  */
@@ -89,7 +127,18 @@ export const Width = S.TaggedUnion({
   },
   Shared: {
     count: Count.pipe(S.annotateKey({ description: "This run's part of the width one run alone would use" })),
-    runs: Count.pipe(S.annotateKey({ description: "The check runs on the host it is shared between, this one too" }))
+    runs: Count.pipe(S.annotateKey({ description: "The check runs on the host it is shared between, this one too" })),
+    lanes: Count.pipe(
+      S.annotateKey({
+        description: "The turbo runs of this check run side by side, which split its part; 1 when absent"
+      }),
+      S.withConstructorDefault(Effect.succeed(1)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(1))
+    )
+  },
+  Ceiling: {
+    variable: S.String.pipe(S.annotateKey({ description: "The variable that named the ceiling" })),
+    count: Count.pipe(S.annotateKey({ description: "The caller's maximum, lower than the width it replaced" }))
   }
 }).pipe($I.annotate("Width", { description: "A width of a check run and where it came from" }))
 
@@ -133,9 +182,24 @@ export declare namespace Width {
       readonly _tag: "Shared"
       readonly count: number
       readonly runs: number
+      readonly lanes?: number
     }
   }
-  export type Encoded = Caller.Encoded | Environment.Encoded | HostFile.Encoded | Derived.Encoded | Shared.Encoded
+  export type Ceiling = Extract<Width, { readonly _tag: "Ceiling" }>
+  export namespace Ceiling {
+    export interface Encoded {
+      readonly _tag: "Ceiling"
+      readonly variable: string
+      readonly count: number
+    }
+  }
+  export type Encoded =
+    | Caller.Encoded
+    | Environment.Encoded
+    | HostFile.Encoded
+    | Derived.Encoded
+    | Shared.Encoded
+    | Ceiling.Encoded
 }
 
 /** A width as the tool is given it. */
@@ -144,7 +208,8 @@ export const widthText: (width: Width) => string = Width.match({
   Environment: ({ text }) => text,
   HostFile: ({ count }) => `${count}`,
   Derived: ({ count }) => `${count}`,
-  Shared: ({ count }) => `${count}`
+  Shared: ({ count }) => `${count}`,
+  Ceiling: ({ count }) => `${count}`
 })
 
 /** Where a width came from, in words. */
@@ -153,7 +218,11 @@ const widthSource: (width: Width) => string = Width.match({
   Environment: ({ variable }) => variable,
   HostFile: () => "~/.config/beep/host-budget.json",
   Derived: () => "derived from this host",
-  Shared: ({ runs }) => `this run's part, ${runs} check runs share this host`
+  Shared: ({ runs, lanes }) =>
+    lanes === 1
+      ? `this run's part, ${runs} check runs share this host`
+      : `this run's part, ${runs} check runs share this host, split between ${lanes} turbo runs of it`,
+  Ceiling: ({ count, variable }) => `at most ${count} by ${variable}`
 })
 
 /**
@@ -209,6 +278,23 @@ export class HostReadings extends S.Opaque<HostReadings, { readonly brand: uniqu
     cpus: Count.pipe(S.annotateKey({ description: "The CPUs this process may use: os.availableParallelism()" })),
     memoryBytes: S.Finite.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The host's memory in bytes: os.totalmem()" })
+    ),
+    turboCeiling: CeilingText.pipe(
+      S.annotateKey({ description: "BEEP_TURBO_CEILING: the most tasks the caller lets turbo start" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    vitestCeiling: CeilingText.pipe(
+      S.annotateKey({ description: "BEEP_VITEST_CEILING: the most workers the caller lets each vitest run start" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    budgetPath: S.String.pipe(
+      S.annotateKey({
+        description: "Where the budget file was looked for: BEEP_HOST_BUDGET, else $HOME/.config/beep/host-budget.json"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("HostReadings", { description: "What the host says about a check run's widths" }))
 ) {}
@@ -221,8 +307,64 @@ export declare namespace HostReadings {
     readonly file?: HostBudgetFile.Encoded
     readonly cpus: number
     readonly memoryBytes: number
+    readonly turboCeiling?: string
+    readonly vitestCeiling?: string
+    readonly budgetPath?: string
   }
 }
+
+/**
+ * The ceilings a caller names for a check run: turbo's always, vitest's when its tasks start tests. The pre-push hook
+ * gives each of its steps these in place of an exact `--concurrency` and `VITEST_MAX_WORKERS`.
+ *
+ * @category schemas
+ */
+export class Ceilings extends S.Opaque<Ceilings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    turbo: Count.pipe(S.annotateKey({ description: "The most tasks turbo may start at once" })),
+    vitest: Count.pipe(
+      S.annotateKey({ description: "The most workers each vitest run may start, when the caller bounds it" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annotate("Ceilings", { description: "The widths a caller names as maxima" }))
+) {}
+
+/** The encoded value of `Ceilings`, written out. */
+export declare namespace Ceilings {
+  export interface Encoded {
+    readonly turbo: number
+    readonly vitest?: number
+  }
+}
+
+/**
+ * This check run among the host's: how many runs there are, this one too, and the file that counts it, its own or the
+ * push's that started it.
+ *
+ * @category schemas
+ */
+export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    runs: Count.pipe(S.annotateKey({ description: "The check runs on the host, this one too" })),
+    file: S.String.pipe(
+      S.annotateKey({
+        description: "The run file that counts it: its own, or the push's that started it; none when it is not counted"
+      }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annotate("HostRun", { description: "A check run among the host's" }))
+) {}
+
+/** The encoded value of `HostRun`, written out. */
+export declare namespace HostRun {
+  export interface Encoded {
+    readonly runs: number
+    readonly file?: string
+  }
+}
+
+/** A run counted by nobody: the only one, with no run file. */
+export const uncountedRun: HostRun = HostRun.make({ runs: 1, file: O.none() })
 
 /**
  * The two widths of one check run: the tasks turbo starts at once, and the workers each vitest run starts.
@@ -268,15 +410,21 @@ export const derivedWidths = (host: { readonly cpus: number; readonly memoryByte
   return { turbo, vitest: Math.max(1, Math.floor(run / turbo)) }
 }
 
-/** The caller's own `--concurrency`, as `--concurrency=<n>` or `--concurrency <n>`; the last one, as turbo takes it. */
-export const callerConcurrency = (args: ReadonlyArray<string>): O.Option<string> =>
-  A.findLast(args, (arg, index): O.Option<string> =>
+/**
+ * The caller's own `--concurrency`, as `--concurrency=<n>` or `--concurrency <n>`; the last one, as turbo takes it.
+ * Only the words before turbo's own `--` are read: the words after it are its tasks', and a `--concurrency` there is
+ * a task's.
+ */
+export const callerConcurrency = (args: ReadonlyArray<string>): O.Option<string> => {
+  const own = A.takeWhile(args, (arg) => arg !== "--")
+  return A.findLast(own, (arg, index): O.Option<string> =>
     Str.startsWith("--concurrency=")(arg)
       ? O.some(Str.slice("--concurrency=".length)(arg))
       : arg === "--concurrency"
-        ? A.get(args, index + 1)
+        ? A.get(own, index + 1)
         : O.none()
   )
+}
 
 /**
  * The two widths of a check run whose turbo words are `args`, from what the host says, each by the precedence above:
@@ -305,30 +453,120 @@ const widthCount = (width: Width): O.Option<number> =>
 
 /**
  * The widths of a run that starts beside others: `runs` check runs are on the host, this one too, and each takes its
- * part of the CPUs one run alone would use (turbo's width times vitest's). Turbo starts about the square root of the
- * part (at least two tasks, so a check and a lint still go side by side) and each vitest run shares the rest; neither
- * width is ever raised. A run alone, a run whose caller named turbo's width, and a width that is a percentage are
- * taken as they are.
+ * part of the CPUs one run alone would use (turbo's width times vitest's). A run whose turbo runs go side by side
+ * (`lanes`, 1 when absent) splits its part between them, so `check laws` alone, with its two turbo runs, is as wide
+ * as two runs. Turbo starts about the square root of the part (at least two tasks, so a check and a lint still go side
+ * by side) and each vitest run shares the rest; neither width is ever raised. A run alone in one lane, a run whose
+ * caller named turbo's width, and a width that is a percentage are taken as they are.
  *
  * @example sharedWidths({ widths: threeByThree, runs: 2 }) // turbo 2, vitest 2
  * @example sharedWidths({ widths: threeByThree, runs: 4 }) // turbo 2, vitest 1
+ * @example sharedWidths({ widths: threeByThree, runs: 1, lanes: 2 }) // turbo 2, vitest 2, as two runs
  */
-export const sharedWidths = (input: { readonly widths: CheckWidths; readonly runs: number }): CheckWidths => {
+export const sharedWidths = (input: {
+  readonly widths: CheckWidths
+  readonly runs: number
+  readonly lanes?: number
+}): CheckWidths => {
   const { widths, runs } = input
-  if (runs <= 1 || Width.guards.Caller(widths.turbo)) return widths
+  const lanes = Math.max(1, input.lanes ?? 1)
+  if (runs * lanes <= 1 || Width.guards.Caller(widths.turbo)) return widths
   return O.getOrElse(
     O.zipWith(widthCount(widths.turbo), widthCount(widths.vitest), (turbo, vitest) => {
-      const part = Math.max(1, Math.floor((turbo * vitest) / runs))
+      const part = Math.max(1, Math.floor((turbo * vitest) / (runs * lanes)))
       const sharedTurbo = Math.min(turbo, Math.max(2, Math.floor(Math.sqrt(part) + 0.5)))
       const sharedVitest = Math.min(vitest, Math.max(1, Math.floor(part / sharedTurbo)))
       return CheckWidths.make({
-        turbo: sharedTurbo < turbo ? Width.cases.Shared.make({ count: sharedTurbo, runs }) : widths.turbo,
-        vitest: sharedVitest < vitest ? Width.cases.Shared.make({ count: sharedVitest, runs }) : widths.vitest
+        turbo: sharedTurbo < turbo ? Width.cases.Shared.make({ count: sharedTurbo, runs, lanes }) : widths.turbo,
+        vitest: sharedVitest < vitest ? Width.cases.Shared.make({ count: sharedVitest, runs, lanes }) : widths.vitest
       })
     }),
     () => widths
   )
 }
+
+/** A width as a count on a host of `cpus` CPUs: a percentage is that share of them, at least one. */
+const countOn = (input: { readonly width: Width; readonly cpus: number }): O.Option<number> => {
+  const text = widthText(input.width)
+  return O.orElse(widthCount(input.width), () =>
+    Str.endsWith("%")(text)
+      ? O.map(S.decodeOption(S.NumberFromString.check(S.isInt()))(Str.slice(0, -1)(text)), (percent) =>
+          Math.max(1, Math.floor((input.cpus * percent) / 100))
+        )
+      : O.none()
+  )
+}
+
+/** A width capped by the ceiling a variable named: the ceiling when it is lower, the width as it is otherwise. */
+const capped = (input: {
+  readonly width: Width
+  readonly ceiling: O.Option<string>
+  readonly variable: string
+  readonly cpus: number
+}): Width =>
+  O.match(
+    O.zipWith(
+      O.flatMap(input.ceiling, (text) => S.decodeOption(S.NumberFromString.check(S.isInt()))(text)),
+      countOn({ width: input.width, cpus: input.cpus }),
+      (ceiling, count) => ({ ceiling, count })
+    ),
+    {
+      onNone: () => input.width,
+      onSome: ({ ceiling, count }) =>
+        ceiling < count ? Width.cases.Ceiling.make({ variable: input.variable, count: ceiling }) : input.width
+    }
+  )
+
+/**
+ * Each width capped by the ceiling the caller named for it (`BEEP_TURBO_CEILING`, `BEEP_VITEST_CEILING`): a lower
+ * ceiling becomes the width, a higher one changes nothing, so a ceiling only lowers. A run whose caller named turbo's
+ * width is taken as it is, whatever the ceilings say: CI names both widths. A percentage is compared as its share of
+ * the host's CPUs.
+ *
+ * @example ceilingWidths({ widths: fourByFour, host: withCeilings({ turbo: 10, vitest: 1 }) }) // turbo 4, vitest 1
+ */
+export const ceilingWidths = (input: { readonly widths: CheckWidths; readonly host: HostReadings }): CheckWidths => {
+  const { widths, host } = input
+  if (Width.guards.Caller(widths.turbo)) return widths
+  return CheckWidths.make({
+    turbo: capped({
+      width: widths.turbo,
+      ceiling: host.turboCeiling,
+      variable: hostVariables.turboCeiling,
+      cpus: host.cpus
+    }),
+    vitest: capped({
+      width: widths.vitest,
+      ceiling: host.vitestCeiling,
+      variable: hostVariables.vitestCeiling,
+      cpus: host.cpus
+    })
+  })
+}
+
+/**
+ * The widths the check runner gives a turbo run, in one pipeline: the widths of a run alone (`checkWidths`), then its
+ * part of the host beside the other runs and between its own lanes (`sharedWidths`), then the caller's ceilings
+ * (`ceilingWidths`). The sharing comes before the ceiling, so a run gets the lower of its ceiling and its part: a
+ * ceiling divided too would cut a run that asks for little a second time. The ceiling is the last stage today; a
+ * stage that derives from the final widths (a thread count from the final vitest count, say) goes after it, here.
+ *
+ * @example runWidths({ args: ["run", "check"], host: fourByFourWithCeilings10And1, run: alone, lanes: 2 }) // 3, 1
+ */
+export const runWidths = (input: {
+  readonly args: ReadonlyArray<string>
+  readonly host: HostReadings
+  readonly run: HostRun
+  readonly lanes: number
+}): CheckWidths =>
+  ceilingWidths({
+    widths: sharedWidths({
+      widths: checkWidths({ args: input.args, host: input.host }),
+      runs: input.run.runs,
+      lanes: input.lanes
+    }),
+    host: input.host
+  })
 
 /** The words turbo is given for its width: none when the caller gave its own, which turbo already reads. */
 export const turboWidthArgs = (widths: CheckWidths): ReadonlyArray<string> =>
@@ -341,6 +579,41 @@ export const turboWidthArgs = (widths: CheckWidths): ReadonlyArray<string> =>
 export const vitestWidthEnv = (widths: CheckWidths): Readonly<Record<string, string>> =>
   Width.guards.Environment(widths.vitest) ? {} : { VITEST_MAX_WORKERS: widthText(widths.vitest) }
 
-/** One sentence saying how wide the run goes and where each width came from. */
-export const widthsSentence = (widths: CheckWidths): string =>
-  `Check width: turbo runs ${widthText(widths.turbo)} tasks at once (${widthSource(widths.turbo)}), each vitest run ${widthText(widths.vitest)} workers (${widthSource(widths.vitest)}).`
+/** The variables a step's ceilings are handed on by: `BEEP_TURBO_CEILING`, and `BEEP_VITEST_CEILING` when it has one. */
+export const ceilingsEnv = (ceilings: Ceilings): Readonly<Record<string, string>> => ({
+  [hostVariables.turboCeiling]: `${ceilings.turbo}`,
+  ...O.match(ceilings.vitest, {
+    onNone: () => ({}),
+    onSome: (vitest) => ({ [hostVariables.vitestCeiling]: `${vitest}` })
+  })
+})
+
+/** The ceilings in words: "at most 10 tasks at once and 1 test worker", "at most 2 tasks at once". */
+export const ceilingsWords = (ceilings: Ceilings): string =>
+  O.match(ceilings.vitest, {
+    onNone: () => `at most ${ceilings.turbo} tasks at once`,
+    onSome: (vitest) =>
+      `at most ${ceilings.turbo} tasks at once and ${vitest} test ${vitest === 1 ? "worker" : "workers"}`
+  })
+
+/**
+ * What a push hands its steps, which run with a home of their own: the budget file it read (`BEEP_HOST_BUDGET`), and
+ * the run file that counts the push (`BEEP_HOST_RUN`), each when there is one.
+ */
+export const hostRunEnv = (input: {
+  readonly readings: HostReadings
+  readonly run: HostRun
+}): Readonly<Record<string, string>> => ({
+  ...O.match(input.readings.budgetPath, { onNone: () => ({}), onSome: (path) => ({ [hostVariables.budget]: path }) }),
+  ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => ({ [hostVariables.run]: file }) })
+})
+
+/** One sentence saying how wide the run goes, where each width came from, and where the run is counted. */
+export const widthsSentence = (input: { readonly widths: CheckWidths; readonly run: HostRun }): string => {
+  const { widths, run } = input
+  const counted = O.match(run.file, {
+    onNone: () => "Not counted among the host's check runs: its run file could not be written.",
+    onSome: (file) => `Counted as ${file}.`
+  })
+  return `Check width: turbo runs ${widthText(widths.turbo)} tasks at once (${widthSource(widths.turbo)}), each vitest run ${widthText(widths.vitest)} workers (${widthSource(widths.vitest)}). ${counted}`
+}

@@ -524,7 +524,8 @@ const countOfText = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreat
 
 /**
  * A width as a record keeps it: the one place a `Width` becomes a `RecordWidth`, so a case `Width` gains is one more
- * line here.
+ * line here. A ceiling keeps the variable that named it; a shared width keeps its lanes only when its run's part was
+ * split between turbo runs, so a line of a run in one lane reads as it did before lanes came.
  *
  * @category converting
  */
@@ -545,7 +546,8 @@ export const recordWidthOf = (width: Width): RecordWidth => {
       Environment: ({ variable }) => ({ ...base, variable: O.some(variable) }),
       HostFile: () => base,
       Derived: () => base,
-      Shared: ({ runs }) => ({ ...base, runs: O.some(runs) })
+      Shared: ({ runs, lanes }) => ({ ...base, runs: O.some(runs), lanes: lanes > 1 ? O.some(lanes) : O.none() }),
+      Ceiling: ({ variable }) => ({ ...base, variable: O.some(variable) })
     })
   )
 }
