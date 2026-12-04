@@ -25,44 +25,49 @@ import { localWitnessPointer, readWitnessSessions } from "./Parquet.task.ts"
 
 const invalid = () => ViewStopped.make({ reason: "Give either a session ID or one UTC day with --day YYYY-MM-DD." })
 
-const readSelector = Effect.fn("briefingReads.selection")(function* ({
+const readDay = (day: O.Option<string>) =>
+  O.filter(day, (day) =>
+    O.exists(
+      S.decodeOption(S.DateTimeUtcFromString)(`${day}T00:00:00Z`),
+      (date) => DateTime.formatIsoDateUtc(date) === day
+    )
+  ).pipe(
+    O.map((day) => ({ day })),
+    Effect.fromOption,
+    Effect.mapError(invalid)
+  )
+
+const readSelector = ({
   session,
   day
 }: {
   readonly session: O.Option<string>
   readonly day: O.Option<string>
-}): Effect.fn.Return<{ readonly session: string } | { readonly day: string }, ViewStopped> {
-  if (O.isSome(session) && O.isSome(day)) return yield* invalid()
-  const selected = O.orElse(
-    O.map(session, (session) => ({ session })),
-    () => O.map(day, (day) => ({ day }))
-  )
-  if (O.isNone(selected)) return yield* invalid()
-  const selection = selected.value
+}): Effect.Effect<{ readonly session: string } | { readonly day: string }, ViewStopped> =>
+  O.match(session, {
+    onNone: () => readDay(day),
+    onSome: (session) => (O.isNone(day) ? Effect.succeed({ session }) : Effect.fail(invalid()))
+  })
 
-  if ("day" in selection) {
-    const date = S.decodeOption(S.DateTimeUtcFromString)(`${selection.day}T00:00:00Z`)
-    if (!O.exists(date, (date) => DateTime.formatIsoDateUtc(date) === selection.day)) return yield* invalid()
-  }
-  return selection
-})
-
-const printSession = Effect.fn("briefingReads.session")(function* (
-  rows: ReadonlyArray<WitnessSession>
-): Effect.fn.Return<void, ViewStopped> {
-  if (rows.length > 1) return yield* ViewStopped.make({ reason: "More than one session has that ID." })
-  const row = A.head(rows)
-  if (O.isNone(row))
-    return yield* ViewStopped.make({ reason: "That session ID is absent from the local Witness tables." })
-  const readings = row.value.briefingReads
+const sessionText = (readings: WitnessSession["briefingReads"]) => {
   const coverage = O.exists(readings, (report) => report.complete)
     ? "Tool calls readable."
     : "Some or all tool calls were unread or unavailable."
   const subjects = O.map(readings, (report) => report.subjects).pipe(O.getOrElse(() => []))
   const labels = A.map(subjects, (subject) => `- ${subject.kind} ${subject.name}`)
-  yield* Console.log(
-    A.isReadonlyArrayEmpty(labels) ? `${coverage} No briefing reads confirmed.` : `${coverage}\n${A.join(labels, "\n")}`
+  return A.isReadonlyArrayEmpty(labels)
+    ? `${coverage} No briefing reads confirmed.`
+    : `${coverage}\n${A.join(labels, "\n")}`
+}
+
+const printSession = Effect.fn("briefingReads.session")(function* (
+  rows: ReadonlyArray<WitnessSession>
+): Effect.fn.Return<void, ViewStopped> {
+  if (rows.length > 1) return yield* ViewStopped.make({ reason: "More than one session has that ID." })
+  const row = yield* Effect.fromOption(A.head(rows)).pipe(
+    Effect.mapError(() => ViewStopped.make({ reason: "That session ID is absent from the local Witness tables." }))
   )
+  yield* row.briefingReads.pipe(sessionText, Console.log)
 })
 
 const printDay = ({ day, rows }: { readonly day: string; readonly rows: ReadonlyArray<WitnessSession> }) => {
