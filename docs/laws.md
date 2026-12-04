@@ -524,6 +524,17 @@ copied tests included, with no override.
   re-export or namespace use of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an
   own file removed from the old override must hold zero assertions. The vendored kit and registry lists retain their
   existing accounting.
+- **Workflow files keep the fingerprint the pre-push plan was reviewed against** (`workflow-fingerprints:check`,
+  `bun run beep laws workflow-fingerprints`; [publication](publication.md)): the law reads every `.yml` and `.yaml`
+  file of `.github/workflows` and compares the SHA-256 of its bytes with the fingerprint the plan holds
+  (`packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts`). It refuses a file whose bytes changed,
+  naming the fingerprint the plan holds and the one to write; a workflow file the plan does not name; and a file the
+  plan names that the folder does not hold. The publication hook refuses every push on the same difference, read
+  through the same function (`workflowDrift`), so the two cannot disagree; the law moves the refusal to the pull
+  request that edits the workflow. On 2026-12-04 #1043 changed `ci.yml` without its fingerprint and every later push
+  was refused until #1064 wrote it. There is no `--write`: writing the fingerprint is the review of the workflow
+  against `PrePushPlan.task.ts`. It reads no git and no main, so turbo replays it while the workflows and the CLI's
+  source are unchanged. Its tests are `packages/tooling/tool/cli/test/WorkflowFingerprints.test.ts`.
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),
