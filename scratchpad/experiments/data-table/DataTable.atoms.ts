@@ -18,13 +18,15 @@ import {
   itemsMetadata,
   itemsQuickFacets,
   itemsSearch,
+  itemsTable,
   itemsWords
 } from "./DataTable.data.tsx"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { FacetRequest } from "./table/Facet.ts"
-import { TableQuery } from "./table/TableQuery.ts"
+import { TableKeep } from "./table/TableAddress.ts"
+import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
 
 /** The sample the screen reads, initially the messy file. */
@@ -40,8 +42,21 @@ export const sampleRows = runtime.atom((get) => {
   )
 })
 
+/**
+ * Where the items table keeps its query and view: in its own atoms here and in the tests; the page sets the address,
+ * with no prefix, as today's Items page keeps them (`web.main.tsx`).
+ */
+export const itemsKeep = Atom.make<TableKeep>(TableKeep.cases.Local.make({}))
+
+const keptItems = keptQuery(itemsKeep, {
+  columns: Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
+})
+
 /** What the person asked of the table: the one source of the chips, the sort marks, the search box and the count. */
-export const tableQuery = Atom.make(TableQuery.empty)
+export const tableQuery = keptItems.query
+
+/** What the address held for the query that could not be read, each with why. */
+export const tableQueryRefused = keptItems.refused
 
 /** The person's language as an Intl locale: text sorts and matches in it. "en" on the scratch page. */
 export const readerLocale = Atom.map(readerLanguage, intlLocaleOf)
