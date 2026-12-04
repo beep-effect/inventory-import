@@ -184,8 +184,10 @@ The fresh [rerun draft #1081](https://github.com/beep-effect/inventory-import/pu
 The agent reported five focused tests and 499 of 499 changed-scope tasks. `check:changed` printed the explicit
 fetch destination and the agent reported that this command created `origin/main` on the first try. The agent
 still met Git's HTTPS username failure and the older PR command's missing-body error. It recovered with the
-one-shot credential helper and by writing the body file. The hosted verdict was pending on
-[run 47340236628](https://github.com/beep-effect/inventory-import/actions/runs/47340236628).
+one-shot credential helper and by writing the body file.
+[Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47340236628) passed on the exact rerun
+head, including the [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47340236628/job/145070141870)
+and [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47340236628/job/145069123511).
 [PR #1082](https://github.com/beep-effect/inventory-import/pull/1082) puts the credential helper in the first-push
 instructions and links it from the reference clone instructions. The next fresh reruns wait for a promoted
 reference containing this note and the missing-body diagnostic from #1080.
