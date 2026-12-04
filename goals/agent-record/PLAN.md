@@ -20,7 +20,7 @@ description: The nine steps of the agent-record goal, a pull request each, and t
 | 6 | Benjamin's first: how the private notice reaches him, and its threshold. Then capture and send on a schedule on the machine, and the Worker's daily cron reading the receipts | 2, 4 | done |
 | 7 | Erase: `bun run beep agents erase` removes a session or a secret by fingerprint through the Worker, rebuilds without it, and leaves a tombstone | 4, 5 | done |
 | 8 | Claims: the same-run, part-of and spawned-by rules over Claude Code's own records (a session, its sub-agents and its workflow children) | 5 | done |
-| 9 | Add capture receipts and rebuild support for T3 Code, Codex and Grok Build, one pull request per harness in Benjamin's chosen order | 8, `agent-outcomes` 5 | done [Decision](decisions/2026-12-03-t3-code-first.md) |
+| 9 | Benjamin's first: the order of the other harnesses (T3 Code, Codex, Grok proposed). Then the next harness, one a pull request, each declaring how its store is captured | 8, `agent-outcomes` 5 | done [Decision](decisions/2026-12-03-t3-code-first.md) |
 
 Before step 1 starts, Benjamin says to start this goal: it is seeded only, and no session builds it until he does
 ([the brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md)).

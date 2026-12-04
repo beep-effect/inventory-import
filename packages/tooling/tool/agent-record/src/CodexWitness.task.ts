@@ -16,7 +16,7 @@ import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/age
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { CodexPage, codexThreadOf } from "./CodexCapture.schema.ts"
 import { rebuildSessionPages } from "./WitnessPages.task.ts"
-import { decodeEvidenceText, countInvalidJsonLines } from "./WitnessText.task.ts"
+import { countInvalidJsonLines, decodeEvidenceText } from "./WitnessText.task.ts"
 
 /**
  * The parser version stamped on Codex Witness rows.

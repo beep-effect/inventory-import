@@ -23,7 +23,7 @@ export const decodeEvidenceText = (bytes: O.Option<Uint8Array>): O.Option<string
 /**
  * Check whether the text fails to decode as one JSON document.
  *
- * @category guards
+ * @category predicates
  */
 export const isInvalidJson = (text: string): boolean => Result.isFailure(decodeJson(text))
 
