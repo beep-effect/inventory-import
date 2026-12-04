@@ -305,6 +305,10 @@ resolved a conflict with the Drizzle item-row move before resubmitting. The
 [third hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47419570566) passed at
 `d36a636adc691acf1a5ef68d8f2928f4574dac68`. GitHub still showed the draft open when the run was verified.
 
+[Draft #1106](https://github.com/beep-effect/inventory-import/pull/1106) starts hosted validation for the
+fallback and column-order messages. The documentation-twin message will follow on that draft after
+[#1087](https://github.com/beep-effect/inventory-import/pull/1087) lands its edits to the same file.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
