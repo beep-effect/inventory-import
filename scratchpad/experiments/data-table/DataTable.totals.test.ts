@@ -46,14 +46,16 @@ const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
 
 // What the oracle wrote for each column and calculation: a count, "n of m" for Filled, the exact digits, a day or an
 // instant, and "MIXED" with the units in the order first met. Distinct under a quantity counts each number in each
-// unit once (PG1), as the same oracle counted the distinct value-and-unit pairs.
+// unit once (PG1), as the same oracle counted the distinct value-and-unit pairs. An average of Unit cost is the exact
+// mean rounded half to even to the decimals a cost may hold (decision an-average-of-money-keeps-the-columns-decimals);
+// Python's Decimal quantized with ROUND_HALF_EVEN gave each.
 const oracle: Readonly<Record<string, Readonly<Record<string, Partial<Record<Calculation, string>>>>>> = {
   all: {
     name: { Filled: "155 of 155", ExactDistinct: "120" },
     sku: { Filled: "155 of 155", ExactDistinct: "155" },
     category: { Filled: "155 of 155", ExactDistinct: "5" },
     uom: { Filled: "155 of 155", ExactDistinct: "5" },
-    unitCost: { Filled: "155 of 155", ExactDistinct: "155", Sum: "20580.0011", Avg: "132.774201", Min: "0.19", Max: "862.53", Median: "28.67" },
+    unitCost: { Filled: "155 of 155", ExactDistinct: "155", Sum: "20580.0011", Avg: "132.7742", Min: "0.19", Max: "862.53", Median: "28.67" },
     quantityOnHand: { Filled: "155 of 155", ExactDistinct: "130", Sum: "MIXED BX,L,KG,EA,M", Avg: "MIXED BX,L,KG,EA,M", Min: "MIXED BX,L,KG,EA,M", Max: "MIXED BX,L,KG,EA,M", Median: "MIXED BX,L,KG,EA,M" },
     reorderPoint: { Filled: "71 of 155", ExactDistinct: "69", Sum: "MIXED KG,L,EA,BX,M", Avg: "MIXED KG,L,EA,BX,M", Min: "MIXED KG,L,EA,BX,M", Max: "MIXED KG,L,EA,BX,M", Median: "MIXED KG,L,EA,BX,M" },
     isActive: { Filled: "155 of 155", ExactDistinct: "2" },
@@ -104,7 +106,7 @@ const oracle: Readonly<Record<string, Readonly<Record<string, Partial<Record<Cal
     sku: { Filled: "44 of 44", ExactDistinct: "44" },
     category: { Filled: "44 of 44", ExactDistinct: "3" },
     uom: { Filled: "44 of 44", ExactDistinct: "1" },
-    unitCost: { Filled: "44 of 44", ExactDistinct: "44", Sum: "707.8856", Avg: "16.088309", Min: "0.57", Max: "59.56", Median: "11.27" },
+    unitCost: { Filled: "44 of 44", ExactDistinct: "44", Sum: "707.8856", Avg: "16.0883", Min: "0.57", Max: "59.56", Median: "11.27" },
     quantityOnHand: { Filled: "44 of 44", ExactDistinct: "39", Sum: "87424", Avg: "1986.91", Min: "0", Max: "4645", Median: "1705.5" },
     reorderPoint: { Filled: "20 of 44", ExactDistinct: "19", Sum: "5456", Avg: "272.8", Min: "34", Max: "475", Median: "269.5" },
     isActive: { Filled: "44 of 44", ExactDistinct: "2" },
@@ -218,9 +220,35 @@ describe("a total drawn in its column's money", () => {
       Refused: () => "REFUSED"
     })
 
-  it("keeps the dollar sign and every digit of an average past the cost's four decimals", () => {
-    expect(drawnText(O.getOrThrow(BigDecimal.fromString("132.774201")))).toBe("$132.774201")
+  it("draws an average as money, in the cost's own decimals, as the cells above it are", () => {
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("132.7742")))).toBe("$132.7742")
     expect(drawnText(O.getOrThrow(BigDecimal.fromString("26.4157")))).toBe("$26.4157")
-    expect(drawnText(O.getOrThrow(BigDecimal.fromString("19.129348")))).toBe("$19.129348")
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("256.9")))).toBe("$256.90")
+  })
+
+  it("keeps the dollar sign and every digit of a total no cost holds (a median between two costs)", () => {
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("0.00015")))).toBe("$0.00015")
+  })
+
+  layer(scratchItemsLayer)("over the messy sample", (it) => {
+    it.effect(
+      "draws the average of every row and of Supplies through the column, as money",
+      Effect.fnUntraced(function* () {
+        const rows = yield* messyRows
+        const source = TableSource.held(rows, metadata, options)
+        const view = TableView.make({
+          columns: [ColumnView.make({ property: PropertyApiName.make("unitCost"), total: O.some("Avg") })]
+        })
+        const averageOf = (where: typeof filters.supplies) =>
+          Effect.map(source.summary(TableQuery.make({ where }), summaryRequestOf(view, table.columns)), (summary) =>
+            A.map(summary.totals, (total) =>
+              TotalValue.guards.Value(total.result) && BigDecimal.isBigDecimal(total.result.value)
+                ? drawnText(total.result.value)
+                : total.result._tag
+            )
+          )
+        expect([yield* averageOf(filters.all), yield* averageOf(filters.supplies)]).toEqual([["$132.7742"], ["$26.4157"]])
+      })
+    )
   })
 })

@@ -202,10 +202,15 @@ const halfEven = (numerator: bigint, divisor: bigint): bigint => {
   return twice > divisor || (twice === divisor && quotient % 2n !== 0n) ? quotient + away : quotient
 }
 
-// PROVISIONAL PT3 (asked of Benjamin: how many decimals an average shows): the average of whole numbers, longs and
-// decimals is exact division rounded once, half to even, at two decimals more than the most any value holds (an
-// Integer's average to 2 decimals, a unit cost's to 6); of floats and doubles, a double. Nothing rounds it again: it is
-// printed with every digit it holds.
+// An average of a decimal whose type states the most decimals its values may hold (a unit cost's, read from its value
+// type's schema) is rounded once, half to even, to those decimals, as
+// decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md says.
+const statedDecimals = (type: PropertyType): O.Option<number> => (type.type === "Decimal" ? type.scale : O.none())
+
+// PROVISIONAL PT3 (asked of Benjamin: how many decimals an average shows), for every column whose type states no
+// decimals: the average of whole numbers, longs and decimals is exact division rounded once, half to even, at two
+// decimals more than the most any value holds (an Integer's average to 2 decimals); of floats and doubles, a double.
+// Nothing rounds it again: it is printed with every digit it holds.
 const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
@@ -220,10 +225,15 @@ const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>,
   const decimals = A.getSomes(A.map(values, exact))
   // No number to divide (a list): refused, never a division by none.
   if (A.isReadonlyArrayEmpty(decimals)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
-  const scale = Math.max(0, ...A.map(decimals, (found) => found.scale)) + 2
-  const total = A.reduce(decimals, 0n, (sum, found) => sum + unitsAt(found, scale))
+  // Added exactly at the most decimals any value holds, then divided once to the average's own decimals.
+  const held = Math.max(0, ...A.map(decimals, (found) => found.scale))
+  const scale = O.getOrElse(statedDecimals(type), () => held + 2)
+  const total = A.reduce(decimals, 0n, (sum, found) => sum + unitsAt(found, held))
+  const count = BigInt(decimals.length)
+  const average =
+    scale >= held ? halfEven(total * 10n ** BigInt(scale - held), count) : halfEven(total, count * 10n ** BigInt(held - scale))
   return TotalValue.cases.Value.make({
-    value: BigDecimal.normalize(BigDecimal.make(halfEven(total, BigInt(decimals.length)), scale)),
+    value: BigDecimal.normalize(BigDecimal.make(average, scale)),
     as: "Decimal",
     unit
   })
@@ -369,7 +379,7 @@ const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number
  * Count is the rows; Filled the rows holding a value, of the rows; Distinct the different values (a list's elements,
  * PT4). Sum, Average, Min, Max and the median read only the rows with a value: none reads "Not set"; more than one unit
  * reads "Mixed units" (PT1). A sum is exact for its data type and refused beyond its range (PT6); an average is rounded
- * once (PT3); the median is exact (PT2).
+ * once, to the decimals its column's type states, else as PT3 says; the median is exact (PT2).
  *
  * **Gotchas**
  *

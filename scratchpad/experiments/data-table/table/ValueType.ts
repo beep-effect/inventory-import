@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -15,6 +16,7 @@ import * as SchemaAST from "effect/SchemaAST"
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import type { AdmittedValue } from "../core/Value/Value.behavior.ts"
+import { maximumDecimalScale } from "../core/Value/Value.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import { $I } from "../internal/identity.ts"
 
@@ -47,6 +49,19 @@ export interface ValueTypeOptions<T extends PropertyTypeKind> {
 
 const decodeIdentity = S.decodeOption(ValueTypeApiName)
 
+// The most decimals a value of a decimal schema may hold, read from the schema's own guard: the last number of decimals
+// at which a value (2, 1.1, 1.01, ...) is still one of its values. None when it admits a value at the table's bound on a
+// decimal's scale (it bounds none), when it refuses 2 (its guard says nothing of decimals this way), or for any other
+// data type.
+const decimalsOf = (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
+  if (dataType !== "Decimal") return O.none()
+  const is = S.is(schema)
+  const admits = (decimals: number): boolean => is(BigDecimal.make(10n ** BigInt(decimals) + 1n, decimals))
+  return admits(maximumDecimalScale) || !admits(0)
+    ? O.none()
+    : A.findFirst(A.range(0, maximumDecimalScale), (decimals) => !admits(decimals + 1))
+}
+
 /**
  * A named value type: a schema, the data type it rests on, and its identity, read from the schema's `identifier`
  * annotation. `A extends AdmittedValue[T]` keeps the floor honest: a SKU may rest on `String`, never on `Integer`.
@@ -66,6 +81,11 @@ export class ValueType<A, T extends PropertyTypeKind> {
   readonly schema: S.Schema<A>
   readonly format: O.Option<ValueFormat>
   /**
+   * The most decimals a value of it may hold, read from its schema: a cost's, for one. `None` for a value type of
+   * another data type than `Decimal`, and for a decimal whose schema bounds none.
+   */
+  readonly decimals: O.Option<number>
+  /**
    * How a value a row holds is read as the table's value, for a value type made by {@link ValueType.reading}: the
    * codec's decoding, `None` where it refuses the held value. `None` for a value type whose schema's value is what the
    * row holds.
@@ -82,6 +102,7 @@ export class ValueType<A, T extends PropertyTypeKind> {
     this.dataType = dataType
     this.schema = schema
     this.format = format
+    this.decimals = decimalsOf(dataType, schema)
     this.read = read
   }
 

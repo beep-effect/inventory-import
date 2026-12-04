@@ -81,9 +81,9 @@ export const experimentKit = Kit.byValueType(floorKit, [
     cell: Cell.Money,
     // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
     writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
-    // PROVISIONAL PT8 (asked of Benjamin: how an average of money with more decimals than a cost holds is drawn): in
-    // dollars with every digit the average's rounding gave ("$132.774201"), never rounded again and never a plain
-    // number beside the column's dollars. A different answer changes this one cell.
+    // An average is rounded to a cost's own decimals and drawn by the cell above, as money
+    // (decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md). This cell draws a total no cost holds,
+    // a median between two costs with a fifth decimal or a sum past twelve whole digits, in dollars with every digit.
     total: Cell.MoneyTotal,
     filters: ["Exact", "Range", "Facet", "Blank"],
     metrics: allowedMetrics.Decimal,

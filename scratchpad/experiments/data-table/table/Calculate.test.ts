@@ -125,6 +125,18 @@ describe("an average and a median", () => {
     expect(digitsOf(calculate(cells([0, 0, 0, 0, 0, 0, 0, 1]), column(IntegerType.make({})), "Avg"))).toBe("0.12")
   })
 
+  it("rounds an average of a decimal whose type states its decimals to those decimals, half to even", () => {
+    const stated = column(DecimalType.make({ scale: O.some(2) }))
+    // 0.125 and 0.135 are ties at two decimals: half to even gives 0.12 and 0.14.
+    expect(digitsOf(calculate(cells([decimal("0.12"), decimal("0.13")]), stated, "Avg"))).toBe("0.12")
+    expect(digitsOf(calculate(cells([decimal("0.13"), decimal("0.14")]), stated, "Avg"))).toBe("0.14")
+    expect(digitsOf(calculate(cells([decimal("1"), decimal("1"), decimal("2")]), stated, "Avg"))).toBe("1.33")
+    // A decimal that states none keeps two decimals past its values.
+    expect(digitsOf(calculate(cells([decimal("0.12"), decimal("0.13")]), column(DecimalType.make({})), "Avg"))).toBe(
+      "0.125"
+    )
+  })
+
   it("takes the exact mean of the middle two of an even count of whole numbers", () => {
     const median = calculate(cells([4, 1, 2, 3]), column(IntegerType.make({})), "Median")
     expect(digitsOf(median)).toBe("2.5")

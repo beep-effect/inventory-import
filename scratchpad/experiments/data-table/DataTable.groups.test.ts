@@ -122,6 +122,16 @@ const oracleMedians: ReadonlyArray<readonly [string, string, ReadonlyArray<reado
   ["Supplies", "24.21", [["BX", "21.62"], ["EA", "25.71"], ["L", "27.11"]]]
 ]
 
+// The oracle's averages of Unit cost, Category then UoM: the exact mean rounded half to even to the decimals a cost may
+// hold (decision an-average-of-money-keeps-the-columns-decimals), by Python's Decimal with ROUND_HALF_EVEN.
+const oracleAverages: ReadonlyArray<readonly [string, string, ReadonlyArray<readonly [string, string]>]> = [
+  ["Components", "19.1293", [["BX", "19.4758"], ["EA", "18.8478"]]],
+  ["FinishedGoods", "429.9904", [["EA", "429.9904"]]],
+  ["Packaging", "7.3454", [["BX", "6.9117"], ["EA", "8.126"]]],
+  ["RawMaterials", "218.9271", [["KG", "190.4475"], ["M", "256.9"]]],
+  ["Supplies", "26.4157", [["BX", "25.4069"], ["EA", "27.0309"], ["L", "26.9038"]]]
+]
+
 const column = (property: string, total: O.Option<Calculation>) =>
   ColumnView.make({ property: PropertyApiName.make(property), total })
 
@@ -151,14 +161,17 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
     })
   )
 
-  it.effect(
-    "works out the median of each group as the oracle does",
-    Effect.fnUntraced(function* () {
+  it.effect.each([
+    ["median", "Median", oracleMedians],
+    ["average", "Avg", oracleAverages]
+  ] as const)(
+    "works out the %s of each group as the oracle does",
+    Effect.fnUntraced(function* ([, calculation, oracle]) {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
-      const view = groupedBy(["category", "uom"], [column("unitCost", O.some("Median"))])
+      const view = groupedBy(["category", "uom"], [column("unitCost", O.some(calculation))])
       const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
-      const medians = A.map(summary.groups, (group) => [
+      const found = A.map(summary.groups, (group) => [
         groupedValueText(group.key),
         written(group.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({})),
         A.map(group.groups, (inner) => [
@@ -166,7 +179,7 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
           written(inner.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({}))
         ])
       ])
-      expect(medians).toEqual(oracleMedians)
+      expect(found).toEqual(oracle)
     })
   )
 
