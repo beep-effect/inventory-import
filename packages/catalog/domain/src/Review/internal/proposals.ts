@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
+import type { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
@@ -60,6 +61,11 @@ import { preferredOf } from "./context.ts"
 const evidence = ProposalEvidence.cases
 const groups = ProposalGroup.cases
 const proposalReadings = ProposalReading.cases
+
+/** A unit written as the words "unit of stock", in any capitals, which means one of a thing counted singly. */
+const unitOfStock = "unit of stock"
+/** The listed unit "unit of stock" is offered as: Each. */
+const each: Uom = "EA"
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
 const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Proposal =>
@@ -512,13 +518,28 @@ const proposeByRule: {
     }
     return O.none()
   }
+  // "unit of stock" is not a listed unit; Each is the likely one. Offered, never in force until the person accepts it,
+  // and one accept settles every row that writes the same words.
+  const uomProposal = (): O.Option<Proposal> =>
+    Str.toLowerCase(trimmed) === unitOfStock
+      ? O.some(
+          proposal({
+            field,
+            kind: "Uom",
+            to: each,
+            reading: proposalReadings.Likely.make({}),
+            basis: evidence.OtherRowsSay.make({ cell: trimmed, rows, agreeing: ctx.countOf(field, each), to: each }),
+            group: groups.Ask.make({ field, text: unitOfStock })
+          })
+        )
+      : O.none()
   const noProposal = (): O.Option<Proposal> => O.none()
   return Field.match(field, {
     sku: skuProposal,
     name: noProposal,
     description: noProposal,
     category: categoryProposal,
-    uom: noProposal,
+    uom: uomProposal,
     unitCost: costProposal,
     quantityOnHand: () => countProposal("quantityOnHand"),
     reorderPoint: () => countProposal("reorderPoint"),
