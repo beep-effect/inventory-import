@@ -8,7 +8,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -60,7 +59,6 @@ import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { PropertyType } from "./core/Property/Property.model.ts"
 import { Facet, FacetChoice } from "./table/Facet.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
@@ -149,16 +147,10 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
     value: String(entry.value),
     count: entry.count
   }))
-  // As today's held list orders them: by their words, the rows with none ("Not set", an empty text there) first, and
-  // only where a held row is blank (or it is ticked, so it can be unticked). A yes or no keeps its facet's order, Yes
-  // first, as today's Items lists a flag.
-  const isFlag = O.exists(column, (found) => PropertyType.guards.Boolean(found.property.definition.dataType))
-  const ordered = isFlag
-    ? listed
-    : A.sort(
-        listed,
-        Order.mapInput(Order.make<string>((a, b) => Str.localeCompare(b)(a)), (option: FacetOption) => option.label)
-      )
+  // In the facet's order, the one the filter menu lists too (`facetValues`: a code by the words shown, a yes or no
+  // Yes first); the rows with none ("Not set") first, as today's held list puts them, and only where a held row is
+  // blank (or it is ticked, so it can be unticked).
+  const ordered = listed
   const notSetShown = chosen.blank || O.exists(facet, (found) => found.held > 0)
   const options: ReadonlyArray<FacetOption> = notSetShown
     ? A.prepend(ordered, {

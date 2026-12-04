@@ -200,20 +200,28 @@ export const codeWordsOf = <Row>(table: { readonly columns: ReadonlyArray<Resolv
     })
   )
 
-// A column of codes sorts by the words shown, compared as other text in the person's language (decision
-// a-code-sorts-by-the-words-shown); a code with no words sorts by its stored value. Only text is read this way: a
-// column whose values are not text keeps its own order.
-const byWords = (found: Scalar, name: string, reading: OrderReading): Order.Order<unknown> =>
+/**
+ * The order of one column's values: a column of codes by the words shown, compared as other text in the person's
+ * language (decision a-code-sorts-by-the-words-shown), a code with no words by its stored value; any other column in
+ * its own order. The sort and the facets' lists both read it, so a list of values and the rows sort alike.
+ *
+ * @category rules
+ */
+export const byWords: {
+  (name: string, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, reading: OrderReading): Order.Order<unknown>
+} = dual(3, (own: Order.Order<unknown>, name: string, reading: OrderReading): Order.Order<unknown> =>
   O.match(
     A.findFirst(reading.words ?? [], (entry) => entry.property === name),
     {
-      onNone: () => found.order,
+      onNone: () => own,
       onSome: (entry) =>
         Order.mapInput(textOrder(reading.locale), (value: unknown) =>
           O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
         )
     }
   )
+)
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
@@ -241,7 +249,7 @@ export const orderFor: {
             onSome: (found) => {
               const read = (row: Row) => O.filter(reader.get(row), (value) => !isBlankFor(found.is)(O.some(value)))
               return A.of(
-                keyOrder(read, byWords(found, key.property, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
+                keyOrder(read, byWords(found.order, key.property, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
               )
             }
           })

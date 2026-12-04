@@ -23,7 +23,7 @@ import { Facet, FacetValue } from "./Facet.ts"
 import type { FacetRequest } from "./Facet.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
-import { isBlank, isBlankFor, sortable } from "./Order.rules.ts"
+import { byWords, isBlank, isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import { Join } from "./Condition.ts"
@@ -131,7 +131,8 @@ const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A
 
 /**
  * The values of one column with their counts: the codes its property declares (listed even at 0), then every other
- * value the held rows hold, in the column's own value order, at most `limit` of them; and the blank rows. A list is
+ * value the held rows hold, at most `limit` of them, listed in the order the column sorts by (`byWords`: a code by the
+ * words shown; a yes or no Yes first); and the blank rows. A list is
  * counted by its elements, so one row counts under each value it holds. Each count is the rows its entry's
  * {@link facetScope} keeps, through the interpreter's filter and the query's search; a refusal of the query's other
  * conditions is returned with every reason.
@@ -170,7 +171,9 @@ export const facetValues: {
         A.filter(distinctFound, (value) => !A.some(declaredValues, (code) => own.equals(code, value)))
       )
       const encode = S.encodeUnknownOption(operandCodec(type))
-      const listed = A.flatMap(A.take(candidates, request.limit), (value) => O.toArray(encode(value)))
+      // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
+      const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : byWords(own.order, property, options)
+      const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) => O.toArray(encode(value)))
       const count = counter(rows, metadata, options, query)
       const leafOf = (value: ScalarValue): ObjectFilter =>
         isList ? Filter.contains(property, value) : Filter.eq(property, value)
