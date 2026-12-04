@@ -53,7 +53,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
   const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
     readonly key: string
     readonly previous: string | undefined
-    readonly briefings?: "Replace" | "Retain"
+    readonly briefings: O.Option<"Replace" | "Retain">
   }): Effect.fn.Return<
     (value: string) => Effect.Effect<void, HttpApiError.InternalServerError | HttpApiError.Conflict>,
     HttpApiError.InternalServerError | HttpApiError.Conflict
@@ -69,12 +69,11 @@ export const rebuildHandlers = (env: IngestBindings) => {
       value: string
     ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
       const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
-      const briefingsGeneration =
-        input.briefings === "Replace"
-          ? O.some(value)
-          : O.filter(object, () => input.briefings === "Retain").pipe(
-              O.flatMap((current) => O.fromUndefinedOr(current.customMetadata?.briefingsGeneration))
-            )
+      const briefingsGeneration = O.contains(input.briefings, "Replace")
+        ? O.some(value)
+        : O.filter(object, () => O.contains(input.briefings, "Retain")).pipe(
+            O.flatMap((current) => O.fromUndefinedOr(current.customMetadata?.briefingsGeneration))
+          )
       const stored = yield* Effect.tryPromise({
         try: () =>
           bucket.put(input.key, value, {
@@ -120,7 +119,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
           yield* authorize(request.headers.authorization)
           const root = `outcomes/${payload.repository}`
           const key = `${root}/checkpoint`
-          const advance = yield* prepareAdvance({ key, previous: query.previous })
+          const advance = yield* prepareAdvance({ key, previous: query.previous, briefings: O.none() })
           const text = yield* S.encodeEffect(S.fromJsonString(Merge))(payload).pipe(Effect.mapError(failed))
           // A retry after a lost checkpoint write keeps the first observation for this commit.
           const created = yield* Effect.tryPromise({
@@ -206,7 +205,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
           const advance = yield* prepareAdvance({
             key: pointer,
             previous: query.previous,
-            ...(query.briefings === undefined ? {} : { briefings: query.briefings })
+            briefings: O.fromUndefinedOr(query.briefings)
           })
           yield* advance(query.generation)
         })
