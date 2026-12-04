@@ -1,0 +1,9 @@
+{
+  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "exports": {
+    "RootDeclaration:Value:@beep/schema/Wire.schema.absentAsNone": "17dc77765e6069d2cdfd5d42b5be33e1060c83193eb21680cc23cfc88e11da83:90b9a37cc4eb0e5a52f81b282bb90c5a28832c43b2135b17812761d0d46d9f08",
+    "RootDeclaration:Value:@beep/schema/Wire.schema.emptyAsNone": "a19f8582ff2c4a431cf390cae9b911a4877f636de0196ad1c344c6d132cd3813:e8b536be2d1bbf536533586903d767736f5027d1dbf194225d090b318cafd3f8",
+    "RootDeclaration:Value:@beep/schema/Wire.schema.emptyWhenLeftOut": "aea090cb44050d44c6c19fc46e44ea0d6f5f7538d1f99356d85021907d4f794a:d37171c7ae8e398e5ecde72e27e4f4b3141bb0cf4aba516adb5f0a581bd1109d",
+    "RootDeclaration:Value:@beep/schema/Wire.schema.nullAsNone": "fa2bee8c195ef415084fc225de19721ba93d503c8f198d5efb933bbd0ee1e406:2d95f2ee22e2d55dd250cce711377eba8e7d68423021e3c2e64dc1b2d3d568cc"
+  }
+}

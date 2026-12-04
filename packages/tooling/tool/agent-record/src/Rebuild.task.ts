@@ -111,6 +111,31 @@ const expectsManifest = ({
   return !idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries)
 }
 
+const t3ReceiptNotices = ({
+  receipts,
+  run
+}: {
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly run: string
+}): ReadonlyArray<WitnessUnread> =>
+  A.getSomes(
+    A.map(
+      O.getOrElse(receipts, () => A.empty<Receipt>()),
+      ({ source, coverage }) =>
+        source.harness === "T3Code" && Coverage.guards.Unparsed(coverage)
+          ? O.some(
+              WitnessUnread.make({
+                parsedBy: t3ParserVersion,
+                harness: "T3Code",
+                file: `${run}/receipts.json`,
+                evidence: [],
+                reason: coverage.reason
+              })
+            )
+          : O.none()
+    )
+  )
+
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
@@ -145,19 +170,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
-  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
-    if (receipt.source.harness !== "T3Code" || !Coverage.guards.Unparsed(receipt.coverage)) continue
-    MutableList.append(
-      rows,
-      WitnessUnread.make({
-        parsedBy: t3ParserVersion,
-        harness: "T3Code",
-        file: `${run}/receipts.json`,
-        evidence: [],
-        reason: receipt.coverage.reason
-      })
-    )
-  }
+  MutableList.appendAll(rows, t3ReceiptNotices({ receipts, run }))
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
