@@ -1,5 +1,6 @@
 /**
- * The wire contract for an item edit requires a current revision and a description field, even when it is null.
+ * The wire contract for an item edit requires a current revision and a description field, even when it is null, and
+ * reads an aisle label trimmed, null for none.
  *
  * @packageDocumentation
  */
@@ -25,7 +26,8 @@ const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   reorderPoint: null,
   stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
-  firstReceivedOn: null
+  firstReceivedOn: null,
+  aisleLabel: null
 }
 
 const wire: ItemEdit.Encoded = { ...withoutDescription, description: null }
@@ -45,10 +47,22 @@ describe("the item edit request", () => {
     })
   )
 
+  it.effect(
+    "reads an aisle label with the spaces round it trimmed, and null as none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      const labelled = yield* decoding.decodeUnknownEffect({ ...wire, aisleLabel: "  A-12 " })
+      assertSome(labelled.aisleLabel, "A-12")
+
+      const unlabelled = yield* decoding.decodeUnknownEffect(wire)
+      assertNone(unlabelled.aisleLabel)
+    })
+  )
+
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
-    ["an omitted description", withoutDescription, "description"]
+    ["an omitted description", withoutDescription, "description"],
+    ["an aisle label of only spaces", { ...wire, aisleLabel: "   " }, "aisleLabel"]
   ] as const) {
     it.effect(
       `refuses ${name} at ${field}`,

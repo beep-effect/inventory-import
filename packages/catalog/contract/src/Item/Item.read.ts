@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -15,6 +16,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
+import { AisleLabel } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -68,7 +70,15 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     }),
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
-    })
+    }),
+    // None when made without one, so an edit built from an item's import fields clears no label it was not given.
+    aisleLabel: AisleLabel.pipe(
+      nullAsNone({
+        description: "Where on the floor the item is kept, as plain text; null for none",
+        messageMissingKey: "Give the aisle label, or null for none."
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe(
     $I.annotate("ItemEdit", {
       description: "The plain values one item should have after an edit, and the revision it was made on"
@@ -89,5 +99,6 @@ export declare namespace ItemEdit {
     readonly stocking: Stocking.Encoded
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
+    readonly aisleLabel: AisleLabel.Encoded | null
   }
 }

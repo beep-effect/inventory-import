@@ -176,20 +176,23 @@ export function ItemsPage() {
     (item: StoredItem): (columnId: string) => boolean
     (columnId: string, item: StoredItem): boolean
   } = dual(2, (columnId: string, item: StoredItem): boolean =>
-    O.exists(S.decodeUnknownOption(Field)(columnId), (field) =>
-      Field.matchOrElse(
-        field,
-        {
-          reorderPoint: () => O.isNone(item.reorderPoint),
-          tags: () => A.isReadonlyArrayEmpty(item.tags),
-          firstReceivedOn: () => O.isNone(item.firstReceivedOn),
-          discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
-          dimensions: () => O.isNone(item.dimensions),
-          vendors: () => A.isReadonlyArrayEmpty(item.vendors)
-        },
-        () => false
-      )
-    )
+    // The aisle label is the editor's, not a field a file fills, so it is asked of the item here.
+    columnId === "aisleLabel"
+      ? O.isNone(item.aisleLabel)
+      : O.exists(S.decodeUnknownOption(Field)(columnId), (field) =>
+          Field.matchOrElse(
+            field,
+            {
+              reorderPoint: () => O.isNone(item.reorderPoint),
+              tags: () => A.isReadonlyArrayEmpty(item.tags),
+              firstReceivedOn: () => O.isNone(item.firstReceivedOn),
+              discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
+              dimensions: () => O.isNone(item.dimensions),
+              vendors: () => A.isReadonlyArrayEmpty(item.vendors)
+            },
+            () => false
+          )
+        )
   )
 
   return (

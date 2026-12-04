@@ -514,4 +514,42 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(edits).toEqual([])
     })
   )
+  it.effect(
+    "keeps the aisle label an edit gives, reads it back, and clears it when the edit gives none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds
+    > {
+      const items = yield* itemsEndpoints
+      const listed = yield* items.list()
+      const target = A.findFirst(listed, (item) => item.sku === "ABC-0004")
+      assertTrue(O.isSome(target), "the edit target must exist")
+      const original = target.value
+      // An item an import stored has no label.
+      assertNone(original.aisleLabel)
+      const params = { id: original.id }
+      const labelled = yield* items.edit({
+        params,
+        payload: ItemEdit.make({ ...original, aisleLabel: O.some("A-12") })
+      })
+      expect(labelled.aisleLabel).toEqual(O.some("A-12"))
+      const reread = yield* items.list()
+      expect(
+        O.flatMap(
+          A.findFirst(reread, (item) => item.id === original.id),
+          (item) => item.aisleLabel
+        )
+      ).toEqual(O.some("A-12"))
+      const cleared = yield* items.edit({ params, payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() }) })
+      assertNone(cleared.aisleLabel)
+      const after = yield* items.list()
+      expect(
+        O.flatMap(
+          A.findFirst(after, (item) => item.id === original.id),
+          (item) => item.aisleLabel
+        )
+      ).toEqual(O.none())
+    })
+  )
 })

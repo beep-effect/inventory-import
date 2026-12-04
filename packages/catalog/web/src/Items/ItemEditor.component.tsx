@@ -148,6 +148,9 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
             <form.AppField name="isActive">{(field) => <field.SwitchField label="Active" />}</form.AppField>
             <form.AppField name="lotTracked">{(field) => <field.SwitchField label="Lot tracked" />}</form.AppField>
           </div>
+          <form.AppField name="aisleLabel">
+            {(field) => <field.TextField label="Aisle label" placeholder="Not set" />}
+          </form.AppField>
           <form.AppField name="description">
             {(field) => <field.LongTextField label="Description" rows={2} />}
           </form.AppField>

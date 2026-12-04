@@ -118,6 +118,15 @@ const DescriptionField = fieldCodec(S.Option(S.String))({
   show: shownOrBlank
 })
 
+/** The aisle label as typed, its spaces off; none when the box is empty. */
+const AisleLabelField = fieldCodec(S.Option(S.String))({
+  read: (text) => {
+    const label = cellValue(text)
+    return Result.succeed(Str.isEmpty(label) ? O.none() : O.some(label))
+  },
+  show: shownOrBlank
+})
+
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
 const CostField = fieldCodec(S.toType(UnitCost))({
   read: (text) => orSay(readUnitCost(text), costUnread),
@@ -148,7 +157,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
-/** The item editor's eleven boxes, each read on its own. */
+/** The item editor's twelve boxes, each read on its own. */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     name: NameField.annotateKey({ description: "The name, as typed" }),
@@ -167,7 +176,8 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     description: DescriptionField.annotateKey({ description: "The description, blank for none" }),
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
-    discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
+    discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" }),
+    aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" })
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
 ) {}
 
@@ -185,6 +195,7 @@ export declare namespace ItemBoxes {
     readonly reorderPoint: string
     readonly firstReceivedOn: string
     readonly discontinuedOn: string
+    readonly aisleLabel: string
   }
 }
 
@@ -210,6 +221,7 @@ export declare namespace EditedItem {
     readonly stocking: Stocking.Encoded
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
+    readonly aisleLabel: string | null
   }
 }
 
@@ -277,7 +289,8 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
       isActive: isActive(item.stocking),
       lotTracked: item.lotTracked,
       firstReceivedOn: item.firstReceivedOn,
-      discontinuedOn: discontinuedOn(item.stocking)
+      discontinuedOn: discontinuedOn(item.stocking),
+      aisleLabel: item.aisleLabel
     })
   )
 
@@ -303,7 +316,8 @@ export const keepChangedBoxes: {
     description: keep("description"),
     reorderPoint: keep("reorderPoint"),
     firstReceivedOn: keep("firstReceivedOn"),
-    discontinuedOn: keep("discontinuedOn")
+    discontinuedOn: keep("discontinuedOn"),
+    aisleLabel: keep("aisleLabel")
   }
 })
 

@@ -20,6 +20,7 @@ const tableOptions = {
     uom: { variant: "select" },
     unitCost: { variant: "number" },
     quantityOnHand: { variant: "number" },
+    aisleLabel: { enableSorting: false },
     reorderPoint: {},
     isActive: { variant: "select", enableSorting: false },
     lotTracked: { variant: "select", enableSorting: false },
