@@ -427,9 +427,10 @@ const reasonLines = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<string> => 
  *
  * **Details**
  *
- * Peak private is the most `RssAnon` the run's process tree held at one sample, the number to use; resident is the
- * most `VmRSS`, an upper bound, since a shared file page counts once in each process. Beside is the most other check
- * runs the host's budget counted; Overlap is how many other recorded runs went at the same time, pushes included.
+ * Peak private is the most `RssAnon` the run's process tree held at one sample, the number to use, which misses a peak
+ * between two samples; resident is the most `VmRSS`, an upper bound, since a shared file page counts once in each
+ * process. Beside is the most other check runs the host's budget counted, which leaves out the checks a push runs
+ * (their HOME is the clone's); Overlap is how many other recorded runs went at the same time, pushes included.
  *
  * @category formatting
  */
@@ -504,11 +505,29 @@ const spreadText = (input: {
     }
   })
 
+/** How many ended runs, and how many of them did not pass, by how they ended: "10 (2 failed, 1 interrupted)". */
+const runsText = (runs: ReadonlyArray<HistoryRun.Finished>): string => {
+  const counted = A.map(
+    [
+      ["failed", RunOutcome.guards.Failed],
+      ["stopped", RunOutcome.guards.Stopped],
+      ["interrupted", RunOutcome.guards.Interrupted]
+    ] as const,
+    ([word, is]) => ({ word, count: A.filter(runs, ({ ended }) => is(ended.outcome)).length })
+  )
+  const others = A.map(
+    A.filter(counted, ({ count }) => count > 0),
+    ({ word, count }) => `${count} ${word}`
+  )
+  return A.isReadonlyArrayEmpty(others) ? `${runs.length}` : `${runs.length} (${A.join(others, ", ")})`
+}
+
 /**
  * One line for each kind of run and label among the ended runs given: how many, the median time on the clock and its
  * range, the median CPU, the median private peak and the most, and the least memory the host had available. The
  * baseline is read from it. A run that has not ended is not counted; one not measured counts in the runs and not in a
- * median.
+ * median. Only runs that passed enter the medians and ranges: one that failed, stopped or was interrupted ends early,
+ * so it is counted beside the runs ("10 (2 failed, 1 interrupted)") and nowhere else.
  *
  * @category formatting
  */
@@ -521,9 +540,10 @@ export const historySummary = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<s
   )
   const rows = A.map(R.toEntries(groups), ([key, each]): ReadonlyArray<string> => {
     const [run, label] = Str.split("\u0000")(key)
-    const walls = A.getSomes(A.map(each, wallOf))
+    const passed = A.filter(each, ({ ended: end }) => RunOutcome.guards.Passed(end.outcome))
+    const walls = A.getSomes(A.map(passed, wallOf))
     const cpus = A.getSomes(
-      A.map(each, ({ ended: end }) =>
+      A.map(passed, ({ ended: end }) =>
         CpuUsage.match(end.cpu, {
           Measured: ({ time }) => time.pipe(Duration.toMillis, O.some),
           NotMeasured: () => O.none<number>()
@@ -531,19 +551,19 @@ export const historySummary = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<s
       )
     )
     const peaks = A.getSomes(
-      A.map(each, ({ ended: end }) =>
+      A.map(passed, ({ ended: end }) =>
         MemoryUsage.match(end.memory, {
           Measured: ({ peakAnon }) => O.some(bytesOf(peakAnon)),
           NotMeasured: () => O.none<number>()
         })
       )
     )
-    const least = A.getSomes(A.map(each, ({ ended: end }) => O.map(end.host, (host) => bytesOf(host.leastAvailable))))
+    const least = A.getSomes(A.map(passed, ({ ended: end }) => O.map(end.host, (host) => bytesOf(host.leastAvailable))))
     const bytes = (value: number) => sizeText(ByteSize.bytes(Math.round(value)))
     return [
       run ?? "",
       label ?? "-",
-      `${each.length}`,
+      runsText(each),
       spreadText({
         values: A.map(walls, Duration.toMillis),
         text: (value) => wallText(Duration.millis(value)),

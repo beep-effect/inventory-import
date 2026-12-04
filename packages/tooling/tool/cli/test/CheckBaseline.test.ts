@@ -11,12 +11,17 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -29,7 +34,17 @@ import {
   baselineRefusal,
   baselineRounds
 } from "../src/commands/Check/CheckBaseline.schema.ts"
-import { RunLabel } from "../src/commands/Check/CheckRecord.schema.ts"
+import {
+  CheckRecordLine,
+  CheckRecordText,
+  CpuUsage,
+  MemoryUsage,
+  RecordId,
+  RunLabel,
+  RunOutcome,
+  RunSubject
+} from "../src/commands/Check/CheckRecord.schema.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { inGitTree } from "./support/tree.ts"
 
@@ -165,15 +180,80 @@ describe("the baseline command", () => {
         expect(text[0]).toBe(
           "check baseline warm, labelled baseline-2026-12-05: 3 rounds one after another, 1 run in each. Nothing is started (--dry)."
         )
-        expect(text[1]).toMatch(/^ {2}round 1 \(warm-up\): bun run check {2}in .*, label baseline-2026-12-05-warmup$/)
+        expect(text[1]).toMatch(/^ {2}round 1 \(warm-up\): bun run check in .*, label baseline-2026-12-05-warmup$/)
         expect(A.last(text)).toEqual(
           O.some(
-            "Each round takes about 5m (the plan's estimate: this host has recorded no run of the case), so about 15m in all, longer when its copies share the host."
+            "Each round takes about 5m (the plan's estimate: this host has recorded no run of the case that passed), so about 15m in all, longer when its copies share the host."
           )
         )
         const started = yield* Ref.get(seen)
         expect(started).toEqual([])
       })
+    )
+  )
+
+  it.effect("estimates a round from the recorded runs of the case that passed, never one that ended early", () =>
+    inGitTree(
+      baselineTree,
+      Effect.gen(function* () {
+        yield* atOriginMain
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const start = DateTime.makeUnsafe(Date.UTC(2026, 11, 5, 2, 0))
+        // A warm run that passed in 4 minutes, and one interrupted after 10 seconds.
+        const run = (id: string, seconds: number, outcome: RunOutcome) => [
+          CheckRecordLine.cases.Started.make({
+            v: 1,
+            id: RecordId.make(id),
+            pid: 100,
+            startTicks: O.none(),
+            host: "test",
+            ci: false,
+            label: O.none(),
+            subject: RunSubject.cases.Tier.make({ tier: "loop" }),
+            worktree: repo.root,
+            commit: O.none(),
+            args: [],
+            at: start,
+            beside: 0,
+            load: O.none()
+          }),
+          CheckRecordLine.cases.Ended.make({
+            v: 1,
+            id: RecordId.make(id),
+            at: DateTime.addDuration(start, Duration.seconds(seconds)),
+            outcome,
+            cpu: CpuUsage.cases.NotMeasured.make({ reason: "a test" }),
+            memory: MemoryUsage.cases.NotMeasured.make({ reason: "a test" }),
+            host: O.none(),
+            besideMost: 0,
+            turbo: []
+          })
+        ]
+        const lines = [
+          ...run("p-1", 240, RunOutcome.cases.Passed.make({})),
+          ...run("i-1", 10, RunOutcome.cases.Interrupted.make({}))
+        ]
+        // Under .git, so the worktree stays clean for the baseline's refusal of one with changes.
+        const folder = repo.join(repo.root, ".git", "records")
+        yield* fs.makeDirectory(folder, { recursive: true })
+        const written = yield* Effect.forEach(lines, (line) => S.encodeEffect(CheckRecordText)(line), {
+          concurrency: 1
+        })
+        yield* fs.writeFileString(repo.join(folder, "test.ndjson"), `${A.join(written, "\n")}\n`)
+        const built = yield* Layer.build(CheckRecorder.layerAt({ folder, host: "test" }))
+        const { launch } = yield* keepingLaunch
+        const mark = yield* consoleMark
+        yield* checkBaseline({ request: request({ case: "warm", runs: 1 }), dry: true, launch }).pipe(
+          Effect.provideService(CheckRecorder, Context.get(built, CheckRecorder))
+        )
+        const [printed] = yield* linesSince(mark)
+        expect(A.last(A.map(printed, String))).toEqual(
+          O.some(
+            "Each round takes about 4m (the median of 1 recorded run of the case on this host that passed), so about 8m in all, longer when its copies share the host."
+          )
+        )
+      }).pipe(Effect.scoped)
     )
   )
 

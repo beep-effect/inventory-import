@@ -40,7 +40,7 @@ import {
   hostLine
 } from "./CheckBaseline.schema.ts"
 import { historySummary, wallOf } from "./CheckHistory.schema.ts"
-import { HistoryRun, RunLabel, historyRuns, labelVariable } from "./CheckRecord.schema.ts"
+import { HistoryRun, RunLabel, RunOutcome, historyRuns, labelVariable } from "./CheckRecord.schema.ts"
 import { CheckRecorder } from "./CheckRecorder.service.ts"
 import { ProcessMeter } from "./ProcessMeter.service.ts"
 
@@ -118,7 +118,11 @@ const estimateOf = Effect.fnUntraced(function* (
     A.map(
       A.filter(
         historyRuns({ lines: read.lines, alive: () => false }),
-        (run) => HistoryRun.guards.Finished(run) && caseRecords({ case: request.case, subject: run.started.subject })
+        // A run that failed, stopped or was interrupted ended early, so only one that passed says how long a run takes.
+        (run) =>
+          HistoryRun.guards.Finished(run) &&
+          RunOutcome.guards.Passed(run.ended.outcome) &&
+          caseRecords({ case: request.case, subject: run.started.subject })
       ),
       wallOf
     )
@@ -126,11 +130,11 @@ const estimateOf = Effect.fnUntraced(function* (
   return O.match(median(A.map(walls, Duration.toMillis)), {
     onNone: () => ({
       each: caseEstimate(request.case),
-      from: "the plan's estimate: this host has recorded no run of the case"
+      from: "the plan's estimate: this host has recorded no run of the case that passed"
     }),
     onSome: (millis) => ({
       each: Duration.seconds(Math.round(millis / 1000)),
-      from: `the median of ${walls.length} recorded ${walls.length === 1 ? "run" : "runs"} of the case on this host`
+      from: `the median of ${walls.length} recorded ${walls.length === 1 ? "run" : "runs"} of the case on this host that passed`
     })
   })
 })

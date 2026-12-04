@@ -338,6 +338,30 @@ describe("check history's summary", () => {
     const odd = historySummary(runsOf(A.take(lines, 6)))
     expect(odd[1]).toMatch(/ 3 +6m \(5m to 7m\) +600 s/)
   })
+
+  it("takes only the runs that passed into its medians and counts the others beside the runs", () => {
+    const outcomes: ReadonlyArray<readonly [number, RunOutcome]> = [
+      [5, RunOutcome.cases.Passed.make({})],
+      [7, RunOutcome.cases.Passed.make({})],
+      [1, RunOutcome.cases.Failed.make({ code: 3 })],
+      [1, RunOutcome.cases.Interrupted.make({})],
+      [2, RunOutcome.cases.Interrupted.make({})]
+    ]
+    const lines = A.flatMap(outcomes, ([minutes, outcome], index) => [
+      startedLine({ id: `m-${index}`, minute: index * 20 }),
+      endedLine({
+        id: `m-${index}`,
+        minute: index * 20 + minutes,
+        outcome,
+        cpuSeconds: minutes * 100,
+        memory: measured({ anon: minutes, resident: minutes })
+      })
+    ])
+    const summary = historySummary(runsOf(lines))
+    expect(summary[1]).toMatch(
+      /^check \(loop\) +- +5 \(1 failed, 2 interrupted\) +6m \(5m to 7m\) +600 s \(500 s to 700 s\) +6 GiB \(most 7 GiB\) +61 GiB$/
+    )
+  })
 })
 
 describe("the history command", () => {

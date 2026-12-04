@@ -321,7 +321,7 @@ export const baselineDryLines = (input: {
   const lines = A.map(
     children,
     (child) =>
-      `  round ${child.round}${request.atOnce > 1 ? `, copy ${child.copy}` : ""}${child.warmup ? " (warm-up)" : ""}: bun ${A.join(child.words, " ")}  in ${child.cwd}, label ${child.label}${O.match(child.edit, { onNone: () => "", onSome: (line) => `, appending "${line}" to ${baselineFile} and putting its bytes back` })}`
+      `  round ${child.round}${request.atOnce > 1 ? `, copy ${child.copy}` : ""}${child.warmup ? " (warm-up)" : ""}: bun ${A.join(child.words, " ")} in ${child.cwd}, label ${child.label}${O.match(child.edit, { onNone: () => "", onSome: (line) => `, appending "${line}" to ${baselineFile} and putting its bytes back` })}`
   )
   const all = Duration.times(input.each, rounds.length)
   return [
