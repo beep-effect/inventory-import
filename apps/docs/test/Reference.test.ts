@@ -30,7 +30,7 @@ const base = {
 it.effect(
   "publishes the root and the public subpath, with a twin and an agent index",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const model = yield* S.decodeUnknownEffect(DocModel)({
+    const model = yield* S.decodeEffect(DocModel)({
       version: 1,
       generatedBy: "@beep/repo-cli",
       generatedAt: "2026-12-04T12:00:00.000Z",

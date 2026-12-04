@@ -33,6 +33,7 @@
         "shiki": "^3.22.0",
       },
       "devDependencies": {
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "catalog:",
