@@ -42,6 +42,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -191,8 +192,9 @@ export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption
 
 /** The names a component leaves its file under: the names it is exported as, its default export none. */
 const exportedNames = (component: UiComponent): ReadonlyArray<string> =>
-  A.getSomes(
-    A.map(component.exports, (exported) => (ComponentExport.guards.Named(exported) ? O.some(exported.as) : O.none()))
+  A.filterMap(
+    component.exports,
+    Filter.fromPredicateOption((exported) => (ComponentExport.guards.Named(exported) ? O.some(exported.as) : O.none()))
   )
 
 /** Whether a name is the stem, or starts with it. */
@@ -254,15 +256,14 @@ const componentFaults = ({
   readonly stem: string
   readonly components: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> =>
-  A.getSomes(
-    A.map(
-      A.filter(components, (component) => A.isReadonlyArrayNonEmpty(component.exports)),
-      (component) =>
-        O.map(
-          A.findFirst(A.prepend(exportedNames(component), component.name), (name) => !startsWithStem(stem)(name)),
-          (name): ComponentNamesAt =>
-            ComponentNamesAt.Named({ line: component.line, component: name, fault: NameFault.Enum.Prefix })
-        )
+  A.filterMap(
+    A.filter(components, (component) => A.isReadonlyArrayNonEmpty(component.exports)),
+    Filter.fromPredicateOption((component) =>
+      O.map(
+        A.findFirst(A.prepend(exportedNames(component), component.name), (name) => !startsWithStem(stem)(name)),
+        (name): ComponentNamesAt =>
+          ComponentNamesAt.Named({ line: component.line, component: name, fault: NameFault.Enum.Prefix })
+      )
     )
   )
 

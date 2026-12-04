@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -633,7 +634,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         }
         const state = yield* Ref.get(ref)
         const lineIds = A.flatMap([ours, theirs], (one) =>
-          A.flatMap(writesOf({ ...one, fileName: "", after: 0 }).places, (place) => A.fromOption(batchLineId(place)))
+          A.filterMap(writesOf({ ...one, fileName: "", after: 0 }).places, Filter.fromPredicateOption(batchLineId))
         )
         const heldBy = Effect.fnUntraced(function* ({
           organizationId,

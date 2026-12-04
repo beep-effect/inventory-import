@@ -31,6 +31,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -604,7 +605,10 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
     const newest = O.flatMap(R.get(input.latest, name), (text) =>
       O.map(versionOf(text), (version) => ({ text, version }))
     )
-    const comparable = A.getSomes(A.map(uses, (ask) => O.map(versionedOf(ask.spec.value), (now) => ({ ask, now }))))
+    const comparable = A.filterMap(
+      uses,
+      Filter.fromPredicateOption((ask) => O.map(versionedOf(ask.spec.value), (now) => ({ ask, now })))
+    )
     if (A.isReadonlyArrayEmpty(comparable)) {
       return Judgement.Skipped({
         name,

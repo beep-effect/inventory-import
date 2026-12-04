@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import { $I } from "./identity.ts"
@@ -16,7 +17,7 @@ export const stockingColumns = {
   isActive: S.BooleanFromBit.pipe(
     $I.annotate("IsActive", { description: "Whether an item is active, as a stored bit." })
   ),
-  discontinuedOn: S.OptionFromNullOr(S.String).pipe(
+  discontinuedOn: S.OptionFromNullOr(IsoDate).pipe(
     $I.annotate("DiscontinuedOn", { description: "The stored date an item was discontinued, when available." })
   )
 }

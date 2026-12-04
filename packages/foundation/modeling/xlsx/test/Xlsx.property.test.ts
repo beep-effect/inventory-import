@@ -12,6 +12,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -383,8 +384,9 @@ describe("the codecs", () => {
       expect(back).toEqual(items)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       expect(A.map(read.workbook.sheets, (sheet) => [sheet.info.name, sheet.rows.length])).toEqual([["Items", 3]])
-      const counted = A.getSomes(
-        A.map(read.workbook.sheets[0].rows, (row) =>
+      const counted = A.filterMap(
+        read.workbook.sheets[0].rows,
+        Filter.fromPredicateOption((row) =>
           A.findFirst(row.cells, (cell) => cell.column === 3 && cell.value.kind === "Date")
         )
       )

@@ -378,6 +378,7 @@ copied tests included, with no override.
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.

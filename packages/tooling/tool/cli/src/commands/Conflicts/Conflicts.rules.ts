@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -88,7 +89,7 @@ export const censusLines: {
   (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line>
 } = dual(2, (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line> => {
   const conflicted = A.filter(merges, (merge) => A.isReadonlyArrayNonEmpty(merge.files))
-  const days = A.take(counted(A.map(conflicted, (merge) => merge.day)), 3)
+  const days = A.take(counted(A.map(conflicted, (merge) => DateTime.formatIsoDateUtc(merge.day))), 3)
   const single = A.filter(conflicted, (merge) => A.length(merge.files) === 1)
   const singleWorst = A.take(counted(A.flatMap(single, (merge) => merge.files)), 1)
   const pairs = A.flatMap(conflicted, (merge) => A.dedupe(merge.files))
@@ -134,6 +135,8 @@ export const targetLines = (input: {
     err(
       `conflicts census FAIL  ${A.length(missed)} of the ${A.length(counted)} merges after ${input.after} conflicted in bookkeeping only${short}: a file two unrelated lanes both edit is left, at:`
     ),
-    ...A.map(missed, (merge) => err(`  ${merge.commit} (${merge.day}): ${A.join(merge.files, ", ")}`))
+    ...A.map(missed, (merge) =>
+      err(`  ${merge.commit} (${DateTime.formatIsoDateUtc(merge.day)}): ${A.join(merge.files, ", ")}`)
+    )
   ]
 }

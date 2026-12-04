@@ -7,11 +7,13 @@
  */
 
 import type * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { SessionBriefingReads } from "./Briefing.schema.ts"
 import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -125,6 +127,11 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     file: S.optionalKey(S.NonEmptyString).pipe(S.annotateKey({ description: "The source-relative transcript path" })),
     worktree: TextSetting.pipe(S.annotateKey({ description: "The working directory, when recorded" })),
     branch: TextSetting.pipe(S.annotateKey({ description: "The git branch, when recorded" })),
+    briefingReads: SessionBriefingReads.pipe(
+      S.annotateKey({ description: "Briefing subjects and coverage when the harness's tool evidence was read" }),
+      S.OptionFromOptionalNullOr,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     settings: RunSettings.pipe(S.annotateKey({ description: "The run's settings" })),
     startedAt: at,
     parsedBy,
@@ -143,6 +150,7 @@ export declare namespace WitnessSession {
     readonly file?: string
     readonly worktree: TextSetting.Encoded
     readonly branch: TextSetting.Encoded
+    readonly briefingReads?: SessionBriefingReads.Encoded | null | undefined
     readonly settings: RunSettings.Encoded
     readonly startedAt: string
     readonly parsedBy: string

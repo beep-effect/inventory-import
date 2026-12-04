@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
@@ -775,11 +776,9 @@ export const takeBackStep: {
       : confirm
   )
   const { removed, restored, kept } = takeBackCounts(
-    A.getSomes(
-      A.map(
-        A.filter(confirms, (confirm) => isMarked(confirm.id) && confirm.organizationId === org),
-        (confirm) => confirm.takeBack
-      )
+    A.filterMap(
+      A.filter(confirms, (confirm) => isMarked(confirm.id) && confirm.organizationId === org),
+      Filter.fromPredicateOption((confirm) => confirm.takeBack)
     )
   )
   const said = Activity.make({

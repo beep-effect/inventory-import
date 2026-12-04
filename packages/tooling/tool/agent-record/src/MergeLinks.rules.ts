@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -80,7 +81,7 @@ export const sessionMergeLinks = (input: {
   readonly observations: ReadonlyArray<Observation>
   readonly sessions: ReadonlyArray<Session>
 }) => {
-  const branchCounts = A.groupBy(A.getSomes(A.map(input.observations, branchKey)), (key) => key)
+  const branchCounts = A.groupBy(A.filterMap(input.observations, Filter.fromPredicateOption(branchKey)), (key) => key)
   const links: Array<Link> = []
   let witnessed = 0
   let claimedOnly = 0
@@ -91,7 +92,10 @@ export const sessionMergeLinks = (input: {
       observation.headBranch,
       (name) => single && O.contains(observation.headRepository, observation.merge.repository) && !forbiddenBranch(name)
     )
-    const found = A.getSomes(A.map(input.sessions, (session) => linkFor({ session, observation, branch })))
+    const found = A.filterMap(
+      input.sessions,
+      Filter.fromPredicateOption((session) => linkFor({ session, observation, branch }))
+    )
     for (const link of found) links.push(link)
     if (A.some(found, (link) => A.some(link.evidence, (one) => EvidenceKind.is.GitFact(one.kind)))) witnessed++
     else if (A.isReadonlyArrayNonEmpty(found)) claimedOnly++

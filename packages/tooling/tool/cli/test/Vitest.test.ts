@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -111,7 +112,9 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run(Vitest.Request.make({ copy, files: ["test/a.test.ts"], nice: 0, limit: 20 }))
+        const answer = yield* vitest.run(
+          Vitest.Request.make({ copy, files: ["test/a.test.ts"], nice: 0, limit: Duration.seconds(20) })
+        )
         expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 0).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
         expect(Str.trim(answer.tail)).toBe("ran test/a.test.ts")
@@ -129,7 +132,7 @@ describe("the mutants' Vitest service", () => {
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
         const answer = yield* vitest.run(
-          Vitest.Request.make({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: 20 })
+          Vitest.Request.make({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: Duration.seconds(20) })
         )
         expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 1).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
@@ -156,7 +159,7 @@ describe("the mutants' Vitest service", () => {
           const vitest = Context.get(services, Vitest)
           const copy = repo.join(repo.root, "copy")
           const fiber = yield* vitest
-            .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
+            .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: Duration.seconds(2) }))
             .pipe(Effect.forkChild)
           yield* Deferred.await(started)
           yield* TestClock.adjust("1999 millis")
@@ -194,7 +197,7 @@ describe("the mutants' Vitest service", () => {
               }).pipe(Effect.ignore)
         )
         const fiber = yield* vitest
-          .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
+          .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: Duration.seconds(2) }))
           .pipe(Effect.forkScoped)
         // Wait for the real process to print and publish its PIDs before moving the run's clock.
         const pids = yield* TestClock.withLive(waitForReady(ready).pipe(Effect.timeout("8 seconds")))

@@ -5,6 +5,8 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -19,7 +21,7 @@ import { blameLines, laterGoalStep } from "./Rework.rules.ts"
 import type { EnrolledHistory } from "./Units.task.ts"
 import { enrolledHistory, unitsAt } from "./Units.task.ts"
 
-const windowSeconds = 30 * 24 * 60 * 60
+const observationWindow = Duration.days(30)
 
 interface Window {
   readonly tip: string
@@ -34,28 +36,29 @@ const windowAt = Effect.fn("rework.window")(function* ({
   offset,
   history
 }: EnrolledHistory): Effect.fn.Return<Window, RepoError> {
-  const log = yield* git("log", "--first-parent", "--format=%H %ct", main)
-  const dates: Record<string, number> = {}
+  const log = yield* git("log", "--first-parent", "--format=%H %cI", main)
+  const dates: Record<string, DateTime.Utc> = {}
   for (const line of Str.split(Str.trim(log), "\n")) {
-    const [sha, seconds] = Str.split(line, " ")
-    dates[sha] = Number(seconds)
+    const [sha, iso] = Str.split(line, " ")
+    const at = S.decodeUnknownOption(S.DateTimeUtcFromString)(iso)
+    if (O.isSome(at)) dates[sha] = at.value
   }
   const start = dates[merge]
   if (start === undefined) return yield* RepoError.make({ path: "rework", message: "Missing commit time." })
-  const end = start + windowSeconds
+  const end = DateTime.addDuration(start, observationWindow)
   const later = A.reverse(A.take(history, offset))
   const successors: Record<string, string> = {}
   let tip: string = merge
   let previous: string = merge
   for (const sha of later) {
     const when = dates[sha]
-    if (when !== undefined && when >= start && when <= end) {
+    if (when !== undefined && DateTime.between(when, { minimum: start, maximum: end })) {
       successors[previous] = sha
       tip = sha
     }
     previous = sha
   }
-  return { tip, successors, complete: (dates[main] ?? start) >= end }
+  return { tip, successors, complete: DateTime.isGreaterThanOrEqualTo(dates[main] ?? start, end) }
 })
 
 const blamePath = Effect.fn("rework.blamePath")(function* (input: {

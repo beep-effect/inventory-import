@@ -160,7 +160,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
   pinnedOn
 }: {
   readonly commit: string
-  readonly pinnedOn: string
+  readonly pinnedOn: DateTime.Utc
 }): Effect.fn.Return<Pin, RepoError, AlchemyRegistry | Deflate | Repo | Digest.Digest> {
   const repo = yield* Repo
   const deflate = yield* Deflate
@@ -472,7 +472,7 @@ const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   readonly installed: Ref.Ref<boolean>
 }): Effect.fn.Return<void, RepoError, Needs | Scope.Scope> {
   const pinnedOn = yield* Effect.map(DateTime.now, (now) =>
-    DateTime.formatIsoDate(DateTime.setZone(now, DateTime.zoneMakeLocal()))
+    DateTime.removeTime(DateTime.setZone(now, DateTime.zoneMakeLocal()))
   )
   yield* Console.error(`1. The build of commit ${commit}, checked against the hashes in its addresses`)
   const pin = yield* fetchPin({ commit, pinnedOn })

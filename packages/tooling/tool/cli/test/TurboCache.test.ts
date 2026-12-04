@@ -15,6 +15,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -137,7 +138,13 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const workspaces = yield* repo.workspaces
       const packages = yield* Effect.filter(workspaces, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")))
       const models = A.sort(
-        A.map(A.getSomes(A.map(packages, (pkg) => pkg.manifest.name)), (name) => `${name}#docs:model`),
+        A.map(
+          A.filterMap(
+            packages,
+            Filter.fromPredicateOption((pkg) => pkg.manifest.name)
+          ),
+          (name) => `${name}#docs:model`
+        ),
         Str.Order
       )
       const files = yield* turboFiles

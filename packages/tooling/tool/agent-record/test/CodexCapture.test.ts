@@ -18,12 +18,15 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
 import { CaptureMethod, ErasedSession, Manifest } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { SessionKey, WitnessSession } from "@beep/agent-record-model/Witness"
 import type {
   LedgerUnreadable,
   OutboxUnwritable,
@@ -38,6 +41,7 @@ import { CodexPage } from "../src/CodexCapture.schema.ts"
 import { makeCodexReader } from "../src/CodexReader.service.ts"
 import { parseCodex } from "../src/CodexWitness.task.ts"
 import { sessionErasePlan } from "../src/Erase.rules.ts"
+import { openParquet, writePartition } from "../src/Parquet.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
 
@@ -53,7 +57,7 @@ const database = (file: string) =>
     (db) => Effect.sync(() => db.close())
   )
 
-type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
+type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 type Fails =
   | PlatformError.PlatformError
   | S.SchemaError
@@ -92,7 +96,64 @@ layer(services)("Codex capture", (it) => {
       const rolloutFolder = path.join(directory, "sessions")
       const rollout = path.join(rolloutFolder, "rollout-2031-05-05-in.jsonl")
       yield* fs.makeDirectory(rolloutFolder)
-      yield* fs.writeFileString(rollout, '{"type":"session_meta","payload":{"id":"in"}}\n')
+      const response = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+        repository,
+        subject: { kind: "Package", name: "@example/legacy" },
+        through: "c6e126596ab38cc5545ce99b0dad57cc33101517",
+        builtAt: "2031-05-05T00:00:00Z",
+        events: [],
+        eventCount: 0,
+        coverage: { unreadSessions: 0, unlinkedMerges: 0 }
+      })
+      const rolloutEvents = [
+        { type: "session_meta", payload: { id: "in" } },
+        {
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "get_briefing",
+            namespace: "mcp__agent-briefings",
+            call_id: "legacy",
+            arguments: '{"kind":"Package","name":"@example/legacy"}'
+          }
+        },
+        { type: "response_item", payload: { type: "function_call_output", call_id: "legacy", output: response } },
+        {
+          type: "event_msg",
+          payload: {
+            type: "item_completed",
+            item: {
+              type: "McpToolCall",
+              server: "agent-briefings",
+              tool: "get_briefing",
+              status: "completed",
+              arguments: { kind: "Skill", name: "sample-skill" },
+              result: { isError: false }
+            }
+          }
+        },
+        {
+          type: "event_msg",
+          payload: {
+            type: "item_completed",
+            item: {
+              type: "McpToolCall",
+              server: "agent-briefings",
+              tool: "get_briefing",
+              status: "failed",
+              arguments: { kind: "Skill", name: "failed-skill" }
+            }
+          }
+        }
+      ]
+      const rolloutLines = yield* Effect.forEach(
+        rolloutEvents,
+        (event) => S.encodeEffect(S.fromJsonString(S.Unknown))(event),
+        {
+          concurrency: 1
+        }
+      )
+      yield* fs.writeFileString(rollout, A.join([...rolloutLines, ""], "\n"))
       state.prepare("UPDATE threads SET rollout_path = ? WHERE id = 'in'").run(rollout)
       const reader = yield* makeCodexReader({ directory, enrollment })
       const sources = yield* reader.sources(toEnrollment(enrollment))
@@ -123,7 +184,7 @@ layer(services)("Codex capture", (it) => {
         {
           session: { harness: "Codex", sessionId: "in" },
           settings: { modelAsked: { value: "synthetic-model" }, effort: { value: "medium" } },
-          parsedBy: "codex@1"
+          parsedBy: "codex@2"
         }
       ])
 
@@ -137,6 +198,32 @@ layer(services)("Codex capture", (it) => {
       const sessions = yield* repositorySessions({ repository, tables: path.join(data, "tables") })
       expect(sessions).toHaveLength(1)
       expect(sessions[0]?.evidence).toHaveLength(4)
+      const old = WitnessSession.make({
+        ...O.getOrThrow(A.head(sessions)),
+        session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
+        briefingReads: O.none()
+      })
+      const json = yield* S.encodeEffect(WitnessSession.pipe(S.Array, S.fromJsonString))([old])
+      const connection = yield* openParquet()
+      yield* writePartition({
+        connection,
+        table: "session",
+        json,
+        file: path.join(data, "tables", "session", "date=2031-05-05", "fixture-old.parquet")
+      })
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const report = (args: ReadonlyArray<string>) =>
+        spawner.string(
+          ChildProcess.make("bun", ["run", "beep", "agents", "briefing-reads", "--data", data, ...args], {
+            cwd: path.resolve(import.meta.dirname, "../../../../..")
+          })
+        )
+      const sessionReport = yield* report(["in"])
+      expect(sessionReport).toContain("- Skill sample-skill")
+      expect(sessionReport).toContain("- Package @example/legacy")
+      expect(sessionReport).not.toContain("failed-skill")
+      const dayReport = yield* report(["--day", "2031-05-05"])
+      expect(dayReport).toContain("1 sessions with readable tool calls, 1 with unread or unavailable tool calls.")
 
       const idle = yield* run
       expect(idle).toMatchObject({ covered: 0, idle: 5, segments: 0 })

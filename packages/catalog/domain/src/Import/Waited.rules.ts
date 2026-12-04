@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -427,8 +428,9 @@ export const decidedSince = (
     partial: A.filter(kept, (entry) => entry.count > entry.rows.length),
     all: input.takenBack
   }
-  return A.getSomes(
-    A.map(R.toEntries(input.over), ([rowId, named]) => {
+  return A.filterMap(
+    R.toEntries(input.over),
+    Filter.fromPredicateOption(([rowId, named]) => {
       const stored = R.get(input.stored, rowId)
       const made = madeOnOf(input.madeOn, rowId)
       const theirs = O.some(

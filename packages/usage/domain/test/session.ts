@@ -21,6 +21,7 @@ import * as Headers from "effect/http/Headers"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -30,11 +31,23 @@ import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceT
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
 /** Three people: an editor and a viewer of one organization, and an admin of another. */
-export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
-export const vic: Actor = Actor.make({ organizationId: "org_prairie", memberId: "vic", role: "viewer" })
-export const hal: Actor = Actor.make({ organizationId: "org_harbor", memberId: "hal", role: "admin" })
+export const ana: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_prairie"),
+  memberId: MemberId.make("ana"),
+  role: "editor"
+})
+export const vic: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_prairie"),
+  memberId: MemberId.make("vic"),
+  role: "viewer"
+})
+export const hal: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_harbor"),
+  memberId: MemberId.make("hal"),
+  role: "admin"
+})
 
-const people = HashMap.make(["ana", ana], ["vic", vic], ["hal", hal])
+const people = HashMap.make([ana.memberId, ana], [vic.memberId, vic], [hal.memberId, hal])
 
 /** The header a test call names its person in. */
 const header = "x-test-person"
@@ -45,7 +58,9 @@ export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
 /** `Session` as the tests run it: the person the header names, or `NotSignedIn`. */
 export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
   O.match(
-    O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)),
+    O.flatMap(Headers.get(headers, header), (name) =>
+      O.flatMap(MemberId.makeOption(name), (id) => HashMap.get(people, id))
+    ),
     {
       onNone: () => Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })),
       onSome: (actor) => Effect.provideService(effect, CurrentActor, actor)
@@ -71,7 +86,7 @@ export interface RosterShape {
   /** Takes `actor` off the record: a guarded read notices at its key's next change. */
   readonly remove: (actor: Actor) => Effect.Effect<void>
   /** Whether the record still holds this member. */
-  readonly has: (memberId: string) => Effect.Effect<boolean>
+  readonly has: (memberId: MemberId) => Effect.Effect<boolean>
 }
 
 /** The organization's record as the tests keep it (`RosterShape`). */

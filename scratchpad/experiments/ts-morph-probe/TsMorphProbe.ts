@@ -6,10 +6,12 @@
  * imported), and it counts the type-checker's errors on the file.
  */
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as PathFilter from "effect/PathFilter"
 import * as Str from "effect/String"
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
@@ -74,11 +76,14 @@ export interface ProbeResult {
   readonly millis: number
 }
 
-const isOwnSource = (file: string): boolean =>
-  (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
-  !Str.endsWith(".d.ts")(file) &&
-  /(^|\/)src\//.test(file) &&
-  !/(^|\/)node_modules\//.test(file)
+const ownSources = PathFilter.select([
+  "**/src/**/*.ts",
+  "**/src/**/*.tsx",
+  PathFilter.exclude("**/*.d.ts", { subtree: "self" }),
+  "!**/node_modules/**"
+], { dot: true })
+
+const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 
 const gitFiles = (root: string, pathspec: ReadonlyArray<string>): ReadonlyArray<string> =>
   pipe(
@@ -278,8 +283,7 @@ const readFile = (file: SourceFile, project: Project, projectName: string, root:
 }
 
 /** Run the probe over the repository at `root`. */
-export const probe = (root: string): ProbeResult => {
-  const started = Date.now()
+const probe = (root: string): Omit<ProbeResult, "millis"> => {
   const kit = kitFiles(root)
   const packages = packageDirs(root)
   const readings: Array<FileReading> = []
@@ -327,12 +331,12 @@ export const probe = (root: string): ProbeResult => {
     files,
     kitFilesLeftOut: kit.length,
     readings,
-    failures,
-    millis: Date.now() - started
+    failures
   }
 }
 
 /** The probe as an Effect, for the test. */
 export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (root: string) {
-  return yield* Effect.sync(() => probe(root))
+  const [elapsed, result] = yield* Effect.timed(Effect.sync(() => probe(root)))
+  return { ...result, millis: Math.trunc(Duration.toMillis(elapsed)) }
 })

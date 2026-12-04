@@ -24,6 +24,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -301,7 +302,7 @@ export const headersBroken: {
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   const statements = A.isArray(program["body"]) ? A.filter(program["body"], isNode) : []
   const comments = A.sort(
-    A.filter(A.getSomes(A.map(read.comments, asComment)), (comment) => !isToolDirective(comment)),
+    A.filter(A.filterMap(read.comments, Filter.fromPredicateOption(asComment)), (comment) => !isToolDirective(comment)),
     Order.mapInput(Order.Number, (comment: Comment) => comment.start)
   )
   const before = (at: number) => A.filter(comments, (comment) => comment.start < at)

@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -192,7 +193,7 @@ const exportTarget = (input: {
   const exact = R.get(exports, key)
   if (O.isSome(exact)) return exact
   const matching = A.filter(
-    A.getSomes(A.map(R.keys(exports), (pattern) => patternOf(pattern))),
+    A.filterMap(R.keys(exports), Filter.fromPredicateOption(patternOf)),
     ({ before, after }) =>
       Str.startsWith(before)(key) &&
       Str.endsWith(after)(key) &&
@@ -286,10 +287,9 @@ const make = Effect.gen(function* () {
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
       // A match with no capture names nothing, and is never followed.
-      const named = A.getSomes(
-        A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
-          A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr)))
-        )
+      const named = A.filterMap(
+        A.fromIterable(Str.matchAll(specifiers)(text)),
+        Filter.fromPredicateOption((match) => A.findFirst(A.drop(match, 1), O.fromUndefinedOr))
       )
       const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
         concurrency: 1

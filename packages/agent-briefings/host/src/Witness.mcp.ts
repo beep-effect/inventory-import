@@ -1,5 +1,5 @@
 /**
- * Expose exactly one read-only tool on the harness's stdio connection.
+ * Serve the two read-only tools on the harness's stdio connection.
  *
  * @packageDocumentation
  */
@@ -11,6 +11,7 @@ import * as McpServer from "effect/ai/McpServer"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
 
+import { Briefing, BriefingSubject } from "@beep/agent-record-model/Briefing"
 import type { WitnessSqlShape } from "@beep/agent-record-model/WitnessSql"
 import { WitnessSqlRefused, WitnessSqlRequest, WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
 
@@ -23,6 +24,14 @@ const toolkit = Toolkit.make(
     failure: WitnessSqlRefused
   })
     .annotate(Tool.Readonly, true)
+    .annotate(Tool.OpenWorld, false),
+  Tool.make("get_briefing", {
+    description: "Read the prebuilt briefing for a package or skill in this repository.",
+    parameters: BriefingSubject,
+    success: Briefing,
+    failure: WitnessSqlRefused
+  })
+    .annotate(Tool.Readonly, true)
     .annotate(Tool.OpenWorld, false)
 )
 
@@ -31,11 +40,17 @@ const toolkit = Toolkit.make(
  *
  * @category programs
  */
-export const serveWitness = (reader: WitnessSqlShape) =>
+export const serveWitness = (
+  reader: WitnessSqlShape & {
+    readonly briefing: (subject: BriefingSubject) => Effect.Effect<Briefing, WitnessSqlRefused>
+  }
+) =>
   McpServer.layerStdio({
     name: "agent-briefings",
     version: "0.0.0",
     protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26, McpProtocol.v2024_11_05],
     onStdinEnd: "interrupt",
-    registrations: McpServer.toolkit(toolkit).pipe(Layer.provide(toolkit.toLayer({ witness_sql: reader.query })))
+    registrations: McpServer.toolkit(toolkit).pipe(
+      Layer.provide(toolkit.toLayer({ witness_sql: reader.query, get_briefing: reader.briefing }))
+    )
   }).pipe(Layer.launch, Effect.asVoid)

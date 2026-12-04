@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -271,8 +272,9 @@ export const writeTurtle = Effect.fnUntraced(function* (
       const subjects = A.sort(A.dedupe(A.map(section, (triple) => triple.subject)), byCodePoint)
       return A.map(subjects, (subject) => {
         const own = A.filter(section, (triple) => triple.subject === subject)
-        const lines = A.getSomes(
-          A.map(projection.predicates, (predicate) => {
+        const lines = A.filterMap(
+          projection.predicates,
+          Filter.fromPredicateOption((predicate) => {
             const objects = pipe(
               A.filter(own, (triple) => triple.predicate === predicate),
               A.map((triple) => triple.object),

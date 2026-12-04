@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { CalendarDay, calendarDayFromParts } from "@beep/schema/LocalDate"
@@ -40,9 +42,41 @@ const DayFromYear1000 = S.declare(isDayFromYear1000).pipe(
   })
 )
 
-/** A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database. */
-export const IsoDate = CalendarDay.pipe(
-  S.decodeTo(DayFromYear1000),
+const DayText = CalendarDay.pipe(S.decodeTo(DayFromYear1000))
+const fromDayText = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
+const UtcDay = S.declare(
+  (at: unknown): at is DateTime.Utc =>
+    DateTime.isDateTime(at) &&
+    DateTime.isUtc(at) &&
+    DateTime.getPartUtc(at, "year") >= firstYear &&
+    DateTime.getPartUtc(at, "year") <= 9999 &&
+    DateTime.Equivalence(at, DateTime.startOf(at, "day"))
+).pipe(
+  $I.annotate("UtcDay", {
+    description: "Midnight UTC on a calendar day from year 1000 to 9999",
+    toCodecArbitrary: () =>
+      S.link<DateTime.Utc>()(DayText, {
+        decode: SchemaGetter.transform(fromDayText),
+        encode: SchemaGetter.transform(DateTime.formatIsoDateUtc)
+      })
+  })
+)
+
+/**
+ * A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database.
+ *
+ * **Details**
+ *
+ * The decoded value holds midnight UTC on the written day.
+ */
+export const IsoDate = DayText.pipe(
+  S.decodeTo(
+    UtcDay,
+    SchemaTransformation.transform({
+      decode: fromDayText,
+      encode: DateTime.formatIsoDateUtc
+    })
+  ),
   $I.annotate("IsoDate", {
     description:
       "A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database."
@@ -55,12 +89,12 @@ export declare namespace IsoDate {
   export type Encoded = string
 }
 
-const decodeIsoDate = S.decodeOption(IsoDate)
+const decodeDay = S.decodeOption(IsoDate)
 
 /**
  * The ISO date for a year, month and day, or none when there is no such day or its year is before 1000.
  *
- * @example isoDate({ year: 2026, month: 3, day: 4 }) // O.some("2026-03-04")
+ * @example O.map(isoDate({ year: 2026, month: 3, day: 4 }), DateTime.formatIsoDateUtc) // O.some("2026-03-04")
  * @example isoDate({ year: 2026, month: 2, day: 30 }) // O.none()
  * @example isoDate({ year: 24, month: 3, day: 4 }) // O.none()
  */
@@ -68,4 +102,4 @@ export const isoDate = (input: {
   readonly year: number
   readonly month: number
   readonly day: number
-}): O.Option<IsoDate> => O.flatMap(calendarDayFromParts(input), decodeIsoDate)
+}): O.Option<IsoDate> => O.flatMap(calendarDayFromParts(input), decodeDay)

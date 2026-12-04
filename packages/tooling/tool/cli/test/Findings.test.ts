@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -448,7 +450,7 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   ],
   More: [StrictFinding.cases.More.make({ count: 213 }), "out:     and 213 more (--all lists them)"],
   Total: [
-    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: 1.6 }),
+    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: Duration.seconds(1.6) }),
     "out: Total: 283, ceiling 283 (1.6 s)."
   ],
   Above: [
@@ -1035,7 +1037,12 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
     'err: docs:check FAIL  docs/log.md:3 heads a group of log.md with "May", which is no date: each level-two heading is a\n    day written YYYY-MM-DD (OKF 0.3, §9; docs/laws.md).'
   ],
   LogOrder: [
-    OkfFinding.cases.LogOrder.make({ file: "docs/log.md", line: 7, date: "2026-12-03", previous: "2026-12-01" }),
+    OkfFinding.cases.LogOrder.make({
+      file: "docs/log.md",
+      line: 7,
+      date: DateTime.makeUnsafe("2026-12-03"),
+      previous: DateTime.makeUnsafe("2026-12-01")
+    }),
     "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; docs/laws.md)."
   ],
   NothingRead: [

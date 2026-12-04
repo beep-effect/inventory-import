@@ -24,6 +24,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -58,7 +59,7 @@ export interface HostBudgetShape {
 }
 
 /** How long a run's file counts when its process is still alive: no check runs this long. */
-const runLifetimeMillis = 2 * 60 * 60 * 1000
+const runLifetime = Duration.hours(2)
 
 /**
  * The host a check runs on, as far as how wide the run may go.
@@ -140,15 +141,17 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const going = Effect.fnUntraced(function* (input: {
         readonly folder: string
         readonly name: string
-        readonly now: number
+        readonly now: DateTime.Utc
       }): Effect.fn.Return<boolean> {
         const file = path.join(input.folder, input.name)
         const pid = O.flatMap(A.head(Str.split("-")(input.name)), S.decodeOption(S.NumberFromString.check(S.isInt())))
         const modified = yield* fs.stat(file).pipe(
-          Effect.map((info) => O.map(info.mtime, (date) => date.getTime())),
-          Effect.orElseSucceed(() => O.none<number>())
+          Effect.map((info) => O.flatMap(info.mtime, S.decodeOption(S.DateTimeUtcFromDate))),
+          Effect.orElseSucceed(() => O.none<DateTime.Utc>())
         )
-        const young = O.exists(modified, (millis) => input.now - millis < runLifetimeMillis)
+        const young = O.exists(modified, (modifiedAt) =>
+          Duration.isLessThan(DateTime.distance(modifiedAt, input.now), runLifetime)
+        )
         const counted = young && O.isSome(pid) && (yield* alive(pid.value))
         if (!counted)
           yield* fs
@@ -186,8 +189,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
             )
         )
         const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
-        const started = yield* DateTime.now
-        const now = DateTime.toEpochMillis(started)
+        const now = yield* DateTime.now
         const runs = yield* Effect.filter(names, (name) => going({ folder, name, now }), { concurrency: 1 })
         return Math.max(1, runs.length)
       }).pipe(Effect.withSpan("HostBudget.joined"))

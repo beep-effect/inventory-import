@@ -186,6 +186,20 @@ describe("saying a failure", () => {
     }
   })
 
+  it("gives the screen's refusal first and falls through to the same request's problems when it declines", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const error = HttpApiError.BadRequestProblem.make({ errors: [{ path: ["payload", "action"], message: "Refused" }] })
+    const fields = { action: "Action" }
+    const words = { title: "This action is unavailable", sentence: "Choose another action." }
+    const refusal = vi.fn(() => O.some(words))
+
+    expect(sayError(error, { fields, refusal })).toEqual({ ...words, problems: [], reference: O.none() })
+    expect(refusal).toHaveBeenCalledExactlyOnceWith(error)
+    expect(sayError(error, { fields, refusal: O.none }).sentence).toBe(
+      "Action was not accepted. Check it and try again."
+    )
+  })
+
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     expect(

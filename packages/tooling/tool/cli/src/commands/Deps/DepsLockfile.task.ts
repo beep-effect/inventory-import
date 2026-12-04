@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -155,8 +156,9 @@ export const fileTargets: {
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
   ): ReadonlyArray<string> =>
-    A.flatMap(R.values(dependencies), (spec) =>
-      A.map(O.toArray(S.decodeUnknownOption(FileSpec)(spec)), (path) => join(dir, path))
+    A.filterMap(
+      R.values(dependencies),
+      Filter.fromPredicateOption((spec) => O.map(S.decodeUnknownOption(FileSpec)(spec), (path) => join(dir, path)))
     )
 )
 

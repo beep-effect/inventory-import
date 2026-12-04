@@ -6,9 +6,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { Entry, Made, MessageText, sourceHashOf } from "@beep/locale/Entry"
+import { Entry, Made, MessageText, modelEntry, sourceHashOf } from "@beep/locale/Entry"
 
 const text = new TestSchema.Asserts(MessageText)
 
@@ -42,13 +43,14 @@ describe("sourceHashOf", () => {
 
 describe("Entry", () => {
   const entry = new TestSchema.Asserts(Entry)
-  const made = Made.cases.Model.make({ model: "a-model", on: "2026-03-04" })
-  const encoded: Entry.Encoded = {
+  const made = Made.cases.Model.make({ model: "a-model", on: DateTime.makeUnsafe("2024-02-29T00:00:00.000Z") })
+  const encoded = modelEntry({
     text: "{$field} está vacío.",
     sourceHash: "6d18715b9cf6e83c17cd53fd745253563b53269f008c7caa6e3429affd5fe538",
-    made,
+    model: "a-model",
+    on: "2024-02-29",
     reviewed: false
-  }
+  })
   const decoded = Entry.make({
     text: MessageText.make("{$field} está vacío."),
     sourceHash: sourceHashOf("{$field} is empty."),

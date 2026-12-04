@@ -96,7 +96,7 @@ describe("an item row", () => {
       assertSome(item.dimensions, dimensions.value)
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
       const gone = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
-      expect(storedItem(gone).stocking).toEqual({ kind: "Discontinued", on: "2025-02-26" })
+      expect(storedItem(gone).stocking).toEqual({ kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") })
       const paused = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0 })
       expect(storedItem(paused).stocking).toEqual({ kind: "Inactive" })
     })

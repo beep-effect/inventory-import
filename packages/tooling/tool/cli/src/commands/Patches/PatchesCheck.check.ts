@@ -19,9 +19,11 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -590,18 +592,20 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   )
   // A test is one patch's: the first to name it keeps it, and each later one is told whose it is.
   const naming = A.flatMap(sets, (set) =>
-    A.flatMap(set.patches, (file) =>
-      O.toArray(
+    A.filterMap(
+      set.patches,
+      Filter.fromPredicateOption((file) =>
         O.map(patchHeader(file.read), (header) => ({ patch: file.file, test: `${patchesFolder}/${header.test}` }))
       )
     )
   )
-  const shared = A.flatMap(naming, (one, index) =>
-    O.toArray(
+  const shared = A.filterMap(naming, (one, index) =>
+    Result.fromOption(
       O.map(
         A.findFirst(A.take(naming, index), (earlier) => earlier.test === one.test),
         (earlier) => cases.SharedTest.make({ patch: one.patch, test: one.test, first: earlier.patch })
-      )
+      ),
+      () => undefined
     )
   )
   const waiting = yield* notWaiting()

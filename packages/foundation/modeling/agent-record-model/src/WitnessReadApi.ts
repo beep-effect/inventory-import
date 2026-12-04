@@ -11,6 +11,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 
+import { Briefing } from "./Briefing.schema.ts"
 import type { RepositoryName as Repository } from "./Common.schema.ts"
 import { RepositoryName, Sha256 } from "./Common.schema.ts"
 import { EvidencePage, WitnessGeneration } from "./RebuildApi.ts"
@@ -80,6 +81,11 @@ export const witnessReadGroup = HttpApiGroup.make("witness").add(
     success: WitnessGeneration,
     error: [...errors, HttpApiError.Conflict]
   }),
+  HttpApiEndpoint.get("briefing", "/witness/briefing", {
+    query: { repository: RepositoryName, generation, ...Briefing.fields.subject.fields },
+    success: Briefing,
+    error: [...errors, HttpApiError.Conflict, HttpApiError.NotFound]
+  }),
   HttpApiEndpoint.get("list", "/witness/partitions", {
     query: { repository: RepositoryName, generation, cursor: S.optionalKey(S.String) },
     success: EvidencePage,
@@ -99,3 +105,15 @@ export const witnessReadGroup = HttpApiGroup.make("witness").add(
  */
 export const witnessRepositoryPrefix = (input: { readonly generation: string; readonly repository: Repository }) =>
   `witness/${input.generation}/reader/${Hex.encode(new TextEncoder().encode(input.repository))}/`
+
+/**
+ * Locate one briefing alongside its generation, outside the SQL partition listing.
+ *
+ * @category converting
+ */
+export const briefingKey = (input: {
+  readonly generation: string
+  readonly repository: Repository
+  readonly subject: Briefing["subject"]
+}) =>
+  `witness/${input.generation}/briefings/${Hex.encode(new TextEncoder().encode(input.repository))}/${input.subject.kind}/${Hex.encode(new TextEncoder().encode(input.subject.name))}.json`

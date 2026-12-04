@@ -5,12 +5,12 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
+import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
+import type * as Path from "effect/Path"
 import * as Str from "effect/String"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -21,7 +21,7 @@ import { WitnessRow } from "@beep/agent-record-model/Witness"
 
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
-import { readSessionWitness } from "./Parquet.task.ts"
+import { localWitnessPointer, readSessionWitness } from "./Parquet.task.ts"
 import { sessionTrace } from "./SessionTrace.rules.ts"
 import { openViewer } from "./Viewer.task.ts"
 
@@ -44,12 +44,7 @@ export const viewCommand = Command.make(
     FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom
   > {
     const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const dataDirectory = yield* O.match(data, {
-      onSome: Effect.succeed,
-      onNone: () => Config.String("HOME").pipe(Effect.map((home) => path.join(home, ".local", "share", "agent-record")))
-    })
-    const tables = path.resolve(dataDirectory, "tables")
+    const tables = yield* localWitnessPointer(data)
     const generation = yield* fs.realPath(tables).pipe(
       Effect.mapError(() =>
         ViewStopped.make({

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -108,12 +109,12 @@ export const cases: ReadonlyArray<KeyCase> = [
 ]
 
 /**
- * The pauses between keys, in ms, in the order they run. With none a second key follows the first at once, which is
+ * The pauses between keys, in the order they run. With none a second key follows the first at once, which is
  * where the long-text editor lost the first; 40 ms is a fast typist.
  *
  * @category constants
  */
-export const delays: ReadonlyArray<number> = [0, 40]
+export const delays: ReadonlyArray<Duration.Duration> = [Duration.zero, Duration.millis(40)]
 
 /**
  * How many cases a whole run types: each case on each editor, in both kinds of column, at both pauses.
@@ -166,7 +167,7 @@ export const columnsOf = (editor: Editor): ReadonlyArray<string> => [editor, `${
 
 /** One cell typed on, and what it must hold after. */
 export interface Typed {
-  readonly delay: number
+  readonly delay: Duration.Duration
   readonly each: KeyCase
   readonly editor: Editor
   readonly column: string
@@ -180,7 +181,7 @@ export interface Typed {
  *
  * @category rules
  */
-export const typedAt = (delay: number): ReadonlyArray<Typed> =>
+export const typedAt = (delay: Duration.Duration): ReadonlyArray<Typed> =>
   A.flatMap(cases, (each) =>
     A.flatMap(editors, (editor) =>
       A.map(columnsOf(editor), (column) => ({
@@ -207,7 +208,7 @@ export const resultLine = (input: {
   readonly exact: boolean
   readonly after: O.Option<string>
 }): string =>
-  `${input.exact ? "ok  " : "FAIL"}  ${input.typed.delay} ms  ${input.typed.each.does} on ${input.typed.column}: ${O.match(
+  `${input.exact ? "ok  " : "FAIL"}  ${Duration.toMillis(input.typed.delay)} ms  ${input.typed.each.does} on ${input.typed.column}: ${O.match(
     input.after,
     { onNone: () => "null", onSome: (text) => Formatter.formatJson(text) }
   )}`
@@ -218,7 +219,7 @@ export const resultLine = (input: {
  * @category rules
  */
 export const wrongLine = (input: { readonly typed: Typed; readonly after: O.Option<string> }): string =>
-  `${input.typed.delay} ms between keys, ${input.typed.each.does} on ${input.typed.each.row}.${input.typed.column}: wanted ${input.typed.wanted}, stored ${shown(input.after)}`
+  `${Duration.toMillis(input.typed.delay)} ms between keys, ${input.typed.each.does} on ${input.typed.each.row}.${input.typed.column}: wanted ${input.typed.wanted}, stored ${shown(input.after)}`
 
 /**
  * The warning that is the app's and not the grid's: index.html preloads the session request, which this page, shown

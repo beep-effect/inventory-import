@@ -10,7 +10,9 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -232,7 +234,10 @@ class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()
 // Effect's legacy problem can carry entries without a path. Only its located issues are shown.
 const legacyRequestPaths = (error: unknown): ReadonlyArray<ReadonlyArray<string | number>> =>
   A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
-    A.getSomes(A.map(problem.errors, (issue) => O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => one.path)))
+    A.filterMap(
+      problem.errors,
+      Filter.fromPredicateOption((issue) => O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => one.path))
+    )
   )
 
 /**
@@ -432,84 +437,94 @@ const worded =
   (error: unknown): O.Option<Said> => {
     const { reader } = options
     const sayFailure = reader.say(failures)
-    const refusal = O.flatMap(O.fromUndefinedOr(options.refusal), (render) => render(error))
-    if (O.isSome(refusal)) return O.some(said(refusal.value.title, refusal.value.sentence))
-    const known = O.map(
-      O.liftPredicate(error, S.is(KnownFailure)),
-      KnownFailure.match({
-        // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
-        // "NotSignedIn keeps its tag and gains a cause").
-        NotSignedIn: (refused) =>
-          said(
-            sayFailure(FailureText.cases.SessionTitle.make({})),
-            NotSignedInCause.match(refused.cause, {
-              AnotherMember: () => sayFailure(FailureText.cases.AnotherMember.make({})),
-              NoSession: () => sayFailure(FailureText.cases.NoSession.make({}))
-            })
-          ),
-        Forbidden: () =>
-          O.match(reasonOf(reader)(error), {
-            onNone: () =>
-              said(sayFailure(FailureText.cases.RoleTitle.make({})), sayFailure(FailureText.cases.AskEditor.make({}))),
-            onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
-          }),
-        // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
-        StorageUnavailable: (unreached) =>
-          said(sayFailure(FailureText.cases.StorageTitle.make({})), reader.say(unreached.during, storageSteps)),
-        // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
-        // own text: a provider's words never reach the screen.
-        AiUnavailable: (trouble) =>
-          said(sayFailure(FailureText.cases.ModelTitle.make({})), troubleSentence(reader)(trouble.kind)),
-        // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change,
-        // or both. Its reason says which, so the title says neither; nothing was written, and the reason says to try
-        // again.
-        DraftBusy: () =>
-          O.match(reasonOf(reader)(error), {
-            onNone: () =>
-              said(sayFailure(FailureText.cases.BusyTitle.make({})), sayFailure(FailureText.cases.BusyRetry.make({}))),
-            onSome: (reason) => said(sayFailure(FailureText.cases.BusyTitle.make({})), reason)
-          }),
-        // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
-        // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
-        // again" (a second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to
-        // give.
-        ConsistencyTimeout: () => behind(reader),
-        // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the
-        // person presses it (`reloadAction`); the page never reloads by itself.
-        ChunkNotLoaded: () => newerVersionFor(reader),
-        // The chosen file changed on disk after it was chosen: only choosing it again reads it.
-        FileMoved: () => fileMoved(reader)
-      })
+    return Match.value(error).pipe(
+      Match.whenFilter(
+        Filter.fromPredicateOption((error) => O.flatMap(O.fromUndefinedOr(options.refusal), (render) => render(error))),
+        ({ title, sentence }) => O.some(said(title, sentence))
+      ),
+      Match.when(S.is(KnownFailure), (known) =>
+        O.some(
+          KnownFailure.match(known, {
+            // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
+            // "NotSignedIn keeps its tag and gains a cause").
+            NotSignedIn: (refused) =>
+              said(
+                sayFailure(FailureText.cases.SessionTitle.make({})),
+                NotSignedInCause.match(refused.cause, {
+                  AnotherMember: () => sayFailure(FailureText.cases.AnotherMember.make({})),
+                  NoSession: () => sayFailure(FailureText.cases.NoSession.make({}))
+                })
+              ),
+            Forbidden: (error) =>
+              O.match(reasonOf(reader)(error), {
+                onNone: () =>
+                  said(
+                    sayFailure(FailureText.cases.RoleTitle.make({})),
+                    sayFailure(FailureText.cases.AskEditor.make({}))
+                  ),
+                onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
+              }),
+            // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
+            StorageUnavailable: (unreached) =>
+              said(sayFailure(FailureText.cases.StorageTitle.make({})), reader.say(unreached.during, storageSteps)),
+            // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
+            // own text: a provider's words never reach the screen.
+            AiUnavailable: (trouble) =>
+              said(sayFailure(FailureText.cases.ModelTitle.make({})), troubleSentence(reader)(trouble.kind)),
+            // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change,
+            // or both. Its reason says which, so the title says neither; nothing was written, and the reason says to try
+            // again.
+            DraftBusy: (error) =>
+              O.match(reasonOf(reader)(error), {
+                onNone: () =>
+                  said(
+                    sayFailure(FailureText.cases.BusyTitle.make({})),
+                    sayFailure(FailureText.cases.BusyRetry.make({}))
+                  ),
+                onSome: (reason) => said(sayFailure(FailureText.cases.BusyTitle.make({})), reason)
+              }),
+            // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
+            // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
+            // again" (a second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to
+            // give.
+            ConsistencyTimeout: () => behind(reader),
+            // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the
+            // person presses it (`reloadAction`); the page never reloads by itself.
+            ChunkNotLoaded: () => newerVersionFor(reader),
+            // The chosen file changed on disk after it was chosen: only choosing it again reads it.
+            FileMoved: () => fileMoved(reader)
+          })
+        )
+      ),
+      Match.whenFilter(Filter.fromPredicateOption(problemSaid(options)), (problem) => O.some(problem)),
+      // A model's refusal, in the words its web package gave (`installRejectionSentences`).
+      Match.whenFilter(
+        Filter.fromPredicateOption((error) => A.findFirst(installedRefusals(), (sayOne) => sayOne(error))),
+        (refused) => O.some({ ...refused, problems: A.empty<string>(), reference: O.none<TraceId>() })
+      ),
+      // The app's own request or a model's call before any handler answered, both in today's words.
+      Match.whenFilter(Filter.fromPredicateOption(metOf), (met) => O.some(metDecision(met).words(options))),
+      // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
+      Match.when(isUndeclared, () => O.some({ ...serverFailure(reader), reference: options.reference })),
+      Match.when(S.is(PageFailure), (failure) =>
+        O.some(
+          PageFailure.match(failure, {
+            // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
+            Unexpected: () => ({ ...serverFailure(reader), reference: options.reference }),
+            // A file's own problem is written for the person: what is wrong, then what to do.
+            FileProblem: (problem) =>
+              said(sayFailure(FailureText.cases.FileTitle.make({})), `${problem.problem} ${problem.todo}`),
+            // The reader itself failed: its sentence says what to do.
+            ReadFailed: (failed) => said(sayFailure(FailureText.cases.FileTitle.make({})), failed.message),
+            FileNotKept: () => fileNotKeptFor(reader)
+          })
+        )
+      ),
+      // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
+      Match.orElse((error) =>
+        O.map(reasonOf(reader)(error), (reason) => said(sayFailure(FailureText.cases.RefusalTitle.make({})), reason))
+      )
     )
-    if (O.isSome(known)) return known
-    const problem = problemSaid(options)(error)
-    if (O.isSome(problem)) return problem
-    // A model's refusal, in the words its web package gave (`installRejectionSentences`).
-    const refused = A.findFirst(installedRefusals(), (sayOne) => sayOne(error))
-    if (O.isSome(refused))
-      return O.some({ ...refused.value, problems: A.empty<string>(), reference: O.none<TraceId>() })
-    // What the app's own request or a model's call met before any handler answered: said in today's words, the same for
-    // both.
-    const met = metOf(error)
-    if (O.isSome(met)) return O.some(metDecision(met.value).words(options))
-    // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
-    if (isUndeclared(error)) return O.some({ ...serverFailure(reader), reference: options.reference })
-    const ours = O.map(
-      O.liftPredicate(error, S.is(PageFailure)),
-      PageFailure.match({
-        // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
-        Unexpected: () => ({ ...serverFailure(reader), reference: options.reference }),
-        // A file's own problem is written for the person: what is wrong, then what to do.
-        FileProblem: (problem) =>
-          said(sayFailure(FailureText.cases.FileTitle.make({})), `${problem.problem} ${problem.todo}`),
-        // The reader itself failed: its sentence says what to do.
-        ReadFailed: (failed) => said(sayFailure(FailureText.cases.FileTitle.make({})), failed.message),
-        FileNotKept: () => fileNotKeptFor(reader)
-      })
-    )
-    if (O.isSome(ours)) return ours
-    // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
-    return O.map(reasonOf(reader)(error), (reason) => said(sayFailure(FailureText.cases.RefusalTitle.make({})), reason))
   }
 
 /**
