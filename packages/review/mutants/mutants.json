@@ -622,7 +622,7 @@
       "kind": "Field",
       "file": "src/Draft/values/Counts.value.ts",
       "anchors": ["export const completeCounts = "],
-      "until": "/** How many rows stand where.",
+      "until": "export const Counts = CountsData.pipe(",
       "old": "total: needs + cannot + parts.ready + parts.out + parts.stored",
       "new": "total: needs + cannot + parts.ready + parts.out",
       "expect": "Story",

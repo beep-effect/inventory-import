@@ -27,7 +27,7 @@ import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
 import { confirmations } from "./Confirmation.rules.ts"
 import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
-import type { Entry } from "./Decisions.rules.ts"
+import type { DecisionEntry } from "./Decisions.rules.ts"
 import {
   baseName,
   decisionOf,
@@ -377,7 +377,7 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
     const type = logEntriesOf(log).type
     const moved = yield* Effect.forEach(
       entries,
-      Effect.fnUntraced(function* (entry: Entry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
+      Effect.fnUntraced(function* (entry: DecisionEntry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
         const date = O.getOrElse(entry.date, () => today)
         const to = yield* freeName({ folder, stem: `${date}-${slugOf(entry.title)}` })
         yield* repo.write(repo.join(repo.root, to), fileText({ entry, date, type }))

@@ -93,7 +93,7 @@ export const slugOf = (title: string): string => {
 }
 
 /** An entry a branch added to a log: its heading's words, its day when the heading names one, and its lines. */
-export interface Entry {
+export interface DecisionEntry {
   readonly title: string
   readonly date: O.Option<string>
   readonly body: ReadonlyArray<string>
@@ -104,7 +104,7 @@ export interface Entry {
  * neither, when there is one.
  */
 export interface Added {
-  readonly entries: ReadonlyArray<Entry>
+  readonly entries: ReadonlyArray<DecisionEntry>
   readonly rows: ReadonlyArray<string>
   readonly stray: O.Option<string>
 }
@@ -143,7 +143,7 @@ const cellsOf = (row: string): ReadonlyArray<string> => {
  *
  * @category rules
  */
-export const rowEntry: (log: string) => (row: string) => O.Option<Entry> = (log) => {
+export const rowEntry: (log: string) => (row: string) => O.Option<DecisionEntry> = (log) => {
   const lines = Str.split("\n")(log)
   return (row) =>
     pipe(
@@ -162,7 +162,7 @@ export const rowEntry: (log: string) => (row: string) => O.Option<Entry> = (log)
         )
         if (A.length(cells) !== A.length(headings) || Str.isEmpty(title)) return O.none()
         const said = A.filter(A.zip(headings, cells), ([, cell]) => Str.isNonEmpty(cell))
-        return O.some<Entry>({
+        return O.some<DecisionEntry>({
           title,
           date: O.fromNullishOr(/\d{4}-\d{2}-\d{2}/.exec(row)?.[0]),
           body: A.intersperse(
@@ -227,7 +227,7 @@ export const entriesOf = (added: ReadonlyArray<string>): Added => {
     entries: A.flatMap(groups, (group) =>
       pipe(
         A.head(group),
-        O.map((heading): Entry => ({
+        O.map((heading): DecisionEntry => ({
           title: titleOf(heading),
           date: O.fromNullishOr(/\d{4}-\d{2}-\d{2}/.exec(heading)?.[0]),
           body: trimmedLines(A.drop(group, 1))
@@ -263,7 +263,7 @@ export const diffLines = (
 }
 
 /** A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word. */
-export const fileText = (file: { readonly entry: Entry; readonly date: string; readonly type: string }): string => {
+export const fileText = (file: { readonly entry: DecisionEntry; readonly date: string; readonly type: string }): string => {
   const title = pipe(file.entry.title, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))
   return `${A.join(
     A.appendAll(
