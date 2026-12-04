@@ -115,6 +115,17 @@ const projectionOrigin = ({
   })
 }
 
+const constructedDateOrigin = ({
+  expression,
+  scope
+}: {
+  readonly expression: Expression
+  readonly scope: Scope
+}): O.Option<Origin> => {
+  if (expression.type !== "NewExpression" || !isGlobalDate({ expression: expression.callee, scope })) return O.none()
+  return O.some(A.isReadonlyArrayEmpty(expression.arguments) ? "WallClock" : "Instant")
+}
+
 const callOrigin = ({
   expression,
   scope
@@ -128,8 +139,7 @@ const callOrigin = ({
   const object = unwrapped(member.object)
   const method = member.property.name
   if (method === "now" && isGlobalDate({ expression: object, scope })) return O.some("WallClock")
-  if (method === "getTime" && object.type === "NewExpression" && isGlobalDate({ expression: object.callee, scope }))
-    return O.some(A.isReadonlyArrayEmpty(object.arguments) ? "WallClock" : "Instant")
+  if (method === "getTime") return constructedDateOrigin({ expression: object, scope })
 
   return projectionOrigin({ object, method, scope })
 }
