@@ -39,7 +39,7 @@ The states:
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
 | 15 | Date filter on the calendar | Same, plus | Seen B. Its label is yyyy-mm-dd (ruling 8, provisional). |
 | 16 | Text box as a quick filter | Missing | No table of the experiment names a text quick filter. |
-| 17 | Date presets | Missing | None today; an addition held for Benjamin's answer on the port's cut parts. |
+| 17 | Date presets | Same, plus | None today. Plus, by [the median and relative dates come back](../decisions/2026-12-04-median-and-relative-dates-come-back.md): Last 7 days, Last 30 days, This month and This year in the calendar filter, kept relative in the address (seen in the second build: Last 30 days read "2 of 155 items" with the clock at 2025-12-06). |
 | 18 | Filter menu trigger | Same | Seen B; a stand-in while it loads, seen C. |
 | 19 | Filter menu heading | Same | Seen C ("No filters applied"). |
 | 20 | One subgrid row per filter | Same | Seen B. |
@@ -106,7 +106,7 @@ The states:
 | C6 | Each table chooses where its state lives | Same | Items in the address, Every type in its own atoms (seen C: its filter left the address empty). |
 | C7 | Right-to-left and word overrides | Same | `dir` on the frame and every popover, `labels` on header, View list and faceted filter. Not seen in a right-to-left page. |
 | C8 | No toolbar when no rows are held | Same | From the source (`held === 0`). Not seen. |
-| C9 | Items columns beyond nine | Missing | 13 of 15. Active and Discontinued read the `stocking` field the adapter leaves out, and a decision says a left-out field is never read: asked of Benjamin. The Today's tab now shows both, so the loss is seen beside it. |
+| C9 | Items columns beyond nine | Same | 15 of 15. Active and Discontinued are derived properties ([a table may add a derived property](../decisions/2026-12-04-a-table-may-add-a-derived-property.md)), in today's places with today's words; with every column shown the two tabs read the same in all 155 rows (seen after the merge of `main`). |
 | C10 | People, Result, Match needs | Missing | No cell holds a control yet; whether this parity bar covers People's role select and Remove is asked of Benjamin. The review's groups are rule 9's. |
 | C11 | Keyboard movement through cells | Missing | Not built in steps A to C. |
 | C12 | The table assistant | Items goal | As row 69. |
