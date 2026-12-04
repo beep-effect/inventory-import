@@ -132,13 +132,32 @@ passed, and the remote ref moved to that commit.
 timeline records reason `merged`. The
 [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47307516015) passed on
 `0cfcefb9d55fcc757af2a20feb78569328d0b983`, the first-parent successor of #1056. Its
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47308821548) hit the same Oak Stool
-timeout in [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47308821548/job/144958603843).
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47308821548) failed after the same
+Oak Stool timeout in [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47308821548/job/144958603843).
+It ended the two-push streak.
 
 Two separate pushes followed. Both pull requests' timelines record removal for reason `merged`, and each
 commit follows the previous one on main's first-parent history.
 
 | Pull request | Merge time UTC | Merge commit | Passing merge-group CI | Push CI |
 | --- | --- | --- | --- | --- |
-| [#1041](https://github.com/beep-effect/inventory-import/pull/1041) | 09:48:53 | `630f6a44bd6e5899ecb16eecb70fe0a510a54460` | [47308534259](https://github.com/beep-effect/inventory-import/actions/runs/47308534259) | [47310037936](https://github.com/beep-effect/inventory-import/actions/runs/47310037936) |
-| [#1051](https://github.com/beep-effect/inventory-import/pull/1051) | 09:49:37 | `8c25a73bd27ba4bc2c04ba881dcdd84ec50af4e4` | [47308821754](https://github.com/beep-effect/inventory-import/actions/runs/47308821754) | [47310150153](https://github.com/beep-effect/inventory-import/actions/runs/47310150153) |
+| [#1041](https://github.com/beep-effect/inventory-import/pull/1041) | 09:48:53 | `630f6a44bd6e5899ecb16eecb70fe0a510a54460` | [47308534259](https://github.com/beep-effect/inventory-import/actions/runs/47308534259) | [47310037936](https://github.com/beep-effect/inventory-import/actions/runs/47310037936) passed |
+| [#1051](https://github.com/beep-effect/inventory-import/pull/1051) | 09:49:37 | `8c25a73bd27ba4bc2c04ba881dcdd84ec50af4e4` | [47308821754](https://github.com/beep-effect/inventory-import/actions/runs/47308821754) | [47310150153](https://github.com/beep-effect/inventory-import/actions/runs/47310150153) cancelled |
+
+GitHub's [job annotation](https://github.com/beep-effect/inventory-import/actions/runs/47310150153/job/144963131675)
+said the package build and test job exceeded its 15-minute maximum. That is an execution limit. Earlier cancelled
+pushes were replaced while waiting on the shared concurrency group. This cancellation ends the one-push streak.
+
+The first [merge group for #1060](https://github.com/beep-effect/inventory-import/actions/runs/47311025262)
+passed the two-reviewer journey. Its
+[root laws](https://github.com/beep-effect/inventory-import/actions/runs/47311025262/job/144966102951)
+refused the old `@beep/browser/PageRuntime.runtime` import added to the grid test by #1050 ahead in the
+group. Main now exports `@beep/browser/PageRuntime`. The orchestrator routed that correction to #1050's
+owner and removed #1050 from the queue. The
+[replacement group](https://github.com/beep-effect/inventory-import/actions/runs/47312755305) again passed the
+two-reviewer journey.
+
+[PR #1055](https://github.com/beep-effect/inventory-import/pull/1055) was removed for reason `merged` at
+10:11:43 UTC on December 4. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47312749577)
+passed at `99621e87e8f2c550b74a5c85481934d175c4a105`, whose first parent is the #1051 commit.
+Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47313609568) is pending.

@@ -84,3 +84,11 @@ named-defect ledger. The documentation check verified 66 map kinds and closing c
 The [December 3 scheduled proofs](https://github.com/beep-effect/inventory-import/actions/runs/47085834561)
 still ended red when the December 4 runs were checked. The proof and mutant sample in the landed push passed.
 They do not count toward the seven scheduled nights.
+
+## Fresh-agent trial route
+
+The orchestrator recorded Benjamin's choice **Draft PR, closed after**. Each inside trial starts from
+`167afaf9487247d5a11a61e90e6c063a6b0c5f3c` in its own fresh clone and uses a draft for hosted validation.
+The orchestrator closes each draft unmerged after collecting its receipt. The outside trial uses the same
+reference commit as its reading copy and runs the kit's laws in the new local app. No external repository
+publication was authorized. Each trial records commands, results and any refusals it meets.

@@ -29,7 +29,7 @@ own pull request.
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | done |
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
 | 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | done [reference walk](history/2026-12-04-walk-167afaf9.md) |
-| 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | todo |
+| 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | doing |
 | 15 | The re-rating, by reviewers in sessions of their own; the closing note | all | reviewers, then agent | todo |
 
 Step 3 needs step 2's table, because a queue that waits for checks stalls every merge while a check fails by chance.
@@ -122,6 +122,11 @@ What changes once he says the move is done:
 - `bun run beep pr open`, `pr body` and the hook that refuses `gh pr create`: they name no owner today; checked
   against the new remote.
 - Then the queue's proof: a pair of pull requests that pass apart and fail together, refused.
+
+The move and queue are live. [The refusal receipt](history/2026-12-03-queue-fixture-pair.md) names the independently
+passing fixture heads, the combined failure and the queue's removal record. Cleanup also passed through the queue.
+[The push CI record](history/2026-12-04-live-queue-merge-runs.md) names the exact merge-group and main push runs
+that qualify for the streak, plus the runs that ended each earlier sequence.
 
 ## Step 3b, the check at merge
 
@@ -477,12 +482,14 @@ active stays open with its owner named.
 | --- | --- | --- |
 | [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
 | [repository-acceptance](../repository-acceptance/PLAN.md) | The two reviewers' journey passing, and the staging import with its take-back. Seven of the 18 lines are two-tab cases; step 9 says which of them that journey and the uptake settle | active |
-| [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | active |
-| [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | active |
+| [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | done |
+| [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | done |
 
 ## Current blocker
 
-None for steps 2 and 5 to 12. Step 15 cannot close the goal before alchemy-domain-uptake is done.
+The remaining evidence includes the consecutive main and nightly runs, the fresh-agent trials and independent
+re-rating. The re-rating waits for Alchemy domain uptake and the repository acceptance receipts. The map also
+needs canonical examples for the kinds documented in the [unused-kinds decision](decisions/2026-12-04-allow-none-yet-for-unused-module-kinds.md).
 
 ## Choices made along the way
 
