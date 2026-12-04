@@ -57,7 +57,7 @@ pre:focus-visible {
 .format-link {
   color: var(--docs-muted);
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   text-decoration: underline;
 }
 
@@ -120,7 +120,7 @@ h1 {
 .navigation-heading,
 .category {
   font-family: var(--font-mono);
-  font-size: 0.83rem;
+  font-size: var(--text-sm);
   color: var(--docs-muted);
 }
 
@@ -132,7 +132,7 @@ h1 {
   display: block;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 0.83rem;
+  font-size: var(--text-sm);
   padding: 0.35rem 0.55rem;
 }
 
@@ -248,7 +248,7 @@ h1 {
   border: 1px solid var(--docs-rule);
   border-radius: var(--radius);
   background: var(--docs-surface);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .prose code {
@@ -256,21 +256,21 @@ h1 {
   font-variant-ligatures: none;
 }
 
-.prose :not(pre) > code {
+.inline-code {
   background: var(--docs-surface);
   padding-inline: 0.2em;
 }
 
-.syntax-keyword {
+[data-syntax="keyword"] {
   font-weight: 700;
 }
 
-.syntax-name,
-.syntax-literal {
+[data-syntax="name"],
+[data-syntax="literal"] {
   color: var(--docs-syntax);
 }
 
-.syntax-comment {
+[data-syntax="comment"] {
   color: var(--docs-muted);
   font-style: italic;
 }

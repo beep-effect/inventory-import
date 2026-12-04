@@ -41,7 +41,9 @@ const codeView = <Msg>(
       h.code.children(
         A.flatMap(lines, (line, index) => [
           ...(index === 0 ? [] : ["\n"]),
-          ...A.map(line, ({ text, style }) => (Str.isEmpty(style) ? text : h.span.class(style).children(text)))
+          ...A.map(line, ({ text, syntax }) =>
+            Str.isEmpty(syntax) ? text : h.span.attr("data-syntax", syntax).children(text)
+          )
         ])
       )
     )
@@ -82,9 +84,10 @@ const moduleView = <Msg>(
   const prose = (source: string) =>
     Str.isEmpty(source)
       ? null
-      : Markdown.view(h, MarkdownParser.parseMarkdown(source), {
+      : Markdown.view(h, MarkdownParser.parseMarkdownLenient(source).document, {
           views: {
-            CodeBlock: (builder, block) => codeView(builder, { highlighter, block })
+            CodeBlock: (builder, block) => codeView(builder, { highlighter, block }),
+            InlineCode: (builder, { value }) => builder.code.class("inline-code").children(value)
           }
         })
   const apiName = (api: ModulePage["apis"][number]) =>

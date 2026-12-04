@@ -24,22 +24,22 @@ export const languages = ["typescript", "tsx", "javascript", "jsx", "json", "bas
  */
 export interface CodeToken {
   readonly text: string
-  readonly style: string
+  readonly syntax: string
 }
 
 const styles: Readonly<Record<string, string>> = {
-  "#D73A49": "syntax-keyword",
-  "#032F62": "syntax-literal",
-  "#005CC5": "syntax-literal",
-  "#22863A": "syntax-literal",
-  "#6F42C1": "syntax-name",
-  "#6A737D": "syntax-comment",
-  "#d73a49": "syntax-keyword",
-  "#032f62": "syntax-literal",
-  "#005cc5": "syntax-literal",
-  "#22863a": "syntax-literal",
-  "#6f42c1": "syntax-name",
-  "#6a737d": "syntax-comment"
+  "#D73A49": "keyword",
+  "#032F62": "literal",
+  "#005CC5": "literal",
+  "#22863A": "literal",
+  "#6F42C1": "name",
+  "#6A737D": "comment",
+  "#d73a49": "keyword",
+  "#032f62": "literal",
+  "#005cc5": "literal",
+  "#22863a": "literal",
+  "#6f42c1": "name",
+  "#6a737d": "comment"
 }
 
 const syntaxStyle = (color: string | undefined): string =>
@@ -58,10 +58,12 @@ export const tokenize = (input: {
   const alias: Readonly<Record<string, string>> = { ts: "typescript", js: "javascript", sh: "bash", yml: "yaml" }
   const lang = A.findFirst(languages, (lang) => lang === input.lang || O.contains(R.get(alias, input.lang), lang))
   return O.match(lang, {
-    onNone: () => [[{ text: input.code, style: "" }]],
+    onNone: () => [[{ text: input.code, syntax: "" }]],
     onSome: (lang) => {
       const { tokens } = input.highlighter.codeToTokens(input.code, { lang, theme: "github-light" })
-      return A.map(tokens, (line) => A.map(line, (token) => ({ text: token.content, style: syntaxStyle(token.color) })))
+      return A.map(tokens, (line) =>
+        A.map(line, (token) => ({ text: token.content, syntax: syntaxStyle(token.color) }))
+      )
     }
   })
 }
