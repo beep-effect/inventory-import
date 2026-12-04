@@ -116,7 +116,9 @@ What does not hold yet:
   `25aa5f823` and `e6cb922cd`) with 10 patches. `vendor/alchemy/README.md` changed by 82 lines.
 - The real re-pins since then moved the pin forward. They did not record the rehearsal's recovery.
 
-Under the constraint "rerun checks whose inputs have changed", steps 1 and 2 have to run again.
+Under the constraint "rerun checks whose inputs have changed", step 1 has to run again. Benjamin decided that step 2
+does not: [the two real re-pins and `patches:prove` count](../decisions/2026-12-04-count-the-real-re-pins.md) for the
+pin. This row waits only on the fresh-clone quick start.
 
 ### Release confidence: 9.5, open
 
@@ -149,8 +151,9 @@ the ones that need staging test access.
 
 1. On one candidate revision, follow the quick start in a fresh clone (step 1) and compare the screen with the
    README.
-2. On the same revision, run the pin rehearsal in a disposable checkout, against the current pin (step 2).
-3. Run the hosted import and take-back on staging at that same revision (step 5).
-4. Re-rate on that revision with its hosted CI.
+2. Run the hosted import and take-back on staging at that same revision (step 5).
+3. Re-rate on that revision with its hosted CI.
+
+The pin rehearsal (step 2) is not repeated, by [Benjamin's decision](../decisions/2026-12-04-count-the-real-re-pins.md).
 
 The reason is the same for every row: its inputs changed after its evidence was recorded. No defect was found.
