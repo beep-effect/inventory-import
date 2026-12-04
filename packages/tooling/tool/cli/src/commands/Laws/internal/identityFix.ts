@@ -45,12 +45,12 @@ import {
   bindingsOf,
   chainRoot,
   children,
-  declaredNames,
   field,
   identifierOf,
   importsOf,
   isNode,
   list,
+  localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
@@ -1157,16 +1157,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   ]
 
   const exported = HashSet.fromIterable(
-    A.flatMap(body, (statement): ReadonlyArray<string> => {
-      if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
-      if (O.isSome(field(statement, "source"))) return []
-      const declared = O.match(field(statement, "declaration"), { onNone: () => [], onSome: declaredNames })
-      const listed = A.filterMap(
-        list(statement, "specifiers"),
-        Filter.fromPredicateOption((s) => O.flatMap(field(s, "local"), identifierOf))
-      )
-      return A.appendAll(declared, listed)
-    })
+    A.flatMap(body, (statement) => localNamedExports({ statement, includeTypeSpecifiers: true }))
   )
 
   const aliasStatements = HashSet.fromIterable(A.map(aliases, (alias) => alias.statement.start))

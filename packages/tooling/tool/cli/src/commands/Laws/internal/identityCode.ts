@@ -57,13 +57,13 @@ import {
   bareAt,
   bindingsOf,
   children,
-  declaredNames,
   field,
   identifierOf,
   importsOf,
   isNode,
   linesOf,
   list,
+  localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
@@ -134,15 +134,7 @@ const exportedNames = (program: Node): HashSet.HashSet<string> =>
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<string> => {
       if (statement.type === "ExportDefaultDeclaration")
         return O.match(O.flatMap(bareAt(statement, "declaration"), identifierOf), { onNone: () => [], onSome: A.of })
-      if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
-      if (O.isSome(field(statement, "source"))) return []
-      const declared = O.match(field(statement, "declaration"), { onNone: () => [], onSome: declaredNames })
-      const listed = A.flatMap(list(statement, "specifiers"), (specifier) =>
-        specifier["exportKind"] === "type"
-          ? []
-          : O.match(O.flatMap(field(specifier, "local"), identifierOf), { onNone: () => [], onSome: A.of })
-      )
-      return A.appendAll(declared, listed)
+      return localNamedExports({ statement, includeTypeSpecifiers: false })
     })
   )
 
