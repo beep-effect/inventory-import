@@ -358,9 +358,9 @@ one push CI run, so together they add one to the streak.
 The streak now stands at four. The remote `reference` matched the latest passing push, `3e50fcd0`, at readback.
 
 The next two queue merges follow `3e50fcd0` in first-parent order. Both timelines record removal for reason
-`merged`. Neither post-merge run had finished at readback.
+`merged`. #1096's first post-merge run passed and extends the streak to five. #1098's run is still in progress.
 
 | Pull request | Queue removal (UTC) | Merge commit | Passing merge-group CI | Passing ruleset receipt | First-attempt main CI |
 | --- | --- | --- | --- | --- | --- |
-| [#1096](https://github.com/beep-effect/inventory-import/pull/1096) | 20:26:24 | `ae49b84493246bc149a6b63680ce730e14e466bf` | [47417624836](https://github.com/beep-effect/inventory-import/actions/runs/47417624836) | [5580559477](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5580559477) | [47418599496](https://github.com/beep-effect/inventory-import/actions/runs/47418599496) pending |
+| [#1096](https://github.com/beep-effect/inventory-import/pull/1096) | 20:26:24 | `ae49b84493246bc149a6b63680ce730e14e466bf` | [47417624836](https://github.com/beep-effect/inventory-import/actions/runs/47417624836) | [5580559477](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5580559477) | [47418599496](https://github.com/beep-effect/inventory-import/actions/runs/47418599496) passed |
 | [#1098](https://github.com/beep-effect/inventory-import/pull/1098) | 20:31:15 | `5ff6c87b38888a082dcb3b6bc25144690a92f02c` | [47418122199](https://github.com/beep-effect/inventory-import/actions/runs/47418122199) | [5580620663](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5580620663) | [47419414215](https://github.com/beep-effect/inventory-import/actions/runs/47419414215) pending |
