@@ -36,7 +36,8 @@ const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
 )
 
 // What the oracle wrote for each column and calculation: a count, "n of m" for Filled, the exact digits, a day or an
-// instant, and "MIXED" with the units in the order first met.
+// instant, and "MIXED" with the units in the order first met. Distinct under a quantity counts each number in each
+// unit once (PG1), as the same oracle counted the distinct value-and-unit pairs.
 const oracle: Readonly<Record<string, Readonly<Record<string, Partial<Record<Calculation, string>>>>>> = {
   all: {
     name: { Filled: "155 of 155", ExactDistinct: "120" },
@@ -44,8 +45,8 @@ const oracle: Readonly<Record<string, Readonly<Record<string, Partial<Record<Cal
     category: { Filled: "155 of 155", ExactDistinct: "5" },
     uom: { Filled: "155 of 155", ExactDistinct: "5" },
     unitCost: { Filled: "155 of 155", ExactDistinct: "155", Sum: "20580.0011", Avg: "132.774201", Min: "0.19", Max: "862.53", Median: "28.67" },
-    quantityOnHand: { Filled: "155 of 155", ExactDistinct: "125", Sum: "MIXED BX,L,KG,EA,M", Avg: "MIXED BX,L,KG,EA,M", Min: "MIXED BX,L,KG,EA,M", Max: "MIXED BX,L,KG,EA,M", Median: "MIXED BX,L,KG,EA,M" },
-    reorderPoint: { Filled: "71 of 155", ExactDistinct: "67", Sum: "MIXED KG,L,EA,BX,M", Avg: "MIXED KG,L,EA,BX,M", Min: "MIXED KG,L,EA,BX,M", Max: "MIXED KG,L,EA,BX,M", Median: "MIXED KG,L,EA,BX,M" },
+    quantityOnHand: { Filled: "155 of 155", ExactDistinct: "130", Sum: "MIXED BX,L,KG,EA,M", Avg: "MIXED BX,L,KG,EA,M", Min: "MIXED BX,L,KG,EA,M", Max: "MIXED BX,L,KG,EA,M", Median: "MIXED BX,L,KG,EA,M" },
+    reorderPoint: { Filled: "71 of 155", ExactDistinct: "69", Sum: "MIXED KG,L,EA,BX,M", Avg: "MIXED KG,L,EA,BX,M", Min: "MIXED KG,L,EA,BX,M", Max: "MIXED KG,L,EA,BX,M", Median: "MIXED KG,L,EA,BX,M" },
     isActive: { Filled: "155 of 155", ExactDistinct: "2" },
     lotTracked: { Filled: "155 of 155", ExactDistinct: "2" },
     tags: { Filled: "110 of 155", ExactDistinct: "11" },
@@ -61,7 +62,7 @@ const oracle: Readonly<Record<string, Readonly<Record<string, Partial<Record<Cal
     category: { Filled: "37 of 37", ExactDistinct: "1" },
     uom: { Filled: "37 of 37", ExactDistinct: "3" },
     unitCost: { Filled: "37 of 37", ExactDistinct: "37", Sum: "977.38", Avg: "26.4157", Min: "1.34", Max: "59.56", Median: "24.21" },
-    quantityOnHand: { Filled: "37 of 37", ExactDistinct: "29", Sum: "MIXED L,BX,EA", Avg: "MIXED L,BX,EA", Min: "MIXED L,BX,EA", Max: "MIXED L,BX,EA", Median: "MIXED L,BX,EA" },
+    quantityOnHand: { Filled: "37 of 37", ExactDistinct: "31", Sum: "MIXED L,BX,EA", Avg: "MIXED L,BX,EA", Min: "MIXED L,BX,EA", Max: "MIXED L,BX,EA", Median: "MIXED L,BX,EA" },
     reorderPoint: { Filled: "20 of 37", ExactDistinct: "19", Sum: "MIXED L,BX,EA", Avg: "MIXED L,BX,EA", Min: "MIXED L,BX,EA", Max: "MIXED L,BX,EA", Median: "MIXED L,BX,EA" },
     isActive: { Filled: "37 of 37", ExactDistinct: "2" },
     lotTracked: { Filled: "37 of 37", ExactDistinct: "2" },

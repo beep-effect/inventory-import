@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
@@ -302,6 +303,23 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
       })
   )
 
+// PROVISIONAL PG1 (asked of Benjamin: are 10 EA and 10 BX one value or two): where a column's own format reads a unit
+// from a sibling, a value is its number and its unit together, so 10 EA and 10 BX are two groups when the rows are
+// grouped by the column and two values to Distinct under it: a group count and the Distinct beside it always agree. A
+// value whose unit is blank is the number alone. A different answer changes this one rule.
+/**
+ * Whether two values of a column that reads a unit are the same value: the same number by the data type's equality,
+ * and the same unit (both blank, or one text). Grouping and Distinct both key on it.
+ *
+ * @category rules
+ */
+export const sameInItsUnit =
+  (equals: (self: unknown, that: unknown) => boolean) =>
+  (self: { readonly value: unknown; readonly unit: O.Option<string> }, that: { readonly value: unknown; readonly unit: O.Option<string> }): boolean =>
+    equals(self.value, that.value) && sameUnit(self.unit, that.unit)
+
+const sameUnit = O.makeEquivalence(Str.Equivalence)
+
 // PROVISIONAL PT4 (asked of Benjamin: distinct tags or distinct lists): a list column counts its distinct elements, as
 // the facets and the filters read a list ("fragile, kitted" holds two values); a blank is never a distinct value.
 const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number =>
@@ -358,7 +376,16 @@ export const calculate: {
     case "Filled":
       return counted(filled.length, O.some(cells.length))
     case "ExactDistinct":
-      return counted(distinctOf(column, values), O.none())
+      // A column that reads a unit counts each number in each unit once (PG1, `sameInItsUnit`), as its groups do.
+      return counted(
+        column.readsUnit
+          ? A.dedupeWith(
+              A.map(filled, (cell) => ({ value: O.getOrUndefined(cell.value), unit: cell.unit })),
+              sameInItsUnit(equalsOf(column.type, column.locale))
+            ).length
+          : distinctOf(column, values),
+        O.none()
+      )
     case "Sum":
       return ofValues((found, unit) => sumOf(column.type, found, unit))
     case "Avg":

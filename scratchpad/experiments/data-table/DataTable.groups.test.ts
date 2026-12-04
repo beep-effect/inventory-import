@@ -193,9 +193,11 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
       const source = TableSource.held(rows, metadata, options)
       const byQuantity = yield* source.summary(
         TableQuery.make({}),
-        summaryRequestOf(groupedBy(["quantityOnHand"], [column("name", O.none())]), table.columns)
+        summaryRequestOf(groupedBy(["quantityOnHand"], [column("name", O.none()), column("quantityOnHand", O.some("ExactDistinct"))]), table.columns)
       )
       expect(byQuantity.groups.length).toBe(130)
+      // Distinct under the same column counts what its groups count (PG1, one rule).
+      expect(A.map(byQuantity.totals, (total) => written(total.result))).toEqual(["130"])
       // Asked with no unit, the same column keys on the value alone (PG1's other reading).
       const byValue = yield* source.summary(
         TableQuery.make({}),

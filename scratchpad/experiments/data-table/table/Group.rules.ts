@@ -21,6 +21,7 @@ import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { operandCodec } from "../core/Property/Property.behavior.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
+import { sameInItsUnit } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
 import { GroupedValue } from "./Group.ts"
 import type { GroupLevel, GroupPath } from "./Group.ts"
@@ -174,15 +175,14 @@ interface Bucket<Row> {
   readonly rows: ReadonlyArray<Row>
 }
 
-// PROVISIONAL PG1 (asked of Benjamin: are 10 EA and 10 BX one group or two): grouping by a column whose own format reads
-// a unit from a sibling keys on the value and its unit together, so 10 EA and 10 BX are two groups, each a quantity in
-// one unit, and their subtotals add like with like. A row whose sibling is blank keys on the value alone.
+// Grouping by a column whose own format reads a unit from a sibling keys on the value and its unit together
+// (PROVISIONAL PG1, `sameInItsUnit` in `Calculate.rules.ts`, which Distinct reads too), so 10 EA and 10 BX are two
+// groups, each a quantity in one unit, and their subtotals add like with like.
 const sameBucket = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>) =>
   O.isNone(bucket.value)
     ? O.isNone(value)
-    : O.isSome(value) && level.equals(bucket.value.value, value.value) && sameUnit(bucket.unit, unit)
-
-const sameUnit = O.makeEquivalence(Str.Equivalence)
+    : O.isSome(value) &&
+      sameInItsUnit(level.equals)({ value: bucket.value.value, unit: bucket.unit }, { value: value.value, unit })
 
 // The rows of one level in buckets, each row in exactly one, the rows of a bucket in the order given.
 const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>> =>
