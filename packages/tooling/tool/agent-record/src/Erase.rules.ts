@@ -18,21 +18,30 @@ import type { Segment } from "@beep/agent-record-model/Evidence"
 import { ErasedSession, EvidenceSender, Manifest, ObjectKey, Tombstone } from "@beep/agent-record-model/Evidence"
 import type { RunName } from "@beep/agent-record-model/Ingest"
 
-/** Partition a Claude Code manifest by the top-level transcript and its companion directory. */
+import { T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
+
+/** Partition a manifest by the selected session’s source paths. */
 export const sessionErasePlan = (input: {
   readonly target: ErasedSession
   readonly segments: ReadonlyArray<Segment>
 }) => {
   const { sessionId, harness } = input.target
-  const valid =
-    Harness.is.ClaudeCode(harness) && !Str.includes(sessionId, "/") && sessionId !== "." && sessionId !== ".."
-  const [removed, retained] = A.partition(input.segments, (segment) => {
-    const matches =
-      valid &&
-      segment.source.harness === harness &&
-      (segment.file === `${sessionId}.jsonl` || Str.startsWith(segment.file, `${sessionId}/`))
-    return matches ? Result.succeed(segment) : Result.fail(segment)
-  })
+  const matchesPath = Harness.matchOrElse(
+    harness,
+    {
+      ClaudeCode: () => (file: string) =>
+        !Str.includes(sessionId, "/") &&
+        sessionId !== "." &&
+        sessionId !== ".." &&
+        (file === `${sessionId}.jsonl` || Str.startsWith(file, `${sessionId}/`)),
+      T3Code: () => (file: string) =>
+        S.is(T3ThreadId)(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file)
+    },
+    () => () => false
+  )
+  const [removed, retained] = A.partition(input.segments, (segment) =>
+    segment.source.harness === harness && matchesPath(segment.file) ? Result.succeed(segment) : Result.fail(segment)
+  )
   const shared = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
   const hashes = A.dedupe(A.map(removed, (segment) => segment.sha256))
   return { retained, removed, unreferenced: A.filter(hashes, (hash) => !HashSet.has(shared, hash)) }
