@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -61,6 +61,7 @@ const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
 })
 
 const database = D1.layer({ db: env.DB })
+const hasText = S.is(S.NonEmptyString)
 const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (binding) =>
   trialConnection(Effect.sync(() => binding.connectionString))
 )
@@ -74,11 +75,7 @@ const auth = O.match(trial, {
       signInCodes: O.none()
     }),
   onSome: (connection) =>
-    P.isNotUndefined(env.AUTH_EMAIL) &&
-    P.isString(env.AUTH_EMAIL_FROM) &&
-    Str.isNonEmpty(env.AUTH_EMAIL_FROM) &&
-    P.isString(env.AUTH_SCIM_TOKEN) &&
-    Str.isNonEmpty(env.AUTH_SCIM_TOKEN)
+    P.isNotUndefined(env.AUTH_EMAIL) && hasText(env.AUTH_EMAIL_FROM) && hasText(env.AUTH_SCIM_TOKEN)
       ? trialSignIn({
           connection,
           d1: env.DB,

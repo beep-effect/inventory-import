@@ -230,6 +230,30 @@ export const trialDirectory = (connection: Effect.Effect<Pool, never, Scope.Scop
   ).pipe(Layer.provide(MemberDirectoryD1))
 
 /**
+ * Look up the linked D1 member under the directory actor. A removal replay may use its retained tombstone.
+ *
+ * @category programs
+ */
+const memberAlreadyRemoved = Effect.fn("Access.memberAlreadyRemoved")(function* (
+  row: Link
+): Effect.fn.Return<boolean, APIError, D1Binding> {
+  const source = yield* D1Binding
+  const member = yield* Effect.promise(() =>
+    source
+      .prepare(`SELECT who.userId, who.removedAt FROM member who
+      JOIN member connection ON connection.organizationId=who.organizationId
+      WHERE who.organizationId=? AND who.id=?
+      AND connection.id=? AND connection.userId IS NULL AND connection.removedAt IS NULL`)
+      .bind(row.organizationId, row.memberId, row.actorId)
+      .first<{ readonly userId: string | null; readonly removedAt: string | null }>()
+  )
+  if (P.isNull(member)) return yield* Effect.fail(notBound())
+  if (P.isNull(member.removedAt) && member.userId === row.userId) return false
+  if (!row.active && !P.isNull(member.removedAt) && P.isNull(member.userId)) return true
+  return yield* Effect.fail(notBound())
+})
+
+/**
  * Apply a durable intent by ID through the normal People operation. The Activity row and role change share its D1 batch.
  *
  * @category programs
@@ -242,7 +266,6 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
   APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
   D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
 > {
-  const source = yield* D1Binding
   const directory = yield* MemberDirectory
   const client = yield* Effect.acquireRelease(
     Effect.promise(() => input.pool.connect()),
@@ -253,7 +276,7 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
-      PeopleStore | SecureRandom.SecureRandom
+      D1Binding | PeopleStore | SecureRandom.SecureRandom
     > {
       const read = yield* Effect.promise(() =>
         client.query<Link>('SELECT * FROM "directoryLink" WHERE id=$1 FOR UPDATE', [input.bindingId])
@@ -263,20 +286,7 @@ export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(fun
         yield* Effect.promise(() => client.query("COMMIT"))
         return
       }
-      const target = yield* Effect.promise(() =>
-        source
-          .prepare(`SELECT who.userId, who.removedAt FROM member who
-      JOIN member connection ON connection.organizationId=who.organizationId
-      WHERE who.organizationId=? AND who.id=?
-      AND connection.id=? AND connection.userId IS NULL AND connection.removedAt IS NULL`)
-          .bind(row.organizationId, row.memberId, row.actorId)
-          .first<{ readonly userId: string | null; readonly removedAt: string | null }>()
-      )
-      if (P.isNull(target)) return yield* Effect.fail(notBound())
-      const removed = !P.isNull(target.removedAt) && P.isNull(target.userId)
-      if (!(removed && !row.active) && (target.userId !== row.userId || !P.isNull(target.removedAt))) {
-        return yield* Effect.fail(notBound())
-      }
+      const removed = yield* memberAlreadyRemoved(row)
       const actor = yield* directory
         .stillIn({
           id: MemberId.make(row.actorId),

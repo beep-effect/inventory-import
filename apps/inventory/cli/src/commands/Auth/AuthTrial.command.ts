@@ -164,11 +164,12 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
     (domain) => domain.enabled && domain.hostname === hostname && domain.zoneName === zone
   )
   if (O.isNone(site)) return yield* failed("The integration hostname has no enabled attachment in the preview account.")
-  const settings = (scriptName: string) =>
+  const bindingsFor = (scriptName: string) =>
     Workers.getScriptScriptAndVersionSetting({ accountId, scriptName }).pipe(
-      read("Cloudflare could not read the Worker bindings.")
+      read("Cloudflare could not read the Worker bindings."),
+      Effect.map((settings) => settings.bindings ?? [])
     )
-  const siteBindings = (yield* settings(site.value.service)).bindings ?? []
+  const siteBindings = yield* bindingsFor(site.value.service)
   const serviceBinding = S.decodeUnknownOption(
     S.Struct({
       // literal-case: Cloudflare spells the service binding discriminator in lower case.
@@ -181,7 +182,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
     (binding) => serviceBinding(binding)
   )
   if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
-  const modelBindings = (yield* settings(model.value.service)).bindings ?? []
+  const modelBindings = yield* bindingsFor(model.value.service)
   for (const bindings of [siteBindings, modelBindings]) {
     if (
       !A.some(bindings, (b) => b.type === "d1" && b.name === "DB" && b.databaseId === databaseId) ||
@@ -197,7 +198,8 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
         b.type === "send_email" &&
         b.name === "AUTH_EMAIL" &&
         b.destinationAddress === Redacted.value(mailbox) &&
-        A.contains(b.allowedSenderAddresses ?? [], `noreply@mail.${hostname}`)
+        b.allowedSenderAddresses?.length === 1 &&
+        b.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
     ) ||
     A.some(modelBindings, (b) => b.name === "AUTH_EMAIL" || b.name === "AUTH_SCIM_TOKEN")
   ) {
