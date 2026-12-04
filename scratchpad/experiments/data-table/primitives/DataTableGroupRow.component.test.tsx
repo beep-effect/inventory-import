@@ -8,6 +8,8 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { GroupedValue } from "../table/Group.ts"
+import { FormatChoiceId } from "../table/FormatChoice.ts"
+import { withFormat } from "../table/FormatChoice.rules.ts"
 import { drawKey } from "../table/GroupHeading.rules.ts"
 import { Drawn } from "../table/Kit.ts"
 import { DataTableGroupRow, DataTableGroupToggle } from "./DataTable.component.tsx"
@@ -70,6 +72,21 @@ describe("a group's row, its button and its heading", () => {
     expect(keyText("firstReceivedOn", value("2019-01-02"))).toContain("2019-01-02")
     expect(keyText("firstReceivedOn", GroupedValue.cases.NotSet.make({}))).toBe("BLANK")
     expect(keyText("category", value("Foo"))).toBe("MISMATCH")
+  })
+
+  it("names a group's unit whatever format is chosen, so 0 BX and 0 EA never read the same", () => {
+    const plain = withFormat(columnNamed("quantityOnHand"), O.some(FormatChoiceId.make("Number.Standard")))
+    const heading = (unit: string) =>
+      Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) })), {
+        Blank: () => "BLANK",
+        Missing: () => "MISSING",
+        Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+        Mismatch: () => "MISMATCH",
+        Refused: () => "REFUSED"
+      })
+    expect([heading("BX"), heading("EA")]).toEqual(["0 BX", "0 EA"])
+    // The column's own format reads the unit already: it is not said twice.
+    expect(keyText("quantityOnHand", GroupedValue.cases.Value.make({ value: 0, unit: O.some("BX") }))).toBe("0 BX")
   })
 
   it("puts a group's heading above its cards, a step in a level", () => {

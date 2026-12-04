@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as React from "react"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
@@ -20,12 +21,14 @@ import {
   NumberFormatOptions,
   NumberRatio,
   NumberScale,
+  siblingsOf,
   ValueFormat
 } from "../core/ValueFormat/index.ts"
 import type { PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
+import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
@@ -218,6 +221,18 @@ export const choiceOf: {
     A.findFirst(choices, (found) => found.id === id)
 )
 
+// A group of a column keyed on its value and its unit (PG1) names its unit after the value when the chosen rule reads
+// none of its own (Number, Thousands), so the headings of 0 BX and 0 EA never read the same; a rule that reads the
+// sibling already says it.
+const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
+  O.match(unit, {
+    onNone: () => drawn,
+    onSome: (found) =>
+      Drawn.$is("Shown")(drawn)
+        ? Drawn.Shown({ element: React.createElement(React.Fragment, null, drawn.element, ` ${found}`) })
+        : drawn
+  })
+
 /**
  * The column as the view says to draw it, its cells and its total: through the chosen format when its catalogue offers
  * that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it with why).
@@ -238,7 +253,11 @@ export const withFormat: {
           ...column,
           draw: (row: Row) => column.drawAs(row, choice.rule),
           drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
-          drawValue: (value, _rule, unit) => column.drawValue(value, O.some(choice.rule), unit)
+          drawValue: (value, _rule, unit) =>
+            namingUnit(
+              column.drawValue(value, O.some(choice.rule), unit),
+              A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
+            )
         })
       }
     )
