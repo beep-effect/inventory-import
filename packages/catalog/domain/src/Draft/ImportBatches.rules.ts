@@ -88,9 +88,14 @@ export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped
  * The key the saga that writes a confirm's items names a row by when it skips it (`CreateItems`): the contract's row
  * id, "row-7", or "row-8.2" for the second item of row 8, a part of 0 meaning none.
  *
- * **Details**
+ * **Example** (Keep the part number of a split row)
  *
- * `skipKeyOf({ rowNumber: 8, part: 2 })` gives `"row-8.2"`.
+ * ```ts
+ * import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * skipKeyOf({ rowNumber: 8, part: 2 })
+ * // => "row-8.2"
+ * ```
  *
  * @category converting
  */
@@ -106,30 +111,40 @@ export const skippedOf: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Find the skipped item of a split row)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
    * import { skippedOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    *
-   * const apply = (done: Parameters<typeof skippedOf>[0], row: Parameters<typeof skippedOf>[1]) => skippedOf(row)(done)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const totals = { created: 0, updated: 0, skipped: [ItemWriteSkip.make({ row: RowId.make("row-8.2"), why: "ChangedSince" })] } as const
+   * const after = skippedOf(row)(totals)
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value // => "ChangedSince"
    * ```
    */
   (row: PlannedRow): (done: WriteTotals) => O.Option<ItemWriteSkipReason>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Find the skipped item of a split row)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
    * import { skippedOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    *
-   * const apply = (done: Parameters<typeof skippedOf>[0], row: Parameters<typeof skippedOf>[1]) => skippedOf(done, row)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const totals = { created: 0, updated: 0, skipped: [ItemWriteSkip.make({ row: RowId.make("row-8.2"), why: "ChangedSince" })] } as const
+   * const after = skippedOf(totals, row)
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value // => "ChangedSince"
    * ```
    */
   (done: WriteTotals, row: PlannedRow): O.Option<ItemWriteSkipReason>
@@ -157,30 +172,34 @@ export const rowCame: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Report a planned row already in the catalog)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
    * import { rowCame } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (row: Parameters<typeof rowCame>[0], skipped: Parameters<typeof rowCame>[1]) => rowCame(skipped)(row)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const after = rowCame(O.none())(row)
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "Already"
    * ```
    */
   (skipped: O.Option<ItemWriteSkipReason>): (row: PlannedRow) => RowCame
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Report a planned row already in the catalog)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
    * import { rowCame } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (row: Parameters<typeof rowCame>[0], skipped: Parameters<typeof rowCame>[1]) => rowCame(row, skipped)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const after = rowCame(row, O.none())
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "Already"
    * ```
    */
   (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
@@ -236,30 +255,32 @@ export const countsOf: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Count already-stored rows alongside actual writes)
    *
    * ```ts
    * import { countsOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (outcomes: Parameters<typeof countsOf>[0], done: Parameters<typeof countsOf>[1]) => countsOf(done)(outcomes)
+   * const outcomes = [{ outcome: "Created" }, { outcome: "Already" }] as const
+   * const after = countsOf({ created: 1, updated: 0, skipped: [] })(outcomes)
    *
-   * typeof apply
-   * // => "function"
+   * after.already // => 1
+   * after.created // => 1
    * ```
    */
   (done: WriteTotals): (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>) => BatchCounts
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Count already-stored rows alongside actual writes)
    *
    * ```ts
    * import { countsOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (outcomes: Parameters<typeof countsOf>[0], done: Parameters<typeof countsOf>[1]) => countsOf(outcomes, done)
+   * const outcomes = [{ outcome: "Created" }, { outcome: "Already" }] as const
+   * const after = countsOf(outcomes, { created: 1, updated: 0, skipped: [] })
    *
-   * typeof apply
-   * // => "function"
+   * after.already // => 1
+   * after.created // => 1
    * ```
    */
   (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WriteTotals): BatchCounts
@@ -276,9 +297,14 @@ export const countsOf: {
 /**
  * The words of a confirm's line, from its stored counts: today's words.
  *
- * **Details**
+ * **Example** (Name creates and replacements in Activity)
  *
- * `importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail` gives `"Created 2 items and replaced 1 from items.csv"`.
+ * ```ts
+ * import { importedLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail
+ * // => "Created 2 items and replaced 1 from items.csv"
+ * ```
  *
  * @category formatting
  */
@@ -314,9 +340,14 @@ export const keptChangedSince = (sku: string): string =>
  * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
  * replaced.
  *
- * **Details**
+ * **Example** (Describe what taking back the import did)
  *
- * `takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail` gives `"items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"`.
+ * ```ts
+ * import { takenBackLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail
+ * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
+ * ```
  *
  * @category formatting
  */
@@ -347,9 +378,21 @@ export const takenBackLine = (input: {
  * as a UUID (`nameUuidOf` of `ImportBatches:<stream>:<seq>`), so one event has one line on every store, and the move
  * of these lines to `activity`, which reads every line's id as a UUID, decodes them.
  *
- * **Details**
+ * **Example** (Give distinct events distinct Activity ids)
  *
- * `batchLineId({ stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 })` gives `O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { batchLineId } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * const stream = "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"
+ * const first = batchLineId({ stream, seq: 4 })
+ * const replay = batchLineId({ stream, seq: 4 })
+ * const next = batchLineId({ stream, seq: 5 })
+ *
+ * O.isSome(first) && O.isSome(replay) && O.isSome(next) &&
+ *   replay.value === first.value && next.value !== first.value
+ * // => true
+ * ```
  *
  * @category converting
  */
@@ -427,30 +470,42 @@ export const afterWalk: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Mark a created row taken back once removed)
    *
    * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
    * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (row: Parameters<typeof afterWalk>[0], walk: Parameters<typeof afterWalk>[1]) => afterWalk(walk)(row)
+   * const row = BatchOutcome.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
+   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   * })
+   * const after = afterWalk({ keptRows: [] })(row)
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "TakenBack"
    * ```
    */
   (walk: Pick<TakeBackWalk, "keptRows">): (row: BatchOutcome) => BatchOutcome
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Mark a created row taken back once removed)
    *
    * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
    * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
    *
-   * const apply = (row: Parameters<typeof afterWalk>[0], walk: Parameters<typeof afterWalk>[1]) => afterWalk(row, walk)
+   * const row = BatchOutcome.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
+   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   * })
+   * const after = afterWalk(row, { keptRows: [] })
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "TakenBack"
    * ```
    */
   (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome

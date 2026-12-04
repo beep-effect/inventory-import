@@ -75,15 +75,22 @@ export const decide: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Record the number of staged rows)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Unstaged.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), fileName: "bolts.csv", rows: 2, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.rows // => 2
    * ```
    */
   (
@@ -94,15 +101,22 @@ export const decide: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Record the number of staged rows)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Unstaged.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), fileName: "bolts.csv", rows: 2, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.rows // => 2
    * ```
    */
   (

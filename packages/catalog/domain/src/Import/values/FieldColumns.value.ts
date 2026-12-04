@@ -194,9 +194,20 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * What fills each field, from the matches of a file's columns. A field the list says twice reads as its last match,
  * and one it leaves out as not matched.
  *
- * **Details**
+ * **Example** (Keep the column position and preserve an unmatched field)
  *
- * `fieldColumnsOf(matches).sku` gives `{ kind: "Column", index: 2 }`.
+ * ```ts
+ * import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+ * import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+ * import { fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+ *
+ * const matches = [ColumnMatch.cases.Heading.make({
+ *   field: "sku", column: ColumnPick.make({ index: 2, header: "sku", examples: ["BLT-0042"] })
+ * })]
+ * const columns = fieldColumnsOf(matches)
+ * columns.sku.kind === "Column" && columns.sku.index // => 2
+ * columns.name.kind // => "NotMatched"
+ * ```
  *
  * @category getters
  */
@@ -240,30 +251,34 @@ export const columnRead: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read a matched SKU column by its zero-based position)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
    * import { columnRead } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
    *
-   * const apply = (columns: Parameters<typeof columnRead>[0], from: Parameters<typeof columnRead>[1]) => columnRead(from)(columns)
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const after = columnRead({ field: "sku", columnCount: 12 })(columns)
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value // => 2
    * ```
    */
   (from: { readonly field: Field; readonly columnCount: number }): (columns: FieldColumns) => O.Option<number>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read a matched SKU column by its zero-based position)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
    * import { columnRead } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
    *
-   * const apply = (columns: Parameters<typeof columnRead>[0], from: Parameters<typeof columnRead>[1]) => columnRead(columns, from)
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const after = columnRead(columns, { field: "sku", columnCount: 12 })
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value // => 2
    * ```
    */
   (columns: FieldColumns, from: { readonly field: Field; readonly columnCount: number }): O.Option<number>

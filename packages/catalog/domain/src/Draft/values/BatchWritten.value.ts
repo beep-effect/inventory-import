@@ -139,6 +139,16 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
   /**
    * Whose plan an event's plan id is: a confirm's when it reads as a `ConfirmId`, the key a confirm's plan is staged
    * under, else a story's own.
+   *
+   * **Example** (Read a story plan id without treating it as a confirm)
+   *
+   * ```ts
+   * import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+   *
+   * const plan = BatchWritten.planOf("story-plan")
+   * plan.kind // => "Story"
+   * plan.id // => "story-plan"
+   * ```
    */
   static readonly planOf = (id: string): BatchPlan =>
     isConfirmId(id) ? ConfirmedPlan.make({ id }) : StoryPlan.make({ id })

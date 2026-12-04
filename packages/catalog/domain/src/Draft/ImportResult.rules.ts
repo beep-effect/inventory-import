@@ -25,9 +25,15 @@ import { StoredResult } from "./values/StoredResult.value.ts"
  * The Result step's numbers from what is stored: no confirm, a confirm being written with no count, or each count the
  * rows of its outcome.
  *
- * **Details**
+ * **Example** (Keep a never-confirmed import distinct from a written result)
  *
- * `resultCountsOf(NotConfirmedResult.make({}))` gives `notConfirmed`.
+ * ```ts
+ * import { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+ * import { resultCountsOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
+ *
+ * resultCountsOf(StoredResult.cases.NotConfirmed.make({})).kind
+ * // => "NotConfirmed"
+ * ```
  *
  * @category getters
  */
@@ -59,9 +65,25 @@ const cursorOf = S.decodeUnknownOption(Cursor)
  * next row; `null` on the last page. A cursor this query never handed out reads as past the end: an empty last page,
  * never the rows again from the start.
  *
- * **Details**
+ * **Example** (Resume after the first two rows)
  *
- * `outcomesPageOf({ rows, after: undefined, take: 2 })` gives `the first two rows, cursor "2" when there are more`.
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+ * import { outcomesPageOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
+ *
+ * const rows = A.map([2, 3, 4], (rowNumber) =>
+ *   RowOutcome.cases.Created.make({ rowNumber, part: O.none(), sku: "BLT-0008", name: "Steel bolt" })
+ * )
+ * const first = outcomesPageOf({ rows, after: undefined, take: 2 })
+ * const last = outcomesPageOf({ rows, after: first.cursor ?? undefined, take: 2 })
+ *
+ * A.map(first.entries, (row) => row.rowNumber) // => [2, 3]
+ * first.cursor // => "2"
+ * A.map(last.entries, (row) => row.rowNumber) // => [4]
+ * last.cursor // => null
+ * ```
  *
  * @category getters
  */

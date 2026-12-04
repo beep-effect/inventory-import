@@ -94,15 +94,23 @@ export const decide: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Create an absent SKU from a confirmed row)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
-   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(s)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Absent.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", fields: '{"sku":"BOLT"}', version: "v1", confirm: "plan-1", row: 2, part: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.version // => "v1"
+   * after[0]?.row // => 2
    * ```
    */
   (
@@ -111,15 +119,23 @@ export const decide: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Create an absent SKU from a confirmed row)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
-   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(s, cmd)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Absent.make({})
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", fields: '{"sku":"BOLT"}', version: "v1", confirm: "plan-1", row: 2, part: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.version // => "v1"
+   * after[0]?.row // => 2
    * ```
    */
   (
@@ -162,30 +178,32 @@ export const reply: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Report an existing item when no create was recorded)
    *
    * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
    *
-   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(s)
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply([])(before)
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "AlreadyThere"
    * ```
    */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Report an existing item when no create was recorded)
    *
    * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
    *
-   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(s, events)
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply(before, [])
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome // => "AlreadyThere"
    * ```
    */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }

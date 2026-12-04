@@ -56,6 +56,23 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
 ) {
   /**
    * The preview from what a take-back would do now and the two counts of the changed items, read at one moment.
+   *
+   * **Example** (Name the separate counts for changed creates and replaces)
+   *
+   * ```ts
+   * import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+   * import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+   * import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+   *
+   * const state = TakeBackState.make({
+   *   confirms: [], removable: 0, restorable: 0, changed: [], changedCount: 3, kept: [], keptCount: 0
+   * })
+   * const counts = TakeBackCounts.make({ kept: 2, keptReplaced: 1 })
+   * const preview = TakeBackPreviewRead.fromState({ state, counts })
+   *
+   * preview.changedCreatedCount // => 2
+   * preview.changedReplacedCount // => 1
+   * ```
    */
   static readonly fromState = (read: {
     readonly state: TakeBackState

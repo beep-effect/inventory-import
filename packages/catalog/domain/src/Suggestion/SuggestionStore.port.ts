@@ -26,30 +26,52 @@ export interface SuggestionStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Look up suggestions scoped to an import)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     * import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: SuggestionStoreShape, self: Parameters<SuggestionStoreShape["list"]>[0], organizationId: Parameters<SuggestionStoreShape["list"]>[1]) => service.list(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: SuggestionStoreShape = yield* SuggestionStore
+     *   return yield* service.list(organizationId)(importId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Look up suggestions scoped to an import)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     * import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: SuggestionStoreShape, self: Parameters<SuggestionStoreShape["list"]>[0], organizationId: Parameters<SuggestionStoreShape["list"]>[1]) => service.list(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: SuggestionStoreShape = yield* SuggestionStore
+     *   return yield* service.list(importId, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>

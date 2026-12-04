@@ -20,6 +20,24 @@ import { Invariant } from "@inventory/kernel/Invariant"
  *
  * `S.encodeEffect(StringList)(patterns).pipe(ownValue("ItemStore.page: the search patterns did not encode"))`
  *
+ * **Example** (Name the value that failed its own schema)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Exit from "effect/Exit"
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { Invariant } from "@inventory/kernel/Invariant"
+ * import { ownValue } from "./ownValue.ts"
+ *
+ * const encode = S.encodeEffect(S.Int)
+ * const invalid = encode(1.5).pipe(ownValue("The row number must be a whole number"))
+ * const defect = invalid.pipe(Effect.runSyncExit, Exit.findDefect)
+ *
+ * Result.isSuccess(defect) && S.is(Invariant)(defect.success) && defect.success.message
+ * // => "The row number must be a whole number"
+ * ```
+ *
  * @category combinators
  */
 export const ownValue =

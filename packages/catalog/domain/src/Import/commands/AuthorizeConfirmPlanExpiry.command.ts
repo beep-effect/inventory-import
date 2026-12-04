@@ -88,30 +88,44 @@ export const decide: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Fence a plan the import never accepted)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (state: Parameters<typeof decide>[0], command: Parameters<typeof decide>[1]) => decide(command)(state)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.plan // => "unused"
    * ```
    */
   (command: Command): (state: ImportState.State) => Decision
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Fence a plan the import never accepted)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (state: Parameters<typeof decide>[0], command: Parameters<typeof decide>[1]) => decide(state, command)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.plan // => "unused"
    * ```
    */
   (state: ImportState.State, command: Command): Decision
@@ -141,30 +155,36 @@ export const reply: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Tell the caller when an unused plan was fenced)
    *
    * ```ts
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import { Event } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
    *
-   * const apply = (state: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(state)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const events = [Event.make({ plan: "unused" })]
+   * const after = reply(events)(before)
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome._tag // => "FencedUnused"
    * ```
    */
   (events: ReadonlyArray<unknown>): (state: ImportState.State) => { readonly outcome: Outcome }
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Tell the caller when an unused plan was fenced)
    *
    * ```ts
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import { Event } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
    *
-   * const apply = (state: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(state, events)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const events = [Event.make({ plan: "unused" })]
+   * const after = reply(before, events)
    *
-   * typeof apply
-   * // => "function"
+   * after.outcome._tag // => "FencedUnused"
    * ```
    */
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }

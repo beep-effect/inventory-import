@@ -85,15 +85,23 @@ export const readAt: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read the SKU column at the matching the act saw)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   * import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
    * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
    *
-   * const apply = (columnsAt: Parameters<typeof readAt>[0], at: Parameters<typeof readAt>[1]) => readAt(at)(columnsAt)
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const columnsAt = [
+   *   MatchingColumns.make({ matching: 0, change: 0, columns: fieldColumnsOf([]) }),
+   *   MatchingColumns.make({ matching: 1, change: 4, columns })
+   * ]
+   * const after = readAt({ matching: 1, columnCount: 12 })(columnsAt)
    *
-   * typeof apply
-   * // => "function"
+   * const sku = after("sku")
+   * O.isSome(sku) && sku.value // => 2
    * ```
    */
   (at: {
@@ -103,15 +111,23 @@ export const readAt: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read the SKU column at the matching the act saw)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   * import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
    * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
    *
-   * const apply = (columnsAt: Parameters<typeof readAt>[0], at: Parameters<typeof readAt>[1]) => readAt(columnsAt, at)
+   * const columns = { ...fieldColumnsOf([]), sku: ColumnAt.make({ index: 2 }) }
+   * const columnsAt = [
+   *   MatchingColumns.make({ matching: 0, change: 0, columns: fieldColumnsOf([]) }),
+   *   MatchingColumns.make({ matching: 1, change: 4, columns })
+   * ]
+   * const after = readAt(columnsAt, { matching: 1, columnCount: 12 })
    *
-   * typeof apply
-   * // => "function"
+   * const sku = after("sku")
+   * O.isSome(sku) && sku.value // => 2
    * ```
    */
   (

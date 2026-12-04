@@ -252,30 +252,74 @@ export const writeOnce: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Ignore a replay of the same staging write)
    *
    * ```ts
+   * import * as HashSet from "effect/HashSet"
+   * import { emptyDrafts } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+   * import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
+   * import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+   * import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
    * import { writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
    *
-   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(write)(state)
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const write = DraftWrite.make({
+   *   importId,
+   *   kind: StagedWrite.make({
+   *     fromUpload: false,
+   *     start: DraftStart.make({
+   *       organizationId: "org-1", fileName: "bolts.csv", needsAtStart: 0,
+   *       activity: DraftUploadActivity.make({ by: "ana", action: "UploadedAFile", detail: "bolts.csv" })
+   *     })
+   *   }),
+   *   place: InputPlace.make({ stream: `Import/${importId}`, seq: 1 }),
+   *   at: DraftPlace.make({ change: 0, standing: "Open" }),
+   *   decisionHistory: [], facts: [], decisions: [], cleared: [], history: [], takenBack: []
+   * })
+   * const after = writeOnce(write)(emptyDrafts)
    *
-   * typeof apply
-   * // => "function"
+   * HashSet.size(after.marks) // => 1
+   * writeOnce(after, write) === after // => true
    * ```
    */
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Ignore a replay of the same staging write)
    *
    * ```ts
+   * import * as HashSet from "effect/HashSet"
+   * import { emptyDrafts } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+   * import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
+   * import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+   * import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
    * import { writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
    *
-   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(state, write)
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const write = DraftWrite.make({
+   *   importId,
+   *   kind: StagedWrite.make({
+   *     fromUpload: false,
+   *     start: DraftStart.make({
+   *       organizationId: "org-1", fileName: "bolts.csv", needsAtStart: 0,
+   *       activity: DraftUploadActivity.make({ by: "ana", action: "UploadedAFile", detail: "bolts.csv" })
+   *     })
+   *   }),
+   *   place: InputPlace.make({ stream: `Import/${importId}`, seq: 1 }),
+   *   at: DraftPlace.make({ change: 0, standing: "Open" }),
+   *   decisionHistory: [], facts: [], decisions: [], cleared: [], history: [], takenBack: []
+   * })
+   * const after = writeOnce(emptyDrafts, write)
    *
-   * typeof apply
-   * // => "function"
+   * HashSet.size(after.marks) // => 1
+   * writeOnce(after, write) === after // => true
    * ```
    */
   (state: DraftRowsState, write: DraftWrite): DraftRowsState

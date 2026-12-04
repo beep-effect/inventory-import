@@ -64,9 +64,18 @@ export const splitPartOf: (part: number) => O.Option<number> = O.liftPredicate(S
  * Reads a stored part through `part`, as an Option, and writes it back as the same number: 0 is none, any other
  * number `part` reads is the part. One member a case, as `ActStandingFromUndoneAt` reads an act's `undoneAt`.
  *
- * **Details**
+ * **Example** (Read a stored zero as an unsplit row)
  *
- * `S.decodeUnknownSync(optionalPart(S.Int))(0)` gives `O.none()`.
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
+ *
+ * const read = S.decodeEffect(optionalPart(S.Int))
+ * Effect.runSync(read(0)) // => O.none()
+ * Effect.runSync(read(2)) // => O.some(2)
+ * ```
  *
  * @category converting
  */

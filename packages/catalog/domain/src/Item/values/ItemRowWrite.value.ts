@@ -188,30 +188,52 @@ export const isOfOrganization: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
-   * const apply = (self: Parameters<typeof isOfOrganization>[0], organizationId: Parameters<typeof isOfOrganization>[1]) => isOfOrganization(organizationId)(self)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const after = isOfOrganization("org-2")(write)
    *
-   * typeof apply
-   * // => "function"
+   * after // => false
    * ```
    */
   (organizationId: string): (self: ItemRowWrite) => boolean
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
-   * const apply = (self: Parameters<typeof isOfOrganization>[0], organizationId: Parameters<typeof isOfOrganization>[1]) => isOfOrganization(self, organizationId)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const after = isOfOrganization(write, "org-2")
    *
-   * typeof apply
-   * // => "function"
+   * after // => false
    * ```
    */
   (self: ItemRowWrite, organizationId: string): boolean

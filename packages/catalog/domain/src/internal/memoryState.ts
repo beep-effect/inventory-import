@@ -95,30 +95,56 @@ export const sameDraft: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Check both the import id and its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { sameDraft } from "./memoryState.ts"
    *
-   * const apply = (organizationId: Parameters<typeof sameDraft>[0], id: Parameters<typeof sameDraft>[1]) => sameDraft(id)(organizationId)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const after = sameDraft(importId)(OrganizationId.make("org-2"))
    *
-   * typeof apply
-   * // => "function"
+   * after(entry) // => false
    * ```
    */
   (id: string): (organizationId: OrganizationId) => (entry: MemDraft) => boolean
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Check both the import id and its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { sameDraft } from "./memoryState.ts"
    *
-   * const apply = (organizationId: Parameters<typeof sameDraft>[0], id: Parameters<typeof sameDraft>[1]) => sameDraft(organizationId, id)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const after = sameDraft(OrganizationId.make("org-2"), importId)
    *
-   * typeof apply
-   * // => "function"
+   * after(entry) // => false
    * ```
    */
   (organizationId: OrganizationId, id: string): (entry: MemDraft) => boolean
@@ -137,15 +163,30 @@ export const mapDraft: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Change only the draft in the named organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { mapDraft } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof mapDraft>[0], organizationId: Parameters<typeof mapDraft>[1], id: Parameters<typeof mapDraft>[2], change: Parameters<typeof mapDraft>[3]) => mapDraft(organizationId, id, change)(state)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = mapDraft(organizationId, importId, (held) => ({ ...held, saves: 1 }))(state)
    *
-   * typeof apply
-   * // => "function"
+   * after.drafts[0]?.saves // => 1
    * ```
    */
   (
@@ -156,15 +197,30 @@ export const mapDraft: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Change only the draft in the named organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { mapDraft } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof mapDraft>[0], organizationId: Parameters<typeof mapDraft>[1], id: Parameters<typeof mapDraft>[2], change: Parameters<typeof mapDraft>[3]) => mapDraft(state, organizationId, id, change)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = mapDraft(state, organizationId, importId, (held) => ({ ...held, saves: 1 }))
    *
-   * typeof apply
-   * // => "function"
+   * after.drafts[0]?.saves // => 1
    * ```
    */
   (state: CatalogState, organizationId: OrganizationId, id: string, change: (entry: MemDraft) => MemDraft): CatalogState
@@ -190,30 +246,60 @@ export const isOpen: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Find the staged review under its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { isOpen } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof isOpen>[0], organizationId: Parameters<typeof isOpen>[1], id: Parameters<typeof isOpen>[2]) => isOpen(organizationId, id)(state)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = isOpen(organizationId, importId)(state)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (organizationId: OrganizationId, id: string): (state: CatalogState) => boolean
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Find the staged review under its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { isOpen } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof isOpen>[0], organizationId: Parameters<typeof isOpen>[1], id: Parameters<typeof isOpen>[2]) => isOpen(state, organizationId, id)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = isOpen(state, organizationId, importId)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (state: CatalogState, organizationId: OrganizationId, id: string): boolean
@@ -239,30 +325,64 @@ export const readNow: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read the comparison inputs before a draft has linked items)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { readNow } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof readNow>[0], organizationId: Parameters<typeof readNow>[1], importId: Parameters<typeof readNow>[2]) => readNow(organizationId, importId)(state)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = readNow(organizationId, importId)(state)
    *
-   * typeof apply
-   * // => "function"
+   * after.items // => []
+   * after.created // => []
+   * after.suggestions // => []
    * ```
    */
   (organizationId: OrganizationId, importId: string): (state: CatalogState) => ReadNow
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read the comparison inputs before a draft has linked items)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
    * import { readNow } from "./memoryState.ts"
    *
-   * const apply = (state: Parameters<typeof readNow>[0], organizationId: Parameters<typeof readNow>[1], importId: Parameters<typeof readNow>[2]) => readNow(state, organizationId, importId)
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = readNow(state, organizationId, importId)
    *
-   * typeof apply
-   * // => "function"
+   * after.items // => []
+   * after.created // => []
+   * after.suggestions // => []
    * ```
    */
   (state: CatalogState, organizationId: OrganizationId, importId: string): ReadNow

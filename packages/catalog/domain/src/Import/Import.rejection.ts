@@ -213,15 +213,21 @@ export const openSeenImport: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read the exact change seen by the screen)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    * import { openSeenImport } from "@inventory/catalog-domain/Import/Import.rejection"
    *
-   * const apply = (self: Parameters<typeof openSeenImport>[0], cmd: Parameters<typeof openSeenImport>[1]) => openSeenImport(cmd)(self)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(openSeenImport({ seen: 3 })(before), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after.state.changes // => 3
+   * after.actor.memberId // => "ana"
    * ```
    */
   (cmd: {
@@ -230,15 +236,21 @@ export const openSeenImport: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read the exact change seen by the screen)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    * import { openSeenImport } from "@inventory/catalog-domain/Import/Import.rejection"
    *
-   * const apply = (self: Parameters<typeof openSeenImport>[0], cmd: Parameters<typeof openSeenImport>[1]) => openSeenImport(self, cmd)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
+   * const after = Effect.runSync(Effect.provideService(openSeenImport(before, { seen: 3 }), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after.state.changes // => 3
+   * after.actor.memberId // => "ana"
    * ```
    */
   (

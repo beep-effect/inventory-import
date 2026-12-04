@@ -16,7 +16,7 @@ export const plural: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Use the plural for zero rows)
    *
    * ```ts
    * import { plural } from "@inventory/catalog-domain/Words.rules"
@@ -29,7 +29,7 @@ export const plural: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Use the singular for one row)
    *
    * ```ts
    * import { plural } from "@inventory/catalog-domain/Words.rules"

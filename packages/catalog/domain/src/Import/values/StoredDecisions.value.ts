@@ -91,6 +91,15 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
 ) {
   /**
    * The saved draft from its rows as a store reads them, and the count of saves when the import is stored.
+   *
+   * **Example** (Count no saves when the draft has no saved rows)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+   *
+   * StoredDecisions.fromRows({ rows: [], saves: O.none() }).saves // => 0
+   * ```
    */
   static readonly fromRows = (stored: {
     readonly rows: ReadonlyArray<SavedDecisionRow>

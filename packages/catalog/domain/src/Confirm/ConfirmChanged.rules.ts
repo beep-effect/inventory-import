@@ -30,6 +30,49 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * “SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm.”
  * decision: 2026-12-01-a-confirm-refused-for-a-changed-item-names-what-it-knows
  *
+ * **Example** (Name the one stored item the confirm would replace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ * import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+ * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { itemsChangedFailure } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
+ *
+ * const item = Effect.runSync(S.decodeEffect(ItemFields)({
+ *   sku: "BLT-0008", name: "Steel bolt", category: "Components", uom: "EA",
+ *   unitCost: "1.25", quantityOnHand: 8, description: null, reorderPoint: null, stocking: { kind: "Active" },
+ *   lotTracked: false, tags: ["fragile", "imported"], firstReceivedOn: null, dimensions: null, vendors: []
+ * }))
+ * const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand"]
+ * const table = StagedTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: columnLetter(index), label })),
+ *   rows: [StagedRow.make({
+ *     rowNumber: 2,
+ *     cells: A.map(["BLT-0008", "Steel bolt, long", "Components", "EA", "1.25", "8"],
+ *       (text) => StagedCell.make({ text, shown: O.none() }))
+ *   })]
+ * })
+ * const found = review({
+ *   table, ...noHistory, formatters: englishReviewFormatters, choices: [], storedItems: [item],
+ *   decisions: { "row-2": decisionFromFlags({ stored: "Replace" }) }
+ * })
+ * const refusal = itemsChangedFailure({ rows: found.rows, storedItems: [item] })
+ *
+ * O.isSome(refusal) && refusal.value._tag // => "ChangedItem"
+ * O.isSome(refusal) && refusal.value.sku // => "BLT-0008"
+ * ```
+ *
  * @category formatting
  */
 export const itemsChangedFailure = (input: {

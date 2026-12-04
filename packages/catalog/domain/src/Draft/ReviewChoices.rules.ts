@@ -59,6 +59,45 @@ const readIn: {
  * field left unmatched where its heading would give it a column reads as a choice of none, so `review` reads none, as
  * the events say; a field unmatched with no heading to give it one is no choice.
  *
+ * **Example** (Recover the manual choice from the matching history)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+ * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+ * import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+ * import { columnsAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+ * import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
+ *
+ * const head = StagedHead.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [
+ *     StagedColumn.make({ index: 0, letter: "A", label: "unit_cost" }),
+ *     StagedColumn.make({ index: 1, letter: "B", label: "List price" })
+ *   ]
+ * })
+ * const initialColumns = { ...fieldColumnsOf([]), unitCost: ColumnAt.make({ index: 0 }) }
+ * const laterColumns = { ...fieldColumnsOf([]), unitCost: ColumnAt.make({ index: 1 }) }
+ * const staged = ImportStaged.Event.make({
+ *   organizationId: "org-1", fileName: "bolts.csv", rows: 2, by: "ana",
+ *   columns: Effect.runSync(S.encodeEffect(ColumnsText)(initialColumns))
+ * })
+ * const matched = ColumnMatched.Event.make({
+ *   change: 4, matching: 1, by: "ana",
+ *   columns: Effect.runSync(S.encodeEffect(ColumnsText)(laterColumns))
+ * })
+ * const columnsAt = Effect.runSync(columnsAtOf([staged, matched]))
+ * const choices = choicesAt({ head, columnsAt })
+ *
+ * A.map(choices, ({ field, column, at, by }) => [field, O.getOrNull(column), at, by])
+ * // => [["unitCost", 1, 1, "Person"]]
+ * ```
+ *
  * @category getters
  */
 export const choicesAt = (input: {

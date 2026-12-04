@@ -115,9 +115,14 @@ export const contains = (word: string): string => `%${literal(word)}%`
  * finds "swivel"). A difference at either end is covered by dropping that letter, because the pattern finds the
  * word inside a longer one. Each pattern once.
  *
- * **Details**
+ * **Example** (Allow a missing letter in a search word)
  *
- * `closeMatches("nutt")` gives `["%utt%", "%ntt%", "%nut%", "%n_tt%", "%nu_t%", "%n_utt%", ...]`.
+ * ```ts
+ * import { closeMatches } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+ *
+ * closeMatches("nutt").slice(0, 6)
+ * // => ["%utt%", "%ntt%", "%nut%", "%n_tt%", "%nu_t%", "%n_utt%"]
+ * ```
  *
  * @category converting
  */
@@ -247,6 +252,16 @@ export const wordsToCheck = (words: ReadonlyArray<string>): ReadonlyArray<string
  *
  * `plan({ words: ["m8", "washr"], found: [] })`
  * [WordMatch.Contains.make({ word: "m8", patterns: ["%m8%"] }), WordMatch.Close.make({ word: "washr", patterns: [...] })]
+ *
+ * **Example** (Use a substring for a short word and close matches for a longer unknown one)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { plan } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+ *
+ * const matches = plan({ words: ["m8", "washr"], found: [] })
+ * A.map(matches, (match) => match._tag) // => ["Contains", "Close"]
+ * ```
  *
  * @category getters
  */

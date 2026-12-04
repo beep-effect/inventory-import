@@ -45,9 +45,21 @@ export type Over = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>
  * A save's `over` for the rows it sets or clears, and only those: a key that names no row of the save says nothing about
  * any decision, and is not read.
  *
- * **Details**
+ * **Example** (Check only the rows named by the save)
  *
- * `overOfSave({ over: { "row-2": [O.none()], "row-9": [O.none()] }, set: { "row-2": decision }, clear: [] })` gives `{ "row-2": [O.none()] }`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { overOfSave } from "@inventory/catalog-domain/Import/Waited.rules"
+ *
+ * const decision = decisionFromFlags({ kept: true })
+ * overOfSave({
+ *   over: { "row-2": [O.none()], "row-9": [O.none()] },
+ *   set: { "row-2": decision },
+ *   clear: []
+ * })
+ * // => { "row-2": [O.none()] }
+ * ```
  *
  * @category getters
  */
@@ -371,9 +383,38 @@ const hiddenIn: {
  * and a stored Replace, the match having taken the stored choice of either, read the same: a sender who names the
  * other one is taken at her word. A client that names what its screen held and what it sent never does so.
  *
- * Row 12 waits over no decision; Marcus has left it out since. Row 3's Replace went with the SKU's match: nobody's.
- * `decidedSince({ choices, moves, madeOn, over: { "row-12": [O.none()], "row-3": [O.some(replace)] }, stored: { "row-12": out, "row-3": nothing }, savedAt, deciders, sender: "mem_dana", takenBack, takenBackFrom: 0, left })`
- * [{ rowId: "row-12", theirs: O.some(out) }]
+ * **Example** (Tell an editor’s decision apart from a match’s take-back)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { takenBackOfMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
+ * import { decidedSince } from "@inventory/catalog-domain/Import/Waited.rules"
+ * import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+ *
+ * const out = decisionFromFlags({ out: true })
+ * const replace = decisionFromFlags({ stored: "Replace" })
+ * const moved = ColumnMove.make({
+ *   field: "sku", at: 3, was: O.some(0), column: O.some(1), knownFrom: O.none()
+ * })
+ * const takenBack = takenBackOfMatch({
+ *   revision: 3, by: "Lee", matched: "sku", reads: () => true, savedAt: { "row-3": 1 },
+ *   notApplied: [StaleAccept.make({ rowId: "row-3", field: "sku", kind: "Stored" })]
+ * })
+ * const since = decidedSince({
+ *   choices: [], moves: [moved], madeOn: { "row-12": 0, "row-3": 1 },
+ *   over: { "row-12": [O.none()], "row-3": [O.some(replace)] },
+ *   stored: { "row-12": out, "row-3": decisionFromFlags({}) },
+ *   savedAt: { "row-12": 4, "row-3": 1 }, deciders: { "row-12": "lee", "row-3": "ana" },
+ *   lastSavedBy: { "row-12": "lee", "row-3": "ana" }, lastSavedOn: { "row-12": 3, "row-3": 1 },
+ *   sender: "ana", takenBack, takenBackFrom: 0, left: () => O.some(replace)
+ * })
+ *
+ * A.map(since, (entry) => entry.rowId) // => ["row-12"]
+ * since[0]?.theirs // => O.some(out)
+ * ```
  *
  * @category getters
  */

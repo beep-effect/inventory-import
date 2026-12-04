@@ -243,30 +243,74 @@ export const decide: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Record a keep on an untouched row)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    *
-   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const rowId = RowId.make("row-2")
+   * const rowStream = `Row/${rowId}`
+   * const row = { id: rowId, stream: rowStream, state: RowState.Untouched.make({ undone: noUndo }), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(rowStream, event)
+   * }
+   * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, asItReads: false, saw: 0, sawUndone: 0, flags: '{"kept":true}', madeOn: 0, label: "Keep" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, row }), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.event._tag // => "RowDecided"
+   * after[1]?.event._tag // => "ActCounted"
    * ```
    */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Record a keep on an untouched row)
    *
    * ```ts
-   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    *
-   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const rowId = RowId.make("row-2")
+   * const rowStream = `Row/${rowId}`
+   * const row = { id: rowId, stream: rowStream, state: RowState.Untouched.make({ undone: noUndo }), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(rowStream, event)
+   * }
+   * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, asItReads: false, saw: 0, sawUndone: 0, flags: '{"kept":true}', madeOn: 0, label: "Keep" })
+   * const after = Effect.runSync(Effect.provideService(decide({ life, row }, command), CurrentActor, actor))
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.event._tag // => "RowDecided"
+   * after[1]?.event._tag // => "ActCounted"
    * ```
    */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>

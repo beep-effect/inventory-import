@@ -160,7 +160,7 @@ const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
  *
  * **Details**
  *
- * `applyPatch(O.none(), Patch.cases.Keep.make({})).place.kind` gives `"kept"`.
+ * `applyPatch(O.none(), Patch.cases.Keep.make({})).place.kind` gives `"Kept"`.
  *
  * @category combinators
  */
@@ -168,30 +168,34 @@ export const applyPatch: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Keep a row with no earlier decision)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
    * import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
    *
-   * const apply = (before: Parameters<typeof applyPatch>[0], patch: Parameters<typeof applyPatch>[1]) => applyPatch(patch)(before)
+   * const patch = Patch.cases.Keep.make({})
+   * const after = applyPatch(patch)(O.none())
    *
-   * typeof apply
-   * // => "function"
+   * after.place.kind // => "Kept"
    * ```
    */
   (patch: Patch): (before: O.Option<RowDecision>) => RowDecision
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Keep a row with no earlier decision)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
    * import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
    *
-   * const apply = (before: Parameters<typeof applyPatch>[0], patch: Parameters<typeof applyPatch>[1]) => applyPatch(before, patch)
+   * const patch = Patch.cases.Keep.make({})
+   * const after = applyPatch(O.none(), patch)
    *
-   * typeof apply
-   * // => "function"
+   * after.place.kind // => "Kept"
    * ```
    */
   (before: O.Option<RowDecision>, patch: Patch): RowDecision

@@ -108,6 +108,20 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
  *
  * `ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })`
  *
+ * **Example** (Keep the item revision a comparison read)
+ *
+ * ```ts
+ * import { ItemAsRead, ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+ * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+ *
+ * const id = ItemId.make("10000000-0000-4000-8000-000000000010")
+ * const read = ItemsAsRead.cases.Performed.make({
+ *   keys: ["BLT-0008"], items: [ItemAsRead.make({ id, revision: 1 })], created: [], suggestions: []
+ * })
+ * read.asked // => true
+ * read.items[0]?.revision // => 1
+ * ```
+ *
  * @category models
  */
 export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(

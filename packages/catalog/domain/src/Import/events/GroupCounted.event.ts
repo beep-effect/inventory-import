@@ -93,30 +93,34 @@ export const evolve: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Record the group in force)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
+   * const after = evolve(event)(before)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.topGroup // => 3
    * ```
    */
   (e: Event): (s: ImportState.State) => ImportState.State
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Record the group in force)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
+   * const after = evolve(before, event)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.topGroup // => 3
    * ```
    */
   (s: ImportState.State, e: Event): ImportState.State

@@ -96,30 +96,62 @@ export const proposeFor: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Offer the canonical spelling of a unit)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
    * import { proposeFor } from "./proposals.ts"
    *
-   * const apply = (ctx: Parameters<typeof proposeFor>[0], row: Parameters<typeof proposeFor>[1], field: Parameters<typeof proposeFor>[2]) => proposeFor(row, field)(ctx)
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = proposeFor(row, "uom")(context)
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value.to // => "BX"
    * ```
    */
   (row: FileRow, field: Field): (ctx: Context) => O.Option<Proposal>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Offer the canonical spelling of a unit)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
    * import { proposeFor } from "./proposals.ts"
    *
-   * const apply = (ctx: Parameters<typeof proposeFor>[0], row: Parameters<typeof proposeFor>[1], field: Parameters<typeof proposeFor>[2]) => proposeFor(ctx, row, field)
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = proposeFor(context, row, "uom")
    *
-   * typeof apply
-   * // => "function"
+   * O.isSome(after) && after.value.to // => "BX"
    * ```
    */
   (ctx: Context, row: FileRow, field: Field): O.Option<Proposal>

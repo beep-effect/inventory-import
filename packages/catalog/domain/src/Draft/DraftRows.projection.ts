@@ -255,30 +255,40 @@ export const reviewFoldAt: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Omit a later matcher from the earlier review)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
    * import { reviewFoldAt } from "./DraftRows.projection.ts"
    *
-   * const apply = (facts: Parameters<typeof reviewFoldAt>[0], change: Parameters<typeof reviewFoldAt>[1]) => reviewFoldAt(change)(facts)
+   * const facts = [
+   *   DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "{}" }),
+   *   DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: "{}", by: O.some("ana"), byName: O.some("Ana") })
+   * ]
+   * const after = reviewFoldAt(2)(facts)
    *
-   * typeof apply
-   * // => "function"
+   * after.namesByChange // => {}
    * ```
    */
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Omit a later matcher from the earlier review)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
    * import { reviewFoldAt } from "./DraftRows.projection.ts"
    *
-   * const apply = (facts: Parameters<typeof reviewFoldAt>[0], change: Parameters<typeof reviewFoldAt>[1]) => reviewFoldAt(facts, change)
+   * const facts = [
+   *   DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "{}" }),
+   *   DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: "{}", by: O.some("ana"), byName: O.some("Ana") })
+   * ]
+   * const after = reviewFoldAt(facts, 2)
    *
-   * typeof apply
-   * // => "function"
+   * after.namesByChange // => {}
    * ```
    */
   (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>

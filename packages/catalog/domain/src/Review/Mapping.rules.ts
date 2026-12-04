@@ -32,7 +32,7 @@ export const keepSome: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Keep the values the reader found)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -46,7 +46,7 @@ export const keepSome: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Keep the values the reader found)
    *
    * ```ts
    * import * as O from "effect/Option"

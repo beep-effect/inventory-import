@@ -77,9 +77,18 @@ export const savedRows = (input: {
 /**
  * The rows of a staged file in the pieces they travel and are stored in, in order.
  *
- * **Details**
+ * **Example** (Keep file order across upload chunks)
  *
- * `uploadChunks({ rows })` gives `1,200 rows: pieces of 500, 500 and 200, in file order`.
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * const rows = A.makeBy(1200, (index) => StagedRow.make({ rowNumber: index + 2, cells: [] }))
+ * const chunks = uploadChunks({ rows })
+ * A.map(chunks, (chunk) => chunk.length) // => [500, 500, 200]
+ * A.map(chunks, (chunk) => chunk[0]?.rowNumber) // => [2, 502, 1002]
+ * ```
  *
  * @category getters
  */
@@ -94,9 +103,24 @@ export const uploadChunks = (input: {
  *
  * **Details**
  *
- * `chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 1, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }, { rowNumber: 3 }] }] })` gives `O.none()`.
  * `chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 2, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }] }] })`
  * O.some of the problem "Part of \"items.csv\" did not reach the server."
+ *
+ * **Example** (Accept the complete upload and detect a missing chunk)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * const fileName = "items.csv"
+ * const complete = [{ seq: 0, rows: [{ rowNumber: 2 }, { rowNumber: 3 }] }]
+ * const partial = [{ seq: 0, rows: [{ rowNumber: 2 }] }]
+ *
+ * chunkProblem({ fileName, rowCount: 2, chunkCount: 1, chunks: complete }) // => O.none()
+ * const problem = chunkProblem({ fileName, rowCount: 2, chunkCount: 2, chunks: partial })
+ * O.isSome(problem) && problem.value.problem
+ * // => 'Part of "items.csv" did not reach the server.'
+ * ```
  *
  * @category getters
  */

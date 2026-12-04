@@ -36,30 +36,34 @@ export const evolve: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Remember a fenced plan)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (state: Parameters<typeof evolve>[0], event: Parameters<typeof evolve>[1]) => evolve(event)(state)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({plan: "plan-1"})
+   * const after = evolve(event)(before)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.planHistory.fenced // => "|plan:plan-1|"
    * ```
    */
   (event: Event): (state: ImportState.State) => ImportState.State
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Remember a fenced plan)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (state: Parameters<typeof evolve>[0], event: Parameters<typeof evolve>[1]) => evolve(state, event)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({plan: "plan-1"})
+   * const after = evolve(before, event)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.planHistory.fenced // => "|plan:plan-1|"
    * ```
    */
   (state: ImportState.State, event: Event): ImportState.State

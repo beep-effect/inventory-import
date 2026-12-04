@@ -22,34 +22,60 @@ export const sameAsEdit: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Recognize an edit that leaves the item as stored)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
-   * import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-   * import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import * as Effect from "effect/Effect"
+   * import * as DateTime from "effect/DateTime"
    *
-   * const apply = (item: StoredItem, edit: ItemEdit) => sameAsEdit(item, edit)
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const after = sameAsEdit(item, edit)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (item: StoredItem, edit: ItemEdit): boolean
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Recognize an edit that leaves the item as stored)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+   * import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
    * import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
-   * import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-   * import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+   * import * as Effect from "effect/Effect"
+   * import * as DateTime from "effect/DateTime"
    *
-   * const apply = (item: StoredItem, edit: ItemEdit) => sameAsEdit(edit)(item)
+   * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+   *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+   *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+   * }))
+   * const item = StoredItem.make({
+   *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
+   *   createdAt: DateTime.makeUnsafe(0), createdBy: "ana", tags: [], dimensions: O.none(), vendors: []
+   * })
+   * const after = sameAsEdit(edit)(item)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (edit: ItemEdit): (item: StoredItem) => boolean

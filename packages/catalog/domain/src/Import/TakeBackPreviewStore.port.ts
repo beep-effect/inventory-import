@@ -33,30 +33,50 @@ export interface TakeBackPreviewStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Preview an import with nothing to take back)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     * import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     * import { takeBackPreviewMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
      *
-     * const request = (service: TakeBackPreviewStoreShape, self: Parameters<TakeBackPreviewStoreShape["preview"]>[0], organizationId: Parameters<TakeBackPreviewStoreShape["preview"]>[1]) => service.preview(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: TakeBackPreviewStoreShape = yield* TakeBackPreviewStore
+     *   return yield* service.preview(organizationId)("missing-import")
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(takeBackPreviewMemory)))
+     *
+     * after.removable // => 0
+     * after.changedCreatedCount // => 0
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackPreviewRead, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Preview an import with nothing to take back)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     * import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     * import { takeBackPreviewMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
      *
-     * const request = (service: TakeBackPreviewStoreShape, self: Parameters<TakeBackPreviewStoreShape["preview"]>[0], organizationId: Parameters<TakeBackPreviewStoreShape["preview"]>[1]) => service.preview(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: TakeBackPreviewStoreShape = yield* TakeBackPreviewStore
+     *   return yield* service.preview("missing-import", organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(takeBackPreviewMemory)))
+     *
+     * after.removable // => 0
+     * after.changedCreatedCount // => 0
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackPreviewRead, StorageUnavailable>

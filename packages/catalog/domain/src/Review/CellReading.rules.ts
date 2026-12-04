@@ -88,9 +88,16 @@ const decodeUnitCost = S.decodeOption(UnitCost)
 /**
  * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
  *
- * **Details**
+ * **Example** (Read decimal cost from its digits)
  *
- * `readUnitCost("12.50")` gives `O.some(BigDecimal 12.5)`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const cost = readUnitCost("12.50")
+ * O.map(cost, BigDecimal.format) // => O.some("12.5")
+ * ```
  *
  * @category converting
  */
@@ -403,9 +410,15 @@ const bad = <A>(reason: RowReason): Read<A> => makeBad({ reason })
  * True when a cell was read: its value is there, and no sentence. Read by its case, so the review and the forms tell
  * a reading apart the one way.
  *
- * **Details**
+ * **Example** (Recognize a complete set of measurements)
  *
- * `wasRead(readDimensions('{"length":31.2,"width":41.4,"height":2,"unit":"cm"}'))` gives `true`.
+ * ```ts
+ * import { readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { wasRead } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const measured = readDimensions('{"length":31.2,"width":41.4,"height":2,"unit":"cm"}')
+ * wasRead(measured) // => true
+ * ```
  *
  * @category predicates
  */
@@ -432,11 +445,17 @@ export const wholeNumber = new Intl.NumberFormat("en-US")
  * counted as a store counts them (UTF-16 units, as `Schema.isMaxLength` does), and the cut never leaves half of a
  * character that takes two.
  *
- * **Details**
+ * **Example** (Keep short text and count the full length of long text)
  *
- * `saidParts("BLT-0042")` gives `{ text: "BLT-0042", length: "" }`.
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { saidParts } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * `saidParts("x".repeat(5000))` gives `{ text: "xxxx…xxxx…", length: " (5,000 characters)" }`.
+ * saidParts("BLT-0042") // => { text: "BLT-0042", length: "" }
+ * const long = saidParts(Str.repeat("x", 5000))
+ * Str.endsWith("…")(long.text) // => true
+ * long.length // => " (5,000 characters)"
+ * ```
  *
  * @category formatting
  */
@@ -451,11 +470,15 @@ export const saidParts = (value: string): { readonly text: string; readonly leng
 /**
  * A value in quotes, as a sentence says it back: a long one cut, with its length after the closing quote.
  *
- * **Details**
+ * **Example** (Put the character count outside the quotes)
  *
- * `said("12 boxes")` gives `'"12 boxes"'`.
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { said } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * `said("x".repeat(5000))` gives `'"xxxx…xxxx…" (5,000 characters)'`.
+ * said("12 boxes") // => '"12 boxes"'
+ * Str.endsWith('…" (5,000 characters)')(said(Str.repeat("x", 5000))) // => true
+ * ```
  *
  * @category formatting
  */
@@ -508,9 +531,16 @@ export const named = (value: string): string => {
  * The dimensions a cell holds: none for an empty cell, the three measurements and their unit, or what is wrong, in a
  * sentence that names the missing measurement.
  *
- * **Details**
+ * **Example** (Name the missing measurement)
  *
- * `readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}')` gives `bad: RowReason.cases.MissingMeasurements.make({ missing })`.
+ * ```ts
+ * import { wasRead } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const read = readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}')
+ * read._tag // => "Bad"
+ * !wasRead(read) && read.reason._tag // => "MissingMeasurements"
+ * ```
  *
  * @category converting
  */
@@ -606,9 +636,24 @@ export const withPreferred = (input: { readonly text: string; readonly keep: num
  * An item's values as the text a file's cells would hold, field by field: what a stored item is compared with a row
  * in, and shown beside it.
  *
- * **Details**
+ * **Example** (Render missing text as empty and join stored tags)
  *
- * `itemText(item).tags` gives `"fragile|imported"`.
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+ * import { itemText } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const item = Effect.runSync(S.decodeEffect(ItemFields)({
+ *   sku: "BLT-0008", name: "Steel bolt", category: "Components", uom: "EA",
+ *   unitCost: "1.25", quantityOnHand: 8, description: null, reorderPoint: null, stocking: { kind: "Active" },
+ *   lotTracked: false, tags: ["fragile", "imported"], firstReceivedOn: null, dimensions: null, vendors: []
+ * }))
+ * const text = itemText(item)
+ *
+ * text.description // => ""
+ * text.tags // => "fragile|imported"
+ * ```
  *
  * @category converting
  */
@@ -698,11 +743,14 @@ const readingsOf = (input: {
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
  * year is read as 20xx.
  *
- * **Details**
+ * **Example** (Distinguish an unambiguous date from two readings)
  *
- * `dateReadings("13/04/2026")` gives `dayFirst({ date: "2026-04-13" })`.
+ * ```ts
+ * import { dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * `dateReadings("03/04/2026")` gives `both({ dayFirst: "2026-04-03", monthFirst: "2026-03-04" })`.
+ * dateReadings("13/04/2026") // => { _tag: "DayFirst", date: "2026-04-13" }
+ * dateReadings("03/04/2026") // => { _tag: "Both", dayFirst: "2026-04-03", monthFirst: "2026-03-04" }
+ * ```
  *
  * @category converting
  */

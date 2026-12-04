@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import { fileURLToPath } from "node:url"
+
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -213,6 +215,90 @@ it.effect(
         expect(repeatedSource).toBe(expected)
       }).pipe(withExtractor),
       pkgDir
+    )
+  },
+  60_000
+)
+
+it.effect(
+  "keeps list fence content and removes only real tags through the CLI executable",
+  () => {
+    const lines = [
+      "/**",
+      " * - ~~~text",
+      " *  \t \t~~~",
+      " *  \t@returns literal",
+      " *   ~~~",
+      " * @since real",
+      " */",
+      "export const overindented = 1",
+      "/**",
+      " * - List item",
+      " *",
+      " *   ~~~text",
+      " *   @returns literal",
+      " *",
+      " * @since real",
+      " */",
+      "export const unclosed = 2",
+      "/**",
+      " * A nested example.",
+      " *",
+      " * > - List item",
+      " * >",
+      " * >   1. ~~~text",
+      " * > \t   @returns literal",
+      " * >      ~~~",
+      " *",
+      " * @see overindented",
+      " * @category models",
+      " * @deprecated Use the first example.",
+      " * @default 3",
+      " */",
+      "export const nested = 3",
+      "/**",
+      " * Indented code.",
+      " *",
+      " *     @returns literal",
+      " *",
+      " * This text follows the indented example.",
+      " * @since real",
+      " */",
+      "export const indented = 4",
+      ""
+    ]
+    const original = A.join(lines, "\n")
+    const expected = A.join(
+      A.filter(lines, (line) => line !== " * @since real"),
+      "\n"
+    )
+    const entry = fileURLToPath(new URL("../src/bin.main.ts", import.meta.url))
+    const args = [entry, "docs", "fix", "tags", "--package", "@fixture/sample"]
+    return inTree(
+      { ...config, [first]: original },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = repo.join(repo.root, first)
+        yield* repo.run("git", ["init", "-q"])
+        const preview = yield* repo.run("bun", args)
+        expect(preview.stderr).toBe("")
+        expect(preview.code).toBe(0)
+        expect(preview.stdout).toContain("3 places would change")
+        const previewSource = yield* repo.text(path)
+        expect(previewSource).toBe(original)
+        const applied = yield* repo.run("bun", [...args, "--write"])
+        expect(applied.stderr).toBe("")
+        expect(applied.code).toBe(0)
+        expect(applied.stdout).toContain("3 places changed")
+        const appliedSource = yield* repo.text(path)
+        expect(appliedSource).toBe(expected)
+        const repeated = yield* repo.run("bun", [...args, "--write"])
+        expect(repeated.stderr).toBe("")
+        expect(repeated.code).toBe(0)
+        expect(repeated.stdout).toContain("0 places changed")
+        const repeatedSource = yield* repo.text(path)
+        expect(repeatedSource).toBe(expected)
+      })
     )
   },
   60_000

@@ -40,24 +40,26 @@ the vendored kit's files.
 - [x] The thirteen categories are placed by hand on every export of `packages/catalog/domain`, and the decision
       tests of `getters`, `converting` and `constructors` are rewritten from what was found; a value that had to be
       added or split has its decision file.
-- [ ] `docs/standards/documentation.md` states each rule with its check and is listed in
+- [x] `docs/standards/documentation.md` states each rule with its check and is listed in
       `docs/standards/index.md`; `docs/building.md` ("Comments and documentation") and
       `docs/standards/engineering.md` no longer ask for `@example` or for a comment to name its decision in prose;
       `bun run beep docs check` passes.
-- [ ] A skill teaches the layout, and the `backend`, `frontend` and `domain` agent files name it.
-- [ ] `bun run beep docs model` writes a model that decodes against its schema for every package, with a module
+- [x] A skill teaches the layout, and the `backend`, `frontend` and `domain` agent files name it.
+- [x] `bun run beep docs model` writes a model that decodes against its schema for every package, with a module
       record, a record per overload of a dual, a schema and its twin as one record, and the `kind` and `form`
       facets; a test holds each of those on a fixture.
-- [ ] `bun run check` runs a law for each of: a block on every export (a twin exempt); the layout and the allowed
+- [x] `bun run check` runs a law for each of: a block on every export (a twin exempt); the layout and the allowed
       tags; `@see {@link}` targets; the overload blocks of a dual; the closed category list and its generated
       values; the annotation lead of a schema or block; provenance and paths in comments; the decision pointer and
       its `governs` list; the `// hazard:` form. Each has a test with a passing and a failing fixture, a ledger, and
       an entry in `docs/laws.md`.
-- [ ] Every `ts` fence in a doc block is type-checked and run in the test tier; a fence with a wrong `// =>` line
+- [x] Every `ts` fence in a doc block is type-checked and run in the test tier; a fence with a wrong `// =>` line
       fails `bun run test`, shown once in the pull request.
 - [x] The fixers exist as commands and are idempotent (a second run changes nothing): the annotation lead, the
       generated categories, removal of the refused tags.
 - [x] `packages/catalog/domain` is at zero in every documentation ledger.
+
+The [acceptance audit](history/2026-12-03-acceptance-audit.md) records the merge receipts and the checks still open.
 
 ## Decisions
 

@@ -29,9 +29,17 @@ export const notThere = ImportNotFound.make({ reason: NoImportThere })
 /**
  * The organization an import belongs to: none before a file was staged for it.
  *
- * **Details**
+ * **Example** (Read the organization from a staged import)
  *
- * `organizationOf(stagedState)` gives `O.some("org_prairie")`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import { organizationOf } from "@inventory/catalog-domain/Import/ImportReader.rules"
+ *
+ * const staged = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+ * organizationOf(staged) // => O.some("org-1")
+ * organizationOf(ImportState.Unstaged.make({})) // => O.none()
+ * ```
  *
  * @category getters
  */
@@ -41,9 +49,30 @@ export const organizationOf = (state: ImportState.State): O.Option<string> =>
 /**
  * Whether the actor may read an import of that organization: the same organization, and still a member of it now.
  *
- * **Details**
+ * **Example** (Require a current member even when the actor names the organization)
  *
- * `mayRead({ organization: O.some("org_prairie"), actor, sessions })` gives `true for a member of org_prairie`.
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+ * import { Member } from "@inventory/kernel/Member"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+ * import { mayRead } from "@inventory/catalog-domain/Import/ImportReader.rules"
+ *
+ * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+ * const member = Member.make({
+ *   id: MemberId.make("ana"), organizationId: OrganizationId.make("org-1"), organizationName: "Workshop",
+ *   name: "Ana", role: "editor"
+ * })
+ * const sessions: SessionLookupShape = {
+ *   verdictOf: () => Effect.die("This read checks the member record"),
+ *   memberNow: ({ id }) => Effect.succeed(id === member.id ? O.some(member) : O.none())
+ * }
+ *
+ * Effect.runSync(mayRead({ organization: O.some("org-1"), actor, sessions })) // => true
+ * Effect.runSync(mayRead({ organization: O.some("org-2"), actor, sessions })) // => false
+ * ```
  *
  * @category predicates
  */

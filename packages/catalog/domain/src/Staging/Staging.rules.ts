@@ -31,6 +31,28 @@ const unchecked = { disableChecks: true } as const
 /**
  * Prepare the chosen sheet for matching and row review.
  *
+ * **Example** (Keep the staged reader notes within the upload limit)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+ * import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+ * import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
+ * import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
+ * import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+ * import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+ *
+ * const table = SpreadsheetTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", format: CsvFormat.make({ delimiter: ",", encoding: "utf-8" }),
+ *   headerRowNumber: 1,
+ *   columns: [Column.make({ index: 0, letter: "A", header: "sku", label: "sku" })],
+ *   rows: [],
+ *   notes: A.makeBy(maxNotes + 5, () => Note.make({ kind: "BlankRows", level: "Info", message: "Blank row" }))
+ * })
+ *
+ * stageTable({ table }).notes.length === maxNotes // => true
+ * ```
+ *
  * @category getters
  */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
@@ -139,6 +161,17 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  * `stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })`
  * O.some of the problem '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
  *
+ * **Example** (Refuse a file beyond the row limit)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+ *
+ * const problem = stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })
+ * O.isSome(problem) && problem.value.problem
+ * // => '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
+ * ```
+ *
  * @category getters
  */
 export const stagingProblem = (input: {
@@ -161,9 +194,15 @@ export const stagingProblem = (input: {
  * information Note says how the file was read and stays behind the Activity button. the rows' outcomes and counts are
  * not changed by a warning.
  *
- * **Details**
+ * **Example** (Keep review warnings and leave informational notes in Activity)
  *
- * `readerWarnings({ notes: [{ kind: "Delimiter", level: "Info", message: "Columns are separated by tabs.", rows: [] }] })` gives `[]`.
+ * ```ts
+ * import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+ * import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
+ *
+ * const info = StagedNote.make({ kind: "Delimiter", level: "Info", message: "Columns are separated by tabs.", rows: [] })
+ * readerWarnings({ notes: [info] }) // => []
+ * ```
  *
  * @category getters
  */

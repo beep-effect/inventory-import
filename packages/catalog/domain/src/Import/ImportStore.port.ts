@@ -111,15 +111,38 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Retry an upload with the same key)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["beginUpload"]>[0], actor: Parameters<ImportStoreShape["beginUpload"]>[1], key: Parameters<ImportStoreShape["beginUpload"]>[2], counts: Parameters<ImportStoreShape["beginUpload"]>[3]) => service.beginUpload(actor, key, counts)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const key = UploadKey.make("10000000-0000-4000-8000-000000000005")
+     *   const counts = { rowCount: 1, chunkCount: 1 }
+     *   const first = yield* service.beginUpload(actor, key, counts)(head).pipe(Effect.flatMap(Effect.fromResult))
+     *   const retry = yield* service.beginUpload(head, actor, key, counts).pipe(Effect.flatMap(Effect.fromResult))
+     *   return first === retry
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (
@@ -130,15 +153,38 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Retry an upload with the same key)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["beginUpload"]>[0], actor: Parameters<ImportStoreShape["beginUpload"]>[1], key: Parameters<ImportStoreShape["beginUpload"]>[2], counts: Parameters<ImportStoreShape["beginUpload"]>[3]) => service.beginUpload(self, actor, key, counts)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const key = UploadKey.make("10000000-0000-4000-8000-000000000005")
+     *   const counts = { rowCount: 1, chunkCount: 1 }
+     *   const first = yield* service.beginUpload(head, actor, key, counts).pipe(Effect.flatMap(Effect.fromResult))
+     *   const retry = yield* service.beginUpload(head, actor, key, counts).pipe(Effect.flatMap(Effect.fromResult))
+     *   return first === retry
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (
@@ -153,30 +199,70 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read the upload only as its owner)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["findUpload"]>[0], actor: Parameters<ImportStoreShape["findUpload"]>[1]) => service.findUpload(actor)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.findUpload(actor)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * O.isSome(after) && after.value.fileName // => "bolts.csv"
      * ```
      */
     (actor: Member): (self: string) => Effect.Effect<O.Option<Upload>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read the upload only as its owner)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["findUpload"]>[0], actor: Parameters<ImportStoreShape["findUpload"]>[1]) => service.findUpload(self, actor)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.findUpload(id, actor)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * O.isSome(after) && after.value.fileName // => "bolts.csv"
      * ```
      */
     (self: string, actor: Member): Effect.Effect<O.Option<Upload>, StorageUnavailable>
@@ -190,15 +276,41 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Save a row in the first upload chunk)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["putChunk"]>[0], actor: Parameters<ImportStoreShape["putChunk"]>[1], seq: Parameters<ImportStoreShape["putChunk"]>[2], rows: Parameters<ImportStoreShape["putChunk"]>[3]) => service.putChunk(actor, seq, rows)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(actor, 0, rows)(upload).pipe(Effect.flatMap(Effect.fromResult))
+     *   const chunks = yield* service.uploadChunks(upload, actor)
+     *   return chunks[0]?.rows[0]?.cells[0]?.text
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => "BOLT"
      * ```
      */
     (
@@ -209,15 +321,41 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Save a row in the first upload chunk)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["putChunk"]>[0], actor: Parameters<ImportStoreShape["putChunk"]>[1], seq: Parameters<ImportStoreShape["putChunk"]>[2], rows: Parameters<ImportStoreShape["putChunk"]>[3]) => service.putChunk(self, actor, seq, rows)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   const chunks = yield* service.uploadChunks(upload, actor)
+     *   return chunks[0]?.rows[0]?.cells[0]?.text
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => "BOLT"
      * ```
      */
     (
@@ -232,15 +370,40 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read a saved chunk by its sequence)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["uploadChunks"]>[0], actor: Parameters<ImportStoreShape["uploadChunks"]>[1]) => service.uploadChunks(actor)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.uploadChunks(actor)(upload)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after[0]?.seq // => 0
      * ```
      */
     (
@@ -254,15 +417,40 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read a saved chunk by its sequence)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["uploadChunks"]>[0], actor: Parameters<ImportStoreShape["uploadChunks"]>[1]) => service.uploadChunks(self, actor)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.uploadChunks(upload, actor)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after[0]?.seq // => 0
      * ```
      */
     (
@@ -281,30 +469,80 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Turn a complete upload into a draft)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["finishUpload"]>[0], actor: Parameters<ImportStoreShape["finishUpload"]>[1], needsAtStart: Parameters<ImportStoreShape["finishUpload"]>[2]) => service.finishUpload(actor, needsAtStart)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.finishUpload(actor, 0)(upload)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (actor: Member, needsAtStart: number): (self: Upload) => Effect.Effect<boolean, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Turn a complete upload into a draft)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["finishUpload"]>[0], actor: Parameters<ImportStoreShape["finishUpload"]>[1], needsAtStart: Parameters<ImportStoreShape["finishUpload"]>[2]) => service.finishUpload(self, actor, needsAtStart)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   return yield* service.finishUpload(upload, actor, 0)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (self: Upload, actor: Member, needsAtStart: number): Effect.Effect<boolean, StorageUnavailable>
@@ -314,30 +552,74 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Discard an unfinished upload)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["discardUpload"]>[0], actor: Parameters<ImportStoreShape["discardUpload"]>[1]) => service.discardUpload(actor)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const discarded = yield* service.discardUpload(actor)(id)
+     *   const remaining = yield* service.findUpload(id, actor)
+     *   return [discarded, O.isSome(remaining)]
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => [true, false]
      * ```
      */
     (actor: Member): (self: string) => Effect.Effect<boolean, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Discard an unfinished upload)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["discardUpload"]>[0], actor: Parameters<ImportStoreShape["discardUpload"]>[1]) => service.discardUpload(self, actor)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const discarded = yield* service.discardUpload(id, actor)
+     *   const remaining = yield* service.findUpload(id, actor)
+     *   return [discarded, O.isSome(remaining)]
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => [true, false]
      * ```
      */
     (self: string, actor: Member): Effect.Effect<boolean, StorageUnavailable>
@@ -347,30 +629,82 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Find a staged draft in its organization)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["find"]>[0], organizationId: Parameters<ImportStoreShape["find"]>[1]) => service.find(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.find(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * O.isSome(after) // => true
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<O.Option<Draft>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Find a staged draft in its organization)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["find"]>[0], organizationId: Parameters<ImportStoreShape["find"]>[1]) => service.find(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.find(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * O.isSome(after) // => true
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<Draft>, StorageUnavailable>
@@ -398,30 +732,88 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Remove a draft that has no confirmed items)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["remove"]>[0], actor: Parameters<ImportStoreShape["remove"]>[1]) => service.remove(actor)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   const removed = yield* service.remove(actor)(draft)
+     *   const remaining = yield* service.find(id, organizationId)
+     *   return [removed, O.isSome(remaining)]
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => [true, false]
      * ```
      */
     (actor: Member): (self: Draft) => Effect.Effect<boolean, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Remove a draft that has no confirmed items)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["remove"]>[0], actor: Parameters<ImportStoreShape["remove"]>[1]) => service.remove(self, actor)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   const removed = yield* service.remove(draft, actor)
+     *   const remaining = yield* service.find(id, organizationId)
+     *   return [removed, O.isSome(remaining)]
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => [true, false]
      * ```
      */
     (self: Draft, actor: Member): Effect.Effect<boolean, StorageUnavailable>
@@ -431,30 +823,82 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Start review with no saved decisions)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decisions"]>[0], organizationId: Parameters<ImportStoreShape["decisions"]>[1]) => service.decisions(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.decisions(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.saves // => 0
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredDecisions, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Start review with no saved decisions)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decisions"]>[0], organizationId: Parameters<ImportStoreShape["decisions"]>[1]) => service.decisions(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.decisions(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.saves // => 0
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions, StorageUnavailable>
@@ -478,15 +922,46 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Leave the revision alone for an empty save)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+     * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+     * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decide"]>[0], actor: Parameters<ImportStoreShape["decide"]>[1], delta: Parameters<ImportStoreShape["decide"]>[2], read: Parameters<ImportStoreShape["decide"]>[3], expected: Parameters<ImportStoreShape["decide"]>[4]) => service.decide(actor, delta, read, expected)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   const delta = DecisionDelta.make({ set: {}, clear: [] })
+     *   const saved = yield* service.decide(actor, delta, noItemsRead, O.none())(draft)
+     *   return saved.kind === "Saved" && saved.changed
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => false
      * ```
      */
     (
@@ -498,15 +973,46 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Leave the revision alone for an empty save)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+     * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+     * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decide"]>[0], actor: Parameters<ImportStoreShape["decide"]>[1], delta: Parameters<ImportStoreShape["decide"]>[2], read: Parameters<ImportStoreShape["decide"]>[3], expected: Parameters<ImportStoreShape["decide"]>[4]) => service.decide(self, actor, delta, read, expected)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   const delta = DecisionDelta.make({ set: {}, clear: [] })
+     *   const saved = yield* service.decide(draft, actor, delta, noItemsRead, O.none())
+     *   return saved.kind === "Saved" && saved.changed
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => false
      * ```
      */
     (
@@ -540,15 +1046,43 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Save a hand-picked column)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+     * import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["matchColumn"]>[0], actor: Parameters<ImportStoreShape["matchColumn"]>[1], choice: Parameters<ImportStoreShape["matchColumn"]>[2], detail: Parameters<ImportStoreShape["matchColumn"]>[3], compare: Parameters<ImportStoreShape["matchColumn"]>[4]) => service.matchColumn(actor, choice, detail, compare)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return yield* service.matchColumn(actor, { field: "name", column: O.some(0) }, "Match Name", noComparison)(draft)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => "Saved"
      * ```
      */
     (
@@ -560,15 +1094,43 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Save a hand-picked column)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+     * import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["matchColumn"]>[0], actor: Parameters<ImportStoreShape["matchColumn"]>[1], choice: Parameters<ImportStoreShape["matchColumn"]>[2], detail: Parameters<ImportStoreShape["matchColumn"]>[3], compare: Parameters<ImportStoreShape["matchColumn"]>[4]) => service.matchColumn(self, actor, choice, detail, compare)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return yield* service.matchColumn(draft, actor, { field: "name", column: O.some(0) }, "Match Name", noComparison)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => "Saved"
      * ```
      */
     (
@@ -587,15 +1149,41 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read the created rows before any confirm)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["createdRows"]>[0], organizationId: Parameters<ImportStoreShape["createdRows"]>[1]) => service.createdRows(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.createdRows(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (
@@ -606,15 +1194,41 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read the created rows before any confirm)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["createdRows"]>[0], organizationId: Parameters<ImportStoreShape["createdRows"]>[1]) => service.createdRows(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.createdRows(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (
@@ -632,30 +1246,88 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Keep an already open review at its current revision)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["reopen"]>[0], actor: Parameters<ImportStoreShape["reopen"]>[1], options: Parameters<ImportStoreShape["reopen"]>[2]) => service.reopen(actor, options)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   yield* service.reopen(actor, { audit: false })(draft)
+     *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return current.revision === draft.revision
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Keep an already open review at its current revision)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["reopen"]>[0], actor: Parameters<ImportStoreShape["reopen"]>[1], options: Parameters<ImportStoreShape["reopen"]>[2]) => service.reopen(self, actor, options)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   yield* service.reopen(draft, actor, { audit: false })
+     *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return current.revision === draft.revision
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => true
      * ```
      */
     (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void, StorageUnavailable>
@@ -667,30 +1339,84 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read back a staged row)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["table"]>[0], organizationId: Parameters<ImportStoreShape["table"]>[1]) => service.table(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return yield* service.table(organizationId)(draft)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.rows[0]?.cells[0]?.text // => "BOLT"
      * ```
      */
     (organizationId: OrganizationId): (self: Draft) => Effect.Effect<StagedTable, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read back a staged row)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["table"]>[0], organizationId: Parameters<ImportStoreShape["table"]>[1]) => service.table(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
+     *   return yield* service.table(draft, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.rows[0]?.cells[0]?.text // => "BOLT"
      * ```
      */
     (self: Draft, organizationId: OrganizationId): Effect.Effect<StagedTable, StorageUnavailable>
@@ -700,15 +1426,24 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Look up a SKU before the catalog holds it)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["storedAmong"]>[0], organizationId: Parameters<ImportStoreShape["storedAmong"]>[1]) => service.storedAmong(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   return yield* service.storedAmong(organizationId)(["BOLT"])
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (
@@ -717,15 +1452,24 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Look up a SKU before the catalog holds it)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["storedAmong"]>[0], organizationId: Parameters<ImportStoreShape["storedAmong"]>[1]) => service.storedAmong(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   return yield* service.storedAmong(["BOLT"], organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (
@@ -741,15 +1485,41 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Count fixes before review starts)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["fixed"]>[0], organizationId: Parameters<ImportStoreShape["fixed"]>[1]) => service.fixed(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.fixed(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => { rows: 0, cells: 0 }
      * ```
      */
     (
@@ -758,15 +1528,41 @@ export interface ImportStoreShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Count fixes before review starts)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["fixed"]>[0], organizationId: Parameters<ImportStoreShape["fixed"]>[1]) => service.fixed(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.fixed(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => { rows: 0, cells: 0 }
      * ```
      */
     (
@@ -811,30 +1607,82 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read the decision history before any review changes)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["history"]>[0], organizationId: Parameters<ImportStoreShape["history"]>[1]) => service.history(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.history(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read the decision history before any review changes)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["history"]>[0], organizationId: Parameters<ImportStoreShape["history"]>[1]) => service.history(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.history(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
@@ -844,30 +1692,82 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Count removable items before a confirm)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackState"]>[0], organizationId: Parameters<ImportStoreShape["takeBackState"]>[1]) => service.takeBackState(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.takeBackState(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.removable // => 0
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Count removable items before a confirm)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackState"]>[0], organizationId: Parameters<ImportStoreShape["takeBackState"]>[1]) => service.takeBackState(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.takeBackState(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.removable // => 0
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState, StorageUnavailable>
@@ -877,30 +1777,84 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Count changed items kept by a take-back)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackCounts"]>[0], organizationId: Parameters<ImportStoreShape["takeBackCounts"]>[1]) => service.takeBackCounts(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.takeBackCounts(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.kept // => 0
+     * after.keptReplaced // => 0
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Count changed items kept by a take-back)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackCounts"]>[0], organizationId: Parameters<ImportStoreShape["takeBackCounts"]>[1]) => service.takeBackCounts(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.takeBackCounts(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.kept // => 0
+     * after.keptReplaced // => 0
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts, StorageUnavailable>
@@ -910,30 +1864,82 @@ export interface ImportStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Read outcomes before any rows were confirmed)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["outcomes"]>[0], organizationId: Parameters<ImportStoreShape["outcomes"]>[1]) => service.outcomes(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.outcomes(organizationId)(id)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Read outcomes before any rows were confirmed)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as O from "effect/Option"
+     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
      * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
      *
-     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["outcomes"]>[0], organizationId: Parameters<ImportStoreShape["outcomes"]>[1]) => service.outcomes(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const head = StagedHead.make({
+     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
+     * })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ImportStoreShape = yield* ImportStore
+     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
+     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
+     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
+     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
+     *   yield* service.finishUpload(upload, actor, 0)
+     *   return yield* service.outcomes(id, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after // => []
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>

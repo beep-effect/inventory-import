@@ -18,6 +18,25 @@ import { Invariant } from "@inventory/kernel/Invariant"
  *
  * `items.send(command).pipe(stepDefect({ step: "CreateItems.sendRow", why: "refused for a planned row" }))`
  *
+ * **Example** (Keep the step and the refusal tag in its defect)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Exit from "effect/Exit"
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+ * import { Invariant } from "@inventory/kernel/Invariant"
+ * import { stepDefect } from "./stepDefect.ts"
+ *
+ * const refused = Effect.fail(ItemNotFound.make({}))
+ * const failed = refused.pipe(stepDefect({ step: "CreateItems.sendRow", why: "refused for a planned row" }))
+ * const defect = failed.pipe(Effect.runSyncExit, Exit.findDefect)
+ *
+ * Result.isSuccess(defect) && S.is(Invariant)(defect.success) && defect.success.message
+ * // => "CreateItems.sendRow: ItemNotFound, refused for a planned row"
+ * ```
+ *
  * @category combinators
  */
 export const stepDefect =

@@ -18,6 +18,22 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
  *
  * `store.write(rows).pipe(storageInBackground)`
  *
+ * **Example** (Retain the storage refusal as the background defect)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Exit from "effect/Exit"
+ * import * as Result from "effect/Result"
+ * import { StorageUnavailable } from "@inventory/kernel/Storage"
+ * import { storageInBackground } from "./storageInBackground.ts"
+ *
+ * const refusal = StorageUnavailable.make({ during: "Write" })
+ * const failed = Effect.fail(refusal).pipe(storageInBackground)
+ * const defect = failed.pipe(Effect.runSyncExit, Exit.findDefect)
+ *
+ * Result.isSuccess(defect) && defect.success === refusal // => true
+ * ```
+ *
  * @category combinators
  */
 export const storageInBackground = <A, R>(

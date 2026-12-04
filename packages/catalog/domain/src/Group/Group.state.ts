@@ -72,12 +72,12 @@ export declare namespace Untouched {
  * **Example** (Decided in force, then taken back)
  *
  * ```ts
- * import { Undone } from "../values/ActStanding.value.ts"
- * import * as ImportKey from "../values/ImportKey.id.ts"
- * import * as GroupState from "./Group.state.ts"
+ * import { Undone } from "@inventory/catalog-domain/values/ActStanding.value"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
  *
  * const decided = GroupState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 5,
  *   by: "ana",
@@ -91,7 +91,8 @@ export declare namespace Untouched {
  * })
  *
  * decided.standing.kind // => "InForce"
- * GroupState.Decided.make({ ...decided, standing: Undone.make({ at: 7 }) }).standing.kind // => "Undone"
+ * const undone = GroupState.Decided.make({ ...decided, standing: Undone.make({ at: 7 }) })
+ * undone.standing.kind === "Undone" && undone.standing.at // => 7
  * ```
  *
  * @category models

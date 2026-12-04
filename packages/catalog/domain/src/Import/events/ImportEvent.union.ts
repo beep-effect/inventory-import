@@ -34,9 +34,9 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * ```ts
  * import * as O from "effect/Option"
  * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
- * import * as ActCounted from "./ActCounted.event.ts"
+ * import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
  * import { ImportEvent } from "./ImportEvent.union.ts"
- * import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
+ * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
  * const whoActed = (e: ImportEvent): string =>
  *   ImportEvent.guards.ItemsWritten(e) ? "server" : ImportEvent.guards.ActCounted(e) ? e.actor : "by" in e ? e.by : "server"

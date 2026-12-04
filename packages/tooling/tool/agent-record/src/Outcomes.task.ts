@@ -27,7 +27,12 @@ type ProcessServices = ChildProcessSpawner.ChildProcessSpawner
 type Failure = TransferStopped | PlatformError.PlatformError | S.SchemaError
 const stopped = (reason: string) => TransferStopped.make({ reason })
 
-const run = Effect.fn("outcomes.run")(function* (input: {
+/**
+ * Read a local command’s text output and stop the outcome reader if the command fails.
+ *
+ * @category programs
+ */
+export const runOutcomeReader = Effect.fn("outcomes.run")(function* (input: {
   readonly cwd: string
   readonly program: string
   readonly args: ReadonlyArray<string>
@@ -50,9 +55,14 @@ const missing = (scope: string) => [{ name: `${scope}: checks unavailable`, conc
 const gitAt =
   (cwd: string) =>
   (...args: Array<string>) =>
-    run({ program: "git", cwd, args })
+    runOutcomeReader({ program: "git", cwd, args })
 
-const mainTip = Effect.fn("outcomes.mainTip")(function* (
+/**
+ * Fetch and pin first-parent main after verifying the enrolled origin and its complete history.
+ *
+ * @category programs
+ */
+export const mainTip = Effect.fn("outcomes.mainTip")(function* (
   enrolled: EnrolledRepository
 ): Effect.fn.Return<CommitId, Failure, ProcessServices> {
   const git = gitAt(enrolled.clones[0])
@@ -75,7 +85,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
   const cwd = enrolled.clones[0]
   const repository = enrolled.repository
   const api = ({ endpoint, query }: { readonly endpoint: string; readonly query: string }) =>
-    run({
+    runOutcomeReader({
       cwd,
       program: "gh",
       args: ["api", "--hostname", "github.com", "--paginate", "--slurp", endpoint, "--jq", query]

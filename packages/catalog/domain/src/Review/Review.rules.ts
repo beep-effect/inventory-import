@@ -133,10 +133,15 @@ export const ruleFixes: RuleFixMode = "Apply"
  * Where an item is, as a sentence names it after "row": the row's number, and the file's word for the item when
  * the row holds several. A row that is one item reads as it always did.
  *
- * **Details**
+ * **Example** (Name the row with its sheet label when present)
  *
- * `rowPlace({ rowNumber: 8, label: O.none() })` gives `"8"`.
- * `rowPlace({ rowNumber: 8, label: O.some("Feb") })` gives `"8 · Feb"`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * rowPlace({ rowNumber: 8, label: O.none() }) // => "8"
+ * rowPlace({ rowNumber: 8, label: O.some("Feb") }) // => "8 · Feb"
+ * ```
  *
  * @category formatting
  */
@@ -293,10 +298,14 @@ export declare namespace StoredDifference {
 /**
  * One field where Items and the file differ, in words: the value Items holds beside the file's.
  *
- * **Details**
+ * **Example** (Describe the change from stored name to file name)
  *
- * `differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })`
- * "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ * ```ts
+ * import { differenceLine } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })
+ * // => "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ * ```
  *
  * @category formatting
  */
@@ -352,13 +361,18 @@ export const shownDifferences: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Apply the file’s unit to the compared counts)
    *
    * ```ts
-   * import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { StoredDifference, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
    *
-   * shownDifferences("EA")([])
-   * // => []
+   * const showPieces = shownDifferences("EA")
+   * const [difference] = showPieces([
+   *   StoredDifference.make({ field: "quantityOnHand", stored: "1200", file: "800" })
+   * ])
+   *
+   * difference?.stored // => "1,200 EA"
+   * difference?.file // => "800 EA"
    * ```
    */
   (fileUom: string): (differences: ReadonlyArray<StoredDifference>) => ReadonlyArray<StoredDifference>
@@ -729,9 +743,14 @@ export declare namespace RivalStanding {
 /**
  * A row's standing among the rows that share its SKU.
  *
- * **Details**
+ * **Example** (Accept a fix without deciding to keep the row)
  *
- * `standingOf(decisionFromFlags({ accepted: ["uom"] }))` gives `"Undecided": an accepted fix is no decision on the row`.
+ * ```ts
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { standingOf } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * standingOf(decisionFromFlags({ accepted: ["uom"] })) // => "Undecided"
+ * ```
  *
  * @category getters
  */
@@ -752,13 +771,17 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
  * keep at all every row still in the file waits. `contenders` are the rivals this row still has to be told from; a
  * row with none is settled. A row the person left out is not asked about: the caller counts it out.
  *
- * **Details**
+ * **Example** (Leave a rival out only while it is undecided)
  *
- * `amongRivals({ own: "Undecided", rivals: [{ standing: "Kept", row: 4 }] }).leftOutFor` gives `some({ standing: "Kept", row: 4 })`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { amongRivals } from "@inventory/catalog-domain/Review/Review.rules"
  *
- * `amongRivals({ own: "Kept", rivals: [{ standing: "Undecided" }] }).contenders` gives `[]`.
- *
- * `amongRivals({ own: "Kept", rivals: [{ standing: "Kept" }] }).contenders.length` gives `1: two keeps clash`.
+ * const kept = { standing: "Kept", row: 4 } as const
+ * amongRivals({ own: "Undecided", rivals: [kept] }).leftOutFor // => O.some(kept)
+ * amongRivals({ own: "Kept", rivals: [{ standing: "Undecided" }] }).contenders // => []
+ * amongRivals({ own: "Kept", rivals: [kept] }).contenders.length // => 1
+ * ```
  *
  * @category getters
  */
@@ -890,9 +913,19 @@ const problemsOf: {
  * Whether a row's values make an item: only such a row is compared with a stored item with its SKU. A re-match that
  * makes the row stop reading (or start) changes how it compares, whatever its differences said.
  *
- * **Details**
+ * **Example** (Reject a row whose cost is written as a note)
  *
- * `readsAsItem(reviewedRow.values)` gives `false when Unit cost reads "call for price"`.
+ * ```ts
+ * import { readsAsItem } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const values = {
+ *   sku: "BLT-0008", name: "Steel bolt", category: "components", uom: "EA", unitCost: "1.25", quantityOnHand: "8",
+ *   description: "", reorderPoint: "", isActive: "", lotTracked: "", tags: "", firstReceivedOn: "",
+ *   discontinuedOn: "", dimensions: "", vendors: ""
+ * }
+ * readsAsItem(values) // => true
+ * readsAsItem({ ...values, unitCost: "call for price" }) // => false
+ * ```
  *
  * @category predicates
  */
@@ -1011,10 +1044,17 @@ const Standing = Data.taggedEnum<Standing>()
  * Why a row is left out when another row with its SKU was kept: the sentence names the kept row, and the SKU where the
  * two rows say different things.
  *
- * **Details**
+ * **Example** (Name the kept row that this row copies)
  *
- * `leftOutForKept({ sku: "ABC-0001", kept: RowLocation.make({ rowNumber: 4, label: O.none() }), copy: true })`
- * KeptCopy with row number 4
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { RowLocation } from "@inventory/catalog-contract/Import/values/RowReason.value"
+ * import { leftOutForKept } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const kept = RowLocation.make({ rowNumber: 4, label: O.none() })
+ * const reason = leftOutForKept({ sku: "ABC-0001", kept, copy: true })
+ * reason._tag // => "KeptCopy"
+ * ```
  *
  * @category formatting
  */
@@ -1371,8 +1411,29 @@ export const recheckRow = (input: {
  * **Details**
  *
  * A file whose row 18 has a form-only rule fix for its unit ("bx"): the fix is held back for the person.
- * `firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })` gives `{ "row-18": decisionOf({ reverted: ["uom"] }) }`.
- * `firstDecisions({ table, choices: [], mode: "apply", itemsOf: itemsOfRow })` gives `{}`.
+ *
+ * **Example** (Hold a form-only unit fix when fixes must be proposed)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
+ * import { firstDecisions } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "items.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+ *   rows: [StagedRow.make({ rowNumber: 18, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+ * })
+ * const input = { table, choices: [], itemsOf: itemsOfRow }
+ * const proposed = firstDecisions({ ...input, mode: "Propose" })
+ *
+ * proposed["row-18"]?.reverted // => ["uom"]
+ * firstDecisions({ ...input, mode: "Apply" }) // => {}
+ * ```
  *
  * @category getters
  */

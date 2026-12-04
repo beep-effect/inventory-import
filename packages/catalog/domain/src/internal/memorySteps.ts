@@ -64,30 +64,78 @@ export const commitStep: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Decline a confirm for a draft that is no longer open)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+   * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+   * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+   * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+   * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
    * import { commitStep } from "./memorySteps.ts"
    *
-   * const apply = (state: Parameters<typeof commitStep>[0], write: Parameters<typeof commitStep>[1], unsaved: Parameters<typeof commitStep>[2]) => commitStep(write, unsaved)(state)
+   * const state = CatalogState.make({})
+   * const draft = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const audit = Activity.make({
+   *   id: ActivityId.make("10000000-0000-4000-8000-000000000019"), organizationId: OrganizationId.make("org-1"),
+   *   actorId: MemberId.make("ana"), actorName: "Ana", action: "ImportedItems", detail: "bolts.csv",
+   *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
+   * })
+   * const write = ConfirmWrite.make({
+   *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
+   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   * })
+   * const after = commitStep(write, [])(state)
    *
-   * typeof apply
-   * // => "function"
+   * after[0].kind // => "Closed"
+   * after[1] === state // => true
    * ```
    */
   (write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): (state: CatalogState) => readonly [Confirmed, CatalogState]
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Decline a confirm for a draft that is no longer open)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+   * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+   * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+   * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+   * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
    * import { commitStep } from "./memorySteps.ts"
    *
-   * const apply = (state: Parameters<typeof commitStep>[0], write: Parameters<typeof commitStep>[1], unsaved: Parameters<typeof commitStep>[2]) => commitStep(state, write, unsaved)
+   * const state = CatalogState.make({})
+   * const draft = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const audit = Activity.make({
+   *   id: ActivityId.make("10000000-0000-4000-8000-000000000019"), organizationId: OrganizationId.make("org-1"),
+   *   actorId: MemberId.make("ana"), actorName: "Ana", action: "ImportedItems", detail: "bolts.csv",
+   *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
+   * })
+   * const write = ConfirmWrite.make({
+   *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
+   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   * })
+   * const after = commitStep(state, write, [])
    *
-   * typeof apply
-   * // => "function"
+   * after[0].kind // => "Closed"
+   * after[1] === state // => true
    * ```
    */
   (state: CatalogState, write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): readonly [Confirmed, CatalogState]
@@ -350,15 +398,21 @@ export const withSaved: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Record who saved a new row decision)
    *
    * ```ts
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const apply = (stored: Parameters<typeof withSaved>[0], save: Parameters<typeof withSaved>[1]) => withSaved(save)(stored)
+   * const decision = decisionFromFlags({ kept: true })
+   * const save = {
+   *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
+   *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
+   * }
+   * const after = withSaved(save)([])
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.author // => "Ana"
+   * after[0]?.lastSavedBy // => "ana"
    * ```
    */
   (save: {
@@ -372,15 +426,21 @@ export const withSaved: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Record who saved a new row decision)
    *
    * ```ts
+   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const apply = (stored: Parameters<typeof withSaved>[0], save: Parameters<typeof withSaved>[1]) => withSaved(stored, save)
+   * const decision = decisionFromFlags({ kept: true })
+   * const save = {
+   *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
+   *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
+   * }
+   * const after = withSaved([], save)
    *
-   * typeof apply
-   * // => "function"
+   * after[0]?.author // => "Ana"
+   * after[0]?.lastSavedBy // => "ana"
    * ```
    */
   (
@@ -446,34 +506,64 @@ export const takeBackStep: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Keep storage as it is when no confirm is in force)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
    * import { takeBackStep } from "./memorySteps.ts"
-   * import type { CatalogState } from "../Catalog.memory.ts"
-   * import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
    *
-   * const apply = (state: CatalogState, write: TakeBackWrite) => takeBackStep(state, write)
+   * const state = CatalogState.make({})
+   * const draft = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const audit = Activity.make({
+   *   id: ActivityId.make("10000000-0000-4000-8000-000000000019"), organizationId: OrganizationId.make("org-1"),
+   *   actorId: MemberId.make("ana"), actorName: "Ana", action: "TookBackAnImport", detail: "bolts.csv",
+   *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
+   * })
+   * const write = TakeBackWrite.make({
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   * })
+   * const after = takeBackStep(state, write)
    *
-   * typeof apply
-   * // => "function"
+   * after[0].kind // => "NothingInForce"
+   * after[1] === state // => true
    * ```
    */
   (state: CatalogState, write: TakeBackWrite): readonly [TookBack, CatalogState]
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Keep storage as it is when no confirm is in force)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
    * import { takeBackStep } from "./memorySteps.ts"
-   * import type { CatalogState } from "../Catalog.memory.ts"
-   * import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
    *
-   * const apply = (state: CatalogState, write: TakeBackWrite) => takeBackStep(write)(state)
+   * const state = CatalogState.make({})
+   * const draft = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const audit = Activity.make({
+   *   id: ActivityId.make("10000000-0000-4000-8000-000000000019"), organizationId: OrganizationId.make("org-1"),
+   *   actorId: MemberId.make("ana"), actorName: "Ana", action: "TookBackAnImport", detail: "bolts.csv",
+   *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
+   * })
+   * const write = TakeBackWrite.make({
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   * })
+   * const after = takeBackStep(write)(state)
    *
-   * typeof apply
-   * // => "function"
+   * after[0].kind // => "NothingInForce"
+   * after[1] === state // => true
    * ```
    */
   (write: TakeBackWrite): (state: CatalogState) => readonly [TookBack, CatalogState]

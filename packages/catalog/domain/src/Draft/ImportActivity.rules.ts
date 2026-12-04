@@ -107,9 +107,18 @@ export const nameUuidOf = (name: string): O.Option<string> =>
  * line on every store, however often its write is handed. Activity reads every line's id as a UUID, so the key is
  * written as one: `nameUuidOf` of `DraftRows:Import/<import>:matching:<n>`, never equal for two matches of any import.
  *
- * **Details**
+ * **Example** (Keep the same Activity id when replaying a match)
  *
- * `matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 })` gives `O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+ *
+ * const first = matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 })
+ * const next = matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 3 })
+ *
+ * O.isSome(first) && O.isSome(next) && first.value !== next.value
+ * // => true
+ * ```
  *
  * @category converting
  */
@@ -188,10 +197,28 @@ export const matchActivityFact = (input: {
  * column it reads now, or that it reads none, in the file, then what the match took back counted by kind. The same
  * sentence whether or not the match recorded who made it: who did it is the line's name, apart from its words.
  *
- * **Details**
+ * **Example** (Name the column and the three proposals the match took back)
  *
- * `matchedLine({ fileName: "items.csv", columns, before, after, takenBack })`
- * { action: "MatchedAColumn", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as A from "effect/Array"
+ * import { ColumnAt, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+ * import { matchedLine } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+ *
+ * const before = fieldColumnsOf([])
+ * const columns = [StagedColumn.make({ index: 5, letter: "F", label: "List price" })]
+ * const line = matchedLine({
+ *   fileName: "items.csv", columns, before, after: { ...before, unitCost: ColumnAt.make({ index: 5 }) },
+ *   takenBack: A.map(["row-2", "row-3", "row-4"], (rowId) =>
+ *     TakenBack.make({ rowId, field: "unitCost", kind: "Accept", matching: 1, group: O.none() })
+ *   )
+ * })
+ *
+ * line.action // => "MatchedAColumn"
+ * line.detail // => 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+ * ```
  *
  * @category formatting
  */

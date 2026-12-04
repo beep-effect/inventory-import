@@ -46,13 +46,25 @@ const isName = S.is(ItemFields.fields.name)
 /**
  * The cell at a column of a row, when the row reaches that column.
  *
+ * **Example** (Read no cell past the end of a short row)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BLT-0042", shown: O.none() })] })
+ * cellAt(row, 3) // => O.none()
+ * ```
+ *
  * @category getters
  */
 export const cellAt: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read no cell past the end of a row)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -67,7 +79,7 @@ export const cellAt: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read no cell past the end of a row)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -91,7 +103,7 @@ export const shownAt: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Preserve the displayed leading zeros)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -107,7 +119,7 @@ export const shownAt: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read an empty string for an absent cell)
    *
    * ```ts
    * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -126,13 +138,25 @@ export const shownAt: {
  * What a cell shows with the spaces round it taken off, when that is anything: none for a cell the row ends before,
  * an empty one, or one holding only spaces. For counting filled cells and for showing a few values of a column.
  *
+ * **Example** (Trim a filled cell when counting what the column holds)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "  EA ", shown: O.none() })] })
+ * filledAt(row, 0) // => O.some("EA")
+ * ```
+ *
  * @category getters
  */
 export const filledAt: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Trim a filled cell)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -148,7 +172,7 @@ export const filledAt: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Keep an absent cell unfilled)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -202,13 +226,24 @@ const storedTextFields: ReadonlyArray<Field> = ["unitCost", "firstReceivedOn", "
  * "00123". Spaces round a value are kept: trimming them is a proposal. A cell holding only spaces reads as empty, so
  * the screen says "Empty" instead of showing nothing.
  *
+ * **Example** (Keep the displayed leading zeros of a SKU)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { reviewText } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const cell = StagedCell.make({ text: "123", shown: O.some("00123") })
+ * reviewText(O.some(cell), "sku") // => "00123"
+ * ```
+ *
  * @category converting
  */
 export const reviewText: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read the displayed code as the SKU)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -223,7 +258,7 @@ export const reviewText: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read a missing SKU as empty text)
    *
    * ```ts
    * import * as O from "effect/Option"
@@ -363,13 +398,21 @@ export const nameFromDescription = (description: string): O.Option<string> => {
  * What a typed value is stored as. A person who types "bx" means BX and one who types "yes" means true, so their own
  * typing is read through the same word lists; a value from the file is changed only through a proposal that says so.
  *
+ * **Example** (Compare a unit without its casing or surrounding spaces)
+ *
+ * ```ts
+ * import { canonical } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * canonical("uom", " bx ") // => "BX"
+ * ```
+ *
  * @category converting
  */
 export const canonical: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Normalize a SKU with surrounding spaces)
    *
    * ```ts
    * import { canonical } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -382,7 +425,7 @@ export const canonical: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Normalize the spelling of a unit)
    *
    * ```ts
    * import { canonical } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -418,9 +461,19 @@ export const canonical: {
 /**
  * True when the row says it is discontinued and active at once: a date that reads, and Active true or left empty.
  *
- * **Details**
+ * **Example** (Flag an implicit active value beside a discontinue date)
  *
- * `discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01", isActive: "" })` gives `true`.
+ * ```ts
+ * import { discontinuedYetActive } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const values = {
+ *   sku: "BLT-0008", name: "Steel bolt", category: "Components", uom: "EA", unitCost: "1.25", quantityOnHand: "8",
+ *   description: "", reorderPoint: "", isActive: "", lotTracked: "", tags: "", firstReceivedOn: "",
+ *   discontinuedOn: "", dimensions: "", vendors: ""
+ * }
+ * discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01" }) // => true
+ * discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01", isActive: "false" }) // => false
+ * ```
  *
  * @category predicates
  */
@@ -441,30 +494,42 @@ export const sameValues: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Treat trailing space in a copied SKU as the same value)
    *
    * ```ts
    * import { sameValues } from "@inventory/catalog-domain/Review/CellRules.rules"
    *
-   * const apply = (a: Parameters<typeof sameValues>[0], b: Parameters<typeof sameValues>[1]) => sameValues(b)(a)
+   * const blank = {
+   *   sku: "", name: "", description: "", category: "", uom: "", unitCost: "", quantityOnHand: "",
+   *   reorderPoint: "", isActive: "", lotTracked: "", tags: "", firstReceivedOn: "",
+   *   discontinuedOn: "", dimensions: "", vendors: ""
+   * }
+   * const row = { ...blank, sku: "BOLT-8" }
+   * const copy = { ...blank, sku: "BOLT-8 " }
+   * const after = sameValues(copy)(row)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (b: Readonly<Record<Field, string>>): (a: Readonly<Record<Field, string>>) => boolean
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Treat trailing space in a copied SKU as the same value)
    *
    * ```ts
    * import { sameValues } from "@inventory/catalog-domain/Review/CellRules.rules"
    *
-   * const apply = (a: Parameters<typeof sameValues>[0], b: Parameters<typeof sameValues>[1]) => sameValues(a, b)
+   * const blank = {
+   *   sku: "", name: "", description: "", category: "", uom: "", unitCost: "", quantityOnHand: "",
+   *   reorderPoint: "", isActive: "", lotTracked: "", tags: "", firstReceivedOn: "",
+   *   discontinuedOn: "", dimensions: "", vendors: ""
+   * }
+   * const row = { ...blank, sku: "BOLT-8" }
+   * const copy = { ...blank, sku: "BOLT-8 " }
+   * const after = sameValues(row, copy)
    *
-   * typeof apply
-   * // => "function"
+   * after // => true
    * ```
    */
   (a: Readonly<Record<Field, string>>, b: Readonly<Record<Field, string>>): boolean
@@ -481,9 +546,15 @@ type FormRule = { readonly to: string; readonly rule: string }
  * tags in capitals or repeated, a date written out with one reading. Each says the same thing in the form an item
  * stores, and has no second reading.
  *
- * **Details**
+ * **Example** (Offer the capitalized unit and explain the fix)
  *
- * `ruleFor({ field: "uom", text: "bx" })` gives `Some({ to: "BX", rule: "the same unit in capitals" })`.
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ruleFor } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const fix = ruleFor({ field: "uom", text: "bx" })
+ * O.isSome(fix) && [fix.value.to, fix.value.rule] // => ["BX", "the same unit in capitals"]
+ * ```
  *
  * @category getters
  */

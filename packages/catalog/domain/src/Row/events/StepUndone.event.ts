@@ -90,30 +90,90 @@ export const evolve: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Restore the decision underneath)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   * import * as ImportKey from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as Level from "@inventory/catalog-domain/values/Level.value"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   * const decided = RowState.Decided.make({
+   *   importId: ImportKey.ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *   organizationId: "org-1",
+   *   change: 4,
+   *   by: "dana",
+   *   step: "s-2",
+   *   flags: '{"kept":false}',
+   *   madeOn: 1,
+   *   label: "Leave out",
+   *   under: Level.Level.make({
+   *     change: 3,
+   *     by: "ana",
+   *     step: "s-1",
+   *     flags: '{"kept":true}',
+   *     madeOn: 1,
+   *     label: "Keep",
+   *     bySize: 3,
+   *     stepSize: 3,
+   *     flagsSize: 13,
+   *     labelSize: 4
+   *   }),
+   *   below: "",
+   *   belowSize: 0,
+   *   undone: Undone.noUndo
+   * })
+   * const event = StepUndone.Event.make({ next: Level.noLevel, below: "", undo: 4, step: "s-3", by: "dana" })
+   * const after = StepUndone.evolve(event)(decided)
    *
-   * typeof apply
-   * // => "function"
+   * RowState.guards.Decided(after) && after.by // => "ana"
+   * after.undone.change // => 4
    * ```
    */
   (e: Event): (s: RowState.State) => RowState.State
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Restore the decision underneath)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   * import * as ImportKey from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as Level from "@inventory/catalog-domain/values/Level.value"
+   * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+   * import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   * const decided = RowState.Decided.make({
+   *   importId: ImportKey.ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *   organizationId: "org-1",
+   *   change: 4,
+   *   by: "dana",
+   *   step: "s-2",
+   *   flags: '{"kept":false}',
+   *   madeOn: 1,
+   *   label: "Leave out",
+   *   under: Level.Level.make({
+   *     change: 3,
+   *     by: "ana",
+   *     step: "s-1",
+   *     flags: '{"kept":true}',
+   *     madeOn: 1,
+   *     label: "Keep",
+   *     bySize: 3,
+   *     stepSize: 3,
+   *     flagsSize: 13,
+   *     labelSize: 4
+   *   }),
+   *   below: "",
+   *   belowSize: 0,
+   *   undone: Undone.noUndo
+   * })
+   * const event = StepUndone.Event.make({ next: Level.noLevel, below: "", undo: 4, step: "s-3", by: "dana" })
+   * const after = StepUndone.evolve(decided, event)
    *
-   * typeof apply
-   * // => "function"
+   * RowState.guards.Decided(after) && after.by // => "ana"
+   * after.undone.change // => 4
    * ```
    */
   (s: RowState.State, e: Event): RowState.State

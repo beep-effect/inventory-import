@@ -101,15 +101,30 @@ export interface AnswererShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Decode a scripted answer with the supplied schema)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
      * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
      *
-     * const request = (service: AnswererShape, self: Parameters<AnswererShape["ask"]>[0], schema: Parameters<AnswererShape["ask"]>[1]) => service.ask(schema)(self)
+     * const question = ModelQuestion.make({
+     *   name: "suggest", prompt: "Which column holds SKU?", system: O.none(), maxOutputTokens: O.none()
+     * })
+     * const answerSchema = S.Struct({ column: S.Int })
+     * const scripted = Answerer.scripted({
+     *   model: "example", answers: [ScriptedAnswer.cases.Answer.make({ value: { column: 2 } })]
+     * })
+     * const program = Effect.gen(function* () {
+     *   const service: AnswererShape = yield* Answerer
+     *   return yield* service.ask(answerSchema)(question)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(scripted)))
      *
-     * typeof request
-     * // => "function"
+     * after.value.column + 1 // => 3
      * ```
      */
     <Sc extends AnswerSchema>(
@@ -118,15 +133,30 @@ export interface AnswererShape {
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Decode a scripted answer with the supplied schema)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
      * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
      *
-     * const request = (service: AnswererShape, self: Parameters<AnswererShape["ask"]>[0], schema: Parameters<AnswererShape["ask"]>[1]) => service.ask(self, schema)
+     * const question = ModelQuestion.make({
+     *   name: "suggest", prompt: "Which column holds SKU?", system: O.none(), maxOutputTokens: O.none()
+     * })
+     * const answerSchema = S.Struct({ column: S.Int })
+     * const scripted = Answerer.scripted({
+     *   model: "example", answers: [ScriptedAnswer.cases.Answer.make({ value: { column: 2 } })]
+     * })
+     * const program = Effect.gen(function* () {
+     *   const service: AnswererShape = yield* Answerer
+     *   return yield* service.ask(question, answerSchema)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(scripted)))
      *
-     * typeof request
-     * // => "function"
+     * after.value.column + 1 // => 3
      * ```
      */
     <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>

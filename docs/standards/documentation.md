@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Documentation
-description: How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built.
+description: How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), with the check or reviewer responsible for each rule.
 tags: [engineering, documentation]
 status: draft
 reach: offered to beep-effect
@@ -15,11 +15,9 @@ own: a date, a name, a path or a step of some piece of work. What a syntax tree 
 The layout is Effect's, ported with its checker. The [documentation skill](../agents.md) teaches it with worked
 examples from `packages/catalog/domain`.
 
-**Most of the checks are not built yet.** Each rule ends with one closing line. `Check:` names the command that
-holds it today. `Judged:` names who reads it instead: the reviewer, until the law the prose above it names is built
-by its step of [goals/doc-standard](../../goals/doc-standard/PLAN.md); and, where no law can decide it, the
-documentation loop ([goals/doc-loop](../../goals/doc-loop/SPEC.md)), which reads it and proposes a fix as a pull
-request. Every law here leaves out the vendored kit's hashed files: they stay as their upstream writes them.
+Each rule names its check or the reviewer who judges it. The package laws check the structure of doc blocks,
+the test tier runs the examples, and the root laws check comments. Reviewers judge whether prose and examples
+teach the reader something useful. The laws exclude the vendored kit's hashed files.
 
 ## The words
 
@@ -107,7 +105,7 @@ Check: `bun run beep laws doc-tags`
 `@since` and `@stability` are refused while no package is published or versioned: a tag with one possible value says
 nothing. The day a package is published, a command stamps both from the release, and this rule changes for it.
 
-The tag law holds this rule. The fixer of step 10 removes the tags already written.
+The tag law holds this rule. Preview removals with `bun run beep docs fix tags` and apply them with `--write`.
 
 Check: `bun run beep laws doc-tags`
 

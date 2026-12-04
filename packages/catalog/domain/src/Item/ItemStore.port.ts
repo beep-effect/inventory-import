@@ -32,30 +32,54 @@ export interface ItemStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Count results for a search in an empty catalog)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["page"]>[0], organizationId: Parameters<ItemStoreShape["page"]>[1]) => service.page(organizationId)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "bolt" })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ItemStoreShape = yield* ItemStore
+     *   return yield* service.page(organizationId)(query)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.total // => 0
+     * after.pageCount // => 0
      * ```
      */
     (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Count results for a search in an empty catalog)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+     * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["page"]>[0], organizationId: Parameters<ItemStoreShape["page"]>[1]) => service.page(self, organizationId)
+     * const organizationId = OrganizationId.make("org-1")
+     * const query = ItemQuery.make({ page: 1, perPage: 10, sorting: [], filters: [], joinOperator: "and", search: "bolt" })
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ItemStoreShape = yield* ItemStore
+     *   return yield* service.page(query, organizationId)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after.total // => 0
+     * after.pageCount // => 0
      * ```
      */
     (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage, StorageUnavailable>
@@ -71,30 +95,66 @@ export interface ItemStoreShape {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
-     * **Example** (Set up a later call)
+     * **Example** (Return missing for a SKU outside the stored catalog)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as S from "effect/Schema"
+     * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["edit"]>[0], actor: Parameters<ItemStoreShape["edit"]>[1], edit: Parameters<ItemStoreShape["edit"]>[2]) => service.edit(actor, edit)(self)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+     * }))
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ItemStoreShape = yield* ItemStore
+     *   return yield* service.edit(actor, edit)("missing-item")
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after._tag // => "Missing"
      * ```
      */
     (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
-     * **Example** (Pass the input first)
+     * **Example** (Return missing for a SKU outside the stored catalog)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     * import * as S from "effect/Schema"
+     * import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
      *
-     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["edit"]>[0], actor: Parameters<ItemStoreShape["edit"]>[1], edit: Parameters<ItemStoreShape["edit"]>[2]) => service.edit(self, actor, edit)
+     * const organizationId = OrganizationId.make("org-1")
+     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+     * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
+     *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
+     *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
+     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+     * }))
      *
-     * typeof request
-     * // => "function"
+     * const program = Effect.gen(function* () {
+     *   const service: ItemStoreShape = yield* ItemStore
+     *   return yield* service.edit("missing-item", actor, edit)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
+     *
+     * after._tag // => "Missing"
      * ```
      */
     (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome, StorageUnavailable>

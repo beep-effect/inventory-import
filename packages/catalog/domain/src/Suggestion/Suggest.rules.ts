@@ -298,10 +298,32 @@ const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMa
  * nothing reads, for a field that has none. The confidence is set here from the file's rows and is never above
  * medium: a model's own rating is not asked for and would not be used. The basis is counted here too.
  *
- * **Details**
+ * **Example** (Refuse a made-up category before saving suggestions)
  *
- * `guard({ source, answer: { names: [], categories: [{ rowNumber: 40, category: "widgets" }], columns: [] }, by: suggestedByModel("m") })`
- * { suggestions: [], refused: [{ what: 'Category "widgets" for row 40', why: "It is not one of the 5 categories." }] }
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+ * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
+ * import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+ * import { guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "items.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "category" })],
+ *   rows: [StagedRow.make({ rowNumber: 40, cells: [StagedCell.make({ text: "widgets", shown: O.none() })] })]
+ * })
+ * const current = review({ table, ...noHistory, choices: [], storedItems: [], decisions: {}, formatters: englishReviewFormatters })
+ * const answer = SuggestAnswer.make({ names: [], categories: [{ rowNumber: 40, category: "widgets" }], columns: [] })
+ * const checked = guard({ source: { table, review: current, suggestions: [] }, answer, by: suggestedByModel("example") })
+ *
+ * checked.suggestions // => []
+ * checked.refused[0]?.why // => "It is not one of the 5 categories."
+ * ```
  *
  * @category getters
  */
@@ -493,10 +515,18 @@ export const suggestLines = (input: {
  * matched no field while a field still has no column (the one thing a suggestion can do about a heading). A file
  * whose every field has a column is not offered it for a column nobody reads: there would be nothing to suggest.
  *
- * **Details**
+ * **Example** (Offer help for an unmatched field when a spare column holds data)
  *
- * `offersSuggestions({ cannot: 0, mapping, unusedColumns: [{ index: 1, letter: "B", label: "Min level", filled: 16 }] })`
- * true when `mapping` has a field with no column
+ * ```ts
+ * import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+ * import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+ * import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+ *
+ * const mapping = [ColumnMatch.cases.None.make({ field: "reorderPoint" })]
+ * const unusedColumns = [UnusedColumn.make({ index: 1, letter: "B", label: "Min level", filled: 16 })]
+ * offersSuggestions({ cannot: 0, mapping, unusedColumns }) // => true
+ * offersSuggestions({ cannot: 0, mapping, unusedColumns: [] }) // => false
+ * ```
  *
  * @category predicates
  */

@@ -32,30 +32,36 @@ export const evolve: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Keep the organization on a removed item)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Event, evolve } from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const event = Event.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55") })
+   * const after = evolve(event)(before)
    *
-   * typeof apply
-   * // => "function"
+   * ItemState.guards.Removed(after) && after.organizationId // => "org-1"
    * ```
    */
   (e: Event): (s: ItemState.State) => ItemState.State
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Keep the organization on a removed item)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Event, evolve } from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const event = Event.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55") })
+   * const after = evolve(before, event)
    *
-   * typeof apply
-   * // => "function"
+   * ItemState.guards.Removed(after) && after.organizationId // => "org-1"
    * ```
    */
   (s: ItemState.State, e: Event): ItemState.State

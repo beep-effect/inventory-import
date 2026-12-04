@@ -130,30 +130,60 @@ export const writeOnce: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Apply a create event once)
    *
    * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
-   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(write)(state)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const after = writeOnce(write)(state)
    *
-   * typeof apply
-   * // => "function"
+   * HashMap.size(after.rows) // => 1
+   * writeOnce(after, write) === after // => true
    * ```
    */
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Apply a create event once)
    *
    * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
-   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(state, write)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const after = writeOnce(state, write)
    *
-   * typeof apply
-   * // => "function"
+   * HashMap.size(after.rows) // => 1
+   * writeOnce(after, write) === after // => true
    * ```
    */
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
@@ -173,15 +203,33 @@ export const versionsIn: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Read a newly created version in its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
-   * const apply = (state: Parameters<typeof versionsIn>[0], organizationId: Parameters<typeof versionsIn>[1], items: Parameters<typeof versionsIn>[2]) => versionsIn(organizationId, items)(state)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = versionsIn("org-1", [item])(written)
    *
-   * typeof apply
-   * // => "function"
+   * const version = HashMap.get(after, item)
+   * O.isSome(version) && version.value // => "v1"
    * ```
    */
   (
@@ -191,15 +239,33 @@ export const versionsIn: {
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Read a newly created version in its organization)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
    * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
-   * const apply = (state: Parameters<typeof versionsIn>[0], organizationId: Parameters<typeof versionsIn>[1], items: Parameters<typeof versionsIn>[2]) => versionsIn(state, organizationId, items)
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = versionsIn(written, "org-1", [item])
    *
-   * typeof apply
-   * // => "function"
+   * const version = HashMap.get(after, item)
+   * O.isSome(version) && version.value // => "v1"
    * ```
    */
   (

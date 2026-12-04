@@ -67,30 +67,36 @@ export const evolve: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Set up a later call)
+   * **Example** (Record a new column matching)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, matching: 1, columns: '{"sku":0}', by: "ana"})
+   * const after = evolve(event)(before)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.matching // => 1
+   * ImportState.guards.Open(after) && after.changes // => 3
    * ```
    */
   (e: Event): (s: ImportState.State) => ImportState.State
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Pass the input first)
+   * **Example** (Record a new column matching)
    *
    * ```ts
-   * import { evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
    *
-   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, matching: 1, columns: '{"sku":0}', by: "ana"})
+   * const after = evolve(before, event)
    *
-   * typeof apply
-   * // => "function"
+   * ImportState.guards.Open(after) && after.matching // => 1
+   * ImportState.guards.Open(after) && after.changes // => 3
    * ```
    */
   (s: ImportState.State, e: Event): ImportState.State
