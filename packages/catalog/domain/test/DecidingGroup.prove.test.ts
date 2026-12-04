@@ -36,8 +36,8 @@ layer(NodeServices.layer)("DecidingGroup", (it) => {
       // Some state lets it record: it is not proved only because it never does anything.
       expect(report.accepted, said).toBe(true)
       // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first.
-      // An omitted wire notice is empty model text, so the notice adds no path.
-      expect(report.paths, said).toBe(100)
+      // The notice and redo marker are forwarded as decoded values without branching on their wire fields.
+      expect(report.paths, said).toBe(96)
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])

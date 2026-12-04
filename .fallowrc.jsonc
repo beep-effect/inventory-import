@@ -68,6 +68,8 @@
       "packages/access/domain/tsconfig.json",
       "packages/access/domain/tsconfig.test.json",
       "packages/access/web/tsconfig.json",
+      "packages/agent-briefings/host/tsconfig.json",
+      "packages/agent-briefings/host/tsconfig.test.json",
       "packages/catalog/contract/tsconfig.json",
       "packages/catalog/contract/tsconfig.test.json",
       "packages/catalog/host/tsconfig.json",

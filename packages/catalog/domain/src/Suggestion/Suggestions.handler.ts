@@ -35,7 +35,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor } from "../Actor/Actor.context.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
-import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.ts"
+import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
@@ -136,7 +136,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
-  const call = ModelAvailability.is.On(answerer.status) ? yield* input.take : taken
+  const call = ModelAvailability.is.On(answerer.status) ? yield* input.take : AllowanceAnswer.cases.Taken.make({})
   const byRules = (cause: SuggestionFallback): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({

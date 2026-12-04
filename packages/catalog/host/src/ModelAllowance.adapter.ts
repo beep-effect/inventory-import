@@ -7,11 +7,11 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import type { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
-import { taken, uncounted, usedUp } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -33,9 +33,9 @@ export const ModelAllowanceViaUsage = Layer.effect(
     ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor> {
       const call = yield* gateway.take(purpose)
       return GatewayAnswer.match(call, {
-        Taken: () => taken,
-        UsedUp: () => usedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }),
-        Uncounted: (unreached) => uncounted(unreached.reason)
+        Taken: () => AllowanceAnswer.cases.Taken.make({}),
+        UsedUp: () => AllowanceAnswer.cases.UsedUp.make({ reason: usedUpWords, dailyCalls: O.some(dailyModelCalls) }),
+        Uncounted: ({ reason }) => AllowanceAnswer.cases.Uncounted.make({ reason })
       })
     })
 

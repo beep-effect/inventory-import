@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -17,6 +16,7 @@ import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/age
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { CodexPage, codexThreadOf } from "./CodexCapture.schema.ts"
 import { rebuildSessionPages } from "./WitnessPages.task.ts"
+import { countInvalidJsonLines, decodeEvidenceText } from "./WitnessText.task.ts"
 
 /**
  * The parser version stamped on Codex Witness rows.
@@ -29,15 +29,7 @@ const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
   O.match(O.filter(value, Str.isNonEmpty), { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
 
-const readText = (part: TranscriptPart) =>
-  O.flatMap(part.bytes, (bytes) =>
-    O.getSuccess(Result.try(() => new TextDecoder("utf-8", { fatal: true }).decode(bytes)))
-  )
 const readPage = S.decodeUnknownOption(CodexPage)
-const rolloutLine = S.decodeUnknownResult(S.fromJsonString(S.Unknown))
-const countInvalid = (text: string): number =>
-  A.filter(Str.split(text, "\n"), (line) => Str.isNonEmpty(Str.trim(line)) && Result.isFailure(rolloutLine(line)))
-    .length
 
 /**
  * Read a Codex session from its captured state, history and rollout evidence.
@@ -62,12 +54,12 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
     parts,
     unread,
     readPage: (part) => {
-      const text = readText(part)
+      const text = decodeEvidenceText(part.bytes)
       if (Str.endsWith(".codex-rollout.jsonl")(part.segment.file)) {
         if (O.isNone(text)) addUnread(part)("missing or unreadable Codex rollout, or invalid UTF-8")
         else {
           MutableList.append(raw, part)
-          const bad = countInvalid(text.value)
+          const bad = countInvalidJsonLines(text.value)
           if (bad > 0) addUnread(part)(`${bad} Codex rollout records could not be decoded as JSON`)
         }
         return O.none()

@@ -892,6 +892,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
           flags: typed,
           madeOn: 0,
           label: "Decide",
+          redoes: O.none(),
           notice: ""
         })
       )
@@ -907,6 +908,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
           rows: rowsThreeAndFour,
           count: 2,
           label: "2 rows",
+          redoes: O.none(),
           notice: ""
         })
       )

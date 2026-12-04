@@ -66,6 +66,7 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/workers-types": "catalog:",
+    "@effect/sql-d1": "catalog:",
     "@inventory/access-contract": "workspace:*",
     "@inventory/access-domain": "workspace:*",
     "@inventory/kernel": "workspace:*",

@@ -31,11 +31,13 @@ import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { briefingsCommand } from "./Briefings.command.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
+import { makeGrokReader } from "./GrokReader.service.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
@@ -108,6 +110,10 @@ export const agentsCaptureCommand = Command.make(
     codexHome: Flag.String("codex-home").pipe(
       Flag.withDescription("Also capture enrolled Codex threads from this absolute Codex home"),
       Flag.optional
+    ),
+    grokSessions: Flag.String("grok-sessions").pipe(
+      Flag.withDescription("Also capture enrolled Grok Build sessions from this absolute sessions path"),
+      Flag.optional
     )
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
@@ -127,17 +133,24 @@ export const agentsCaptureCommand = Command.make(
       return yield* CaptureStopped.make({ reason: "Give an absolute --t3-database path." })
     if (O.exists(args.codexHome, (directory) => !path.isAbsolute(directory)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --codex-home path." })
+    if (O.exists(args.grokSessions, (directory) => !path.isAbsolute(directory)))
+      return yield* CaptureStopped.make({ reason: "Give an absolute --grok-sessions path." })
     const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
     const codex = yield* O.match(args.codexHome, {
       onNone: () => Effect.succeedNone,
       onSome: (directory) => makeCodexReader({ directory, enrollment }).pipe(Effect.asSome)
     })
-    const readers = [claude, ...O.toArray(t3), ...O.toArray(codex)]
+    const grok = yield* O.match(args.grokSessions, {
+      onNone: () => Effect.succeedNone,
+      onSome: (sessions) => makeGrokReader({ sessions, enrollment }).pipe(Effect.asSome)
+    })
+    const readers = [claude, ...O.toArray(t3), ...O.toArray(codex), ...O.toArray(grok)]
     const readerFor = Harness.matchOrElse(
       {
         T3Code: () => O.getOrElse(t3, () => claude),
-        Codex: () => O.getOrElse(codex, () => claude)
+        Codex: () => O.getOrElse(codex, () => claude),
+        Grok: () => O.getOrElse(grok, () => claude)
       },
       () => claude
     )
@@ -156,7 +169,7 @@ export const agentsCaptureCommand = Command.make(
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code and Codex records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },
@@ -284,6 +297,7 @@ export const agentsCommand = Command.make("agents").pipe(
       rebuildCommand,
       eraseCommand,
       viewCommand,
+      briefingsCommand,
       scheduleCommand,
       outcomesCommand,
       linksCommand,

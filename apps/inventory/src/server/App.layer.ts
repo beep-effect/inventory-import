@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -153,7 +154,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   /** Access membership and audit storage shared by identity and the services. */
   readonly access: typeof AccessLive
-  readonly database: Layer.Layer<D1 | SqlClient.SqlClient, E, R>
+  readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
   readonly identity: Layer.Layer<Identity, IE, IR>
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
   readonly production: boolean

@@ -65,6 +65,7 @@ const row = (fields: Partial<RowInput> & { readonly step: string }): RowInput =>
   sawUndone: 0,
   covered: false,
   asItReads: false,
+  redoes: O.none(),
   flags: leaveOut,
   label: fields.step,
   notice: "",
@@ -181,7 +182,7 @@ describe("MySteps on the memory host", () => {
               step: "redo-A",
               row: first.value.row,
               sawUndone,
-              redoes: first.value.change,
+              redoes: O.some(first.value.change),
               flags: first.value.flags
             })
           )
@@ -197,20 +198,20 @@ describe("MySteps on the memory host", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const named = yield* twoUndone
-        yield* named.synced(named.a.DecideRow(row({ step: "redo-A", sawUndone: 1, redoes: 1 })))
+        yield* named.synced(named.a.DecideRow(row({ step: "redo-A", sawUndone: 1, redoes: O.some(1) })))
         expect(readyToRedo((yield* named.a.MySteps({ importId })).entries)).toEqual([2])
         const fresh = yield* twoUndone
         yield* fresh.synced(fresh.a.DecideRow(row({ step: "fresh-A", sawUndone: 1 })))
         expect(readyToRedo((yield* fresh.a.MySteps({ importId })).entries)).toEqual([])
         const wrong = yield* twoUndone
-        yield* wrong.synced(wrong.a.DecideRow(row({ step: "other-row-marker", sawUndone: 1, redoes: 2 })))
+        yield* wrong.synced(wrong.a.DecideRow(row({ step: "other-row-marker", sawUndone: 1, redoes: O.some(2) })))
         expect(readyToRedo((yield* wrong.a.MySteps({ importId })).entries)).toEqual([])
         const foreign = yield* twoUndone
         const d = yield* foreign.as(dana)
         yield* foreign.synced(d.DecideRow(row({ step: "D", row: row3 })))
         yield* foreign.synced(d.UndoRowStep(undo({ undo: 5, row: row3 })))
         yield* foreign.synced(
-          foreign.a.DecideRow(row({ step: "claims Dana's change", row: row3, sawUndone: 5, redoes: 5 }))
+          foreign.a.DecideRow(row({ step: "claims Dana's change", row: row3, sawUndone: 5, redoes: O.some(5) }))
         )
         expect(readyToRedo((yield* foreign.a.MySteps({ importId })).entries)).toEqual([])
       })
@@ -352,7 +353,8 @@ describe("MySteps on the memory host", () => {
           rows: '[["row-1","row-2"]]',
           count: 2,
           label: "Group",
-          notice: ""
+          notice: "",
+          redoes: O.none()
         }
         yield* synced(a.DecideGroup(group))
         const page = yield* a.MySteps({ importId })
@@ -374,7 +376,7 @@ describe("MySteps on the memory host", () => {
         yield* synced(a.UndoRowStep(undo({ undo: 2, row: row3, sawGroup: 1 })))
         yield* synced(a.UndoGroup({ importId, step: "G", undo: 1, opening: 0, seen: 3 }))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([1, 2])
-        yield* synced(a.DecideGroup({ ...group, step: "redone-G", seen: 4, redoes: 1 }))
+        yield* synced(a.DecideGroup({ ...group, step: "redone-G", seen: 4, redoes: O.some(1) }))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([2])
         yield* synced(a.UndoGroup({ importId, step: "redone-G", undo: 5, opening: 0, seen: 5 }))
         yield* synced(d.DecideRow(row({ step: "Dana edits row 2", row: row2, sawGroup: 6, flags: edit })))
