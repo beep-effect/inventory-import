@@ -86,6 +86,7 @@ import {
   reviewLinesOf,
   reviewLocalOf,
   reviewReader,
+  reviewUntickedOf,
   rowsNotSavedOf,
   takeBackLinesOf
 } from "./ReviewDraft.atoms.ts"
@@ -417,7 +418,8 @@ export function ReviewBody(props: ReviewBodyProps) {
           reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
           reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)
         ]}
-        key={`${view.id}:${epoch}`}
+        // A live review updates its rows in place. Only the legacy draft replaces the region at a new epoch.
+        key={modeled ? view.id : `${view.id}:${epoch}`}
         title={say(c.Title.make({ fileName: view.fileName }))}
         noun={[say(c.Item.make({})), say(c.Items.make({}))]}
         columns={modeled ? liveColumnsOf(view.id) : given.columns}
@@ -427,7 +429,7 @@ export function ReviewBody(props: ReviewBodyProps) {
         decisions={modeled ? liveReviewStateOf(view.id) : given.decisions}
         keepState={modeled ? liveReviewStateOf(view.id) : given.decisions}
         {...(modeled ? { keepAct: liveReviewPressOf(view.id), history: liveReviewHistoryOf(view.id) } : {})}
-        unticked={given.unticked}
+        unticked={modeled ? reviewUntickedOf(view.id)("live") : given.unticked}
         problemKinds={kinds}
         words={words}
         summary={summary}
@@ -448,7 +450,7 @@ export function ReviewBody(props: ReviewBodyProps) {
           importing: committing
         })}
         activity={activity}
-        recheck={given.recheck}
+        recheck={modeled ? recheckOf(view.id) : given.recheck}
         cellEditor={cellEditor(reader)}
         explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
         ruleFixes={ruleFixesShown}
