@@ -281,6 +281,14 @@ const movePoint = (value: BigDecimal.BigDecimal, places: number): BigDecimal.Big
 
 const scaleWords = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"] } as const
 
+// Changed in the port: a scale that caps its decimals and sets no significant digits keeps two significant digits
+// where the cap would give fewer, so 2,455 in millions reads 0.0025M, never 0M (a wrong number on screen); 2,455 in
+// thousands still reads 2.5K.
+const keptNonZero = (options: NumberFormatOptions): Intl.NumberFormatOptions =>
+  O.isSome(options.maximumFractionDigits) && O.isNone(options.maximumSignificantDigits)
+    ? { maximumSignificantDigits: 2, roundingPriority: "morePrecision" }
+    : {}
+
 const ratioWords = { Percentage: [-2, "%"], PerMille: [-3, "‰"], BasisPoints: [-4, " bp"] } as const
 
 const durationUnits = [
@@ -373,7 +381,7 @@ const formatNumber = (
     case "Scale": {
       const [places, suffix] = scaleWords[format.scaleType]
       return Result.map(
-        throughIntl(movePoint(value, places), format.baseFormatOptions, {}, context, "BadSettings", ""),
+        throughIntl(movePoint(value, places), format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
         (number) => `${number}${suffix}`
       )
     }

@@ -29,6 +29,7 @@ import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
 import { FormatParameters } from "./table/FormatChoice.ts"
+import { everyDigitOptions } from "./table/FormatChoice.rules.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
@@ -79,7 +80,7 @@ export const itemsMetadata = Result.map(
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
 
 export const inUom: ValueFormat = ValueFormat.cases.Number.make({
-  format: NumberFormat.cases.CustomUnit.make({ unit: uomText })
+  format: NumberFormat.cases.CustomUnit.make({ unit: uomText, baseFormatOptions: everyDigitOptions })
 })
 
 // What the items' parametric formats may use: a quantity's unit is its row's UoM; a unit cost is in US dollars, as

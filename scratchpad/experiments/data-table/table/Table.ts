@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { FormatViolation } from "../core/ValueFormat/index.ts"
-import { checkFormat } from "../core/ValueFormat/index.ts"
+import { checkFormat, ValueFormat } from "../core/ValueFormat/index.ts"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
@@ -109,8 +109,14 @@ const catalogued = <Row>(
   parameters: FormatParameters
 ): ResolvedColumn<Row> => ({
   ...column,
-  formats: formatChoicesFor(column.property, parameters, metadata.objectType.properties)
+  // A choice whose rule is the column's own format draws as Default does: it is left out, so no two entries read alike.
+  formats: A.filter(
+    formatChoicesFor(column.property, parameters, metadata.objectType.properties),
+    (choice) => !O.exists(column.format, (own) => sameRule(own, choice.rule))
+  )
 })
+
+const sameRule = S.toEquivalence(ValueFormat)
 
 // What an override's format breaks: a cell beside it, or the formats policy of the column's data type.
 const formatProblems = <Row, A>(

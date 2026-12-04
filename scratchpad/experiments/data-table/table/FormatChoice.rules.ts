@@ -43,7 +43,14 @@ const withSource = (words: string, source: PropertyOrConstant): string =>
 const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
 
 // Every digit kept, so a plain number never rounds what it holds; a scale keeps one decimal ("3.9K").
-const everyDigit = NumberFormatOptions.make({ maximumFractionDigits: O.some(20) })
+/**
+ * The digit settings of the number choices that keep every digit: a column's own rule written with them is the same
+ * rule as its choice, so the Format menu does not list it beside Default.
+ *
+ * @category data
+ */
+export const everyDigitOptions = NumberFormatOptions.make({ maximumFractionDigits: O.some(20) })
+const everyDigit = everyDigitOptions
 const oneDecimal = NumberFormatOptions.make({ maximumFractionDigits: O.some(1) })
 // Money is never rounded: two decimals at least, every decimal it holds.
 const moneyDigits = NumberFormatOptions.make({ minimumFractionDigits: O.some(2), maximumFractionDigits: O.some(20) })

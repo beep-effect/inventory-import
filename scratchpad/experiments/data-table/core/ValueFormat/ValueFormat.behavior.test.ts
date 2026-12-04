@@ -86,6 +86,15 @@ describe("printing a number", () => {
       })
     )
     expect(printed(number("3911"), thousands)).toBe("3.9K")
+    // A scale that would round a value that is not zero to 0 keeps two significant digits instead.
+    const scaled = (scaleType: "Millions" | "Billions") =>
+      asNumber(
+        NumberFormat.cases.Scale.make({ scaleType, baseFormatOptions: NumberFormatOptions.make({ maximumFractionDigits: O.some(1) }) })
+      )
+    expect(printed(number("2455"), scaled("Millions"))).toBe("0.0025M")
+    expect(printed(number("2455"), scaled("Billions"))).toBe("0.0000025B")
+    expect(printed(number("0"), scaled("Millions"))).toBe("0M")
+    expect(printed(number("48690"), thousands)).toBe("48.7K")
     expect(printed(number("0.125"), asNumber(NumberFormat.cases.Ratio.make({ ratioType: "Percentage" })))).toBe("12.5%")
     expect(printed(number("0.125"), asNumber(NumberFormat.cases.Ratio.make({ ratioType: "PerMille" })))).toBe("125‰")
     expect(printed(number("0.125"), asNumber(NumberFormat.cases.Ratio.make({ ratioType: "BasisPoints" })))).toBe("1,250 bp")

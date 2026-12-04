@@ -286,9 +286,11 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       ).toEqual([
         ["Number", "3,911"],
         ["Thousands", "3.9K"],
-        ["Millions", "0M"],
-        ["Billions", "0B"]
+        ["Millions", "0.0039M"],
+        ["Billions", "0.0000039B"]
       ])
+      // "With its unit" draws as Default does for a quantity whose own format reads its unit: it is not listed twice.
+      expect(A.map(quantity.formats, (choice) => choice.id)).not.toContain("Number.CustomUnit")
     })
   )
 
