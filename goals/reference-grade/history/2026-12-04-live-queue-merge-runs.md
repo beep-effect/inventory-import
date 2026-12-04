@@ -287,3 +287,9 @@ commit, extending the current streak to seven. The
 [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47341665814) passed and
 [rule suite 5570883666](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5570883666)
 records the remote ref moving from `75d83b98` to `44870c08`.
+
+[#1082](https://github.com/beep-effect/inventory-import/pull/1082) left the queue for reason `merged` at 13:22:57
+UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47341856590) passed on
+`cc269e819dc4275111dbc1e927761992893231ce`, the first-parent successor of #1080. The
+[rule suite](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5570892008) passed.
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47343205927) was still running.

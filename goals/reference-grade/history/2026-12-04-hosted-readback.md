@@ -192,8 +192,10 @@ The agent recorded the hosted results and the orchestrator closed the draft unme
 [PR #1082](https://github.com/beep-effect/inventory-import/pull/1082) puts the credential helper in the first-push
 instructions and links it from the reference clone instructions. Its
 [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47340586131) passed both required checks at
-`06c22651f13c7d8e30740ec8d1b126213bb41e4f`, and GitHub reported that head first in the queue. The next fresh
-reruns wait for a promoted reference containing this note and the missing-body diagnostic from #1080.
+`06c22651f13c7d8e30740ec8d1b126213bb41e4f`. Its
+[merge group](https://github.com/beep-effect/inventory-import/actions/runs/47341856590) passed, and GitHub merged
+it at `cc269e819dc4275111dbc1e927761992893231ce`. The next fresh reruns wait for a promoted reference containing
+this note and the missing-body diagnostic from #1080.
 
 ### Context-package trial
 
