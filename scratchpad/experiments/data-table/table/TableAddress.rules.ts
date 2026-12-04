@@ -75,8 +75,9 @@ export interface ColumnCalculations {
 
 /**
  * What the view's keys need: the prefix, the view the table opens with (the keys say only how this one differs), each
- * column's format choices (none given: no column offers one, and a `format` key is refused) and each column's
- * calculations (none given: a `total` key is refused).
+ * column's format choices (none given: no column offers one, and a `format` key is refused), each column's
+ * calculations (none given: a `total` key is refused) and the columns the rows may be grouped by (none given: a
+ * `group` key is refused).
  *
  * @category models
  */
@@ -85,6 +86,7 @@ export interface ViewAddressOptions {
   readonly base: TableView
   readonly formats?: ReadonlyArray<ColumnFormats>
   readonly totals?: ReadonlyArray<ColumnCalculations>
+  readonly groupable?: ReadonlyArray<string>
 }
 
 /**
@@ -106,7 +108,7 @@ const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? ke
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
 const queryKeys = ["sort", "joinOperator", "search", "where"] as const
 /** The view's keys. */
-const viewKeys = ["hide", "show", "pin", "format", "total", "coverage"] as const
+const viewKeys = ["hide", "show", "pin", "format", "total", "coverage", "group", "closed"] as const
 
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
@@ -629,6 +631,13 @@ const totalsOf = (view: TableView): ReadonlyArray<string> =>
 /** The `coverage` key's one value: the coverage line is on. */
 const coverageOn = "on"
 
+// One level of a closed group's path as a list's item: Not set's empty text is quoted, so it reads back as itself.
+const pathItemText = (text: string): string => (Str.isEmpty(text) ? '""' : listText([text]))
+
+// The closed groups as one list, each path a list of its levels' texts quoted as one item.
+const closedText = (view: TableView): string =>
+  listText(A.map(view.closed, (path) => A.join(A.map(path, pathItemText), ",")))
+
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && A.every(a, (item, index) => item === b[index])
 
@@ -641,9 +650,10 @@ const listKey = (prefix: string, key: (typeof viewKeys)[number], list: ReadonlyA
 /**
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
  * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
- * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`), and
- * `coverage=on`, the coverage line, each only when it differs from the view the table opened with. An empty list
- * writes no key.
+ * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`),
+ * `coverage=on`, the coverage line, `group`, the columns the rows are grouped by (`category,uom`), and `closed`, the
+ * closed groups (each path a list quoted as one item: `"components,BX"`), each only when it differs from the view the
+ * table opened with. An empty list writes no key.
  *
  * @category rules
  */
@@ -667,7 +677,13 @@ export const writeView: {
           : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const],
         A.appendAll(
           sameList(totalsOf(view), totalsOf(options.base)) ? [] : listKey(options.prefix, "total", totalsOf(view)),
-          view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : []
+          A.appendAll(
+            view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : [],
+            A.appendAll(
+              sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
+              A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const]
+            )
+          )
         )
       )
     )
@@ -679,8 +695,10 @@ const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? []
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
  * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
- * under a column, `coverage=on` the coverage line. A name the table does not have, a format or a calculation its column
- * does not offer, or another `coverage`, is refused with why; the rest still apply.
+ * under a column, `coverage=on` the coverage line, `group` the columns the rows are grouped by, `closed` the closed
+ * groups. A name the table does not have, a format or a calculation its column does not offer, another `coverage`, a
+ * column that may not be grouped (a list, a group of fields) or one grouped twice, is refused with why; the rest still
+ * apply. A closed path that names no group is kept harmlessly.
  *
  * @category rules
  */
@@ -765,6 +783,24 @@ export const readView: {
   const coverage = O.map(at("coverage"), (text) =>
     text === coverageOn ? Result.succeed(true) : Result.fail(`coverage: "${text}"`)
   )
+  const groups = O.map(at("group"), (text) =>
+    A.map(namesOf(text), (name, index): Result.Result<PropertyApiName, string> =>
+      !known(name)
+        ? Result.fail(`group: no column "${name}"`)
+        : !A.contains(options.groupable ?? [], name)
+          ? Result.fail(`group: rows are not grouped by "${name}" (a list or a group of fields)`)
+          : A.contains(A.take(namesOf(text), index), name)
+            ? Result.fail(`group: "${name}" twice`)
+            : Result.succeed(PropertyApiName.make(name))
+    )
+  )
+  const grouped = O.map(groups, A.getSuccesses)
+  const closed = O.map(at("closed"), (text) =>
+    A.filterMap(readList(text), (item) => {
+      const path = readList(item)
+      return A.isReadonlyArrayNonEmpty(path) ? Result.succeed(path) : Result.failVoid
+    })
+  )
   return {
     value: TableView.make({
       columns: A.map(options.base.columns, (column) =>
@@ -800,7 +836,9 @@ export const readView: {
           })
         })
       ),
-      coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on })
+      coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
+      groupBy: O.getOrElse(grouped, () => options.base.groupBy),
+      closed: O.getOrElse(closed, () => options.base.closed)
     }),
     refused: A.appendAll(
       A.appendAll(
@@ -812,7 +850,10 @@ export const readView: {
           O.match(formats, { onNone: () => [], onSome: A.getFailures }),
           O.match(totals, { onNone: () => [], onSome: A.getFailures })
         ),
-        O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) })
+        A.appendAll(
+          O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) }),
+          O.match(groups, { onNone: () => [], onSome: A.getFailures })
+        )
       )
     )
   }

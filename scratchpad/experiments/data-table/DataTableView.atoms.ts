@@ -17,6 +17,7 @@ import { everyTypeAround, everyTypeLayout, everyTypeTable } from "./EveryType.da
 import { columnFormats } from "./table/FormatChoice.rules.ts"
 import { keptView } from "./table/TableKeep.atoms.ts"
 import type { ViewChoices } from "./table/TableKeep.atoms.ts"
+import { groupableColumns } from "./table/Group.rules.ts"
 import { calculationsOf } from "./table/TotalChoice.rules.ts"
 import { initialView } from "./table/TableView.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
@@ -31,19 +32,20 @@ const openedView = Atom.keepAlive(
   )
 )
 
-// Each column's format choices, by id, and its calculations, which an address's `format` and `total` are read
-// against; none when the table failed.
+// Each column's format choices, by id, its calculations and the columns that may be grouped, which an address's
+// `format`, `total` and `group` are read against; none when the table failed.
 const choicesOf = <Row>(
   table: Result.Result<{ readonly columns: ReadonlyArray<ResolvedColumn<Row>> }, unknown>
 ): ViewChoices =>
   Result.match(table, {
-    onFailure: () => ({ formats: [], totals: [] }),
+    onFailure: () => ({ formats: [], totals: [], groupable: [] }),
     onSuccess: (found) => ({
       formats: columnFormats(found.columns),
       totals: A.map(found.columns, (column) => ({
         property: column.property.name,
         calculations: calculationsOf(column.metrics)
-      }))
+      })),
+      groupable: groupableColumns(found.columns)
     })
   })
 

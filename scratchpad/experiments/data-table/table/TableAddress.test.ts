@@ -20,7 +20,8 @@ import { FormatChoiceId } from "./FormatChoice.ts"
 import { columnFormats } from "./FormatChoice.rules.ts"
 import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
-import { chooseTotal, hideColumn, initialView, switchCoverage } from "./TableView.rules.ts"
+import { groupableColumns } from "./Group.rules.ts"
+import { chooseTotal, groupRowsBy, hideColumn, initialView, switchCoverage, toggleGroup } from "./TableView.rules.ts"
 import { calculationsOf } from "./TotalChoice.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
@@ -414,5 +415,55 @@ describe("the totals row's choices in the address", () => {
       'coverage: "yes"'
     ])
     expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
+  })
+})
+
+describe("grouping in the address", () => {
+  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const options = { prefix: "", base, groupable: groupableColumns(columns) }
+
+  it("offers grouping on every column of a scalar type, never on a list or a group of fields", () => {
+    expect(options.groupable).not.toContain("tags")
+    expect(options.groupable).not.toContain("vendors")
+    expect(options.groupable).not.toContain("dimensions")
+    expect(options.groupable).toEqual(expect.arrayContaining(["category", "uom", "unitCost", "createdAt", "isActive"]))
+  })
+
+  it("writes the grouping and the closed groups, each path quoted as one item, and reads them back", () => {
+    const grouped = groupRowsBy(base, [name("category"), name("uom")])
+    const closed = toggleGroup(toggleGroup(toggleGroup(grouped, ["Supplies"]), ["Packaging", "BX"]), ["Supplies", ""])
+    const written = writeView(closed, options)
+    expect(written).toEqual([
+      ["group", "category,uom"],
+      ["closed", 'Supplies,"Packaging,BX","Supplies,"""""']
+    ])
+    expect(readView(written, options)).toEqual({ value: closed, refused: [] })
+  })
+
+  it("writes no key once the grouping is cleared, and clearing it opens every group", () => {
+    const closed = toggleGroup(groupRowsBy(base, [name("category")]), ["Supplies"])
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(closed, options)]
+    const cleared = groupRowsBy(closed, [])
+    expect(cleared.closed).toEqual([])
+    const after = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(after).toEqual([["q", "x"]])
+    expect(readView(after, options).value).toEqual(base)
+  })
+
+  it("refuses a list, a group of fields, no column and a column twice, and keeps the rest", () => {
+    const read = readView([["group", "tags,dimensions,nope,category,category"]], options)
+    expect(read.refused).toEqual([
+      'group: rows are not grouped by "tags" (a list or a group of fields)',
+      'group: rows are not grouped by "dimensions" (a list or a group of fields)',
+      'group: no column "nope"',
+      'group: "category" twice'
+    ])
+    expect(read.value.groupBy).toEqual(["category"])
+  })
+
+  it("reads an address written before grouping as it read it", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["coverage", "on"]]
+    const read = readView(old, options)
+    expect([read.refused, read.value.groupBy, read.value.closed]).toEqual([[], [], []])
   })
 })

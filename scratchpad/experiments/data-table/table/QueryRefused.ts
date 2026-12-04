@@ -1,6 +1,6 @@
 /**
- * Why a table's query was refused: every reason, from the port's checks of the filter, the sort and each total's
- * calculation, and from reading each operand as the property's data type.
+ * Why a table's query was refused: every reason, from the port's checks of the filter, the sort, each total's
+ * calculation and each grouping, and from reading each operand as the property's data type.
  *
  * @packageDocumentation
  */
@@ -16,7 +16,7 @@ import {
   PropertyOperator,
   UnknownProperty
 } from "../core/Filter/Filter.policy.ts"
-import { MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
+import { GroupingNotAllowed, MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
 import { NotOrderable, UnknownSortProperty } from "../core/Ordering/Ordering.policy.ts"
 import { PropertySelector } from "../core/Property/Property.model.ts"
 import { ScalarValue } from "../core/Value/Value.model.ts"
@@ -70,12 +70,13 @@ const RefusalKind = LiteralKit([
   "UnknownSortProperty",
   "NotOrderable",
   "OperandUnreadable",
-  "MetricNotAllowed"
+  "MetricNotAllowed",
+  "GroupingNotAllowed"
 ])
 
 /**
- * One reason a query was refused: a violation of the port's filter, ordering or metrics policy, or an operand the
- * property's data type cannot read.
+ * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an
+ * operand the property's data type cannot read.
  *
  * @category models
  */
@@ -88,7 +89,8 @@ export const Refusal = RefusalKind.mapMembers(() =>
     UnknownSortProperty,
     NotOrderable,
     OperandUnreadable,
-    MetricNotAllowed
+    MetricNotAllowed,
+    GroupingNotAllowed
   )
 ).pipe(
   S.toTaggedUnion("type"),

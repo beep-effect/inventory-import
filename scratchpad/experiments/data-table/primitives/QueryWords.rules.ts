@@ -18,6 +18,7 @@ import { Refusal } from "../table/QueryRefused.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
+import { groupWords } from "./GroupWords.data.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import { metricWords } from "./TotalsWords.data.ts"
 
@@ -127,7 +128,8 @@ type LabelOf = (selector: PropertySelector | string) => SelectorLabel
 
 /**
  * One reason a query was refused, in words: "Lot tracked cannot be compared with “is at least”.", "21.5 is not a whole
- * number, so Quantity on hand cannot use it.", "Tags cannot be sorted.", "Sum is not offered for Name.".
+ * number, so Quantity on hand cannot use it.", "Tags cannot be sorted.", "Sum is not offered for Name.", "Rows are not
+ * grouped by Tags.".
  *
  * @category rules
  */
@@ -153,6 +155,7 @@ export const refusalSentence: {
       return `${operand} ${queryWords.notReadable.before} ${kind}, ${queryWords.notReadable.so} ${named.label} ${queryWords.notReadable.cannotUse}`
     },
     MetricNotAllowed: ({ metric, property }) =>
-      `${metricWords[metric]} ${queryWords.notOffered.before} ${labelOf(property).label}${queryWords.notOffered.after}`
+      `${metricWords[metric]} ${queryWords.notOffered.before} ${labelOf(property).label}${queryWords.notOffered.after}`,
+    GroupingNotAllowed: ({ property }) => `${groupWords.notGrouped.before} ${labelOf(property).label}${groupWords.notGrouped.after}`
   })
 )

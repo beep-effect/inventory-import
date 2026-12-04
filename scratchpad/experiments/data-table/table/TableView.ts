@@ -13,6 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
 import { FormatChoiceId } from "./FormatChoice.ts"
+import { GroupPath } from "./Group.ts"
 import { Calculation } from "./Totals.ts"
 
 /**
@@ -134,9 +135,19 @@ const eachOnce = S.makeFilter(
   }
 )
 
+const groupedOnce = S.makeFilter(
+  (names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length,
+  {
+    title: "Each grouping once",
+    description: "A view groups by each property at most once.",
+    message: "A view groups by a property twice"
+  }
+)
+
 /**
- * A table's view: its columns in display order, each property at most once, and whether the coverage line under the
- * headings is on (off when not said, so the table first reads as today's).
+ * A table's view: its columns in display order, each property at most once, whether the coverage line under the
+ * headings is on (off when not said, so the table first reads as today's), the columns its rows are grouped by,
+ * outermost first (none when not said), and the groups that are closed (all open when not said).
  *
  * @category models
  */
@@ -150,6 +161,17 @@ export class TableView extends S.Opaque<TableView, { readonly brand: unique symb
       S.annotateKey({ description: "Whether each heading says how many rows hold a value; off when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.withConstructorDefault(Effect.succeed(false))
+    ),
+    groupBy: S.Array(PropertyApiName).pipe(
+      S.check(groupedOnce),
+      S.annotateKey({ description: "The columns the rows are grouped by, outermost first; none when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
+    ),
+    closed: S.Array(GroupPath).pipe(
+      S.annotateKey({ description: "The groups that are closed, each by its path; all open when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<GroupPath>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<GroupPath>>([]))
     )
   }).pipe($I.annotate("TableView", { description: "A table's view: its columns in display order." }))
 ) {}
@@ -168,6 +190,8 @@ export declare namespace TableView {
   export interface Encoded {
     readonly columns: A.NonEmptyReadonlyArray<ColumnView.Encoded>
     readonly coverage?: boolean
+    readonly groupBy?: ReadonlyArray<string>
+    readonly closed?: ReadonlyArray<GroupPath.Encoded>
   }
 }
 

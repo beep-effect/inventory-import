@@ -4,6 +4,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FormatChoiceId } from "./FormatChoice.ts"
+import { GroupLevel, GroupPath, GroupedValue } from "./Group.ts"
 import { ColumnLayout, ColumnPin, ColumnView, ColumnWidth, TableView } from "./TableView.ts"
 
 describe("a table's view as a schema", () => {
@@ -13,7 +14,10 @@ describe("a table's view as a schema", () => {
     ["ColumnView", ColumnView],
     ["TableView", TableView],
     ["ColumnLayout", ColumnLayout],
-    ["FormatChoiceId", FormatChoiceId]
+    ["FormatChoiceId", FormatChoiceId],
+    ["GroupedValue", GroupedValue],
+    ["GroupPath", GroupPath],
+    ["GroupLevel", GroupLevel]
   ] as const)("%s generates only valid values", (_name, schema) => {
     new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 50 })
   })
@@ -42,7 +46,9 @@ describe("a table's view as a schema", () => {
           { property: "quantityOnHand", hidden: false, pin: "None", format: "Number.Scale.Thousands" },
           { property: "sku", hidden: false, pin: "None" }
         ],
-        coverage: false
+        coverage: false,
+        groupBy: [],
+        closed: []
       })
     )
     expect(Result.isFailure(decode({ columns: [{ property: "sku", format: "" }] }))).toBe(true)
@@ -52,11 +58,29 @@ describe("a table's view as a schema", () => {
     const decode = S.decodeUnknownResult(TableView)
     const encode = S.encodeUnknownResult(TableView)
     expect(Result.flatMap(decode({ columns: [{ property: "unitCost", total: "Sum" }], coverage: true }), encode)).toEqual(
-      Result.succeed({ columns: [{ property: "unitCost", hidden: false, pin: "None", total: "Sum" }], coverage: true })
+      Result.succeed({
+        columns: [{ property: "unitCost", hidden: false, pin: "None", total: "Sum" }],
+        coverage: true,
+        groupBy: [],
+        closed: []
+      })
     )
     expect(Result.flatMap(decode({ columns: [{ property: "sku" }] }), encode)).toEqual(
-      Result.succeed({ columns: [{ property: "sku", hidden: false, pin: "None" }], coverage: false })
+      Result.succeed({ columns: [{ property: "sku", hidden: false, pin: "None" }], coverage: false, groupBy: [], closed: [] })
     )
     expect(Result.isFailure(decode({ columns: [{ property: "sku", total: "Percentile" }] }))).toBe(true)
+  })
+
+  it("keeps the columns the rows are grouped by and the closed groups, none when not said", () => {
+    const decode = S.decodeUnknownResult(TableView)
+    const encode = S.encodeUnknownResult(TableView)
+    const grouped = { columns: [{ property: "category" }, { property: "uom" }], groupBy: ["category", "uom"], closed: [["Supplies"], ["Packaging", "BX"], [""]] }
+    expect(Result.map(Result.flatMap(decode(grouped), encode), (found) => [found.groupBy, found.closed])).toEqual(
+      Result.succeed([grouped.groupBy, grouped.closed])
+    )
+    expect([
+      Result.isFailure(decode({ columns: [{ property: "category" }], groupBy: ["category", "category"] })),
+      Result.isFailure(decode({ columns: [{ property: "category" }], closed: [[]] }))
+    ]).toEqual([true, true])
   })
 })

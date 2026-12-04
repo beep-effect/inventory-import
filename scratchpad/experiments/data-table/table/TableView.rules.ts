@@ -12,6 +12,7 @@ import * as Order from "effect/Order"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
+import type { GroupPath } from "./Group.ts"
 import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
 import { ColumnPin } from "./TableView.ts"
@@ -125,6 +126,67 @@ export const chooseTotal: {
  * @category rules
  */
 export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
+
+/**
+ * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
+ * names a group only under the grouping it was closed in. None: the rows are not grouped.
+ *
+ * @category rules
+ */
+export const groupRowsBy: {
+  (groupBy: ReadonlyArray<PropertyApiName>): (view: TableView) => TableView
+  (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView
+} = dual(2, (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView =>
+  TableView.make({ ...view, groupBy: A.dedupe(groupBy), closed: [] })
+)
+
+/**
+ * A heading's "Group by": the column is added as the innermost grouping, or, when the rows are grouped by it already,
+ * taken out.
+ *
+ * @category rules
+ */
+export const toggleGroupBy: {
+  (property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName): TableView
+} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
+  groupRowsBy(
+    view,
+    A.contains(view.groupBy, property)
+      ? A.filter(view.groupBy, (name) => name !== property)
+      : A.append(view.groupBy, property)
+  )
+)
+
+const samePath = (a: GroupPath, b: GroupPath): boolean =>
+  a.length === b.length && A.every(a, (text, index) => text === b[index])
+
+/**
+ * Whether a group is closed.
+ *
+ * @category predicates
+ */
+export const isClosed: {
+  (path: GroupPath): (view: TableView) => boolean
+  (view: TableView, path: GroupPath): boolean
+} = dual(2, (view: TableView, path: GroupPath): boolean => A.some(view.closed, (closed) => samePath(closed, path)))
+
+/**
+ * Opens a closed group or closes an open one, as its row's button does; the groups inside it keep their own state.
+ *
+ * @category rules
+ */
+export const toggleGroup: {
+  (path: GroupPath): (view: TableView) => TableView
+  (view: TableView, path: GroupPath): TableView
+} = dual(2, (view: TableView, path: GroupPath): TableView =>
+  TableView.make({
+    ...view,
+    closed: isClosed(view, path)
+      ? A.filter(view.closed, (closed) => !samePath(closed, path))
+      : A.append(view.closed, path)
+  })
+)
 
 /**
  * Shows a hidden column or hides a shown one, in its place, as the View list's tick does.

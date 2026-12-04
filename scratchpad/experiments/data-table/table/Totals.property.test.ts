@@ -9,6 +9,7 @@ import {
   Calculation,
   ColumnCoverage,
   ColumnTotal,
+  GroupNode,
   SummaryRequest,
   TableSummary,
   TotalRequest,
@@ -25,6 +26,7 @@ describe("the totals row as schemas", () => {
     ["SummaryRequest", SummaryRequest],
     ["ColumnTotal", ColumnTotal],
     ["ColumnCoverage", ColumnCoverage],
+    ["GroupNode", GroupNode],
     ["TableSummary", TableSummary]
   ] as const)("%s generates only valid values", (_name, schema) => {
     new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 50 })
@@ -33,6 +35,19 @@ describe("the totals row as schemas", () => {
   it.effect("encodes and decodes a summary back to itself", () =>
     new TestSchema.Asserts(TableSummary).verifyRoundTripEffect({ runs: 50 })
   )
+
+  it.effect("encodes and decodes a tree of groups back to itself", () =>
+    new TestSchema.Asserts(GroupNode).verifyRoundTripEffect({ runs: 50 })
+  )
+
+  it("reads a request and a summary written before grouping as having none", () => {
+    const request = S.decodeResult(SummaryRequest)({ totals: [], coverage: [] })
+    const summary = S.decodeResult(TableSummary)({ rows: 3, totals: [], coverage: [] })
+    expect([Result.map(request, (found) => found.groupBy), Result.map(summary, (found) => found.groups)]).toEqual([
+      Result.succeed([]),
+      Result.succeed([])
+    ])
+  })
 
   it.effect("encodes and decodes a request back to itself", () =>
     new TestSchema.Asserts(SummaryRequest).verifyRoundTripEffect({ runs: 50 })

@@ -86,26 +86,28 @@ export const keptQuery: {
 })
 
 /**
- * What a view's choices are read against: each column's format catalogue, and its calculations in the totals row.
+ * What a view's choices are read against: each column's format catalogue, its calculations in the totals row, and the
+ * columns the rows may be grouped by.
  *
  * @category models
  */
 export interface ViewChoices {
   readonly formats: ReadonlyArray<ColumnFormats>
   readonly totals: ReadonlyArray<ColumnCalculations>
+  readonly groupable: ReadonlyArray<string>
 }
 
 /**
  * The atoms of one table's view over the view it opens with (`base`, read once): `view`, kept where `keep` says, and
- * `refused`, what the address held that could not be read. `choices` holds each column's format catalogue, by id, and
- * its calculations, which an address's `format` and `total` are read against.
+ * `refused`, what the address held that could not be read. `choices` holds each column's format catalogue, by id, its
+ * calculations and the columns that may be grouped, which an address's `format`, `total` and `group` are read against.
  *
  * @category constructors
  */
 export const keptView: {
   (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
   (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
-} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals }: ViewChoices): KeptView => {
+} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals, groupable }: ViewChoices): KeptView => {
   const local = Atom.writable(
     (get): TableView => get.once(base),
     (ctx, next: TableView) => ctx.setSelf(next)
@@ -114,7 +116,7 @@ export const keptView: {
     (get): AddressRead<TableView> =>
       TableKeep.match(get(keep), {
         Address: ({ prefix }) =>
-          readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats, totals }),
+          readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats, totals, groupable }),
         Local: () => ({ value: get(local), refused: [] })
       })
   )
@@ -123,7 +125,7 @@ export const keptView: {
     (ctx, next: TableView) =>
       TableKeep.match(ctx.get(keep), {
         Address: ({ prefix }) =>
-          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats, totals })),
+          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats, totals, groupable })),
         Local: () => ctx.set(local, next)
       })
   )

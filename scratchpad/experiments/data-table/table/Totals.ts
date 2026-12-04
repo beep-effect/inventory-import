@@ -14,8 +14,10 @@ import { AggregationKind } from "../core/Aggregation/Aggregation.model.ts"
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { Day } from "../core/Value/Value.model.ts"
+import { RecursiveArraySizeHint } from "../core/internal/RecursionHint.ts"
 import { $I } from "../internal/identity.ts"
 import { RowCount } from "./Facet.ts"
+import { GroupedValue, GroupLevel } from "./Group.ts"
 
 /**
  * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`,
@@ -149,8 +151,9 @@ export declare namespace TotalRequest {
 }
 
 /**
- * What a screen asks a source to sum up over the rows a query leaves: the chosen calculations, and for which columns to
- * count the rows holding a value (the coverage line, empty when it is off).
+ * What a screen asks a source to sum up over the rows a query leaves: the chosen calculations, for which columns to
+ * count the rows holding a value (the coverage line, empty when it is off), and the columns to group the rows by,
+ * outermost first (none: no groups).
  *
  * @category models
  */
@@ -159,7 +162,12 @@ export class SummaryRequest extends S.Opaque<SummaryRequest, { readonly brand: u
     totals: S.Array(TotalRequest).annotateKey({ description: "The chosen calculations, one a column at most." }),
     coverage: S.Array(PropertyApiName).annotateKey({
       description: "The columns whose rows holding a value are counted; none when the coverage line is off."
-    })
+    }),
+    groupBy: S.Array(GroupLevel).pipe(
+      S.annotateKey({ description: "The columns the rows are grouped by, outermost first; none: no groups." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<GroupLevel>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<GroupLevel>>([]))
+    )
   }).pipe($I.annotate("SummaryRequest", { description: "What a screen asks a source to sum up over a query's rows." }))
 ) {}
 
@@ -177,6 +185,7 @@ export declare namespace SummaryRequest {
   export interface Encoded {
     readonly totals: ReadonlyArray<TotalRequest.Encoded>
     readonly coverage: ReadonlyArray<string>
+    readonly groupBy?: ReadonlyArray<GroupLevel.Encoded>
   }
 }
 
@@ -241,8 +250,54 @@ export declare namespace ColumnCoverage {
 }
 
 /**
+ * One group of rows: the column it groups by, the value its rows hold there (its key), how many rows it holds, the
+ * calculation chosen under each column worked out over its rows (its subtotals), and inside it either the next
+ * level's groups or, at the last level, its rows' keys (the primary key's text) in the order they were held. A class,
+ * since the tree refers to itself.
+ *
+ * @category models
+ */
+export class GroupNode extends S.Class<GroupNode, { readonly brand: unique symbol }>($I.id("GroupNode"))(
+  {
+    property: PropertyApiName.annotateKey({ description: "The column the group groups by." }),
+    key: GroupedValue.annotateKey({ description: "The value the group's rows hold in that column, or Not set." }),
+    count: RowCount.annotateKey({ description: "How many rows the group holds." }),
+    subtotals: S.Array(ColumnTotal).annotateKey({ description: "Each chosen calculation, over the group's rows." }),
+    groups: S.Array(S.suspend((): S.Codec<GroupNode, GroupNode.Encoded> => GroupNode))
+      .check(RecursiveArraySizeHint)
+      .annotateKey({ description: "The next level's groups, in order; none at the last level." }),
+    rows: S.Array(S.String).annotateKey({
+      description: "At the last level, the keys of the group's rows as held; none above it."
+    })
+  },
+  { description: "One group of rows with its count and subtotals." }
+) {}
+
+/**
+ * Companion namespace for {@link GroupNode}.
+ *
+ * @category type-level
+ */
+export declare namespace GroupNode {
+  /**
+   * Encoded form of {@link GroupNode}, declared explicitly because the tree is recursive.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly property: string
+    readonly key: GroupedValue.Encoded
+    readonly count: number
+    readonly subtotals: ReadonlyArray<ColumnTotal.Encoded>
+    readonly groups: ReadonlyArray<GroupNode.Encoded>
+    readonly rows: ReadonlyArray<string>
+  }
+}
+
+/**
  * What a source summed up over the rows a query leaves: how many rows, each chosen calculation, and each column's
- * coverage asked for.
+ * coverage asked for, and
+ * the groups asked for (none when the rows are not grouped).
  *
  * @category models
  */
@@ -250,7 +305,12 @@ export class TableSummary extends S.Opaque<TableSummary, { readonly brand: uniqu
   S.Struct({
     rows: RowCount.annotateKey({ description: "How many rows the query leaves: the count under the first column." }),
     totals: S.Array(ColumnTotal).annotateKey({ description: "Each chosen calculation, worked out." }),
-    coverage: S.Array(ColumnCoverage).annotateKey({ description: "Each column's rows holding a value, when asked." })
+    coverage: S.Array(ColumnCoverage).annotateKey({ description: "Each column's rows holding a value, when asked." }),
+    groups: S.Array(GroupNode).pipe(
+      S.annotateKey({ description: "The outermost groups, in order; none when the rows are not grouped." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<GroupNode>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<GroupNode>>([]))
+    )
   }).pipe($I.annotate("TableSummary", { description: "What a source summed up over the rows a query leaves." }))
 ) {}
 
@@ -269,5 +329,6 @@ export declare namespace TableSummary {
     readonly rows: number
     readonly totals: ReadonlyArray<ColumnTotal.Encoded>
     readonly coverage: ReadonlyArray<ColumnCoverage.Encoded>
+    readonly groups?: ReadonlyArray<GroupNode.Encoded>
   }
 }
