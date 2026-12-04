@@ -199,7 +199,6 @@ Each ends on the served scratch screen and says what was typed and what was read
 
 Each is asked when its step is reached:
 
-- How the uncommitted port gets onto a branch (asked before slice 1).
 - Where blanks sort, and how text is collated (slice 2).
 - Which calculation each column shows before a person chooses one (slice 4).
 - Which packages and family the experiment graduates into, and whether the port's concept names are kept now that

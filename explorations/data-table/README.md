@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: Benjamin says whether the draft brief matches and how the uncommitted port gets onto a branch; then the experiment's first slice (the port pruned, the adapter, a plain derived table on screen).
+next: slice 1 of the experiment (the port copied whole and pruned to the table's core, the adapter, a plain table derived from a scratch paged query over StoredItem, seen on the scratch screen); the brief stays a draft until the five slices are done.
 ---
 
 # Data table
@@ -51,7 +51,7 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 ## What is decided
 
-Sixteen answers on 2026-12-04, in four rounds, each a file in `decisions/` (two, which a person sees directly, in
+Eighteen answers on 2026-12-04, in five rounds, each a file in `decisions/` (two, which a person sees directly, in
 the root's `decisions/`):
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -69,13 +69,13 @@ the root's `decisions/`):
   `StoredItem`.
 - The new table replaces the list tables first: People, Result and Match after the experiment, Items second with
   the query compiled to SQL. The review region moves later and the data grid stays.
+- The draft brief matches, and the experiment starts at its first slice; the port reaches a branch by copying the
+  experiment's folder whole, and the additions to `@beep/schema` stay his.
 
 ## Open questions
 
-Asked now:
-
-1. Whether the draft brief matches what he means, so that the experiment can start.
-2. How the uncommitted port, which is in his primary clone only, gets onto a branch.
+None blocks the experiment's first slice. The brief is a draft: it is revised with what the experiment teaches
+and put to Benjamin again before a goal is seeded.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
@@ -101,3 +101,5 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   filters leave, exact nested groups with subtotals, the reading set; one scrolling list, the held-row lists first
   and Items second, a field that cannot be typed is refused, only the fields a table names. The draft brief
   written.
+- 2026-12-04: a fifth round answered: the draft brief matches and slice 1 starts; the experiment's folder is
+  copied whole onto the slice's branch.
