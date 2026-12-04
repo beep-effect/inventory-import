@@ -210,7 +210,7 @@ export const RegionControl = S.TaggedUnion({
   ValueForName: { value: S.String, name: S.String },
   FixedForName: { field: S.String, name: S.String },
   ReviewIndividually: { count: S.Natural }
-}).pipe($I.annotate("RegionControl", { description: "Messages and parameters used by review-region controls" }))
+}).pipe($I.annotate("RegionControl", { description: "The messages and parameters used by review-region controls." }))
 export type RegionControl = typeof RegionControl.Type
 export declare namespace RegionControl {
   /**

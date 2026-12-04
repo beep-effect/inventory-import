@@ -109,6 +109,17 @@ export const actionNoticeField = ActionNoticeText.pipe(
   S.annotateKey({ description: "The action label's message case and parameters, absent on older decisions" }),
   emptyWhenLeftOut({ empty: noActionNotice, isEmpty: Str.isEmpty }),
   $I.annotate("ActionNoticeField", {
-    description: "The encoded action message, empty for decisions recorded without one"
+    description: "A notice omitted from the wire is empty in the model. Historical records keep their saved label."
   })
 )
+
+export type actionNoticeField = typeof actionNoticeField.Type
+
+export declare namespace actionNoticeField {
+  /**
+   * The tagged notice object when a decision includes its label.
+   *
+   * @category models
+   */
+  export type Encoded = ActionNoticeText.Encoded
+}

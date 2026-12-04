@@ -227,7 +227,11 @@ const editValues = {
     ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
 }
 
-/** Decode the typed item boxes into the values accepted on Save. */
+/**
+ * The item editor's boxes read into an edit, with the active flag and discontinued date combined into stocking
+ *
+ * @category models
+ */
 export const ItemEditForm = ItemBoxes.pipe(
   S.decodeTo(S.toType(EditedItem), SchemaTransformation.transformEffect(editValues)),
   $I.annotate("ItemEditForm", {

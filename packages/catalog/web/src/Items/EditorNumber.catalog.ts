@@ -20,7 +20,9 @@ export const EditorNumber = S.TaggedUnion({
   Cost: { example: S.String },
   Quantity: {},
   Reorder: {}
-}).pipe($I.annotate("EditorNumber", { description: "The number format accepted by an item editor field" }))
+}).pipe(
+  $I.annotate("EditorNumber", { description: "An explanation of the number format accepted by an item editor field." })
+)
 export type EditorNumber = typeof EditorNumber.Type
 export declare namespace EditorNumber {
   /**

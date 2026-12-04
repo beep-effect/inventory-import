@@ -66,7 +66,7 @@ const dimensionsBoxesFor = (words: WordsShape) =>
     )
   })
 
-/** The typed length, width, height and unit of a dimensions cell. */
+/** The dimensions popover's boxes, each read as the import reads the cell */
 export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
   dimensionsBoxesFor(englishWords).pipe(
     $I.annotate("DimensionsBoxes", {

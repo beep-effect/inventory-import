@@ -224,7 +224,7 @@ export const ReviewScreen = S.TaggedUnion({
   Fixed: { count: S.Natural },
   UseColumn: { heading: S.String, field: S.String },
   Matching: { label: S.String }
-}).pipe($I.annotate("ReviewScreen", { description: "Messages and parameters used by the inventory Review screen" }))
+}).pipe($I.annotate("ReviewScreen", { description: "Messages and parameters used by the inventory Review screen." }))
 export type ReviewScreen = typeof ReviewScreen.Type
 export declare namespace ReviewScreen {
   /**

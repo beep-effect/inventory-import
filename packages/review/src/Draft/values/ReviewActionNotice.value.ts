@@ -61,5 +61,16 @@ export const reviewActionNoticeField = ReviewActionNotice.pipe(
   S.annotateKey({ description: "The action message when this step was recorded as a case" }),
   S.OptionFromOptionalKey,
   S.withConstructorDefault(Effect.succeedNone),
-  $I.annotate("ReviewActionNoticeField", { description: "The optional action message recorded with a Review step" })
+  $I.annotate("ReviewActionNoticeField", { description: "A typed outcome when the saved step includes one." })
 )
+
+export type reviewActionNoticeField = typeof reviewActionNoticeField.Type
+
+export declare namespace reviewActionNoticeField {
+  /**
+   * The saved message case and its parameters when present.
+   *
+   * @category models
+   */
+  export type Encoded = ReviewActionNotice.Encoded
+}

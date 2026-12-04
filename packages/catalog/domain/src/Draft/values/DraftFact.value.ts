@@ -31,8 +31,21 @@ import { DraftStanding } from "./DraftStanding.value.ts"
 export const recordedNoticeField = ActionNotice.pipe(
   absentAsNone({ description: "The action label's message case and parameters, absent on older decisions" }),
   S.withConstructorDefault(Effect.succeedNone),
-  $I.annotate("RecordedNoticeField", { description: "The optional recorded message for a draft decision" })
+  $I.annotate("RecordedNoticeField", {
+    description: "The typed action notice stored alongside a draft decision or history entry."
+  })
 )
+
+export type recordedNoticeField = typeof recordedNoticeField.Type
+
+export declare namespace recordedNoticeField {
+  /**
+   * The action notice stored when a draft decision carries one.
+   *
+   * @category models
+   */
+  export type Encoded = ActionNotice.Encoded
+}
 
 /**
  * One thing an import's events said that its rows are read from
