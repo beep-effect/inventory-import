@@ -113,6 +113,7 @@ import {
   moveColumn,
   pinColumn,
   placeHeld,
+  reorderColumns,
   resetWidth,
   resizeColumn,
   shownColumns,
@@ -618,6 +619,9 @@ const DerivedTable = <Row,>(props: {
                   A.findFirst(view.columns, (entry) => entry.property === id),
                   { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
                 )
+              }
+              onReorder={(listed) =>
+                O.map(reorderColumns(view, opened, A.map(listed, (id) => PropertyApiName.make(id))), (next) => setView(next))
               }
               coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
             />
