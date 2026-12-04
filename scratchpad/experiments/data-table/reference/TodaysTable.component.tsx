@@ -116,7 +116,8 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
     sortable: false
   }),
   column("createdAt", {
-    value: O.some((row) => when(row.createdAt)),
+    // Sorted by the time, as the Items page sorts it; the words are the cell's and its title's.
+    value: O.some((row) => DateTime.toEpochMillis(row.createdAt)),
     // As today's Items: the day in words and who, the full time on hover.
     cell: O.some((row) => (
       <span title={`${when(row.createdAt)} · ${row.createdBy}`}>
