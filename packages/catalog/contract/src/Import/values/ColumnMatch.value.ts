@@ -13,15 +13,17 @@ import * as Tuple from "effect/Tuple"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { ColumnPick } from "./ColumnPick.value.ts"
 import { MatchHow } from "./MatchHow.value.ts"
 
 class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("Heading"), field: Field, column: ColumnPick }).annotate({
-    identifier: "MatchedByHeading",
-    description: "The field is filled by the column whose heading names it"
-  })
+  S.Struct({ how: S.tag("Heading"), field: Field, column: ColumnPick }).pipe(
+    $I.annotate("MatchedByHeading", {
+      description: "The field is filled by the column whose heading names it"
+    })
+  )
 ) {}
 
 class MatchedByPerson extends S.Opaque<MatchedByPerson, { readonly brand: unique symbol }>()(
@@ -29,42 +31,42 @@ class MatchedByPerson extends S.Opaque<MatchedByPerson, { readonly brand: unique
     how: S.tag("Person"),
     field: Field,
     column: ColumnPick.pipe(nullAsNone({ description: "The column the person chose; null for none, on purpose" }))
-  }).annotate({
-    identifier: "MatchedByPerson",
-    description: "A person chose the field's column, or chose that no column fills it"
-  })
+  }).pipe(
+    $I.annotate("MatchedByPerson", {
+      description: "A person chose the field's column, or chose that no column fills it"
+    })
+  )
 ) {}
 
 class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("None"), field: Field }).annotate({
-    identifier: "NotMatched",
-    description: "No heading names the field, and nobody has chosen a column for it"
-  })
+  S.Struct({ how: S.tag("None"), field: Field }).pipe(
+    $I.annotate("NotMatched", {
+      description: "No heading names the field, and nobody has chosen a column for it"
+    })
+  )
 ) {}
 
 /**
  * How one field is filled, by how that was settled: by a heading (with its column), by a person (with the column
  * they chose, or none on purpose), or not at all. `matchedColumn` answers the column whatever settled it.
  */
-export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched))
-  .annotate({
-    identifier: "ColumnMatch",
+export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched)).pipe(
+  $I.annotate("ColumnMatch", {
     description: "How one field is filled: from which file column, and how that was settled"
+  }),
+  S.toTaggedUnion("how"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      matchedColumn: (match: Cases): O.Option<ColumnPick> =>
+        Cases.match(match, {
+          Heading: (byHeading) => O.some(byHeading.column),
+          Person: (byPerson) => byPerson.column,
+          None: () => O.none()
+        })
+    }
   })
-  .pipe(
-    S.toTaggedUnion("how"),
-    withStatics((Cases) => {
-      type Cases = typeof Cases.Type
-      return {
-        matchedColumn: (match: Cases): O.Option<ColumnPick> =>
-          Cases.match(match, {
-            Heading: (byHeading) => O.some(byHeading.column),
-            Person: (byPerson) => byPerson.column,
-            None: () => O.none()
-          })
-      }
-    })
-  )
+)
 /** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
 /** `ColumnMatch` on the wire. */

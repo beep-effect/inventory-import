@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
 import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
@@ -33,7 +34,7 @@ export class Event extends Domain.Event(
     columns: Columns,
     by: S.String
   },
-  { description: "A file was staged for review" }
+  $I.named("ImportStaged", { description: "A file was staged for review" })
 ) {}
 
 /**

@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Identity from "@beep/identity-next/Identity"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/openrouter`. */
+/**
+ * Identity composer for `@beep/openrouter`.
+ *
+ * @category constants
+ */
 export const $I = Identity.make("@beep/openrouter")

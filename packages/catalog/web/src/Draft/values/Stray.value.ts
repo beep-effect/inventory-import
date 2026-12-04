@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Side } from "./Side.value.ts"
 
 /**
@@ -20,7 +21,7 @@ export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
     rows: S.Record(S.String, Side),
     owed: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
     closedAt: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0)))
-  }).annotate({ description: "A save that stopped being awaited and the rows it still owes" })
+  }).pipe($I.annotate("Stray", { description: "A save that stopped being awaited and the rows it still owes" }))
 ) {}
 export declare namespace Stray {
   export interface Encoded {

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
+import { $I } from "../../internal/identity.ts"
 import { ItemBoxes } from "../ItemEdit.form.ts"
 
 /** One save of an item: the base revision, the edit, and the encoded boxes before and after typing. */
@@ -18,7 +19,7 @@ export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol
     edit: ItemEdit,
     opened: S.toEncoded(ItemBoxes),
     typed: S.toEncoded(ItemBoxes)
-  }).annotate({ identifier: "ItemSave", description: "The item edit, its base item and both encoded form snapshots" })
+  }).pipe($I.annotate("ItemSave", { description: "The item edit, its base item and both encoded form snapshots" }))
 ) {}
 
 export declare namespace ItemSave {

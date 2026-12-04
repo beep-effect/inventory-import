@@ -17,7 +17,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -25,9 +24,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { MarkdownTableRow } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { tableLines } from "./Markdown.rules.ts"
-
-const $I = $RepoCliId.create("commands/Docs/PlanStatus.check")
 
 const words = ["todo", "doing", "done", "dropped"] as const
 
@@ -38,7 +36,7 @@ const words = ["todo", "doing", "done", "dropped"] as const
  */
 // literal-case: the status words people write in a plan's table
 export const PlanStatus = LiteralKit(words).pipe(
-  $I.annoteSchema("PlanStatus", { description: "Not started, under way, finished, or given up or moved elsewhere" })
+  $I.annotate("PlanStatus", { description: "Not started, under way, finished, or given up or moved elsewhere" })
 )
 
 /**
@@ -73,7 +71,7 @@ export const PlanStatusFinding = S.TaggedUnion({
     rows: S.Int.pipe(S.annotateKey({ description: "How many rows of them have a status cell" }))
   }
 }).pipe(
-  $I.annoteSchema("PlanStatusFinding", {
+  $I.annotate("PlanStatusFinding", {
     description: "A status cell that is more than its word, or that every cell holds"
   })
 )

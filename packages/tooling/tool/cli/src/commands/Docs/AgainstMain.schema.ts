@@ -7,9 +7,7 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Docs/AgainstMain.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Where a branch left `main`: a commit and the files changed since it, nothing to compare (outside a git checkout, no
@@ -34,7 +32,7 @@ export const MainBase = S.TaggedUnion({
   Uncompared: {
     problem: S.String.pipe(S.annotateKey({ description: "Why the comparison cannot be made, and what to do" }))
   }
-}).pipe($I.annoteSchema("MainBase", { description: "Where a branch left main, and what it changed since" }))
+}).pipe($I.annotate("MainBase", { description: "Where a branch left main, and what it changed since" }))
 
 /**
  * The decoded value of `MainBase`.

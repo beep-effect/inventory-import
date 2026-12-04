@@ -10,17 +10,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { isLeftOutBy, notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import type { Statement, StatementsRead } from "./internal/tryCode.ts"
 import { nodesIn, readStatements, scanWords } from "./internal/tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Switch")
 
 const leftOut = [".agents/", `${scratchpadFolder}/`]
 const notRead = notReadOf(leftOut)
@@ -77,7 +74,7 @@ export const SwitchFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the switch statement" })),
     inExample: S.Boolean.pipe(S.annotateKey({ description: "Whether the switch is in a JSDoc example" }))
   }
-}).pipe($I.annoteSchema("SwitchFinding", { description: "A finding from the switch statement law" }))
+}).pipe($I.annotate("SwitchFinding", { description: "A finding from the switch statement law" }))
 
 export type SwitchFinding = typeof SwitchFinding.Type
 

@@ -12,6 +12,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 
+import { $I } from "../../internal/identity.ts"
 import { FailedKind, failedAction } from "./FailedKind.value.ts"
 
 class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique symbol }>()(
@@ -27,7 +28,7 @@ class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique sym
     line: Activity.pipe(
       S.annotateKey({ description: `"${failedAction.Confirm}": its detail is filled in by the store, the file's name` })
     )
-  }).annotate({ identifier: "ConfirmFailed", description: "A confirm that died on our side, as its line is written" })
+  }).pipe($I.annotate("ConfirmFailed", { description: "A confirm that died on our side, as its line is written" }))
 ) {}
 
 class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique symbol }>()(
@@ -45,10 +46,11 @@ class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique s
         description: `"${failedAction.TakeBack}": its detail is filled in by the store, the file's name`
       })
     )
-  }).annotate({
-    identifier: "TakeBackFailed",
-    description: "A take-back that died on our side, as its line is written"
-  })
+  }).pipe(
+    $I.annotate("TakeBackFailed", {
+      description: "A take-back that died on our side, as its line is written"
+    })
+  )
 ) {}
 
 /**
@@ -63,7 +65,7 @@ class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique s
  * @category models
  */
 export const FailedWrite = FailedKind.mapMembers(() => Tuple.make(ConfirmFailed, TakeBackFailed)).pipe(
-  S.annotate({ identifier: "FailedWrite", description: "A confirm or take-back that died on our side" }),
+  $I.annotate("FailedWrite", { description: "A confirm or take-back that died on our side" }),
   S.toTaggedUnion("kind")
 )
 export type FailedWrite = typeof FailedWrite.Type

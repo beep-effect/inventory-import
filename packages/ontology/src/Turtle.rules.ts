@@ -24,9 +24,7 @@ import * as N3 from "n3"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Iri, IriNode, ObjectNode, Triple } from "./Graph.schema.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Turtle")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A Turtle text that cannot be read: it does not parse, or it is asked for as a graph and states something a graph
@@ -34,10 +32,12 @@ const $I = $OntologyId.create("Turtle")
  *
  * @category errors
  */
-export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand: unique symbol }>($I`TurtleRefused`)(
+export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand: unique symbol }>(
+  $I.id("TurtleRefused")
+)(
   "TurtleRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "What the text holds that cannot be read, in one sentence" })) },
-  $I.annoteError<TurtleRefused>("TurtleRefused", { description: "A Turtle text that cannot be read." })
+  { description: "A Turtle text that cannot be read." }
 ) {}
 /** `TurtleRefused` on the wire. */
 export declare namespace TurtleRefused {
@@ -48,7 +48,7 @@ export declare namespace TurtleRefused {
 }
 
 const ParsedKind = LiteralKit([...ObjectNode.discriminants, "Blank"]).pipe(
-  $I.annoteSchema("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
+  $I.annotate("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
 )
 
 /** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
@@ -56,7 +56,7 @@ export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symb
   S.Struct({
     kind: S.tag("Blank"),
     id: S.String.pipe(S.annotateKey({ description: "The parser's label for it, meaningful within one text only" }))
-  }).pipe($I.annoteSchema("BlankNode", { description: "A node with no name of its own" }))
+  }).pipe($I.annotate("BlankNode", { description: "A node with no name of its own" }))
 ) {}
 /** `BlankNode` on the wire. */
 export declare namespace BlankNode {
@@ -75,7 +75,7 @@ const ParsedSubject = ParsedKind.pick(["Iri", "Blank"])
   )
   .pipe(
     S.toTaggedUnion("kind"),
-    $I.annoteSchema("ParsedSubject", { description: "An IRI or blank node in subject position" })
+    $I.annotate("ParsedSubject", { description: "An IRI or blank node in subject position" })
   )
 
 /** An object as a Turtle text states it: one of a graph's three, or a blank node. */
@@ -86,7 +86,7 @@ export const ParsedNode = ParsedKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
+  $I.annotate("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
 /** Runtime type of {@link ParsedNode}. */
 export type ParsedNode = typeof ParsedNode.Type
@@ -101,7 +101,7 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
     subject: ParsedSubject.pipe(S.annotateKey({ description: "What the statement is about: an IRI or a blank node" })),
     predicate: Iri.pipe(S.annotateKey({ description: "The property it states" })),
     object: ParsedNode.pipe(S.annotateKey({ description: "The thing, value, words or blank node it states" }))
-  }).pipe($I.annoteSchema("ParsedTriple", { description: "One statement of a Turtle text" }))
+  }).pipe($I.annotate("ParsedTriple", { description: "One statement of a Turtle text" }))
 ) {
   /** Convert a statement to a graph triple if neither end is a blank node. */
   static readonly toTripleOption = (triple: ParsedTriple): O.Option<Triple> =>

@@ -19,9 +19,7 @@ import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUs
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { $AccessHostId } from "./identity.ts"
-
-const $I = $AccessHostId.create("SignedIn")
+import { $I } from "./identity.ts"
 
 /**
  * The signed-in user a Better Auth session names, read through the access context's own ids. One way: a session is
@@ -38,7 +36,7 @@ export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
     ),
     encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
   }),
-  $I.annoteSchema("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
+  $I.annotate("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
 )
 
 /** The signed-in user a session names. */
@@ -67,7 +65,7 @@ export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers
 export interface RequestSessionShape {
   readonly session: O.Option<AuthSession>
 }
-export class RequestSession extends Context.Service<RequestSession, RequestSessionShape>()($I`RequestSession`) {}
+export class RequestSession extends Context.Service<RequestSession, RequestSessionShape>()($I.id("RequestSession")) {}
 
 /** Other entry points, including model calls, still resolve their own session. */
 export const requestSession = (input: { readonly auth: BetterAuthShape; readonly headers: Headers }) =>

@@ -507,7 +507,6 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
         "export const a = S.String.pipe(S.annotateKey({ path: steps }))",
         'export const a = $I.named("A", { term: name })',
         'export const a = $I.annotate("A", { path: steps })',
-        'export const a = $I.annoteSchema("A", { "term": "inv:Member" })',
         'export class A extends S.Class<A>("A")({ id: S.String }, { term: "inv:Member" }) {}',
         'const hoisted = { term: "inv:Member" }',
         'const hoisted = { noTerm: { reason: "Screen" } }',
@@ -621,7 +620,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
           "packages/foundation/modeling/identity/package.json": json({ name: "@beep/identity" }),
           "packages/foundation/modeling/identity/vendor.json": "{}",
           "packages/foundation/modeling/identity/test/Key.test.ts": byHand(
-            'export const a = $I.annoteSchema("A", { term: "skos:altLabel" })'
+            'export const a = $I.annotate("A", { term: "skos:altLabel" })'
           )
         },
         inRepository

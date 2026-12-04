@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The row and the stored item revision it would replace
  *
@@ -23,7 +25,7 @@ export class ConfirmReplacement extends S.Opaque<ConfirmReplacement, { readonly 
     row: RowId,
     itemId: ItemId,
     revision: S.Int
-  }).annotate({ description: "The row and the stored item revision it would replace" })
+  }).pipe($I.annotate("ConfirmReplacement", { description: "The row and the stored item revision it would replace" }))
 ) {}
 
 export declare namespace ConfirmReplacement {

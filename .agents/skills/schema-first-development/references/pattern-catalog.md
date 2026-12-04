@@ -1,6 +1,5 @@
 # Pattern Catalog
 
-A package not yet swept still uses the old composer.
 
 Use this file to choose the repo-preferred schema pattern for the task.
 

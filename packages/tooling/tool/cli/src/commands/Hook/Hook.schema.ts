@@ -6,10 +6,9 @@
  * @packageDocumentation
  */
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Hook/Hook.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A hook after an edit: three that run laws and refuse, and one that hints.
@@ -18,7 +17,7 @@ const $I = $RepoCliId.create("commands/Hook/Hook.schema")
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idiom"]).pipe(
-  $I.annoteSchema("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
+  $I.annotate("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
 )
 
 /** The decoded value of `EditHook`. */
@@ -36,7 +35,7 @@ export declare namespace EditHook {
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const LawHook = LiteralKit(["defaults", "shapes", "idioms"]).pipe(
-  $I.annoteSchema("LawHook", { description: "A hook after an edit that runs laws on the file and refuses" })
+  $I.annotate("LawHook", { description: "A hook after an edit that runs laws on the file and refuses" })
 )
 
 /** The decoded value of `LawHook`. */

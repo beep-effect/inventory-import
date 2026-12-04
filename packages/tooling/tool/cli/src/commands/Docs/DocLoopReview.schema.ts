@@ -6,10 +6,9 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Docs/DocLoopReview.schema")
+import { $I } from "../../internal/identity.ts"
 
 const words = S.Trimmed.check(S.isNonEmpty())
 
@@ -40,9 +39,7 @@ export const DocFindingKind = LiteralKit([
   "RestatesCode",
   "ExcusesBehavior",
   "TwinDocumentation"
-]).pipe(
-  $I.annoteSchema("DocFindingKind", { description: "The documentation problems that require a reader's judgment." })
-)
+]).pipe($I.annotate("DocFindingKind", { description: "The documentation problems that require a reader's judgment." }))
 
 export type DocFindingKind = typeof DocFindingKind.Type
 
@@ -76,7 +73,7 @@ export class DocFinding extends S.Opaque<DocFinding, { readonly brand: unique sy
     ),
     reason: words.pipe(S.annotateKey({ description: "The current source evidence for the proposal" }))
   }).pipe(
-    $I.annoteSchema("DocFinding", {
+    $I.annotate("DocFinding", {
       description: "A lens finding anchored to an exact excerpt in a comment supplied for review."
     })
   )
@@ -105,7 +102,7 @@ export declare namespace DocFinding {
 export class DocLensReport extends S.Opaque<DocLensReport, { readonly brand: unique symbol }>()(
   S.Struct({
     findings: S.Array(DocFinding).pipe(S.annotateKey({ description: "The proposed changes, possibly none" }))
-  }).pipe($I.annoteSchema("DocLensReport", { description: "All the findings from a single documentation lens." }))
+  }).pipe($I.annotate("DocLensReport", { description: "All the findings from a single documentation lens." }))
 ) {}
 
 export declare namespace DocLensReport {
@@ -125,7 +122,7 @@ export declare namespace DocLensReport {
  * @category models
  */
 export const DocVerdictDecision = LiteralKit(["Confirmed", "Refuted"]).pipe(
-  $I.annoteSchema("DocVerdictDecision", {
+  $I.annotate("DocVerdictDecision", {
     description: "Whether the verifier found enough evidence to act on a finding."
   })
 )
@@ -151,7 +148,7 @@ export class DocVerdict extends S.Opaque<DocVerdict, { readonly brand: unique sy
     findingId: words.pipe(S.annotateKey({ description: "The identifier of the finding being verified" })),
     decision: DocVerdictDecision.pipe(S.annotateKey({ description: "Whether the finding is supported by source" })),
     reason: words.pipe(S.annotateKey({ description: "The source evidence behind the verifier's judgment" }))
-  }).pipe($I.annoteSchema("DocVerdict", { description: "An independent judgment for a single finding." }))
+  }).pipe($I.annotate("DocVerdict", { description: "An independent judgment for a single finding." }))
 ) {}
 
 export declare namespace DocVerdict {
@@ -175,9 +172,7 @@ export declare namespace DocVerdict {
 export class DocVerdictReport extends S.Opaque<DocVerdictReport, { readonly brand: unique symbol }>()(
   S.Struct({
     verdicts: S.Array(DocVerdict).pipe(S.annotateKey({ description: "Exactly one decision for each finding" }))
-  }).pipe(
-    $I.annoteSchema("DocVerdictReport", { description: "All verdicts returned for one invocation of the verifier." })
-  )
+  }).pipe($I.annotate("DocVerdictReport", { description: "All verdicts returned for one invocation of the verifier." }))
 ) {}
 
 export declare namespace DocVerdictReport {

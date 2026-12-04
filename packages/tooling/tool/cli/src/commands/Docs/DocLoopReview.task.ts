@@ -15,9 +15,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
+import { $I } from "../../internal/identity.ts"
 import { isDocReviewTarget, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
@@ -28,7 +27,6 @@ import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
  * @category constants
  */
 export const docVerifierModel = "claude-opus-5-5"
-const $I = $RepoCliId.create("commands/Docs/DocLoopReview.task")
 const modelPath = "docs loop"
 const unavailable = (message: string): RepoError => RepoError.make({ path: modelPath, message })
 
@@ -111,7 +109,7 @@ class ClaudeSubscription extends S.Opaque<ClaudeSubscription, { readonly brand: 
     loggedIn: S.Boolean.pipe(S.annotateKey({ description: "Whether Claude Code has an active sign-in" })),
     authMethod: S.String.pipe(S.annotateKey({ description: "The active authentication route" })),
     apiProvider: S.String.pipe(S.annotateKey({ description: "The service that will receive the request" }))
-  }).pipe($I.annoteSchema("ClaudeSubscription", { description: "Claude Code's authentication status" }))
+  }).pipe($I.annotate("ClaudeSubscription", { description: "Claude Code's authentication status" }))
 ) {}
 
 class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique symbol }>()(
@@ -126,7 +124,7 @@ class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique s
       S.annotateKey({ description: "The model payload awaiting validation" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("ClaudeEnvelope", { description: "Claude Code's final JSON response" }))
+  }).pipe($I.annotate("ClaudeEnvelope", { description: "Claude Code's final JSON response" }))
 ) {}
 
 const decodeSubscription = S.decodeEffect(S.fromJsonString(ClaudeSubscription))

@@ -1,6 +1,5 @@
 # Repository Laws
 
-A package not yet swept still uses the old composer.
 
 This file is the policy reference for schema-first work in this repo.
 

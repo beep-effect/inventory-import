@@ -2,7 +2,7 @@
 type: Goal
 title: "agent-outcomes"
 description: "Outcomes swept from the repository (merges, their pull requests and check runs, rework within 30 days, units of work), joined to recorded sessions with evidence and a confidence, ending in one number: the rework rate and the red-main rate by model and effort."
-status: active
+status: done
 from: explorations/agent-metrics
 ---
 
@@ -70,14 +70,14 @@ number: the rework rate and the red-`main` rate by model and effort, each with w
       as a claim) and a confidence.
 - [x] Step 5: one command prints the rework rate and the red-`main` rate by model and effort, two figures never
       added together, each with how many merges it could judge and how many it could not.
-- [ ] Step 6: for each decision, the agreement `decisions-frozen` 2 computes (agree, against or unknown) is read
+- [x] Step 6: for each decision, the agreement `decisions-frozen` 2 computes (agree, against or unknown) is read
       into an outcome row; this goal does not compute it again, and a decision without it is "unknown".
-- [ ] Every fixture a step adds is built in its test's own code: `git diff origin/main...HEAD --stat -- '*.jsonl'
+- [x] Every fixture a step adds is built in its test's own code: `git diff origin/main...HEAD --stat -- '*.jsonl'
       '*.parquet'` on each step's branch is empty.
 
-## Open, Benjamin's
+## Decisions deferred until their steps
 
-From the brief's Deferred, each asked when its step is reached:
+These choices were made when their steps were reached.
 
 - Step 4 settled the footer question in [Keep the current pull request footer](../../explorations/agent-metrics/decisions/2026-12-03-keep-the-current-pull-request-footer.md).
 - Before step 6, Benjamin chose [to keep private quality review round receipts](../../explorations/agent-metrics/decisions/2026-12-03-keep-private-quality-round-receipts.md).

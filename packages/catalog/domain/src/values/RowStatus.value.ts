@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * Where a row stands: ready, needs the person, left out, or already there
  *
@@ -15,10 +17,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const RowStatus = LiteralKit(["Ready", "Needs", "Out", "Already"]).annotate({
-  identifier: "RowStatus",
-  description: "Where a row stands: ready, needs the person, left out, or already there"
-})
+export const RowStatus = LiteralKit(["Ready", "Needs", "Out", "Already"]).pipe(
+  $I.annotate("RowStatus", {
+    description: "Where a row stands: ready, needs the person, left out, or already there"
+  })
+)
 export type RowStatus = typeof RowStatus.Type
 export declare namespace RowStatus {
   /**

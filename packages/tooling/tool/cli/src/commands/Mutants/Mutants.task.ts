@@ -38,13 +38,12 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import {
   classOf,
@@ -74,8 +73,6 @@ import {
 } from "./Mutants.schema.ts"
 import { Vitest } from "./Vitest.service.ts"
 
-const $I = $RepoCliId.create("commands/Mutants/Mutants.rules")
-
 const keys = S.Array(S.String).pipe(S.annotateKey({ description: "Mutants' keys" }))
 const key = S.String.pipe(S.annotateKey({ description: "A mutant's key" }))
 const took = S.Duration.pipe(S.annotateKey({ description: "How long it took" }))
@@ -89,9 +86,9 @@ const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
  *
  * @category schemas
  */
-export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I`Count`)(
+export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
   { name: TrialClass.pipe(S.annotateKey({ description: "The class, or what held it in its first run" })), count },
-  $I.annote("Count", { description: "How many mutants are of one class" })
+  { description: "How many mutants are of one class" }
 ) {}
 
 /** `Count` as it is written. */
@@ -173,7 +170,7 @@ export const MutantsFinding = S.TaggedUnion({
   NothingLeft: {},
   NoVitest: { path: S.String.pipe(S.annotateKey({ description: "Where vitest was looked for" })) },
   Usage: { said: S.String.pipe(S.annotateKey({ description: "What is wrong with the flags" })) }
-}).pipe($I.annoteSchema("MutantsFinding", { description: "One line of a run of a package's mutants" }))
+}).pipe($I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }))
 
 /**
  * The decoded value of `MutantsFinding`.
@@ -615,7 +612,7 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
     unloaded: S.Array(S.String).pipe(S.annotateKey({ description: "Files that could not load" })),
     missing: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files absent from the report" })),
     nonePassed: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files with no passing test" }))
-  }).pipe($I.annoteSchema("Read", { description: "Evidence from a mutant proof and its stories" }))
+  }).pipe($I.annotate("MutantRead", { description: "Evidence from a mutant proof and its stories" }))
 ) {}
 
 export type { Read }

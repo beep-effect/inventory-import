@@ -22,11 +22,10 @@ import type { Vocabulary } from "@beep/vocabulary/Model"
 import { RangeTarget, XsdDatatype } from "@beep/vocabulary/Model"
 import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
 
-import { $OntologyId } from "./identity.ts"
+import { $I } from "./identity.ts"
 
-const $I = $OntologyId.create("PropertyRead")
 const PropertyKind = LiteralKit(["Object", "Datatype"]).pipe(
-  $I.annoteSchema("PropertyKind", { description: "A relation or a literal-valued property" })
+  $I.annotate("PropertyKind", { description: "A relation or a literal-valued property" })
 )
 const fields = {
   key: S.String.pipe(S.annotateKey({ description: "The local name of the property" })),
@@ -38,7 +37,7 @@ class ObjectProperty extends S.Opaque<ObjectProperty, { readonly brand: unique s
     kind: S.tag("Object"),
     ...fields,
     range: RangeTarget.pipe(S.annotateKey({ description: "The class or scheme of the target" }))
-  }).pipe($I.annoteSchema("ObjectProperty", { description: "A property relating two things" }))
+  }).pipe($I.annotate("ObjectProperty", { description: "A property relating two things" }))
 ) {}
 
 class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: unique symbol }>()(
@@ -46,10 +45,10 @@ class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: uniq
     kind: S.tag("Datatype"),
     ...fields,
     datatype: XsdDatatype.pipe(S.annotateKey({ description: "The datatype of the literal" }))
-  }).pipe($I.annoteSchema("DatatypeProperty", { description: "A property taking a literal value" }))
+  }).pipe($I.annotate("DatatypeProperty", { description: "A property taking a literal value" }))
 ) {}
 
-/** A property of the vocabulary as the rules read it. */
+/** A vocabulary property and the constraints on its values */
 export const Property = PropertyKind.mapMembers(() =>
   Tuple.make(
     ObjectProperty.annotateKey({ description: "A relation with a class or scheme range" }).pipe(
@@ -61,7 +60,7 @@ export const Property = PropertyKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" }),
+  $I.annotate("Property", { description: "A vocabulary property and the constraints on its values" }),
   withStatics((schema) => ({
     rangesOverClass: (property: ObjectProperty | DatatypeProperty, key: string): boolean =>
       schema.guards.Object(property) && RangeTarget.guards.Class(property.range) && property.range.key === key
@@ -86,12 +85,18 @@ export declare namespace Property {
       }
 }
 
-/** A CURIE's two parts: the prefix before its first colon and the local name after it. */
+/**
+ * A CURIE's prefix and local name
+ *
+ * **Details**
+ *
+ * The first colon separates the parts.
+ */
 export class CurieParts extends S.Opaque<CurieParts, { readonly brand: unique symbol }>()(
   S.Struct({
     prefix: S.String.check(S.isPattern(/^[^:]*$/)).pipe(S.annotateKey({ description: "The prefix, before the colon" })),
     local: S.String.pipe(S.annotateKey({ description: "The local name, after the first colon" }))
-  }).pipe($I.annoteSchema("CurieParts", { description: "A CURIE's prefix and local name" }))
+  }).pipe($I.annotate("CurieParts", { description: "A CURIE's prefix and local name" }))
 ) {}
 
 /** `CurieParts` on the wire. */
@@ -102,7 +107,13 @@ export declare namespace CurieParts {
   }
 }
 
-/** A CURIE, `prefix:local`, read as its prefix and its local name. The local name may hold a colon of its own. */
+/**
+ * A qualified name decoded as its prefix and local name
+ *
+ * **Details**
+ *
+ * The local name can itself contain a colon.
+ */
 export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefix:local" })).pipe(
   S.annotateKey({ description: "A CURIE, prefix:local" }),
   S.decodeTo(
@@ -111,7 +122,8 @@ export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefi
       decode: (curie) => ({ prefix: Str.replace(/:.*$/s, "")(curie), local: Str.replace(/^[^:]*:/, "")(curie) }),
       encode: ({ prefix, local }) => `${prefix}:${local}`
     })
-  )
+  ),
+  $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" })
 )
 /** Runtime type of {@link Curie}. */
 export type Curie = typeof Curie.Type

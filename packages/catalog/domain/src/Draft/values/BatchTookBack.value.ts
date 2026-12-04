@@ -8,6 +8,7 @@
 import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
@@ -35,7 +36,7 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
       })
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
-  }).annotate({ description: "A take-back recorded: who and when, with no count" })
+  }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}
 export declare namespace BatchTookBack {
   /**

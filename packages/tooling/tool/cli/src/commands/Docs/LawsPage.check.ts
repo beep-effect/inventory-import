@@ -21,14 +21,11 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/LawsPage.check")
+import { $I } from "../../internal/identity.ts"
 
 /** The page, from the repository's root. */
 export const lawsPage = "docs/laws.md"
@@ -49,7 +46,7 @@ export const LawsPageFinding = S.TaggedUnion({
     items: S.Int.pipe(S.annotateKey({ description: "How many items they hold" }))
   }
 }).pipe(
-  $I.annoteSchema("LawsPageFinding", {
+  $I.annotate("LawsPageFinding", {
     description: "An item of a list of docs/laws.md out of name order, or that every list is in order"
   })
 )

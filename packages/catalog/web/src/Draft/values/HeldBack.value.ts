@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Why the last confirm was not made, as the screen says it: nothing was imported, and the newer picture is being
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
@@ -36,7 +38,7 @@ export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol
       }),
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).annotate({ description: "A confirm held until its newer picture has been read" })
+  }).pipe($I.annotate("HeldBack", { description: "A confirm held until its newer picture has been read" }))
 ) {}
 export declare namespace HeldBack {
   export interface Encoded {

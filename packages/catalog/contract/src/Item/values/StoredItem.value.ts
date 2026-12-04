@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Category } from "../../values/Category.value.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
 import type { Dimensions } from "./Dimensions.value.ts"
@@ -31,7 +32,7 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
         "take-back of the import removes only items still at 1",
       examples: [1]
     })
-  }).annotate({ identifier: "StoredItem", description: "An item as stored for one organization" })
+  }).pipe($I.annotate("StoredItem", { description: "An item as stored for one organization" }))
 ) {
   /** The item's fields without its id, creation metadata, or revision. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {

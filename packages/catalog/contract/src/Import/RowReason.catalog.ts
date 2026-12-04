@@ -14,6 +14,7 @@ import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import type { WordsShape } from "@beep/locale/Words"
 
+import { $I } from "../internal/identity.ts"
 import { Field, fieldLabels } from "../values/Field.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./values/CellExcerpt.value.ts"
 import { ComparedValue } from "./values/ComparedValue.value.ts"
@@ -263,7 +264,7 @@ const Detail = S.TaggedUnion({
   AnotherMissing: { first: S.String, next: S.String },
   VendorNames: { count: S.Natural, names: S.String },
   Difference: { field: Field, stored: S.String, file: S.String }
-}).annotate({ description: "One part of a row reason" })
+}).pipe($I.annotate("RowReasonDetail", { description: "One part of a row reason" }))
 
 /**
  * Phrases for omitted problems and cell excerpts in row reasons.

@@ -10,6 +10,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { RowDecision, RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
+
 const persisted = RowDecisionFlags.fields
 class BrowserFlags extends S.Opaque<BrowserFlags, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -20,11 +22,21 @@ class BrowserFlags extends S.Opaque<BrowserFlags, { readonly brand: unique symbo
     edits: persisted.edits.pipe(S.toEncoded, S.optionalKey),
     // literal-case: read stored flags left by the earlier browser vocabulary
     stored: S.optionalKey(S.Literals(["Keep", "Replace", "keep", "replace"]))
-  }).annotate({ description: "Decision flags as the current browser or an older page stored them" })
+  }).pipe(
+    $I.annotate("BrowserFlags", { description: "Decision flags as the current browser or an older page stored them" })
+  )
 ) {}
 const storedChoices = { Keep: "Keep", Replace: "Replace", keep: "Keep", replace: "Replace" } as const
 
-/** A browser's kept decision, including the flags left by an older tab. It writes the current vocabulary. */
+/**
+ * The decision saved for one row, including older browser flags, or no decision
+ *
+ * **Details**
+ *
+ * The browser writes the current vocabulary.
+ *
+ * @category models
+ */
 export const StoredDecision = BrowserFlags.pipe(
   S.decodeTo(
     RowDecision,
@@ -39,7 +51,10 @@ export const StoredDecision = BrowserFlags.pipe(
       encode: (flags: RowDecision.Encoded) => BrowserFlags.make(flags)
     })
   ),
-  S.OptionFromNullOr
+  S.OptionFromNullOr,
+  $I.annotate("StoredDecision", {
+    description: "The decision saved for one row, including older browser flags, or no decision"
+  })
 )
 /** The decoded value of `StoredDecision`. */
 export type StoredDecision = typeof StoredDecision.Type

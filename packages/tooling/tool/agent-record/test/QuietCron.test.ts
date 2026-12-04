@@ -15,11 +15,10 @@ import * as Str from "effect/String"
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
-import { $AgentRecordId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const json = S.encodeEffect(S.fromJsonString(S.Unknown))
-const $I = $AgentRecordId.create("QuietCron")
 class MailList extends S.Opaque<MailList, { readonly brand: unique symbol }>()(
   S.Struct({
     result: S.NonEmptyArray(
@@ -29,12 +28,12 @@ class MailList extends S.Opaque<MailList, { readonly brand: unique symbol }>()(
         to: S.Array(S.String)
       })
     ).pipe(S.annotateKey({ description: "Messages captured by the local binding" }))
-  }).pipe($I.annoteSchema("MailList", { description: "A nonempty local mailbox" }))
+  }).pipe($I.annotate("MailList", { description: "A nonempty local mailbox" }))
 ) {}
 class MailDetail extends S.Opaque<MailDetail, { readonly brand: unique symbol }>()(
   S.Struct({
     result: S.Struct({ text: S.String }).pipe(S.annotateKey({ description: "The captured email body" }))
-  }).pipe($I.annoteSchema("MailDetail", { description: "One local email" }))
+  }).pipe($I.annotate("MailDetail", { description: "One local email" }))
 ) {}
 
 it.effect(

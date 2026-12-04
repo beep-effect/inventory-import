@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../internal/identity.ts"
 import { flagsVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
@@ -21,10 +22,11 @@ import { flagsVocabulary } from "../internal/pascalReviewText.ts"
  */
 export const FlagsText = S.String.pipe(
   S.decodeTo(S.String, flagsVocabulary),
-  S.decodeTo(S.fromJsonString(RowDecision))
-).annotate({
-  description: "A row's decision as flags text"
-})
+  S.decodeTo(S.fromJsonString(RowDecision)),
+  $I.annotate("FlagsText", {
+    description: "A row's decision as flags text"
+  })
+)
 
 export type FlagsText = typeof FlagsText.Type
 

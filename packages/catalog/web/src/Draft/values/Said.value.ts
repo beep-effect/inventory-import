@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Named } from "./Named.value.ts"
 
 /** What the person is told, in the machine's own terms: said only when the thing it is about was really out. */
@@ -33,7 +34,7 @@ export const Said = S.TaggedUnion({
    * sent): they were not part of it and are not sent into it.
    */
   Outlived: Named.fields
-}).annotate({ description: "What a draft transition tells the person" })
+}).pipe($I.annotate("Said", { description: "What a draft transition tells the person" }))
 export type Said = typeof Said.Type
 export declare namespace Said {
   export type NotSaved = Extract<Said, { readonly _tag: "NotSaved" }>

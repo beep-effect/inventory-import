@@ -1,6 +1,5 @@
 # Always / Never — Core Modeling (Examples 1-9)
 
-A package not yet swept still uses the old composer.
 
 Loaded on demand from `effect-first-development/SKILL.md`. Repository laws win on conflict.
 

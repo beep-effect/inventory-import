@@ -8,6 +8,7 @@ import { dual } from "effect/Function"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Undone } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
@@ -24,7 +25,7 @@ import * as GroupState from "../Group.state.ts"
 export class Event extends Domain.Event(
   "GroupUndone",
   { change: Change },
-  { description: "An act on a group of rows was taken back" }
+  $I.named("GroupUndone", { description: "An act on a group of rows was taken back" })
 ) {}
 
 /**

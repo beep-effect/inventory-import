@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** A file column that fills a field: where it is, what it is headed, and a few of its values. */
 export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -16,7 +18,7 @@ export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique sy
     examples: S.Array(S.String)
       .check(S.isMaxLength(5))
       .pipe(S.annotateKey({ description: "A few values from that column, to check the match by eye" }))
-  }).annotate({ identifier: "ColumnPick", description: "A file column that fills a field" })
+  }).pipe($I.annotate("ColumnPick", { description: "A file column that fills a field" }))
 ) {}
 
 /** The encoded value of `ColumnPick`, written out. */

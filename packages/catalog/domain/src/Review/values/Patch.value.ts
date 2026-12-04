@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
+
 // A field of an item as text, as a decision names it (`RowDecision` holds its lists and its typed values by the same
 // names): a patch that names anything else is no patch, so none is laid half.
 const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")})$`))).annotate({
@@ -57,7 +59,7 @@ export const Patch = S.Union([
       description: "keep: the stored item stays. replace: the file's row replaces it"
     })
   })
-]).pipe(S.annotate({ description: "What one press did to one row" }), S.toTaggedUnion("kind"))
+]).pipe($I.annotate("ReviewPatch", { description: "What one press did to one row" }), S.toTaggedUnion("kind"))
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
   /**

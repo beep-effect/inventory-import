@@ -9,9 +9,7 @@ import * as S from "effect/Schema"
 import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("PullEvidence")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Private evidence from an observed merged pull request
@@ -30,7 +28,7 @@ export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: uniqu
       S.OptionFromOptionalKey
     ),
     claims: S.Array(SessionKey).pipe(S.annotateKey({ description: "Sessions claimed as openers by the footer" }))
-  }).pipe($I.annoteSchema("PullEvidence", { description: "Private evidence from an observed merged pull request" }))
+  }).pipe($I.annotate("PullEvidence", { description: "Private evidence from an observed merged pull request" }))
 ) {}
 
 export declare namespace PullEvidence {

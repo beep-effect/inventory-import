@@ -14,6 +14,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * No confirm of the import is stored, its items are being written, or they are written
  *
@@ -23,10 +25,11 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
  *
  * @category models
  */
-export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).annotate({
-  identifier: "StoredResultKind",
-  description: "No confirm of the import is stored, its items are being written, or they are written"
-})
+export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
+  $I.annotate("StoredResultKind", {
+    description: "No confirm of the import is stored, its items are being written, or they are written"
+  })
+)
 export type StoredResultKind = typeof StoredResultKind.Type
 export declare namespace StoredResultKind {
   /**
@@ -56,10 +59,11 @@ export class FixedCounts extends S.Opaque<FixedCounts, { readonly brand: unique 
   S.Struct({
     rows: count("Rows written with at least one value a form-only rule changed"),
     cells: count("Values a form-only rule changed, in all")
-  }).annotate({
-    identifier: "FixedCounts",
-    description: "The rows and the values the form-only rules changed in the rows a confirm wrote"
-  })
+  }).pipe(
+    $I.annotate("FixedCounts", {
+      description: "The rows and the values the form-only rules changed in the rows a confirm wrote"
+    })
+  )
 ) {}
 export declare namespace FixedCounts {
   /**
@@ -79,10 +83,11 @@ export declare namespace FixedCounts {
  * @category models
  */
 export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NotConfirmed") }).annotate({
-    identifier: "NotConfirmedResult",
-    description: "No confirm of the import is stored for the organization"
-  })
+  S.Struct({ kind: S.tag("NotConfirmed") }).pipe(
+    $I.annotate("NotConfirmedResult", {
+      description: "No confirm of the import is stored for the organization"
+    })
+  )
 ) {}
 export declare namespace NotConfirmedResult {
   /**
@@ -105,10 +110,11 @@ export declare namespace NotConfirmedResult {
  * @category models
  */
 export class WritingResult extends S.Opaque<WritingResult, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).annotate({
-    identifier: "WritingResult",
-    description: "The latest confirm is stored and its items are being written"
-  })
+  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).pipe(
+    $I.annotate("WritingResult", {
+      description: "The latest confirm is stored and its items are being written"
+    })
+  )
 ) {}
 export declare namespace WritingResult {
   /**
@@ -139,10 +145,11 @@ export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: uni
     importedAt,
     outcomes: S.Array(RowOutcome).pipe(S.annotateKey({ description: "Every row's outcome, by row then part" })),
     fixed: FixedCounts.pipe(S.annotateKey({ description: "What the form-only rules changed in the rows written" }))
-  }).annotate({
-    identifier: "WrittenResult",
-    description: "The latest confirm's items are written, with every row's outcome"
-  })
+  }).pipe(
+    $I.annotate("WrittenResult", {
+      description: "The latest confirm's items are written, with every row's outcome"
+    })
+  )
 ) {}
 export declare namespace WrittenResult {
   /**
@@ -166,7 +173,12 @@ export declare namespace WrittenResult {
  */
 export const StoredResult = StoredResultKind.mapMembers(() =>
   Tuple.make(NotConfirmedResult, WritingResult, WrittenResult)
-).pipe(S.toTaggedUnion("kind"))
+).pipe(
+  $I.annotate("StoredResult", {
+    description: "What a store holds of an import's latest confirm, read with the union's own `match` and `guards`."
+  }),
+  S.toTaggedUnion("kind")
+)
 export type StoredResult = typeof StoredResult.Type
 export declare namespace StoredResult {
   /**

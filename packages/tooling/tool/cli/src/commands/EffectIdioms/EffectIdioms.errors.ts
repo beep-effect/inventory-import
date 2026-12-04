@@ -6,23 +6,21 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/EffectIdioms/EffectIdioms.errors")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * @category errors
  */
 export class EffectIdiomsError extends S.TaggedError<EffectIdiomsError, { readonly brand: unique symbol }>(
-  $I`EffectIdiomsError`
+  $I.id("EffectIdiomsError")
 )(
   "EffectIdiomsError",
   {
     message: S.String.annotateKey({ description: "Every disagreement between the install and the curated tables" })
   },
-  $I.annoteError<EffectIdiomsError>("EffectIdiomsError", {
+  {
     description: "beep effect-idioms found installed modules that disagree with the curated tables."
-  })
+  }
 ) {}
 
 /** The encoded classification failure. */

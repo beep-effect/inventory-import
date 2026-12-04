@@ -25,6 +25,7 @@ import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 import { Role } from "@inventory/kernel/Role"
 
+import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 
 const Sentence = S.String.annotateKey({ description: "The refusal's explanation" })
@@ -55,7 +56,7 @@ const ActFailureText = S.TaggedUnion({
     sentence: Sentence
   },
   GroupUndo: { sentence: Sentence }
-})
+}).pipe($I.annotate("ActFailureText", { description: "The refusal and its details for a queued review command" }))
 /**
  * Messages shown when an action on a draft fails.
  *

@@ -9,9 +9,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Vendor/Vendor.schema")
+import { $I } from "../../internal/identity.ts"
 
 const PatchReason = S.Unknown.pipe(
   S.annotateKey({ description: "Why the file differs from upstream" }),
@@ -30,9 +28,9 @@ const PatchReason = S.Unknown.pipe(
  *
  * @category schemas
  */
-export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique symbol }>($I`VendorPatch`)(
+export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique symbol }>($I.id("VendorPatch"))(
   { reason: PatchReason },
-  $I.annote("VendorPatch", { description: "A deliberate change to a vendored source file, with its reason" })
+  { description: "A deliberate change to a vendored source file, with its reason" }
 ) {}
 /** `VendorPatch` on the wire. */
 export declare namespace VendorPatch {
@@ -46,7 +44,7 @@ export declare namespace VendorPatch {
  *
  * @category schemas
  */
-export class VendorFile extends S.Class<VendorFile, { readonly brand: unique symbol }>($I`VendorFile`)(
+export class VendorFile extends S.Class<VendorFile, { readonly brand: unique symbol }>($I.id("VendorFile"))(
   {
     path: S.String.pipe(S.annotateKey({ description: "The file's path inside the package" })),
     sourceSha256: S.String.pipe(S.annotateKey({ description: "The SHA-256 of the upstream file" })),
@@ -58,7 +56,7 @@ export class VendorFile extends S.Class<VendorFile, { readonly brand: unique sym
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
-  $I.annote("VendorFile", { description: "One vendored file and the hashes it is held to" })
+  { description: "One vendored file and the hashes it is held to" }
 ) {}
 /** `VendorFile` on the wire. */
 export declare namespace VendorFile {
@@ -76,14 +74,14 @@ export declare namespace VendorFile {
  *
  * @category schemas
  */
-export class VendorSource extends S.Class<VendorSource, { readonly brand: unique symbol }>($I`VendorSource`)(
+export class VendorSource extends S.Class<VendorSource, { readonly brand: unique symbol }>($I.id("VendorSource"))(
   {
     repository: S.String.pipe(S.annotateKey({ description: "The repository's name" })),
     commit: S.String.pipe(S.annotateKey({ description: "The commit the files were copied at" })),
     path: S.String.pipe(S.annotateKey({ description: "The package's folder in that repository" })),
     license: S.String.pipe(S.annotateKey({ description: "The licence the files are under" }))
   },
-  $I.annote("VendorSource", { description: "The repository, commit and folder a package was vendored from" })
+  { description: "The repository, commit and folder a package was vendored from" }
 ) {}
 /** `VendorSource` on the wire. */
 export declare namespace VendorSource {
@@ -100,14 +98,14 @@ export declare namespace VendorSource {
  *
  * @category schemas
  */
-export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique symbol }>($I`VendorRecord`)(
+export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique symbol }>($I.id("VendorRecord"))(
   {
     source: VendorSource.pipe(S.annotateKey({ description: "Where the files came from" })),
     exports: S.Json.pipe(S.annotateKey({ description: "The export map the package must still have" })),
     files: S.Array(VendorFile).pipe(S.annotateKey({ description: "Every vendored file" })),
     local: S.Array(S.String).pipe(S.annotateKey({ description: "Files written here, not copied" }))
   },
-  $I.annote("VendorRecord", { description: "A vendored package's record: its source and each file's hashes" })
+  { description: "A vendored package's record: its source and each file's hashes" }
 ) {}
 /** `VendorRecord` on the wire. */
 export declare namespace VendorRecord {
@@ -129,7 +127,7 @@ export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique 
     exports: S.OptionFromOptionalKey(S.Json).pipe(
       S.annotateKey({ description: "The export map as written, or none when the package.json has no exports key" })
     )
-  }).pipe($I.annoteSchema("ExportsOnly", { description: "A package.json read for its export map alone" }))
+  }).pipe($I.annotate("ExportsOnly", { description: "A package.json read for its export map alone" }))
 ) {}
 /** `ExportsOnly` on the wire. */
 export declare namespace ExportsOnly {

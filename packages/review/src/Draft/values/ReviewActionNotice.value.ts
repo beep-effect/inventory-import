@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { RegionControl } from "../../Region/RegionControls.catalog.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The outcome of one Review decision.
@@ -25,7 +25,7 @@ export const ReviewActionNotice = S.Union([
   RegionControl.cases.ActionFixUndone,
   RegionControl.cases.ActionProposalRejected,
   RegionControl.cases.ActionFixesUndone
-]).pipe($ReviewId.annoteSchema("ReviewActionNotice", { description: "The outcome of one Review decision." }))
+]).pipe($I.annotate("ReviewActionNotice", { description: "The outcome of one Review decision." }))
 
 export type ReviewActionNotice = typeof ReviewActionNotice.Type
 
@@ -60,5 +60,17 @@ export declare namespace ReviewActionNotice {
 export const reviewActionNoticeField = ReviewActionNotice.pipe(
   S.annotateKey({ description: "The action message when this step was recorded as a case" }),
   S.OptionFromOptionalKey,
-  S.withConstructorDefault(Effect.succeedNone)
+  S.withConstructorDefault(Effect.succeedNone),
+  $I.annotate("ReviewActionNoticeField", { description: "A typed outcome when the saved step includes one." })
 )
+
+export type reviewActionNoticeField = typeof reviewActionNoticeField.Type
+
+export declare namespace reviewActionNoticeField {
+  /**
+   * The saved message case and its parameters when present.
+   *
+   * @category models
+   */
+  export type Encoded = ReviewActionNotice.Encoded
+}

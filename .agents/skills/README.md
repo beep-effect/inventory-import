@@ -24,7 +24,11 @@ are from commit `2fb6ca05b3a` (copied again on 2026-11-29); the second holds
 `9c1076987b4` (copied again on 2026-11-29), with rule 61's `.behavior.ts` read as `.rules.ts` and a line naming its
 `references/module-index/`, generated here by `bun run beep effect-idioms index --write` and never edited by hand.
 They still name beep-effect's standards and paths in places; those are corrected as this repository takes on that
-layout. The paths they name that are not here, and what stands in (checked 2026-11-23):
+layout. The `effect-first-development` and `schema-first-development` entrypoints adapt their identity examples to
+this repository's owned `@beep/identity/Identity` composer. Keep those adaptations when refreshing either skill
+from beep-effect. See the [package composer and its three verbs](../../docs/standards/identity.md).
+
+The paths they name that are not here, and what stands in (checked 2026-11-23):
 
 | Named in the skill | Here |
 | --- | --- |

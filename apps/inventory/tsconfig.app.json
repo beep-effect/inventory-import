@@ -13,5 +13,5 @@
     },
     "jsx": "react-jsx"
   },
-  "include": ["src/web", "src/api", "src/domain"]
+  "include": ["src/web", "src/api", "src/domain", "src/internal/identity.ts"]
 }

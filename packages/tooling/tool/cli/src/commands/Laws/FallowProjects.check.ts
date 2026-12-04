@@ -19,16 +19,13 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { committedFiles } from "./internal/listed.ts"
-
-const $I = $RepoCliId.create("commands/Laws/FallowProjects.rules")
 
 const configFile = ".fallowrc.jsonc"
 
@@ -37,7 +34,7 @@ const configFile = ".fallowrc.jsonc"
  *
  * @category schemas
  */
-export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique symbol }>($I`FallowConfig`)(
+export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique symbol }>($I.id("FallowConfig"))(
   {
     ignorePatterns: S.Array(S.String).pipe(
       S.annotateKey({ description: "The paths fallow leaves out, as globs from the root" }),
@@ -53,9 +50,9 @@ export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique
       S.withDecodingDefaultTypeKey(Effect.succeed({ projects: [] }))
     )
   },
-  $I.annote("FallowConfig", {
+  {
     description: "The folders fallow leaves out and the projects its type-aware pass checks"
-  })
+  }
 ) {}
 
 /** `FallowConfig` as the file writes it. */
@@ -71,7 +68,7 @@ export declare namespace FallowConfig {
  *
  * @category schemas
  */
-export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique symbol }>($I`ProjectFiles`)(
+export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique symbol }>($I.id("ProjectFiles"))(
   {
     files: S.String.pipe(
       S.Array,
@@ -84,7 +81,7 @@ export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique
       S.annotateKey({ description: "The globs of the files it compiles" })
     )
   },
-  $I.annote("ProjectFiles", { description: "Which files a tsconfig compiles, as far as telling it compiles none" })
+  { description: "Which files a tsconfig compiles, as far as telling it compiles none" }
 ) {
   /** Whether the project compiles nothing: an empty `files` and no `include` name only its references. */
   static readonly onlyReferences = (project: ProjectFiles): boolean =>
@@ -117,7 +114,7 @@ export const FallowProjectsFinding = S.TaggedUnion({
     config: S.String.pipe(S.annotateKey({ description: "The path the list names, from the root" }))
   }
 }).pipe(
-  $I.annoteSchema("FallowProjectsFinding", {
+  $I.annotate("FallowProjectsFinding", {
     description: "Every TypeScript project that compiles files named for fallow's type-aware pass, or what is wrong"
   })
 )

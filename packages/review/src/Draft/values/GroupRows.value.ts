@@ -7,10 +7,18 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { RowKey } from "./RowKey.value.ts"
 
 /** A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`. */
-export const GroupRows = RowKey.pipe(S.Array, S.Array, S.fromJsonString)
+export const GroupRows = RowKey.pipe(
+  S.Array,
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("GroupRows", {
+    description: "A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`."
+  })
+)
 
 /** The decoded value of `GroupRows`. */
 export type GroupRows = typeof GroupRows.Type

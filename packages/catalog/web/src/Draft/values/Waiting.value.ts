@@ -7,6 +7,7 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Line } from "./Line.value.ts"
 import { Named } from "./Named.value.ts"
 import { Side } from "./Side.value.ts"
@@ -22,7 +23,7 @@ export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }
     lines: S.Record(S.String, Line),
     confirms: S.Option(S.Int),
     leftOver: S.Option(Named)
-  }).annotate({ description: "The unsent decisions and unresolved lines kept by this tab" })
+  }).pipe($I.annotate("Waiting", { description: "The unsent decisions and unresolved lines kept by this tab" }))
 ) {}
 export declare namespace Waiting {
   export interface Encoded {

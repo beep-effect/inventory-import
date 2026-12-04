@@ -13,6 +13,8 @@ import type { WordsShape } from "@beep/locale/Words"
 import type { ProblemKindId } from "@inventory/catalog-contract/Import/values/ProblemKindId.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * Messages and parameters used by the inventory Review screen.
  *
@@ -222,7 +224,7 @@ export const ReviewScreen = S.TaggedUnion({
   Fixed: { count: S.Natural },
   UseColumn: { heading: S.String, field: S.String },
   Matching: { label: S.String }
-})
+}).pipe($I.annotate("ReviewScreen", { description: "Messages and parameters used by the inventory Review screen." }))
 export type ReviewScreen = typeof ReviewScreen.Type
 export declare namespace ReviewScreen {
   /**

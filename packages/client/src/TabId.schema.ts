@@ -7,10 +7,14 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "./internal/identity.ts"
+
 /** A tab's id: the v4 UUID `SecureRandom.uuidV4Unsafe` makes. */
-export const TabId = S.String.check(S.isUUID(4)).annotate({
-  description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
-})
+export const TabId = S.String.check(S.isUUID(4)).pipe(
+  $I.annotate("TabId", {
+    description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
+  })
+)
 /** The decoded value of `TabId`. */
 export type TabId = typeof TabId.Type
 /** `TabId` as it is stored. */

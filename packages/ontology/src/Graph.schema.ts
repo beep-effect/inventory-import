@@ -22,16 +22,14 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Graph")
+import { $I } from "./internal/identity.ts"
 
 /**
  * An absolute IRI, with none of the characters Turtle refuses between `<` and `>`: no control character or space,
  * and none of `<>"{}|^` or the backtick and backslash.
  */
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]+$/), S.isMaxLength(600)).pipe(
-  $I.annoteSchema("Iri", { description: "An absolute IRI" })
+  $I.annotate("Iri", { description: "An absolute IRI" })
 )
 /** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
@@ -41,7 +39,7 @@ export declare namespace Iri {
 }
 
 const NodeKind = LiteralKit(["Iri", "Literal", "Text"]).pipe(
-  $I.annoteSchema("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
+  $I.annotate("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
 )
 
 /** An object that is a thing: another node of the graph, or a concept. */
@@ -49,7 +47,7 @@ export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }
   S.Struct({
     kind: S.tag("Iri"),
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
-  }).pipe($I.annoteSchema("IriNode", { description: "An object that is a thing" }))
+  }).pipe($I.annotate("IriNode", { description: "An object that is a thing" }))
 ) {}
 /** `IriNode` on the wire. */
 export declare namespace IriNode {
@@ -65,7 +63,7 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     kind: S.tag("Literal"),
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The value as written" })),
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
-  }).pipe($I.annoteSchema("LiteralNode", { description: "An object that is a value" }))
+  }).pipe($I.annotate("LiteralNode", { description: "An object that is a value" }))
 ) {}
 /** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
@@ -85,7 +83,7 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
       S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" }),
       S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
-  }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
+  }).pipe($I.annotate("TextNode", { description: "An object that is words in one language" }))
 ) {}
 /** `TextNode` on the wire. */
 export declare namespace TextNode {
@@ -120,7 +118,7 @@ export const ObjectNode = NodeKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ObjectNode", { description: "The object of a triple" }),
+  $I.annotate("ObjectNode", { description: "The object of a triple" }),
   withStatics((schema) => ({
     objectLine: (object: IriNode | LiteralNode | TextNode): string =>
       schema.match(object, {
@@ -143,7 +141,7 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
     subject: Iri.pipe(S.annotateKey({ description: "What the statement is about" })),
     predicate: Iri.pipe(S.annotateKey({ description: "The property it states" })),
     object: ObjectNode.pipe(S.annotateKey({ description: "The thing or value it states" }))
-  }).pipe($I.annoteSchema("Triple", { description: "One statement of a graph" }))
+  }).pipe($I.annotate("Triple", { description: "One statement of a graph" }))
 ) {
   /** The canonical N-Triples line, without its final dot. */
   static readonly lineOf = (triple: Triple): string =>

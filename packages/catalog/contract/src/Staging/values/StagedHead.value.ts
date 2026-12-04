@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { StagedColumn } from "../../values/StagedColumn.value.ts"
 import { StagedTable } from "../Staged.read.ts"
 import type { StagedNote } from "./StagedNote.value.ts"
@@ -18,10 +19,11 @@ const { rows: _rows, ...headFields } = StagedTable.fields
  * after it in chunks, and the server stores it beside the rows, so the rows never travel with it.
  */
 export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique symbol }>()(
-  S.Struct(headFields).annotate({
-    identifier: "StagedHead",
-    description: "A staged file without its rows: name, sheet, columns and the reader's notes"
-  })
+  S.Struct(headFields).pipe(
+    $I.annotate("StagedHead", {
+      description: "A staged file without its rows: name, sheet, columns and the reader's notes"
+    })
+  )
 ) {}
 /** `StagedHead` on the wire. */
 export declare namespace StagedHead {

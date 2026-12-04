@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * An explanation of the number format accepted by an item editor field.
  *
@@ -18,7 +20,9 @@ export const EditorNumber = S.TaggedUnion({
   Cost: { example: S.String },
   Quantity: {},
   Reorder: {}
-})
+}).pipe(
+  $I.annotate("EditorNumber", { description: "An explanation of the number format accepted by an item editor field." })
+)
 export type EditorNumber = typeof EditorNumber.Type
 export declare namespace EditorNumber {
   /**

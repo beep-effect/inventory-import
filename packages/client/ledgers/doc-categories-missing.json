@@ -8,7 +8,7 @@
   "packages/client/src/Connection.browser.ts": 2,
   "packages/client/src/ConsistencyTimeout.schema.ts": 2,
   "packages/client/src/Early.browser.ts": 3,
-  "packages/client/src/Failure.catalog.ts": 3,
+  "packages/client/src/Failure.catalog.ts": 2,
   "packages/client/src/File.browser.ts": 3,
   "packages/client/src/Http.browser.ts": 2,
   "packages/client/src/Keeping.schema.ts": 2,

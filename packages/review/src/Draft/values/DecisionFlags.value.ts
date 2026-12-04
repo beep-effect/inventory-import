@@ -13,13 +13,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
 import { ColumnKey } from "./ColumnKey.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowPlace, kept, leftOut, open } from "./RowPlace.value.ts"
-
-const $I = $ReviewId.create("ReviewDecision")
 
 type FlagsParts = Pick<DecisionFlags, "out" | "kept" | "accepted" | "reverted" | "edits">
 
@@ -82,7 +80,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       }),
       S.withConstructorDefault(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
+  }).pipe($I.annotate("DecisionFlags", { description: "A decision as drafts store it" }))
 ) {
   /** Projects the stored flags while keeping each empty field absent. */
   static readonly omitEmpty = (flags: FlagsParts): DecisionFlags.Encoded => ({

@@ -7,10 +7,9 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Conflicts/Conflicts.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The kind of a file a merge conflicted in, as research 01 counts them: an append-only log, a status or standing
@@ -20,7 +19,7 @@ const $I = $RepoCliId.create("commands/Conflicts/Conflicts.schema")
  * @category schemas
  */
 export const ConflictKind = LiteralKit(["Log", "Status", "Generated", "Registry", "Source"]).pipe(
-  $I.annoteSchema("ConflictKind", {
+  $I.annotate("ConflictKind", {
     description: "A conflicted file's kind: a log, a status document, a generated file, a root registry or source"
   })
 )
@@ -60,7 +59,7 @@ export const kindWords: (kind: ConflictKind) => string = ConflictKind.match({
  *
  * @category schemas
  */
-export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: unique symbol }>($I`ReplayedMerge`)(
+export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: unique symbol }>($I.id("ReplayedMerge"))(
   {
     commit: S.String.pipe(S.annotateKey({ description: "The merge commit" })),
     day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
@@ -68,7 +67,7 @@ export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: uniq
       S.annotateKey({ description: "The files git's merge-tree named as conflicted, none when it merged clean" })
     )
   },
-  $I.annote("ReplayedMerge", { description: "A merge commit replayed with git merge-tree, and its conflicted files" })
+  { description: "A merge commit replayed with git merge-tree, and its conflicted files" }
 ) {}
 
 /**
@@ -91,7 +90,7 @@ export declare namespace ReplayedMerge {
  * @category schemas
  */
 export const DriverKind = LiteralKit(["Plan", "Generated"]).pipe(
-  $I.annoteSchema("DriverKind", {
+  $I.annotate("DriverKind", {
     description: "What the merge driver does with a file: merges a plan's tables row by row, or keeps a generated page"
   })
 )
@@ -118,7 +117,7 @@ export declare namespace DriverKind {
  *
  * @category schemas
  */
-export class MergedRows extends S.Class<MergedRows, { readonly brand: unique symbol }>($I`MergedRows`)(
+export class MergedRows extends S.Class<MergedRows, { readonly brand: unique symbol }>($I.id("MergedRows"))(
   {
     lines: S.Array(S.String).pipe(
       S.annotateKey({ description: "The table's rows as merged, a conflict's two rows between git's markers" })
@@ -127,7 +126,7 @@ export class MergedRows extends S.Class<MergedRows, { readonly brand: unique sym
       S.annotateKey({ description: "The first cell of each row both sides changed differently, none when clean" })
     )
   },
-  $I.annote("MergedRows", { description: "One table's rows merged row by row, and the rows left in conflict" })
+  { description: "One table's rows merged row by row, and the rows left in conflict" }
 ) {}
 
 /**
@@ -148,7 +147,7 @@ export declare namespace MergedRows {
  *
  * @category schemas
  */
-export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>($I`CutPlan`)(
+export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>($I.id("CutPlan"))(
   {
     skeleton: S.String.pipe(
       S.annotateKey({ description: "The plan's text with each table's rows as one marker line" })
@@ -159,7 +158,7 @@ export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>
       S.annotateKey({ description: "Each table's rows, in the order the tables are found" })
     )
   },
-  $I.annote("CutPlan", { description: "A plan's prose with its tables' rows taken out, and those rows" })
+  { description: "A plan's prose with its tables' rows taken out, and those rows" }
 ) {}
 
 /**
@@ -183,7 +182,7 @@ export class GeneratedPage extends S.Opaque<GeneratedPage, { readonly brand: uni
   S.Struct({
     path: S.String.pipe(S.annotateKey({ description: "The tracked page relative to the repository root" })),
     command: S.String.pipe(S.annotateKey({ description: "The docs subcommand that writes the page with --write" }))
-  }).pipe($I.annoteSchema("GeneratedPage", { description: "A generated page and its docs command" }))
+  }).pipe($I.annotate("GeneratedPage", { description: "A generated page and its docs command" }))
 ) {}
 
 /**

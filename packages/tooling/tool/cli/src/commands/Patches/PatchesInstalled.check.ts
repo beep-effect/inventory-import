@@ -17,16 +17,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { PatchKey, PatchedManifest } from "./Patches.schema.ts"
 import { holdsPatches } from "./PatchesRead.task.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesInstalled.rules")
 
 const built = S.String.pipe(S.annotateKey({ description: "The file bun applies, from the root" }))
 
@@ -43,7 +40,7 @@ export const PatchesInstalledFinding = S.TaggedUnion({
   },
   NotInPlace: { name: S.String.pipe(S.annotateKey({ description: "The package" })), built },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many packages are not installed patched" })) }
-}).pipe($I.annoteSchema("PatchesInstalledFinding", { description: "A patched package, as it is installed" }))
+}).pipe($I.annotate("PatchesInstalledFinding", { description: "A patched package, as it is installed" }))
 
 /**
  * The decoded value of `PatchesInstalledFinding`.

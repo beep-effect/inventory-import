@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 const Measure = S.Finite.check(S.isGreaterThan(0))
 
 /** An item's size: all three measurements together, each above zero, in centimetres or inches. */
@@ -27,7 +29,7 @@ export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique sy
     unit: S.Literals(["cm", "in"])
       .annotate({ description: "cm or in; cm when the file does not say", examples: ["cm"] })
       .annotateKey({ description: "The unit all three measurements are in: centimetres or inches" })
-  }).annotate({ identifier: "Dimensions", description: "An item's size: three measurements together and their unit" })
+  }).pipe($I.annotate("Dimensions", { description: "An item's size: three measurements together and their unit" }))
 ) {}
 
 /** The encoded value of `Dimensions`, written out. */

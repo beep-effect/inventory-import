@@ -16,15 +16,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
 import type { Line } from "./Report.schema.ts"
 import { err, out } from "./Report.schema.ts"
-
-const $I = $RepoCliId.create("Sync.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What a sync command does with a place that differs: `Check` names it and fails, `Write` rewrites it, `DryRun`
@@ -33,7 +31,7 @@ const $I = $RepoCliId.create("Sync.schema")
  * @category schemas
  */
 export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
-  $I.annoteSchema("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
+  $I.annotate("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
 )
 
 /**
@@ -70,7 +68,7 @@ export const RepoFile = S.String.check(
   S.isMaxLength(1024),
   S.isPattern(new RegExp(`^(?:${segment}/)*${segment}$`))
 ).pipe(
-  $I.annoteSchema("RepoFile", {
+  $I.annotate("RepoFile", {
     description: "A file from the repository's root: relative, with no . or .. segment, so it stays inside it"
   })
 )
@@ -93,7 +91,7 @@ const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
  *
  * @category schemas
  */
-export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I`Drift`)(
+export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.id("Drift"))(
   S.Struct({
     file: RepoFile.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
     line: LineNumber.pipe(S.annotateKey({ description: "The line the place is on, from 1" })),
@@ -110,7 +108,7 @@ export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I`
       expected: "a stretch that starts at or before it ends"
     })
   ),
-  $I.annote("Drift", { description: "A place whose text differs from its source, and the text that repairs it" })
+  { description: "A place whose text differs from its source, and the text that repairs it" }
 ) {}
 
 /** The encoded value of `Drift`, written out. */
@@ -148,12 +146,12 @@ const clash: {
  *
  * @category schemas
  */
-export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>($I`Problem`)(
+export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>($I.id("Problem"))(
   {
     file: S.String.pipe(S.annotateKey({ description: "The file the problem is in, from the repository's root" })),
     message: S.String.pipe(S.annotateKey({ description: "What is wrong and what a person does about it" }))
   },
-  $I.annote("Problem", { description: "Something the command cannot repair, as a sentence a person can act on" })
+  { description: "Something the command cannot repair, as a sentence a person can act on" }
 ) {}
 
 /** The encoded value of `Problem`, written out. */
@@ -169,7 +167,7 @@ export declare namespace Problem {
  *
  * @category schemas
  */
-export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I`Plan`)(
+export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id("Plan"))(
   {
     checked: S.Natural.pipe(S.annotateKey({ description: "How many places were compared with their source" })),
     drifts: S.Array(Drift)
@@ -189,7 +187,7 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I`Pl
       S.withConstructorDefault(Effect.succeed([]))
     )
   },
-  $I.annote("Plan", { description: "The places a sync command compared, those that differ, and what it cannot repair" })
+  { description: "The places a sync command compared, those that differ, and what it cannot repair" }
 ) {}
 
 /** The encoded value of `Plan`, written out. */
@@ -257,7 +255,7 @@ export const SyncFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file the problem is in" })),
     message: S.String.pipe(S.annotateKey({ description: "What is wrong and what a person does about it" }))
   }
-}).pipe($I.annoteSchema("SyncFinding", { description: "What a sync command found, wrote or would write" }))
+}).pipe($I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }))
 
 /**
  * The decoded value of `SyncFinding`.

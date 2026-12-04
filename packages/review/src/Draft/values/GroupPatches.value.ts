@@ -7,10 +7,17 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
 /** A group act's patches as one text: its distinct patches, in the order of its parts. */
-export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString)
+export const GroupPatches = Patch.pipe(
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("GroupPatches", {
+    description: "A group act's patches as one text: its distinct patches, in the order of its parts."
+  })
+)
 
 /** The decoded value of `GroupPatches`. */
 export type GroupPatches = typeof GroupPatches.Type

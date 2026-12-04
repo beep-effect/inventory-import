@@ -12,13 +12,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewDraft")
+import { $I } from "../../internal/identity.ts"
 
 class Completed extends S.Opaque<Completed, { readonly brand: unique symbol }>()(
   S.Record(S.String, S.String).pipe(
-    $I.annoteSchema("Completed", { description: "A row completed by the region's sole cell constructor" })
+    $I.annotate("Completed", { description: "A row completed by the region's sole cell constructor" })
   )
 ) {}
 
@@ -41,7 +39,7 @@ export const TotalCells = Object.assign(
         decode: SchemaGetter.transform((source) => totalCells([], source)),
         encode: SchemaGetter.forbiddenEncoding
       })
-  }).pipe($I.annoteSchema("TotalCells", { description: "A row's text completed for every region column" })),
+  }).pipe($I.annotate("TotalCells", { description: "A row's text completed for every region column" })),
   {
     /** Reads owned text, including empty declared cells; an unknown column has no value. */
     text,

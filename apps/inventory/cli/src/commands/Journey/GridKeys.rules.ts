@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../../src/internal/identity.ts"
+
 /**
  * The editors typed on, each the name of a plain column; `<editor>Shown` is the column with its own `cell`.
  *
@@ -126,9 +128,11 @@ export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(dela
  * @category schemas
  */
 // literal-case: Playwright key names.
-export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).annotate({
-  description: "A key the journey presses rather than types"
-})
+export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).pipe(
+  $I.annotate("NamedKey", {
+    description: "A key the journey presses rather than types"
+  })
+)
 
 /** One key of {@link NamedKey}. */
 export type NamedKey = typeof NamedKey.Type

@@ -13,15 +13,18 @@ import * as S from "effect/Schema"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
  */
 export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
-  S.Struct({ commandId: RequestId.annotateKey({ description: "The id made once for this press" }) }).annotate({
-    identifier: "@inventory/client/Model/Sent",
-    description: "The command id made once per press."
-  })
+  S.Struct({ commandId: RequestId.annotateKey({ description: "The id made once for this press" }) }).pipe(
+    $I.annotate("Sent", {
+      description: "The command id made once per press."
+    })
+  )
 ) {}
 /** Command metadata as encoded by `Sent`. */
 export declare namespace Sent {
@@ -41,10 +44,11 @@ export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symb
     version: S.Finite.annotateKey({ description: "The key's version before this predicted command" }),
     commandId: RequestId.annotateKey({ description: "The id sent with this press" }),
     member: S.Option(Member).annotateKey({ description: "The page member who supplies the prediction actor" })
-  }).annotate({
-    identifier: "@inventory/client/Model/PredictAt",
-    description: "The timestamp, version, command id and member for a press's prediction."
-  })
+  }).pipe(
+    $I.annotate("PredictAt", {
+      description: "The timestamp, version, command id and member for a press's prediction."
+    })
+  )
 ) {}
 /** Prediction metadata as encoded by `PredictAt`. */
 export declare namespace PredictAt {

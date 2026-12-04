@@ -12,15 +12,13 @@ import * as Str from "effect/String"
 import { CsvDiagnostic } from "../CsvDiagnostic.schema.ts"
 import { CsvDelimiter } from "../CsvOptions.schema.ts"
 import { CsvDelimiterFound, CsvEncodingFound } from "../CsvRead.schema.ts"
-import { $CsvId } from "./identity.ts"
+import { $I } from "./identity.ts"
 import { MachineConfig, RawRecord } from "./machine.ts"
-
-const $I = $CsvId.create("Csv.codec")
 
 const SepLineMatch = S.Tuple([
   S.String.annotateKey({ description: "The complete Excel separator hint" }),
   CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" })
-]).pipe($I.annoteSchema("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
+]).pipe($I.annotate("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
 
 /** Recognizes a supported Excel separator hint at the start of the text. */
 export const readSepLine = flow(
@@ -34,7 +32,7 @@ class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol }>()(
     bom: S.Boolean.annotateKey({ description: "Whether text preparation stripped a byte-order mark" }),
     delimiter: CsvDelimiterFound.annotateKey({ description: "The chosen delimiter and how it was selected" }),
     config: MachineConfig
-  }).pipe($I.annoteSchema("Prepared", { description: "Text and parser rules after settling the delimiter" }))
+  }).pipe($I.annotate("Prepared", { description: "Text and parser rules after settling the delimiter" }))
 ) {}
 
 class Ran extends S.Opaque<Ran, { readonly brand: unique symbol }>()(
@@ -43,7 +41,7 @@ class Ran extends S.Opaque<Ran, { readonly brand: unique symbol }>()(
     diagnostics: S.Array(CsvDiagnostic.annotateKey({ description: "A finding reported by the parser" })).annotateKey({
       description: "The findings collected from the parser"
     })
-  }).pipe($I.annoteSchema("Ran", { description: "The records and diagnostics collected from the parser" }))
+  }).pipe($I.annotate("Ran", { description: "The records and diagnostics collected from the parser" }))
 ) {}
 
 class Decoded extends S.Opaque<Decoded, { readonly brand: unique symbol }>()(
@@ -52,7 +50,7 @@ class Decoded extends S.Opaque<Decoded, { readonly brand: unique symbol }>()(
     encoding: CsvEncodingFound.annotateKey({
       description: "The encoding used to decode the bytes and how it was selected"
     })
-  }).pipe($I.annoteSchema("Decoded", { description: "Decoded text and how its encoding was selected" }))
+  }).pipe($I.annotate("Decoded", { description: "Decoded text and how its encoding was selected" }))
 ) {}
 
 export type { Prepared, Ran, Decoded }

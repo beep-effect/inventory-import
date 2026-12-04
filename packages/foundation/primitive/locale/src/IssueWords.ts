@@ -16,6 +16,7 @@ import type { Book } from "./Catalog.ts"
 import * as English from "./English.ts"
 import { modelEntry } from "./Entry.schema.ts"
 import type { WordsShape } from "./Words.ts"
+import { $I } from "./internal/identity.ts"
 
 const FormIssue = S.TaggedUnion({
   MissingKey: {},
@@ -33,7 +34,7 @@ const FormIssue = S.TaggedUnion({
   MinimumLength: { bound: S.Natural },
   MaximumLength: { bound: S.Natural },
   Expected: { expected: S.String }
-})
+}).pipe($I.annotate("FormIssue", { description: "Messages for individual field validation errors." }))
 /**
  * Messages for individual field validation errors.
  *

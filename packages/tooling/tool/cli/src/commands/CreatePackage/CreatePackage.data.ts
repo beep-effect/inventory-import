@@ -121,7 +121,7 @@ export const manifestOf = (input: {
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
-    dependencies: { "@beep/identity-next": "workspace:*", effect: "catalog:" },
+    dependencies: { "@beep/identity": "workspace:*", effect: "catalog:" },
     devDependencies: catalog(
       screens
         ? [
@@ -391,9 +391,13 @@ const identity = (target: PackageTarget): PackageFile => ({
     " * @packageDocumentation",
     " */",
     "",
-    'import * as Identity from "@beep/identity-next/Identity"',
+    'import * as Identity from "@beep/identity/Identity"',
     "",
-    `/** Identity composer for \`${packageNameOf(target)}\`. */`,
+    "/**",
+    ` * Identity composer for \`${packageNameOf(target)}\`.`,
+    " *",
+    " * @category constants",
+    " */",
     `export const $I = Identity.make("${packageNameOf(target)}")`
   ])
 })

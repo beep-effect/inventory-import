@@ -13,13 +13,11 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { GitHubLogin, MachineName, RepositoryName, Sha256, StoredHarness, Writer } from "./Common.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
 
-const $I = $AgentRecordModelId.create("Evidence")
-
 const CaptureKind = LiteralKit(["AppendOnly", "Rewritten", "SqliteChanges"]).pipe(
-  $I.annoteSchema("CaptureKind", { description: "How a source's store is captured" })
+  $I.annotate("CaptureKind", { description: "How a source's store is captured" })
 )
 
 /**
@@ -29,7 +27,7 @@ const CaptureKind = LiteralKit(["AppendOnly", "Rewritten", "SqliteChanges"]).pip
  */
 export class AppendOnly extends S.Opaque<AppendOnly, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(CaptureKind.Enum.AppendOnly)("appendOnly") }).pipe(
-    $I.annoteSchema("AppendOnly", { description: "A file appended to, captured by byte offset" })
+    $I.annotate("AppendOnly", { description: "A file appended to, captured by byte offset" })
   )
 ) {}
 
@@ -47,7 +45,7 @@ export declare namespace AppendOnly {
  */
 export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(CaptureKind.Enum.Rewritten)("rewritten") }).pipe(
-    $I.annoteSchema("Rewritten", { description: "A file rewritten whole, captured when its hash changes" })
+    $I.annotate("Rewritten", { description: "A file rewritten whole, captured when its hash changes" })
   )
 ) {}
 
@@ -68,7 +66,7 @@ export class SqliteChanges extends S.Opaque<SqliteChanges, { readonly brand: uni
     kind: storedTag(CaptureKind.Enum.SqliteChanges)("sqliteChanges"),
     table: S.NonEmptyString.pipe(S.annotateKey({ description: "The table read" })),
     column: S.NonEmptyString.pipe(S.annotateKey({ description: "The column that grows with each change" }))
-  }).pipe($I.annoteSchema("SqliteChanges", { description: "A SQLite store, captured by its change column" }))
+  }).pipe($I.annotate("SqliteChanges", { description: "A SQLite store, captured by its change column" }))
 ) {}
 
 /** `SqliteChanges` on the wire. */
@@ -87,7 +85,7 @@ export declare namespace SqliteChanges {
  */
 export const CaptureMethod = CaptureKind.mapMembers(() => Tuple.make(AppendOnly, Rewritten, SqliteChanges)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("CaptureMethod", { description: "How a source's store is captured" })
+  $I.annotate("CaptureMethod", { description: "How a source's store is captured" })
 )
 export type CaptureMethod = typeof CaptureMethod.Type
 export declare namespace CaptureMethod {
@@ -105,7 +103,7 @@ export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>(
     repository: RepositoryName.pipe(S.annotateKey({ description: "The enrolled repository its sessions worked in" })),
     root: S.NonEmptyString.pipe(S.annotateKey({ description: "Where the store sits on the machine" })),
     capture: CaptureMethod.pipe(S.annotateKey({ description: "How the store is captured" }))
-  }).pipe($I.annoteSchema("Source", { description: "One harness's store on one machine" }))
+  }).pipe($I.annotate("Source", { description: "One harness's store on one machine" }))
 ) {}
 
 /** `Source` on the wire. */
@@ -119,7 +117,7 @@ export declare namespace Source {
 }
 
 const CursorKind = LiteralKit(["Bytes", "Whole", "Changes"]).pipe(
-  $I.annoteSchema("CursorKind", { description: "Which part of a file a segment holds" })
+  $I.annotate("CursorKind", { description: "Which part of a file a segment holds" })
 )
 
 /**
@@ -132,7 +130,7 @@ export class ByteRange extends S.Opaque<ByteRange, { readonly brand: unique symb
     kind: storedTag(CursorKind.Enum.Bytes)("bytes"),
     from: S.Natural.pipe(S.annotateKey({ description: "The first byte, counted from 0" })),
     to: S.Natural.pipe(S.annotateKey({ description: "The byte after the last one" }))
-  }).pipe($I.annoteSchema("ByteRange", { description: "A range of bytes of an append-only file" }))
+  }).pipe($I.annotate("ByteRange", { description: "A range of bytes of an append-only file" }))
 ) {}
 
 /** `ByteRange` on the wire. */
@@ -151,7 +149,7 @@ export declare namespace ByteRange {
  */
 export class WholeFile extends S.Opaque<WholeFile, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(CursorKind.Enum.Whole)("whole") }).pipe(
-    $I.annoteSchema("WholeFile", { description: "A file captured whole" })
+    $I.annotate("WholeFile", { description: "A file captured whole" })
   )
 ) {}
 
@@ -172,7 +170,7 @@ export class ChangeRange extends S.Opaque<ChangeRange, { readonly brand: unique 
     kind: storedTag(CursorKind.Enum.Changes)("changes"),
     after: S.Natural.pipe(S.annotateKey({ description: "The last change already captured" })),
     through: S.Natural.pipe(S.annotateKey({ description: "The last change in this segment" }))
-  }).pipe($I.annoteSchema("ChangeRange", { description: "The rows changed between two values of a change column" }))
+  }).pipe($I.annotate("ChangeRange", { description: "The rows changed between two values of a change column" }))
 ) {}
 
 /** `ChangeRange` on the wire. */
@@ -191,7 +189,7 @@ export declare namespace ChangeRange {
  */
 export const Cursor = CursorKind.mapMembers(() => Tuple.make(ByteRange, WholeFile, ChangeRange)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Cursor", { description: "Which part of a source's file a segment holds" })
+  $I.annotate("Cursor", { description: "Which part of a source's file a segment holds" })
 )
 export type Cursor = typeof Cursor.Type
 export declare namespace Cursor {
@@ -212,7 +210,7 @@ export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }
     sha256: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes kept, after redaction" })),
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "How many bytes were kept" })),
     capturedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were captured" }))
-  }).pipe($I.annoteSchema("Segment", { description: "A captured segment of a harness's own bytes" }))
+  }).pipe($I.annotate("Segment", { description: "A captured segment of a harness's own bytes" }))
 ) {}
 
 /** `Segment` on the wire. */
@@ -245,7 +243,7 @@ export const SecretKind = LiteralKit([
   "Jwt",
   "HighEntropy",
   "MachineSecret"
-]).pipe($I.annoteSchema("SecretKind", { description: "A kind of secret the redactor replaces" }))
+]).pipe($I.annotate("SecretKind", { description: "A kind of secret the redactor replaces" }))
 export type SecretKind = typeof SecretKind.Type
 export declare namespace SecretKind {
   export type Encoded = SecretKind
@@ -288,7 +286,7 @@ export class RedactionCount extends S.Opaque<RedactionCount, { readonly brand: u
   S.Struct({
     kind: StoredSecretKind.pipe(S.annotateKey({ description: "The kind of secret" })),
     count: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "How many were replaced" }))
-  }).pipe($I.annoteSchema("RedactionCount", { description: "How many secrets of one kind were replaced" }))
+  }).pipe($I.annotate("RedactionCount", { description: "How many secrets of one kind were replaced" }))
 ) {}
 
 /** `RedactionCount` on the wire. */
@@ -312,7 +310,7 @@ export class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol
     redactions: S.Array(RedactionCount).pipe(
       S.annotateKey({ description: "The secrets replaced, by kind; a kind not listed had none" })
     )
-  }).pipe($I.annoteSchema("Manifest", { description: "A manifest for one upload" }))
+  }).pipe($I.annotate("Manifest", { description: "A manifest for one upload" }))
 ) {}
 
 /** `Manifest` on the wire. */
@@ -326,7 +324,7 @@ export declare namespace Manifest {
 }
 
 const CoverageKind = LiteralKit(["Covered", "Idle", "Unparsed", "Absent"]).pipe(
-  $I.annoteSchema("CoverageKind", { description: "What a run found at a source" })
+  $I.annotate("CoverageKind", { description: "What a run found at a source" })
 )
 
 /**
@@ -339,7 +337,7 @@ export class Covered extends S.Opaque<Covered, { readonly brand: unique symbol }
     kind: storedTag(CoverageKind.Enum.Covered)("covered"),
     segments: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "Segments written" })),
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes kept, after redaction" }))
-  }).pipe($I.annoteSchema("Covered", { description: "The run captured new bytes" }))
+  }).pipe($I.annotate("Covered", { description: "The run captured new bytes" }))
 ) {}
 
 /** `Covered` on the wire. */
@@ -358,7 +356,7 @@ export declare namespace Covered {
  */
 export class Idle extends S.Opaque<Idle, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(CoverageKind.Enum.Idle)("idle") }).pipe(
-    $I.annoteSchema("Idle", { description: "The source held nothing new" })
+    $I.annotate("Idle", { description: "The source held nothing new" })
   )
 ) {}
 
@@ -378,7 +376,7 @@ export class Unparsed extends S.Opaque<Unparsed, { readonly brand: unique symbol
   S.Struct({
     kind: storedTag(CoverageKind.Enum.Unparsed)("unparsed"),
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
-  }).pipe($I.annoteSchema("Unparsed", { description: "The source could not be read" }))
+  }).pipe($I.annotate("Unparsed", { description: "The source could not be read" }))
 ) {}
 
 /** `Unparsed` on the wire. */
@@ -396,7 +394,7 @@ export declare namespace Unparsed {
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(CoverageKind.Enum.Absent)("absent") }).pipe(
-    $I.annoteSchema("Absent", { description: "The source was not on the machine" })
+    $I.annotate("Absent", { description: "The source was not on the machine" })
   )
 ) {}
 
@@ -414,7 +412,7 @@ export declare namespace Absent {
  */
 export const Coverage = CoverageKind.mapMembers(() => Tuple.make(Covered, Idle, Unparsed, Absent)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Coverage", { description: "What one run found at one source" })
+  $I.annotate("Coverage", { description: "What one run found at one source" })
 )
 export type Coverage = typeof Coverage.Type
 export declare namespace Coverage {
@@ -433,7 +431,7 @@ export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }
     writer: Writer.pipe(S.annotateKey({ description: "Who ran the collector" })),
     ranAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the run looked" })),
     coverage: Coverage.pipe(S.annotateKey({ description: "What it found" }))
-  }).pipe($I.annoteSchema("Receipt", { description: "What one collector run found at one source" }))
+  }).pipe($I.annotate("Receipt", { description: "What one collector run found at one source" }))
 ) {}
 
 /** `Receipt` on the wire. */
@@ -447,7 +445,7 @@ export declare namespace Receipt {
 }
 
 const ErasedKind = LiteralKit(["Session", "Secret"]).pipe(
-  $I.annoteSchema("ErasedKind", { description: "What an erase removed" })
+  $I.annotate("ErasedKind", { description: "What an erase removed" })
 )
 
 /** The authenticated person and machine stamped on an evidence object key. */
@@ -455,7 +453,7 @@ export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: u
   S.Struct({
     person: GitHubLogin.pipe(S.annotateKey({ description: "The person stamped by the Worker" })),
     machine: MachineName.pipe(S.annotateKey({ description: "The machine stamped by the Worker" }))
-  }).pipe($I.annoteSchema("EvidenceSender", { description: "The stamped owner of an evidence object" }))
+  }).pipe($I.annotate("EvidenceSender", { description: "The stamped owner of an evidence object" }))
 ) {}
 
 export declare namespace EvidenceSender {
@@ -483,7 +481,7 @@ export class ErasedSession extends S.Opaque<ErasedSession, { readonly brand: uni
       S.annotateKey({ description: "The selected sender, absent on older tombstones" })
     ),
     sessionId: S.NonEmptyString.pipe(S.annotateKey({ description: "The harness's own id of the session" }))
-  }).pipe($I.annoteSchema("ErasedSession", { description: "A whole session erased" }))
+  }).pipe($I.annotate("ErasedSession", { description: "A whole session erased" }))
 ) {}
 
 /** `ErasedSession` on the wire. */
@@ -505,7 +503,7 @@ export class ErasedSecret extends S.Opaque<ErasedSecret, { readonly brand: uniqu
   S.Struct({
     kind: storedTag(ErasedKind.Enum.Secret)("secret"),
     fingerprint: Sha256.pipe(S.annotateKey({ description: "The SHA-256 of the secret's value" }))
-  }).pipe($I.annoteSchema("ErasedSecret", { description: "A secret erased, named by its fingerprint" }))
+  }).pipe($I.annotate("ErasedSecret", { description: "A secret erased, named by its fingerprint" }))
 ) {}
 
 /** `ErasedSecret` on the wire. */
@@ -523,7 +521,7 @@ export declare namespace ErasedSecret {
  */
 export const Erased = ErasedKind.mapMembers(() => Tuple.make(ErasedSession, ErasedSecret)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Erased", { description: "What an erase removed" })
+  $I.annotate("Erased", { description: "What an erase removed" })
 )
 export type Erased = typeof Erased.Type
 export declare namespace Erased {
@@ -542,7 +540,7 @@ export class Tombstone extends S.Opaque<Tombstone, { readonly brand: unique symb
     by: Writer.pipe(S.annotateKey({ description: "Who erased it" })),
     erasedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When" })),
     objects: S.Natural.pipe(S.annotateKey({ description: "How many stored objects were deleted" }))
-  }).pipe($I.annoteSchema("Tombstone", { description: "What was erased and why, never the value" }))
+  }).pipe($I.annotate("Tombstone", { description: "What was erased and why, never the value" }))
 ) {}
 
 /** `Tombstone` on the wire. */
@@ -563,7 +561,7 @@ export declare namespace Tombstone {
  */
 export const ObjectKey = S.String.check(
   S.isPattern(/^[a-z]+\/[A-Za-z0-9._/=-]+$/, { expected: "an object key: a prefix, a slash and a path" })
-).pipe(S.brand("ObjectKey"), $I.annoteSchema("ObjectKey", { description: "The key of one stored object" }))
+).pipe(S.brand("ObjectKey"), $I.annotate("ObjectKey", { description: "The key of one stored object" }))
 export type ObjectKey = typeof ObjectKey.Type
 export declare namespace ObjectKey {
   export type Encoded = string
@@ -582,7 +580,7 @@ export class Enrollment extends S.Opaque<Enrollment, { readonly brand: unique sy
     repositories: S.NonEmptyArray(RepositoryName).pipe(
       S.annotateKey({ description: "The repositories whose sessions the machine may read" })
     )
-  }).pipe($I.annoteSchema("Enrollment", { description: "A machine's enrollment" }))
+  }).pipe($I.annotate("Enrollment", { description: "A machine's enrollment" }))
 ) {}
 
 /** `Enrollment` on the wire. */

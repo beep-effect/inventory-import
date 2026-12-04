@@ -25,7 +25,7 @@
   "packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts": 6,
   "packages/tooling/tool/cli/src/commands/Conflicts/Conflicts.schema.ts": 6,
   "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.schema.ts": 19,
-  "packages/tooling/tool/cli/src/commands/Decisions/Decisions.schema.ts": 37,
+  "packages/tooling/tool/cli/src/commands/Decisions/Decisions.schema.ts": 36,
   "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts": 8,
   "packages/tooling/tool/cli/src/commands/Deps/DepsLockfile.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/AgainstMain.schema.ts": 1,

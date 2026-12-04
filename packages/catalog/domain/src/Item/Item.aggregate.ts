@@ -23,6 +23,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
 import * as ItemState from "./Item.state.ts"
 import {
   ARemovalIsOnlyOfAnUnchangedItem,
@@ -98,5 +99,7 @@ export class Item extends Domain.Aggregate(
       RemoveItem: RemoveItem.reply
     }
   },
-  { description: "One inventory item of one organization: its record, and the version every change of it names" }
+  $I.named("Item", {
+    description: "One inventory item of one organization: its record, and the version every change of it names"
+  })
 ) {}

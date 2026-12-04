@@ -67,7 +67,7 @@ import { threadHandWritten } from "../src/Thread.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
 import { runReason } from "../src/commands/Reason.command.ts"
-import { $OntologyId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import {
   handWrittenFixtures,
   identity as identityQuestion,
@@ -99,7 +99,6 @@ const fine = RobotResult.cases.Exited.make({ code: 0, output: "" })
 /** Whether a result is an exit of 0, the only one the gate passes. */
 const exitedZero = RobotResult.match({ Exited: ({ code }) => code === 0, Stopped: () => false })
 
-const $I = $OntologyId.create("ReasonTest")
 type RobotAnswer = {
   (document: string): (command: RobotCommand) => RobotResult
   (command: RobotCommand, document: string): RobotResult
@@ -125,7 +124,7 @@ const caseData = (approved: JarFound) => {
         S.annotateKey({ description: "The reason a simulated fetch fails, if any" }),
         S.withConstructorDefault(Effect.succeedNone)
       )
-    }).pipe($I.annoteSchema("CaseData", { description: "The fake machine's inputs for one reasoner case" }))
+    }).pipe($I.annotate("CaseData", { description: "The fake machine's inputs for one reasoner case" }))
   ) {}
   return CaseData
 }
@@ -155,7 +154,7 @@ interface FixtureShape {
   readonly fetches: Ref.Ref<ReadonlyArray<string>>
 }
 
-class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
+class Fixture extends Context.Service<Fixture, FixtureShape>()($I.id("Fixture")) {}
 
 const defaultAnswer: RobotAnswer = dual(2, (command: RobotCommand, document: string): RobotResult =>
   honest(document, command)

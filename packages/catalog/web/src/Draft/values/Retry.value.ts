@@ -9,12 +9,15 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
 /** What a retry does with a held act. */
-export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).annotate({
-  description: "Keep the act held, drop it, or send it again"
-})
+export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).pipe(
+  $I.annotate("RetryKind", {
+    description: "Keep the act held, drop it, or send it again"
+  })
+)
 export type RetryKind = typeof RetryKind.Type
 export declare namespace RetryKind {
   export type Encoded = "Hold" | "Drop" | "Send"
@@ -22,7 +25,7 @@ export declare namespace RetryKind {
 
 /** The newer read does not yet say what happened to the act's targets: it stays held. */
 export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.Hold) }).annotate({ description: "The act stays held" })
+  S.Struct({ kind: S.tag(RetryKind.Enum.Hold) }).pipe($I.annotate("RetryHold", { description: "The act stays held" }))
 ) {}
 export declare namespace RetryHold {
   export interface Encoded {
@@ -32,9 +35,11 @@ export declare namespace RetryHold {
 
 /** The act was superseded: it leaves the queue. */
 export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RetryKind.Enum.Drop) }).annotate({
-    description: "The act was superseded and leaves the queue"
-  })
+  S.Struct({ kind: S.tag(RetryKind.Enum.Drop) }).pipe(
+    $I.annotate("RetryDrop", {
+      description: "The act was superseded and leaves the queue"
+    })
+  )
 ) {}
 export declare namespace RetryDrop {
   export interface Encoded {
@@ -47,7 +52,7 @@ export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symb
   S.Struct({
     kind: S.tag(RetryKind.Enum.Send),
     act: QueuedReviewAct
-  }).annotate({ description: "A command to send against the newer read" })
+  }).pipe($I.annotate("RetrySend", { description: "A command to send against the newer read" }))
 ) {}
 export declare namespace RetrySend {
   export interface Encoded {
@@ -58,7 +63,7 @@ export declare namespace RetrySend {
 
 /** An unchanged hold, a superseded act, or a command that can be sent against the new read. */
 export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop, RetrySend)).pipe(
-  S.annotate({ description: "What a retry does with a held act" }),
+  $I.annotate("Retry", { description: "What a retry does with a held act" }),
   S.toTaggedUnion("kind")
 )
 /** The decoded value of `Retry`. */

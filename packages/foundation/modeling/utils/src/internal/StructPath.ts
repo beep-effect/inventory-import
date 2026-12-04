@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/internal/StructPath.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/internal/StructPath.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Internal runtime path lookup helpers for struct utilities.
  *
@@ -6,7 +6,7 @@
  * @since 0.0.0
  */
 
-import { $UtilsId } from "@beep/identity/packages";
+import { $I } from "./identity.ts";
 import { cast, dual, flow } from "effect/Function";
 import * as Match from "effect/Match";
 import * as O from "effect/Option";
@@ -16,7 +16,6 @@ import * as S from "effect/Schema";
 import * as Str from "effect/String";
 import * as A from "../Array.ts";
 
-const $I = $UtilsId.create("StructPath");
 
 /**
  * **Example** (Import PathInput schema)
@@ -32,7 +31,7 @@ const $I = $UtilsId.create("StructPath");
  * @since 0.0.0
  */
 export const PathInput = S.Union([S.String, S.Array(S.String)]).pipe(
-  $I.annoteSchema("PathInput", {
+  $I.annotate("PathInput", {
     description: "Dot-delimited or segment-array path accepted by struct lookup helpers.",
   })
 );

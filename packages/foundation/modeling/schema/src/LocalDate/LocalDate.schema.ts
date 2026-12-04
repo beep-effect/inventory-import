@@ -24,13 +24,12 @@ import * as O from "effect/Option";
 import * as Order_ from "effect/Order";
 import * as S from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
-import { $SchemaId } from "../internal/SchemaId.ts";
+import { $I } from "../internal/identity.ts";
 import * as SchemaUtils from "../SchemaUtils/index.ts";
 import { CalendarDay, calendarDayFromParts } from "./LocalDate.calendarDay.ts";
 import type * as Ordering from "effect/Ordering";
 import type * as AST from "effect/SchemaAST";
 
-const $I = $SchemaId.create("LocalDate");
 
 /**
  * Schema class representing a calendar date without time or timezone.
@@ -55,7 +54,7 @@ const $I = $SchemaId.create("LocalDate");
  * @category constructors
  * @since 0.0.0
  */
-export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I`LocalDate`)(
+export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I.id("LocalDate"))(
   S.Struct({
     year: S.Int.check(S.makeFilterGroup([S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(9999)])),
     month: S.Int.check(S.makeFilterGroup([S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(12)])),
@@ -63,18 +62,18 @@ export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbo
   }).check(
     S.makeFilter(
       flow(calendarDayFromParts, O.isSome),
-      $I.annote("LocalDateOnTheCalendarCheck", {
+      {
         title: "LocalDate On The Calendar",
         description: "A year, month and day that name a day the calendar has, so February 31 is refused.",
         expected: "a day on the calendar",
-      })
+      }
     )
   ),
-  $I.annote("LocalDate", {
+  {
     description: "LocalDate - A S.Class representing a calendar date without time",
     documentation:
       "Stores year (1-9999), month (1-12), and a day that exists in that month as numbers.\nEncoded as ISO 8601 date string (YYYY-MM-DD).",
-  })
+  }
 ) {
   static readonly is = S.is(LocalDate);
   static readonly decodeEffect: {
@@ -659,7 +658,7 @@ export const LocalDateFromString = CalendarDay.pipe(
     decode: SchemaGetter.transform(calendarDayToParts),
     encode: SchemaGetter.transform(encodeLocalDateFromString),
   }),
-  $I.annoteSchema("LocalDateFromString", {
+  $I.annotate("LocalDateFromString", {
     description: "LocalDateFromString - Schema that transforms ISO date strings (YYYY-MM-DD) to LocalDate",
     documentation:
       "This schema can be used directly in API URL params, request bodies, and database columns\nto automatically parse date strings into LocalDate instances.",

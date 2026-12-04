@@ -18,9 +18,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("TurboCache")
+import { $I } from "./internal/identity.ts"
 
 /**
  * This repository's team on the cache Worker: beep-effect's `cachePolicy` names it, and a token of it is refused for
@@ -73,7 +71,7 @@ export const cacheWriteEnvironment = "turbo-cache-write"
  */
 // literal-case: names of GitHub Actions variables for the Turborepo cache
 export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
-  $I.annoteSchema("CacheVariable", { description: "A required setting of the shared turbo cache" })
+  $I.annotate("CacheVariable", { description: "A required setting of the shared turbo cache" })
 )
 
 /**
@@ -96,7 +94,7 @@ export declare namespace CacheVariable {
 const MissingCacheVariables = S.Union([
   S.Tuple([CacheVariable]),
   S.Tuple([CacheVariable, CacheVariable]).check(S.isUnique())
-]).pipe($I.annoteSchema("MissingCacheVariables", { description: "One or two distinct missing cache settings" }))
+]).pipe($I.annotate("MissingCacheVariables", { description: "One or two distinct missing cache settings" }))
 
 /**
  * The repository's stack was given some of the cache's settings and not all of them.
@@ -104,15 +102,15 @@ const MissingCacheVariables = S.Union([
  * @category errors
  */
 export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettings, { readonly brand: unique symbol }>(
-  $I`IncompleteCacheSettings`
+  $I.id("IncompleteCacheSettings")
 )(
   "IncompleteCacheSettings",
   {
     missing: MissingCacheVariables.pipe(S.annotateKey({ description: "The variables that were not given" }))
   },
-  $I.annoteError<IncompleteCacheSettings>("IncompleteCacheSettings", {
+  {
     description: "The repository's stack was given the shared cache's settings in part"
-  })
+  }
 ) {
   /** What is missing, and where each is written. */
   override get message(): string {

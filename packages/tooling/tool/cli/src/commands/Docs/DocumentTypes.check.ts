@@ -34,21 +34,19 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentFrontmatter, DocumentTypeName, isTermFile } from "./DocumentType.schema.ts"
 import { ExplorationStage, ExplorationStatus, GoalStatus, choicesSaid } from "./FrontmatterValue.schema.ts"
 import { ReservedName } from "./Okf.check.ts"
-
-const $I = $RepoCliId.create("commands/Docs/DocumentTypes.check")
 
 const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
@@ -61,7 +59,7 @@ const frontmatterKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The f
  * @category schemas
  */
 export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
-  $I.annoteSchema("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
+  $I.annotate("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
 )
 
 /** The decoded value of `ReadmeFolder`. */
@@ -79,7 +77,7 @@ export declare namespace ReadmeFolder {
  */
 // literal-case: names of Markdown frontmatter fields
 export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
-  $I.annoteSchema("ReadmeKey", { description: "A key whose words a folder's README names" })
+  $I.annotate("ReadmeKey", { description: "A key whose words a folder's README names" })
 )
 
 /** The decoded value of `ReadmeKey`. */
@@ -101,7 +99,7 @@ export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol
     documents: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "How many documents of it were held" })
     )
-  }).pipe($I.annoteSchema("TypeHeld", { description: "How many documents of one type were held" }))
+  }).pipe($I.annotate("TypeHeld", { description: "How many documents of one type were held" }))
 ) {}
 
 /** The encoded value of `TypeHeld`, written out. */
@@ -163,7 +161,7 @@ export const TypeFinding = S.TaggedUnion({
     types: S.Array(TypeHeld).pipe(S.annotateKey({ description: "Each of the sixteen types, with its documents" }))
   }
 }).pipe(
-  $I.annoteSchema("TypeFinding", {
+  $I.annotate("TypeFinding", {
     description: "A document refused against the schema of its type, a README that disagrees with one, or all held"
   })
 )
