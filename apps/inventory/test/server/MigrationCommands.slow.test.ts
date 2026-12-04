@@ -127,7 +127,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
       > {
         const { run, fs, app } = yield* fixture
         const name = "20261203181724_0016_pascal_case_literals"
-        const latest = A.last(A.sort(yield* fs.readDirectory(app.file("migrations")), Str.Order))
+        const folders = yield* fs.readDirectory(app.file("migrations"))
+        const latest = A.last(A.sort(folders, Str.Order))
         const file = app.file("migrations", O.getOrThrow(latest), "migration.sql")
         const original = yield* fs.readFileString(file)
         for (const [addition, reason] of [
@@ -183,7 +184,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         expect(invalid.stderr).toContain("name")
         yield* fs.writeFileString(user, Str.replace('image: text("image")', 'photo: text("photo")')(source))
         const rows = path.join(root, "packages/access/host/src/internal/authRows.ts")
-        yield* fs.writeFileString(rows, Str.replaceAll("image:", "photo:")(yield* fs.readFileString(rows)))
+        const rowSource = yield* fs.readFileString(rows)
+        yield* fs.writeFileString(rows, Str.replaceAll("image:", "photo:")(rowSource))
         const rename = yield* run("make-migrations", "--name", "rename_photo")
         expect(rename.stderr).toContain("--name rename_photo --custom")
         const custom = yield* run("make-migrations", "--name", "rename_photo", "--custom")
