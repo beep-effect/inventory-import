@@ -25,6 +25,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -377,8 +378,9 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
     own: R.map(known.own, ({ made, by }) => ({ ...made, by })),
     undone: ownUndone(facts),
     namesByChange: R.fromEntries(
-      A.getSomes(
-        A.map(facts, (fact) => {
+      A.filterMap(
+        facts,
+        Filter.fromPredicateOption((fact) => {
           const name = DraftFact.guards.Own(fact)
             ? fact.actorName
             : DraftFact.guards.Group(fact) || DraftFact.guards.Matched(fact)
@@ -751,7 +753,10 @@ export const writesOf = (input: {
         }),
         place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
         facts: added,
-        decisions: A.getSomes(A.map(rows, ({ written }) => written)),
+        decisions: A.filterMap(
+          rows,
+          Filter.fromPredicateOption(({ written }) => written)
+        ),
         cleared: A.filterMap(rows, ({ row, written }) =>
           O.isNone(written) ? Result.succeed(RowKey.make(row)) : Result.failVoid
         ),
@@ -807,7 +812,10 @@ export const DraftRowsLive = DraftRows.toLayer(
       if (O.isNone(input.organizationId)) return R.empty<string, string>()
       const organizationId = input.organizationId.value
       const unnamed = A.dedupe(
-        A.getSomes(A.map(matchedOf(input.facts), (fact) => (O.isNone(fact.byName) ? fact.by : O.none())))
+        A.filterMap(
+          matchedOf(input.facts),
+          Filter.fromPredicateOption((fact) => (O.isNone(fact.byName) ? fact.by : O.none()))
+        )
       )
       const found = yield* Effect.forEach(
         unnamed,

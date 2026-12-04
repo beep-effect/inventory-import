@@ -10,6 +10,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -263,13 +264,12 @@ export function ReviewBody(props: ReviewBodyProps) {
   const { current } = worked.value
   const { sums, counts, fixed } = current
   // What a confirm would write over stored items, as Items holds them now: said beside a refusal for a changed item.
-  const replacing = A.getSomes(
-    A.map(
-      A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
-      (row) =>
-        O.map(row.item, (item) =>
-          replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom), words: reader })
-        )
+  const replacing = A.filterMap(
+    A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
+    Filter.fromPredicateOption((row) =>
+      O.map(row.item, (item) =>
+        replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom), words: reader })
+      )
     )
   )
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.

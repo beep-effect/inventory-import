@@ -14,6 +14,7 @@ import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -332,14 +333,12 @@ export class D1Test {
       Effect.fnUntraced(function* (index): Effect.fn.Return<Record<string, unknown>, D1Error, SqlClient.SqlClient> {
         const parts = yield* rowsOf(IndexPartInfo)(sql.unsafe(`PRAGMA index_xinfo(${quotedName(index.name)})`))
         return {
-          columns: A.getSomes(
-            A.map(
-              A.sort(
-                A.filter(parts, (part) => part.key === 1),
-                Order.mapInput(Order.Number, (part: IndexPartInfo) => part.seqno)
-              ),
-              (part) => O.fromNullOr(part.name)
-            )
+          columns: A.filterMap(
+            A.sort(
+              A.filter(parts, (part) => part.key === 1),
+              Order.mapInput(Order.Number, (part: IndexPartInfo) => part.seqno)
+            ),
+            Filter.fromPredicateOption((part) => O.fromNullOr(part.name))
           )
         }
       }),

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableList from "effect/MutableList"
@@ -141,21 +142,20 @@ const receiptNotices = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }): ReadonlyArray<WitnessUnread> =>
-  A.getSomes(
-    A.map(
-      O.getOrElse(receipts, () => A.empty<Receipt>()),
-      ({ source, coverage }) =>
-        Coverage.guards.Unparsed(coverage)
-          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
-              WitnessUnread.make({
-                parsedBy,
-                harness: source.harness,
-                file: `${run}/receipts.json`,
-                evidence: [],
-                reason: coverage.reason
-              })
-            )
-          : O.none()
+  A.filterMap(
+    O.getOrElse(receipts, () => A.empty<Receipt>()),
+    Filter.fromPredicateOption(({ source, coverage }) =>
+      Coverage.guards.Unparsed(coverage)
+        ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
+            WitnessUnread.make({
+              parsedBy,
+              harness: source.harness,
+              file: `${run}/receipts.json`,
+              evidence: [],
+              reason: coverage.reason
+            })
+          )
+        : O.none()
     )
   )
 

@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -354,7 +355,13 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
       O.orElse(() => added.stray),
       O.orElse(() => unread)
     )
-    const entries = A.appendAll(A.getSomes(A.map(fromRows, ({ entry }) => entry)), added.entries)
+    const entries = A.appendAll(
+      A.filterMap(
+        fromRows,
+        Filter.fromPredicateOption(({ entry }) => entry)
+      ),
+      added.entries
+    )
     if (O.isSome(stray) || A.isReadonlyArrayEmpty(entries))
       return A.of<MoveFinding>(
         MoveFinding.cases.Unmovable.make({ file: log, text: O.getOrElse(stray, () => "(no whole entry)") })

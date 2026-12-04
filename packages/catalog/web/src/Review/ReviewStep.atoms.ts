@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -62,8 +63,9 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
         onNone: () => rows,
         onSome: ({ decisions, namesByChange }) => {
           const names: Readonly<Record<string, string>> = R.fromEntries(
-            A.getSomes(
-              A.map(decisions, ({ row, holds }) =>
+            A.filterMap(
+              decisions,
+              Filter.fromPredicateOption(({ row, holds }) =>
                 O.map(R.get(namesByChange, String(holds)), (name) => [row, name] as const)
               )
             )

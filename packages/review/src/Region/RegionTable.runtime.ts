@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -220,8 +221,9 @@ export const makeRegionTable: {
       : entriesOf({ list: get(ordered), groups: get(region.groups), applied: FilterId.is.Auto(filter) })
   })
   const stops = Atom.map(lines, (now): ReadonlyArray<Stop> =>
-    A.getSomes(
-      A.map(now, (entry): O.Option<Stop> =>
+    A.filterMap(
+      now,
+      Filter.fromPredicateOption((entry): O.Option<Stop> =>
         Entry.match(entry, {
           Row: ({ view }) => (RowView.guards.Needs(view) ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
           Kind: ({ collapsed, kind, rowIds }) =>

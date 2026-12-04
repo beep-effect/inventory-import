@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -314,7 +315,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         )
         const sent = A.flatten(byItemSent)
         yield* Effect.forEach(
-          A.getSomes(A.map(sent, ([, one]) => one.receipt)),
+          A.filterMap(
+            sent,
+            Filter.fromPredicateOption(([, one]) => one.receipt)
+          ),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
         ).pipe(

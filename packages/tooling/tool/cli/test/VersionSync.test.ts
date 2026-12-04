@@ -94,6 +94,53 @@ describe("version-sync", () => {
   )
 
   it.effect(
+    "reads hidden Markdown and nested guides, excluding only the two root evidence folders",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const old = "Bun 1.3.9\n"
+      const current = "Bun 1.4.4\n"
+      const result = yield* run(
+        {
+          ".bun-version": "1.4.4\n",
+          "package.json": '{ "workspaces": [] }',
+          "docs/.md": old,
+          "docs/.hidden/[guide].md": old,
+          "docs/guide/qa/read.md": old,
+          "docs/guide/session/read.md": old,
+          "docs/qa/.hidden.md": old,
+          "docs/session/deep/read.md": old,
+          "docs/qa.md": old,
+          "docs/session.md": old,
+          "docs/guide.MD": old
+        },
+        {
+          files: [
+            "docs/.md",
+            "docs/.hidden/[guide].md",
+            "docs/guide/qa/read.md",
+            "docs/guide/session/read.md",
+            "docs/qa/.hidden.md",
+            "docs/session/deep/read.md",
+            "docs/qa.md",
+            "docs/session.md",
+            "docs/guide.MD"
+          ]
+        }
+      )
+      expect(result.files).toEqual({
+        "docs/.md": current,
+        "docs/.hidden/[guide].md": current,
+        "docs/guide/qa/read.md": current,
+        "docs/guide/session/read.md": current,
+        "docs/qa/.hidden.md": old,
+        "docs/session/deep/read.md": old,
+        "docs/qa.md": current,
+        "docs/session.md": current,
+        "docs/guide.MD": old
+      })
+    })
+  )
+
+  it.effect(
     "Effect's packages, the documents and what vendor sync writes follow the `effect` every package states",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const vendorSync: {

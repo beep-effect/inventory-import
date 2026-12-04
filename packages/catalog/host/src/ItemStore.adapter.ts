@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -596,7 +597,7 @@ export const ItemStoreD1 = Layer.effect(
         )
       }
       if (!arrayOperand(operand)) return O.none()
-      const flags = A.dedupe(A.getSomes(A.map(operand.value, (value) => readFlag(value))))
+      const flags = A.dedupe(A.filterMap(operand.value, Filter.fromPredicateOption(readFlag)))
       if (!A.isReadonlyArrayNonEmpty(flags)) return O.none()
       return O.some(
         FilterOperator.is.inArray(operator)

@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -107,7 +108,10 @@ const presentCopies = Effect.fn("Map.present")(function* (): Effect.fn.Return<
   Repo
 > {
   const repo = yield* Repo
-  const copies = A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy))
+  const copies = A.filterMap(
+    R.values(kindGuides),
+    Filter.fromPredicateOption((guide) => guide.copy)
+  )
   const there = yield* Effect.forEach(
     copies,
     (file) => Effect.map(repo.exists(repo.join(repo.root, file)), (found) => (found ? O.some(file) : O.none())),

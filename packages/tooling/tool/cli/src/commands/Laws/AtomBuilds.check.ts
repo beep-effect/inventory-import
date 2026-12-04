@@ -27,6 +27,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -291,7 +292,7 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
     (file) => Effect.map(repo.text(repo.join(repo.root, file)), (source) => sourceDeclaresPerKey({ file, source })),
     { concurrency: 4 }
   )
-  const homes = A.dedupe(A.getSomes(A.map(declaring, homeOf)))
+  const homes = A.dedupe(A.filterMap(declaring, Filter.fromPredicateOption(homeOf)))
   if (A.length(homes) === 1 && A.isReadonlyArrayNonEmpty(homes)) return Result.succeed(A.headNonEmpty(homes))
   return Result.fail(
     AtomBuildsFinding.cases.Home.make({

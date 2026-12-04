@@ -138,7 +138,7 @@ describe("parity with the contract's reading of the two boxes", () => {
   })
 
   it("accepts the four valid contract examples", () => {
-    expect(A.getSomes(A.map(cases, (values) => Result.getSuccess(form.read(values)))).length).toBe(4)
+    expect(A.filterMap(cases, (values) => form.read(values)).length).toBe(4)
   })
 
   it("says an empty email and a missing role in the contract's own sentences", () => {

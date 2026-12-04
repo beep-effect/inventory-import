@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -204,7 +205,10 @@ export const CreateItemsLive = CreateItems.toLayer(
         )
         const sent = A.flatten(bySkuSent)
         yield* Effect.forEach(
-          A.getSomes(A.map(sent, ([, one]) => one.receipt)),
+          A.filterMap(
+            sent,
+            Filter.fromPredicateOption(([, one]) => one.receipt)
+          ),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
         ).pipe(stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" }))

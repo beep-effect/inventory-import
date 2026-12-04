@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -39,11 +40,13 @@ export const list: {
   return A.isArray(value) ? A.filter(value, isNode) : []
 })
 
-/** The values of a list a function gives some of: `Array.filterMap` takes a `Result` in Effect 4, not an `Option`. */
+/** Collect the values returned by a unary Option reader. */
 export const keepSome: {
   <X, Y>(f: (value: X) => O.Option<Y>): (values: ReadonlyArray<X>) => Array<Y>
   <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y>
-} = dual(2, <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y> => A.getSomes(A.map(values, f)))
+} = dual(2, <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y> =>
+  A.filterMap(values, Filter.fromPredicateOption(f))
+)
 
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>

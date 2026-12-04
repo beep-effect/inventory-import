@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -277,7 +278,10 @@ const gistAncestors: {
   (vocabulary: Vocabulary, key: string): HashSet.HashSet<string>
 } = dual(2, (vocabulary: Vocabulary, key: string): HashSet.HashSet<string> => {
   const lineage = [key, ...A.fromIterable(reached(key, classParents(vocabulary)))]
-  const named = A.flatMap(lineage, (cls) => A.fromOption(O.flatMap(R.get(vocabulary.classes, cls), gistParentName)))
+  const named = A.filterMap(
+    lineage,
+    Filter.fromPredicateOption((cls) => O.flatMap(R.get(vocabulary.classes, cls), gistParentName))
+  )
   const gistParent = (name: string): ReadonlyArray<string> =>
     A.fromOption(O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent))
   return HashSet.fromIterable(A.flatMap(named, (name) => [name, ...A.fromIterable(reached(name, gistParent))]))

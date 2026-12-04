@@ -21,6 +21,7 @@ import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { constFalse, dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -225,8 +226,9 @@ const renderFresh: {
   (fresh: ReadonlyArray<KeyedHint>, scanners: ReadonlyArray<IdiomScanner>): string
 } = dual(2, (fresh: ReadonlyArray<KeyedHint>, scanners: ReadonlyArray<IdiomScanner>): string =>
   A.join(
-    A.getSomes(
-      A.map(scanners, (scanner) =>
+    A.filterMap(
+      scanners,
+      Filter.fromPredicateOption((scanner) =>
         A.match(
           A.map(
             A.filter(fresh, (keyed) => keyed.scanner === scanner),

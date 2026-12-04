@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -78,8 +79,9 @@ export const deciding: {
         }),
         ...earlierSends(book, rowId),
         ...A.map(A.fromOption(out), (one) => one.decision),
-        ...A.flatMap(R.values(draft.strays), (stray) =>
-          A.map(A.fromOption(R.get(stray.rows, rowId)), (one) => one.decision)
+        ...A.filterMap(
+          R.values(draft.strays),
+          Filter.fromPredicateOption((stray) => O.map(R.get(stray.rows, rowId), (one) => one.decision))
         )
       ]),
       // Made over one of hers that waited, it waited too.

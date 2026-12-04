@@ -9,8 +9,10 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -740,6 +742,44 @@ const readingsOf = (input: {
       })
   })
 
+const dateGroups = (pattern: RegExp) =>
+  Filter.fromPredicateOption((text: string) =>
+    O.flatMap(Str.match(pattern)(text), (parts) => O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)]))
+  )
+
+const writtenDate = ({
+  day,
+  month,
+  year
+}: {
+  readonly day: string
+  readonly month: string
+  readonly year: string
+}): DateReadings =>
+  readingsOf({
+    dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
+    monthFirst: O.none()
+  })
+
+const readDateGroups = Match.type<string>().pipe(
+  Match.whenFilter(dateGroups(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/), ([first, second, yearText]) => {
+    const a = Number(first)
+    const b = Number(second)
+    const year = fullYear(yearText)
+    return readingsOf({
+      dayFirst: isoDate({ year, month: b, day: a }),
+      monthFirst: a === b ? O.none() : isoDate({ year, month: a, day: b })
+    })
+  }),
+  Match.whenFilter(dateGroups(/^(\d{1,2})[\s-]+([a-z]+)\.?,?[\s-]+(\d{4})$/i), ([day, month, year]) =>
+    writtenDate({ day, month, year })
+  ),
+  Match.whenFilter(dateGroups(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i), ([month, day, year]) =>
+    writtenDate({ day, month, year })
+  ),
+  Match.orElse(() => DateReadings.None())
+)
+
 /**
  * The readings of a date written another way than year-month-day: one for "4 Mar 2026", "Jun 19, 2024" or
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
@@ -756,43 +796,7 @@ const readingsOf = (input: {
  *
  * @category converting
  */
-export const dateReadings = (text: string): DateReadings => {
-  const trimmed = Str.trim(text)
-  const numeric = O.flatMap(Str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(numeric)) {
-    const [first, second, yearText] = numeric.value
-    const a = Number(first)
-    const b = Number(second)
-    const year = fullYear(yearText)
-    return readingsOf({
-      dayFirst: isoDate({ year, month: b, day: a }),
-      monthFirst: a === b ? O.none() : isoDate({ year, month: a, day: b })
-    })
-  }
-  const dayMonth = O.flatMap(Str.match(/^(\d{1,2})[\s-]+([a-z]+)\.?,?[\s-]+(\d{4})$/i)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(dayMonth)) {
-    const [day, month, year] = dayMonth.value
-    return readingsOf({
-      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
-      monthFirst: O.none()
-    })
-  }
-  const monthDay = O.flatMap(Str.match(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(monthDay)) {
-    const [month, day, year] = monthDay.value
-    return readingsOf({
-      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
-      monthFirst: O.none()
-    })
-  }
-  return DateReadings.None()
-}
+export const dateReadings = (text: string): DateReadings => readDateGroups(Str.trim(text))
 
 /**
  * True for a date in numbers whose year has two digits ("13/04/98"): which century it means is a guess.

@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -193,7 +194,10 @@ export const internals = Effect.fn("Internals.internals")(function* (
   const workspaces = yield* repo.workspaces
   const read = yield* Effect.forEach(workspaces, readPackage, { concurrency: 1 })
   const packages = A.sort(read, byDir)
-  const offered = A.flatMap(packages, (pkg) => A.map(O.toArray(pkg.name), (name) => ({ name, exports: pkg.exports })))
+  const offered = A.filterMap(
+    packages,
+    Filter.fromPredicateOption((pkg) => O.map(pkg.name, (name) => ({ name, exports: pkg.exports })))
+  )
   const every = A.flatMap(packages, (pkg) => judgePackage({ pkg, offered }))
   const breaks = A.sort(
     A.filter(every, (found) => O.isNone(options.rule) || O.contains(options.rule, found.rule)),

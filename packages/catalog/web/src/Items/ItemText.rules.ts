@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -143,10 +144,9 @@ export const vendorsCellText = (text: string): string =>
     O.filter(parsed(text), (value): value is Array<unknown> => A.isArray(value)),
     {
       onNone: () => {
-        const names = A.getSomes(
-          A.map(A.fromIterable(Str.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)(text)), (found) =>
-            O.fromUndefinedOr(found[1])
-          )
+        const names = A.filterMap(
+          A.fromIterable(Str.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)(text)),
+          Filter.fromPredicateOption((found) => O.fromUndefinedOr(found[1]))
         )
         return Str.startsWith("[")(Str.trimStart(text)) && A.isReadonlyArrayNonEmpty(names)
           ? `Cut off · ${A.join(names, ", ")}`

@@ -8,8 +8,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -81,16 +83,14 @@ const inComment = (read: Read): boolean => read.place === "LineComment" || read.
 /** `sql` with each comment made one space. */
 const withoutComments = (sql: string): ReadonlyArray<Read> => {
   const read = readOf(sql)
-  return A.getSomes(
-    A.map(read, (here, index) => {
-      if (!inComment(here)) return O.some(here)
-      const startsOne = O.match(A.get(read, index - 1), {
-        onNone: () => true,
-        onSome: (before) => before.place !== here.place
-      })
-      return startsOne ? O.some({ char: " ", place: "Code" as const }) : O.none()
+  return A.filterMap(read, (here, index) => {
+    if (!inComment(here)) return Result.succeed(here)
+    const startsOne = O.match(A.get(read, index - 1), {
+      onNone: () => true,
+      onSome: (before) => before.place !== here.place
     })
-  )
+    return startsOne ? Result.succeed({ char: " ", place: "Code" as const }) : Result.failVoid
+  })
 }
 
 /** The characters of `read`, as text. */
@@ -204,8 +204,9 @@ const constraintBefore = /\bCONSTRAINT\s+(\S+)\s*$/diu
 export const checksIn = (createTable: string): ReadonlyArray<CheckText> => {
   const read = withoutComments(createTable)
   const code = codeOnly(read)
-  return A.getSomes(
-    A.map(A.fromIterable(Str.matchAll(code, checkWord)), (found) =>
+  return A.filterMap(
+    A.fromIterable(Str.matchAll(code, checkWord)),
+    Filter.fromPredicateOption((found) =>
       O.flatMap(O.fromNullishOr(found.index), (at) =>
         O.map(groupFrom({ read, open: at + found[0].length - 1 }), ({ inside }) => {
           const name = O.flatMap(O.fromNullishOr(constraintBefore.exec(Str.takeLeft(code, at))), (match) =>
@@ -240,12 +241,10 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
         const depths = A.scan(inside, 0, (depth, here) =>
           here.place !== "Code" ? depth : here.char === "(" ? depth + 1 : here.char === ")" ? depth - 1 : depth
         )
-        const cuts = A.getSomes(
-          A.map(inside, (here, index) =>
-            here.place === "Code" && here.char === "," && O.exists(A.get(depths, index), (depth) => depth === 0)
-              ? O.some(index)
-              : O.none()
-          )
+        const cuts = A.filterMap(inside, (here, index) =>
+          here.place === "Code" && here.char === "," && O.exists(A.get(depths, index), (depth) => depth === 0)
+            ? Result.succeed(index)
+            : Result.failVoid
         )
         const starts = A.prepend(
           A.map(cuts, (cut) => cut + 1),

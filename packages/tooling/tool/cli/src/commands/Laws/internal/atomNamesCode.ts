@@ -44,6 +44,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -354,7 +355,7 @@ export const atomNamesOf = ({
 }): ReadonlyArray<AtomNameAt> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
-  const declarations = A.getSomes(A.map(body, heldBy))
+  const declarations = A.filterMap(body, Filter.fromPredicateOption(heldBy))
   // The file that declares `perKey` (`@beep/browser`'s `PerKey.runtime.ts`) calls it by its own name.
   const ownPerKey = A.flatMap(declarations, (declaration) =>
     A.filter(

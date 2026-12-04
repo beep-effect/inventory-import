@@ -12,6 +12,7 @@ import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -503,7 +504,10 @@ export const importsEndpoints = Effect.gen(function* () {
         storedItems: [],
         itemsOf
       })
-      const typed = A.getSomes(A.map(decisions, (decision) => R.get(decision.edits, "sku")))
+      const typed = A.filterMap(
+        decisions,
+        Filter.fromPredicateOption((decision) => R.get(decision.edits, "sku"))
+      )
       const keys = A.dedupe(
         A.filter(
           [...A.map(blank.rows, (row) => skuKey({ sku: row.file.sku })), ...A.map(typed, (sku) => skuKey({ sku }))],
@@ -1522,7 +1526,10 @@ export const importsEndpoints = Effect.gen(function* () {
     const saved = yield* suggestionStore.list(draft.id, actor.organizationId)
     const byId = R.fromEntries(A.map(saved, (suggestion) => [suggestion.id, suggestion]))
     return SuggestOutcome.make({
-      made: A.getSomes(A.map(done.made, (suggestion) => R.get(byId, suggestion.id))),
+      made: A.filterMap(
+        done.made,
+        Filter.fromPredicateOption((suggestion) => R.get(byId, suggestion.id))
+      ),
       suggestions: saved,
       answeredBy: done.answeredBy,
       lines: done.lines

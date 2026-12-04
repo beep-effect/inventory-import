@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -26,7 +27,7 @@ const linesOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("\n"
 const recordsOf =
   <R>(recordOf: (line: string) => O.Option<R>) =>
   (text: string): ReadonlyArray<R> =>
-    A.getSomes(A.map(linesOf(text), recordOf))
+    A.filterMap(linesOf(text), Filter.fromPredicateOption(recordOf))
 
 /** Records written back, one line each, each ended by a line break as git ends it. */
 const linesWritten =

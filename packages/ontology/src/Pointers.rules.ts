@@ -17,7 +17,8 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity, pipe } from "effect/Function"
+import * as Filter from "effect/Filter"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -801,8 +802,14 @@ const recordFindings: {
     return { ...marked, findings: [...notation, ...marked.findings] }
   })
   const found = [...retired, ...A.flatMap(fields, (field) => field.findings)]
-  const subjects = A.getSomes(A.map(fields, (field) => field.subject))
-  const tenants = A.getSomes(A.map(fields, (field) => field.tenant))
+  const subjects = A.filterMap(
+    fields,
+    Filter.fromPredicateOption((field) => field.subject)
+  )
+  const tenants = A.filterMap(
+    fields,
+    Filter.fromPredicateOption((field) => field.tenant)
+  )
   // Decision 135: a class that stores no id is named by the record's own annotations alone, and by no field.
   const unkeyed = storesNoId(vocabulary, record)
   if (subjects.length !== (unkeyed ? 0 : 1)) {
@@ -1010,10 +1017,9 @@ const propertiesNamed: {
   (context: Context): (schema: S.Top) => ReadonlyArray<string>
   (schema: S.Top, context: Context): ReadonlyArray<string>
 } = dual(2, (schema: S.Top, context: Context): ReadonlyArray<string> =>
-  pipe(
+  A.filterMap(
     marksNamed(schema),
-    A.map((curie) => context.local(curie)),
-    A.getSomes
+    Filter.fromPredicateOption((curie) => context.local(curie))
   )
 )
 
@@ -1108,7 +1114,10 @@ export const pointerFindings: {
       })
     })
     const recordKeys = A.map(A.filter(input.enrolment, EnrolmentEntry.isAnyOf(["record"])), EnrolmentEntry.keyOf)
-    const records = A.getSomes(A.map(recordKeys, (key) => R.get(enrolled, key)))
+    const records = A.filterMap(
+      recordKeys,
+      Filter.fromPredicateOption((key) => R.get(enrolled, key))
+    )
     const used = A.flatMap(records, (schema) => propertiesNamed(schema, context))
     // A retired property is left out of P11: P14 refuses every mark that would name it (V14).
     const properties = A.filter(

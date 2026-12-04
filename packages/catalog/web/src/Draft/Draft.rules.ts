@@ -6,9 +6,10 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { dual } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -134,10 +135,8 @@ export const over: {
 } = dual(2, (decisions: SavedDecisions, changes: RowChanges): SavedDecisions =>
   // A changed row keeps its place, a row taken back leaves it, and a newly decided row comes after the rest.
   R.union(
-    R.getSomes(
-      R.map(decisions, (decision, rowId) =>
-        O.match(R.get(changes, rowId), { onNone: () => O.some(decision), onSome: (change) => change })
-      )
+    R.filterMap(decisions, (decision, rowId) =>
+      O.match(R.get(changes, rowId), { onNone: () => Result.succeed(decision), onSome: Result.fromOption(constVoid) })
     ),
     R.getSomes(changes),
     (changed) => changed

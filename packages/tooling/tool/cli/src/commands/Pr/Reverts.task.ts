@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readBlobLines, readCommitSubjects } from "../../GitAnswer.schema.ts"
@@ -61,9 +62,12 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
     file: input.file,
     head: blob(0),
     base: blob(1),
-    earlier: A.flatMap(changes, (change, index) =>
-      O.toArray(
-        O.map(blob(index + 2), (before) => EarlierCopy.make({ commit: change.commit, subject: change.subject, before }))
+    earlier: A.filterMap(changes, (change, index) =>
+      Result.fromOption(
+        O.map(blob(index + 2), (before) =>
+          EarlierCopy.make({ commit: change.commit, subject: change.subject, before })
+        ),
+        () => undefined
       )
     )
   })

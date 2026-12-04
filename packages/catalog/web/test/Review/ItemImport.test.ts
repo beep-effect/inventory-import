@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -324,7 +325,10 @@ describe("a second import", () => {
     "adds nothing for a row that says what is stored, and asks before a stored item changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* cleanTable
-      const stored = A.getSomes(A.map(reviewOf(table, {}, []).rows, (row) => row.item))
+      const stored = A.filterMap(
+        reviewOf(table, {}, []).rows,
+        Filter.fromPredicateOption((row) => row.item)
+      )
       const again = reviewOf(table, {}, stored)
       expect([again.counts.already, again.counts.ready, again.counts.needs]).toEqual([25, 0, 0])
       // The stored SHH-9574 has another name and cost than the file's row 2: the row waits, and says where.

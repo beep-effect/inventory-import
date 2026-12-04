@@ -21,6 +21,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -690,8 +691,9 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
     }),
     { concurrency: 1 }
   )
-  return A.getSomes(
-    A.map(A.flatten(included), (entry) =>
+  return A.filterMap(
+    A.flatten(included),
+    Filter.fromPredicateOption((entry) =>
       O.map(
         S.decodeOption(IncludeEntry)(entry),
         PathCover.match({
@@ -974,7 +976,10 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
   const hasLog = yield* repo.exists(logFile)
   const log = hasLog ? yield* repo.text(logFile) : ""
   const learned = A.map(
-    A.flatMap(Str.split("\n")(log), (line) => O.toArray(readLogLine(line))),
+    A.filterMap(
+      Str.split("\n")(log),
+      Filter.fromPredicateOption((line) => readLogLine(line))
+    ),
     (ended): ScratchFinding => ScratchFinding.cases.Learned.make({ ended })
   )
   const header = A.isReadonlyArrayEmpty(state.experiments)

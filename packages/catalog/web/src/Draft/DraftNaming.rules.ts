@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -115,6 +116,9 @@ export const decisionsIn = (kept: Waiting): Named =>
             A.map(line.sides, (side): OfRow => [rowId, side.decision])
           )
         ],
-        R.getSomes(R.map(kept.lines, (line) => line.theirs))
+        R.filterMap(
+          kept.lines,
+          Filter.fromPredicateOption((line) => line.theirs)
+        )
       )
   })

@@ -8,6 +8,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -45,8 +46,9 @@ export function WhyFlagged(props: WhyFlaggedProps) {
   const formatters = useAtomValue(readerFormatters)
   const say = words.say(reviewScreen)
   const c = ReviewScreen.cases
-  const found = A.getSomes(
-    A.map(props.rows, (row) =>
+  const found = A.filterMap(
+    props.rows,
+    Filter.fromPredicateOption((row) =>
       O.flatMap(
         A.findFirst(props.current.rows, (candidate) => candidate.id === row.id),
         (reviewed) => {

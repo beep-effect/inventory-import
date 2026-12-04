@@ -238,6 +238,53 @@ layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Cla
   )
 
   it.effect(
+    "hook idioms advises on collection, parsing and path policies while simple operations stay quiet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const imports =
+        'import * as A from "effect/Array"\nimport * as O from "effect/Option"\nimport * as Str from "effect/String"\n'
+      const folder = yield* planted({
+        "policies.ts":
+          header +
+          imports +
+          A.join(
+            [
+              "const found = A.getSomes(A.map(rows, readRow))",
+              "function read(text: string) {",
+              "  const one = primary(text); if (O.isSome(one)) return show(one.value)",
+              "  const two = secondary(text); if (O.isSome(two)) return show(two.value)",
+              "  return text",
+              "}",
+              'const kept = !Str.startsWith("qa/")(file) && !Str.startsWith("session/")(file)'
+            ],
+            "\n"
+          ),
+        "plain.ts":
+          header +
+          imports +
+          A.join(
+            [
+              "const found = A.getSomes(options)",
+              "const indexed = A.getSomes(A.map(rows, (row, index) => readAt(row, index)))",
+              "function read(text: string) { const one = primary(text); if (O.isSome(one)) return one.value }",
+              "function forwards(text: string) { const a = first(text); if (O.isSome(a)) return a; const b = next(text); if (O.isSome(b)) return b }",
+              'const kept = Str.endsWith(".md")(file)',
+              "// A.getSomes(A.map(rows, read))"
+            ],
+            "\n"
+          )
+      })
+      const ran = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "policies.ts")) })
+      assertSuccess(ran.ended, undefined)
+      expect(ran.out).toContain("Filter.fromPredicateOption")
+      expect(ran.out).toContain("Match.whenFilter")
+      expect(ran.out).toContain("PathFilter.select")
+      const plain = yield* hooked({ hook: "idioms", stdin: edit(path.join(folder, "plain.ts")) })
+      silent(plain)
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "hook idioms renders its own hint for an edit in another checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
       const fs = yield* FileSystem.FileSystem

@@ -164,6 +164,16 @@ describe("the fixed rules", () => {
     expect(read("clear filters")).toEqual(Result.succeed([{ kind: "Clear", what: "Filters" }]))
   })
 
+  it("tries showing a column before reading the same request as a filter", () => {
+    expect(read("show only box")).toEqual(
+      Result.succeed([{ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }])
+    )
+    const onlyBox = column({ id: "only-box", label: "Only Box", type: "Text" })
+    expect(readByRules({ prompt: "show only box", columns: [...items, onlyBox], searchable: true })).toEqual(
+      Result.succeed([{ kind: "Show", column: "only-box" }])
+    )
+  })
+
   it("read find, search for and look for as words for the search box, which only a searchable table takes", () => {
     expect(read("Find the M8 washers")).toEqual(Result.succeed([{ kind: "Search", text: "m8 washers" }]))
     expect(read("search for AL-FB then sort by name")).toEqual(

@@ -17,7 +17,10 @@ In the examples, `A` is `effect/Array` and `Str` is `effect/String`.
 These are the idiom *rules*: laws that refuse an edit. The idiom *hints* and *indexes* from beep-effect are another
 thing that shares the word. `bun run beep hook schema-idiom` hints at a schema field named like a richer value, and
 `bun run beep schema-idioms` and `bun run beep effect-idioms` look up the Schema index and the Effect module index.
-They only advise and fail no law; the one exception is each index's `index --check`, which exits non-zero when the
+After its existing checks pass, `bun run beep hook idioms` also suggests filter APIs for three shapes in TypeScript:
+a mapped collection of Options immediately compacted, consecutive parsers returning on a present reading, and
+multiple directory exclusions on one path. The [three filter traits](../../explorations/traits/decisions/2026-12-04-effect-filter-idioms.md)
+describe when the suggestion fits. These hints and the indexes only advise and fail no law; the one exception is each index's `index --check`, which exits non-zero when the
 committed index is stale (decision of 2026-11-29, "effect idioms", in `explorations/ideal-architecture/DECISIONS.md`).
 
 ## ID-1. Every other emptiness test is a predicate of `effect/Array` or `effect/String`

@@ -3,6 +3,7 @@ import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -228,7 +229,10 @@ describe("a plan's repairs, generated from the schema", () => {
     "decodes every compatible list and refuses every conflict",
     [Arbitrary.schema(S.Array(Candidate).check(S.isMaxLength(5))), Arbitrary.schema(S.Natural)],
     ([candidates, offset]) => {
-      const valid = A.getSomes(A.map(candidates, (candidate) => S.decodeOption(Drift)(candidate)))
+      const valid = A.filterMap(
+        candidates,
+        Filter.fromPredicateOption((candidate) => S.decodeOption(Drift)(candidate))
+      )
       const start = offset % 10
       const at: {
         (end: number, text: string): (start: number) => Drift

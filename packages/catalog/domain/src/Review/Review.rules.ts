@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -1134,7 +1135,10 @@ export const review = (input: {
       return { value: text, change: O.none() }
     })
     const values = ofEachField((field) => resolved[field].value)
-    const changes = A.getSomes(A.map(fields, (field) => resolved[field].change))
+    const changes = A.filterMap(
+      fields,
+      Filter.fromPredicateOption((field) => resolved[field].change)
+    )
     const key = skuKey({ sku: values.sku })
     const mine = HashSet.has(created, row.id)
     // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.

@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -157,27 +158,26 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
 ): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const texts = MutableHashMap.empty<string, string>()
-  const unresolved = A.getSomes(
-    A.map(
-      [
-        ...A.flatMap(model.apis, linksOf),
-        ...A.flatMap(model.modules, (module) =>
-          A.map(
-            [...module.links, ...(module.signatureLinks ?? []), ...A.flatMap(module.see, (tag) => tag.links)],
-            (link): readonly [string, DocLink.Encoded] => [module.file, link]
-          )
+  const unresolved = A.filterMap(
+    [
+      ...A.flatMap(model.apis, linksOf),
+      ...A.flatMap(model.modules, (module) =>
+        A.map(
+          [...module.links, ...(module.signatureLinks ?? []), ...A.flatMap(module.see, (tag) => tag.links)],
+          (link): readonly [string, DocLink.Encoded] => [module.file, link]
         )
-      ],
-      ([file, link]) =>
-        DocLinkResolution.match(link.resolution, {
-          Resolved: () => O.none(),
-          Unresolved: ({ reason, candidates }) =>
-            O.some({
-              file,
-              link,
-              reason: reason === "Ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
-            })
-        })
+      )
+    ],
+    Filter.fromPredicateOption(([file, link]) =>
+      DocLinkResolution.match(link.resolution, {
+        Resolved: () => O.none(),
+        Unresolved: ({ reason, candidates }) =>
+          O.some({
+            file,
+            link,
+            reason: reason === "Ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
+          })
+      })
     )
   )
   return yield* Effect.forEach(
