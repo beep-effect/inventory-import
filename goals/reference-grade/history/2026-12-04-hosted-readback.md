@@ -268,6 +268,9 @@ ready at 18:40:09 UTC and entering the queue at 18:40:13 UTC. The orchestrator c
 GitHub removed it from the queue with reason `manual`. GitHub reports the PR closed and unmerged. Trial A still
 needs a clean rerun. [#1085](https://github.com/beep-effect/inventory-import/pull/1085) moves the HTTPS command
 ahead of the first push and adds the locations and replacement guidance to ledger overruns.
+Its [first Preview](https://github.com/beep-effect/inventory-import/actions/runs/47400666711/job/145277915604)
+failed when the Worker exceeded its startup CPU limit. The [Preview retry](https://github.com/beep-effect/inventory-import/actions/runs/47400666711/job/145279072568)
+passed on the same head, `c8c1ef9b87bf54071474d38682fc5801c035e5fa`.
 
 ### Outside application trial
 
