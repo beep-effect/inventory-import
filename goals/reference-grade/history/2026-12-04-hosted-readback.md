@@ -115,7 +115,7 @@ publication was authorized. Each trial records commands, results and any refusal
 The aisle-label trial published to [draft #1069](https://github.com/beep-effect/inventory-import/pull/1069),
 which the orchestrator closed unmerged after collecting the receipt. The trial commit
 `3a2b851cdc234d316d755682a74206f43345d2aa` has the pinned reference as its parent. The agent reported 507 successful
-tasks in its worker `check:changed`. The [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47316040692)
+tasks in its local `check:changed`. The [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47316040692)
 passed both required checks and the root laws under the approved draft route. A loopback browser verified that
 the label was saved, trimmed, validated and cleared across reloads. The agent left mobile layout, comparative
 column visibility and a database constraint unverified or unfinished. The label length was the trial's choice.
@@ -171,7 +171,7 @@ The orchestrator received that exact commit for the review-rule rerun.
 
 [Draft #1076](https://github.com/beep-effect/inventory-import/pull/1076) adds a proposal of `EA` when the trimmed
 unit text is exactly `unit of stock`. GitHub confirms its head `db8026a717a9e1b72ea80364e59ee1e3f6a09aae` is one
-commit on `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The agent reported 498 of 498 successful tasks in the worker's
+commit on `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The agent reported 498 of 498 successful tasks in its local
 `check:changed`. Its focused test showed that the proposal requires acceptance, that a row gains `EA` when
 accepted, and that `unit of stocks` receives no proposal. The first two cases failed when it set the implementation
 aside. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47331118195) passed on the exact
@@ -213,7 +213,7 @@ It contains the setup, assertion-message, missing-body and first-push fixes.
 The agent reported using `bun run beep create-package warehouse-bin --family context --layer contract`.
 The commit contains the new `@inventory/warehouse-bin-contract` package, its generated workspace registration,
 and the context's entry in the architecture guide. The draft reports one passing package test and 695 passing
-changed-scope tasks on the worker. GitHub reported this head as conflicting against
+changed-scope tasks locally. GitHub reported this head as conflicting against
 `ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`, with no merge commit and no checks scheduled. The three-way diff
 isolated the conflict to the end of the root `tsconfig.json` references. [#1041](https://github.com/beep-effect/inventory-import/pull/1041)
 added the `test-throw` project at the same position where the trial added `warehouse-bin`. This was observed
