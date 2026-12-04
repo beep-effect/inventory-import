@@ -223,6 +223,38 @@ the removal and the failed lines; the lists and the columns; then the confirm, t
     boundaries, comment paths, collections, hazards and format pass.
 - **Not checked here:** no suite ran locally. Hosted CI runs the import slow tests and the journeys.
 
+## ImportStore, part 3: the lists, the columns, the confirm and the take-back
+
+- **Moved:** every statement of `internal/importLists.ts`, `internal/importColumns.ts`, `internal/importConfirm.ts`
+  and `internal/importTakeBack.ts`, and the download line in `ImportStore.adapter.ts`, through `Drizzle.statement`
+  (writes and the batched reads) or `Drizzle.query` (the past imports and their count, and the fixed count). Each
+  part is an `Effect.fnUntraced` that needs `Drizzle`, resolved once where `ImportStoreD1` or
+  `TakeBackPreviewStoreD1` is built.
+  - The guards are Drizzle conditions over the declared tables. The save's guard (`itemsAsRead`) and `guardOf` are
+    module functions of `importLists.ts`, and the match and the confirm import them.
+  - Upserts use `onConflictDoUpdate` with `excluded.*` fields; the save's `IS NOT excluded.decisionJson` is its
+    `setWhere`. The rowid rewrites (decisions at a match, items at a replace) are Drizzle updates with `.from` over
+    the `json_each` source.
+  - The changed and kept items are a Drizzle `union`; the restore is an update `.from(importReplaced)`.
+- **Outside the statements:** the kit drops `sql`, so `ImportStoreD1` and `TakeBackPreviewStoreD1` no longer need
+  `SqlClient`. `wholeSuggestion`'s raw form had no reader left and is gone; `wholeSuggestionWhere` stays.
+- **Changed in the SQL text:** the identifiers are quoted and qualified, and the table aliases (`w`, `p`, `i`, `d`)
+  are table names. Fixed words (`'Open'`, `'Created'`, the take-back's outcome) stay literals, so each statement
+  binds the values it bound before.
+- **Stays raw, with a reason:**
+  - Every `json_each` source and its `json_extract` fields: one bound value a piece.
+  - The `(SELECT 1)` sources of the confirm's row and the audit lines, and the save's `(SELECT ? AS actor)`.
+  - The `CASE` fields (an outcome's words, the confirm's kept decision columns, the take-back's draft status, the
+    staged-items flag), `COUNT(DISTINCT …)`, `COALESCE(SUM(…), 0)` and the `json_object` facts.
+  - The `CROSS JOIN … LIMIT -1` sources of the rowid rewrites, and `rowid` itself (no declared column holds the
+    write order).
+- **Checked:**
+  - `catalog-host` (source and tests), `apps/model` and `apps/inventory` (app, tests, worker) type-check.
+  - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards, service-shape and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the import slow tests and the journeys, which exercise
+  every statement above against D1.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
@@ -236,3 +268,4 @@ the removal and the failed lines; the lists and the columns; then the confirm, t
 | `ImportBatchStore` | the pieces' `json_each` source and `json_extract` fields; the reason-format `CASE`; `(SELECT 1)` sources; `excluded.*` | one bound value per piece of 500 rows; no builder for a JSON table source, a `CASE`, a source-less select or `excluded` |
 | `ImportStore` (reads) | `rowid` order twice; the keys' `json_each`; the confirm stamp's `CASE … json_object`; the staged flag | no declared column holds the write order; one bound value per piece; no builder for a `CASE` or `IS NOT NULL` as a value |
 | `ImportStore` (uploads, removal, failed lines) | `(SELECT 1)` sources; the activity lines' literal fields and `json_object` fact; the confirms' `json_each` | no builder for a select without a table or a literal field; one bound value for the confirms a failed confirm sent |
+| `ImportStore` (lists, columns, confirm, take-back) | `json_each` sources and `json_extract` fields; `(SELECT 1)` and `(SELECT ? AS actor)` sources; the `CASE` fields, `COUNT(DISTINCT …)`, `COALESCE(SUM(…))` and `json_object` facts; the `CROSS JOIN … LIMIT -1` rowid sources | one bound value a piece; no builder for a select without a table, a `CASE`, those aggregates or a JSON table source; `rowid` is no declared column |
