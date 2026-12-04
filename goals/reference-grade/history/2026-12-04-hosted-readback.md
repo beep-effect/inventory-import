@@ -206,7 +206,9 @@ unreadable PR body file after the original command was refused. The documentatio
 upstream edits during the unresolved merge, which passed once both merge parents were committed.
 [PR #1080](https://github.com/beep-effect/inventory-import/pull/1080) addresses the fresh-clone and merge recovery
 in the guides and adds a missing-body hint to the PR command. Its published head is
-`d3fe749ebb0476d6b5aa187100620c2a72c1b3d6`. The trial branch and independent receipt were left intact.
+`d3fe749ebb0476d6b5aa187100620c2a72c1b3d6`. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47336809380),
+Fallow and Preview passed on that head, which the orchestrator received for the normal queue gate. The trial
+branch and independent receipt were left intact.
 
 ### Outside application trial
 
