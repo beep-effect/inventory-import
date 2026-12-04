@@ -24,7 +24,11 @@ import { vi } from "vitest"
 import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { pastImportRows, pastImportShortColumnList } from "@inventory/catalog-web/Activity/PastImports.atoms"
+import {
+  confirmedImportRows,
+  pastImportRows,
+  pastImportShortColumnList
+} from "@inventory/catalog-web/Activity/PastImports.atoms"
 import { PastImports, PastImportsShort } from "@inventory/catalog-web/Activity/PastImports.component"
 import {
   pastImportColumns,
@@ -35,7 +39,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn, ListTable } from "@inventory/ui/ListTable.component"
 
-import { registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { importNo, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PastImport>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
@@ -155,14 +159,8 @@ it("keeps the first screen's few columns: the file, its status, its items and wh
   expect(pastImportsCaption).toBe("Imports that were confirmed")
 })
 
-it("hands the list its caption, search words and empty words, and counts the older imports it leaves out", () => {
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 0 }))).toBe("")
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 1 }))).toBe(
-    `<p class="px-4 py-2 text-sm text-muted-foreground sm:px-9">1 older import is not listed.</p>`
-  )
-  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 3 }))).toBe(
-    `<p class="px-4 py-2 text-sm text-muted-foreground sm:px-9">3 older imports are not listed.</p>`
-  )
+it("hands Activity its complete list, caption, search words and empty words", () => {
+  expect(ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports))).toBe("")
   const call = table.mock.lastCall
   assertDefined(call)
   const [props] = call
@@ -171,21 +169,28 @@ it("hands the list its caption, search words and empty words, and counts the old
     "Search imports",
     "No import has been confirmed yet. Each one confirmed appears here, with a link to its result."
   ])
-  expect(props.rows).toBe(pastImportRows)
+  expect(props.rows).toBe(confirmedImportRows)
   expect(props.rowKey(imported)).toBe(imported.id)
 })
 
 it.effect(
   "lists the confirmed imports the server sends, none until they are read, and the first screen's columns",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports, { older: 0 }))
+    ReactDOMServer.renderToStaticMarkup(React.createElement(PastImports))
     const call = table.mock.lastCall
     assertDefined(call)
     const [props] = call
     const answer = yield* Deferred.make<PastImportsRead>()
+    const all = A.makeBy(52, (index) =>
+      PastImport.make({
+        ...imported,
+        id: importNo(index + 1)
+      })
+    )
+    const recent = A.take(all, 50)
     const registry = yield* registryOnTestClock({
       ...registryStart,
-      endpoints: { imports: { past: () => Deferred.await(answer) } }
+      endpoints: { imports: { past: () => Deferred.await(answer), confirmed: () => Effect.succeed(all) } }
     })
     expect(registry.get(props.columns)).toBe(pastImportColumns)
     expect(registry.get(pastImportShortColumnList)).toBe(pastImportColumnsShort)
@@ -193,16 +198,18 @@ it.effect(
       ReactDOMServer.renderToStaticMarkup(
         React.createElement(RegistryContext, { value: registry }, React.createElement(PastImportsShort))
       )
+    registry.mount(confirmedImportRows)
     registry.mount(pastImportRows)
     yield* settle
     expect(shortList()).toBe("")
     expect(registry.get(pastImportRows)).toEqual([])
-    yield* Deferred.succeed(answer, PastImportsRead.make({ imports: [imported, takenBack], older: 4 }))
+    yield* Deferred.succeed(answer, PastImportsRead.make({ imports: recent, older: 2 }))
     yield* settle
-    expect(registry.get(pastImportRows)).toEqual([imported, takenBack])
+    expect(registry.get(pastImportRows)).toEqual(recent)
+    expect(registry.get(confirmedImportRows)).toEqual(all)
     const markup = shortList()
     expect(markup).toContain("Imported before")
-    expect(markup).toContain("4 older imports are listed under Activity, Imports.")
+    expect(markup).toContain("2 older imports are listed under Activity, Imports.")
     const short = table.mock.lastCall
     assertDefined(short)
     expect(short[0].columns).toBe(pastImportShortColumnList)

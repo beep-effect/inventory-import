@@ -18,11 +18,11 @@ import { installReviewActFailures } from "@inventory/catalog-web/Draft/ReviewAct
 import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError.runtime"
 
-import { appRuntime } from "@/lib/Api.runtime"
-import { failureReporting } from "@/lib/Failures.browser"
-import { startTelemetry } from "@/lib/Telemetry.layer"
+import { appRuntime } from "@/Runtime/Api.runtime"
+import { failureReporting } from "@/Telemetry/Failures.browser"
+import { startTelemetry } from "@/Telemetry/Telemetry.layer"
 
-import { Root } from "./Root.component.tsx"
+import { Root } from "./Shell/Root.component.tsx"
 
 import "./index.css"
 
@@ -43,7 +43,7 @@ installPageRuntime(appRuntime)
 // A failure that is said is logged on the page's runtime, and a defect is reported under a trace of its own.
 installFailureReporting(failureReporting)
 
-// Traces and logs to a collector when the server says telemetry is on (@/lib/telemetry); off, one small request.
+// Traces and logs to a collector when the server says telemetry is on; off, one small request.
 appRuntime.runFork(startTelemetry)
 
 // The page, in its one atom registry (`Root`): this file makes none. With no root there is nowhere to draw it: the

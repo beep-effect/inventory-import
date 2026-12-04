@@ -20,10 +20,18 @@
   "apps/inventory/src/server/Observability.layer.ts": 1,
   "apps/inventory/src/server/RequestTelemetry.service.ts": 2,
   "apps/inventory/src/server/WhenLeft.rules.ts": 2,
-  "apps/inventory/src/web/Root.component.tsx": 1,
-  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 1,
-  "apps/inventory/src/web/components/app/BrandMark.component.tsx": 1,
-  "apps/inventory/src/web/lib/TraceContext.layer.ts": 1,
+  "apps/inventory/src/web/Shell/AppSidebar.component.tsx": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/components/app/AppSidebar.component.tsx"]
+  },
+  "apps/inventory/src/web/Shell/BrandMark.component.tsx": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/components/app/BrandMark.component.tsx"]
+  },
+  "apps/inventory/src/web/Telemetry/TraceContext.layer.ts": {
+    "places": 1,
+    "from": ["apps/inventory/src/web/lib/TraceContext.layer.ts"]
+  },
   "apps/inventory/test/server/ConfirmBehind.slow.test.ts": 1,
   "apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts": 1,
   "apps/inventory/test/server/ConfirmResult.slow.test.ts": 1,
@@ -41,7 +49,10 @@
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 1,
   "apps/inventory/test/server/support/app.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 4,
-  "apps/inventory/test/web/refusals.test.ts": 2,
+  "apps/inventory/test/web/Shell/refusals.test.ts": {
+    "places": 2,
+    "from": ["apps/inventory/test/web/refusals.test.ts"]
+  },
   "apps/inventory/vite.config.ts": 2,
   "apps/inventory/vitest.slow.config.ts": 1
 }

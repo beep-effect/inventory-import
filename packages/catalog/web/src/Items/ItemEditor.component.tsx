@@ -31,9 +31,8 @@ import { FieldGroup } from "@inventory/ui/components/field"
 
 import { itemEditForm } from "./ItemEdit.form.ts"
 import { itemEditorOf, keepDraftOf, openEditorOf, saveEditorOf, saveOutOf } from "./ItemEditor.atoms.ts"
-import { closedEditor } from "./ItemEditor.atoms.ts"
+import * as ItemEditorState from "./ItemEditor.state.ts"
 import { costOf, dimensionsText } from "./ItemText.rules.ts"
-import { EditorState } from "./values/EditorState.value.ts"
 
 /** What only an import writes, shown and not changed here: the tags, the dimensions and every vendor. */
 function ItemEditorFromTheFile(props: { readonly item: StoredItem }) {
@@ -85,7 +84,7 @@ function ItemEditorFromTheFile(props: { readonly item: StoredItem }) {
 }
 
 /** The editor's boxes, opened on a stored item or on what the person typed before a refusal. */
-function ItemEditorDialog({ base, initial, problems, notice }: EditorState.Open) {
+function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.State.Open) {
   const save = useAtomSet(saveEditorOf(base.id))
   const remember = useAtomSet(keepDraftOf(base.id))
   const form = itemEditForm.useForm({ initial, problems, onDone: save, onChange: remember })
@@ -175,10 +174,10 @@ export function ItemEditor(props: ItemEditorProps) {
 
   return (
     <Dialog
-      open={EditorState.guards.Open(editor)}
+      open={ItemEditorState.State.guards.Open(editor)}
       onOpenChange={(next) => {
         if (next) open(props.item)
-        else setEditor(closedEditor)
+        else setEditor(ItemEditorState.Message.cases.Closed.make({}))
       }}
     >
       <DialogTrigger asChild>
@@ -200,7 +199,7 @@ export function ItemEditor(props: ItemEditorProps) {
           </Button>
         )}
       </DialogTrigger>
-      {EditorState.match(editor, {
+      {ItemEditorState.State.match(editor, {
         Closed: () => null,
         Open: (open) => (
           <DialogContent className="max-h-screen overflow-y-auto">

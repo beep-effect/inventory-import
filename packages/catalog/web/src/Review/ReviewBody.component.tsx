@@ -51,6 +51,7 @@ import { DimensionsForm } from "./DimensionsForm.component.tsx"
 import {
   followLiveReviewOf,
   liveReviewHistoryOf,
+  liveReviewNotSavedOf,
   liveReviewPressOf,
   liveReviewReadyOf,
   liveReviewStateOf,
@@ -193,8 +194,7 @@ export function ReviewBody(props: ReviewBodyProps) {
   // written; the screen then takes the newer picture and says so above the review, until the person confirms again.
   const committing = useAtomValue(confirmingImportOf(view.id))
   const heldBack = useAtomValue(confirmHeldBackOf(view.id))
-  const legacyNotSaved = useAtomValue(rowsNotSavedOf(view.id))
-  const notSaved = modeled ? modelWaiting : legacyNotSaved
+  const notSaved = useAtomValue(modeled ? liveReviewNotSavedOf(view.id) : rowsNotSavedOf(view.id))
   const takenBack = useAtomValue(takeBackLinesOf(view.id))
   const dismiss = useAtomSet(dismissTakeBackOf(view.id))
   const notices = useAtomValue(modelMatchNoticesOf(view.id))

@@ -2,7 +2,7 @@
 type: Goal
 title: One grammar for the UI and client packages
 description: Give the slice web packages, the client, the review region, the kit, the form package and the app's web folder the structure the domain and contract packages have, module folders, a kind on every file that says what the file holds, export names by rule, each held by a law.
-status: active
+status: done
 from: explorations/module-taxonomy
 ---
 
@@ -108,7 +108,7 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 
 ## Acceptance
 
-- [ ] A test pins every stored key and stored shape the moves touch, and it passes unchanged on the last pull
+- [x] A test pins every stored key and stored shape the moves touch, and it passes unchanged on the last pull
   request (`bun run test`).
 - [x] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
   `KeptNotices.component.tsx`, read by the app through pattern keys with a `.tsx` target; the type-check, the Vite
@@ -117,39 +117,36 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 - [x] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
   the People and the Items pages, at desk and at phone width: the title, the line while loading and loaded, the
   actions under the title on a phone.
-- [ ] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
+- [x] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
   refuses a file that holds something else. Its ledger is empty.
-- [ ] `git ls-files 'packages/*/web/src/internal/**' packages/client/src/internal packages/review/src/internal
+- [x] `git ls-files 'packages/*/web/src/internal/**' packages/client/src/internal packages/review/src/internal
   'packages/foundation/ui-system/*/src/internal/**'` lists `identity.ts` files only, and `bun run beep laws
   block-files` holds it with an empty ledger. (The command as first written listed nothing for its two patterns,
   which match no file below a folder.)
-- [ ] No `.screen.tsx` declares a second component, and every component a `.component.tsx` exports is named for its
+- [x] No `.screen.tsx` declares a second component, and every component a `.component.tsx` exports is named for its
   stem; the law's ledger is empty.
-- [ ] No atom is built outside a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` is called only in the
+- [x] No atom is built outside a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` is called only in the
   foundation package that holds `perKey`; the law's ledger is empty.
-- [ ] Every web `.state.ts` exports `State`, `Message`, `Intent`, `initial` and `update` and is read whole as
+- [x] Every web `.state.ts` exports `State`, `Message`, `Intent`, `initial` and `update` and is read whole as
   `<Stem>State`, [as the decision says](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-state-file-has-one-shape.md);
   the upload's and the item editor's transitions are in `update`, their tests passing.
-- [ ] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
+- [x] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
   stylesheets, the test helper, the test fixtures); `bun run beep laws pattern-keys` passes with an empty ledger,
   and `bun run beep laws exports` passes.
 - [x] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
   installs one page runtime; no `browser.ts` is written twice.
-- [ ] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
-- [ ] `docs/architecture.md`, `docs/ui.md`, `docs/kit.md`, `docs/laws.md`, the standards, `CLAUDE.md`'s UI section
+- [x] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
+- [x] `docs/architecture.md`, `docs/ui.md`, `docs/kit.md`, `docs/laws.md`, the standards, `CLAUDE.md`'s UI section
   and the agent files under `.claude/` say the grammar as it is
   ([research 08](../../explorations/module-taxonomy/research/08-the-twelve-decisions-against-the-laws.md) lists
   the lines).
-- [ ] `bun run check:full` passes on the last pull request.
+- [x] `bun run check:full` passes on the last pull request.
 
-## Open, Benjamin's
-
-Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
-pilot tells more than a guess would.
+## Questions from the dry run
 
 - What `update` answers: answered on 2026-12-03, a record `{ state, intents }`
   ([the decision](../../explorations/module-taxonomy/decisions/2026-12-03-a-web-state-files-update-answers-a-record-of-state-and-intents.md)).
-- Whether the unsafe-asserts ledger (a count by reason) carries a split, when a step splits a file it lists.
+- The unsafe-asserts ledger follows a rename that Git recognizes. This goal required no split of a listed allowance. A future split still needs Benjamin’s decision under the [ledger rules](../../docs/laws.md).
 
 Each has its reading and its options in research
 [05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md),

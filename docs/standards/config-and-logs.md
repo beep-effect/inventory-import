@@ -133,7 +133,7 @@ reach: kit
 
 - **Every instrument is declared once, in a `.metrics.ts` file**, and nothing else is in that file: a counter or a
   histogram with its name, its description and, for a histogram, its boundaries. The files today:
-  `apps/inventory/src/server/Telemetry.metrics.ts` (requests and their time), `apps/inventory/src/web/lib/Otlp.metrics.ts`
+  `apps/inventory/src/server/Telemetry.metrics.ts` (requests and their time), `apps/inventory/src/web/Telemetry/Otlp.metrics.ts`
   (pages opened), `packages/drivers/openrouter/src/OpenRouter.metrics.ts` (model calls, tokens, cost),
   `packages/catalog/domain/src/Import/Import.metrics.ts` (rows by outcome),
   `packages/catalog/host/src/Upload.metrics.ts` (a piece's size and time) and
@@ -154,7 +154,7 @@ reach: kit
 - **A scope opened by hand is closed on every exit, in the file that opens it.** `Effect.scoped`, a layer or
   `Effect.acquireRelease` owns a scope wherever one can. Two are opened by hand because they outlive the fiber that
   opens them: a request's exporters (`apps/inventory/src/server/RequestTelemetry.service.ts`, closed under
-  `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/lib/Otlp.layer.ts`, for the life of the
+  `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/Telemetry/Otlp.layer.ts`, for the life of the
   page). Each closes its scope if what is built into it fails, dies or is interrupted, and the Worker's entry hands
   a request's tracing on whatever the request's exit (`toTracedServe`, `Effect.acquireUseRelease`). Check:
   `bun run beep laws scopes` refuses a `Scope.make` of `effect/Scope` in a file with no `Effect.onError`, `onExit`,

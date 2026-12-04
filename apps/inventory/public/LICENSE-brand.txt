@@ -2,7 +2,7 @@ These files contain material from @beep/brand (packages/foundation/ui-system/bra
 beep-effect repository), used under the MIT License below:
 
 - public/favicon.svg, public/favicon-32.png, public/apple-touch-icon.png: copied unchanged.
-- src/web/components/app/BrandMark.component.tsx: the mark's geometry.
+- src/web/Shell/BrandMark.component.tsx: the mark's geometry.
 - src/web/index.css: the colour values of the theme and the monospace font stack.
 
 MIT License

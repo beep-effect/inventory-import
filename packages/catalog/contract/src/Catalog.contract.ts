@@ -42,6 +42,7 @@ import {
 import { DownloadRequest, RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { PastImport } from "./Import/values/PastImport.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
@@ -83,8 +84,14 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "The imports that were confirmed")
       .annotate(
         OpenApi.Description,
-        "Every import confirmed at least once, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
+        "The newest confirmed imports and a count of older imports, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
       ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("confirmed", "/confirmed", {
+      success: S.Array(PastImport).annotate({
+        description: "Every confirmed import of this organization, last confirmed first"
+      })
+    }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("changes", "/changes", {
       success: S.Array(ChangeRecord).annotate({

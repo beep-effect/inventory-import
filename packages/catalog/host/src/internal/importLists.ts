@@ -30,6 +30,7 @@ import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import type { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -482,7 +483,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // Each import with at least one confirm, by its last one. Its items are counted from the item table, so a
   // take-back or a later edit shows as it is stored, not as the confirm once said.
   const findPast = SqlSchema.findAll({
-    Request: S.Struct({ org: OrganizationId, limit: S.Int }),
+    Request: S.Struct({ org: OrganizationId, limit: S.OptionFromNullOr(S.Natural) }),
     Result: PastImport,
     execute: ({ org, limit }) =>
       sql`SELECT d.id, d.fileName, d.rowCount, d.status, b.confirmedByName, b.confirmedAt, b.notImported,
@@ -493,7 +494,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
             AND b.rowid = (SELECT x.rowid FROM importBatch x
               WHERE x.organizationId = d.organizationId AND x.importId = d.id
               ORDER BY x.confirmedAt DESC, x.rowid DESC LIMIT 1)
-          ORDER BY b.confirmedAt DESC, b.rowid DESC LIMIT ${limit}`
+          ORDER BY b.confirmedAt DESC, b.rowid DESC LIMIT COALESCE(${limit}, -1)`
   })
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
@@ -504,11 +505,12 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     function* ({
       organizationId,
       limit
-    }: ImportListQuery): Effect.fn.Return<
+    }: PastImportListQuery): Effect.fn.Return<
       { readonly imports: ReadonlyArray<PastImport>; readonly total: number },
       S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
     > {
       const imports = yield* findPast({ org: organizationId, limit })
+      if (O.isNone(limit)) return { imports, total: imports.length }
       const total = yield* countPast(organizationId)
       return { imports, total: total.n }
     },

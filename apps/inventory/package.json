@@ -146,7 +146,11 @@
   },
   "beep": {
     "modules": [
-      "Activity"
+      "Activity",
+      "Gallery",
+      "Runtime",
+      "Shell",
+      "Telemetry"
     ]
   }
 }

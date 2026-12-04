@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer"
 import * as Scheduler from "effect/Scheduler"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { rootRegistry } from "../../../src/web/lib/Root.atoms.ts"
+import type { rootRegistry } from "../../../src/web/Runtime/Page.runtime.ts"
 
 /** The clock and scheduler that `it.effect` gave the test fiber. */
 export const testTime = Effect.map(Effect.context<never>(), (services) =>

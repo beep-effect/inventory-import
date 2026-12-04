@@ -40,7 +40,7 @@ import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import type { Confirmed } from "../Import/values/Confirmed.value.ts"
 import { failedAction } from "../Import/values/FailedKind.value.ts"
 import { FailedWrite } from "../Import/values/FailedWrite.value.ts"
-import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
+import type { PastImportListQuery } from "../Import/values/PastImportListQuery.value.ts"
 import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
@@ -239,33 +239,23 @@ export const memoryConfirms = ({
   const listPast: ImportStoreShape["listPast"] = Effect.fn("ImportStore.listPast")(function* ({
     organizationId,
     limit
-  }: ImportListQuery): Effect.fn.Return<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }> {
+  }: PastImportListQuery): Effect.fn.Return<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }> {
     const state = yield* Ref.get(ref)
+    // The last appended confirmation wins a tie, as the stored batch's rowid does.
+    const confirmations = A.sort(
+      A.filter(state.confirms, (confirm) => confirm.organizationId === organizationId),
+      byMoment
+    )
+    const latest = R.fromEntries(A.map(confirmations, (last, position) => [last.importId, { last, position }] as const))
     const past = A.getSomes(
       A.map(
         A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
-        (entry) =>
-          O.map(
-            A.last(
-              A.sort(
-                A.filter(
-                  state.confirms,
-                  (confirm) => confirm.organizationId === organizationId && confirm.importId === entry.draft.id
-                ),
-                byMoment
-              )
-            ),
-            (last) => ({ entry, last })
-          )
+        (entry) => O.map(R.get(latest, entry.draft.id), ({ last, position }) => ({ entry, last, position }))
       )
     )
-    const newest = A.reverse(
-      A.sort(
-        past,
-        Order.mapInput(DateTime.Order, (row: { readonly last: MemConfirm }) => row.last.at)
-      )
-    )
-    const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport =>
+    const newest = A.sortWith(past, (row) => row.position, Order.flip(Order.Number))
+    const listed = O.match(limit, { onNone: () => newest, onSome: (maximum) => A.take(newest, maximum) })
+    const imports = A.map(listed, ({ entry, last }): PastImport =>
       PastImport.make({
         id: entry.draft.id,
         fileName: entry.draft.fileName,
@@ -280,7 +270,7 @@ export const memoryConfirms = ({
         notImported: last.notImported
       })
     )
-    return { imports, total: past.length }
+    return { imports, total: newest.length }
   })
   const createdRows: ImportStoreShape["createdRows"] = dual(2, (self: string, organizationId: OrganizationId) => {
     const perform: {

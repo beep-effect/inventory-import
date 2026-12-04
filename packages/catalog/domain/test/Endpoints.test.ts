@@ -124,6 +124,56 @@ const lines = Effect.gen(function* () {
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
 
+layer(App)("confirmed import history", (it) => {
+  it.effect(
+    "lists every confirmed import in Activity and only the newest 50 on Upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof importsEndpoints>> {
+      const imports = yield* importsEndpoints
+      const staged = yield* Effect.forEach(
+        A.range(1, 52),
+        (index) =>
+          stage(
+            tableOf({
+              fileName: `confirmed-${index}.csv`,
+              lines: [
+                {
+                  sku: `AAA-${Str.padStart(4, "0")(String(index))}`,
+                  name: "Bolt",
+                  category: "components",
+                  uom: "BX",
+                  unit_cost: "3",
+                  quantity_on_hand: "2"
+                }
+              ]
+            })
+          ).pipe(as(marcus), Effect.orDie),
+        { concurrency: 1 }
+      )
+      // Confirm in the opposite order from staging. The test clock gives the confirmations the same instant.
+      const confirmed = A.reverse(staged)
+      yield* Effect.forEach(
+        confirmed,
+        (entry) =>
+          imports
+            .commit({
+              params: { id: entry.id },
+              payload: ConfirmRequest.make({ ...confirmPress(), ...none, revision: entry.revision, madeOn: {} })
+            })
+            .pipe(as(marcus), Effect.orDie),
+        { concurrency: 1, discard: true }
+      )
+      const newest = A.map(staged, (entry) => entry.id)
+      const all = yield* imports.confirmed().pipe(as(marcus), Effect.orDie)
+      const short = yield* imports.past().pipe(as(marcus), Effect.orDie)
+      const other = yield* imports.confirmed().pipe(as(elena), Effect.orDie)
+      expect(A.map(all, (entry) => entry.id)).toEqual(newest)
+      expect(A.map(short.imports, (entry) => entry.id)).toEqual(A.take(newest, 50))
+      expect(short.older).toBe(2)
+      expect(other).toEqual([])
+    })
+  )
+})
+
 describe("an import, over the twins", () => {
   layer(App)("staged, confirmed, confirmed again, taken back twice", (it) => {
     it.effect(

@@ -84,7 +84,7 @@ OPENROUTER_API_KEY=
 
 # --- Public flags for the browser ---------------------------------------------------------------------------------
 # VITE_* values are compiled into the browser bundle, so anything here is public: never put a secret in one. They go
-# in .env.local (git-ignored), not in .dev.vars, because Vite reads them, not the Worker. Read in src/web/lib/Api.runtime.ts.
+# in .env.local (git-ignored), not in .dev.vars, because Vite reads them, not the Worker. Read in src/web/Runtime/Api.runtime.ts.
 #
 # true or false. Default false. In development only, connect the browser's Effect runtime to the Effect DevTools
 # panel. Leave it off when nothing listens: the first API call then waits up to a second for the connection.

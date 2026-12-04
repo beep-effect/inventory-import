@@ -48,7 +48,7 @@ browser ── cookie inventory.session_token ──> Worker
   organization picker at the top of the sidebar switches with the plugin's `set-active`, which checks membership
   on the server. A refused switch
   clears the active organization (Better Auth's behaviour); the person then acts in their earliest one.
-- **The browser** (`@inventory/access-web/Session/Session.atoms`, set up through `Session/Session.runtime` by the app's `src/web/lib/Actor.atoms.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
+- **The browser** (`@inventory/access-web/Session/Session.atoms`, set up through `Session/Session.runtime` by the app's `src/web/Runtime/Session.runtime.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
   email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own).
   At the first read, the atom starts loading the shared session decoder on the installed page runtime alongside the
   request. The decoder reads the response text through the session contract. A signed-out visit logs no failed request.
@@ -57,7 +57,7 @@ browser ── cookie inventory.session_token ──> Worker
   lets every read go and reloads the page, so nothing the previous person saw stays in memory. `SignedIn` shows
   the sign-in screen, the "create your organization" screen, or the app.
 - **Development opens signed in.** In a development build, when the session answer says nobody is signed in and
-  offers test accounts, the `developmentSignIn` atom (`src/web/components/app/SignedIn.component.tsx`) signs in as the first of them
+  offers test accounts, the `developmentSignIn` atom (`src/web/Shell/SignedIn.component.tsx`) signs in as the first of them
   (Dana Whitfield) through Better Auth's `signIn.email` with the shared password: a real session cookie, no click.
   The user menu at the foot of the sidebar lists the others under "Sign in as a test account": a click signs out,
   signs in as that account and reloads. Signing out marks the tab (`sessionStorage`), so that tab then shows the

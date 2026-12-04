@@ -29,6 +29,7 @@ import { active, discontinued } from "@inventory/catalog-contract/Item/values/St
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -213,6 +214,11 @@ layer(stores)("D1 confirm", (it) => {
           confidence: null
         }
       ])
+
+      const history = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
+      const recent = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.some(1) }))
+      expect(A.map(history.imports, (entry) => entry.id)).toEqual([draft, oldDraft])
+      expect([recent.imports, recent.total]).toEqual([A.take(history.imports, 1), 2])
 
       const recorded = yield* imports.changes(organizationId)
       expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(proposal)

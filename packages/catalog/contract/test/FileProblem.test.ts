@@ -70,6 +70,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
   handlers
     .handle("open", unexpected)
     .handle("past", unexpected)
+    .handle("confirmed", unexpected)
     .handle("changes", unexpected)
     .handle("beginUpload", ({ payload }) =>
       Effect.succeed(

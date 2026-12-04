@@ -10,8 +10,8 @@
   "apps/inventory/src/server/Settings.config.ts": 7,
   "apps/inventory/src/server/Telemetry.layer.ts": 3,
   "apps/inventory/src/server/WhenLeft.rules.ts": 3,
-  "apps/inventory/src/web/lib/DevTools.layer.ts": 3,
-  "apps/inventory/src/web/lib/Failures.layer.ts": 3,
-  "apps/inventory/src/web/lib/Models.runtime.ts": 2,
-  "apps/inventory/src/web/lib/TraceContext.layer.ts": 2
+  "apps/inventory/src/web/Telemetry/DevTools.layer.ts": 3,
+  "apps/inventory/src/web/Telemetry/Failures.layer.ts": 3,
+  "apps/inventory/src/web/Runtime/Models.runtime.ts": 2,
+  "apps/inventory/src/web/Telemetry/TraceContext.layer.ts": 2
 }
