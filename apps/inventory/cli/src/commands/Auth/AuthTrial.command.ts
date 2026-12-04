@@ -188,6 +188,34 @@ const accessSite = Effect.fn("auth.accessSite")(function* (accountId: string) {
   }
 })
 
+/** Check the provider's actual D1 and Hyperdrive identifiers on each side of the service binding. */
+const hasTrialStores = (
+  bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList,
+  databaseId: string,
+  hyperdriveId: string
+) =>
+  A.some(bindings, (binding) => binding.type === "d1" && binding.name === "DB" && binding.databaseId === databaseId) &&
+  A.some(
+    bindings,
+    (binding) => binding.type === "hyperdrive" && binding.name === "AUTH_DATABASE" && binding.id === hyperdriveId
+  )
+
+/** The real-inbox trial restricts the site to the selected sender and recipient. */
+const hasTrialSender = (
+  bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList,
+  hostname: string,
+  mailbox: Redacted.Redacted<string>
+) =>
+  A.some(
+    bindings,
+    (binding) =>
+      binding.type === "send_email" &&
+      binding.name === "AUTH_EMAIL" &&
+      binding.destinationAddress === Redacted.value(mailbox) &&
+      binding.allowedSenderAddresses?.length === 1 &&
+      binding.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
+  )
+
 /** Follow the site's model binding and verify both Workers before preparing a fixture. */
 const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   accountId,
@@ -225,14 +253,8 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   )
   if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
   const modelBindings = yield* bindingsFor(model.value.service)
-  for (const bindings of [siteBindings, modelBindings]) {
-    if (
-      !A.some(bindings, (b) => b.type === "d1" && b.name === "DB" && b.databaseId === databaseId) ||
-      !A.some(bindings, (b) => b.type === "hyperdrive" && b.name === "AUTH_DATABASE" && b.id === hyperdriveId)
-    ) {
-      return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
-    }
-  }
+  if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores(bindings, databaseId, hyperdriveId)))
+    return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
   if (A.some(modelBindings, (b) => b.type === "send_email" || b.name === "AUTH_SCIM_TOKEN"))
     return yield* failed("The private model has a site-only mail or SCIM binding.")
   if (accessOnly) {
@@ -248,17 +270,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
       A.some(siteBindings, (b) => b.type === "send_email" || b.name === "AUTH_EMAIL_FROM")
     )
       return yield* failed("The access trial requires its dedicated marker, disabled email and a private model.")
-  } else if (
-    !A.some(
-      siteBindings,
-      (b) =>
-        b.type === "send_email" &&
-        b.name === "AUTH_EMAIL" &&
-        b.destinationAddress === Redacted.value(mailbox) &&
-        b.allowedSenderAddresses?.length === 1 &&
-        b.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
-    )
-  ) {
+  } else if (!hasTrialSender(siteBindings, hostname, mailbox)) {
     return yield* failed("The send binding differs from the controlled inbox trial.")
   }
   return model.value.service
