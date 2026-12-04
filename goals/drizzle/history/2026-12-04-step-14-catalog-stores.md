@@ -172,9 +172,9 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 ## ImportStore, part 1: the kit and the reads
 
 `ImportStore` is built of parts in `internal/` that share one kit, and it holds about a hundred and ten raw
-statements. It moves in four pull requests, the confirm and the take-back last: the kit and the reads; the uploads,
-the removal and the failed lines; the lists and the columns; then the confirm, the take-back and
-`TakeBackPreviewStore`, when the kit drops `sql`.
+statements. It moves in three pull requests, the confirm and the take-back last: the kit and the reads; the uploads,
+the removal and the failed lines; then the lists, the columns, the confirm, the take-back and
+`TakeBackPreviewStore`, when the kit drops `sql` (the lists hold the guard the confirm checks, so they move together).
 
 - **Moved:** the fourteen reads of `internal/importReads.ts`, through `Drizzle.query`.
   - The draft's columns are one selection. The confirm stamp is a `CASE … json_object(…)`, and the flag of a staged
