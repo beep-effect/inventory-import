@@ -140,6 +140,9 @@ the root formatter check on `ReviewRules.test.ts`. The formatter changed the ass
 passed both required aggregates at that head; [Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47334339094)
 and [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47334339144) also passed. GitHub
 reported that the orchestrator queued the same head at 12:34:36 UTC.
+The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47335562965) passed and
+GitHub merged #1078 at `75d83b98a30ffb512250be4ab613dfabb51798cc`. The
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47336972608) started on that commit.
 The first trial remains a finding until the repairs are part of the promoted reference and a fresh agent completes
 the rerun.
 

@@ -268,3 +268,9 @@ same commit, extending the current streak to five. The
 [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47336275905) completed and
 [rule suite 5570165008](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5570165008)
 records the remote `reference` ref advancing from `ea0d37bd` to `d18ce411`.
+
+[#1078](https://github.com/beep-effect/inventory-import/pull/1078) left the queue for reason `merged` at 12:43:57
+UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47335562965) passed
+on `75d83b98a30ffb512250be4ab613dfabb51798cc`, the first-parent successor of #1077. The
+[rule suite](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5570054037) passed.
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47336972608) was still running.
