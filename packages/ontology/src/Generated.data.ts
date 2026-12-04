@@ -22,9 +22,7 @@ import { threadContext, threadGraph } from "./Thread.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
 import type { WriteRefused } from "./Write.rules.ts"
 import { writeTurtle } from "./Write.rules.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Generated")
+import { $I } from "./internal/identity.ts"
 
 /** The module every term comes from, as the files' first line names it. */
 const vocabularySource = "packages/kernel/src/Terms.vocab.ts"
@@ -52,7 +50,7 @@ class OwlFile extends S.Opaque<OwlFile, { readonly brand: unique symbol }>()(
     // literal-case: the generated file's repository path
     path: S.tag(destinations.Owl).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
-  }).pipe($I.annoteSchema("OwlFile", { description: "The generated OWL ontology" }))
+  }).pipe($I.annotate("OwlFile", { description: "The generated OWL ontology" }))
 ) {}
 
 class SkosFile extends S.Opaque<SkosFile, { readonly brand: unique symbol }>()(
@@ -61,7 +59,7 @@ class SkosFile extends S.Opaque<SkosFile, { readonly brand: unique symbol }>()(
     // literal-case: the generated file's repository path
     path: S.tag(destinations.Skos).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
-  }).pipe($I.annoteSchema("SkosFile", { description: "The generated SKOS taxonomy" }))
+  }).pipe($I.annotate("SkosFile", { description: "The generated SKOS taxonomy" }))
 ) {}
 
 class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()(
@@ -70,13 +68,13 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
     // literal-case: the generated file's repository path
     path: S.tag(destinations.Graph).pipe(S.annotateKey({ description: "The destination in the package" })),
     ...fileContents
-  }).pipe($I.annoteSchema("GraphFile", { description: "The generated competency-question graph" }))
+  }).pipe($I.annotate("GraphFile", { description: "The generated competency-question graph" }))
 ) {}
 
 /** One generated file: which of the three it is, its path in this package, its triples and its text. */
 export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("GeneratedFile", { description: "A generated Turtle file and its destination" })
+  $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" })
 )
 
 /** A generated Turtle file. */

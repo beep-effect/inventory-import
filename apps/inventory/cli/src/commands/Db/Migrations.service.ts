@@ -31,6 +31,7 @@ import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 import { declaredShape } from "@beep/d1/DrizzleShape"
 
 import { tableSources } from "../../../../drizzle.config.ts"
+import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 
@@ -327,8 +328,6 @@ const make = Effect.gen(function* () {
 })
 
 /** The app's migration tools. */
-export class Migrations extends Context.Service<Migrations, MigrationsShape>()(
-  "@inventory/app/cli/src/commands/Db/Migrations.service/Migrations"
-) {
+export class Migrations extends Context.Service<Migrations, MigrationsShape>()($I.id("Migrations")) {
   static readonly layer = Layer.effect(Migrations, make)
 }

@@ -21,11 +21,12 @@ import type { RowData, Table } from "@tanstack/react-table"
 import { closest } from "@beep/browser/Dom"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { $I } from "./internal/identity.ts"
 import { searchTextOf } from "./values/SearchText.value.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
-class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>("SearchText")(
+class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>($I.id("TableSearchText"))(
   { text: S.String.annotateKey({ description: "The unchanged field spelling" }) },
   { description: "The displayed spelling and its derived table search." }
 ) {
@@ -61,7 +62,7 @@ class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
   S.Struct({
     entry: SearchTextFromString.annotateKey({ description: "The spelling and normalized search at entry" }),
     over: S.String.annotateKey({ description: "The table search held when the entry was typed" })
-  }).annotate({ description: "A draft search and its reference value." })
+  }).pipe($I.annotate("Typed", { description: "A draft search and its reference value." }))
 ) {}
 
 const readTyped = S.decodeOption(Typed)
@@ -97,7 +98,7 @@ class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
     search: S.Option(S.String).annotateKey({ description: "The search represented by the displayed text" }),
     askedSearch: S.Option(S.String).annotateKey({ description: "The normalized search held by the table" }),
     waiting: S.Boolean.annotateKey({ description: "Whether the next search is waiting to be sent" })
-  }).annotate({ description: "The current display and pending search state of the search box." })
+  }).pipe($I.annotate("Shown", { description: "The current display and pending search state of the search box." }))
 ) {}
 
 /** The part of a data table the box works with: the search it holds, and the way to ask it for another. */

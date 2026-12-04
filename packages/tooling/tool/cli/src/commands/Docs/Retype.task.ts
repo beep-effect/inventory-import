@@ -18,19 +18,16 @@ import * as Str from "effect/String"
 
 import { CST, isMap, isScalar, parseDocument } from "yaml"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import type { Document } from "./Corpus.schema.ts"
 import { FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Retype.task")
 
 const typeKey = S.NonEmptyString.pipe(S.annotateKey({ description: "A type a document names" }))
 
@@ -50,7 +47,7 @@ export const RetypeFinding = S.TaggedUnion({
     from: S.Array(typeKey).pipe(S.annotateKey({ description: "The types looked for" })),
     to: DocumentTypeName.pipe(S.annotateKey({ description: "The type they would have become" }))
   }
-}).pipe($I.annoteSchema("RetypeFinding", { description: "What docs retype did to the documents" }))
+}).pipe($I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }))
 
 /** The decoded value of `RetypeFinding`. */
 export type RetypeFinding = typeof RetypeFinding.Type

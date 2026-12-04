@@ -145,6 +145,5 @@
   "packages/review/src/SavedProgress/values/StoredFile.value.ts": 2,
   "packages/review/src/SavedProgress/values/StoredReview.value.ts": 2,
   "packages/review/src/SavedProgress/values/StoredStep.value.ts": 2,
-  "packages/review/src/SavedProgress/values/UntickedRows.value.ts": 2,
-  "packages/review/src/internal/identity.ts": 1
+  "packages/review/src/SavedProgress/values/UntickedRows.value.ts": 2
 }

@@ -33,16 +33,13 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import { TryForm, formField, readTry } from "./internal/tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Try.rules")
 
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. `.agents/` holds
@@ -79,7 +76,7 @@ export const TryFinding = S.TaggedUnion({
     )
   }
 }).pipe(
-  $I.annoteSchema("TryFinding", {
+  $I.annotate("TryFinding", {
     description: "No `try` statement is written, or a refusal and each place one is, or why that could not be told"
   })
 )

@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Path.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Path.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Path utilities wrapping `node:path`, mirroring effect's `Path` service
  * interface.
@@ -16,25 +16,24 @@
  * @since 0.0.0
  */
 
-import { defect } from "@beep/identity/Defect";
-import { $UtilsId } from "@beep/identity/packages";
+import { defect } from "@beep/utils/Defect";
+import { $I } from "./internal/identity.ts";
 import { dual, identity } from "effect/Function";
 import * as O from "effect/Option";
 import * as S from "effect/Schema";
 import type * as PlatformPath from "effect/Path";
 
-const $I = $UtilsId.create("Path");
 
 class NodePathUnavailableError extends S.TaggedError<NodePathUnavailableError, { readonly brand: unique symbol }>(
-  $I`NodePathUnavailableError`
+  $I.id("NodePathUnavailableError")
 )(
   "NodePathUnavailableError",
   {
     module: S.tag("node:path"),
   },
-  $I.annoteError<NodePathUnavailableError>("NodePathUnavailableError", {
+  {
     description: "A path helper was called in a runtime without node:path: a Node-only module imported elsewhere.",
-  })
+  }
 ) {}
 
 /**

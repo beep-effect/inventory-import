@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * A staged confirm plan's tenant, import, command, time and generation
  *
@@ -25,7 +27,11 @@ export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonl
     importId: ImportId,
     stagedAt: S.Natural.annotateKey({ description: "Unix milliseconds when this generation was staged" }),
     generation: S.NonEmptyString.annotateKey({ description: "The unique generation assigned by the plan store" })
-  }).annotate({ description: "A staged confirm plan's tenant, import, command, time and generation" })
+  }).pipe(
+    $I.annotate("ExpiringConfirmPlan", {
+      description: "A staged confirm plan's tenant, import, command, time and generation"
+    })
+  )
 ) {}
 
 export declare namespace ExpiringConfirmPlan {
@@ -59,7 +65,9 @@ export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { rea
     take: S.Int.check(S.isBetween({ minimum: 1, maximum: 250 })).annotateKey({
       description: "The maximum number of candidates to read"
     })
-  }).annotate({ description: "One page of staged confirm plans before an expiry cutoff" })
+  }).pipe(
+    $I.annotate("ConfirmPlanExpiryPage", { description: "One page of staged confirm plans before an expiry cutoff" })
+  )
 ) {}
 
 export declare namespace ConfirmPlanExpiryPage {

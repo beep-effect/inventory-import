@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { OlderHeld } from "./OlderHeld.value.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredLine } from "./StoredLine.value.ts"
@@ -30,7 +31,11 @@ export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: uniqu
     seen: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
     held: S.Record(S.String, OlderHeld).pipe(S.OptionFromOptionalKey),
     fileName: S.OptionFromOptionalKey(S.String)
-  }).annotate({ description: "One import's waiting rows as this browser keeps them, current and older forms" })
+  }).pipe(
+    $I.annotate("WaitingEntry", {
+      description: "One import's waiting rows as this browser keeps them, current and older forms"
+    })
+  )
 ) {}
 export declare namespace WaitingEntry {
   export interface Encoded {

@@ -23,6 +23,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
@@ -42,7 +43,7 @@ class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique
     update: S.Boolean,
     item: S.OptionFromNullOr(ItemFields).pipe(S.refine(O.isSome<ItemFields>)),
     ...pictureEnd
-  }).annotate({ description: "A ready row and the item to write in the confirm digest." })
+  }).pipe($I.annotate("ReadyPictureRow", { description: "A ready row and the item to write in the confirm digest." }))
 ) {}
 
 const withoutItem = <Outcome extends Exclude<RowOutcome, "Ready">>(outcome: Outcome) =>
@@ -56,19 +57,29 @@ const withoutItem = <Outcome extends Exclude<RowOutcome, "Ready">>(outcome: Outc
   })
 
 class DecisionPictureRow extends S.Opaque<DecisionPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("Decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
+  withoutItem("Decision").pipe(
+    $I.annotate("DecisionPictureRow", {
+      description: "A reviewed row with the decision outcome in the confirm digest."
+    })
+  )
 ) {}
 
 class CannotPictureRow extends S.Opaque<CannotPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("Cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
+  withoutItem("Cannot").pipe(
+    $I.annotate("CannotPictureRow", { description: "A reviewed row with the cannot outcome in the confirm digest." })
+  )
 ) {}
 
 class OutPictureRow extends S.Opaque<OutPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("Out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
+  withoutItem("Out").pipe(
+    $I.annotate("OutPictureRow", { description: "A reviewed row with the out outcome in the confirm digest." })
+  )
 ) {}
 
 class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("Already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
+  withoutItem("Already").pipe(
+    $I.annotate("AlreadyPictureRow", { description: "A reviewed row with the already outcome in the confirm digest." })
+  )
 ) {}
 
 /**
@@ -83,7 +94,7 @@ class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: un
 export const ConfirmPictureRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReadyPictureRow, DecisionPictureRow, CannotPictureRow, OutPictureRow, AlreadyPictureRow)
 ).pipe(
-  S.annotate({ identifier: "ConfirmPictureRow", description: "One reviewed row captured for the confirm digest." }),
+  $I.annotate("ConfirmPictureRow", { description: "One reviewed row captured for the confirm digest." }),
   S.toTaggedUnion("outcome")
 )
 export type ConfirmPictureRow = typeof ConfirmPictureRow.Type

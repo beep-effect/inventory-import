@@ -17,6 +17,8 @@ import { absentAsNone } from "@beep/schema/Wire"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
 
+import { $I } from "../internal/identity.ts"
+
 /** The text of a kernel id: at most 64 characters, as the kernel bounds it. */
 const IdText = S.String.check(S.isMaxLength(64))
 
@@ -47,7 +49,7 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     agent: AgentRun.pipe(
       absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
     )
-  }).annotate({ description: "The person a command of the catalog's model acts as" })
+  }).pipe($I.annotate("Actor", { description: "The person a command of the catalog's model acts as" }))
 ) {}
 export declare namespace Actor {
   /**

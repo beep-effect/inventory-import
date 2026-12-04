@@ -11,10 +11,9 @@
 import * as Context from "effect/Context"
 import * as Command from "effect/cli/Command"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Laws/Reach.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A law's or a standard's reach: `kit` when `create-beep-app` carries it today, `offered to the kit` when it fits any
@@ -25,7 +24,7 @@ const $I = $RepoCliId.create("commands/Laws/Reach.schema")
  */
 // literal-case: the word people write by hand as `reach:` in a standard's frontmatter
 export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-effect", "own"]).pipe(
-  $I.annoteSchema("Reach", { description: "What another project can take of a law or a standard" })
+  $I.annotate("Reach", { description: "What another project can take of a law or a standard" })
 )
 
 /** The decoded value of `Reach`. */
@@ -51,7 +50,7 @@ export interface LawReachShape {
  *
  * @category annotations
  */
-export class LawReach extends Context.Service<LawReach, LawReachShape>()($I`LawReach`) {}
+export class LawReach extends Context.Service<LawReach, LawReachShape>()($I.id("LawReach")) {}
 
 /**
  * Gives a law's command its reach.

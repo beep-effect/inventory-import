@@ -17,12 +17,10 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { readerOf } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Patches/Patches.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The workspace that holds every patch, from the root: a folder for each patched package, the file bun reads beside
@@ -42,7 +40,7 @@ export const notYetReported = "not yet reported"
 
 // literal-case: the header keys people write in a patch file
 const HeaderField = LiteralKit(["Package", "Applies-to", "Upstream", "Why", "Remove-when", "Test"]).pipe(
-  $I.annoteSchema("HeaderField", { description: "One recognized field of a patch header" })
+  $I.annotate("HeaderField", { description: "One recognized field of a patch header" })
 )
 
 /**
@@ -64,7 +62,7 @@ const HeaderText = S.Trim.check(S.isNonEmpty())
  *
  * @category schemas
  */
-export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique symbol }>($I`PatchHeader`)(
+export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique symbol }>($I.id("PatchHeader"))(
   {
     package: HeaderText.pipe(S.annotateKey({ description: "The dependency's name" })),
     appliesTo: HeaderText.pipe(
@@ -79,7 +77,7 @@ export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique s
       S.annotateKey({ description: "The test that fails without it, from the patches workspace's folder" })
     )
   },
-  $I.annote("PatchHeader", { description: "What a patch applies to, where it is reported, why and until when" })
+  { description: "What a patch applies to, where it is reported, why and until when" }
 ) {}
 
 /** `PatchHeader` as it is written. */
@@ -111,7 +109,7 @@ const PatchRead = S.TaggedUnion({
     touched: touchedPaths
   },
   Absent: { touched: touchedPaths }
-}).pipe($I.annoteSchema("PatchRead", { description: "The header and file paths read from patch text" }))
+}).pipe($I.annotate("PatchRead", { description: "The header and file paths read from patch text" }))
 
 type PatchRead = typeof PatchRead.Type
 
@@ -129,13 +127,13 @@ class PatchFile extends S.Opaque<PatchFile, { readonly brand: unique symbol }>()
     absolute: S.String.pipe(S.annotateKey({ description: "The absolute path to the patch" })),
     text: S.String.pipe(S.annotateKey({ description: "The full patch text" })),
     read: PatchRead
-  }).pipe($I.annoteSchema("PatchFile", { description: "A patch file and what its text names" }))
+  }).pipe($I.annotate("PatchFile", { description: "A patch file and what its text names" }))
 ) {}
 
 const Without = S.TaggedUnion({
   Stopped: { reason: S.String.pipe(S.annotateKey({ description: "Why the package could not be prepared" })) },
   Attempted: { refused: S.Array(PatchFile).pipe(S.annotateKey({ description: "Patches that did not apply" })) }
-}).pipe($I.annoteSchema("Without", { description: "The result of preparing a package with patches left out" }))
+}).pipe($I.annotate("Without", { description: "The result of preparing a package with patches left out" }))
 
 type Without = typeof Without.Type
 export type { Without }
@@ -152,21 +150,21 @@ class PatchSet extends S.Opaque<PatchSet, { readonly brand: unique symbol }>()(
     name: S.String.pipe(S.annotateKey({ description: "The package patch folder name" })),
     built: S.String.pipe(S.annotateKey({ description: "The root-relative combined patch file" })),
     patches: S.Array(PatchFile)
-  }).pipe($I.annoteSchema("PatchSet", { description: "The ordered patches of one package" }))
+  }).pipe($I.annotate("PatchSet", { description: "The ordered patches of one package" }))
 ) {}
 
 class Patches extends S.Opaque<Patches, { readonly brand: unique symbol }>()(
   S.Struct({
     sets: S.Array(PatchSet),
     builtFiles: S.Array(S.String).pipe(S.annotateKey({ description: "Combined patch files from the repository root" }))
-  }).pipe($I.annoteSchema("Patches", { description: "The patch inventory read from the repository" }))
+  }).pipe($I.annotate("Patches", { description: "The patch inventory read from the repository" }))
 ) {}
 
 class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   S.Struct({
     patch: PatchFile,
     said: S.String.pipe(S.annotateKey({ description: "The first line of git’s refusal" }))
-  }).pipe($I.annoteSchema("Refused", { description: "The first patch git could not apply" }))
+  }).pipe($I.annotate("Refused", { description: "The first patch git could not apply" }))
 ) {}
 
 export type { PatchFile, PatchRead, PatchSet, Patches, Refused }
@@ -231,7 +229,7 @@ export const PatchText = S.String.pipe(
     decode: SchemaGetter.transform(patchReadOf),
     encode: SchemaGetter.forbidden(() => "A patch is written by hand, never from what was read of it")
   }),
-  $I.annoteSchema("PatchText", { description: "A patch file's text, read as its header and the paths it touches" })
+  $I.annotate("PatchText", { description: "A patch file's text, read as its header and the paths it touches" })
 )
 
 /** The decoded value of `PatchText`. */
@@ -270,7 +268,9 @@ export const withAppliesTo =
  *
  * @category schemas
  */
-export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: unique symbol }>($I`PatchedManifest`)(
+export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: unique symbol }>(
+  $I.id("PatchedManifest")
+)(
   {
     patchedDependencies: S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "`name@resolution` to the patch file bun applies to it, from the root" }),
@@ -281,7 +281,7 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
-  $I.annote("PatchedManifest", { description: "The root package.json's patched and redirected dependencies" })
+  { description: "The root package.json's patched and redirected dependencies" }
 ) {}
 
 /**
@@ -293,7 +293,7 @@ export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique 
   S.Struct({
     package: S.String.pipe(S.annotateKey({ description: "The package, its scope included" })),
     appliesTo: S.String.pipe(S.annotateKey({ description: "The resolution its patches apply to" }))
-  }).pipe($I.annoteSchema("PatchTarget", { description: "The package and resolution a patchedDependencies key names" }))
+  }).pipe($I.annotate("PatchTarget", { description: "The package and resolution a patchedDependencies key names" }))
 ) {}
 
 /** The encoded value of `PatchTarget`, written out. */
@@ -333,7 +333,7 @@ export const PatchKey = S.String.pipe(
     ),
     encode: SchemaGetter.transform(patchKeyText)
   }),
-  $I.annoteSchema("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
+  $I.annotate("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
 )
 
 /** The decoded value of `PatchKey`. */
@@ -355,7 +355,7 @@ export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec
     decode: SchemaGetter.transform(Str.slice("file:".length)),
     encode: SchemaGetter.transform((path: string) => `file:${path}`)
   }),
-  $I.annoteSchema("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
+  $I.annotate("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
 )
 
 /** The decoded value of `FileSpec`. */
@@ -379,13 +379,13 @@ export declare namespace PatchedManifest {
  *
  * @category schemas
  */
-export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>($I`TestRun`)(
+export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>($I.id("TestRun"))(
   {
     numTotalTests: S.Int.pipe(S.annotateKey({ description: "How many tests the run found" })),
     numPassedTests: S.Int.pipe(S.annotateKey({ description: "How many of them passed" })),
     numFailedTests: S.Int.pipe(S.annotateKey({ description: "How many of them failed" }))
   },
-  $I.annote("TestRun", { description: "The counts of a vitest run, from its JSON report" })
+  { description: "The counts of a vitest run, from its JSON report" }
 ) {}
 
 /** `TestRun` as it is written. */

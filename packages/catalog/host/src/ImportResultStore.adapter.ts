@@ -39,12 +39,15 @@ import {
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
+import { $I } from "./internal/identity.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String }).annotate({
-    description: "One organization's import, as a read names it"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String }).pipe(
+    $I.annotate("ResultAsked", {
+      description: "One organization's import, as a read names it"
+    })
+  )
 ) {}
 
 // The columns are named as the result names them (`confirmedByName AS importedBy`), so the row is the result's own
@@ -55,13 +58,19 @@ class NewestRow extends S.Opaque<NewestRow, { readonly brand: unique symbol }>()
     importedBy: WritingResult.fields.importedBy,
     importedAt: D1Instant,
     created: S.OptionFromNullOr(S.Int)
-  }).annotate({ description: "An import's newest confirm: its id, who and when, and whether its counts are written" })
+  }).pipe(
+    $I.annotate("NewestRow", {
+      description: "An import's newest confirm: its id, who and when, and whether its counts are written"
+    })
+  )
 ) {}
 
 class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String, batch: S.String }).annotate({
-    description: "One organization's import and the confirm the Result step shows"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String, batch: S.String }).pipe(
+    $I.annotate("InForce", {
+      description: "One organization's import and the confirm the Result step shows"
+    })
+  )
 ) {}
 
 /**

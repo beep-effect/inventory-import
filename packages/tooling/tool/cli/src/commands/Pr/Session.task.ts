@@ -23,10 +23,10 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { readerOf } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { Harness, NamedSlug, SessionFacts, SessionKey, Title } from "./Provenance.schema.ts"
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
@@ -44,7 +44,7 @@ class Detected extends S.Opaque<Detected, { readonly brand: unique symbol }>()(
     titles: S.Boolean.pipe(S.annotateKey({ description: "Whether this clone publishes session titles" })),
     notes: S.Array(S.String).pipe(S.annotateKey({ description: "Session lookup diagnostics in reporting order" }))
   }).pipe(
-    $RepoCliId.create("commands/Pr/Session.task").annoteSchema("Detected", {
+    $I.annotate("Detected", {
       description: "The detected session facts, title setting and lookup diagnostics"
     })
   )

@@ -17,9 +17,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { Agreement } from "@beep/agent-record-model/Outcome"
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import {
   DocumentDay,
   DocumentPath,
@@ -31,8 +31,6 @@ import {
 } from "../Docs/FrontmatterValue.schema.ts"
 import { GovernsLine } from "../Laws/Comments.schema.ts"
 
-const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
-
 const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
 const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the file as it is now" }))
 
@@ -43,7 +41,7 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
  */
 // literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
-  $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
+  $I.annotate("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
 )
 
 /** The decoded value of `LogName`. */
@@ -65,7 +63,7 @@ export const PacketFolder = S.String.pipe(
     decode: SchemaGetter.transform(Str.replace(/\/+$/, "")),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annoteSchema("PacketFolder", { description: "A packet's folder, without a closing slash" })
+  $I.annotate("PacketFolder", { description: "A packet's folder, without a closing slash" })
 )
 
 /** The decoded value of `PacketFolder`. */
@@ -83,7 +81,7 @@ export declare namespace PacketFolder {
  */
 // literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
-  $I.annoteSchema("DecisionState", { description: "Open, answered, or superseded by a later decision" })
+  $I.annotate("DecisionState", { description: "Open, answered, or superseded by a later decision" })
 )
 
 /**
@@ -120,7 +118,7 @@ export const DecisionId = S.String.check(
   S.makeFilter((id: string) => !Str.endsWith(".md")(id), {
     expected: "a decision's path without its .md"
   })
-).pipe($I.annoteSchema("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
+).pipe($I.annotate("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
 
 /** The decoded value of `DecisionId`. */
 export type DecisionId = typeof DecisionId.Type
@@ -136,7 +134,7 @@ export const ConfirmedDecisions = S.NonEmptyArray(
 )
   .check(S.isUnique())
   .pipe(
-    $I.annoteSchema("ConfirmedDecisions", {
+    $I.annotate("ConfirmedDecisions", {
       description: "One or more distinct whole decisions confirmed by this answer"
     })
   )
@@ -159,7 +157,7 @@ export declare namespace ConfirmedDecisions {
  */
 export const PartName = S.String.check(
   S.isPattern(/\S/, { expected: "a part named in words, not empty and not only white space" })
-).pipe($I.annoteSchema("PartName", { description: "The name of one part of a decision, in the writer's words" }))
+).pipe($I.annotate("PartName", { description: "The name of one part of a decision, in the writer's words" }))
 
 /** The decoded value of `PartName`. */
 export type PartName = typeof PartName.Type
@@ -181,7 +179,7 @@ export class DecisionReference extends S.Opaque<DecisionReference, { readonly br
     part: S.Option(PartName).pipe(
       S.annotateKey({ description: "The part of it named, in the writer's words; none for the whole decision" })
     )
-  }).pipe($I.annoteSchema("DecisionReference", { description: "A decision named whole, or one part of it" }))
+  }).pipe($I.annotate("DecisionReference", { description: "A decision named whole, or one part of it" }))
 ) {}
 
 /** The document file named by a decoded decision reference. */
@@ -228,7 +226,7 @@ export const DecisionReferenceFromString = S.String.pipe(
         })
     })
   ),
-  $I.annoteSchema("DecisionReferenceFromString", { description: "A decision named as <id> or <id>#<part>" })
+  $I.annotate("DecisionReferenceFromString", { description: "A decision named as <id> or <id>#<part>" })
 )
 
 /** The decoded value of `DecisionReferenceFromString`. */
@@ -247,7 +245,7 @@ export declare namespace DecisionReferenceFromString {
 export const DecisionReferences = S.NonEmptyArray(
   DecisionReferenceFromString.pipe(S.annotateKey({ description: "One decision named, whole or a part of it" }))
 ).pipe(
-  $I.annoteSchema("DecisionReferences", {
+  $I.annotate("DecisionReferences", {
     description: "A list of one decision named or more",
     message: "Expected a YAML list of decisions, one a line, each its path from the root without .md"
   })
@@ -270,7 +268,7 @@ export declare namespace DecisionReferences {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
-  $I.annoteSchema("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
+  $I.annotate("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
 )
 
 /** The decoded value of `LinkKey`. */
@@ -290,7 +288,7 @@ export declare namespace LinkKey {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const UnfrozenKey = LiteralKit(["governs"]).pipe(
-  $I.annoteSchema("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
+  $I.annotate("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
 )
 
 /** The decoded value of `UnfrozenKey`. */
@@ -309,7 +307,7 @@ export declare namespace UnfrozenKey {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
-  $I.annoteSchema("WhoChose", {
+  $I.annotate("WhoChose", {
     description: "Who chose the answer: benjamin, or the orchestrator under delegation",
     message: "Expected benjamin or orchestrator"
   })
@@ -332,7 +330,7 @@ export declare namespace WhoChose {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
-  $I.annoteSchema("HowAsked", {
+  $I.annotate("HowAsked", {
     description: "How the question was put: dialog, chat or delegated",
     message: "Expected dialog, chat or delegated"
   })
@@ -354,7 +352,7 @@ export declare namespace HowAsked {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended", "answer"]).pipe(
-  $I.annoteSchema("ChoiceKey", {
+  $I.annotate("ChoiceKey", {
     description: "A key saying who chose: chose, asked, options, recommended or answer"
   })
 )
@@ -381,7 +379,7 @@ export const ChoiceText = S.String.pipe(
     S.isPattern(/\S/, { expected: "text, not empty and not only white space (quote a label YAML reads as a number)" })
   )
   .pipe(
-    $I.annoteSchema("ChoiceText", {
+    $I.annotate("ChoiceText", {
       description: "An option's label or an answer: text that is not blank",
       message: "Expected text, not empty and not only white space (quote a label YAML reads as a number)"
     })
@@ -412,7 +410,7 @@ export const OfferedOptions = S.NonEmptyArray(
       expected: "labels that are each different"
     })
   ),
-  $I.annoteSchema("OfferedOptions", {
+  $I.annotate("OfferedOptions", {
     description: "The labels of the options offered, each different",
     message: "Expected a YAML list of the labels offered, one a line, each different and not blank"
   })
@@ -441,7 +439,7 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
     answer: S.Option(ChoiceText).pipe(
       S.annotateKey({ description: "The option chosen, or Benjamin's own words outside the options" })
     )
-  }).pipe($I.annoteSchema("Choice", { description: "The five who-chose fields of one decision, each as given" }))
+  }).pipe($I.annotate("Choice", { description: "The five who-chose fields of one decision, each as given" }))
 ) {}
 
 /** The encoded value of `Choice`, written out. */
@@ -562,7 +560,7 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.withConstructorDefault(Effect.succeedNone)
     ),
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
+  }).pipe(closedFields, $I.annotate("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
 ) {}
 
 /** The encoded value of `DecisionFrontmatter`, written out. */
@@ -595,14 +593,14 @@ export declare namespace DecisionFrontmatter {
  *
  * @category schemas
  */
-export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I`Decision`)(
+export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I.id("Decision"))(
   {
     file: fileKey,
     title: DecisionFrontmatter.fields.title,
     date: DecisionFrontmatter.fields.date,
     state: DecisionFrontmatter.fields.state
   },
-  $I.annote("Decision", { description: "One decision file: its title, date and state" })
+  { description: "One decision file: its title, date and state" }
 ) {}
 
 /**
@@ -632,7 +630,7 @@ export class Wanted extends S.Opaque<Wanted, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "The entries its superseded_by: must hold, as written" })
     ),
     whole: S.Boolean.pipe(S.annotateKey({ description: "Whether one entry names the whole decision" }))
-  }).pipe($I.annoteSchema("Wanted", { description: "The marks one old decision is to carry" }))
+  }).pipe($I.annotate("Wanted", { description: "The marks one old decision is to carry" }))
 ) {}
 
 /** The encoded value of `Wanted`, written out. */
@@ -660,7 +658,7 @@ export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "Whether the confirmation list uses quoted YAML scalars" })
     ),
     type: S.Option(S.String).pipe(S.annotateKey({ description: "What its type: says, when it says one" }))
-  }).pipe($I.annoteSchema("Linked", { description: "A decision file read for its links" }))
+  }).pipe($I.annotate("Linked", { description: "A decision file read for its links" }))
 ) {}
 
 /** The encoded value of `Linked`, written out. */
@@ -683,7 +681,7 @@ export class LinkEntry extends S.Opaque<LinkEntry, { readonly brand: unique symb
   S.Struct({
     reference: DecisionReference.pipe(S.annotateKey({ description: "The decision the entry names" })),
     line: lineKey
-  }).pipe($I.annoteSchema("LinkEntry", { description: "An entry of a link field, with the line of its key" }))
+  }).pipe($I.annotate("LinkEntry", { description: "An entry of a link field, with the line of its key" }))
 ) {}
 
 /** The encoded value of `LinkEntry`, written out. */
@@ -707,7 +705,7 @@ export class SupersessionEnd extends S.Opaque<SupersessionEnd, { readonly brand:
     whole: S.Boolean.pipe(S.annotateKey({ description: "Whether the entry names the whole old decision" })),
     by: S.String.pipe(S.annotateKey({ description: "The new decision's file, from the root" })),
     line: lineKey
-  }).pipe($I.annoteSchema("SupersessionEnd", { description: "One end of a supersession" }))
+  }).pipe($I.annotate("SupersessionEnd", { description: "One end of a supersession" }))
 ) {}
 
 /** The encoded value of `SupersessionEnd`, written out. */
@@ -731,7 +729,7 @@ export class MaskedBody extends S.Opaque<MaskedBody, { readonly brand: unique sy
   S.Struct({
     first: lineKey,
     lines: S.Array(S.String).pipe(S.annotateKey({ description: "The body's lines, each destination masked" }))
-  }).pipe($I.annoteSchema("MaskedBody", { description: "A body as the freeze compares it" }))
+  }).pipe($I.annotate("MaskedBody", { description: "A body as the freeze compares it" }))
 ) {}
 
 /** The encoded value of `MaskedBody`, written out. */
@@ -750,7 +748,7 @@ export declare namespace MaskedBody {
  */
 // literal-case: field names and values people write in decision frontmatter
 export const LegacyKey = LiteralKit(["supersedes"]).pipe(
-  $I.annoteSchema("LegacyKey", { description: "A key whose value written before the freeze is kept" })
+  $I.annotate("LegacyKey", { description: "A key whose value written before the freeze is kept" })
 )
 
 /** The decoded value of `LegacyKey`. */
@@ -777,7 +775,7 @@ export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique 
       S.annotateKey({ description: "The day it was written, as YYYY-MM-DD" })
     ),
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it stays" }))
-  }).pipe($I.annoteSchema("LegacyValue", { description: "A value written before the freeze, kept as it was" }))
+  }).pipe($I.annotate("LegacyValue", { description: "A value written before the freeze, kept as it was" }))
 ) {}
 
 /** The encoded value of `LegacyValue`, written out. */
@@ -858,7 +856,7 @@ export const DecisionsFinding = S.TaggedUnion({
       S.annotateKey({ description: "How many entries of supersedes: name a decision whose superseded_by: answers" })
     )
   }
-}).pipe($I.annoteSchema("DecisionsFinding", { description: "What docs check finds of the decisions and the logs" }))
+}).pipe($I.annotate("DecisionsFinding", { description: "What docs check finds of the decisions and the logs" }))
 
 /**
  * The decoded value of `DecisionsFinding`.
@@ -944,7 +942,7 @@ export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly bran
     ),
     claims: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of supersedes:, as an end" })),
     marks: S.Array(SupersessionEnd).pipe(S.annotateKey({ description: "Each entry of superseded_by:, as an end" }))
-  }).pipe($I.annoteSchema("SupersessionEnds", { description: "Both ends of every supersession the files write" }))
+  }).pipe($I.annotate("SupersessionEnds", { description: "Both ends of every supersession the files write" }))
 ) {}
 
 /** The encoded value of `SupersessionEnds`, written out. */
@@ -1014,7 +1012,7 @@ export const FreezeFinding = S.TaggedUnion({
   Held: {
     decisions: S.Int.pipe(S.annotateKey({ description: "How many answered decisions this branch changes, each held" }))
   }
-}).pipe($I.annoteSchema("FreezeFinding", { description: "What the freeze finds of the decisions main holds" }))
+}).pipe($I.annotate("FreezeFinding", { description: "What the freeze finds of the decisions main holds" }))
 
 /**
  * The decoded value of `FreezeFinding`.
@@ -1135,7 +1133,7 @@ export const ChoiceFinding = S.TaggedUnion({
       S.annotateKey({ description: "How many decisions carry a who-chose field, each in shape" })
     )
   }
-}).pipe($I.annoteSchema("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
+}).pipe($I.annotate("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
 
 /**
  * The decoded value of `ChoiceFinding`.
@@ -1244,7 +1242,7 @@ export class ChoiceRow extends S.Opaque<ChoiceRow, { readonly brand: unique symb
     file: fileKey,
     title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
     choice: Choice.pipe(S.annotateKey({ description: "Its who-chose fields, each as given" }))
-  }).pipe($I.annoteSchema("ChoiceRow", { description: "One answered decision with its who-chose fields" }))
+  }).pipe($I.annotate("ChoiceRow", { description: "One answered decision with its who-chose fields" }))
 ) {}
 
 /** The encoded value of `ChoiceRow`, written out. */
@@ -1282,7 +1280,7 @@ export const SupersedeFinding = S.TaggedUnion({
     file: fileKey
   },
   Nothing: {}
-}).pipe($I.annoteSchema("SupersedeFinding", { description: "What decisions supersede did" }))
+}).pipe($I.annotate("SupersedeFinding", { description: "What decisions supersede did" }))
 
 /**
  * The decoded value of `SupersedeFinding`.
@@ -1327,7 +1325,7 @@ export const MoveFinding = S.TaggedUnion({
   },
   Restored: { file: fileKey },
   Nothing: {}
-}).pipe($I.annoteSchema("MoveFinding", { description: "What decisions move did with one frozen log" }))
+}).pipe($I.annotate("MoveFinding", { description: "What decisions move did with one frozen log" }))
 
 /**
  * The decoded value of `MoveFinding`.
@@ -1355,7 +1353,7 @@ export declare namespace MoveFinding {
  * @category schemas
  */
 export const Frozen = S.Record(S.String, S.String).pipe(
-  $I.annoteSchema("Frozen", { description: "Each frozen log with the SHA-256 of its bytes" })
+  $I.annotate("Frozen", { description: "Each frozen log with the SHA-256 of its bytes" })
 )
 
 /**
@@ -1386,7 +1384,7 @@ export const DecisionFile = S.String.check(
   S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
     expected: "a file of a decisions/ folder, not its index.md"
   })
-).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
+).pipe($I.annotate("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
 
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type
@@ -1405,7 +1403,7 @@ export declare namespace DecisionFile {
  */
 export const DecisionFileName = S.String.check(
   S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })
-).pipe($I.annoteSchema("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
+).pipe($I.annotate("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
 
 /** The decoded value of `DecisionFileName`. */
 export type DecisionFileName = typeof DecisionFileName.Type

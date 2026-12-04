@@ -8,10 +8,16 @@ import * as S from "effect/Schema"
 
 import type { AnyFormApi } from "@tanstack/react-form"
 
+import { $I } from "../../src/internal/identity.ts"
+
 /** A form's submit refused with an error of its own rather than settling. */
-export class SubmitFailed extends S.TaggedError<SubmitFailed, { readonly brand: unique symbol }>()("SubmitFailed", {
-  cause: S.Defect({ includeStack: true })
-}) {}
+export class SubmitFailed extends S.TaggedError<SubmitFailed, { readonly brand: unique symbol }>($I.id("SubmitFailed"))(
+  "SubmitFailed",
+  {
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "The form's submit returned an error" }
+) {}
 
 export declare namespace SubmitFailed {
   export interface Encoded {
@@ -21,9 +27,13 @@ export declare namespace SubmitFailed {
 }
 
 /** The browser's digest of a file's bytes failed. */
-export class DigestFailed extends S.TaggedError<DigestFailed, { readonly brand: unique symbol }>()("DigestFailed", {
-  cause: S.Defect({ includeStack: true })
-}) {}
+export class DigestFailed extends S.TaggedError<DigestFailed, { readonly brand: unique symbol }>($I.id("DigestFailed"))(
+  "DigestFailed",
+  {
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "The browser could not compute the file's digest" }
+) {}
 
 export declare namespace DigestFailed {
   export interface Encoded {
@@ -44,12 +54,15 @@ export const sha256 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<ArrayBuffe
   })
 
 /** A module a test loads after resetting the module graph failed to resolve or to evaluate. */
-export class ModuleNotLoaded extends S.TaggedError<ModuleNotLoaded, { readonly brand: unique symbol }>()(
+export class ModuleNotLoaded extends S.TaggedError<ModuleNotLoaded, { readonly brand: unique symbol }>(
+  $I.id("ModuleNotLoaded")
+)(
   "ModuleNotLoaded",
   {
     module: S.String,
     cause: S.Defect({ includeStack: true })
-  }
+  },
+  { description: "A module the test imports on demand could not be loaded" }
 ) {}
 
 export declare namespace ModuleNotLoaded {

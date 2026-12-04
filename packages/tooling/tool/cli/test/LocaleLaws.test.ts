@@ -195,7 +195,7 @@ describe("locale laws", () => {
 
   it("reads annotation arguments and physical utilities without counting message fields or logical utilities", () => {
     const source =
-      'import * as S from "effect/Schema"; import { $RepoCliId } from "@beep/identity/packages"; const $I = $RepoCliId.create("X"); S.Struct({ message: S.String }); S.isMinLength(2, { message: "too short" }); $I.annoteSchema("X", { message: "X" })'
+      'import * as S from "effect/Schema"; import { $I } from "../internal/identity.ts"; S.Struct({ message: S.String }); S.isMinLength(2, { message: "too short" }); $I.annotate("X", { message: "X" })'
     expect(foundIn(readListed({ file, source }, messageSpec.offsets))).toEqual([1, 1])
     const classes = "const styles = `hover:-mr-2 ${active} md:text-left border-r rounded-tl-lg ps-2 text-end`"
     expect(foundIn(readListed({ file, source: classes }, directionSpec.offsets))).toEqual([1, 1, 1, 1])

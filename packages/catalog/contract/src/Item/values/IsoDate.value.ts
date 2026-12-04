@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 
 import { CalendarDay, calendarDayFromParts } from "@beep/schema/LocalDate"
 
+import { $I } from "../../internal/identity.ts"
+
 // `CalendarDay` (@beep/schema) decides which days exist, from year 1 to 9999. The import also refuses a year before
 // 1000: a file's 0024-03-04 is a typo, not a day of the first century (2026-12-03, "a calendar day goes to @beep/schema
 // upstream first").
@@ -26,19 +28,26 @@ const isDayFromYear1000 = (input: unknown): input is string => isCalendarDay(inp
 const movedPastYear1000 = (day: string): string =>
   yearOf(day) >= firstYear ? day : `${yearOf(day) + 2000}${Str.slice(4)(day)}`
 
-const DayFromYear1000 = S.declare(isDayFromYear1000, {
-  identifier: "DayFromYear1000",
-  description: "A day on the calendar from year 1000",
-  expected: "a day on the calendar from year 1000, written year-month-day",
-  toCodecArbitrary: () =>
-    S.link<string>()(CalendarDay, {
-      decode: SchemaGetter.transform(movedPastYear1000),
-      encode: SchemaGetter.forbiddenEncoding
-    })
-})
+const DayFromYear1000 = S.declare(isDayFromYear1000).pipe(
+  $I.annotate("DayFromYear1000", {
+    description: "A day on the calendar from year 1000",
+    expected: "a day on the calendar from year 1000, written year-month-day",
+    toCodecArbitrary: () =>
+      S.link<string>()(CalendarDay, {
+        decode: SchemaGetter.transform(movedPastYear1000),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
+)
 
 /** A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database. */
-export const IsoDate = CalendarDay.pipe(S.decodeTo(DayFromYear1000))
+export const IsoDate = CalendarDay.pipe(
+  S.decodeTo(DayFromYear1000),
+  $I.annotate("IsoDate", {
+    description:
+      "A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database."
+  })
+)
 /** The decoded value of `IsoDate`. */
 export type IsoDate = typeof IsoDate.Type
 /** The encoded value of `IsoDate`, written out. */

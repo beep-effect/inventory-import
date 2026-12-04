@@ -8,6 +8,8 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $I } from "../../internal/identity.ts"
+
 const limit = 80
 
 /** A bounded prefix and original length retained for a long input cell. */
@@ -19,7 +21,7 @@ export class CellExcerpt extends S.Opaque<CellExcerpt, { readonly brand: unique 
     length: S.Int.check(S.isGreaterThan(limit)).annotateKey({
       description: "Length of the whole original cell in UTF-16 units"
     })
-  }).annotate({ identifier: "CellExcerpt", description: "A long source cell cited by a stored reason or proposal" })
+  }).pipe($I.annotate("CellExcerpt", { description: "A long source cell cited by a stored reason or proposal" }))
 ) {}
 export declare namespace CellExcerpt {
   /** The prefix and original length written in place of a long cell. */
@@ -30,7 +32,9 @@ export declare namespace CellExcerpt {
 }
 
 /** A cell value retained in full or as an excerpt for later explanation. */
-export const CaseText = S.Union([S.String, CellExcerpt])
+export const CaseText = S.Union([S.String, CellExcerpt]).pipe(
+  $I.annotate("CaseText", { description: "A cell value retained in full or as an excerpt for later explanation." })
+)
 export type CaseText = typeof CaseText.Type
 export declare namespace CaseText {
   /** A complete cell string or its stored excerpt. */

@@ -216,12 +216,12 @@ const firstText =
 // The schemas' names as each was made before any moved: a moved file keeps the identity it had.
 describe("the names of the stored schemas", () => {
   it("are those of the saved progress, as first written", () => {
-    expect(S.resolveAnnotations(StoredStep)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredStep")
-    expect(S.resolveAnnotations(StoredReview)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredReview")
-    expect(S.resolveAnnotations(StoredFile)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredFile")
-    expect(S.resolveAnnotations(ProgressStep)?.identifier).toBe("@beep/inventory/review/SavedProgress/ProgressStep")
-    expect(S.resolveAnnotations(UntickedRows)?.identifier).toBe("@beep/inventory/review/SavedProgress/UntickedRows")
-    expect(S.resolveAnnotations(SavedProgress)?.identifier).toBe("@beep/inventory/review/SavedProgress/SavedProgress")
+    expect(S.resolveAnnotations(StoredStep)?.identifier).toBe("@inventory/review/StoredStep")
+    expect(S.resolveAnnotations(StoredReview)?.identifier).toBe("@inventory/review/StoredReview")
+    expect(S.resolveAnnotations(StoredFile)?.identifier).toBe("@inventory/review/StoredFile")
+    expect(S.resolveAnnotations(ProgressStep)?.identifier).toBe("@inventory/review/ProgressStep")
+    expect(S.resolveAnnotations(UntickedRows)?.identifier).toBe("@inventory/review/UntickedRows")
+    expect(S.resolveAnnotations(SavedProgress)?.identifier).toBe("@inventory/review/SavedProgress")
   })
 
   it("are those of a decision as a draft stores it, as first written in ReviewDecision.schema.ts", () => {
@@ -235,13 +235,13 @@ describe("the names of the stored schemas", () => {
       [DecisionFlags, "DecisionFlags"],
       [ReviewDecisionFromFlags, "ReviewDecisionFromFlags"]
     ] as const)
-      expect(S.resolveAnnotations(schema)?.identifier).toBe(`@beep/inventory/review/ReviewDecision/${name}`)
+      expect(S.resolveAnnotations(schema)?.identifier).toBe(`@inventory/review/${name}`)
   })
 
   it("are those the counts' starts and a row's completed text had under internal/", () => {
-    expect(S.resolveAnnotations(CountStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/CountStart")
-    expect(S.resolveAnnotations(FacetStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/FacetStart")
-    expect(S.resolveAnnotations(TotalCells)?.identifier).toBe("@beep/inventory/review/ReviewDraft/TotalCells")
+    expect(S.resolveAnnotations(CountStart)?.identifier).toBe("@inventory/review/CountStart")
+    expect(S.resolveAnnotations(FacetStart)?.identifier).toBe("@inventory/review/FacetStart")
+    expect(S.resolveAnnotations(TotalCells)?.identifier).toBe("@inventory/review/TotalCells")
   })
 
   it("are those of the review's shapes, as first written in ReviewRegion.schema.ts and internal/schema/", () => {
@@ -306,25 +306,20 @@ describe("the names of the stored schemas", () => {
       [ReviewWords, "ReviewWords"]
     ] as const
     expect(A.map(shapes, ([schema]) => S.resolveAnnotations(schema)?.identifier)).toEqual(
-      A.map(shapes, ([, name]) => `@beep/inventory/review/ReviewRegion/${name}`)
+      A.map(shapes, ([, name]) => `@inventory/review/${name}`)
     )
-    expect(S.resolveAnnotations(Layout)?.identifier).toBe("@beep/inventory/review/parts/Layout")
-    expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@beep/inventory/review/parts/ListMode")
+    expect(S.resolveAnnotations(Layout)?.identifier).toBe("@inventory/review/Layout")
+    expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@inventory/review/ListMode")
     // The row height's, as `Density.atoms.ts` gave it before it moved to `Grid/values/Density.value.ts`.
-    expect(S.resolveAnnotations(Density)?.identifier).toBe("@beep/inventory/review/Density/Density")
+    expect(S.resolveAnnotations(Density)?.identifier).toBe("@inventory/review/Density")
     // A phone queue's place and card, as `internal/ReviewQueue.tsx` gave them before they moved to `Queue/values/`.
-    expect(S.resolveAnnotations(Place)?.identifier).toBe("@beep/inventory/review/ReviewQueue/Place")
-    expect(S.resolveAnnotations(Card)?.identifier).toBe("@beep/inventory/review/ReviewQueue/Card")
+    expect(S.resolveAnnotations(Place)?.identifier).toBe("@inventory/review/Place")
+    expect(S.resolveAnnotations(Card)?.identifier).toBe("@inventory/review/Card")
   })
 
   it("hold a phone's queue to a group or a row, the two cases of Entry it was first built from", () => {
-    expect(
-      S.toJsonSchemaDocument(QueueEntry).definitions["@beep/inventory/review/ReviewRegion/QueueEntry"]
-    ).toMatchObject({
-      anyOf: [
-        { $ref: "#/$defs/@beep~1inventory~1review~1ReviewRegion~1GroupEntry" },
-        { $ref: "#/$defs/@beep~1inventory~1review~1ReviewRegion~1RowEntry" }
-      ]
+    expect(S.toJsonSchemaDocument(QueueEntry).definitions["@inventory/review/QueueEntry"]).toMatchObject({
+      anyOf: [{ $ref: "#/$defs/@inventory~1review~1GroupEntry" }, { $ref: "#/$defs/@inventory~1review~1RowEntry" }]
     })
   })
 })

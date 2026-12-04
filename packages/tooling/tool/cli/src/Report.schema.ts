@@ -11,12 +11,10 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CheckFailed } from "./Cli.errors.ts"
-
-const $I = $RepoCliId.create("Report.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Where a line goes: `Out` is standard output, `Err` standard error.
@@ -24,7 +22,7 @@ const $I = $RepoCliId.create("Report.schema")
  * @category schemas
  */
 export const Stream = LiteralKit(["Out", "Err"]).pipe(
-  $I.annoteSchema("Stream", { description: "Standard output or standard error" })
+  $I.annotate("Stream", { description: "Standard output or standard error" })
 )
 
 /** The decoded value of `Stream`. */
@@ -40,12 +38,12 @@ export declare namespace Stream {
  *
  * @category schemas
  */
-export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I`Line`)(
+export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id("Line"))(
   {
     to: Stream.pipe(S.annotateKey({ description: "Standard output or standard error" })),
     text: S.String.pipe(S.annotateKey({ description: "The text of the line, without its final line break" }))
   },
-  $I.annote("Line", { description: "One printed line and the stream it goes to" })
+  { description: "One printed line and the stream it goes to" }
 ) {}
 
 /** The encoded value of `Line`, written out. */
@@ -61,12 +59,12 @@ export declare namespace Line {
  *
  * @category schemas
  */
-export class Report extends S.Class<Report, { readonly brand: unique symbol }>($I`Report`)(
+export class Report extends S.Class<Report, { readonly brand: unique symbol }>($I.id("Report"))(
   {
     lines: S.Array(Line).pipe(S.annotateKey({ description: "The lines to print, in order" })),
     failed: S.Boolean.pipe(S.annotateKey({ description: "Whether the rule found a problem: the exit code is then 1" }))
   },
-  $I.annote("Report", { description: "The lines a rule prints and whether it failed" })
+  { description: "The lines a rule prints and whether it failed" }
 ) {}
 
 /** The encoded value of `Report`, written out. */

@@ -6,9 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Docs/Questions.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** An empty answer can be required; an inventory answer is reported as it grows. */
 export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly brand: unique symbol }>()(
@@ -16,7 +14,7 @@ export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly br
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The identifier printed with this question" })),
     wording: S.NonEmptyString.pipe(S.annotateKey({ description: "What the graph must answer" })),
     expectEmpty: S.Boolean.pipe(S.annotateKey({ description: "Whether a row in the answer fails the check" }))
-  }).pipe($I.annoteSchema("KnowledgeQuestion", { description: "A saved question about the documents" }))
+  }).pipe($I.annotate("KnowledgeQuestion", { description: "A saved question about the documents" }))
 ) {}
 
 /** The written form of a question. */

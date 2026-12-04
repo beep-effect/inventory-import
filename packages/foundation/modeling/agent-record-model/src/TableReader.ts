@@ -12,9 +12,7 @@ import * as S from "effect/Schema"
 import type { TableUnreadable } from "./AgentRecord.errors.ts"
 import type { WitnessRow } from "./Witness.schema.ts"
 import { WitnessTable } from "./Witness.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("TableReader")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A table, and the days of its partitions to read; no days reads them all.
@@ -32,7 +30,7 @@ export class TableRequest extends S.Opaque<TableRequest, { readonly brand: uniqu
       S.annotateKey({ description: "The last day to read, when the read is bounded" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("TableRequest", { description: "A table, and the days of it to read" }))
+  }).pipe($I.annotate("TableRequest", { description: "A table, and the days of it to read" }))
 ) {}
 
 /** `TableRequest` on the wire. */
@@ -59,4 +57,4 @@ export interface TableReaderShape {
  *
  * @category services
  */
-export class TableReader extends Context.Service<TableReader, TableReaderShape>()($I`TableReader`) {}
+export class TableReader extends Context.Service<TableReader, TableReaderShape>()($I.id("TableReader")) {}

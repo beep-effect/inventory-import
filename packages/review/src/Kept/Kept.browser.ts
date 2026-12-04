@@ -15,11 +15,9 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore"
 
 import { storageText } from "@beep/browser/Storage"
 
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 
 // The identity this reading had in `internal/browser.ts`, kept byte for byte: its schema's identifier is
-// `@beep/inventory/review/browser/StorageText`.
-const $I = $ReviewId.create("browser")
 const encodeJsonString = S.encodeResult(S.fromJsonString(S.String))
 const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/))
 const StorageText = S.String.pipe(
@@ -31,7 +29,7 @@ const StorageText = S.String.pipe(
     ),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annoteSchema("StorageText", {
+  $I.annotate("StorageText", {
     description: "Browser storage text with legacy bare words normalized to JSON strings"
   })
 )

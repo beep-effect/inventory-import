@@ -28,21 +28,27 @@ import type { MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/v
 import type { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
 import type { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
+import { $I } from "../../src/internal/identity.ts"
+
 export type Value = O.Option<SavedDecisions[string]>
 
 export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = LiteralKit(["A", "B", "C"]).annotate({ description: "A row of the simulated import" })
+const Row = LiteralKit(["A", "B", "C"]).pipe($I.annotate("OracleRow", { description: "A row of the simulated import" }))
 /** True for one of the world's rows. */
 export const isRow = S.is(Row)
-const To = LiteralKit(["Out", "Kept", "Accepted", "AcceptedOut", "Empty", "Nothing"]).annotate({
-  description: "A decision the model can make on a row"
-})
+const To = LiteralKit(["Out", "Kept", "Accepted", "AcceptedOut", "Empty", "Nothing"]).pipe(
+  $I.annotate("OracleTo", {
+    description: "A decision the model can make on a row"
+  })
+)
 type To = typeof To.Type
 /** Which of the saves out: the one the draft waits for, or an earlier one it no longer does. */
-const Which = LiteralKit(["First", "Last"]).annotate({ description: "Which in-flight save the simulated server sees" })
+const Which = LiteralKit(["First", "Last"]).pipe(
+  $I.annotate("OracleWhich", { description: "Which in-flight save the simulated server sees" })
+)
 
 /** Everything that can happen, in any order. */
 export const Command = S.TaggedUnion({
@@ -318,9 +324,11 @@ export const change: {
 } = dual(2, (row: string, to: To): RowChanges => ({ [row]: valueOf(to) }))
 
 /** Who wrote a decision the server holds. */
-export const Writer = LiteralKit(["ThisTab", "AnotherTab", "SomebodyElse"]).annotate({
-  description: "Who wrote the decision in the model"
-})
+export const Writer = LiteralKit(["ThisTab", "AnotherTab", "SomebodyElse"]).pipe(
+  $I.annotate("OracleWriter", {
+    description: "Who wrote the decision in the model"
+  })
+)
 export type Writer = typeof Writer.Type
 export declare namespace Writer {
   export type Encoded = "ThisTab" | "AnotherTab" | "SomebodyElse"
@@ -331,7 +339,7 @@ class WriterStart extends S.Opaque<WriterStart, { readonly brand: unique symbol 
       S.withConstructorDefault(Effect.succeed<Writer>("SomebodyElse")),
       S.withDecodingDefaultTypeKey(Effect.succeed<Writer>("SomebodyElse"))
     )
-  }).annotate({ identifier: "WriterStart", description: "The oracle's attribution before it recorded a writer" })
+  }).pipe($I.annotate("WriterStart", { description: "The oracle's attribution before it recorded a writer" }))
 ) {}
 
 /** Who wrote a decision when nothing says who did: the oracle's attribution before it recorded a writer. */

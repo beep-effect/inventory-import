@@ -1,17 +1,14 @@
 /**
- * `Activity`, as `internal/schema/activity.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Activity`, as `internal/schema/activity.ts` first wrote it.
  *
  * @packageDocumentation
  */
 
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ActivityStep } from "./ActivityStep.value.ts"
 import { Fact } from "./Fact.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** What the run did and was allowed to do, for the Activity drawer. */
 export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol }>()(
@@ -23,7 +20,7 @@ export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol
     facts: S.Array(Fact).pipe(
       S.annotateKey({ description: "Facts as label and value: model, calls, cost, file, uploader." })
     )
-  }).pipe($I.annoteSchema("Activity", { description: "What the run did and was allowed to do" }))
+  }).pipe($I.annotate("Activity", { description: "What the run did and was allowed to do" }))
 ) {}
 
 /** The encoded value of `Activity`, written out. */

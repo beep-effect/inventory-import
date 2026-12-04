@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What the cell was in the file. A CSV's cells are text or empty; a workbook keeps its stored type.
  *
@@ -16,9 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const CellType = LiteralKit(["Text", "Number", "Date", "Boolean", "Empty", "Error"]).annotate({
-  description: "What the cell was in the file. A CSV's cells are text or empty; a workbook keeps its stored type."
-})
+export const CellType = LiteralKit(["Text", "Number", "Date", "Boolean", "Empty", "Error"]).pipe(
+  $I.annotate("CellType", {
+    description: "What the cell was in the file. A CSV's cells are text or empty; a workbook keeps its stored type."
+  })
+)
 export type CellType = typeof CellType.Type
 export declare namespace CellType {
   /**

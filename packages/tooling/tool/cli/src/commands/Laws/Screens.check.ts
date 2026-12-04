@@ -16,15 +16,12 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Screens.rules")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What `laws screens` finds: every package with screens in both lists, or a refusal and each thing missing.
@@ -53,9 +50,7 @@ export const ScreensFinding = S.TaggedUnion({
   NoFolder: {
     where: S.String.pipe(S.annotateKey({ description: "The folder an @source line names, which does not exist" }))
   }
-}).pipe(
-  $I.annoteSchema("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" })
-)
+}).pipe($I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }))
 
 /**
  * The decoded value of `ScreensFinding`.

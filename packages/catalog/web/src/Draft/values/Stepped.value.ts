@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Intent } from "./Intent.value.ts"
 import { State } from "./State.value.ts"
 
@@ -18,7 +19,9 @@ export class Stepped extends S.Opaque<Stepped, { readonly brand: unique symbol }
       S.annotateKey({ description: "What is to be done about the draft, in order: none for most steps" }),
       S.withConstructorDefault(Effect.succeed([]))
     )
-  }).annotate({ description: "A draft after one step of the machine, and what is to be done about it" })
+  }).pipe(
+    $I.annotate("Stepped", { description: "A draft after one step of the machine, and what is to be done about it" })
+  )
 ) {}
 export declare namespace Stepped {
   /**

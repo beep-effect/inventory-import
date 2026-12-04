@@ -1,11 +1,14 @@
 /**
- * The identity composer of this tool, composed from the root of `@beep/identity/packages`, which has no entry for
- * it, so the identifiers read as they would from one.
+ * The identity composer for `@beep/agent-record`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/agent-record`. */
-export const $AgentRecordId = $I.compose("agent-record").$AgentRecordId
+/**
+ * Names the declarations in `@beep/agent-record`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/agent-record")

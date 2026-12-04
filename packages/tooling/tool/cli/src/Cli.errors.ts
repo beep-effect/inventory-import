@@ -9,9 +9,8 @@ import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
-import { $RepoCliId } from "@beep/identity/packages"
 
-const $I = $RepoCliId.create("Cli.errors")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A rule found problems. Its sentences are already printed; this only makes the process exit with 1, and is never
@@ -19,10 +18,10 @@ const $I = $RepoCliId.create("Cli.errors")
  *
  * @category errors
  */
-export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>($I`CheckFailed`)(
+export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>($I.id("CheckFailed"))(
   "CheckFailed",
   {},
-  $I.annote("CheckFailed", { description: "A rule found problems and printed them: exit with 1" })
+  { description: "A rule found problems and printed them: exit with 1" }
 ) {}
 
 /** The encoded value of `CheckFailed`, written out. */
@@ -40,12 +39,12 @@ export declare namespace CheckFailed {
  *
  * @category errors
  */
-export class Unencodable extends S.TaggedError<Unencodable, { readonly brand: unique symbol }>($I`Unencodable`)(
+export class Unencodable extends S.TaggedError<Unencodable, { readonly brand: unique symbol }>($I.id("Unencodable"))(
   "Unencodable",
   {
     message: S.String.pipe(S.annotateKey({ description: "Which of the CLI's own values did not encode" }))
   },
-  $I.annote("Unencodable", { description: "A value the CLI made did not encode: a broken invariant, a defect" })
+  { description: "A value the CLI made did not encode: a broken invariant, a defect" }
 ) {}
 
 /** The encoded value of `Unencodable`, written out. */
@@ -63,14 +62,14 @@ export declare namespace Unencodable {
  *
  * @category errors
  */
-export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: unique symbol }>($I`Undecodable`)(
+export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: unique symbol }>($I.id("Undecodable"))(
   "Undecodable",
   {
     message: S.String.pipe(S.annotateKey({ description: "Which of the CLI's own codecs did not read its text" }))
   },
-  $I.annote("Undecodable", {
+  {
     description: "A text the CLI's own total codec did not read: a broken invariant, a defect"
-  })
+  }
 ) {}
 
 /** The encoded value of `Undecodable`, written out. */
@@ -87,10 +86,10 @@ export declare namespace Undecodable {
  *
  * @category errors
  */
-export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: unique symbol }>($I`CheckStopped`)(
+export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: unique symbol }>($I.id("CheckStopped"))(
   "CheckStopped",
   {},
-  $I.annote("CheckStopped", { description: "A rule could not judge and printed why: exit with 2" })
+  { description: "A rule could not judge and printed why: exit with 2" }
 ) {
   override readonly [Runtime.errorExitCode] = 2
 }
@@ -108,13 +107,13 @@ export declare namespace CheckStopped {
  *
  * @category errors
  */
-export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique symbol }>($I`RepoError`)(
+export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique symbol }>($I.id("RepoError"))(
   "RepoError",
   {
     path: S.String.pipe(S.annotateKey({ description: "The file, folder or tool the command could not use" })),
     message: S.String.pipe(S.annotateKey({ description: "The sentence for the person, naming the path" }))
   },
-  $I.annote("RepoError", { description: "A file or tool the command needs could not be used" })
+  { description: "A file or tool the command needs could not be used" }
 ) {
   /** Preserve the schema constructor's options when formatting the diagnostic fields. */
   static override make(
@@ -148,10 +147,10 @@ export declare namespace RepoError {
  *
  * @category errors
  */
-export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I`HookRefused`)(
+export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I.id("HookRefused"))(
   "HookRefused",
   {},
-  $I.annote("HookRefused", { description: "An edit hook refused the call and printed why: exit with 2" })
+  { description: "An edit hook refused the call and printed why: exit with 2" }
 ) {
   override readonly [Runtime.errorExitCode] = 2
 }

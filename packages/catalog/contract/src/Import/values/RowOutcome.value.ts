@@ -15,6 +15,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
+import { $I } from "../../internal/identity.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { reviewFailures } from "../ReviewFailure.catalog.ts"
 import { englishWords, fitReasonText, maxReason, rowReasons } from "../RowReason.catalog.ts"
@@ -45,6 +46,11 @@ const outcomeRow = {
 export { maxReason } from "../RowReason.catalog.ts"
 
 // Text as stored: a reason written before a rule on its form existed must still read, so only its length is held.
+/**
+ * The original wording or recorded reasons for a confirmed row outcome.
+ *
+ * @category models
+ */
 export const OutcomeReason = S.Union([
   S.Struct({ ...ReviewFailure.cases.AsWritten.fields, text: S.String.check(S.isMaxLength(maxReason)) }),
   ReviewFailure.cases.AlreadyStoredAtWrite,
@@ -53,7 +59,12 @@ export const OutcomeReason = S.Union([
   S.TaggedStruct("RowReasons", {
     reasons: S.Array(RowReason).annotateKey({ description: "The ordered reasons from the confirmed review" })
   })
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  $I.annotate("OutcomeReason", {
+    description: "The original wording or recorded reasons for a confirmed row outcome."
+  }),
+  S.toTaggedUnion("_tag")
+)
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
   export type Encoded =
@@ -79,38 +90,44 @@ export const englishOutcomeReason = (reason: OutcomeReason | string): string =>
   typeof reason === "string" ? reason : sayOutcomeReason(englishWords)(reason)
 
 class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("Created"), ...outcomeRow }).annotate({
-    identifier: "RowCreated",
-    description: "The row created an item, which the organization still has"
-  })
+  S.Struct({ outcome: S.tag("Created"), ...outcomeRow }).pipe(
+    $I.annotate("RowCreated", {
+      description: "The row created an item, which the organization still has"
+    })
+  )
 ) {}
 
 class RowUpdated extends S.Opaque<RowUpdated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("Updated"), ...outcomeRow }).annotate({
-    identifier: "RowUpdated",
-    description: "The row replaced a stored item with the same SKU, as the person chose"
-  })
+  S.Struct({ outcome: S.tag("Updated"), ...outcomeRow }).pipe(
+    $I.annotate("RowUpdated", {
+      description: "The row replaced a stored item with the same SKU, as the person chose"
+    })
+  )
 ) {}
 
 class RowAlready extends S.Opaque<RowAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("Already"), ...outcomeRow, reason: OutcomeReason }).annotate({
-    identifier: "RowAlready",
-    description: "The row's SKU was already there: nothing was written for it"
-  })
+  S.Struct({ outcome: S.tag("Already"), ...outcomeRow, reason: OutcomeReason }).pipe(
+    $I.annotate("RowAlready", {
+      description: "The row's SKU was already there: nothing was written for it"
+    })
+  )
 ) {}
 
 class RowNotImported extends S.Opaque<RowNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("NotImported"), ...outcomeRow, reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
-    identifier: "RowNotImported",
-    description: "The row was not imported: a person left it out, or nobody had settled it"
-  })
+  S.Struct({ outcome: S.tag("NotImported"), ...outcomeRow, reason: OutcomeReason, decidedBy: DecidedBy }).pipe(
+    $I.annotate("RowNotImported", {
+      description: "The row was not imported: a person left it out, or nobody had settled it"
+    })
+  )
 ) {}
 
 class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("TakenBack"), ...outcomeRow }).annotate({
-    identifier: "RowTakenBack",
-    description: "A take-back removed the item the row created, or put back as it was the stored item the row replaced"
-  })
+  S.Struct({ outcome: S.tag("TakenBack"), ...outcomeRow }).pipe(
+    $I.annotate("RowTakenBack", {
+      description:
+        "A take-back removed the item the row created, or put back as it was the stored item the row replaced"
+    })
+  )
 ) {}
 
 /**
@@ -119,20 +136,17 @@ class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbo
  */
 export const RowOutcome = OutcomeKind.mapMembers(() =>
   Tuple.make(RowCreated, RowUpdated, RowAlready, RowNotImported, RowTakenBack)
+).pipe(
+  $I.annotate("RowOutcome", { description: "What the confirms did with one row of the file" }),
+  S.toTaggedUnion("outcome"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      outcomeReasonOf: (row: Cases): O.Option<string> =>
+        Cases.guards.Already(row) || Cases.guards.NotImported(row) ? O.some(englishOutcomeReason(row.reason)) : O.none()
+    }
+  })
 )
-  .annotate({ identifier: "RowOutcome", description: "What the confirms did with one row of the file" })
-  .pipe(
-    S.toTaggedUnion("outcome"),
-    withStatics((Cases) => {
-      type Cases = typeof Cases.Type
-      return {
-        outcomeReasonOf: (row: Cases): O.Option<string> =>
-          Cases.guards.Already(row) || Cases.guards.NotImported(row)
-            ? O.some(englishOutcomeReason(row.reason))
-            : O.none()
-      }
-    })
-  )
 /** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
 export type RowOutcome = typeof RowOutcome.Type
 /** `RowOutcome` on the wire. */

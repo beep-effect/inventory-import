@@ -419,9 +419,8 @@ export const two = 2
     name: "only the package literal changes in a canonical composer",
     file: "packages/probe/src/internal/identity.ts",
     before:
-      'import * as Identity from "@beep/identity-next/Identity"\nexport const $I = Identity.make("@inventory/other")\n',
-    after:
-      'import * as Identity from "@beep/identity-next/Identity"\nexport const $I = Identity.make("@inventory/probe")\n',
+      'import * as Identity from "@beep/identity/Identity"\nexport const $I = Identity.make("@inventory/other")\n',
+    after: 'import * as Identity from "@beep/identity/Identity"\nexport const $I = Identity.make("@inventory/probe")\n',
     left: []
   }
 ]

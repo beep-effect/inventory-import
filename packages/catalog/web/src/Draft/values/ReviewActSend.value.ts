@@ -6,15 +6,17 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 import { ReviewActEntry } from "./ReviewActEntry.value.ts"
 
 /** The act to send and the queue with that act marked sent. Persist the latter before sending the former. */
 export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, queue: S.Array(ReviewActEntry) }).annotate({
-    identifier: "ReviewActSend",
-    description: "A claimed act and the queue with that act marked sent"
-  })
+  S.Struct({ act: QueuedReviewAct, queue: S.Array(ReviewActEntry) }).pipe(
+    $I.annotate("ReviewActSend", {
+      description: "A claimed act and the queue with that act marked sent"
+    })
+  )
 ) {}
 
 export declare namespace ReviewActSend {

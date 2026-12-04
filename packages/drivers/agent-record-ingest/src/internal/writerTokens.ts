@@ -13,6 +13,8 @@ import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { Enrollment } from "@beep/agent-record-model/Evidence"
 import type { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 
+import { $I } from "./identity.ts"
+
 /** A credential is revealed only at the transport and digest boundaries. */
 export interface WriterTokensShape {
   readonly issue: (input: {
@@ -35,6 +37,4 @@ export interface WriterTokensShape {
 }
 
 /** The administrative and writer capabilities over one bucket. */
-export class WriterTokens extends Context.Service<WriterTokens, WriterTokensShape>()(
-  "@beep/agent-record-ingest/internal/writerTokens"
-) {}
+export class WriterTokens extends Context.Service<WriterTokens, WriterTokensShape>()($I.id("WriterTokens")) {}

@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Decisions taken back by a match, stored as JSON text.
  *
@@ -18,10 +20,11 @@ import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTa
  *
  * @category models
  */
-export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annotate({
-  identifier: "TakenBackJson",
-  description: "Decisions taken back by a match, stored as JSON text."
-})
+export const TakenBackJson = MatchTakeBack.pipe(
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("TakenBackJson", { description: "Decisions taken back by a match, stored as JSON text." })
+)
 export type TakenBackJson = typeof TakenBackJson.Type
 export declare namespace TakenBackJson {
   /**

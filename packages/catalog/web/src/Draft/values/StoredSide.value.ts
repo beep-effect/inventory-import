@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredSeveral } from "./StoredSeveral.value.ts"
 
@@ -22,9 +23,11 @@ export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique sy
     here: S.Boolean,
     overtaken: S.Boolean,
     refused: S.OptionFromNullOr(S.String)
-  }).annotate({
-    description: "One decision of a row of the person's the server has not taken, as this browser keeps it"
-  })
+  }).pipe(
+    $I.annotate("StoredSide", {
+      description: "One decision of a row of the person's the server has not taken, as this browser keeps it"
+    })
+  )
 ) {}
 export declare namespace StoredSide {
   export interface Encoded {

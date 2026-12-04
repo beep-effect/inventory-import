@@ -15,11 +15,16 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+
+import { $I } from "../src/internal/identity.ts"
+
+const component = Str.replace(/[^a-zA-Z0-9._-]/gu, "_")
 
 const document = OpenApi.fromApi(HttpApi.make("catalog").add(ImportsApi).add(ItemsApi).add(AssistantApi))
 
@@ -51,14 +56,22 @@ const decisionFlags = ["out", "kept", "accepted", "reverted", "edits", "stored"]
 
 describe("the catalog groups' API document", () => {
   it.effect.each([
-    { schema: "MappingChoice", key: "at", starts: "The first revision of the draft" },
-    { schema: "StaleAccept", key: "kind", starts: "What was taken back" },
-    { schema: "RowDecision", key: "out", starts: "True: the person left the row out" },
-    { schema: "RowDecision", key: "kept", starts: "True: the person kept this row" },
-    { schema: "RowDecision", key: "accepted", starts: "Fields whose proposal the person accepted" },
-    { schema: "RowDecision", key: "reverted", starts: "Fields whose fix or proposal the person undid" },
-    { schema: "RowDecision", key: "edits", starts: "Values the person typed" },
-    { schema: "RowDecision", key: "stored", starts: "For a row whose SKU is stored" }
+    { schema: component($I.id("MappingChoice")), key: "at", starts: "The first revision of the draft" },
+    { schema: component($I.id("StaleAccept")), key: "kind", starts: "What was taken back" },
+    { schema: component($I.id("RowDecisionFlags")), key: "out", starts: "True: the person left the row out" },
+    { schema: component($I.id("RowDecisionFlags")), key: "kept", starts: "True: the person kept this row" },
+    {
+      schema: component($I.id("RowDecisionFlags")),
+      key: "accepted",
+      starts: "Fields whose proposal the person accepted"
+    },
+    {
+      schema: component($I.id("RowDecisionFlags")),
+      key: "reverted",
+      starts: "Fields whose fix or proposal the person undid"
+    },
+    { schema: component($I.id("RowDecisionFlags")), key: "edits", starts: "Values the person typed" },
+    { schema: component($I.id("RowDecisionFlags")), key: "stored", starts: "For a row whose SKU is stored" }
   ])(
     "describes $schema's $key, a key with a decoding default or left out when empty",
     Effect.fnUntraced(function* ({ schema, key, starts }): Effect.fn.Return<void, Cause.NoSuchElementError> {
@@ -70,7 +83,12 @@ describe("the catalog groups' API document", () => {
   )
 
   it("describes every flag of every stored decision it shows", () => {
-    const decisionSchemas = A.filter(R.keys(document.components.schemas), (name) => /^RowDecision(_\d+)?$/.test(name))
+    const decisionSchemas = A.filter(
+      R.keys(document.components.schemas),
+      (name) =>
+        name === component($I.id("RowDecisionFlags")) ||
+        Str.startsWith(name, `${component($I.id("RowDecisionFlags"))}_`)
+    )
     expect(decisionSchemas.length).toBeGreaterThan(0)
     // Every flag named here has no description of its own in the document.
     const undescribed = A.flatMap(decisionSchemas, (schema) =>
@@ -104,14 +122,24 @@ describe("the catalog groups' API document", () => {
     })
   )
 
-  it.effect.each(["SaveRequest", "ConfirmRequest"])(
+  it.effect.each([component($I.id("SaveRequest")), component($I.id("ConfirmRequest"))])(
     "gives %s's decisions example in the shape a caller sends, which reads and is written back the same",
     Effect.fnUntraced(function* (request): Effect.fn.Return<void, S.SchemaError> {
       const wire: SavedDecisions.Encoded = {
         "row-55": { accepted: ["unitCost"] },
         "row-142": { edits: { name: "Steel Tube 1in" } }
       }
-      assertSome(at("components", "schemas", request, "properties", "set", "examples"), [wire])
+      const decisions = component($I.id("NewSavedDecisions"))
+      const field = at("components", "schemas", request, "properties", "set")
+      const pointsToDecisions = (value: unknown): boolean =>
+        P.hasProperty(value, "$ref") && value.$ref === `#/components/schemas/${decisions}`
+      assertSome(
+        O.map(field, (property) =>
+          isAllOf(property) ? A.some(property.allOf, pointsToDecisions) : pointsToDecisions(property)
+        ),
+        true
+      )
+      assertSome(at("components", "schemas", decisions, "examples"), [wire])
       const decoded = yield* S.decodeEffect(SavedDecisions)(wire)
       const written = yield* S.encodeEffect(SavedDecisions)(decoded)
       expect(written).toStrictEqual(wire)
@@ -121,18 +149,22 @@ describe("the catalog groups' API document", () => {
   it.effect.each(["suggestions", "takenBack"])(
     "shows an open import's %s as required, with no default",
     Effect.fnUntraced(function* (key): Effect.fn.Return<void, Cause.NoSuchElementError> {
-      const property = yield* Effect.fromOption(at("components", "schemas", "ImportViewEncoded", "properties", key))
+      const property = yield* Effect.fromOption(
+        at("components", "schemas", component($I.id("ImportViewEncoded")), "properties", key)
+      )
       // A default can sit on the field or beside its description (`allOf: [{ description, default }]`).
       const parts = isAllOf(property) ? A.prepend(property.allOf, property) : A.of(property)
       expect(A.filter(parts, (part) => P.hasProperty(part, "default"))).toStrictEqual([])
-      const required = yield* Effect.fromOption(at("components", "schemas", "ImportViewEncoded", "required"))
+      const required = yield* Effect.fromOption(
+        at("components", "schemas", component($I.id("ImportViewEncoded")), "required")
+      )
       expect(required).toContain(key)
     })
   )
 
   it.each([
-    { schema: "OpenImports", key: "views", most: 5 },
-    { schema: "PastImports", key: "imports", most: 50 }
+    { schema: component($I.id("OpenImports")), key: "views", most: 5 },
+    { schema: component($I.id("PastImports")), key: "imports", most: 50 }
   ])("caps $schema's $key at $most", ({ schema, key, most }) => {
     assertSome(at("components", "schemas", schema, "properties", key, "maxItems"), most)
   })

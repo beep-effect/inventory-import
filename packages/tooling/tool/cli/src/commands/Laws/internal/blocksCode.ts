@@ -29,17 +29,19 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/blocksCode")
-
 /**
- * What a file can declare: the eleven blocks the block-files law places by their ending, the other blocks of the
+ * A block or service port the block-files law recognizes.
+ *
+ * **Details**
+ *
+ * This includes the eleven blocks the law places by their ending, the other blocks of the
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
  */
@@ -65,10 +67,40 @@ export const BlockKind = LiteralKit([
   "rejection",
   "context",
   "relation"
-])
+]).pipe($I.annotate("BlockKind", { description: "A block or service port the block-files law recognizes." }))
 
 /** The decoded value of `BlockKind`. */
 export type BlockKind = typeof BlockKind.Type
+
+export declare namespace BlockKind {
+  /**
+   * The block kind's spelling in a file name or declaration.
+   *
+   * @category models
+   */
+  // literal-case: these are the spellings read by the block-files law.
+  export type Encoded =
+    | "view"
+    | "query"
+    | "projection"
+    | "stream"
+    | "policy"
+    | "saga"
+    | "external"
+    | "api"
+    | "rewrite"
+    | "compaction"
+    | "middleware"
+    | "command"
+    | "port"
+    | "model"
+    | "aggregate"
+    | "decision"
+    | "event"
+    | "rejection"
+    | "context"
+    | "relation"
+}
 
 /**
  * One block a file declares: its kind, its name (the class or constant it is declared under, or, for a block written
@@ -80,7 +112,7 @@ class BlockAt extends S.Opaque<BlockAt, { readonly brand: unique symbol }>()(
     name: S.Option(S.String).pipe(S.annotateKey({ description: "The name of its declaring class or constant" })),
     tag: S.Option(S.String).pipe(S.annotateKey({ description: "The literal tag the block gives itself" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" }))
-  }).pipe($I.annoteSchema("BlockAt", { description: "A file’s declared block" }))
+  }).pipe($I.annotate("BlockAt", { description: "A file’s declared block" }))
 ) {}
 
 /** One name a file picks out of a module: `Event` of `import { Event } from "./Opened.event.ts"`, a type's included. */
@@ -89,7 +121,7 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
     imported: S.String.pipe(S.annotateKey({ description: "The imported name" })),
     from: S.String.pipe(S.annotateKey({ description: "The module the name was imported from" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" }))
-  }).pipe($I.annoteSchema("PickedAt", { description: "A name picked from an import" }))
+  }).pipe($I.annotate("PickedAt", { description: "A name picked from an import" }))
 ) {}
 
 /**
@@ -108,7 +140,7 @@ export const BlocksRead = S.TaggedUnion({
   Unread: {
     complaint: S.String.pipe(S.annotateKey({ description: "The parser complaint when reading stopped" }))
   }
-}).pipe($I.annoteSchema("BlocksRead", { description: "The block declarations and imports read in one file" }))
+}).pipe($I.annotate("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
 /** The decoded value of `BlocksRead`. */
 export type BlocksRead = typeof BlocksRead.Type

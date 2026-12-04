@@ -33,6 +33,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { PieceSchemas } from "./internal/confirmPlanPieces.ts"
 import { PieceKind, piecePayloads, pieceSchemas } from "./internal/confirmPlanPieces.ts"
+import { $I } from "./internal/identity.ts"
 import { jsonPieces } from "./internal/pieces.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -40,7 +41,7 @@ class PlanKey extends S.Opaque<PlanKey, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: S.String.annotateKey({ description: "Organization that owns the plan" }),
     commandId: ConfirmId
-  }).annotate({ description: "A confirm plan's tenant and command id" })
+  }).pipe($I.annotate("PlanKey", { description: "A confirm plan's tenant and command id" }))
 ) {}
 
 class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>()(
@@ -51,7 +52,9 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
     shown: StagedConfirmPlan.fields.shown,
     planAt: StagedConfirmPlan.fields.planAt,
     digest: StagedConfirmPlan.fields.digest
-  }).annotate({ description: "A staged confirm plan without its ordered row and replacement pieces" })
+  }).pipe(
+    $I.annotate("PlanHeader", { description: "A staged confirm plan without its ordered row and replacement pieces" })
+  )
 ) {}
 
 /** First-write-wins confirm plans over the D1 binding. */

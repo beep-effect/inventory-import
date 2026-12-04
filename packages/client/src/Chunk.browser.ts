@@ -13,11 +13,15 @@ import * as S from "effect/Schema"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.
  * `cause` is what the browser rejected with, kept whole with its stack for the log; it stays in the page.
  */
-export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly brand: unique symbol }>()(
+export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly brand: unique symbol }>(
+  $I.id("ChunkNotLoaded")
+)(
   "ChunkNotLoaded",
   {
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" })

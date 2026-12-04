@@ -491,7 +491,7 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
     for (const spec of nodes(stmt["specifiers"])) {
       const name = specifierName(child(spec, "local"))
       if (path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path)) MutableHashSet.add(schemas, name)
-      if (path === "@beep/identity/packages" || /\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
+      if (/\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
     }
   }
   const resolve = localValues(constants(program))
@@ -512,13 +512,14 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
       const method = member(callee)
       if (
         !isNode(owner) ||
-        !/^(?:annotate(?:Key|Encoded)?|annotations|annoteSchema|is[A-Z]\w*|makeFilter(?:Group)?|filter|check|makeCheck)$/.test(
+        !/^(?:annotate(?:Key|Encoded)?|annotations|is[A-Z]\w*|makeFilter(?:Group)?|filter|check|makeCheck)$/.test(
           method
         )
       )
         return []
-      const names = method === "annoteSchema" ? identities : schemas
-      if (!MutableHashSet.has(names, rootOf(owner)) && !MutableHashSet.has(names, rootOf(resolve(owner)))) return []
+      const rootedIn = (names: MutableHashSet.MutableHashSet<string>): boolean =>
+        MutableHashSet.has(names, rootOf(owner)) || MutableHashSet.has(names, rootOf(resolve(owner)))
+      if (!rootedIn(schemas) && !(method === "annotate" && rootedIn(identities))) return []
       const pending = [...nodes(node["arguments"])]
       const seen = MutableHashSet.empty<number>()
       const places: Array<number> = []

@@ -23,11 +23,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
 import { XlsxCell, XlsxNumberFormat, XlsxValue, holdsSomething } from "./XlsxCell.schema.ts"
 import { XlsxDateSystem, maxSerialOf } from "./XlsxSerial.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { builtinFormats } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
-
-const $I = $XlsxId.create("XlsxWorkbook")
 
 /**
  * Whether a sheet is shown, hidden, or hidden so that only a macro can show it.
@@ -36,7 +34,7 @@ const $I = $XlsxId.create("XlsxWorkbook")
  */
 // literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
 export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pipe(
-  $I.annoteSchema("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
+  $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
 )
 
 /**
@@ -66,12 +64,12 @@ const uniqueBy: {
       }
       return true
     },
-    $I.annote("UniqueBy", {
+    {
       title: "Unique keys",
       description: "Each value has a distinct comparison key",
       expected,
       arbitraryConstraint: { uniqueBy: key }
-    })
+    }
   )
 )
 
@@ -95,7 +93,7 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
         uniqueBy((cell: { readonly column: number }) => cell.column, "cells with no column twice")
       )
       .pipe(S.annotateKey({ description: "The row's cells, no column twice" }))
-  }).pipe($I.annoteSchema("XlsxRow", { description: "One row of a sheet" }))
+  }).pipe($I.annotate("XlsxRow", { description: "One row of a sheet" }))
 ) {
   /** Whether no cell of the row holds a value a person would count as data. */
   static readonly isBlank = (row: Pick<XlsxRow, "cells">): boolean =>
@@ -129,15 +127,12 @@ export declare namespace XlsxRow {
 export const XlsxSheetName = S.String.check(
   S.isMinLength(1),
   S.isMaxLength(255),
-  S.makeFilter(
-    isXmlSafe,
-    $I.annote("SheetNameXmlSafe", {
-      title: "XML-safe sheet name",
-      description: "A sheet name that can be represented in workbook XML",
-      expected: "a name without control characters"
-    })
-  )
-).pipe($I.annoteSchema("XlsxSheetName", { description: "A sheet's name" }))
+  S.makeFilter(isXmlSafe, {
+    title: "XML-safe sheet name",
+    description: "A sheet name that can be represented in workbook XML",
+    expected: "a name without control characters"
+  })
+).pipe($I.annotate("XlsxSheetName", { description: "A sheet's name" }))
 
 /**
  * Case-insensitive sheet comparison key. Decode both names; the workbook keeps its original spelling.
@@ -146,7 +141,7 @@ export const XlsxSheetName = S.String.check(
  */
 export const XlsxSheetNameKey = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annoteSchema("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" })
+  $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" })
 )
 
 /** The decoded comparison key. @category models */
@@ -176,7 +171,7 @@ export const XlsxExcelSheetName = XlsxSheetName.check(
   S.isPattern(/^[^:\\/?*[\]]*$/, {
     expected: "a name without any of : \\ / ? * [ ]"
   })
-).pipe($I.annoteSchema("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
+).pipe($I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
 
 /**
  * Runtime type of {@link XlsxExcelSheetName}.
@@ -228,7 +223,7 @@ export class XlsxSheetInfo extends S.Opaque<XlsxSheetInfo, { readonly brand: uni
       S.withConstructorDefault(Effect.succeedNone),
       S.withDecodingDefaultTypeKey(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("XlsxSheetInfo", { description: "A sheet's name, state and declared extent" }))
+  }).pipe($I.annotate("XlsxSheetInfo", { description: "A sheet's name, state and declared extent" }))
 ) {}
 
 /** `XlsxSheetInfo` on the wire. */
@@ -262,7 +257,7 @@ export class XlsxSheetCount extends S.Opaque<XlsxSheetCount, { readonly brand: u
     lastRow: S.Option(XlsxRowNumber).pipe(
       S.annotateKey({ description: "The last row with a cell that holds something, when there is one" })
     )
-  }).pipe($I.annoteSchema("XlsxSheetCount", { description: "How much a sheet holds" }))
+  }).pipe($I.annotate("XlsxSheetCount", { description: "How much a sheet holds" }))
 ) {}
 
 /** `XlsxSheetCount` on the wire. */
@@ -304,11 +299,11 @@ const datesFitSystem = S.makeFilter<{
     }
     return true
   },
-  $I.annote("DatesFitSystem", {
+  {
     title: "Dates its date system shows",
     description: "Every date of the workbook is on or before the last day its date system has a calendar for",
     expected: "dates on or before 31 December 9999 in the workbook's date system"
-  })
+  }
 )
 
 /** The last number format id a workbook can hold. */
@@ -382,7 +377,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
         S.withConstructorDefault(Effect.succeed([])),
         S.withDecodingDefaultTypeKey(Effect.succeed([]))
       )
-  }).pipe($I.annoteSchema("XlsxWorksheet", { description: "One sheet of a workbook" }))
+  }).pipe($I.annotate("XlsxWorksheet", { description: "One sheet of a workbook" }))
 ) {
   /** The smallest range that holds every cell with something in it, when the sheet has one. */
   static readonly extent = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> =>
@@ -440,7 +435,7 @@ export const XlsxDroppedKind = LiteralKit([
   "ExternalLink",
   "Properties",
   "Other"
-]).pipe($I.annoteSchema("XlsxDroppedKind", { description: "What kind of part was read past" }))
+]).pipe($I.annotate("XlsxDroppedKind", { description: "What kind of part was read past" }))
 
 /**
  * Runtime type of {@link XlsxDroppedKind}.
@@ -474,7 +469,7 @@ export class XlsxDroppedPart extends S.Opaque<XlsxDroppedPart, { readonly brand:
   S.Struct({
     path: S.String.check(S.isMaxLength(1024)).pipe(S.annotateKey({ description: "The part's path in the archive" })),
     kind: XlsxDroppedKind.pipe(S.annotateKey({ description: "What kind of part it is" }))
-  }).pipe($I.annoteSchema("XlsxDroppedPart", { description: "A part that was read past and is not written back" }))
+  }).pipe($I.annotate("XlsxDroppedPart", { description: "A part that was read past and is not written back" }))
 ) {}
 
 /** `XlsxDroppedPart` on the wire. */
@@ -512,7 +507,7 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
     )
   })
     .check(datesFitSystem)
-    .pipe($I.annoteSchema("XlsxWorkbook", { description: "A workbook's values, sheet by sheet" }))
+    .pipe($I.annotate("XlsxWorkbook", { description: "A workbook's values, sheet by sheet" }))
 ) {
   /**
    * The workbook as a file gives it back, which is what a write followed by a read returns: rows in rising order,

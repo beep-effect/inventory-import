@@ -30,11 +30,9 @@ import { leaveApp } from "@inventory/ui/Route.browser"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { changedKey } from "./Session.data.ts"
 import { SessionRefused } from "./values/SessionRefused.value.ts"
-
-const $I = $AccessWebId.create("Session")
 
 const signedInKey = "signed-in"
 const signedOutKey = "signed-out-here"
@@ -48,7 +46,7 @@ const StoredFlag = S.Option(S.String).pipe(
       encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
     })
   ),
-  $I.annoteSchema("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
 )
 const readFlag = S.decodeOption(StoredFlag)
 const flagText = S.encodeOption(StoredFlag)
@@ -114,7 +112,7 @@ const EndedSession = S.String.pipe(
       encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
     })
   ),
-  $I.annoteSchema("EndedSession", { description: "The two lines kept when a session ends." })
+  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." })
 )
 const readEnded = S.decodeOption(EndedSession)
 const writeEnded = S.encodeOption(EndedSession)

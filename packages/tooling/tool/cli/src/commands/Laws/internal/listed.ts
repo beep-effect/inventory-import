@@ -16,13 +16,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
@@ -31,8 +30,6 @@ import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { parsedAs } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/listed")
 
 /**
  * What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. A line
@@ -113,10 +110,16 @@ export const ledgerLawCases = {
   // No place breaks it, but the ledger, or what the law reads, does not hold.
   Unheld: {},
   Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+    why: S.String.pipe(
+      $I.annotate("LedgerListingWhy", { description: "What git said when it could not list the files" }),
+      S.annotateKey({ description: "What git said when it could not list the files" })
+    )
   },
   Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+    said: S.String.pipe(
+      $I.annotate("Said", { description: "What the ledger says against the files and against main" }),
+      S.annotateKey({ description: "What the ledger says against the files and against main" })
+    )
   }
 }
 
@@ -148,7 +151,7 @@ export const ListedFinding = S.TaggedUnion({
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
-}).pipe($I.annoteSchema("ListedFinding", { description: "What a law with a list of today's files finds" }))
+}).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 /**
  * The decoded value of `ListedFinding`.

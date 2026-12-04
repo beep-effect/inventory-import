@@ -1,6 +1,5 @@
 /**
- * `ReviewWords`, as `internal/schema/words.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ReviewWords`, as `internal/schema/words.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -8,9 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Every status and tab word the region shows, in one place. The tabs say `needs`, `cannot`, `ready`, `out` and `all`;
@@ -84,7 +81,7 @@ export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique 
       S.withConstructorDefault(Effect.succeed("Nothing here can be imported")),
       S.withDecodingDefaultTypeKey(Effect.succeed("Nothing here can be imported"))
     )
-  }).pipe($I.annoteSchema("ReviewWords", { description: "Every status and tab word the region shows" }))
+  }).pipe($I.annotate("ReviewWords", { description: "Every status and tab word the region shows" }))
 ) {}
 
 /** The encoded value of `ReviewWords`, written out. */

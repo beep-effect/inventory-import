@@ -24,6 +24,7 @@ import type { Across } from "@inventory/form/Form.rules"
 import { across } from "@inventory/form/Form.rules"
 
 import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
+import { $I } from "../internal/identity.ts"
 import { vendorsCell } from "./CellDrafts.rules.ts"
 import { vendorSentences } from "./Vendors.rules.ts"
 import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
@@ -41,7 +42,7 @@ export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique 
       S.annotateKey({ description: "The vendor lines as typed, at most three" }),
       S.withConstructorDefault(Effect.succeed([emptyVendor]))
     )
-  }).annotate({ description: "The vendors popover's lines of boxes" })
+  }).pipe($I.annotate("VendorsForm", { description: "The vendors popover's lines of boxes" }))
 ) {}
 
 /** What the vendors popover holds as typed: its lines of boxes. */

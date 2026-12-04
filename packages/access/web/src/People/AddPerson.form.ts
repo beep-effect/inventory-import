@@ -32,10 +32,8 @@ import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
 import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { addOpen } from "./People.atoms.ts"
-
-const $I = $AccessWebId.create("AddPerson")
 
 /** What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`. */
 export const emailMissing = "Give the email the person signed up with."
@@ -70,12 +68,12 @@ const ChosenRole = Role.annotate({ message: roleRefused })
 /** What the two boxes hold, each read on its own. */
 class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: EmailField.pipe($I.annoteKey("AddPersonFields.email", { description: "The email, as typed" })),
+    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
     role: ChosenRole.pipe(
-      $I.annoteKey("AddPersonFields.role", { description: "The role chosen; an editor unless another is chosen" }),
+      S.annotateKey({ description: "The role chosen; an editor unless another is chosen" }),
       S.withConstructorDefault(Effect.succeed<Role>("editor"))
     )
-  }).pipe($I.annoteSchema("AddPersonFields", { description: "The Add person form's two boxes, each read" }))
+  }).pipe($I.annotate("AddPersonFields", { description: "The Add person form's two boxes, each read" }))
 ) {}
 
 /**
@@ -84,7 +82,7 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
  */
 export const AddPersonForm = AddPersonFields.pipe(
   S.decodeTo(S.toType(AddPerson)),
-  $I.annoteSchema("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
+  $I.annotate("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
 )
 
 /** The `AddPerson` the form sends. */

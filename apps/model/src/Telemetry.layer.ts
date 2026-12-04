@@ -39,6 +39,8 @@ import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
  * added (`/v1/traces`, `/v1/logs`, `/v1/metrics`), and the `authorization` header it asks for, when it asks for one.
@@ -53,7 +55,7 @@ export class Collector extends S.Opaque<Collector, { readonly brand: unique symb
       S.Option,
       S.annotateKey({ description: "The authorization header the collector asks for, a secret, when it asks for one" })
     )
-  }).annotate({ description: "Where the model's Worker sends its own telemetry" })
+  }).pipe($I.annotate("Collector", { description: "Where the model's Worker sends its own telemetry" }))
 ) {}
 
 /**
@@ -74,10 +76,9 @@ export declare namespace Collector {
  *
  * @category references
  */
-export const ModelWorkerCollector = Context.Reference<O.Option<Collector>>(
-  "@inventory/model-app/Telemetry/ModelWorkerCollector",
-  { defaultValue: O.none }
-)
+export const ModelWorkerCollector = Context.Reference<O.Option<Collector>>($I.id("ModelWorkerCollector"), {
+  defaultValue: O.none
+})
 
 /**
  * The Worker's exporter for `collector`: Alchemy's OTLP exporter to its base address with its header, or nothing at

@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Asked } from "./Asked.value.ts"
 import { LineAction } from "./LineAction.value.ts"
 import { LinesAction } from "./LinesAction.value.ts"
@@ -16,10 +17,11 @@ export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symb
     asked: Asked,
     lines: S.Array(S.Struct({ rowId: S.String, text: S.String, actions: S.Array(LineAction) })),
     all: S.Array(LinesAction)
-  }).annotate({
-    identifier: "LineGroup",
-    description: "Decision lines that ask the same question and their bulk choices"
-  })
+  }).pipe(
+    $I.annotate("LineGroup", {
+      description: "Decision lines that ask the same question and their bulk choices"
+    })
+  )
 ) {}
 export declare namespace LineGroup {
   export interface Encoded {

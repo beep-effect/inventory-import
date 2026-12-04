@@ -20,17 +20,14 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { DocumentGraph } from "./Corpus.schema.ts"
 import { FileLine, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { GraphFinding, graphFindings } from "./Graph.task.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Corpus.check")
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
@@ -62,7 +59,7 @@ export const CorpusFinding = S.TaggedUnion({
     links: countKey("How many of their links name a path in the repository")
   }
 }).pipe(
-  $I.annoteSchema("CorpusFinding", {
+  $I.annotate("CorpusFinding", {
     description: "Frontmatter that is no YAML mapping or a link to nothing, refused; an unread document; or all held"
   })
 )

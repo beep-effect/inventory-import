@@ -12,12 +12,14 @@ Not sent. Sending it is Benjamin's
 It is step 11 of [goals/public-surface](../goals/public-surface/PLAN.md), written 2026-12-03 from [the
 census](../explorations/ideal-architecture/research/06-public-surface-census.md).
 
-inventory-import vendors `@beep/identity`, `@beep/schema`, `@beep/utils` and `@beep/types` from beep-effect at
+At the time of this audit, inventory-import vendored `@beep/identity`, `@beep/schema`, `@beep/utils` and `@beep/types` from beep-effect at
 `27cb31276e3` (`bun run beep vendor sync`; each package's `vendor.json`). An audit of every package here against
 Effect v4's pattern of a small public surface over a private `internal/` folder (Effect at `685a5aec5a`) read those
 four as well. No vendored file was edited. What follows is what the audit found in them, each with what beep-effect
 would change. The paths are the same in both repositories. Each was checked again at beep-effect's head,
 `48cf5852175`.
+
+The repository now owns its identity package. The findings below describe the upstream snapshot.
 
 ## 1. `./index` is reachable
 

@@ -57,6 +57,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "./internal/identity.ts"
 import { ItemRow, StoredItemFromRow, itemColumns } from "./internal/itemRow.ts"
 import { ownValue } from "./internal/ownValue.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
@@ -205,12 +206,18 @@ class TotalsColumns extends S.Opaque<TotalsColumns, { readonly brand: unique sym
     quantityMax: S.OptionFromNullOr(S.Finite),
     costMin: S.OptionFromNullOr(S.Finite),
     costMax: S.OptionFromNullOr(S.Finite)
-  }).annotate({ description: "The totals row: how many items, and each range's lowest and highest as two columns" })
+  }).pipe(
+    $I.annotate("TotalsColumns", {
+      description: "The totals row: how many items, and each range's lowest and highest as two columns"
+    })
+  )
 ) {}
 class Range extends S.Opaque<Range, { readonly brand: unique symbol }>()(
-  S.Struct({ min: S.Option(S.Finite), max: S.Option(S.Finite) }).annotate({
-    description: "The lowest and highest of a number the items hold, none when no item holds one"
-  })
+  S.Struct({ min: S.Option(S.Finite), max: S.Option(S.Finite) }).pipe(
+    $I.annotate("Range", {
+      description: "The lowest and highest of a number the items hold, none when no item holds one"
+    })
+  )
 ) {}
 // The totals row read as the facets' summary: the count, and each range as its lowest and highest.
 const Totals = S.Array(
@@ -236,19 +243,25 @@ const Totals = S.Array(
   )
 ).annotate({ description: "How many items there are, and the lowest and highest quantity and price (cents)" })
 class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, perPage: S.Int, offset: S.Int }).annotate({
-    description: "Which organization's items, and which slice of them"
-  })
+  S.Struct({ org: OrganizationId, perPage: S.Int, offset: S.Int }).pipe(
+    $I.annotate("PageRequest", {
+      description: "Which organization's items, and which slice of them"
+    })
+  )
 ) {}
 class AsTypedRequest extends S.Opaque<AsTypedRequest, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, phrases: StringList }).annotate({
-    description: "The search words long enough to be read as typos, each as one FTS5 string, as one JSON list"
-  })
+  S.Struct({ org: OrganizationId, phrases: StringList }).pipe(
+    $I.annotate("AsTypedRequest", {
+      description: "The search words long enough to be read as typos, each as one FTS5 string, as one JSON list"
+    })
+  )
 ) {}
 class AsTyped extends S.Opaque<AsTyped, { readonly brand: unique symbol }>()(
-  S.Struct({ phrase: S.String, found: S.BooleanFromBit }).annotate({
-    description: "Whether the organization's items hold this search word as typed"
-  })
+  S.Struct({ phrase: S.String, found: S.BooleanFromBit }).pipe(
+    $I.annotate("AsTyped", {
+      description: "Whether the organization's items hold this search word as typed"
+    })
+  )
 ) {}
 
 const { revision: editRevision, stocking: _stocking, lotTracked: _lotTracked, ...editFields } = ItemEdit.fields
@@ -260,7 +273,7 @@ class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol 
       ...stockingColumns,
       lotTracked: S.BooleanFromBit
     })
-  }).pipe(S.annotate({ description: "Editable item columns and the revision their write must match" }))
+  }).pipe($I.annotate("EditColumns", { description: "Editable item columns and the revision their write must match" }))
 ) {}
 
 const itemEditProjection = EditColumns.pipe(
@@ -288,7 +301,9 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     activity: S.String,
     at: D1Instant,
     edit: itemEditProjection
-  }).annotate({ description: "One edit of one item, by whom, with the revision it was made on" })
+  }).pipe(
+    $I.annotate("EditRequest", { description: "One edit of one item, by whom, with the revision it was made on" })
+  )
 ) {}
 
 export declare namespace EditRequest {

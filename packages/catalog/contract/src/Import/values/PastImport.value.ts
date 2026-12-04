@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
 import { ImportStatus } from "./ImportStatus.value.ts"
 
@@ -33,10 +34,11 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
       examples: [155]
     }),
     notImported: S.Natural.annotateKey({ description: "Rows its last confirm did not import", examples: [45] })
-  }).annotate({
-    identifier: "PastImport",
-    description: "One import that was confirmed at least once, so its result can be opened again"
-  })
+  }).pipe(
+    $I.annotate("PastImport", {
+      description: "One import that was confirmed at least once, so its result can be opened again"
+    })
+  )
 ) {}
 /** `PastImport` on the wire. */
 export declare namespace PastImport {

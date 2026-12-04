@@ -69,9 +69,9 @@ Keep `Schema` as the source of truth for pure data models.
   `standards/architecture/DECISIONS.md` "Upstream-First Foundation/Modeling").
 - Move normalization, defaults, nullable handling, and JSON parsing into the
   schema.
-- Annotate reusable non-class schemas with `.pipe($I.annoteSchema(...))`
-  (`LiteralKit` included); classes take `$I.annote(...)` as their trailing
-  argument.
+- Name a reusable non-class schema with `.pipe($I.annotate("Name", { description }))`,
+  including a `LiteralKit`. Pass `$I.id("Name")` where a class constructor
+  takes its identifier, with a plain record for the description.
 - Derive guards, equivalence, arbitraries, codecs, tagged-union helpers, and
   literal helpers from the schema instead of writing parallel helpers.
 - Prefer Effect schema codecs; map schema errors with `Effect.mapError(...)`
@@ -89,14 +89,11 @@ Keep `Schema` as the source of truth for pure data models.
 ## Fast Rules
 
 - Prefer `import * as S from "effect/Schema"` and canonical Effect aliases.
-- Create file-local identity composers with `@beep/identity/packages`. A
-  package whose modules a deployed Lambda bundle loads (`@beep/schema`,
-  `@beep/alchemy-github-runners`, `@beep/infra-ci-runners`) takes its composer
-  from its `src/internal/<Composer>.ts` leaf instead, so the registry stays out
-  of the bundle (goals/infra-alchemy-rebuild decision of 2026-11-19).
-  `beep lint identity-registry` enforces it: `$BeepId` only in such a leaf,
-  over the package's own slug, and no registry import in a leaf package.
-- Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema("X", {...}))) {}`.
+- Define `$I` once per package in `src/internal/identity.ts` with
+  `Identity.make("<npm name>")` from `@beep/identity/Identity`. Import `$I` from
+  that file at each declaration. Run `bun run beep laws identity` to check it.
+  See the [identity standard](../../../docs/standards/identity.md).
+- Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", {...}))) {}`.
   Construct with `X.make(...)`; there is no `new X(...)` and no `.extend`.
   Annotate the Struct inside the pipe, because `X.annotate(...)` drops the
   statics. See `references/repo-laws.md` section 2.

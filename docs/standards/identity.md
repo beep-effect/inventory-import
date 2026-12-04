@@ -12,10 +12,7 @@ My rules, 2026-12-03 (the work is [goals/identity](../../goals/identity/PLAN.md)
 literal, beside Effect's own constructor, and an identifier is the package's npm name, a `/` and that name:
 `@inventory/kernel/Role`.
 
-**Where this stands.** The composer is `@beep/identity-next/Identity`
-(`packages/foundation/modeling/identity-next`), built under that name until the vendored `@beep/identity` is deleted
-at the goal's close, when it takes the name `@beep/identity`. The kernel uses it, and a newly generated package starts with it.
-A package awaiting its sweep still uses the old composer from `@beep/identity/packages`.
+The composer is exported by `@beep/identity/Identity`.
 
 ## The composer line
 
@@ -23,7 +20,7 @@ A package that declares a schema, a service or a block has `src/internal/identit
 the literal its `package.json` name:
 
 ```ts
-import * as Identity from "@beep/identity-next/Identity"
+import * as Identity from "@beep/identity/Identity"
 
 export const $I = Identity.make("@inventory/kernel")
 ```
@@ -84,8 +81,7 @@ need `LiteralKit` or the pointer helpers are in `packages/usage/domain/test/Iden
 ## The rules the law holds
 
 Run `bun run beep laws identity` to check the same rules as `bun run check`. The law reads source syntax.
-During the sweep, it checks all eight rules in a package once its canonical composer file adopts the new composer.
-A call to the new maker elsewhere, including through an alias, is refused even before a package adopts it.
+The law checks every owned workspace. Only the canonical package marker may create its composer.
 Use `--write` for mechanical source repairs, `--write --tests` to convert test calls, and `--census` to count
 declarations across workspaces.
 

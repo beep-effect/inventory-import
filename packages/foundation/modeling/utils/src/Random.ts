@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Random.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Random.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Random byte generation services and helpers.
  *
@@ -6,13 +6,12 @@
  * @packageDocumentation
  */
 
-import { $RepoUtilsId } from "@beep/identity";
+import { $I } from "./internal/identity.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Random from "effect/Random";
 
-const $I = $RepoUtilsId.create("Random");
 
 /**
  * Service that yields random byte arrays.
@@ -28,7 +27,7 @@ const $I = $RepoUtilsId.create("Random");
  * @category constructors
  * @since 0.0.0
  */
-export class RandomValues extends Context.Service<RandomValues>()($I`RandomValues`, {
+export class RandomValues extends Context.Service<RandomValues>()($I.id("RandomValues"), {
   make: Effect.succeed(
     <A extends Uint8Array>(length: A["length"]): Effect.Effect<A> =>
       Effect.sync(() => crypto.getRandomValues(new Uint8Array(length)) as A)

@@ -13,6 +13,7 @@
     "./Bool": "./src/Bool.ts",
     "./Data": "./src/Data.ts",
     "./DateTime": "./src/DateTime.ts",
+    "./Defect": "./src/Defect.ts",
     "./DrainableWorker": "./src/DrainableWorker.ts",
     "./Equal": "./src/Equal.ts",
     "./Errors": "./src/Errors.ts",
@@ -82,8 +83,42 @@
     {
       "path": "src/FileSystem.ts",
       "sourceSha256": "3c34c06dea27814811840ba5b80be38239419a1012e1394769cc48e2082a2834",
-      "sha256": "3c34c06dea27814811840ba5b80be38239419a1012e1394769cc48e2082a2834",
-      "rewrites": []
+      "sha256": "b75f0550c0efb5b00fe4f9225b963ec370bbda60fb903676136b7c15f62c07bd",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $UtilsId } from \"@beep/identity/packages\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $UtilsId.create(\"FileSystem\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": ">($I`NodeFileSystemUnavailableError`)(\n -> >($I.id(\"NodeFileSystemUnavailableError\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<NodeFileSystemUnavailableError>(\"NodeFileSystemUnavailableError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"The cause a sync file system helper fails with when node:fs is unavailable.\",\n  })\n ->     description: \"The cause a sync file system helper fails with when node:fs is unavailable.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"AppendFileSyncOptions\", {\n ->     $I.annotate(\"AppendFileSyncOptions\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RmSyncOptions\", {\n ->     $I.annotate(\"RmSyncOptions\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ReaddirSyncOptions\", {\n ->     $I.annotate(\"ReaddirSyncOptions\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/GlobalValue.ts",
@@ -94,8 +129,26 @@
     {
       "path": "src/HostProcess.ts",
       "sourceSha256": "fb74e2b8fe0269ae9a2c53eaa328fc67c9fc232d91673c1b73f931f44d4856ba",
-      "sha256": "fb74e2b8fe0269ae9a2c53eaa328fc67c9fc232d91673c1b73f931f44d4856ba",
-      "rewrites": []
+      "sha256": "eea5a524310c3599a6777b883ddb1ecf5255fdbef0b474d4db679f3ab64bae06",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $RepoUtilsId } from \"@beep/identity\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $RepoUtilsId.create(\"HostProcess\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export const HostProcessPlatform = Context.Reference<string>($I`HostProcessPlatform`, {\n -> export const HostProcessPlatform = Context.Reference<string>($I.id(\"HostProcessPlatform\"), {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export const HostProcessArchitecture = Context.Reference<string>($I`HostProcessArchitecture`, {\n -> export const HostProcessArchitecture = Context.Reference<string>($I.id(\"HostProcessArchitecture\"), {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/Html.ts",
@@ -106,14 +159,46 @@
     {
       "path": "src/NodeUrl.ts",
       "sourceSha256": "4fd7916f30e14d23d365206989a89e0c0356fdcdec447f7e5aaf9a9d9d2bf789",
-      "sha256": "4fd7916f30e14d23d365206989a89e0c0356fdcdec447f7e5aaf9a9d9d2bf789",
-      "rewrites": []
+      "sha256": "12b21199b8d888756dbeb84bd396084430154f886c1e7c7db14faa1efc93a826",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n -> import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "const $I = $UtilsId.create(\"NodeUrl\");\n -> ",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I`NodeUrlUnavailableError`\n ->   $I.id(\"NodeUrlUnavailableError\")\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I.annoteError<NodeUrlUnavailableError>(\"NodeUrlUnavailableError\", {\n ->   {\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "    description: \"A URL conversion helper was called in a runtime without node:url.\",\n  })\n ->     description: \"A URL conversion helper was called in a runtime without node:url.\",\n  }\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        }
+      ]
     },
     {
       "path": "src/Number.ts",
       "sourceSha256": "014d57c5ffdbd89349265fa01723efccb64f18c63bac3340b16a62f0437452d7",
-      "sha256": "014d57c5ffdbd89349265fa01723efccb64f18c63bac3340b16a62f0437452d7",
-      "rewrites": []
+      "sha256": "0b220a25aaf3a0622367e1ed808ffab76c451f3708c140a38ae7f8fc3b874d56",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\n -> import { defect } from \"@beep/utils/Defect\";\n",
+          "reason": "The builder defect helper lives in the utilities package."
+        },
+        {
+          "change": " * Any other value fails, through `defect` of `@beep/identity/Defect`, with the\n ->  * Any other value fails, through `defect` of `@beep/utils/Defect`, with the\n",
+          "reason": "The builder defect helper lives in the utilities package."
+        }
+      ]
     },
     {
       "path": "src/Option.ts",
@@ -124,8 +209,30 @@
     {
       "path": "src/Path.ts",
       "sourceSha256": "fa15a14ff19d47cf08776a70d6dae377b036b911303635934bf6def85ed4a88b",
-      "sha256": "fa15a14ff19d47cf08776a70d6dae377b036b911303635934bf6def85ed4a88b",
-      "rewrites": []
+      "sha256": "8ae8768c8f5402d24f87e21dc0f693737d610e8a11718d644ac91f9c55ef4598",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n -> import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "const $I = $UtilsId.create(\"Path\");\n -> ",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I`NodePathUnavailableError`\n ->   $I.id(\"NodePathUnavailableError\")\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I.annoteError<NodePathUnavailableError>(\"NodePathUnavailableError\", {\n ->   {\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  })\n ->   }\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        }
+      ]
     },
     {
       "path": "src/Predicate.ts",
@@ -136,8 +243,22 @@
     {
       "path": "src/Random.ts",
       "sourceSha256": "fc491e5f54885bef958a57efbe3f0a65288658f3feea06271885c3f71fc8d9d2",
-      "sha256": "fc491e5f54885bef958a57efbe3f0a65288658f3feea06271885c3f71fc8d9d2",
-      "rewrites": []
+      "sha256": "4468d26361f9322230e3f7f64b12d01e10be4df3a75cdf2ee583ea80f33dbb8f",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $RepoUtilsId } from \"@beep/identity\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $RepoUtilsId.create(\"Random\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export class RandomValues extends Context.Service<RandomValues>()($I`RandomValues`, {\n -> export class RandomValues extends Context.Service<RandomValues>()($I.id(\"RandomValues\"), {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/Record.ts",
@@ -166,8 +287,30 @@
     {
       "path": "src/Struct.ts",
       "sourceSha256": "65efcbb1839bbc51e52c7baab1270fcff3b795fc46585887154a5ba8db5b09f4",
-      "sha256": "65efcbb1839bbc51e52c7baab1270fcff3b795fc46585887154a5ba8db5b09f4",
-      "rewrites": []
+      "sha256": "6c9abe2fc8eeb4d8bf43c7a69e9ef368cbb399a73ea563d0b1eba76f3a3e54f0",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n -> import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "const $I = $UtilsId.create(\"Struct\");\n -> ",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I`EmptyStructError`\n ->   $I.id(\"EmptyStructError\")\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I.annoteError<EmptyStructError>(\"EmptyStructError\", {\n ->   {\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  })\n ->   }\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        }
+      ]
     },
     {
       "path": "src/Text.ts",
@@ -200,8 +343,22 @@
     {
       "path": "src/internal/StructPath.ts",
       "sourceSha256": "7acd5299a9beb2c906631597f355c7d8ad0fc915757f20b2981536ac0e952e5f",
-      "sha256": "7acd5299a9beb2c906631597f355c7d8ad0fc915757f20b2981536ac0e952e5f",
-      "rewrites": []
+      "sha256": "2c90bc9455b19c1f7331671ff0679a379d563860e040dc987cf52f4187f8c9ae",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $UtilsId } from \"@beep/identity/packages\";\n -> import { $I } from \"./identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $UtilsId.create(\"StructPath\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PathInput\", {\n ->   $I.annotate(\"PathInput\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/thunk.ts",
@@ -340,6 +497,8 @@
     }
   ],
   "local": [
+    "src/Defect.ts",
+    "src/internal/identity.ts",
     "test/support/fcRuns.ts"
   ]
 }

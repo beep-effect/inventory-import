@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
@@ -34,7 +35,7 @@ export class Event extends Domain.Event(
     ...TakeBackWalk.fields,
     by: S.String.annotateKey({ description: "The member who took the import back, as whom the walk acted" })
   },
-  { description: "A take-back's items were walked: what was removed, put back and kept" }
+  $I.named("ItemsTakenBack", { description: "A take-back's items were walked: what was removed, put back and kept" })
 ) {}
 
 export declare namespace Event {

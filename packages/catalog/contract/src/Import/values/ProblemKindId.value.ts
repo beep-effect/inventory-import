@@ -8,6 +8,8 @@ import * as A from "effect/Array"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The kinds of problem a row can have. The label is the tag on screen: one or two words, because every kind with
  * rows is a filter above the table and the screen has a budget of words. The catalog words `Problem.reason` in full.
@@ -42,10 +44,11 @@ export const problemKinds = [
  *
  * @category models
  */
-export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).annotate({
-  identifier: "ProblemKindId",
-  description: "The kind under which a row problem or proposal is filed."
-})
+export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).pipe(
+  $I.annotate("ProblemKindId", {
+    description: "The kind under which a row problem or proposal is filed."
+  })
+)
 export type ProblemKindId = typeof ProblemKindId.Type
 export declare namespace ProblemKindId {
   export type Encoded =

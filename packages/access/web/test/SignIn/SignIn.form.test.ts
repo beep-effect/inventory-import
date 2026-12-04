@@ -88,10 +88,8 @@ import {
   signUpForm
 } from "../../src/SignIn/SignIn.form.ts"
 import { refusalOf } from "../../src/SignIn/SignIn.rules.ts"
-import { $AccessWebId } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { makeRegistry, mount } from "../Fixtures.ts"
-
-const $I = $AccessWebId.create("SignInTest")
 
 const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
@@ -326,7 +324,7 @@ const Asked = S.Union([
   S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
   S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),
   S.Struct({ call: S.tag("CreateOrganization"), sent: NewOrganization })
-]).pipe(S.toTaggedUnion("call"), $I.annoteSchema("Asked", { description: "A recorded call to Better Auth." }))
+]).pipe(S.toTaggedUnion("call"), $I.annotate("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
@@ -1287,12 +1285,7 @@ describe("a sign-up refusal code", () => {
       yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "email")
       yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS", "email")
       yield* asserts.decoding().succeedEffect("PASSWORD_COMPROMISED", "password")
-      yield* asserts
-        .decoding()
-        .failEffect(
-          "INVALID_EMAIL_OR_PASSWORD",
-          'Expected "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"'
-        )
+      yield* asserts.decoding().failEffect("INVALID_EMAIL_OR_PASSWORD", "Expected @inventory/access-web/RefusedBox")
     })
   )
 })

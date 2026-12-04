@@ -8,9 +8,12 @@
 import * as S from "effect/Schema"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
+import { $I } from "../../internal/identity.ts"
 
 /** The file's text by column id. */
-export const Cells = S.Record(ColumnKey, S.String)
+export const Cells = S.Record(ColumnKey, S.String).pipe(
+  $I.annotate("Cells", { description: "The file's text by column id." })
+)
 
 /** The decoded value of `Cells`. */
 export type Cells = typeof Cells.Type

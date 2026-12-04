@@ -11,10 +11,13 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Usage } from "./Usage.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /** A member's Api over the usage model: their organization's `AllowanceToday`, and no command. */
 export class UsageMemberApi extends Domain.Api(
   "UsageMemberApi",
   { model: Usage, commands: [], views: ["AllowanceToday"], streams: [], queries: [] },
-  { description: "What a member may read of the usage model: their organization's count of the day's model calls" }
+  $I.named("UsageMemberApi", {
+    description: "What a member may read of the usage model: their organization's count of the day's model calls"
+  })
 ) {}

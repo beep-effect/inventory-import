@@ -47,6 +47,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Instant } from "@inventory/kernel/Text"
 
 import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
+import { $I } from "./identity.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
 
@@ -55,11 +56,15 @@ const DecisionJson = S.fromJsonString(RowDecision)
 const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
 // One stored item a question to the review read, at its revision.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
-  S.Struct({ id: ItemId, revision: S.Int })
+  S.Struct({ id: ItemId, revision: S.Int }).pipe(
+    $I.annotate("ItemRead", { description: "The stored item ID and revision read for a write." })
+  )
 ) {}
 // One of the import's created rows a question to the review read, by row and part.
 class CreatedRead extends S.Opaque<CreatedRead, { readonly brand: unique symbol }>()(
-  S.Struct({ rowNumber: S.Int, part: S.Int })
+  S.Struct({ rowNumber: S.Int, part: S.Int }).pipe(
+    $I.annotate("CreatedRead", { description: "The row number and part of an item created by an import." })
+  )
 ) {}
 const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
@@ -67,9 +72,11 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
 
 /** The organization and id a statement uses to find one import. */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, id: S.String }).annotate({
-    description: "One row of one organization, by id"
-  })
+  S.Struct({ org: OrganizationId, id: S.String }).pipe(
+    $I.annotate("Scope", {
+      description: "One row of one organization, by id"
+    })
+  )
 ) {}
 /** The SQL parameters bound by the import scope. */
 export declare namespace Scope {
@@ -83,12 +90,13 @@ const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT
 
 // One decision as it travels to SQL: the row it is for, and the decision as the JSON `importDecision` stores.
 class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
-  S.Struct({ rowId: S.String, json: DecisionJson })
+  S.Struct({ rowId: S.String, json: DecisionJson }).pipe(
+    $I.annotate("DecisionEntry", { description: "The row ID and stored decision JSON read for a draft." })
+  )
 ) {}
 
 export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
-  S.annotate({
-    identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
+  $I.annotate("ListName", {
     description: "Which list of values a save, match or confirm stages for its batch"
   })
 )
@@ -166,22 +174,40 @@ const ChangeRow = StoredChangeRow.pipe(
 // A confirm as importBatch stores it. Historical rows can have only half of the take-back stamp.
 const batchColumns = {
   id: ConfirmId,
-  confirmedByName: S.String,
+  confirmedByName: S.String.pipe(
+    $I.annotate("ConfirmedByName", { description: "The name stored for the person who confirmed the import." })
+  ),
   confirmedAt: Instant,
-  created: S.Int,
-  updated: S.Int,
-  already: S.Int,
-  notImported: S.Int,
-  takeBackId: S.OptionFromNullOr(S.String),
-  removed: S.Int,
-  restored: S.Int,
-  kept: S.Int
+  created: S.Int.pipe($I.annotate("Created", { description: "The count of new items recorded for a confirm." })),
+  updated: S.Int.pipe(
+    $I.annotate("Updated", { description: "The count of replacement items recorded for a confirm." })
+  ),
+  already: S.Int.pipe(
+    $I.annotate("Already", { description: "The count of items already stored when the import was confirmed." })
+  ),
+  notImported: S.Int.pipe(
+    $I.annotate("NotImported", { description: "The count of items left out of the confirmed import." })
+  ),
+  takeBackId: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("TakeBackId", { description: "The take-back ID on a confirm, when one was recorded." })
+  ),
+  removed: S.Int.pipe($I.annotate("Removed", { description: "The count of created items removed by a take-back." })),
+  restored: S.Int.pipe(
+    $I.annotate("Restored", { description: "The count of replaced items restored by a take-back." })
+  ),
+  kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." }))
 }
 /** The stored columns selected for confirm history. */
 export const batchReadFields = {
   ...batchColumns,
-  takenBackByName: S.OptionFromNullOr(S.String),
-  takenBackAt: S.OptionFromNullOr(Instant)
+  takenBackByName: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("TakenBackByName", {
+      description: "The name stored for the person who took the confirm back, when available."
+    })
+  ),
+  takenBackAt: S.OptionFromNullOr(Instant).pipe(
+    $I.annotate("TakenBackAt", { description: "The recorded time the confirm was taken back, when available." })
+  )
 }
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
   S.Struct(batchReadFields).pipe(
@@ -211,7 +237,7 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
         encode: SchemaGetter.forbiddenEncoding
       }
     ),
-    S.annotate({
+    $I.annotate("BatchRow", {
       description: "One confirm of an import, its event in the history, and its take-back when there was one"
     })
   )
@@ -220,12 +246,19 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
 const now = DateTime.now
 
 class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, actor: MemberId, id: S.String })
+  S.Struct({ org: OrganizationId, actor: MemberId, id: S.String }).pipe(
+    $I.annotate("UploadScope", { description: "The organization and member that own an upload, with its ID." })
+  )
 ) {}
 
 // What a judgement of the decisions read (a match's, a save's, a confirm's), counted; the keys it looked up, the
 // items it found (each with its revision), the import's created rows and its suggestions are the write's lists.
 // `asked` 0 when the file's review was not asked: nothing was read, nothing is checked, no list is put.
+/**
+ * The write marker and counts checked against the items and suggestions a draft save read.
+ *
+ * @category models
+ */
 export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique symbol }>()(
   S.Struct({
     write: S.String,
@@ -233,9 +266,12 @@ export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique sy
     found: S.Int,
     createdCount: S.Int,
     suggestionCount: S.Int
-  })
+  }).pipe(
+    $I.annotate("ItemsGuard", {
+      description: "The write marker and counts checked against the items and suggestions a draft save read."
+    })
+  )
 ) {}
-/** `ItemsGuard` as a statement binds it. */
 export declare namespace ItemsGuard {
   export interface Encoded {
     readonly write: string
@@ -248,7 +284,9 @@ export declare namespace ItemsGuard {
 
 // One save: the rows it sets and clears are its lists.
 class SaveWrite extends S.Opaque<SaveWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields })
+  S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields }).pipe(
+    $I.annotate("SaveWrite", { description: "The import and choices to save with the counts that guard the write." })
+  )
 ) {}
 
 class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
@@ -258,7 +296,11 @@ class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique sym
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
     at: D1Instant
-  })
+  }).pipe(
+    $I.annotate("ReopenRequest", {
+      description: "The import to reopen and the actor, activity and fact recorded with it."
+    })
+  )
 ) {}
 
 class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
@@ -268,7 +310,11 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
     at: D1Instant
-  })
+  }).pipe(
+    $I.annotate("RemoveRequest", {
+      description: "The import to remove and the actor, activity and fact recorded with it."
+    })
+  )
 ) {}
 
 class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbol }>()(
@@ -280,11 +326,17 @@ class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbo
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
     at: D1Instant
-  })
+  }).pipe(
+    $I.annotate("MatchRequest", {
+      description: "The import and revision to rematch, with the choices and activity recorded with it."
+    })
+  )
 ) {}
 
 class CommitScope extends S.Opaque<CommitScope, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Acting.fields, id: S.String, batch: S.String, at: D1Instant })
+  S.Struct({ ...Acting.fields, id: S.String, batch: S.String, at: D1Instant }).pipe(
+    $I.annotate("CommitScope", { description: "The import and confirm batch to commit, with the actor and time." })
+  )
 ) {}
 
 class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique symbol }>()(
@@ -294,7 +346,9 @@ class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique sym
     takeBack: S.String,
     confirms: IdList,
     at: D1Instant
-  })
+  }).pipe(
+    $I.annotate("TakeBackScope", { description: "The import and confirms to take back, with the actor and time." })
+  )
 ) {}
 
 // What every part of the store in `internal/` is handed: the schemas above and

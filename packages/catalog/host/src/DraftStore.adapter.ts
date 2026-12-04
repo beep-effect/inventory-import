@@ -58,6 +58,7 @@ import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
+import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
@@ -69,33 +70,43 @@ const stepJson = S.fromJsonString(DecisionHistory)
 const partJson = S.fromJsonString(TakenBack)
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: OrganizationId, importId: S.String }).annotate({
-    description: "An import scoped to its organization"
-  })
+  S.Struct({ organizationId: OrganizationId, importId: S.String }).pipe(
+    $I.annotate("DraftScope", {
+      description: "An import scoped to its organization"
+    })
+  )
 ) {}
 
 class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: OrganizationId }).annotate({ description: "The organization that owns an import" })
+  S.Struct({ organizationId: OrganizationId }).pipe(
+    $I.annotate("DraftOwnerRow", { description: "The organization that owns an import" })
+  )
 ) {}
 
 const decisionColumns = { ...DecisionRow.fields, decision: S.fromJsonString(DecisionRow.fields.decision) }
 
 class FactRow extends S.Opaque<FactRow, { readonly brand: unique symbol }>()(
-  S.Struct({ payload: factJson }).annotate({ description: "One stored fact from a projection input" })
+  S.Struct({ payload: factJson }).pipe(
+    $I.annotate("FactRow", { description: "One stored fact from a projection input" })
+  )
 ) {}
 
 class StepRow extends S.Opaque<StepRow, { readonly brand: unique symbol }>()(
-  S.Struct({ payload: stepJson }).annotate({ description: "One step in the draft's decision history snapshot" })
+  S.Struct({ payload: stepJson }).pipe(
+    $I.annotate("StepRow", { description: "One step in the draft's decision history snapshot" })
+  )
 ) {}
 
 class PartRow extends S.Opaque<PartRow, { readonly brand: unique symbol }>()(
-  S.Struct({ payload: partJson }).annotate({ description: "One part taken back by a match" })
+  S.Struct({ payload: partJson }).pipe($I.annotate("PartRow", { description: "One part taken back by a match" }))
 ) {}
 
 class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol }>()(
-  S.Struct({ rowsJson: StagedRow.pipe(S.Array, S.fromJsonString) }).annotate({
-    description: "The staged rows in one pending upload chunk"
-  })
+  S.Struct({ rowsJson: StagedRow.pipe(S.Array, S.fromJsonString) }).pipe(
+    $I.annotate("UploadPiece", {
+      description: "The staged rows in one pending upload chunk"
+    })
+  )
 ) {}
 
 const asStaged = DraftPlace.make({ change: 0, standing: "Open" })

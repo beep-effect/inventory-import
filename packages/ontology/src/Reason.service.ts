@@ -50,9 +50,7 @@ import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?
 import graph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import ontology from "../generated/inventory.owl.ttl?raw"
 import lock from "../robot.lock.json" with { type: "json" }
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Reason")
+import { $I } from "./internal/identity.ts"
 
 const decodeUrl = S.decodeUnknownOption(S.URLFromString)
 
@@ -68,11 +66,11 @@ const parsesAsWritten = S.makeFilter(
 )
 
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
-  $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
+  $I.annotate("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
 const JavaMajor = S.Int.check(S.isGreaterThan(0)).annotate({ description: "A positive Java major version" })
 const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
-  $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
+  $I.annotate("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
 
 const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
@@ -87,13 +85,13 @@ const Release = S.String.check(
   S.makeFilter((tag: string) => O.isSome(decodeSemVer(Str.slice(1)(tag))), {
     expected: "v and a semantic version with no leading zero, as v1.9.11"
   })
-).pipe($I.annoteSchema("Release", { description: "A ROBOT release as its tag is written" }))
+).pipe($I.annotate("Release", { description: "A ROBOT release as its tag is written" }))
 
 /**
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
  */
-export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I`RobotLock`)(
+export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I.id("RobotLock"))(
   {
     // literal-case: the tool name identified in the reasoner's pin file
     tool: S.tag("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
@@ -159,7 +157,7 @@ export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique 
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The original version text" })),
     major: S.Option(JavaMajor).pipe(S.annotateKey({ description: "The major version, when readable" }))
-  }).pipe($I.annoteSchema("JavaVersion", { description: "The version text and its parsed Java major" }))
+  }).pipe($I.annotate("JavaVersion", { description: "The version text and its parsed Java major" }))
 ) {}
 
 /** `JavaVersion` before the version text codec is applied. */
@@ -191,7 +189,7 @@ export const JavaVersionFromProbe = S.String.pipe(
     decode: SchemaGetter.transform((stderr: string) => O.flatMap(Str.match(/version "([^"]+)"/)(stderr), A.get(1))),
     encode: SchemaGetter.forbidden(() => "a version is not written back as the lines java printed")
   }),
-  $I.annoteSchema("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
+  $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
 )
 /** Runtime type of {@link JavaVersionFromProbe}. */
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
@@ -207,7 +205,7 @@ export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symb
     version: S.Option(JavaVersionFromString).pipe(
       S.annotateKey({ description: "The version it says it is; none when nothing answers there" })
     )
-  }).pipe($I.annoteSchema("JavaFound", { description: "One place a Java may be, and the version found there" }))
+  }).pipe($I.annotate("JavaFound", { description: "One place a Java may be, and the version found there" }))
 ) {}
 /** `JavaFound` on the wire. */
 export declare namespace JavaFound {
@@ -222,7 +220,7 @@ export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol
   S.Struct({
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
-  }).pipe($I.annoteSchema("JarFound", { description: "The jar as the machine holds it" }))
+  }).pipe($I.annotate("JarFound", { description: "The jar as the machine holds it" }))
 ) {}
 /** `JarFound` on the wire. */
 export declare namespace JarFound {
@@ -237,7 +235,7 @@ class RobotExited extends S.Opaque<RobotExited, { readonly brand: unique symbol 
   S.TaggedStruct("Exited", {
     code: S.Int.pipe(S.annotateKey({ description: "The exit code ROBOT ended with" })),
     output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams and the report" }))
-  }).pipe($I.annoteSchema("RobotExited", { description: "A command of ROBOT that ran to its exit" }))
+  }).pipe($I.annotate("RobotExited", { description: "A command of ROBOT that ran to its exit" }))
 ) {}
 
 /**
@@ -247,7 +245,7 @@ class RobotExited extends S.Opaque<RobotExited, { readonly brand: unique symbol 
 class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Stopped", {
     output: S.String.pipe(S.annotateKey({ description: "What was written before the stop, and why it stopped" }))
-  }).pipe($I.annoteSchema("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
+  }).pipe($I.annotate("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
 ) {}
 
 /** What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code. */
@@ -256,7 +254,7 @@ export const RobotResult = S.Union([
   RobotStopped.annotateKey({ description: "ROBOT did not reach an exit" }).pipe(S.Opaque<RobotStopped>())
 ]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
+  $I.annotate("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
 )
 /** Runtime type of {@link RobotResult}. */
 export type RobotResult = typeof RobotResult.Type
@@ -272,7 +270,9 @@ export declare namespace RobotResult {
  *
  * @category errors
  */
-export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand: unique symbol }>($I`JavaNotPinned`)(
+export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand: unique symbol }>(
+  $I.id("JavaNotPinned")
+)(
   "JavaNotPinned",
   {
     major: JavaMajor.pipe(S.annotateKey({ description: "The major version the pin names" })),
@@ -280,7 +280,7 @@ export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand
       S.annotateKey({ description: "Each place looked at and what answered there" })
     )
   },
-  $I.annoteError<JavaNotPinned>("JavaNotPinned", { description: "No Java of the pinned major version is installed." })
+  { description: "No Java of the pinned major version is installed." }
 ) {}
 /** `JavaNotPinned` on the wire. */
 export declare namespace JavaNotPinned {
@@ -297,10 +297,10 @@ export declare namespace JavaNotPinned {
  *
  * @category errors
  */
-export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: unique symbol }>($I`GateFailed`)(
+export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: unique symbol }>($I.id("GateFailed"))(
   "GateFailed",
   { gate: S.String.pipe(S.annotateKey({ description: "The gate that failed, as its command is named" })) },
-  $I.annoteError<GateFailed>("GateFailed", { description: "A gate failed and has said why." })
+  { description: "A gate failed and has said why." }
 ) {}
 /** `GateFailed` on the wire. */
 export declare namespace GateFailed {
@@ -315,13 +315,15 @@ export declare namespace GateFailed {
  *
  * @category errors
  */
-export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand: unique symbol }>($I`JarNotFetched`)(
+export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand: unique symbol }>(
+  $I.id("JarNotFetched")
+)(
   "JarNotFetched",
   {
     url: S.String.pipe(S.annotateKey({ description: "The address the jar was asked of" })),
     reason: S.String.pipe(S.annotateKey({ description: "What the fetch came to" }))
   },
-  $I.annoteError<JarNotFetched>("JarNotFetched", { description: "The reasoner's jar could not be fetched." })
+  { description: "The reasoner's jar could not be fetched." }
 ) {}
 /** `JarNotFetched` on the wire. */
 export declare namespace JarNotFetched {
@@ -337,14 +339,14 @@ export declare namespace JarNotFetched {
  *
  * @category errors
  */
-export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: unique symbol }>($I`JarNotPinned`)(
+export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: unique symbol }>($I.id("JarNotPinned"))(
   "JarNotPinned",
   {
     expected: Sha256.pipe(S.annotateKey({ description: "The sha256 the pin names" })),
     found: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar on the machine" })),
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
   },
-  $I.annoteError<JarNotPinned>("JarNotPinned", { description: "The reasoner's jar is not the approved file." })
+  { description: "The reasoner's jar is not the approved file." }
 ) {}
 /** `JarNotPinned` on the wire. */
 export declare namespace JarNotPinned {
@@ -361,14 +363,14 @@ export declare namespace JarNotPinned {
  *
  * @category errors
  */
-export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: unique symbol }>($I`RunRefused`)(
+export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: unique symbol }>($I.id("RunRefused"))(
   "RunRefused",
   {
     run: S.String.pipe(S.annotateKey({ description: "The run, by its name" })),
     reason: S.String.pipe(S.annotateKey({ description: "What it must come to and what it came to" })),
     output: S.String.pipe(S.annotateKey({ description: "What ROBOT printed" }))
   },
-  $I.annoteError<RunRefused>("RunRefused", { description: "A run of the reasoner did not come to what it must." })
+  { description: "A run of the reasoner did not come to what it must." }
 ) {}
 /** `RunRefused` on the wire. */
 export declare namespace RunRefused {
@@ -387,13 +389,13 @@ export declare namespace RunRefused {
  * @category errors
  */
 export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly brand: unique symbol }>(
-  $I`CacheFolderUnset`
+  $I.id("CacheFolderUnset")
 )(
   "CacheFolderUnset",
   { cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The setting's own refusal" })) },
-  $I.annoteError<CacheFolderUnset>("CacheFolderUnset", {
+  {
     description: "No cache folder is set for the reasoner's jar."
-  })
+  }
 ) {}
 /** `CacheFolderUnset` on the wire. */
 export declare namespace CacheFolderUnset {
@@ -405,7 +407,7 @@ export declare namespace CacheFolderUnset {
 
 /** The step of a run that writes a file before ROBOT is started. */
 export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
-  $I.annoteSchema("WorkStep", { description: "A step of a run that writes to the temporary folder" })
+  $I.annotate("WorkStep", { description: "A step of a run that writes to the temporary folder" })
 )
 /** Runtime type of {@link WorkStep}. */
 export type WorkStep = typeof WorkStep.Type
@@ -421,16 +423,16 @@ export declare namespace WorkStep {
  * @category errors
  */
 export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { readonly brand: unique symbol }>(
-  $I`WorkFileNotWritten`
+  $I.id("WorkFileNotWritten")
 )(
   "WorkFileNotWritten",
   {
     step: WorkStep.pipe(S.annotateKey({ description: "The step that failed" })),
     cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
   },
-  $I.annoteError<WorkFileNotWritten>("WorkFileNotWritten", {
+  {
     description: "A run's work folder or document could not be written."
-  })
+  }
 ) {}
 /** `WorkFileNotWritten` on the wire. */
 export declare namespace WorkFileNotWritten {
@@ -443,7 +445,7 @@ export declare namespace WorkFileNotWritten {
 
 /** A read of the machine's own files that gate 9 makes before ROBOT runs. */
 export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
-  $I.annoteSchema("MachineRead", { description: "A read of the machine's files the gate makes" })
+  $I.annotate("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
 /** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
@@ -459,16 +461,16 @@ export declare namespace MachineRead {
  * @category errors
  */
 export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly brand: unique symbol }>(
-  $I`MachineNotRead`
+  $I.id("MachineNotRead")
 )(
   "MachineNotRead",
   {
     step: MachineRead.pipe(S.annotateKey({ description: "The read that failed" })),
     cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
   },
-  $I.annoteError<MachineNotRead>("MachineNotRead", {
+  {
     description: "A file or folder of the machine is there and could not be read."
-  })
+  }
 ) {}
 /** `MachineNotRead` on the wire. */
 export declare namespace MachineNotRead {
@@ -482,7 +484,7 @@ export declare namespace MachineNotRead {
 /** The two commands gate 9 runs in order. */
 // literal-case: ROBOT subcommands passed as command-line arguments
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
-  $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
+  $I.annotate("RobotCommand", { description: "The profile validation or reasoning command" })
 )
 /** Runtime type of {@link RobotCommand}. */
 export type RobotCommand = typeof RobotCommand.Type
@@ -498,7 +500,7 @@ export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: uniqu
     java: S.String.pipe(S.annotateKey({ description: "The Java executable" })),
     command: RobotCommand.pipe(S.annotateKey({ description: "The ROBOT subcommand" })),
     document: S.String.pipe(S.annotateKey({ description: "The joined Turtle document" }))
-  }).pipe($I.annoteSchema("RobotRequest", { description: "A request to run one ROBOT command" }))
+  }).pipe($I.annotate("RobotRequest", { description: "A request to run one ROBOT command" }))
 ) {}
 /** `RobotRequest` on the wire. */
 export declare namespace RobotRequest {
@@ -532,11 +534,11 @@ export interface MachineShape {
  *
  * @category services
  */
-export class Machine extends Context.Service<Machine, MachineShape>()($I`Machine`) {}
+export class Machine extends Context.Service<Machine, MachineShape>()($I.id("Machine")) {}
 
 /** What a reasoner run must come to. */
 export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
-  $I.annoteSchema("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
+  $I.annotate("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
 )
 /** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
@@ -547,7 +549,7 @@ export declare namespace Verdict {
 
 /** What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason. */
 export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
-  $I.annoteSchema("ReasonOutcome", { description: "What one run of the reasoner came to" })
+  $I.annotate("ReasonOutcome", { description: "What one run of the reasoner came to" })
 )
 /** Runtime type of {@link ReasonOutcome}. */
 export type ReasonOutcome = typeof ReasonOutcome.Type
@@ -576,7 +578,7 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
   }),
-  $I.annoteSchema("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
+  $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
 )
 /** Runtime type of {@link ReasonOutcomeFromResult}. */
 export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
@@ -600,7 +602,7 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The Turtle texts it joins, the ontology first" })
     ),
     must: Verdict.pipe(S.annotateKey({ description: "What the reasoner must find for the gate to pass" }))
-  }).pipe($I.annoteSchema("Run", { description: "One run of the reasoner and what it must come to" }))
+  }).pipe($I.annotate("Run", { description: "One run of the reasoner and what it must come to" }))
 ) {
   /**
    * The files of a run as one Turtle document. ROBOT's own `merge` reads each file alone, and a file of data alone

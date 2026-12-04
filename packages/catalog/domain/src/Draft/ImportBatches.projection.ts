@@ -44,6 +44,7 @@ import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { $I } from "../internal/identity.ts"
 import { memberNow } from "../internal/memberNow.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
@@ -73,10 +74,10 @@ export class ImportBatches extends Domain.Projection(
     key: Import,
     on: [ImportStaged.Event, ImportConfirmed.Event, ItemsWritten.Event, ImportTakenBack.Event, ItemsTakenBack.Event]
   },
-  {
+  $I.named("ImportBatches", {
     description:
       "Each confirm of an import and its take-back: who and when, and once its items are stored, every row's outcome, the values changed, the counts and the line"
-  }
+  })
 ) {}
 
 /**

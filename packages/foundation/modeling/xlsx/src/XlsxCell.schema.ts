@@ -18,7 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
 import type { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import { XlsxSerial } from "./XlsxSerial.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import {
   RawFormatKind,
   builtinFormats,
@@ -30,8 +30,6 @@ import {
   shortDateFormat
 } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
-
-const $I = $XlsxId.create("XlsxCell")
 
 /**
  * The most characters one cell holds.
@@ -69,7 +67,7 @@ export const XlsxErrorCode = LiteralKit([
   "#NUM!",
   "#N/A",
   "#GETTING_DATA"
-]).pipe($I.annoteSchema("XlsxErrorCode", { description: "An error a cell holds in place of a value" }))
+]).pipe($I.annotate("XlsxErrorCode", { description: "An error a cell holds in place of a value" }))
 
 /**
  * Runtime type of {@link XlsxErrorCode}.
@@ -84,19 +82,16 @@ export declare namespace XlsxErrorCode {
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
 }
 
-const xmlSafe = S.makeFilter(
-  isXmlSafe,
-  $I.annote("XmlSafe", {
-    title: "XML-safe text",
-    description: "Text that XML can represent without control characters or lone surrogates",
-    expected: "text without control characters or lone surrogates"
-  })
-)
+const xmlSafe = S.makeFilter(isXmlSafe, {
+  title: "XML-safe text",
+  description: "Text that XML can represent without control characters or lone surrogates",
+  expected: "text without control characters or lone surrogates"
+})
 
 /** A format whose number is shown by Excel's default rule. */
 export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("General") }).pipe(
-    $I.annoteSchema("XlsxGeneralFormat", { description: "The default format: as many digits as fit" })
+    $I.annotate("XlsxGeneralFormat", { description: "The default format: as many digits as fit" })
   )
 ) {}
 
@@ -110,7 +105,7 @@ export declare namespace XlsxGeneralFormat {
 /** A format that shows its number as a date or a time. */
 export class XlsxDateFormat extends S.Opaque<XlsxDateFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Date") }).pipe(
-    $I.annoteSchema("XlsxDateFormat", { description: "A format that shows a date or a time" })
+    $I.annotate("XlsxDateFormat", { description: "A format that shows a date or a time" })
   )
 ) {}
 
@@ -128,7 +123,7 @@ export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { reado
     width: S.Int.check(S.isBetween({ minimum: 2, maximum: 255 })).pipe(
       S.annotateKey({ description: "Digits the number is padded to" })
     )
-  }).pipe($I.annoteSchema("XlsxZeroPaddedFormat", { description: "A format of zeros: the number padded with zeros" }))
+  }).pipe($I.annotate("XlsxZeroPaddedFormat", { description: "A format of zeros: the number padded with zeros" }))
 ) {}
 
 /** `XlsxZeroPaddedFormat` on the wire. */
@@ -150,7 +145,7 @@ export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand:
     percent: S.Boolean.pipe(S.annotateKey({ description: "Whether the number is shown as a percentage" })),
     prefix: S.String.pipe(S.annotateKey({ description: "Literal text before the number" })),
     suffix: S.String.pipe(S.annotateKey({ description: "Literal text after the number" }))
-  }).pipe($I.annoteSchema("XlsxFixedFormat", { description: "A plain number pattern with fixed decimals" }))
+  }).pipe($I.annotate("XlsxFixedFormat", { description: "A plain number pattern with fixed decimals" }))
 ) {}
 
 /** `XlsxFixedFormat` on the wire. */
@@ -168,7 +163,7 @@ export declare namespace XlsxFixedFormat {
 /** A format this package does not render: fractions, exponents, sections, colours, conditions. */
 export class XlsxOtherFormat extends S.Opaque<XlsxOtherFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Other") }).pipe(
-    $I.annoteSchema("XlsxOtherFormat", { description: "A format whose displayed text is not worked out" })
+    $I.annotate("XlsxOtherFormat", { description: "A format whose displayed text is not worked out" })
   )
 ) {}
 
@@ -190,7 +185,7 @@ export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixe
   .mapMembers(() =>
     Tuple.make(XlsxGeneralFormat, XlsxDateFormat, XlsxZeroPaddedFormat, XlsxFixedFormat, XlsxOtherFormat)
   )
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxFormatKind", { description: "What a number format is" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxFormatKind", { description: "What a number format is" }))
 
 /**
  * Runtime type of {@link XlsxFormatKind}.
@@ -235,7 +230,7 @@ export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly bran
       S.withConstructorDefault(Effect.succeed("General")),
       S.withDecodingDefaultTypeKey(Effect.succeed("General"))
     )
-  }).pipe($I.annoteSchema("XlsxNumberFormat", { description: "How a cell's number is displayed" }))
+  }).pipe($I.annotate("XlsxNumberFormat", { description: "How a cell's number is displayed" }))
 ) {
   /** The General format, which every cell has until it is given another. */
   static readonly general: XlsxNumberFormat = XlsxNumberFormat.make({})
@@ -278,7 +273,7 @@ const cellText = S.String.check(S.isMaxLength(MAX_CELL_CHARS))
 
 /** A cell that holds nothing: only a formula with no saved result has one. */
 export class XlsxBlank extends S.Opaque<XlsxBlank, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Blank") }).pipe($I.annoteSchema("XlsxBlank", { description: "No value" }))
+  S.Struct({ kind: S.tag("Blank") }).pipe($I.annotate("XlsxBlank", { description: "No value" }))
 ) {}
 
 /** `XlsxBlank` on the wire. */
@@ -293,7 +288,7 @@ export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol
   S.Struct({
     kind: S.tag("Text"),
     text: cellText.pipe(S.annotateKey({ description: "The text, never trimmed or coerced" }))
-  }).pipe($I.annoteSchema("XlsxText", { description: "Text" }))
+  }).pipe($I.annotate("XlsxText", { description: "Text" }))
 ) {}
 
 /** `XlsxText` on the wire. */
@@ -309,7 +304,7 @@ export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique sy
   S.Struct({
     kind: S.tag("Number"),
     value: S.Finite.pipe(S.annotateKey({ description: "The number as stored" }))
-  }).pipe($I.annoteSchema("XlsxNumber", { description: "A number" }))
+  }).pipe($I.annotate("XlsxNumber", { description: "A number" }))
 ) {}
 
 /** `XlsxNumber` on the wire. */
@@ -325,7 +320,7 @@ export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Boolean"),
     value: S.Boolean.pipe(S.annotateKey({ description: "TRUE or FALSE" }))
-  }).pipe($I.annoteSchema("XlsxBoolean", { description: "TRUE or FALSE" }))
+  }).pipe($I.annotate("XlsxBoolean", { description: "TRUE or FALSE" }))
 ) {}
 
 /** `XlsxBoolean` on the wire. */
@@ -341,7 +336,7 @@ export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symb
   S.Struct({
     kind: S.tag("Error"),
     code: XlsxErrorCode.pipe(S.annotateKey({ description: "Which error" }))
-  }).pipe($I.annoteSchema("XlsxError", { description: "A spreadsheet error such as #N/A" }))
+  }).pipe($I.annotate("XlsxError", { description: "A spreadsheet error such as #N/A" }))
 ) {}
 
 /** `XlsxError` on the wire. */
@@ -357,7 +352,7 @@ export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol
   S.Struct({
     kind: S.tag("Date"),
     serial: XlsxSerial.pipe(S.annotateKey({ description: "The date as stored, in the workbook's date system" }))
-  }).pipe($I.annoteSchema("XlsxDate", { description: "A date or a time, as its serial" }))
+  }).pipe($I.annotate("XlsxDate", { description: "A date or a time, as its serial" }))
 ) {}
 
 /** `XlsxDate` on the wire. */
@@ -374,17 +369,14 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
     kind: S.tag("Unreadable"),
     raw: cellText
       .check(
-        S.makeFilter(
-          (raw: string) => !S.is(XlsxErrorCode)(raw),
-          $I.annote("UnreadableText", {
-            title: "Unreadable cell text",
-            description: "Raw text that cannot be mistaken for a recognized Excel error code",
-            expected: "text that is not an error code"
-          })
-        )
+        S.makeFilter((raw: string) => !S.is(XlsxErrorCode)(raw), {
+          title: "Unreadable cell text",
+          description: "Raw text that cannot be mistaken for a recognized Excel error code",
+          expected: "text that is not an error code"
+        })
       )
       .pipe(S.annotateKey({ description: "What the file wrote in the cell" }))
-  }).pipe($I.annoteSchema("XlsxUnreadable", { description: "A cell the file itself got wrong" }))
+  }).pipe($I.annotate("XlsxUnreadable", { description: "A cell the file itself got wrong" }))
 ) {}
 
 /** `XlsxUnreadable` on the wire. */
@@ -402,7 +394,7 @@ export declare namespace XlsxUnreadable {
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxValue", { description: "What a cell holds" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxValue", { description: "What a cell holds" }))
 
 /**
  * Runtime type of {@link XlsxValue}.
@@ -451,7 +443,7 @@ export const recordHeading = (value: XlsxValue): O.Option<string> =>
   )
 
 const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pipe(
-  $I.annoteSchema("FormulaText", { description: "XML-safe formula text without its equals sign" })
+  $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" })
 )
 
 /**
@@ -488,7 +480,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
       S.withConstructorDefault(Effect.sync(() => XlsxNumberFormat.general)),
       S.withDecodingDefaultTypeKey(Effect.sync(() => XlsxNumberFormat.general))
     )
-  }).pipe($I.annoteSchema("XlsxCell", { description: "One cell of a worksheet" }))
+  }).pipe($I.annotate("XlsxCell", { description: "One cell of a worksheet" }))
 ) {
   /** Whether text can be kept as a cell formula. */
   static readonly isFormulaText = S.is(FormulaText)

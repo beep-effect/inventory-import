@@ -67,6 +67,7 @@ import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
+import { $I } from "../internal/identity.ts"
 import { memberNow } from "../internal/memberNow.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
@@ -121,10 +122,10 @@ export class DraftRows extends Domain.Projection(
     ],
     writes: [ImportActs]
   },
-  {
+  $I.named("DraftRows", {
     description:
       "The draft's start, upload Activity and place, its row decisions and history, and what its matches took back"
-  }
+  })
 ) {}
 
 const DraftRowsEvent = S.Union(DraftRows.definition.on).pipe(S.toTaggedUnion("_tag"))

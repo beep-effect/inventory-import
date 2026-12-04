@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * How many rows an act on a group covers: at least one
  *
@@ -28,9 +30,11 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).annotate({
-  description: "How many rows an act on a group covers: at least one"
-})
+export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+  $I.annotate("Size", {
+    description: "How many rows an act on a group covers: at least one"
+  })
+)
 export type Size = typeof Size.Type
 export declare namespace Size {
   /**

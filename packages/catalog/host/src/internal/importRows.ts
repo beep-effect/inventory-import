@@ -41,15 +41,18 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { $I } from "./identity.ts"
 import { piece } from "./pieces.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 import { storedFormat } from "./storedFormat.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
 export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, actor: MemberId, name: S.String }).annotate({
-    description: "Who acts, as a statement binds them: their organization, their member id and their name"
-  })
+  S.Struct({ org: OrganizationId, actor: MemberId, name: S.String }).pipe(
+    $I.annotate("Acting", {
+      description: "Who acts, as a statement binds them: their organization, their member id and their name"
+    })
+  )
 ) {
   /** The member who acts, under the names the statements bind. */
   static readonly ofMember = (member: Member): Acting =>
@@ -78,7 +81,7 @@ export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: uniqu
     rowCount: S.Int,
     chunkCount: S.Int,
     at: D1Instant
-  }).annotate({ description: "A new upload as importUpload stores it" })
+  }).pipe($I.annotate("UploadInsert", { description: "A new upload as importUpload stores it" }))
 ) {}
 
 export declare namespace UploadInsert {
@@ -101,9 +104,11 @@ export declare namespace UploadInsert {
  * A moment, never text: `before: "9"` would sort after every stored moment and delete them all.
  */
 export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, before: D1Instant }).annotate({
-    description: "The moment before which an organization's unfinished uploads are deleted"
-  })
+  S.Struct({ org: OrganizationId, before: D1Instant }).pipe(
+    $I.annotate("AbandonedBefore", {
+      description: "The moment before which an organization's unfinished uploads are deleted"
+    })
+  )
 ) {}
 
 export declare namespace AbandonedBefore {
@@ -114,9 +119,11 @@ export declare namespace AbandonedBefore {
 }
 
 /** The number of a row of the file, from 1: the range `RowId` names. */
-export const RowNumber = ContractRowNumber.annotate({
-  description: "The number of a row of the file, from 1"
-})
+export const RowNumber = ContractRowNumber.pipe(
+  $I.annotate("RowNumber", {
+    description: "The number of a row of the file, from 1"
+  })
+)
 
 export type RowNumber = typeof RowNumber.Type
 export declare namespace RowNumber {
@@ -124,9 +131,11 @@ export declare namespace RowNumber {
 }
 
 /** Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names. */
-export const Part = PlannedRow.cases.Ready.fields.part.annotate({
-  description: "0 for a row that is one item, else which of its row's items, from 1"
-})
+export const Part = PlannedRow.cases.Ready.fields.part.pipe(
+  $I.annotate("Part", {
+    description: "0 for a row that is one item, else which of its row's items, from 1"
+  })
+)
 
 export type Part = typeof Part.Type
 export declare namespace Part {
@@ -148,21 +157,20 @@ const itemInsertFields = {
  * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
  */
 export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
-  S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String })
-    .pipe(
-      S.decodeTo(
-        // At most one preferred vendor is checked as the item is written (`onePreferredAtMost`), as its tags are.
-        S.toType(S.Struct({ ...itemInsertFields, stocking }).check(onePreferredAtMost)),
-        SchemaTransformation.transform({
-          decode: (row) => ({
-            ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),
-            stocking: stockingOf(row)
-          }),
-          encode: ({ stocking, ...item }) => ({ ...item, ...stockingToColumns(stocking), skuKey: skuKey(item) })
-        })
-      )
-    )
-    .annotate({ description: "An item a confirm writes, with the key its SKU is unique by" })
+  S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String }).pipe(
+    S.decodeTo(
+      // At most one preferred vendor is checked as the item is written (`onePreferredAtMost`), as its tags are.
+      S.toType(S.Struct({ ...itemInsertFields, stocking }).check(onePreferredAtMost)),
+      SchemaTransformation.transform({
+        decode: (row) => ({
+          ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),
+          stocking: stockingOf(row)
+        }),
+        encode: ({ stocking, ...item }) => ({ ...item, ...stockingToColumns(stocking), skuKey: skuKey(item) })
+      })
+    ),
+    $I.annotate("ItemInsert", { description: "An item a confirm writes, with the key its SKU is unique by" })
+  )
 ) {}
 
 export declare namespace ItemInsert {
@@ -190,7 +198,9 @@ export declare namespace ItemInsert {
 }
 
 /** The items one confirm statement writes: a JSON array of one item or more, each with its key. */
-export const ItemsPiece = piece(ItemInsert).annotate({ description: "Items a confirm writes, as one bound value" })
+export const ItemsPiece = piece(ItemInsert).pipe(
+  $I.annotate("ItemsPiece", { description: "Items a confirm writes, as one bound value" })
+)
 
 export type ItemsPiece = typeof ItemsPiece.Type
 export declare namespace ItemsPiece {
@@ -369,8 +379,11 @@ export const StoredReason = S.String.pipe(
       decode: (reason) => (reason.length <= maxReason ? reason : pastReasonShortened(reason)),
       encode: (reason) => reason
     })
-  )
-).annotate({ description: "A stored reason, its long quoted values shortened to fit the length the result reads" })
+  ),
+  $I.annotate("StoredReason", {
+    description: "A stored reason, its long quoted values shortened to fit the length the result reads"
+  })
+)
 
 export type StoredReason = typeof StoredReason.Type
 export declare namespace StoredReason {
@@ -378,7 +391,12 @@ export declare namespace StoredReason {
 }
 
 // Where the item is in the file and what it is called, as `importOutcome` keeps it.
-const outcomePlace = { rowNumber: RowNumber, part: Part, sku: S.String, name: S.String }
+const outcomePlace = {
+  rowNumber: RowNumber,
+  part: Part,
+  sku: S.String.pipe($I.annotate("Sku", { description: "The SKU recorded for an import outcome." })),
+  name: S.String.pipe($I.annotate("Name", { description: "The item name recorded for an import outcome." }))
+}
 // A row whose item was written: no reason, and nobody who decided it.
 const noReason = { reason: S.Literal(""), decidedBy: S.Null, decidedByName: S.Null }
 // A row that was already there: its reason, and nobody who decided it.
@@ -387,20 +405,28 @@ const outcomeStatuses = LiteralKit(["Ready", "Update", "Already", "NotImported"]
 const noDecider = { decidedBy: null, decidedByName: null } as const
 
 class ReadyOutcome extends S.Opaque<ReadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Ready") }).annotate({ description: "A new item to write" })
+  S.Struct({ ...outcomePlace, status: S.tag("Ready") }).pipe(
+    $I.annotate("ReadyOutcome", { description: "A new item to write" })
+  )
 ) {}
 class UpdateOutcome extends S.Opaque<UpdateOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Update") }).annotate({ description: "A stored item to replace" })
+  S.Struct({ ...outcomePlace, status: S.tag("Update") }).pipe(
+    $I.annotate("UpdateOutcome", { description: "A stored item to replace" })
+  )
 ) {}
 class AlreadyOutcome extends S.Opaque<AlreadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Already"), reason: OutcomeReason }).annotate({
-    description: "An item already in storage and the reason it was left alone"
-  })
+  S.Struct({ ...outcomePlace, status: S.tag("Already"), reason: OutcomeReason }).pipe(
+    $I.annotate("AlreadyOutcome", {
+      description: "An item already in storage and the reason it was left alone"
+    })
+  )
 ) {}
 class NotImportedOutcome extends S.Opaque<NotImportedOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("NotImported"), reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
-    description: "An item left out, why, and who decided"
-  })
+  S.Struct({ ...outcomePlace, status: S.tag("NotImported"), reason: OutcomeReason, decidedBy: DecidedBy }).pipe(
+    $I.annotate("NotImportedOutcome", {
+      description: "An item left out, why, and who decided"
+    })
+  )
 ) {}
 
 const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.NotImported), reason: OutcomeReason }
@@ -467,8 +493,12 @@ export const OutcomeInsert = outcomeStatuses
       )
     )
   ])
-  .annotate({ description: "The review's verdict on one row, before the confirm knows whether its item landed" })
-  .pipe(S.toTaggedUnion("status"))
+  .pipe(
+    $I.annotate("OutcomeInsert", {
+      description: "The review's verdict on one row, before the confirm knows whether its item landed"
+    }),
+    S.toTaggedUnion("status")
+  )
 
 export type OutcomeInsert = typeof OutcomeInsert.Type
 export declare namespace OutcomeInsert {
@@ -553,8 +583,14 @@ const outcomeFields = {
   ...outcomePlace,
   part: OutcomePart,
   outcome: OutcomeKind,
-  decidedBy: S.OptionFromNullOr(DecidedByKind),
-  decidedByName: S.OptionFromNullOr(S.String)
+  decidedBy: S.OptionFromNullOr(DecidedByKind).pipe(
+    $I.annotate("DecidedBy", { description: "Who decided the outcome, when a decision was recorded." })
+  ),
+  decidedByName: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("DecidedByName", {
+      description: "The name recorded for the person who decided the outcome, when available."
+    })
+  )
 }
 /** Outcome columns for a row whose reason was stored as prose. */
 export const earlierOutcomeFields = {
@@ -566,10 +602,13 @@ export const earlierOutcomeFields = {
 export const currentOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.current,
-  reason: S.fromJsonString(RecordedReason)
+  reason: S.fromJsonString(RecordedReason).pipe(
+    $I.annotate("Reason", { description: "The recorded reason for an outcome, read from its stored JSON." })
+  )
 }
 /** A D1 outcome distinguished by the storage format of its reason. */
 export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
+  $I.annotate("OutcomeRow", { description: "A D1 outcome distinguished by the storage format of its reason." }),
   S.toTaggedUnion("reasonFormat")
 )
 export type OutcomeRow = typeof OutcomeRow.Type
@@ -617,8 +656,9 @@ export const OutcomeRead = OutcomeRow.pipe(
   S.decodeTo(S.toType(RowOutcome), {
     decode: SchemaGetter.transform(outcomeWithPart),
     encode: SchemaGetter.forbiddenEncoding
-  })
-).annotate({ description: "An outcome as the result and download read it" })
+  }),
+  $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" })
+)
 
 /** What the result and download read from an outcome row. */
 export type OutcomeRead = typeof OutcomeRead.Type

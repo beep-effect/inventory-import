@@ -19,19 +19,16 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocApi, DocLink } from "./DocModel.schema.ts"
 import { DocLinkResolution, DocModel, DocModelJson } from "./DocModel.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/DocModel.task")
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
@@ -61,7 +58,7 @@ export const ModelFinding = S.TaggedUnion({
     raw: S.NonEmptyString.pipe(S.annotateKey({ description: "The link as written" })),
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it resolves to no record" }))
   }
-}).pipe($I.annoteSchema("ModelFinding", { description: "What the documentation model's command reports" }))
+}).pipe($I.annotate("ModelFinding", { description: "What the documentation model's command reports" }))
 
 /** The decoded value of `ModelFinding`. */
 export type ModelFinding = typeof ModelFinding.Type

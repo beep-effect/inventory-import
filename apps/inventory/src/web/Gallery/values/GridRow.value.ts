@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * A row of the gallery typing example
  *
@@ -22,7 +24,7 @@ export class GridRow extends S.Opaque<GridRow, { readonly brand: unique symbol }
     numberShown: S.NullOr(S.Finite).annotateKey({ description: "Number with a display cell" }),
     urlShown: S.String.annotateKey({ description: "URL with a display cell" }),
     longShown: S.String.annotateKey({ description: "Long text with a display cell" })
-  }).annotate({ description: "A row of the gallery typing example" })
+  }).pipe($I.annotate("GridRow", { description: "A row of the gallery typing example" }))
 ) {}
 
 export declare namespace GridRow {

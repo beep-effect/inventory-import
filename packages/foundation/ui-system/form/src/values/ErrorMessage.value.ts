@@ -11,9 +11,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $FormId } from "../internal/identity.ts"
-
-const $I = $FormId.create("FormHook")
+import { $I } from "../internal/identity.ts"
 
 const MessageError = S.declare(
   (error): error is { readonly message: string } => P.hasProperty(error, "message") && P.isString(error.message),
@@ -24,7 +22,7 @@ const MessageError = S.declare(
         encode: SchemaGetter.transform(({ message }) => message)
       })
   }
-).pipe($I.annoteSchema("MessageError", { description: "An error with a string message, including inherited messages" }))
+).pipe($I.annotate("MessageError", { description: "An error with a string message, including inherited messages" }))
 
 /** An error TanStack can show as a sentence: text given as it is, or the text of its `message`. */
 export const ErrorMessage = S.Union([
@@ -38,7 +36,7 @@ export const ErrorMessage = S.Union([
       encode: identity
     })
   ),
-  $I.annoteSchema("ErrorMessage", { description: "An error TanStack can show as a sentence" })
+  $I.annotate("ErrorMessage", { description: "An error TanStack can show as a sentence" })
 )
 
 /** The sentence an error carries. */

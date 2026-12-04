@@ -33,6 +33,7 @@ import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 import * as DevTools from "effect/devtools/DevTools"
 
+import { $I } from "../internal/identity.ts"
 import { devToolsSettings } from "./Settings.config.ts"
 
 /** One request's tracing: the context its handler runs in, and what to run once it has answered. */
@@ -52,7 +53,7 @@ export type RequestExports = {
  * default; a telemetry module provides them. Effect DevTools, when on, sees every span they see.
  */
 export const Collector = Context.Reference<O.Option<(scope: Scope.Scope) => Effect.Effect<RequestExports>>>(
-  "@inventory/app/server/RequestTelemetry/Collector",
+  $I.id("Collector"),
   { defaultValue: () => O.none() }
 )
 
@@ -111,7 +112,7 @@ export interface RequestTelemetryShape {
 
 /** Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it. */
 export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestTelemetryShape>()(
-  "@inventory/app/server/RequestTelemetry.service/RequestTelemetry"
+  $I.id("RequestTelemetry")
 ) {
   /**
    * From the settings: an Effect DevTools client per request when EFFECT_DEVTOOLS_URL is set (development builds

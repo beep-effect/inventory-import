@@ -16,9 +16,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("Turbo.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A task of a `turbo.json`, as its key names it: a root task (`//#name`), one package's task (`package#task`), or a
@@ -33,7 +31,7 @@ export const TurboTask = S.TaggedUnion({
     task: S.String.pipe(S.annotateKey({ description: "The task, after the first #" }))
   },
   Every: { task: S.String.pipe(S.annotateKey({ description: "The task, run in every package that has it" })) }
-}).pipe($I.annoteSchema("TurboTask", { description: "The task a turbo.json key names" }))
+}).pipe($I.annotate("TurboTask", { description: "The task a turbo.json key names" }))
 
 /** A task a `turbo.json` key names. */
 export type TurboTask = typeof TurboTask.Type
@@ -92,7 +90,7 @@ export const TurboTaskKey = S.String.pipe(
       })
     )
   }),
-  $I.annoteSchema("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" })
+  $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" })
 )
 
 /** The decoded value of `TurboTaskKey`. */
@@ -113,7 +111,7 @@ export const TurboGlob = S.TaggedUnion({
   Default: {},
   FromRoot: { glob: S.String.pipe(S.annotateKey({ description: "The glob after $TURBO_ROOT$/" })) },
   Local: { glob: S.String.pipe(S.annotateKey({ description: "The glob, from the package's folder" })) }
-}).pipe($I.annoteSchema("TurboGlob", { description: "The files an input of a turbo task names" }))
+}).pipe($I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }))
 
 /** The files an input of a turbo task names. */
 export type TurboGlob = typeof TurboGlob.Type
@@ -152,7 +150,7 @@ export declare namespace TurboGlob {
 export const TurboInput = S.TaggedUnion({
   Reads: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input reads" })) },
   TakesOut: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input takes out" })) }
-}).pipe($I.annoteSchema("TurboInput", { description: "An input of a turbo task" }))
+}).pipe($I.annotate("TurboInput", { description: "An input of a turbo task" }))
 
 /** An input of a turbo task. */
 export type TurboInput = typeof TurboInput.Type
@@ -215,7 +213,7 @@ export const TurboInputText = S.String.pipe(
       })
     )
   }),
-  $I.annoteSchema("TurboInputText", { description: "An input of a turbo task, read into what it does" })
+  $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" })
 )
 
 /** The decoded value of `TurboInputText`. */

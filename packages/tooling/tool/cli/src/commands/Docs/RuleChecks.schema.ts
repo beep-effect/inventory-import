@@ -10,9 +10,7 @@ import * as Effect from "effect/Effect"
 import type * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Docs/RuleChecks.schema")
+import { $I } from "../../internal/identity.ts"
 
 const fileKey = S.String.pipe(S.annotateKey({ description: "The standard, from the repository's root" }))
 const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1" }))
@@ -27,7 +25,7 @@ export class StandardLine extends S.Opaque<StandardLine, { readonly brand: uniqu
   S.Struct({
     line: lineKey,
     text: S.String.pipe(S.annotateKey({ description: "The line's text, as written" }))
-  }).pipe($I.annoteSchema("StandardLine", { description: "One line of a standard, with its number" }))
+  }).pipe($I.annotate("StandardLine", { description: "One line of a standard, with its number" }))
 ) {}
 
 /** The encoded value of `StandardLine`, written out. */
@@ -56,7 +54,7 @@ export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: uniqu
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("NumberedRule", { description: "One numbered rule of a standard, with its closing lines" }))
+  }).pipe($I.annotate("NumberedRule", { description: "One numbered rule of a standard, with its closing lines" }))
 ) {}
 
 /** The encoded value of `NumberedRule`, written out. */
@@ -83,7 +81,7 @@ export const RuleClosing = S.TaggedUnion({
   Judged: {
     by: S.NonEmptyString.pipe(S.annotateKey({ description: "Who judges the rule, or by which review page" }))
   }
-}).pipe($I.annoteSchema("RuleClosing", { description: "A Check: naming its commands, or a Judged: naming who" }))
+}).pipe($I.annotate("RuleClosing", { description: "A Check: naming its commands, or a Judged: naming who" }))
 
 /** The decoded value of `RuleClosing`. */
 export type RuleClosing = typeof RuleClosing.Type
@@ -119,7 +117,7 @@ export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: uni
     beep: S.HashSet(S.String).pipe(
       S.annotateKey({ description: "Each command of beep's help, its words after the root joined by a space" })
     )
-  }).pipe($I.annoteSchema("KnownCommands", { description: "The commands a Check: line may name" }))
+  }).pipe($I.annotate("KnownCommands", { description: "The commands a Check: line may name" }))
 ) {}
 
 /** The encoded value of `KnownCommands`, written out. */
@@ -163,7 +161,7 @@ export const RuleChecksFinding = S.TaggedUnion({
     judged: S.Int.pipe(S.annotateKey({ description: "How many rules end with a Judged:" }))
   }
 }).pipe(
-  $I.annoteSchema("RuleChecksFinding", {
+  $I.annotate("RuleChecksFinding", {
     description: "A numbered rule of a standard without its one closing line, or every rule with it"
   })
 )

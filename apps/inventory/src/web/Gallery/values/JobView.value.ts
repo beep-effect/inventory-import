@@ -6,14 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * The two views of the jobs page: the jobs, or the questions they wait on
  *
  * @category models
  */
-export const JobView = LiteralKit(["Jobs", "Questions"]).annotate({
-  description: "The two views of the jobs page: the jobs, or the questions they wait on"
-})
+export const JobView = LiteralKit(["Jobs", "Questions"]).pipe(
+  $I.annotate("JobView", {
+    description: "The two views of the jobs page: the jobs, or the questions they wait on"
+  })
+)
 export type JobView = typeof JobView.Type
 
 export declare namespace JobView {

@@ -17,13 +17,14 @@ import * as Tracer from "effect/Tracer"
 
 import * as Span from "@beep/observability/Span"
 
-import { $ObservabilityId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
-const $I = $ObservabilityId.create("test/Span")
-
-class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: unique symbol }>($I`DraftMoved`)("DraftMoved", {
-  typed: S.String
-}) {}
+class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: unique symbol }>($I.id("DraftMoved"))(
+  "DraftMoved",
+  {
+    typed: S.String
+  }
+) {}
 
 /** The attributes of the innermost span named "work" that `effect` ran in, as a plain record. */
 const attributesOf = Effect.fnUntraced(function* <A, E>(

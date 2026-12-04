@@ -9,10 +9,16 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
+import { $I } from "./identity.ts"
+
 /** The columns that store a stocking value. */
 export const stockingColumns = {
-  isActive: S.BooleanFromBit,
-  discontinuedOn: S.OptionFromNullOr(S.String)
+  isActive: S.BooleanFromBit.pipe(
+    $I.annotate("IsActive", { description: "Whether an item is active, as a stored bit." })
+  ),
+  discontinuedOn: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("DiscontinuedOn", { description: "The stored date an item was discontinued, when available." })
+  )
 }
 
 /** The values both item writes give to the stocking columns. */
@@ -26,7 +32,9 @@ export const stockingToColumns = (stocking: Stocking) => ({
  * the impossible pair). The item edit's projection reads and writes the same pair inside its own transformation.
  */
 class StockingColumnValues extends S.Opaque<StockingColumnValues, { readonly brand: unique symbol }>()(
-  S.Struct(stockingColumns).annotate({ description: "The stocking flag and date as the item table stores them" })
+  S.Struct(stockingColumns).pipe(
+    $I.annotate("StockingColumnValues", { description: "The stocking flag and date as the item table stores them" })
+  )
 ) {}
 
 export const StockingColumns = StockingColumnValues.pipe(
@@ -37,7 +45,7 @@ export const StockingColumns = StockingColumnValues.pipe(
       encode: (stocking) => StockingColumnValues.make(stockingToColumns(stocking))
     })
   ),
-  S.annotate({ identifier: "StockingColumns", description: "The stocking flag and date read as one stocking value" })
+  $I.annotate("StockingColumns", { description: "The stocking flag and date read as one stocking value" })
 )
 
 /** The decoded value of `StockingColumns`. */

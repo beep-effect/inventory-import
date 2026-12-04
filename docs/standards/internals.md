@@ -213,15 +213,12 @@ Check: `laws block-files`.
 ## `identity.ts`
 
 `bun run beep create-package` writes `src/internal/identity.ts` for a new package, and it is the one file a UI
-package's `internal/` may hold. A package that takes its composer from `@beep/identity/packages` needs none, and no
-law requires the file
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-identity-ts-is-the-generators-and-no-law-requires-it.md)).
-The draft of this standard, and the census, call this question PS-14; the number now names the rule above.
+package's `internal/` may hold. An owned workspace with declarations covered by the [identity law](identity.md) imports its composer from this file.
 
 ## The vendored packages
 
-`@beep/identity`, `@beep/schema`, `@beep/utils`, `@beep/types` and the kit's vendored components and hooks are read
-by the law and never edited here. A break in one is listed with `(vendored)` and belongs to the
+`@beep/schema`, `@beep/utils`, `@beep/types` and the kit's vendored components and hooks are read
+by the law. Record any local source adaptation to a package in the vendor sync inputs. A break in one is listed with `(vendored)` and belongs to the
 [upstream note](../upstream-internals-of-the-vendored-packages.md); it does not fail the check.
 
 ## What Effect does that we decline
@@ -243,4 +240,4 @@ by the law and never edited here. A break in one is listed with `(vendored)` and
 | "An app's `src` exports nothing" ([imports.md](imports.md) IM-4); `apps/model` has keys | The rule, with `apps/model` its one named exception (PS-1) |
 | Module-taxonomy decision 8 rejects a barrel because "the repository's import standard refuses barrels"; no standard had that rule | Decision 33, and now PS-5 |
 | The first brief and the xlsx and kernel-drivers briefs list `src/index.ts` barrels; decision 33 removed them | Decision 33; each brief carries a note |
-| The identity decision assumes every package has `identity.ts`; 16 workspaces have none | No law requires it (above) |
+| The identity decision assumes every package has `identity.ts`; 16 workspaces have none | The identity law requires the file in workspaces with covered declarations |

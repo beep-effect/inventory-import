@@ -1,7 +1,7 @@
 {
   "packages/client/src/Chunk.browser.ts": 1,
   "packages/client/src/ConsistencyTimeout.schema.ts": 1,
-  "packages/client/src/Failure.catalog.ts": 3,
+  "packages/client/src/Failure.catalog.ts": 2,
   "packages/client/src/File.browser.ts": 1,
   "packages/client/src/Keeping.schema.ts": 1,
   "packages/client/src/Locks.browser.ts": 1,

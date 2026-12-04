@@ -10,7 +10,7 @@
     // only those tests hold a mutant. Both read the contract's source, its tests, the mutants themselves, and the
     // kernel the source and the tests import from, and are replayed until one changes. The tests import the contract
     // by its own name, so its package.json is read. The CLI's `transit` brings the runner's source; the kernel's
-    // brings what it is built on, the vendored kit (`@beep/schema`, `@beep/identity`) among it.
+    // brings what it is built on, including the vendored schema helpers and owned identity composer.
     "mutants:sample": {
       "dependsOn": ["@beep/repo-cli#patches:installed", "@inventory/kernel#transit", "@beep/repo-cli#transit"],
       "inputs": [

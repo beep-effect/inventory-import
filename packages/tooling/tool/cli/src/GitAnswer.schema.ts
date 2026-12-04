@@ -16,11 +16,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { readerOf } from "./Text.schema.ts"
-
-const $I = $RepoCliId.create("GitAnswer.schema")
+import { $I } from "./internal/identity.ts"
 
 /** The lines of a text that hold something, as `ToolLines` reads them. */
 const linesOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("\n")(text), Str.isNonEmpty)
@@ -53,7 +50,7 @@ export class GrepHit extends S.Opaque<GrepHit, { readonly brand: unique symbol }
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root, as git grep names it" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line the hit is on, counted from 1" }))
-  }).pipe($I.annoteSchema("GrepHit", { description: "A hit of git grep -n: its file and its line" }))
+  }).pipe($I.annotate("GrepHit", { description: "A hit of git grep -n: its file and its line" }))
 ) {}
 
 /** The encoded value of `GrepHit`, written out. */
@@ -77,7 +74,7 @@ export const GrepHits = S.String.pipe(
     decode: SchemaGetter.transform(recordsOf(hitOf)),
     encode: SchemaGetter.transform(linesWritten(({ file, line }: GrepHit.Encoded) => `${file}:${line}:`))
   }),
-  $I.annoteSchema("GrepHits", { description: "The hits of git grep -n, each its file and its line" })
+  $I.annotate("GrepHits", { description: "The hits of git grep -n, each its file and its line" })
 )
 
 /** The decoded value of `GrepHits`. */
@@ -107,7 +104,7 @@ export class PullMerge extends S.Opaque<PullMerge, { readonly brand: unique symb
     onto: S.String.pipe(S.annotateKey({ description: "Its first parent: the main the pull request landed on" })),
     head: S.String.pipe(S.annotateKey({ description: "Its second parent: the pull request's head" })),
     pull: S.Int.pipe(S.annotateKey({ description: "The pull request's number" }))
-  }).pipe($I.annoteSchema("PullMerge", { description: "A merge of a pull request on main" }))
+  }).pipe($I.annotate("PullMerge", { description: "A merge of a pull request on main" }))
 ) {}
 
 /** The encoded value of `PullMerge`, written out. */
@@ -140,7 +137,7 @@ export const PullMerges = S.String.pipe(
       )
     )
   }),
-  $I.annoteSchema("PullMerges", { description: "The merges of pull requests in a first-parent log" })
+  $I.annotate("PullMerges", { description: "The merges of pull requests in a first-parent log" })
 )
 
 /** The decoded value of `PullMerges`. */
@@ -169,7 +166,7 @@ export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique sy
     day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as %cs writes it" })),
     first: S.NonEmptyString.pipe(S.annotateKey({ description: "Its first parent" })),
     second: S.NonEmptyString.pipe(S.annotateKey({ description: "Its second parent" }))
-  }).pipe($I.annoteSchema("MergeOfTwo", { description: "A merge, its day and its two parents" }))
+  }).pipe($I.annotate("MergeOfTwo", { description: "A merge, its day and its two parents" }))
 ) {}
 
 /** The encoded value of `MergeOfTwo`, written out. */
@@ -209,7 +206,7 @@ export const MergeLines = S.String.pipe(
       linesWritten(({ commit, day, first, second }: MergeOfTwo.Encoded) => `${commit}\t${day}\t${first} ${second}`)
     )
   }),
-  $I.annoteSchema("MergeLines", { description: "The merges of a log, each with its day and two parents" })
+  $I.annotate("MergeLines", { description: "The merges of a log, each with its day and two parents" })
 )
 
 /** The decoded value of `MergeLines`. */
@@ -236,7 +233,7 @@ export class CommitSubject extends S.Opaque<CommitSubject, { readonly brand: uni
   S.Struct({
     commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
     subject: S.String.pipe(S.annotateKey({ description: "Its subject, the first line of its message" }))
-  }).pipe($I.annoteSchema("CommitSubject", { description: "A commit and its subject" }))
+  }).pipe($I.annotate("CommitSubject", { description: "A commit and its subject" }))
 ) {}
 
 /** The encoded value of `CommitSubject`, written out. */
@@ -264,7 +261,7 @@ export const CommitSubjects = S.String.pipe(
       linesWritten(({ commit, subject }: CommitSubject.Encoded) => `${commit}\t${subject}`)
     )
   }),
-  $I.annoteSchema("CommitSubjects", { description: "The commits of a log, each with its subject" })
+  $I.annotate("CommitSubjects", { description: "The commits of a log, each with its subject" })
 )
 
 /** The decoded value of `CommitSubjects`. */
@@ -291,7 +288,7 @@ export class RemoteRef extends S.Opaque<RemoteRef, { readonly brand: unique symb
   S.Struct({
     commit: S.String.pipe(S.annotateKey({ description: "The commit the ref points at" })),
     ref: S.String.pipe(S.annotateKey({ description: "The ref's full name, refs/heads/… or refs/tags/…" }))
-  }).pipe($I.annoteSchema("RemoteRef", { description: "A ref of a remote and the commit it points at" }))
+  }).pipe($I.annotate("RemoteRef", { description: "A ref of a remote and the commit it points at" }))
 ) {}
 
 /** The encoded value of `RemoteRef`, written out. */
@@ -317,7 +314,7 @@ export const RemoteRefs = S.String.pipe(
     decode: SchemaGetter.transform(recordsOf(remoteRefOf)),
     encode: SchemaGetter.transform(linesWritten(({ commit, ref }: RemoteRef.Encoded) => `${commit}\t${ref}`))
   }),
-  $I.annoteSchema("RemoteRefs", { description: "The refs git ls-remote names" })
+  $I.annotate("RemoteRefs", { description: "The refs git ls-remote names" })
 )
 
 /** The decoded value of `RemoteRefs`. */
@@ -360,7 +357,7 @@ export class StatusEntry extends S.Opaque<StatusEntry, { readonly brand: unique 
   S.Struct({
     status: S.String.pipe(S.annotateKey({ description: "The two status letters, as git writes them" })),
     path: S.String.pipe(S.annotateKey({ description: "The path, from the root" }))
-  }).pipe($I.annoteSchema("StatusEntry", { description: "An entry of git status --porcelain -z" }))
+  }).pipe($I.annotate("StatusEntry", { description: "An entry of git status --porcelain -z" }))
 ) {}
 
 /** The encoded value of `StatusEntry`, written out. */
@@ -394,7 +391,7 @@ export const StatusEntries = S.String.pipe(
     decode: SchemaGetter.transform(statusEntriesOf),
     encode: SchemaGetter.transform(nulWritten(({ status, path }: StatusEntry.Encoded) => [`${status} ${path}`]))
   }),
-  $I.annoteSchema("StatusEntries", { description: "The entries of git status --porcelain -z" })
+  $I.annotate("StatusEntries", { description: "The entries of git status --porcelain -z" })
 )
 
 /** The decoded value of `StatusEntries`. */
@@ -423,7 +420,7 @@ export const StatusPaths = S.String.pipe(
     decode: SchemaGetter.transform((text: string) => A.map(linesOf(text), Str.replace(/^\s*\S+\s+/, ""))),
     encode: SchemaGetter.transform(linesWritten((path: string) => `?? ${path}`))
   }),
-  $I.annoteSchema("StatusPaths", { description: "The paths git status --porcelain lists" })
+  $I.annotate("StatusPaths", { description: "The paths git status --porcelain lists" })
 )
 
 /** The decoded value of `StatusPaths`. */
@@ -450,7 +447,7 @@ export class Rename extends S.Opaque<Rename, { readonly brand: unique symbol }>(
   S.Struct({
     from: S.String.pipe(S.annotateKey({ description: "The name it had at the base" })),
     to: S.String.pipe(S.annotateKey({ description: "The name it has now" }))
-  }).pipe($I.annoteSchema("Rename", { description: "A rename git diff found" }))
+  }).pipe($I.annotate("Rename", { description: "A rename git diff found" }))
 ) {}
 
 /** The encoded value of `Rename`, written out. */
@@ -489,7 +486,7 @@ export const Renames = S.String.pipe(
     decode: SchemaGetter.transform(renamesOf),
     encode: SchemaGetter.transform(nulWritten(({ from, to }: Rename.Encoded) => ["R100", from, to]))
   }),
-  $I.annoteSchema("Renames", { description: "The renames git diff --name-status -M -z found" })
+  $I.annotate("Renames", { description: "The renames git diff --name-status -M -z found" })
 )
 
 /** The decoded value of `Renames`. */
@@ -517,7 +514,7 @@ export class RawChange extends S.Opaque<RawChange, { readonly brand: unique symb
     mode: S.String.pipe(S.annotateKey({ description: "The file's mode after the change, six digits" })),
     status: S.String.pipe(S.annotateKey({ description: "The change's status letter" })),
     path: S.String.pipe(S.annotateKey({ description: "The path, from the root" }))
-  }).pipe($I.annoteSchema("RawChange", { description: "A change git diff --raw lists" }))
+  }).pipe($I.annotate("RawChange", { description: "A change git diff --raw lists" }))
 ) {}
 
 /** The encoded value of `RawChange`, written out. */
@@ -561,7 +558,7 @@ export const RawChanges = S.String.pipe(
       ])
     )
   }),
-  $I.annoteSchema("RawChanges", { description: "The changes git diff --raw -z lists" })
+  $I.annotate("RawChanges", { description: "The changes git diff --raw -z lists" })
 )
 
 /** The decoded value of `RawChanges`. */
@@ -590,7 +587,7 @@ export const CherryPickedFrom = S.String.pipe(
       O.match({ onNone: () => "", onSome: (sha: string) => `(cherry picked from commit ${sha})` })
     )
   }),
-  $I.annoteSchema("CherryPickedFrom", { description: "The commit a cherry-picked commit's message names" })
+  $I.annotate("CherryPickedFrom", { description: "The commit a cherry-picked commit's message names" })
 )
 
 /** The decoded value of `CherryPickedFrom`. */
@@ -625,7 +622,7 @@ export const BlobLines = S.String.pipe(
     ),
     encode: SchemaGetter.transform(linesWritten(O.getOrElse(() => "- missing")))
   }),
-  $I.annoteSchema("BlobLines", { description: "The blobs git cat-file --batch-check names, one a spec" })
+  $I.annotate("BlobLines", { description: "The blobs git cat-file --batch-check names, one a spec" })
 )
 
 /** The decoded value of `BlobLines`. */

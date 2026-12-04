@@ -13,14 +13,12 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PackageSpecifier } from "../../../Specifier.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../../Specifier.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 import { BarrelKind, ImportFault } from "../EffectImports.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/effectImportsJudge")
 
 /** The modules whose namespace name is not the module's own. beep-effect: effect-laws-v1 law 1, EF-4. */
 const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -74,7 +72,7 @@ export const BoundName = S.TaggedUnion({
   Namespace: { local, type },
   Default: { local, type },
   Named: { imported: S.String.pipe(S.annotateKey({ description: "The export's own name" })), local, type }
-}).pipe($I.annoteSchema("BoundName", { description: "One name an import statement binds" }))
+}).pipe($I.annotate("BoundName", { description: "One name an import statement binds" }))
 
 /** The decoded value of `BoundName`. */
 export type BoundName = typeof BoundName.Type
@@ -123,7 +121,7 @@ export interface Hit {
  * @category models
  */
 export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
-  $I.annoteSchema("ModuleShape", { description: "What a specifier names in its installed package" })
+  $I.annotate("ModuleShape", { description: "What a specifier names in its installed package" })
 )
 
 /** The decoded value of `ModuleShape`. */

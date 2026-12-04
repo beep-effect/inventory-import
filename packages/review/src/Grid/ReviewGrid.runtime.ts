@@ -34,7 +34,7 @@ import { ColumnSize } from "../Region/values/ColumnSize.value.ts"
 import { FilterId } from "../Region/values/FilterId.value.ts"
 import { Layout } from "../Region/values/Layout.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { planColumns, priorityOf, sameColumnPlan } from "./ColumnPlan.rules.ts"
 import { density as keptDensity } from "./Density.atoms.ts"
 import { expander, fillLeast } from "./GridWidths.data.ts"
@@ -73,11 +73,7 @@ class Sign extends S.Opaque<Sign, { readonly brand: unique symbol }>()(
       S.withDecodingDefaultTypeKey(Effect.succeed(0))
     ),
     top: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
-  }).pipe(
-    $ReviewId
-      .create("ReviewGrid")
-      .annoteSchema("Sign", { description: "The grid's line identity and measurement revision" })
-  )
+  }).pipe($I.annotate("Sign", { description: "The grid's line identity and measurement revision" }))
 ) {
   /** Keeps an unchanged signature and advances the revisions for changed lines. */
   static readonly observe: {

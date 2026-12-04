@@ -43,7 +43,7 @@ name is written as given. A refused run writes nothing.
 ## What it writes and what it leaves to you
 
 - **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
-  identity composer `src/internal/identity.ts` and one test that it composes; in a UI package it is the one file
+  identity composer `src/internal/identity.ts` and one test that `$I.id("Smoke")` produces the package-qualified name; in a UI package it is the one file
   `internal/` holds (`bun run beep laws block-files`). The test is `test/Identity.test.ts`; a package with module folders
   lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`), writes the module's data
   file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the

@@ -19,7 +19,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { expectTypeOf } from "vitest"
 
-import type { Curie, VocabShape } from "@beep/identity/Vocab"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import {
   BookkeepingNoTermRead,
@@ -56,10 +55,10 @@ import {
   readMarks,
   readSchemaMark
 } from "@beep/vocabulary/Pointer"
+import type { Curie, VocabShape } from "@beep/vocabulary/Vocab"
 
-import { $VocabularyId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
-const $I = $VocabularyId.create("PointerTest")
 const iri = "https://example.org/library/ontology/"
 
 const LibraryClasses = { lib: { iri, terms: ["Book", "Loan"] } } as const satisfies VocabShape
@@ -82,7 +81,7 @@ const none = Unmarked.make({})
 const BookId = S.String.check(S.isPattern(/^[a-z0-9-]{1,40}$/)).pipe(S.brand("BookId"))
 
 const LoanStatus = LiteralKit(["Open", "Closed"]).pipe(
-  $I.annoteSchema("LoanStatus", { description: "Whether a loan is open", ...aboutScheme("lib:LoanStatusScheme") })
+  $I.annotate("LoanStatus", { description: "Whether a loan is open", ...aboutScheme("lib:LoanStatusScheme") })
 )
 
 const loanPath = aboutPath([
@@ -105,7 +104,7 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Where it stands", ...noTerm("Deferred", "party") })
     ),
     isbn: S.String
-  }).pipe($I.annoteSchema("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
+  }).pipe($I.annotate("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
 ) {}
 
 const fieldsOf = ({ fields }: SchemaMarks): Record<string, MarkReading> => {
@@ -167,7 +166,7 @@ describe("reading a struct", () => {
   const marks = readMarks(Book.ast)
   const fields = fieldsOf(marks)
 
-  it("reads the record's class pointer from its schema annotations, written through annoteSchema's extras", () => {
+  it("reads the record's class pointer from its schema annotations, written through the composer", () => {
     expect(marks.mark).toEqual(term("lib:Book"))
     const annotations = S.resolveAnnotations(Book)
     assertDefined(annotations)
@@ -303,7 +302,7 @@ describe("reading classes", () => {
           S.annotateKey({ description: "The title last borrowed; null for none", ...aboutProperty("lib:title") })
         ),
         card: S.String
-      }).pipe($I.annoteSchema("Reader", { description: "A reader of the library", ...aboutClass("lib:Loan") }))
+      }).pipe($I.annotate("Reader", { description: "A reader of the library", ...aboutClass("lib:Loan") }))
     ) {}
     const marks = readMarks(Reader.ast)
     expect(marks.mark).toEqual(term("lib:Loan"))

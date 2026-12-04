@@ -8,13 +8,11 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Internals.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A rule the law reads, named as docs/standards/internals.md names its check, in the order the standard lists them.
@@ -38,7 +36,7 @@ export const InternalsRule = LiteralKit([
   "self-import",
   "internal-name",
   "unexported-public"
-]).pipe($I.annoteSchema("InternalsRule", { description: "A rule of the public-surface standard that the law reads" }))
+]).pipe($I.annotate("InternalsRule", { description: "A rule of the public-surface standard that the law reads" }))
 
 /**
  * The decoded value of `InternalsRule`.
@@ -74,7 +72,7 @@ export declare namespace InternalsRule {
  * @category schemas
  */
 export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
-  $I.annoteSchema("FileClass", { description: "What a file is to its package's surface" })
+  $I.annotate("FileClass", { description: "What a file is to its package's surface" })
 )
 
 /**
@@ -113,7 +111,7 @@ export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
     vendored: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the file is vendored, so its break goes into the upstream note" })
     )
-  }).pipe($I.annoteSchema("Break", { description: "One place that breaks one rule of the public-surface standard" }))
+  }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public-surface standard" }))
 ) {}
 
 /** The encoded value of `Break`, written out. */
@@ -166,7 +164,7 @@ export const InternalsFinding = S.TaggedUnion({
     is: FileClass.pipe(S.annotateKey({ description: "What it is to its package" }))
   }
 }).pipe(
-  $I.annoteSchema("InternalsFinding", {
+  $I.annotate("InternalsFinding", {
     description: "What the law read, how many places break each rule, and each place"
   })
 )

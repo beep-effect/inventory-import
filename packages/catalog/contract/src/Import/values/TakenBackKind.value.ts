@@ -6,15 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What kind of decision a re-match took back. Accept: an accept of a field's proposal. stored: a Replace or a
  * Keep-stored. Twin: a keep-one-of-two over the rows that share a SKU. Undo: an undone fix of a field.
  */
-export const TakenBackKind = LiteralKit(["Accept", "Stored", "Twin", "Undo"]).annotate({
-  identifier: "TakenBackKind",
-  description:
-    "accept: an accepted proposal. stored: a Replace or Keep-stored. Twin: a keep-one-of-two. Undo: an undone fix"
-})
+export const TakenBackKind = LiteralKit(["Accept", "Stored", "Twin", "Undo"]).pipe(
+  $I.annotate("TakenBackKind", {
+    description:
+      "accept: an accepted proposal. stored: a Replace or Keep-stored. Twin: a keep-one-of-two. Undo: an undone fix"
+  })
+)
 /** The decoded value of `TakenBackKind`. */
 export type TakenBackKind = typeof TakenBackKind.Type
 /** The encoded value of `TakenBackKind`, written out. */

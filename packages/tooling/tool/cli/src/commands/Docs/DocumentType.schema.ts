@@ -19,9 +19,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import {
   ConfirmedDecisions,
   DecisionFile,
@@ -49,8 +49,6 @@ import {
   termReferenceFields
 } from "./FrontmatterValue.schema.ts"
 
-const $I = $RepoCliId.create("commands/Docs/DocumentType.schema")
-
 /**
  * The document types whose schemas the repository checks.
  *
@@ -73,7 +71,7 @@ export const DocumentTypeName = LiteralKit([
   "Note",
   "Glossary",
   "Term"
-]).pipe($I.annoteSchema("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
+]).pipe($I.annotate("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
 
 /** The decoded value of `DocumentTypeName`. */
 export type DocumentTypeName = typeof DocumentTypeName.Type
@@ -173,7 +171,7 @@ export const DocumentIdentifier = S.Union([
     )
   )
 ]).pipe(
-  $I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step, term or decision" }),
+  $I.annotate("DocumentIdentifier", { description: "A goal, exploration, numbered step, term or decision" }),
   S.toTaggedUnion("_tag")
 )
 
@@ -264,7 +262,7 @@ export const linkFields = [
 /** The frontmatter fields the graph reads. */
 // literal-case: the Markdown frontmatter field names.
 export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
-  $I.annoteSchema("LinkField", { description: "A declared document link field" })
+  $I.annotate("LinkField", { description: "A declared document link field" })
 )
 export type LinkField = typeof LinkField.Type
 export declare namespace LinkField {
@@ -317,10 +315,7 @@ export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly 
       S.withConstructorDefault(Effect.succeedNone)
     ),
     ...termReferenceFields
-  }).pipe(
-    closedFields,
-    $I.annoteSchema("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" })
-  )
+  }).pipe(closedFields, $I.annotate("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" }))
 ) {}
 
 /** The encoded value of `HistoryFrontmatter`, written out. */
@@ -347,7 +342,7 @@ export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { reado
     tags,
     about,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
+  }).pipe(closedFields, $I.annotate("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
 /** The encoded value of `ReferenceFrontmatter`, written out. */
@@ -374,7 +369,7 @@ export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonl
     description,
     tags,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
+  }).pipe(closedFields, $I.annotate("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
 /** The encoded value of `ResearchFrontmatter`, written out. */
@@ -399,7 +394,7 @@ export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand:
     title,
     description,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
+  }).pipe(closedFields, $I.annotate("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
 /** The encoded value of `PlanFrontmatter`, written out. */
@@ -430,7 +425,7 @@ export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand:
       S.withConstructorDefault(Effect.succeedNone)
     ),
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
+  }).pipe(closedFields, $I.annotate("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
 
 /** The encoded value of `GoalFrontmatter`, written out. */
@@ -461,7 +456,7 @@ export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonl
     verified,
     reach,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("StandardFrontmatter", { description: "The frontmatter of a standard" }))
+  }).pipe(closedFields, $I.annotate("StandardFrontmatter", { description: "The frontmatter of a standard" }))
 ) {}
 
 /** The encoded value of `StandardFrontmatter`, written out. */
@@ -489,10 +484,7 @@ export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly bran
     title,
     description,
     ...termReferenceFields
-  }).pipe(
-    closedFields,
-    $I.annoteSchema("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" })
-  )
+  }).pipe(closedFields, $I.annotate("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" }))
 ) {}
 
 /** The encoded value of `BriefFrontmatter`, written out. */
@@ -525,7 +517,7 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
     ...termReferenceFields
   }).pipe(
     closedFields,
-    $I.annoteSchema("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
+    $I.annotate("ExplorationFrontmatter", { description: "The frontmatter of an exploration's README" })
   )
 ) {}
 
@@ -555,7 +547,7 @@ export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly 
     ...termReferenceFields
   }).pipe(
     closedFields,
-    $I.annoteSchema("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
+    $I.annotate("CaptureFrontmatter", { description: "The frontmatter of an exploration's capture" })
   )
 ) {}
 
@@ -582,7 +574,7 @@ export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { reado
     ...termReferenceFields
   }).pipe(
     closedFields,
-    $I.annoteSchema("DecisionsFrontmatter", { description: "The frontmatter of a frozen log of decisions" })
+    $I.annotate("DecisionsFrontmatter", { description: "The frontmatter of a frozen log of decisions" })
   )
 ) {}
 
@@ -609,7 +601,7 @@ export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly bran
     ...termReferenceFields
   }).pipe(
     closedFields,
-    $I.annoteSchema("IndexFrontmatter", { description: "The frontmatter of a folder's README of type Index" })
+    $I.annotate("IndexFrontmatter", { description: "The frontmatter of a folder's README of type Index" })
   )
 ) {}
 
@@ -643,7 +635,7 @@ export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly bran
     ),
     reach,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("GuideFrontmatter", { description: "The frontmatter of a guide" }))
+  }).pipe(closedFields, $I.annotate("GuideFrontmatter", { description: "The frontmatter of a guide" }))
 ) {}
 
 /** The encoded value of `GuideFrontmatter`, written out. */
@@ -674,7 +666,7 @@ export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand:
     tags,
     about,
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("NoteFrontmatter", { description: "The frontmatter of a note" }))
+  }).pipe(closedFields, $I.annotate("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
 /** The encoded value of `NoteFrontmatter`, written out. */
@@ -701,7 +693,7 @@ export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonl
     description,
     tags: Tags.pipe(S.annotateKey({ description: "Free words that group it, which the one glossary gives" })),
     ...termReferenceFields
-  }).pipe(closedFields, $I.annoteSchema("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
+  }).pipe(closedFields, $I.annotate("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
 /** The encoded value of `GlossaryFrontmatter`, written out. */
@@ -760,7 +752,7 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
           expected: "exactly one of description and vocabulary"
         })
       ),
-    $I.annoteSchema("TermFrontmatter", { description: "The label, definition and section of a glossary term" })
+    $I.annotate("TermFrontmatter", { description: "The label, definition and section of a glossary term" })
   )
 ) {}
 
@@ -804,7 +796,7 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" })
+  $I.annotate("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" })
 )
 
 /** The decoded value of `DocumentFrontmatter`. */

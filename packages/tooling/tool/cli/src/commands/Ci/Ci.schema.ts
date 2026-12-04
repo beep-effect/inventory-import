@@ -16,9 +16,7 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Ci/Ci.schema")
+import { $I } from "../../internal/identity.ts"
 
 const name = S.String.pipe(S.annotateKey({ description: "The variable's name, as the runner reads it" }))
 
@@ -37,7 +35,7 @@ export const RunnerLine = S.TaggedUnion({
     name,
     value: S.Redacted(S.String).pipe(S.annotateKey({ description: "The value, written to the file and never printed" }))
   }
-}).pipe($I.annoteSchema("RunnerLine", { description: "A name and a value a step hands the runner" }))
+}).pipe($I.annotate("RunnerLine", { description: "A name and a value a step hands the runner" }))
 
 /**
  * The decoded value of `RunnerLine`.
@@ -87,7 +85,7 @@ export const BaseCandidate = S.TaggedUnion({
       S.OptionFromOptionalKey
     )
   }
-}).pipe($I.annoteSchema("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
+}).pipe($I.annotate("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
 
 /** What git said of one candidate for the ledgers' base. */
 export type BaseCandidate = typeof BaseCandidate.Type
@@ -127,7 +125,7 @@ export declare namespace BaseCandidate {
 export const StagingSaid = S.TaggedUnion({
   Says: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard output" })) },
   Stops: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard error; the job stops" })) }
-}).pipe($I.annoteSchema("StagingSaid", { description: "What staging's step says, and whether it stops" }))
+}).pipe($I.annotate("StagingSaid", { description: "What staging's step says, and whether it stops" }))
 
 /** What staging's step says, and whether it stops. */
 export type StagingSaid = typeof StagingSaid.Type
@@ -166,7 +164,7 @@ export const LedgerBase = S.TaggedUnion({
     candidate: S.String.pipe(S.annotateKey({ description: "The candidate HEAD does not hold" }))
   },
   LawsOwn: {}
-}).pipe($I.annoteSchema("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }))
+}).pipe($I.annotate("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }))
 
 /**
  * The decoded value of `LedgerBase`.
@@ -211,7 +209,7 @@ export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: uni
     team: S.NonEmptyString.pipe(S.annotateKey({ description: "The cache's team (TURBO_CACHE_TEAM)" })),
     token: S.Redacted(S.NonEmptyString).pipe(S.annotateKey({ description: "The read or write token for this run" })),
     mode: S.String.pipe(S.annotateKey({ description: "TURBO_CACHE: what this run may read and write" }))
-  }).pipe($I.annoteSchema("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
+  }).pipe($I.annotate("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
 ) {}
 
 /** `CacheSettings` on the wire. */
@@ -242,7 +240,7 @@ export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol
     release: pinValue("release"),
     sha256: pinValue("sha256"),
     javaMajor: pinValue("javaMajor")
-  }).pipe($I.annoteSchema("RobotPin", { description: "The reasoner's pin, as far as CI reads it" }))
+  }).pipe($I.annotate("RobotPin", { description: "The reasoner's pin, as far as CI reads it" }))
 ) {}
 
 /** `RobotPin` on the wire. */
@@ -266,7 +264,7 @@ export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand:
     path: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line in that file" })),
     evidence: S.String.pipe(S.annotateKey({ description: "What fallow saw, in its words" }))
-  }).pipe($I.annoteSchema("SecurityFinding", { description: "One security candidate on a changed line" }))
+  }).pipe($I.annotate("SecurityFinding", { description: "One security candidate on a changed line" }))
 ) {}
 
 /** `SecurityFinding` on the wire. */
@@ -301,7 +299,7 @@ export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: u
         })
       )
     )
-  }).pipe($I.annoteSchema("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
+  }).pipe($I.annotate("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
 ) {}
 
 /** `SecurityReport` on the wire. */
@@ -332,7 +330,7 @@ export const ReleaseHead = S.TaggedUnion({
     head: S.String.pipe(S.annotateKey({ description: "Where the branch is now" })),
     tagged: S.String.pipe(S.annotateKey({ description: "The commit the tag is on now" }))
   }
-}).pipe($I.annoteSchema("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }))
+}).pipe($I.annotate("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }))
 
 /**
  * The decoded value of `ReleaseHead`.
@@ -379,7 +377,7 @@ export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symb
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
     pullRequest: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a pull request" }))
-  }).pipe($I.annoteSchema("OpenIssue", { description: "An open issue or pull request with a label" }))
+  }).pipe($I.annotate("OpenIssue", { description: "An open issue or pull request with a label" }))
 ) {}
 
 /** `OpenIssue` on the wire. */
@@ -399,7 +397,7 @@ export class IssueComment extends S.Opaque<IssueComment, { readonly brand: uniqu
   S.Struct({
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
     body: S.String.pipe(S.annotateKey({ description: "The comment's Markdown" }))
-  }).pipe($I.annoteSchema("IssueComment", { description: "A comment on an issue or a pull request" }))
+  }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
 ) {}
 
 /** `IssueComment` on the wire. */
@@ -433,7 +431,7 @@ export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: u
     holds: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the reference point's history holds the checked commit" })
     )
-  }).pipe($I.annoteSchema("ReferenceFacts", { description: "What git said for one move of the reference point" }))
+  }).pipe($I.annotate("ReferenceFacts", { description: "What git said for one move of the reference point" }))
 ) {}
 
 /** `ReferenceFacts` on the wire. */
@@ -464,7 +462,7 @@ export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: uniqu
     ahead: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the last passing commit's history holds the checked one" })
     )
-  }).pipe($I.annoteSchema("StagingFacts", { description: "What GitHub and git said for one turn of staging" }))
+  }).pipe($I.annotate("StagingFacts", { description: "What GitHub and git said for one turn of staging" }))
 ) {}
 
 /** `StagingFacts` on the wire. */
@@ -494,9 +492,7 @@ export const StagingTurn = S.TaggedUnion({
     checked: S.String.pipe(S.annotateKey({ description: "The commit CI checked" })),
     passed: S.String.pipe(S.annotateKey({ description: "The head of main's last passing push run" }))
   }
-}).pipe(
-  $I.annoteSchema("StagingTurn", { description: "Whether the commit CI checked is the newest of main that passed" })
-)
+}).pipe($I.annotate("StagingTurn", { description: "Whether the commit CI checked is the newest of main that passed" }))
 
 /**
  * The decoded value of `StagingTurn`.
@@ -567,9 +563,7 @@ export const ReferenceMove = S.TaggedUnion({
     reference: commitKey("Where the point is"),
     checked: commitKey("The commit the run checked, which neither holds nor is held by it")
   }
-}).pipe(
-  $I.annoteSchema("ReferenceMove", { description: "What one passing push run of main does to the reference point" })
-)
+}).pipe($I.annotate("ReferenceMove", { description: "What one passing push run of main does to the reference point" }))
 
 /**
  * The decoded value of `ReferenceMove`.

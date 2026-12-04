@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
 
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */
@@ -26,10 +27,11 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
       description:
         "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file"
     })
-  }).annotate({
-    identifier: "StagedNote",
-    description: "Something the reader did, skipped or noticed, as the sentence it wrote"
-  })
+  }).pipe(
+    $I.annotate("StagedNote", {
+      description: "Something the reader did, skipped or noticed, as the sentence it wrote"
+    })
+  )
 ) {}
 
 /** The encoded value of `StagedNote`, written out. */

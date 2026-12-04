@@ -11,13 +11,11 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $VocabularyId } from "./internal/identity.ts"
-
-const $I = $VocabularyId.create("Taxonomy")
+import { $I } from "./internal/identity.ts"
 
 /** The vocabulary category used in the tree and term details. */
 export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty", "Scheme", "Concept"]).pipe(
-  $I.annoteSchema("TermKind", { description: "The vocabulary category used in the tree and term details." })
+  $I.annotate("TermKind", { description: "The vocabulary category used in the tree and term details." })
 )
 /** The decoded kind. */
 export type TermKind = typeof TermKind.Type
@@ -36,7 +34,7 @@ export const RelationKind = LiteralKit([
   "InstanceOf",
   "SubPropertyOf",
   "Datatype"
-]).pipe($I.annoteSchema("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
+]).pipe($I.annotate("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
 /** The decoded kind. */
 export type RelationKind = typeof RelationKind.Type
 export declare namespace RelationKind {
@@ -57,9 +55,7 @@ export class Relation extends S.Opaque<Relation, { readonly brand: unique symbol
   S.Struct({
     kind: RelationKind.pipe(S.annotateKey({ description: "The asserted predicate." })),
     target: S.NonEmptyString.pipe(S.annotateKey({ description: "The target term identifier or qualified datatype." }))
-  }).pipe(
-    $I.annoteSchema("Relation", { description: "A directed statement from the current term to another identifier." })
-  )
+  }).pipe($I.annotate("Relation", { description: "A directed statement from the current term to another identifier." }))
 ) {}
 export declare namespace Relation {
   /** Relation in the generated index. */
@@ -86,7 +82,7 @@ export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
     relations: S.Array(
       Relation.annotateKey({ description: "One outgoing statement about the term." }).pipe(S.Opaque<Relation>())
     ).pipe(S.annotateKey({ description: "The outgoing statements in the public projection." }))
-  }).pipe($I.annoteSchema("Term", { description: "A public vocabulary term with only its reader-facing fields." }))
+  }).pipe($I.annotate("Term", { description: "A public vocabulary term with only its reader-facing fields." }))
 ) {
   /** Prefix of this term's qualified identifier. */
   static readonly namespace = (term: Term): string => A.headNonEmpty(Str.split(term.id, ":"))
@@ -115,7 +111,7 @@ export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol
     terms: S.Array(Term.annotateKey({ description: "One publicly browsable term." }).pipe(S.Opaque<Term>())).pipe(
       S.annotateKey({ description: "The vocabulary terms available in this build." })
     )
-  }).pipe($I.annoteSchema("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
+  }).pipe($I.annotate("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
 ) {}
 export declare namespace Taxonomy {
   /** Taxonomy in the generated index. */

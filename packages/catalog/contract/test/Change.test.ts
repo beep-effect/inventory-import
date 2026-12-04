@@ -4,6 +4,8 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
 
+import { $I } from "../src/internal/identity.ts"
+
 describe("how a stored change came to stand", () => {
   it.effect(
     "reads the three sentences importChange.how holds, and nothing else",
@@ -12,7 +14,7 @@ describe("how a stored change came to stand", () => {
       yield* decoding.succeedEffect("AppliedByRule")
       yield* decoding.succeedEffect("AcceptedProposal")
       yield* decoding.succeedEffect("Typed")
-      yield* decoding.failEffect("applied by a rule", "Expected ChangeHow")
+      yield* decoding.failEffect("applied by a rule", `Expected ${$I.id("ChangeHow")}`)
     })
   )
 })
