@@ -161,6 +161,13 @@ and the model proof rollup. Its [package shard](https://github.com/beep-effect/i
 was cancelled with the same 15-minute execution-limit annotation as the #1051 push. GitHub removed the pull
 request for reason `failed_checks` at 10:34:01 UTC.
 
+The next [#1060 merge group](https://github.com/beep-effect/inventory-import/actions/runs/47328520492) tested
+`dc2eaf8c0d0b82479d0e10bc0227f819bb01f771` against `ad277c494c5c856b5d3190db1543c783dedf6efe`.
+[Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840993)
+passed in 2m2s. The [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
+that timed out in the prior group passed in 2m22s. The [root laws](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840964)
+were still running when these results were read. Only a green push following an actual merge can extend the streak.
+
 [PR #1055](https://github.com/beep-effect/inventory-import/pull/1055) was removed for reason `merged` at
 10:11:43 UTC on December 4. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47312749577)
 passed at `99621e87e8f2c550b74a5c85481934d175c4a105`, whose first parent is the #1051 commit.
