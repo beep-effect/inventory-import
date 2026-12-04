@@ -50,34 +50,6 @@ export declare namespace ImportNotFound {
   }
 }
 
-/**
- * The column position in a match is not a column of the import's file. The screen offers only the file's own
- * columns, so this is a request no screen of ours sends: a request error, not a problem with the person's file.
- */
-export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly brand: unique symbol }>(
-  $I.id("ColumnNotFound")
-)(
-  "ColumnNotFound",
-  { detail: ReviewFailure.cases.MissingColumn },
-  { description: "The column position in a match is not a column of the import's file", httpApiStatus: 404 }
-) {
-  /** The English shown by existing callers after decoding the failure. */
-  get reason(): string {
-    return englishFailure(this.detail)
-  }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
-  override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Info"
-  }
-}
-/** `ColumnNotFound` on the wire. */
-export declare namespace ColumnNotFound {
-  export interface Encoded {
-    readonly _tag: "ColumnNotFound"
-    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingColumn" }>
-  }
-}
-
 /** The import was already confirmed. A second confirm is refused instead of running again. */
 export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly brand: unique symbol }>(
   $I.id("AlreadyImported")
@@ -371,23 +343,6 @@ export type UploadRejection = typeof UploadRejection.Type
 /** `UploadRejection` on the wire. */
 export declare namespace UploadRejection {
   export type Encoded = Forbidden.Encoded | UploadNotFound.Encoded
-}
-
-/** Why pointing a field at a file column is refused: each refusal `match` answers with. */
-export const MatchRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, ColumnNotFound, DraftBusy]).pipe(
-  $I.annotate("MatchRejection", { description: "Why pointing a field at a file column is refused" }),
-  S.toTaggedUnion("_tag")
-)
-/** The decoded value of `MatchRejection`. */
-export type MatchRejection = typeof MatchRejection.Type
-/** `MatchRejection` on the wire. */
-export declare namespace MatchRejection {
-  export type Encoded =
-    | Forbidden.Encoded
-    | ImportNotFound.Encoded
-    | AlreadyImported.Encoded
-    | ColumnNotFound.Encoded
-    | DraftBusy.Encoded
 }
 
 /** Why asking the model for suggestions is refused: each refusal `suggest` answers with. */

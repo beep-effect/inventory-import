@@ -89,7 +89,6 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("download", unexpected)
     .handle("recordReviewDownload", unexpected)
     .handle("table", unexpected)
-    .handle("match", unexpected)
     .handle("suggest", unexpected)
     .handle("decide", unexpected)
     .handle("commit", unexpected)

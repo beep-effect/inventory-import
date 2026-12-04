@@ -43,7 +43,6 @@ import {
 import {
   AcceptsTakenBack,
   AlreadyImported,
-  ColumnNotFound,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -83,11 +82,9 @@ import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.p
 import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -119,20 +116,18 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ComparedAt, ImportStore, draftTries } from "./ImportStore.port.ts"
-import type { CompareAtMatch, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
+import type { ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
 import { Compared } from "./Rematch.rules.ts"
 import {
   comparisonQuestions,
   comparisonsChanged,
   heldToTries,
-  sameColumn,
   sameDecision,
   withoutStaleDecisions
 } from "./Rematch.rules.ts"
 import { StageUpload } from "./StageUpload.port.ts"
 import type { Over } from "./Waited.rules.ts"
 import { decidedSince, overOfSave } from "./Waited.rules.ts"
-import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import { Confirmed } from "./values/Confirmed.value.ts"
 import { Decided } from "./values/Decided.value.ts"
@@ -585,49 +580,8 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // The same, as a match asks it.
-  const compareFor: {
-    (draft: Draft, table: StagedTable): (actor: Member) => CompareAtMatch
-    (actor: Member, draft: Draft, table: StagedTable): CompareAtMatch
-  } = dual(
-    3,
-    (actor: Member, draft: Draft, table: StagedTable): CompareAtMatch =>
-      (asked) =>
-        compared(actor, draft, asked, table)
-  )
-
   // The file's head as staged: its columns, with no row read.
   const headOf = Draft.stagedHead
-
-  // A match's question to the review, held across the store's tries of the one match: an answer a later try gives only
-  // because an item, a created row or a suggestion changed in between never adds a take-back (`answeredAcrossTries`).
-  // Held while the tries are asked with the same columns, whatever revision each was asked at: a save on another row in
-  // between keeps the earlier answers, and another person's match in between starts them afresh (`heldToTries`), so a
-  // take-back a column causes is never held down; a row decided again in between is asked afresh. `head` is the file's,
-  // which never changes.
-  const heldAcrossTries: {
-    (compare: CompareAtMatch): (head: StagedHead) => Effect.Effect<CompareAtMatch>
-    (head: StagedHead, compare: CompareAtMatch): Effect.Effect<CompareAtMatch>
-  } = dual(
-    2,
-    Effect.fnUntraced(function* (head: StagedHead, compare: CompareAtMatch): Effect.fn.Return<CompareAtMatch> {
-      const earlier = yield* Ref.make<O.Option<HeldTries>>(O.none())
-      const held: CompareAtMatch = Effect.fnUntraced(function* (asked): Effect.fn.Return<Compared, StorageUnavailable> {
-        const answer = yield* compare(asked)
-        const kept = heldToTries({
-          earlier: yield* Ref.get(earlier),
-          head,
-          choices: asked.choices,
-          moves: asked.moves,
-          questions: asked.questions,
-          changed: answer.changed
-        })
-        yield* Ref.set(earlier, O.some(kept.held))
-        return Compared.make({ changed: kept.changed, read: answer.read })
-      })
-      return held
-    })
-  )
 
   // Decisions as they may be applied, judged against every column matched again since each row's revision; what was
   // taken back; the rows that waited and were decided otherwise since (`waited`, compared with the decisions stored);
@@ -1268,54 +1222,6 @@ export const importsEndpoints = Effect.gen(function* () {
     return uploadDiscard(deleted)
   })
 
-  const match = Effect.fn("imports.match")(function* ({
-    params,
-    payload
-  }: {
-    readonly params: { readonly id: ImportId }
-    readonly payload: { readonly field: Field; readonly column: O.Option<number> }
-  }): Effect.fn.Return<
-    ImportView,
-    AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound | StorageUnavailable,
-    CurrentActor
-  > {
-    const { actor, draft, table } = yield* openDraftTable(params.id)
-    const asked = payload.column
-    const column = O.flatMap(asked, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index))
-    if (O.isSome(payload.column) && O.isNone(column)) {
-      return yield* ColumnNotFound.make({ detail: failure.MissingColumn.make({ fileName: draft.fileName }) })
-    }
-    const before = yield* imports.choices(draft)
-    // The same match again (a second press, a retry) is the same match: nothing is taken back, dropped or
-    // written to the audit trail a second time.
-    if (A.some(before, (choice) => choice.field === payload.field && sameColumn(choice.column, asked))) {
-      return yield* viewOf(actor, draft)
-    }
-    // One write: the choice, stamped with the revision that write moves the draft to when the field reads another
-    // column by it (a decision made on an earlier one was made before the match), and a move for every field that
-    // reads another column (a pick of the column the field already reads moves nothing and takes nothing back); every
-    // stored decision that rests on a column the match moved taken out (the review is asked which Replaces it changed), and
-    // kept with the draft by field and kind for every screen to name; and the audit line, with what it took back
-    // counted. Nothing can fall between them. The answer is the view, which names what this match took back.
-    const label = fieldLabels[payload.field]
-    const compare = yield* heldAcrossTries(StagedHead.make(table), compareFor(actor, draft, table))
-    const saved = yield* imports.matchColumn(
-      draft,
-      actor,
-      { field: payload.field, column: asked },
-      O.match(column, {
-        onNone: () => `${label}: no column, in ${draft.fileName}`,
-        onSome: (found) => `${label} reads column ${found.letter} "${found.label}" in ${draft.fileName}`
-      }),
-      compare
-    )
-    if (ChoicesSaved.is.Closed(saved)) return yield* closed(draft)
-    // The store does not say whether the import or what its review read kept changing: the words name both.
-    if (ChoicesSaved.is.Busy(saved)) return yield* busy(Overtaken.Both())
-    const after = yield* find(actor, draft.id)
-    return yield* viewOf(actor, after)
-  })
-
   type GetImport = {
     readonly params: { readonly id: ImportId }
     readonly query: { readonly row: ReadonlyArray<RowId> }
@@ -1871,7 +1777,6 @@ export const importsEndpoints = Effect.gen(function* () {
     discardUpload,
     download,
     recordReviewDownload,
-    match,
     get,
     table,
     open,
