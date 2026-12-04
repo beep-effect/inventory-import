@@ -3,7 +3,6 @@
  * into a React element and says what a column offers; it renders nothing itself.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -32,7 +31,6 @@ import { ValueTypeProblem, ValueTypes } from "./ValueType.ts"
  * A cell: a function component of its props.
  *
  * @category models
- * @since 0.0.0
  */
 export type Component<Props> = (props: Props) => React.ReactNode
 
@@ -40,7 +38,6 @@ export type Component<Props> = (props: Props) => React.ReactNode
  * What a cell receives: its value, present and typed, and the property it belongs to.
  *
  * @category models
- * @since 0.0.0
  */
 export interface CellProps<A> {
   readonly value: A
@@ -51,7 +48,6 @@ export interface CellProps<A> {
  * One kit entry, for values of type `A` on data type `T`. Each offer is bounded by `T`'s policy row.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Entry<A, T extends PropertyTypeKind> {
   readonly cell: Component<CellProps<A>>
@@ -65,7 +61,6 @@ export interface Entry<A, T extends PropertyTypeKind> {
  * error.
  *
  * @category models
- * @since 0.0.0
  */
 export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedValue[T], T> }
 
@@ -74,7 +69,6 @@ export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedV
  * missing, the element, or a value its guard refused (shown, never hidden).
  *
  * @category models
- * @since 0.0.0
  */
 export type Drawn = Data.TaggedEnum<{
   Blank: {}
@@ -87,7 +81,6 @@ export type Drawn = Data.TaggedEnum<{
  * Constructors and matchers of {@link Drawn}.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const Drawn = Data.taggedEnum<Drawn>()
 
@@ -176,7 +169,6 @@ export type { ValueEntry }
  * adapter and the kit can never disagree on which value types exist.
  *
  * @category models
- * @since 0.0.0
  */
 export class Kit {
   readonly #kit = "Kit"

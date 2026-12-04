@@ -3,7 +3,6 @@
  * reads a resolved table; none knows a row's type beyond its parameter.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
@@ -32,7 +31,6 @@ import { alignsRight } from "./CellFormat.rules.ts"
  * What the primitives read of a table: its metadata (the primary key and the title property) and its columns, resolved.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Drawable<Row> {
   readonly metadata: Metadata<Row>
@@ -43,7 +41,6 @@ export interface Drawable<Row> {
  * What {@link Root} takes: the region's name and the table inside it.
  *
  * @category models
- * @since 0.0.0
  */
 export interface RootProps {
   readonly label: string
@@ -54,7 +51,6 @@ export interface RootProps {
  * The table's region, named for a screen reader.
  *
  * @category components
- * @since 0.0.0
  */
 export const Root = (props: RootProps) => (
   <section aria-label={props.label} className="flex min-w-0 flex-col gap-3">
@@ -66,7 +62,6 @@ export const Root = (props: RootProps) => (
  * What {@link HeaderCell} takes: one resolved column.
  *
  * @category models
- * @since 0.0.0
  */
 export interface HeaderCellProps<Row> {
   readonly column: ResolvedColumn<Row>
@@ -76,7 +71,6 @@ export interface HeaderCellProps<Row> {
  * One column's heading, on the right when its numbers are.
  *
  * @category components
- * @since 0.0.0
  */
 export const HeaderCell = <Row,>(props: HeaderCellProps<Row>) => (
   <TableHead {...(alignsRight(props.column.property.definition.dataType) ? { className: "text-right" } : {})}>
@@ -88,7 +82,6 @@ export const HeaderCell = <Row,>(props: HeaderCellProps<Row>) => (
  * What {@link Header} takes: the columns in order.
  *
  * @category models
- * @since 0.0.0
  */
 export interface HeaderProps<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
@@ -98,7 +91,6 @@ export interface HeaderProps<Row> {
  * The heading row.
  *
  * @category components
- * @since 0.0.0
  */
 export const Header = <Row,>(props: HeaderProps<Row>) => (
   <TableHeader>
@@ -135,7 +127,6 @@ const drawnCell = (drawn: Drawn): React.ReactNode =>
  * What {@link Row} takes: the table and one row of it.
  *
  * @category models
- * @since 0.0.0
  */
 export interface RowProps<Row> {
   readonly table: Drawable<Row>
@@ -146,7 +137,6 @@ export interface RowProps<Row> {
  * One row: a cell for each column, drawn by the level that resolved it.
  *
  * @category components
- * @since 0.0.0
  */
 export const Row = <Row,>(props: RowProps<Row>) => (
   <TableRow>
@@ -181,7 +171,6 @@ const keyOf =
  * What {@link Body} and {@link Grid} take: the table and its rows.
  *
  * @category models
- * @since 0.0.0
  */
 export interface BodyProps<Row> {
   readonly table: Drawable<Row>
@@ -192,7 +181,6 @@ export interface BodyProps<Row> {
  * The rows, each keyed by its primary key.
  *
  * @category components
- * @since 0.0.0
  */
 export const Body = <Row,>(props: BodyProps<Row>) => {
   const key = keyOf(props.table)
@@ -209,7 +197,6 @@ export const Body = <Row,>(props: BodyProps<Row>) => {
  * The grid: the heading row, then every row.
  *
  * @category components
- * @since 0.0.0
  */
 export const Grid = <Row,>(props: BodyProps<Row>) => (
   <TableFrame>

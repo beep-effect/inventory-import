@@ -2,7 +2,6 @@
  * The catalog's value types the table knows: its cost, and its day (through the P1 bridge).
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as SchemaAST from "effect/SchemaAST"
 
@@ -16,7 +15,6 @@ import { ValueType, ValueTypes } from "../table/ValueType.ts"
  * The catalog's cost: an exact decimal, matched by its identifier `UnitCost`.
  *
  * @category data
- * @since 0.0.0
  */
 export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" })
 
@@ -30,7 +28,6 @@ const isoDateIdentifier = SchemaAST.resolveIdentifier(SchemaAST.toType(IsoDate.a
  * The catalog's day (`IsoDate`), as the table's `Day`.
  *
  * @category data
- * @since 0.0.0
  */
 export const receivedDayType = ValueType.of(Day.annotate({ identifier: isoDateIdentifier }), { dataType: "Date" })
 
@@ -38,6 +35,5 @@ export const receivedDayType = ValueType.of(Day.annotate({ identifier: isoDateId
  * The value types of the catalog, in one table: what the adapter matches the catalog's fields against.
  *
  * @category data
- * @since 0.0.0
  */
 export const catalogValueTypes = ValueTypes.make([unitCostType, receivedDayType])

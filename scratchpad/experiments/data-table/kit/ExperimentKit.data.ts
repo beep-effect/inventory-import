@@ -3,7 +3,6 @@
  * own money cell) and its day (made known, drawn by the floor).
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as Cell from "../primitives/Cell.component.tsx"
 import { Kit } from "../table/Kit.ts"
@@ -21,7 +20,6 @@ const numeric = {
  * compiler.
  *
  * @category data
- * @since 0.0.0
  */
 export const floorKit = Kit.byDataType({
   Boolean: { cell: Cell.Boolean, filters: ["Toggle", "Blank"], metrics: ["ExactDistinct"], groupings: ["Exact"] },
@@ -44,7 +42,6 @@ export const floorKit = Kit.byDataType({
  * made known (the floor's day cell draws it, through the day's own guard).
  *
  * @category data
- * @since 0.0.0
  */
 export const experimentKit = Kit.byValueType(floorKit, [
   Kit.valueType(unitCostType, {

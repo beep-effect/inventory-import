@@ -3,7 +3,6 @@
  * cells that return text, and two value types refined by their owners.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -24,7 +23,6 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Table.fixture")
  * A stock code: branded, and named by the identity composer, so the adapter finds it by identity.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
   S.brand("Sku"),
@@ -35,7 +33,6 @@ export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
  * Runtime type of {@link Sku}.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export type Sku = typeof Sku.Type
 
@@ -43,7 +40,6 @@ export type Sku = typeof Sku.Type
  * Money as whole cents, owned by its package: a named value type on `Integer`.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   S.brand("Cents"),
@@ -54,7 +50,6 @@ export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
  * Runtime type of {@link Cents}.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export type Cents = typeof Cents.Type
 
@@ -81,7 +76,6 @@ class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
  * The row: an Opaque class over a struct, as the catalog writes its rows.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -103,7 +97,6 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
  * A text cell.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const Text = (props: CellProps<string>) => props.value
 
@@ -111,7 +104,6 @@ export const Text = (props: CellProps<string>) => props.value
  * A whole-number cell.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const Whole = (props: CellProps<number>) => props.value.toFixed(0)
 
@@ -130,7 +122,6 @@ const numeric = { filters: ["Range", "Blank"], metrics: ["Sum", "Avg", "Min", "M
  * The floor: one entry per data type, each a plain function cell that returns text.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const floor = {
   Boolean: { cell: YesNo, filters: ["Toggle"], metrics: [], groupings: ["Exact"] },
@@ -152,7 +143,6 @@ export const floor = {
  * The floor kit.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const testFloor = Kit.byDataType(floor)
 
@@ -160,7 +150,6 @@ export const testFloor = Kit.byDataType(floor)
  * Cents, as its owner names it.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const CentsType = ValueType.of(Cents, { dataType: "Integer" })
 
@@ -168,7 +157,6 @@ export const CentsType = ValueType.of(Cents, { dataType: "Integer" })
  * The stock code, as its owner names it.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const SkuType = ValueType.of(Sku, { dataType: "String" })
 
@@ -176,7 +164,6 @@ export const SkuType = ValueType.of(Sku, { dataType: "String" })
  * A cell of cents: it receives `Cents`, not `number`.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const Money = (props: CellProps<Cents>) => `$${(props.value / 100).toFixed(2)}`
 
@@ -184,7 +171,6 @@ export const Money = (props: CellProps<Cents>) => `$${(props.value / 100).toFixe
  * The floor refined by the two value types: Cents with its own entry, Sku made known only.
  *
  * @category fixtures
- * @since 0.0.0
  */
 export const catalogKit = Kit.byValueType(testFloor, [
   Kit.valueType(CentsType, { cell: Money, filters: ["Range"], metrics: ["Sum", "Avg"], groupings: [] }),

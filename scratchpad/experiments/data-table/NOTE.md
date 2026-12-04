@@ -54,8 +54,8 @@ The layers, bottom up:
   `items_clean.csv` give 222 shown and 3 blank, none missing and no mismatch in either. Every blank is in First
   received on (`DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
   down (`isValueOf`) before a cell receives it, so this covers every named column.
-- Where each column's cell comes from (`from.cell`): SKU from the property override, unit cost from its value type,
-  every other column from its data type. First received on is from the data type too: its value type is only made
+- Where each column's cell comes from (`from.cell`): SKU, category and quantity on hand from property overrides,
+  unit cost from its value type, every other column from its data type. First received on is from the data type too: its value type is only made
   known (no entry of its own), so the floor's day cell draws it, through the value type's guard.
 - Seen on screen, 2026-12-04: "items_messy.csv · 155 rows" under the h1; the headings Name, SKU, Category, Unit,
   Quantity on hand, Unit cost, Lot tracked, Tags, First received on, Created at; the first row "Fiberglass Crate" in

@@ -2,7 +2,6 @@
  * The label a column or an object type gets when nothing names it.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { pipe } from "effect/Function"
 import * as Str from "effect/String"
@@ -23,7 +22,6 @@ import * as Str from "effect/String"
  * ```
  *
  * @category formatting
- * @since 0.0.0
  */
 export const defaultLabel = (name: string): string =>
   pipe(name, Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2"), Str.toLowerCase, Str.capitalize)

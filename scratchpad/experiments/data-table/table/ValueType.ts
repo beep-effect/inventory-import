@@ -3,7 +3,6 @@
  * them the adapter and a kit read.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -26,7 +25,6 @@ const $I = $ScratchpadId.create("experiments/data-table/table/ValueType")
  * Refuses `any`: `S.Any` would satisfy every tag, and its cell could read anything.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type NotAny<A> = 0 extends 1 & A ? "a value type's schema cannot be any" : unknown
 
@@ -44,7 +42,6 @@ export type OneDataType<T> = [T] extends [UnionToIntersection<T>] ? unknown : "a
  * What an owner says of its value type besides the schema: the data type it rests on, and how it is written.
  *
  * @category models
- * @since 0.0.0
  */
 export interface ValueTypeOptions<T extends PropertyTypeKind> {
   readonly dataType: T
@@ -64,7 +61,6 @@ const decodeIdentity = S.decodeOption(ValueTypeApiName)
  * matches a field.
  *
  * @category models
- * @since 0.0.0
  */
 export class ValueType<A, T extends PropertyTypeKind> {
   readonly #valueType = "ValueType"
@@ -187,7 +183,6 @@ export declare namespace ValueTypeProblem {
  * nothing is registered globally. The adapter matches a field's identifier against `known`.
  *
  * @category models
- * @since 0.0.0
  */
 export class ValueTypes {
   readonly #valueTypes = "ValueTypes"

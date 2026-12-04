@@ -3,7 +3,6 @@
  * aggregation may take of it. Each is bounded by the port's policy row for the column's data type.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 
@@ -23,7 +22,6 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Offers")
  * A control that writes filter leaves for one column.
  *
  * @category models
- * @since 0.0.0
  */
 export const FilterInput = LiteralKit(["Facet", "Range", "DateRange", "Toggle", "Blank", "Contains"]).pipe(
   $I.annoteSchema("FilterInput", { description: "A control that writes filter leaves for one column." })
@@ -33,7 +31,6 @@ export const FilterInput = LiteralKit(["Facet", "Range", "DateRange", "Toggle", 
  * Runtime type of {@link FilterInput}.
  *
  * @category models
- * @since 0.0.0
  */
 export type FilterInput = typeof FilterInput.Type
 
@@ -41,14 +38,12 @@ export type FilterInput = typeof FilterInput.Type
  * Companion namespace for {@link FilterInput}.
  *
  * @category type-level
- * @since 0.0.0
  */
 export declare namespace FilterInput {
   /**
    * Encoded form of {@link FilterInput}.
    *
    * @category type-level
-   * @since 0.0.0
    */
   export type Encoded = typeof FilterInput.Encoded
 }
@@ -57,7 +52,6 @@ export declare namespace FilterInput {
  * The leaves each filter input writes. An input is offered on a data type only when the type allows every one.
  *
  * @category policies
- * @since 0.0.0
  */
 export const inputOperators = {
   Facet: ["Eq", "In"],
@@ -72,7 +66,6 @@ export const inputOperators = {
  * The filter inputs whose every leaf the data type allows: a `Contains` input on an `Integer` is a compile error.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type FilterInputOf<T extends PropertyTypeKind> = {
   readonly [I in FilterInput]: (typeof inputOperators)[I][number] extends OperatorOf<T> ? I : never
@@ -91,7 +84,6 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * ```
  *
  * @category policies
- * @since 0.0.0
  */
 export const filterInputsFor = (tag: PropertyTypeKind): ReadonlyArray<FilterInput> => {
   const allowed: ReadonlyArray<PropertyOperator> = allowedOperators[tag]
@@ -104,7 +96,6 @@ export const filterInputsFor = (tag: PropertyTypeKind): ReadonlyArray<FilterInpu
  * What one level of the match offers, widened to every name: the primitives read it as a plain value.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Offers {
   readonly filters: ReadonlyArray<FilterInput>

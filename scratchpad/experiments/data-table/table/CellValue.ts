@@ -3,7 +3,6 @@
  * matches on.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -18,7 +17,6 @@ import { isValue } from "../core/Value/Value.behavior.ts"
  * One value tagged by its data type. The union is correlated: an `Integer` holds a number, never a string.
  *
  * @category models
- * @since 0.0.0
  */
 export type CellValue = {
   readonly [T in PropertyTypeKind]: { readonly _tag: T; readonly value: DecodedValue[T] }
@@ -51,7 +49,6 @@ const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Opt
  * Reads a raw value as its property's data type says, or `None` when it is not what the type says.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const cellValue: {
   (value: unknown): (definition: PropertyDefinition) => O.Option<CellValue>

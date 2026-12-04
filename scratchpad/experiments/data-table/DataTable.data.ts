@@ -3,7 +3,6 @@
  * named columns, and what the adapter says of the one field the table leaves out.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -24,7 +23,6 @@ import type { UntypedField } from "./table/UntypedField.schema.ts"
  * The file each sample was read from, as the screen names it.
  *
  * @category data
- * @since 0.0.0
  */
 export const sampleFileNames = {
   [ItemSample.Enum.Messy]: "items_messy.csv",
@@ -36,7 +34,6 @@ export const sampleFileNames = {
  * left out by name (a union of three shapes, which no column shows).
  *
  * @category data
- * @since 0.0.0
  */
 export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, {
   primaryKey: "id",
@@ -51,7 +48,6 @@ export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valu
  * same placeholder, which would read as a real time.
  *
  * @category data
- * @since 0.0.0
  */
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
   DataTable.of(metadata, experimentKit)
@@ -67,7 +63,6 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
  * out. The note under the table says them as what happened. Empty when every field was typed.
  *
  * @category data
- * @since 0.0.0
  */
 export const leftOut: ReadonlyArray<UntypedField> = Result.match(
   Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, { primaryKey: "id", titleProperty: "name" }),
@@ -78,7 +73,6 @@ export const leftOut: ReadonlyArray<UntypedField> = Result.match(
  * The skeleton's columns while rows load: the items table's headings, numbers on the right.
  *
  * @category data
- * @since 0.0.0
  */
 export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(itemsTable, {
   onFailure: (): TableSkeletonProps["columns"] => [],

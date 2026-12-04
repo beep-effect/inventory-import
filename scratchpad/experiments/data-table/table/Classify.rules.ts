@@ -3,7 +3,6 @@
  * refused with their paths.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
@@ -35,7 +34,6 @@ import type { ValueType, ValueTypes } from "./ValueType.ts"
  * that value type's format, whether a row may lack it, and a string literal union's values.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Classified {
   readonly dataType: PropertyType
@@ -201,7 +199,6 @@ const agree = (
  * reports every field it refused. `Byte`, `Short` and `Float` are never inferred: only a value type says them.
  *
  * @category projections
- * @since 0.0.0
  */
 export const classify: {
   (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify

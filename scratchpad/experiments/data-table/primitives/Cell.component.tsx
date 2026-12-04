@@ -3,7 +3,6 @@
  * the two a draw falls back to (nothing to show, a value the column could not show). Each is drawn as an element.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -92,7 +91,6 @@ const MissingCell = () => cellWords.missing
  * What the mismatch cell takes: what the column expected.
  *
  * @category models
- * @since 0.0.0
  */
 export interface MismatchProps {
   readonly expected: string

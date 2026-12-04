@@ -3,7 +3,6 @@
  * names are columns; a run-time table shows every property of its object type, on the same path.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -28,7 +27,6 @@ type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> 
  * whose length the checker cannot see (an array, not the names written out) is refused: its repeats cannot be read.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type Once<Names extends ReadonlyArray<string>> = number extends Names["length"]
   ? A.NonEmptyReadonlyArray<"the columns are named one by one, in the call">
@@ -38,7 +36,6 @@ export type Once<Names extends ReadonlyArray<string>> = number extends Names["le
  * What a table could not do as asked. Every table on a screen is tested to have none.
  *
  * @category models
- * @since 0.0.0
  */
 export type TableProblem = Data.TaggedEnum<{
   /** A name the metadata has no property of: no column was made for it. */
@@ -53,7 +50,6 @@ export type TableProblem = Data.TaggedEnum<{
  * Constructors and matchers of {@link TableProblem}.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const TableProblem = Data.taggedEnum<TableProblem>()
 
@@ -62,7 +58,6 @@ export const TableProblem = Data.taggedEnum<TableProblem>()
  * so a table never stands in for one of more names: `column` can only refine a name the table was given.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
   readonly metadata: Metadata<Row>
@@ -80,7 +75,6 @@ export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
  * A table before its columns are named.
  *
  * @category models
- * @since 0.0.0
  */
 export interface TableSource<Row> {
   /** Names the columns, in order: at least one, each once, each a name the row has. */
@@ -137,7 +131,6 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
  * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const Table = {
   /** The one path, for a known row's metadata and a run-time one alike. */

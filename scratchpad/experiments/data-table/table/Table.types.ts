@@ -7,7 +7,6 @@
  * left open and what refuses it at run time (`Table.test.ts`). A line marked HOLDS is a control that compiles.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import type * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -61,7 +60,6 @@ declare const namesAsList: A.NonEmptyReadonlyArray<"sku" | "name">
  * satisfy an `@ts-expect-error` by accident.
  *
  * @category type-level
- * @since 0.0.0
  */
 export const attacks = () => {
   const itemMetadata = Metadata.fromSchema(ItemRow, catalogKit.valueTypes, {

@@ -3,7 +3,6 @@
  * thousands separators, which columns line up on the right, and the sentence for a value a column could not show.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -43,7 +42,6 @@ const throughDigits = (format: Intl.NumberFormat, value: BigDecimal.BigDecimal):
  * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
  *
  * @category formatting
- * @since 0.0.0
  */
 export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigits(money, value)
 
@@ -51,7 +49,6 @@ export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigi
  * A number with thousands separators: "1,234,567". It never rounds: a float keeps its decimals.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const formatWhole = (value: number | bigint): string => plain.format(value)
 
@@ -59,7 +56,6 @@ export const formatWhole = (value: number | bigint): string => plain.format(valu
  * A decimal with thousands separators, read from its digits.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const formatDecimal = (value: BigDecimal.BigDecimal): string => throughDigits(plain, value)
 
@@ -69,7 +65,6 @@ const isNumeric = S.is(NumericKind)
  * Whether a column of this data type lines up on the right: every numeric kind does.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const alignsRight = (dataType: PropertyType): boolean => isNumeric(dataType.type)
 
@@ -79,7 +74,6 @@ const isKind = S.is(PropertyTypeKind)
  * What a cell says of a value its column could not show. `expected` is a data type, or a value type's identity.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const mismatchSentence = (expected: string): string =>
   isKind(expected)
@@ -91,7 +85,6 @@ export const mismatchSentence = (expected: string): string =>
  * A count of items: "1 item", "3 items".
  *
  * @category formatting
- * @since 0.0.0
  */
 export const itemCountSentence = (count: number): string =>
   `${formatWhole(count)} ${count === 1 ? cellWords.item : cellWords.items}`

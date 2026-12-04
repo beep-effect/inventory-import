@@ -3,7 +3,6 @@
  * not show.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 
@@ -11,7 +10,6 @@ import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
  * The cells' words, each set once.
  *
  * @category data
- * @since 0.0.0
  */
 export const cellWords = {
   yes: "Yes",

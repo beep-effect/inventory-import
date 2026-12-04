@@ -3,7 +3,6 @@
  * property, the value type's entry, the data type's floor.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -33,7 +32,6 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Resolve")
  * The three levels of the match, most specific first.
  *
  * @category models
- * @since 0.0.0
  */
 export const Level = LiteralKit(["Property", "ValueType", "DataType"]).pipe(
   $I.annoteSchema("Level", { description: "Which level of the match gave a part of a column." })
@@ -43,7 +41,6 @@ export const Level = LiteralKit(["Property", "ValueType", "DataType"]).pipe(
  * Runtime type of {@link Level}.
  *
  * @category models
- * @since 0.0.0
  */
 export type Level = typeof Level.Type
 
@@ -51,14 +48,12 @@ export type Level = typeof Level.Type
  * Companion namespace for {@link Level}.
  *
  * @category type-level
- * @since 0.0.0
  */
 export declare namespace Level {
   /**
    * Encoded form of {@link Level}.
    *
    * @category type-level
-   * @since 0.0.0
    */
   export type Encoded = typeof Level.Encoded
 }
@@ -67,7 +62,6 @@ export declare namespace Level {
  * What an override may take away. It can never add an offer, so it can never offer what the policy forbids.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Removals {
   readonly filters?: ReadonlyArray<FilterInput>
@@ -82,7 +76,6 @@ export interface Removals {
  * What an override's cell receives: its value, its property, and the whole row, typed.
  *
  * @category models
- * @since 0.0.0
  */
 export interface OverrideCellProps<Row, A> extends CellProps<A> {
   readonly row: Row
@@ -93,7 +86,6 @@ export interface OverrideCellProps<Row, A> extends CellProps<A> {
  * removed.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Override<Row, A> {
   readonly label?: string
@@ -105,7 +97,6 @@ export interface Override<Row, A> {
  * A problem the resolution found in a column. Every resolved column's list is tested to be empty.
  *
  * @category models
- * @since 0.0.0
  */
 export type ColumnProblem = Data.TaggedEnum<{
   /** The property names a value type the kit has on another data type: the floor drew it instead. */
@@ -126,7 +117,6 @@ export type ColumnProblem = Data.TaggedEnum<{
  * Constructors and matchers of {@link ColumnProblem}.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const ColumnProblem = Data.taggedEnum<ColumnProblem>()
 
@@ -135,7 +125,6 @@ export const ColumnProblem = Data.taggedEnum<ColumnProblem>()
  * the cell and which gave the offers.
  *
  * @category models
- * @since 0.0.0
  */
 export interface ResolvedColumn<Row> {
   readonly property: PropertyDescription
@@ -247,7 +236,6 @@ export const resolveReader: {
  * Resolves one named property of a metadata value, its override typed by `Row[K]` with absence removed.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const resolve: {
   <Row, K extends ColumnName<Row>>(

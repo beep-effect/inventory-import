@@ -3,7 +3,6 @@
  * file holds the adapter half: from a row's struct schema, or from a paged query's row, to that metadata.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
@@ -30,7 +29,6 @@ import type { ValueTypes } from "./ValueType.ts"
  * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symbol ? K : never }[keyof Row]
 
@@ -39,7 +37,6 @@ export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symb
  * not the schema's fields, so an unknown name's error lists the real names. A run-time row's are every string.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row>>
 
@@ -47,7 +44,6 @@ export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row
  * The value a cell shows, absence removed: `Option<A>` gives `A`, `A | null | undefined` gives `A`.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type Present<V> = V extends O.Option<infer Inner> ? Inner : Exclude<V, null | undefined>
 
@@ -55,7 +51,6 @@ export type Present<V> = V extends O.Option<infer Inner> ? Inner : Exclude<V, nu
  * The row left when some fields are left out by name.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type Without<Row, Omitted extends ColumnName<Row>> = [Omitted] extends [never] ? Row : Omit<Row, Omitted>
 
@@ -63,7 +58,6 @@ export type Without<Row, Omitted extends ColumnName<Row>> = [Omitted] extends [n
  * A row of a table known only at run time: its values are raw, read through each property's guards.
  *
  * @category models
- * @since 0.0.0
  */
 export interface DynamicRow {
   readonly [name: string]: unknown
@@ -73,7 +67,6 @@ export interface DynamicRow {
  * One property as data: its name and the port's definition of it.
  *
  * @category models
- * @since 0.0.0
  */
 export interface PropertyDescription {
   readonly name: string
@@ -84,7 +77,6 @@ export interface PropertyDescription {
  * How a property's value is read from a row: as `Option<A>`, absence (a missing key, null, `None`) removed.
  *
  * @category models
- * @since 0.0.0
  */
 export interface PropertyReader<Row, A> extends PropertyDescription {
   readonly get: (row: Row) => O.Option<A>
@@ -94,7 +86,6 @@ export interface PropertyReader<Row, A> extends PropertyDescription {
  * A property of a known row: its description, and its value typed by `Row[K]`.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Property<Row, K extends ColumnName<Row>> extends PropertyReader<Row, Present<Row[K]>> {
   readonly name: K
@@ -106,7 +97,6 @@ export interface Property<Row, K extends ColumnName<Row>> extends PropertyReader
  * What the adapter needs besides the row: the port's primary key and title property, and the fields left out.
  *
  * @category models
- * @since 0.0.0
  */
 export interface DeriveOptions<Row, Omitted extends ColumnName<Row>> {
   readonly primaryKey: Exclude<ColumnName<Row>, Omitted>
@@ -120,7 +110,6 @@ export interface DeriveOptions<Row, Omitted extends ColumnName<Row>> {
  * holds) and a presence.
  *
  * @category models
- * @since 0.0.0
  */
 export interface PropertySpec {
   readonly dataType: SharedValueKind
@@ -131,7 +120,6 @@ export interface PropertySpec {
  * The row a spec describes: the decoded value of each data type, an `Option` of it where the property may be absent.
  *
  * @category type-level
- * @since 0.0.0
  */
 export type RowOf<Properties extends { readonly [name: string]: PropertySpec }> = {
   readonly [K in keyof Properties]: Properties[K]["presence"] extends "Required"
@@ -143,7 +131,6 @@ export type RowOf<Properties extends { readonly [name: string]: PropertySpec }> 
  * Metadata written as a value, for a table that has no schema.
  *
  * @category models
- * @since 0.0.0
  */
 export interface Spec<Properties extends { readonly [name: string]: PropertySpec }> {
   readonly apiName: string
@@ -204,7 +191,6 @@ const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.
  * one row's metadata is never another row's. Made only by its static constructors.
  *
  * @category models
- * @since 0.0.0
  */
 export class Metadata<Row> {
   readonly #metadata = "Metadata"
