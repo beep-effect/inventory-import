@@ -75,13 +75,11 @@ export function ActivityPage() {
   const past = shapeOf(pastRead, askPastAgain)
   // Until the person chooses, the page opens on the list that has something in it: an empty "Decisions" beside
   // nine events read as "nothing has happened here".
-  const view = O.match(chosen, {
-    onSome: (chosen) => chosen,
-    onNone: () =>
-      O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
-        ? "Events"
-        : "Decisions"
-  })
+  const view = O.isSome(chosen)
+    ? chosen.value
+    : O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
+      ? "Events"
+      : "Decisions"
   const shown = ActivityView.match(view, { Decisions: () => changes, Events: () => events, Imports: () => past })
   const loading = O.isNone<unknown>(shown.data)
   return (
@@ -109,7 +107,7 @@ export function ActivityPage() {
           aria-pressed={ActivityView.is.Imports(view)}
           onClick={() => setView("Imports")}
         >
-          Imports {O.match(past.data, { onNone: () => "", onSome: (total) => total })}
+          {O.match(past.data, { onNone: () => "Imports", onSome: (total) => `Imports ${total}` })}
         </Button>
       </Views>
       {O.match(shown.error, {
