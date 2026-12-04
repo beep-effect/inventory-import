@@ -359,3 +359,38 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - On the Every type tab the header line still counts the items.
 - The commit that put Items in the address imports the Every type files the next commit adds: the commit between does
   not compile on its own.
+
+## After the parity review
+
+### What changed
+
+- Booleans read Yes and No in every facet, list and value (the kit's words), Yes first. "Not set" is offered only
+  where a held row is blank, or while ticked.
+- Items opens on SKU ascending; the address writes `sort` only when it differs; Reset sorting returns to it.
+- The range buttons sit in the toolbar after the quick facets; the page is the window's height, so the table scrolls
+  in its frame under its heading. The header line counts the shown table's rows in its noun ("40 rows").
+- Added reads the day and who, the full time in its title; an empty text reads "Not set"; a Float reads in its fewest
+  digits, and a typed number against it is read in single precision.
+- A day picked against a Timestamp keeps the instants on that day (`table/DayOnInstant.rules.ts`; PROVISIONAL: the
+  reader's zone) and reads back as the day. "Has all of" with one value reads back.
+- Facets: under "any", a value counts the rows ticking it shows (the others, or the facet's own choice with it); under
+  "all", the rows the other filters leave (PROVISIONAL, asked). Slider bounds under "any" span the searched rows.
+- The filter menu keeps the query's join, and is made again for each table, so Every type's filter no longer writes
+  into the Items address. Every type's Array lists its elements.
+- The address refuses a sort key that is not a sortable column, a `where` naming another column, a value that is not
+  one of a column's options, a reversed range and a `where` over 4000 characters, and never throws.
+- The Today's tab shows Active and Discontinued, read from the stored items whole, and says how it differs from Items.
+- Today's theme switch is in the header; the Boolean value select stays controlled (today's warned); the popovers
+  keep a 16 px gutter on a phone; focus moves to the next control after a Remove or Reset; the scratch Vite server
+  optimizes every page module's dependencies at start (a lazy menu reloaded React once).
+- Schemas: `HeadingMode`, `TableTab` through `$I`; `EveryTypeRow`, `Size`, `FacetChoice`, `FilterMenuState` Opaque
+  classes; unions branched by their own `match` or `guards`. The matrix holds each Every type column's sorting and
+  comparisons.
+
+### Differences left, each explained
+
+- Active and Discontinued are not on Derived: they read `stocking`, which the adapter leaves out, and a decision says
+  a left-out field is never read. Asked of Benjamin.
+- A Boolean offers no "is empty" in the filter menu, as today's (rule 1 says every column): asked.
+- Back does not step back through edits: the address is replaced, as today's.
+- No cell holds a control (People's role, Remove): asked whether the parity bar covers it.

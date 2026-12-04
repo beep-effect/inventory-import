@@ -1,14 +1,14 @@
 ---
 type: Research
 title: "The parity checklist"
-description: "Each of the rework plan's 70 parity rows and the critique's 12 missing rows, against the experiment after step C: same, same with an addition, missing and why, removed by decision, or belonging to the Items goal."
+description: "Each of the rework plan's 70 parity rows and the critique's 12 missing rows, against the experiment after step C and its review: same, same with an addition, missing and why, removed by decision, or belonging to the Items goal."
 ---
 
 # The parity checklist
 
 The rework plan's parity checklist (70 rows) and the twelve rows its critique found missing, each against the
-experiment at the end of build step C (`scratchpad/experiments/data-table`, branch `data-table/slice-2-asked`,
-2026-12-04). [Report 07](07-parity-with-todays-table.md) is the census these rows come from. "Seen" means it was looked
+experiment at the end of build step C and the fixes after its review (`scratchpad/experiments/data-table`, branch
+`data-table/slice-2-asked`, 2026-12-04). [Report 07](07-parity-with-todays-table.md) is the census these rows come from. "Seen" means it was looked
 at in the scratch page at 1440x900 or 390x844 in step A, B or C; anything else is read from the source.
 
 The states:
@@ -27,13 +27,13 @@ The states:
 | 2 | Search box | Same | Seen A; `flex-1` on a phone seen C. The spinner never shows: the held source answers at once. |
 | 3 | Search keys and 300 ms pause | Same | From the source (`TableSearch`, `BoxScope` imported). |
 | 4 | Reset | Same | Seen A and C (shown with a filter on). |
-| 5 | Count in the header line | Same | Seen: "37 of 155 items". On the Every type tab the line still counts the items. |
+| 5 | Count in the header line | Same | Seen: "37 of 155 items"; after review, Every type reads "40 rows", and "16 of 40 rows" with Array has any of cold. |
 | 6 | Plain global filter input | Same | Covered by the search box, as today (no caller passes one). |
-| 7 | Quick faceted filter | Same, plus | Seen A. Plus: "Not set" always listed first with its count. |
+| 7 | Quick faceted filter | Same | Seen after review: Category lists its five values with no "Not set" (no row is blank); Every type's Boolean lists "Not set 8" (8 blank rows). |
 | 8 | XCircle clears the filter in place | Same | From the source. |
 | 9 | Counts beside each value | Same | Seen A and C. |
 | 10 | Facet count scope | Same | Seen C: with "Struct is empty" on, Boolean's counts were Not set 8, false 0, true 0. |
-| 11 | Boolean as a Yes/No facet | Missing | Seen C: the Every type quick filter says "false" and "true". The floor's Boolean has no words; the cell says Yes and No. |
+| 11 | Boolean as a Yes/No facet | Same | Seen after review: Every type's Boolean quick filter reads "Not set 8", "Yes 11", "No 21"; the filter menu's value reads Yes, No. One set of words from the kit. |
 | 12 | Number range on a slider | Same | Seen B. |
 | 13 | Slider bounds and steps | Same | Seen B (0 to 4426). |
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
@@ -50,7 +50,7 @@ The states:
 | 25 | Between numbers | Same | Seen B. |
 | 26 | Yes/no value | Same | From the source. |
 | 27 | List value with counts | Same, plus | Seen B. Plus: the counts (today's client table lists none). |
-| 28 | A day or a day range | Same | Seen B. |
+| 28 | A day or a day range | Same | Seen B. After review a day applies on a Timestamp too (Added: picked Dec 31, 2025, the button reads 2025-12-31), read in the reader's zone (provisional). |
 | 29 | "Is empty" status box | Same | From the source. |
 | 30 | Remove and drag reorder | Same | From the source. |
 | 31 | Add filter and Reset filters | Same | Seen B and C. |
@@ -59,7 +59,7 @@ The states:
 | 34 | Sort heading | Same | Seen C on a phone ("No sorting applied"). |
 | 35 | Sort rows | Same | Seen B. |
 | 36 | Drag sort keys | Same | From the source. |
-| 37 | Add sort, Reset sorting | Same, plus | Reset empties the sort; today's Items goes back to SKU ascending (the experiment has no default sort). |
+| 37 | Add sort, Reset sorting | Same, plus | Seen after review: the table opens on SKU ascending (aria-sort on SKU, no `sort` key), and Reset sorting returns to it. Plus: focus goes to the next Remove, or to Add sort after Reset. |
 | 38 | Sort keys | Same | From the source. |
 | 39 | Sort on a phone | Same | Seen C at 390x844: Sort in the toolbar above the cards, its menu opened. |
 | 40 | Heading fills its cell | Same | Seen A. |
@@ -74,11 +74,11 @@ The states:
 | 49 | Fixed widths | Same | Seen A. |
 | 50 | Pinned columns | Same | Seen C: Every type scrolled 600 px sideways, String stays at 37 px, Blanks held at the end; `position: sticky`. |
 | 51 | Frame | Same | Seen A. |
-| 52 | The table scrolls in its frame | Same | Seen A and C. |
+| 52 | The table scrolls in its frame | Same | Seen after review: the page is the window's height (scroll height 900 at 900), the frame scrolled 1500 px and the heading stayed at its top (185 against the frame's 184). |
 | 53 | Row | Same | Seen A. |
 | 54 | Cell with its pin class | Same | Seen C; class string from today's `getCellClassName`. |
-| 55 | A list's cell looks | Same, plus | Seen A. An empty String reads as nothing, not "Not set" (seen C, Sample 13). |
-| 56 | Items' cells | Same | Seen A and C. |
+| 55 | A list's cell looks | Same, plus | Seen after review: Sample 13's empty String reads "Not set"; a Float reads 1.1, 2.2, 3.3. |
+| 56 | Items' cells | Same | Seen A and C; after review Added reads "Dec 31, 2025 · Sample import" with the full time in its title, as today's Items. |
 | 57 | Row editor at the end | Items goal | Nothing writes in the experiment; the display-only column is its slot (End-pinned, seen C). |
 | 58 | Row selection | Removed by decision | The reading set. |
 | 59 | Nothing matches | Same | Seen A. |
@@ -102,11 +102,11 @@ The states:
 | C2 | A column with no width takes the room left | Same | `leastFlexible` 160 px in `TableView.rules.ts`; the cap `maxWidth` is missing (no Items column has none). |
 | C3 | Best matches first, "searched by the first N words", too-long search alert | Items goal | They are the Items server's search; the held source has none. |
 | C4 | Held lists search only the shown, searchable columns | Missing | The search reads `searchColumnsOf` whatever is hidden; a held list's rule waits for the held lists' goal. |
-| C5 | "Not set" in a facet | Same | Seen A and C. |
+| C5 | "Not set" in a facet | Same | Seen after review: listed only where a held row is blank, or while ticked. |
 | C6 | Each table chooses where its state lives | Same | Items in the address, Every type in its own atoms (seen C: its filter left the address empty). |
 | C7 | Right-to-left and word overrides | Same | `dir` on the frame and every popover, `labels` on header, View list and faceted filter. Not seen in a right-to-left page. |
 | C8 | No toolbar when no rows are held | Same | From the source (`held === 0`). Not seen. |
-| C9 | Items columns beyond nine | Same | 13 of 15; Active and Discontinued read the refused `stocking` union. |
-| C10 | People, Result, Match needs | Missing | Controls in cells and the review's groups belong to the held lists' goal. |
+| C9 | Items columns beyond nine | Missing | 13 of 15. Active and Discontinued read the `stocking` field the adapter leaves out, and a decision says a left-out field is never read: asked of Benjamin. The Today's tab now shows both, so the loss is seen beside it. |
+| C10 | People, Result, Match needs | Missing | No cell holds a control yet; whether this parity bar covers People's role select and Remove is asked of Benjamin. The review's groups are rule 9's. |
 | C11 | Keyboard movement through cells | Missing | Not built in steps A to C. |
 | C12 | The table assistant | Items goal | As row 69. |
