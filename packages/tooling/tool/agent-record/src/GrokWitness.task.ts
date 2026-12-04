@@ -33,6 +33,19 @@ const textOf = (part: TranscriptPart) =>
     O.getSuccess(Result.try(() => new TextDecoder("utf-8", { fatal: true }).decode(bytes)))
   )
 
+const supportingJsonProblem = ({ file, text }: { readonly file: string; readonly text: string }): O.Option<string> => {
+  if (Str.endsWith(".jsonl")(file)) {
+    const invalid = A.filter(
+      Str.split(text, "\n"),
+      (line) => Str.isNonEmpty(Str.trim(line)) && Result.isFailure(validJson(line))
+    ).length
+    return invalid > 0 ? O.some(`${invalid} Grok records could not be decoded as JSON`) : O.none()
+  }
+  return Str.endsWith(".json")(file) && Result.isFailure(validJson(text))
+    ? O.some("invalid Grok JSON document")
+    : O.none()
+}
+
 /**
  * Read the native session identifier from a Grok evidence path.
  *
@@ -75,15 +88,8 @@ export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Dated
       else MutableList.append(summaries, { metadata: metadata.value, part })
       continue
     }
-    if (Str.endsWith(".jsonl")(file)) {
-      const invalid = A.filter(
-        Str.split(text.value, "\n"),
-        (line) => Str.isNonEmpty(Str.trim(line)) && Result.isFailure(validJson(line))
-      ).length
-      if (invalid > 0) addUnread(part)(`${invalid} Grok records could not be decoded as JSON`)
-    } else if (Str.endsWith(".json")(file) && Result.isFailure(validJson(text.value))) {
-      addUnread(part)("invalid Grok JSON document")
-    }
+    const problem = supportingJsonProblem({ file, text: text.value })
+    if (O.isSome(problem)) addUnread(part)(problem.value)
   }
   const latest = A.reduce(
     MutableList.takeAll(summaries),
