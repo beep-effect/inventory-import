@@ -9,6 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./AgentRecord": "./src/AgentRecord.errors.ts",
+    "./Briefing": "./src/Briefing.schema.ts",
     "./Claim": "./src/Claim.schema.ts",
     "./Common": "./src/Common.schema.ts",
     "./Evidence": "./src/Evidence.schema.ts",

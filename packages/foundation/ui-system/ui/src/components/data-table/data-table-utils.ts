@@ -20,6 +20,7 @@ import type {
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { readBrowserDateText } from "@inventory/ui/Dates.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {
@@ -397,9 +398,8 @@ export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   }
 
   if (variant === "date") {
-    return A.isArray(value)
-      ? A.map(value, (item) => parseFilterDate(item)?.getTime())
-      : parseFilterDate(value)?.getTime()
+    const timestamp = (item: unknown) => O.getOrUndefined(O.map(parseFilterInstant(item), DateTime.toEpochMillis))
+    return A.isArray(value) ? A.map(value, timestamp) : timestamp(value)
   }
 
   if (variant === "boolean") return [value]
@@ -459,32 +459,51 @@ export function getIsValidFilterValue(filter: ColumnFilterItem) {
     filter.variant,
     {
       number: () => A.every(values, (value) => Str.isEmpty(Str.trim(value)) || Number.isFinite(Number(value))),
-      date: () => A.every(values, (value) => Str.isEmpty(value) || parseFilterDate(value) !== undefined),
+      date: () => A.every(values, (value) => Str.isEmpty(value) || O.isSome(parseFilterInstant(value))),
       boolean: () => A.every(values, (value) => value === "true" || value === "false")
     },
     () => true
   )
 }
 
-export function parseFilterDate(value: unknown): Date | undefined {
-  if (value instanceof Date) return getValidDate(value)
-  if (typeof value === "number") return getDateOfMillis(value)
-  if (typeof value !== "string" || Str.isEmpty(Str.trim(value))) return undefined
+/**
+ * Reads a table filter value as an instant. Legacy date strings keep the browser's local calendar semantics.
+ *
+ * @category converting
+ */
+export function parseFilterInstant(value: unknown): O.Option<DateTime.Utc> {
+  if (value instanceof Date) return S.decodeOption(S.DateTimeUtcFromDate)(value)
+  if (DateTime.isDateTime(value)) return value.pipe(DateTime.toUtc, O.some)
+  if (P.isNumber(value)) return S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(value))
+  if (!P.isString(value) || Str.isEmpty(Str.trim(value))) return O.none()
 
   const text = Str.trim(value)
   const match = CALENDAR_DATE_PATTERN.exec(text)
   if (match !== null) {
     const [, year, month, day] = A.map(match, Number)
-    // `new Date` read a year below 100 as 19xx, so such a date never passed the check below.
-    if (year === undefined || month === undefined || day === undefined || year < 100) {
-      return undefined
-    }
-    const date = getLocalCalendarDate(year, month, day)
-    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined
+    // The native calendar constructor treated years below 100 as 19xx and this filter refused them.
+    if (year === undefined || month === undefined || day === undefined || year < 100) return O.none()
+    return O.filter(readBrowserDateText(`${text}T00:00:00`), (at) =>
+      DateTime.withDateUtc(
+        at,
+        (date) => date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+      )
+    )
   }
 
   const numeric = Number(text)
-  return getDateOfMillis(Number.isNaN(numeric) ? Date.parse(text) : numeric)
+  return Number.isNaN(numeric)
+    ? readBrowserDateText(text)
+    : S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(numeric))
+}
+
+/**
+ * Returns a native Date for the calendar and other browser display adapters.
+ *
+ * @category converting
+ */
+export function parseFilterDate(value: unknown): Date | undefined {
+  return O.getOrUndefined(O.map(parseFilterInstant(value), DateTime.toDateUtc))
 }
 
 export function formatFilterDate(date: Date) {
@@ -653,29 +672,6 @@ const getColumnVar: {
 
 const CSS_NAME_UNSAFE_UNIT = /[^a-zA-Z0-9-]/
 
-function getValidDate(date: Date) {
-  return Number.isNaN(date.getTime()) ? undefined : date
-}
-
-// A JavaScript `Date` for the instant, or undefined where the instant is not a valid date.
-function getDateOfMillis(millis: number): Date | undefined {
-  return O.getOrUndefined(O.map(DateTime.make(millis), DateTime.toDateUtc))
-}
-
-// Local midnight of the calendar day, built with the same local-time arithmetic as `new Date(year, month - 1, day)`
-// for a four-digit year; an out-of-range month or day rolls over, as there.
-const getLocalCalendarDate: {
-  (month: number, day: number): (year: number) => Date
-  (year: number, month: number, day: number): Date
-} = dual(3, (year: number, month: number, day: number): Date =>
-  DateTime.toDateUtc(
-    DateTime.mutate(DateTime.makeUnsafe(0), (date) => {
-      date.setHours(0, 0, 0, 0)
-      date.setFullYear(year, month - 1, day)
-    })
-  )
-)
-
 const normalizeFilterValues: {
   (variant: FilterVariant, operator: FilterOperator): (values: string[]) => string[]
   (values: string[], variant: FilterVariant, operator: FilterOperator): string[]
@@ -684,9 +680,11 @@ const normalizeFilterValues: {
 
   if (variant === "date") {
     const [start = "", end = ""] = values
-    const startTime = parseFilterDate(start)?.getTime()
-    const endTime = parseFilterDate(end)?.getTime()
-    return startTime !== undefined && endTime !== undefined && startTime > endTime ? [end, start] : [start, end]
+    const startTime = parseFilterInstant(start)
+    const endTime = parseFilterInstant(end)
+    return O.isSome(startTime) && O.isSome(endTime) && DateTime.isGreaterThan(startTime.value, endTime.value)
+      ? [end, start]
+      : [start, end]
   }
 
   if (variant !== "number") return values

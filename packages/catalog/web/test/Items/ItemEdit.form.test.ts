@@ -162,7 +162,10 @@ describe("the item form against the recorded reader verdicts", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257")
+      expect(
+        recorded,
+        "For a new field, omit that field from the verdicts before fingerprinting and add assertions for its validation and encoded value. If an existing field changed, compare its verdicts before updating the fingerprint."
+      ).toBe("71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257")
     })
   )
 })
@@ -192,8 +195,8 @@ const storedCosts = A.map(["0", "12.50", "0.0001", "999999999999.9999", "3"], Bi
 const storedCounts = [0, 120, 999_999_999_999]
 const storedReorders = [O.none(), O.some(0), O.some(40)]
 const storedDescriptions = [O.none(), O.some("Foam insert, pine"), O.some(Str.repeat(maxDescriptionLength + 9)("d"))]
-const storedStockings = [active, inactive, discontinued("2024-06-19")]
-const storedReceived = [O.none(), O.some("2019-03-18")]
+const storedStockings = [active, inactive, discontinued(DateTime.makeUnsafe("2024-06-19"))]
+const storedReceived = [O.none(), O.some(DateTime.makeUnsafe("2019-03-18"))]
 
 /** Stored items with every kind of value an editor opens on, one import's long description among them. */
 const items: ReadonlyArray<StoredItem> = A.flatMap(storedCosts, (unitCost) =>
@@ -234,7 +237,10 @@ describe("a stored item's boxes against formOf", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91")
+      expect(
+        recorded,
+        "For a new box, omit that box from this fingerprint and add assertions for its initial value and round trip. If an existing box changed, compare its opened value before updating the fingerprint."
+      ).toBe("e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91")
       // An item within what an edit may hold reads back as it is stored.
       yield* Effect.forEach(
         A.filter(items, (item) => !O.exists(item.description, (text) => Str.length(text) > maxDescriptionLength)),

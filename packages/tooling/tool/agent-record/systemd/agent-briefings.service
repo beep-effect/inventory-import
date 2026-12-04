@@ -1,0 +1,9 @@
+[Unit]
+Description=Build and publish private briefings with the Witness tables
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/agent-record/outcomes.env
+ExecStart=/usr/bin/env bun --cwd ${AGENT_RECORD_CHECKOUT} run beep agents build-briefings
+UMask=0077

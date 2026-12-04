@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -333,11 +334,9 @@ const showsAllOf: {
 const pastLabels = A.dedupe(A.map(pastSentences, ([label]) => label))
 const labelBefore = new RegExp(`(?:^|\\. )(${A.join(pastLabels, "|")}) $`)
 const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
-  const labels = A.getSomes(
-    A.map(
-      A.filter(parts, (_, index) => index % 2 === 0 && index < parts.length - 1),
-      (part) => O.flatMap(Str.match(labelBefore)(part), (found) => A.get(found, 1))
-    )
+  const labels = A.filterMap(
+    A.filter(parts, (_, index) => index % 2 === 0 && index < parts.length - 1),
+    Filter.fromPredicateOption((part) => O.flatMap(Str.match(labelBefore)(part), (found) => A.get(found, 1)))
   )
   return HashSet.size(HashSet.fromIterable(labels)) === labels.length
 }

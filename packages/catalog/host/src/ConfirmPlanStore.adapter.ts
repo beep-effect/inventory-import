@@ -107,10 +107,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
     const seal = D1.statement({
       Request: S.Struct({
         ...PlanHeader.fields,
-        stagedAt: S.Natural.pipe(
-          S.decodeTo(S.DateTimeUtcFromMillis),
-          S.annotateKey({ description: "Unix milliseconds when the first plan was staged" })
-        )
+        stagedAt: ExpiringConfirmPlan.fields.stagedAt
       }),
       Result: NoRows,
       execute: (header) => sql`

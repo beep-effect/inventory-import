@@ -18,6 +18,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -67,7 +68,13 @@ const forwardedHelp = (name: string) =>
 
 /** Each kind's file to copy, written empty: the map part asks only that it is there and of its kind. */
 const copies: Tree = R.fromEntries(
-  A.map(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy)), (file) => [file, ""] as const)
+  A.map(
+    A.filterMap(
+      R.values(kindGuides),
+      Filter.fromPredicateOption((guide) => guide.copy)
+    ),
+    (file) => [file, ""] as const
+  )
 )
 
 /** A tree every part of `docs check` passes. */
@@ -246,7 +253,7 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 67 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",

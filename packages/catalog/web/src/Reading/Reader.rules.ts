@@ -45,7 +45,7 @@ export const isLast = (message: ReadMessage): boolean =>
   })
 
 /** At most one progress message every 50 ms: the page redraws on each. */
-const progressWindow = Duration.toNanosUnsafe(Duration.millis(50))
+const progressWindow = Duration.millis(50)
 
 /**
  * How the worker reports progress: at once, then at most once every 50 ms by the clock `sample` reads, and whenever
@@ -61,7 +61,11 @@ export const throttleProgress = ({
   let last = O.none<bigint>()
   return (progress: ReadProgress) => {
     const now = sample()
-    if (!progress.exact && O.exists(last, (previous) => now - previous < progressWindow)) return
+    if (
+      !progress.exact &&
+      O.exists(last, (previous) => Duration.isLessThan(Duration.nanos(now - previous), progressWindow))
+    )
+      return
     last = O.some(now)
     post(ReadMessage.Progress(progress))
   }

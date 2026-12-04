@@ -173,7 +173,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
       .apply({ params: { operation } })
       .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
   }
-  const published = yield* publishSharedRebuild(url)
+  const published = yield* publishSharedRebuild({ url, erase: true })
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))

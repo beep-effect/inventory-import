@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -39,14 +40,17 @@ export const workspacePackages = Effect.fn("Check.workspacePackages")(function* 
 > {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  return A.flatMap(workspaces, ({ dir, manifest }) =>
-    A.map(O.toArray(manifest.name), (name) =>
-      ProfilePackage.make({
-        name,
-        dir: repo.relative(dir, repo.root),
-        scripts: R.keys(manifest.scripts),
-        dependencies: Manifest.dependencyNames(manifest)
-      })
+  return A.filterMap(
+    workspaces,
+    Filter.fromPredicateOption(({ dir, manifest }) =>
+      O.map(manifest.name, (name) =>
+        ProfilePackage.make({
+          name,
+          dir: repo.relative(dir, repo.root),
+          scripts: R.keys(manifest.scripts),
+          dependencies: Manifest.dependencyNames(manifest)
+        })
+      )
     )
   )
 })

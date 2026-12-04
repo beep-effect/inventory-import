@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -79,7 +80,10 @@ export const unitIndex = (input: {
   const paths = R.keys(sources)
   const known = knownOf(paths)
   const graph = graphOf({
-    documents: A.getSomes(A.map(R.toEntries(sources), ([path, text]) => documentOf({ path, text, known }))),
+    documents: A.filterMap(
+      R.toEntries(sources),
+      Filter.fromPredicateOption(([path, text]) => documentOf({ path, text, known }))
+    ),
     unread: []
   })
   const units: Record<string, Entry> = {}

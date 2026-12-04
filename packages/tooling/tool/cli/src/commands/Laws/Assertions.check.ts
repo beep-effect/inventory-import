@@ -45,6 +45,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as PathFilter from "effect/PathFilter"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -430,7 +431,9 @@ const reachesCastThrough: {
 })
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
-const leftOut = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
+const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", `!${scratchpadFolder}/**`, "!vendor/**"], {
+  dot: true
+})
 
 /** An override that turns the rule off for the files it lists, and nothing else. */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
@@ -781,7 +784,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   }
   const entries = yield* readEntries(git.stdout)
   const code = yield* Effect.filter(
-    A.filter(entries, (file) => isCode(file) && !A.some(leftOut, (path) => Str.startsWith(path)(file))),
+    A.filter(entries, (file) => isCode(file) && !PathFilter.excludes(ownFiles, file)),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )

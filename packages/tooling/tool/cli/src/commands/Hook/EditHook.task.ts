@@ -10,7 +10,7 @@
  * laws run here, in this process, with the repository rooted there. Otherwise that checkout's own program is started
  * with the same payload (`bun <root>/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, one process more) and
  * its refusals are relayed: the laws of a branch are its own code, which this program's may not be. The invoking
- * program reads the edited file and renders any advisory switch hint itself. A checkout whose `Hook.command.ts`
+ * program reads the edited file and renders any advisory idiom hints itself. A checkout whose `Hook.command.ts`
  * does not make the command (one cut before it came in), or that has none, supplies no refusal.
  *
  * The one thing not to break: a hook never stops an agent because the hook broke. A payload it cannot read, a file
@@ -71,9 +71,11 @@ import { SwitchFinding, readSwitches, readsSwitches, switchFindingSentence } fro
 import { unionsFiles, unionsSentence } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
+import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 
 /** What a hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -198,8 +200,8 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 
 const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
-/** The advisory switch diagnostics for one file, encoded as Claude Code context. */
-const switchHint = Effect.fn("EditHook.switchHint")(function* (
+/** Render syntax-based idiom suggestions as one edit-hook response. */
+const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   edited: Edited
 ): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
@@ -207,29 +209,25 @@ const switchHint = Effect.fn("EditHook.switchHint")(function* (
   if (!readsSwitches(file)) return ""
   const source = yield* repo.text(edited.file)
   const read = readSwitches({ file, source })
-  return yield* LawRead.$match(read, {
-    Stopped: () => Effect.succeed(""),
+  const syntaxHints = LawRead.$match(read, {
+    Stopped: () => A.empty<string>(),
     Read: ({ found }) =>
-      A.match(found, {
-        onEmpty: () => Effect.succeed(""),
-        onNonEmpty: (statements) =>
-          encodeHint(
-            IdiomHookOutput.make({
-              hookSpecificOutput: {
-                hookEventName: "PostToolUse",
-                additionalContext: A.join(
-                  A.map(
-                    statements,
-                    ({ line, inExample }) =>
-                      switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
-                  ),
-                  "\n"
-                )
-              }
-            })
-          )
-      })
+      A.appendAll(
+        A.map(
+          found,
+          ({ line, inExample }) =>
+            switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
+        ),
+        schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
+      )
   })
+  const hints = A.appendAll(syntaxHints, temporalIdiomHints({ file, source }))
+  if (A.isReadonlyArrayEmpty(hints)) return ""
+  return yield* encodeHint(
+    IdiomHookOutput.make({
+      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: A.join(hints, "\n") }
+    })
+  )
 })
 
 /** A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook. */
@@ -259,7 +257,7 @@ const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
           )
     if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
     if (input.hook !== "idioms") return O.none()
-    const hint = yield* switchHint(edited.value).pipe(Effect.orElseSucceed(() => ""))
+    const hint = yield* idiomAdvice(edited.value).pipe(Effect.orElseSucceed(() => ""))
     return O.some({ refusal, hint })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))

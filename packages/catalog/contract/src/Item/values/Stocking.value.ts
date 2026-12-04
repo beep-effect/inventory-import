@@ -43,7 +43,10 @@ class Inactive extends S.Opaque<Inactive, { readonly brand: unique symbol }>()(
 class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Discontinued"),
-    on: IsoDate.annotate({ description: "ISO date discontinued", examples: ["2024-06-19"] }).pipe(
+    on: IsoDate.pipe(
+      S.flip,
+      S.annotateKey({ examples: ["2024-06-19"] }),
+      S.flip,
       S.annotateKey({ description: "The day the item stopped being stocked, as year-month-day" })
     )
   }).pipe($I.annotate("Discontinued", { description: "The item stopped being stocked on a day; it is not in use" }))
@@ -60,7 +63,7 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
   withStatics((Cases) => {
     type Cases = typeof Cases.Type
     return {
-      discontinuedOn: (stocking: Cases): O.Option<string> =>
+      discontinuedOn: (stocking: Cases): O.Option<IsoDate> =>
         Cases.guards.Discontinued(stocking) ? O.some(stocking.on) : O.none()
     }
   })
@@ -80,16 +83,18 @@ export const active: Stocking = Active.make({})
 /** Not in use, with no discontinued date. */
 export const inactive: Stocking = Inactive.make({})
 /** No longer stocked since `on` (year-month-day). */
-export const discontinued = (on: string): Stocking => Discontinued.make({ on })
+export const discontinued = (on: IsoDate): Stocking => Discontinued.make({ on })
 
 /**
  * The stocking the two stored values say: discontinued when there is a date, else active or not as the flag says.
  *
- * @example stockingOf({ isActive: false, discontinuedOn: O.some("2024-06-19") }).kind // "Discontinued"
+ * @example
+ * import * as DateTime from "effect/DateTime"
+ * stockingOf({ isActive: false, discontinuedOn: O.some(DateTime.makeUnsafe("2024-06-19")) }).kind // "Discontinued"
  */
 export const stockingOf = (stored: {
   readonly isActive: boolean
-  readonly discontinuedOn: O.Option<string>
+  readonly discontinuedOn: O.Option<IsoDate>
 }): Stocking =>
   O.match(stored.discontinuedOn, {
     onNone: () => (stored.isActive ? active : inactive),

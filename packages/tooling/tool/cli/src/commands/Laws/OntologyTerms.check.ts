@@ -32,9 +32,11 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as PathFilter from "effect/PathFilter"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -92,15 +94,17 @@ const forbiddenTexts: ReadonlyArray<readonly [string, string]> = A.flatMap(
 )
 
 /** What is not read: the agents' skills and the scratchpad, as for the other source laws, and the law itself. */
-const leftOut: ReadonlyArray<string> = [
-  ".agents/",
-  `${scratchpadFolder}/`,
-  "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms",
-  "packages/tooling/tool/cli/test/OntologyTerms"
-]
-
+const ownFiles = PathFilter.select(
+  [
+    "**",
+    "!.agents/**",
+    `!${scratchpadFolder}/**`,
+    "!packages/tooling/tool/cli/src/commands/Laws/OntologyTerms*",
+    "!packages/tooling/tool/cli/test/OntologyTerms*"
+  ],
+  { dot: true }
+)
 const isCode = (file: string): boolean => O.isSome(Str.match(/\.(?:tsx?|mjs)$/)(file))
-const isLeftOut = (file: string): boolean => A.some(leftOut, (path) => Str.startsWith(path)(file))
 /** A file under a workspace's `src`: where the marks on records live. */
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
 
@@ -550,7 +554,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   }
   const enrolled = enrolment.value
 
-  const files = A.filter(present, (file) => isCode(file) && !isLeftOut(file))
+  const files = A.filter(present, (file) => isCode(file) && !PathFilter.excludes(ownFiles, file))
   const found = yield* Effect.forEach(
     files,
     (file) =>
@@ -573,8 +577,9 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
         )
         const bases =
           file === vocabularyModule
-            ? A.flatMap(A.fromIterable(Str.matchAll(/^const base = "([^"]+)"/gm)(source)), (match) =>
-                A.fromOption(
+            ? A.filterMap(
+                A.fromIterable(Str.matchAll(/^const base = "([^"]+)"/gm)(source)),
+                Filter.fromPredicateOption((match) =>
                   O.flatMap(A.get(match, 1), (written) =>
                     written === baseIri
                       ? O.none()

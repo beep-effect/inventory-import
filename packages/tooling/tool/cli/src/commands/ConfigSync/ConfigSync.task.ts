@@ -39,6 +39,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -473,8 +474,9 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     // Each name of a pair is held exact whatever .syncpackrc.json says, so a commit that widens a pin cannot turn the
     // rule off by editing, ignoring or removing the group that names it.
     const heldNames = A.dedupe(A.flatMap(heldTogether, (pair) => [pair.lead, pair.follows]))
-    const pinned = A.flatMap(entries, ([name, value]) =>
-      O.toArray(
+    const pinned = A.filterMap(
+      entries,
+      Filter.fromPredicateOption(([name, value]) =>
         O.orElse(
           O.flatMap(exactGroupOf(name.value), (group) =>
             O.map(
@@ -548,8 +550,11 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         A.findFirst(entries, ([name]) => name.value === wanted),
         ([, value]) => value
       )
-    const pairs = A.flatMap(heldTogether, (pair) =>
-      O.toArray(O.all({ pair: O.some(pair), lead: versionOf(pair.lead), follows: versionOf(pair.follows) }))
+    const pairs = A.filterMap(
+      heldTogether,
+      Filter.fromPredicateOption((pair) =>
+        O.all({ pair: O.some(pair), lead: versionOf(pair.lead), follows: versionOf(pair.follows) })
+      )
     )
     const pairProblems = A.map(
       A.filter(pairs, ({ lead, follows }) => lead.value !== follows.value),
@@ -922,7 +927,13 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     if (!modelsEnabled || O.isNone(turbo)) return nothing
     const at = turbo.value
     const producers = yield* Effect.filter(workspaces, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")))
-    const names = A.sort(A.getSomes(A.map(producers, (pkg) => pkg.manifest.name)), Order.String)
+    const names = A.sort(
+      A.filterMap(
+        producers,
+        Filter.fromPredicateOption((pkg) => pkg.manifest.name)
+      ),
+      Order.String
+    )
     const dependencies = A.filter(taskNames, (task) => task === "doc-links:check" || isDocLedgerTask(task))
     return mergePlans(
       A.map(dependencies, (task) => {
@@ -964,7 +975,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
-    const rootTasks = A.flatMap(R.keys(config.tasks), (key) => O.toArray(rootTaskOf(key)))
+    const rootTasks = A.filterMap(
+      R.keys(config.tasks),
+      Filter.fromPredicateOption((key) => rootTaskOf(key))
+    )
     const unscripted = A.map(
       A.filter(rootTasks, (name) => !R.has(rootManifest.scripts, name)),
       (name) =>

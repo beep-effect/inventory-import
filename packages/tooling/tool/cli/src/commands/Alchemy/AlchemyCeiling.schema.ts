@@ -78,8 +78,7 @@ export declare namespace NpmVersion {
 }
 
 /**
- * A package as npm's registry answers for it (its packument), the part read: its tags, its versions and when each
- * was published.
+ * A package as npm's registry answers for it (its packument), the part read: its tags and versions.
  *
  * @category schemas
  */
@@ -88,11 +87,7 @@ export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique
     "dist-tags": S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Each tag and the version it names; `latest` is the newest release" })
     ),
-    versions: S.Record(S.String, NpmVersion).pipe(S.annotateKey({ description: "Every version published" })),
-    time: S.Record(S.String, S.String).pipe(
-      S.annotateKey({ description: "When each version was published" }),
-      S.optionalKey
-    )
+    versions: S.Record(S.String, NpmVersion).pipe(S.annotateKey({ description: "Every version published" }))
   },
   { description: "A package as npm's registry lists it" }
 ) {}
@@ -102,7 +97,6 @@ export declare namespace NpmPackument {
   export interface Encoded {
     readonly "dist-tags": { readonly [tag: string]: string }
     readonly versions: { readonly [version: string]: NpmVersion.Encoded }
-    readonly time?: { readonly [version: string]: string }
   }
 }
 

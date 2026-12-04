@@ -13,6 +13,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
@@ -35,7 +36,7 @@ import {
   dumpDryRun,
   dumpFolder,
   dumpTables,
-  exportMinutes,
+  exportLimit,
   longestStatement,
   tablesQuery,
   tooLongToRestore
@@ -271,7 +272,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
       assertTrue(Str.includes("bunx alchemy state read inventory/staging/Database --profile inventory-preview")(text))
-      assertTrue(Str.includes(`stopped after ${exportMinutes} minutes`)(text))
+      assertTrue(Str.includes(`stopped after ${Duration.toMinutes(exportLimit)} minutes`)(text))
       assertTrue(Str.includes("Nothing is uploaded")(text))
     })
   )
@@ -430,11 +431,11 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const fiber = yield* Effect.forkChild(run(w, {}))
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
-      yield* TestClock.adjust(`${exportMinutes} minutes`)
+      yield* TestClock.adjust(exportLimit)
       const result = yield* Fiber.join(fiber)
       assertSome(
         result.stopped,
-        `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`
+        `The export was stopped after ${Duration.toMinutes(exportLimit)} minutes and its file removed. No dump was taken.`
       )
       expect(result.files).toEqual([])
     })

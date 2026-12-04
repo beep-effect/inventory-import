@@ -1,5 +1,9 @@
 {
   "mcpServers": {
+    "agent-briefings": {
+      "command": "bun",
+      "args": ["run", "beep", "agents", "mcp", "--repository", "beep-effect/inventory-import"]
+    },
     "shadcn": {
       "command": "bunx",
       "args": ["shadcn@4.23.0", "mcp"]

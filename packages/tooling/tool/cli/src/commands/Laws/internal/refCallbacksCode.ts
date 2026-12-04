@@ -11,6 +11,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -567,9 +568,9 @@ const judgeReturnsNow: {
     onNone: () => [],
     onSome: (body) =>
       body.type === "BlockStatement"
-        ? A.flatMap(
+        ? A.filterMap(
             ownNodes(body, (node) => node.type === "ReturnStatement"),
-            (returned) => O.toArray(child(returned, "argument"))
+            Filter.fromPredicateOption((returned) => child(returned, "argument"))
           )
         : [body]
   })

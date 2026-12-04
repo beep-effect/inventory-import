@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -137,7 +138,10 @@ export declare namespace RowDecisionFlags {
 export const editsInFieldOrder = (edits: {
   readonly [field: string]: string
 }): ReadonlyArray<readonly [field: string, value: string]> =>
-  A.flatMap(fields, (field) => A.fromOption(O.map(R.get(edits, field), (value) => Tuple.make(field, value))))
+  A.filterMap(
+    fields,
+    Filter.fromPredicateOption((field) => O.map(R.get(edits, field), (value) => Tuple.make(field, value)))
+  )
 
 /**
  * The flags of a decision; the flags' schema leaves out each one that says nothing when it is stored. It reads the

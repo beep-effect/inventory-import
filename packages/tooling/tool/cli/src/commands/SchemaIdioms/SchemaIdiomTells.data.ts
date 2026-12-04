@@ -21,7 +21,9 @@ export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
   SchemaPrimitiveHead.make({ name: "Natural", decodes: "number", wire: "number" }),
   SchemaPrimitiveHead.make({ name: "NumberFromString", decodes: "number", wire: "string" }),
   SchemaPrimitiveHead.make({ name: "FiniteFromString", decodes: "number", wire: "string" }),
-  SchemaPrimitiveHead.make({ name: "Date", decodes: "date", wire: "date" })
+  SchemaPrimitiveHead.make({ name: "Date", decodes: "date", wire: "date" }),
+  SchemaPrimitiveHead.make({ name: "DateFromString", decodes: "date", wire: "string" }),
+  SchemaPrimitiveHead.make({ name: "DateFromMillis", decodes: "date", wire: "number" })
 ]
 
 /**
@@ -43,19 +45,27 @@ export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
  */
 export const SCHEMA_IDIOM_TELLS: ReadonlyArray<SchemaIdiomTell> = [
   SchemaIdiomTell.make({
+    kind: "CalendarDay",
+    readsAs: "a calendar day",
+    namePattern: /^(?:utcDay|epochDay|calendarDay|civilDay)$/i,
+    decodes: ["number", "string", "date"],
+    shipped: ["DateTimeUtc"]
+  }),
+  SchemaIdiomTell.make({
     kind: "Instant",
     readsAs: "an instant",
-    namePattern: /^(?:timestamp|until|since)(?:Ms|Millis)?$|[a-z0-9](?:At|Timestamp|Until|Since)(?:Ms|Millis)?$/,
+    namePattern:
+      /^(?:timestamp|until|since|lastModified)(?:Ms|Millis)?$|[a-z0-9](?:At|Timestamp|Until|Since)(?:Ms|Millis)?$/,
     decodes: ["string", "number", "date"],
-    shipped: ["DateTimeUtcFromString", "DateTimeUtcFromMillis", "DateTimeUtcFromDate"]
+    shipped: ["DateTimeUtcFromString", "DateTimeUtcFromMillis", "DateTimeUtcFromDate", "DateTimeUtcFromHttpDate"]
   }),
   SchemaIdiomTell.make({
     kind: "Duration",
     readsAs: "a duration",
     namePattern:
       /^(?:ms|millis|seconds|secs|timeout|ttl|duration|interval|delay)$|[a-z0-9](?:Ms|Millis|Seconds|Secs|Timeout|Ttl|Duration|Interval|Delay)$/,
-    decodes: ["number"],
-    shipped: ["DurationFromMillis", "DurationFromNanos", "DurationFromString"]
+    decodes: ["number", "string"],
+    shipped: ["DurationFromMillis", "DurationFromNanos", "DurationFromString", "DurationFromIsoString"]
   }),
   SchemaIdiomTell.make({
     kind: "ByteSize",

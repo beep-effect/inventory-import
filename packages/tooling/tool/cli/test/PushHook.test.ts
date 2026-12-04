@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -25,7 +26,12 @@ const CWD = O.some("/work/repo")
 
 /** The refusal for a command whose pushes run on `branch`. */
 const refusalOn = (branch: O.Option<string>) => (command: string) =>
-  A.head(A.getSomes(A.map(pushesOf(command, { cwd: CWD, home: HOME }), (push) => pushRefusal(push, branch))))
+  A.head(
+    A.filterMap(
+      pushesOf(command, { cwd: CWD, home: HOME }),
+      Filter.fromPredicateOption((push) => pushRefusal(push, branch))
+    )
+  )
 
 const onFeature = refusalOn(O.some("feat/x"))
 const onMain = refusalOn(O.some("main"))

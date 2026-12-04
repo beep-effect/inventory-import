@@ -65,6 +65,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -987,8 +988,9 @@ export const resolveExport = ({
   O.orElse(R.get(exports, subpath), () =>
     A.head(
       A.sort(
-        A.flatMap(R.toEntries(exports), ([key, target]) =>
-          O.toArray(
+        A.filterMap(
+          R.toEntries(exports),
+          Filter.fromPredicateOption(([key, target]) =>
             O.map(
               O.filter(
                 patternOf(key),
@@ -1081,8 +1083,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(
-    A.flatMap(workspaces, (workspace) =>
-      A.map(O.toArray(workspace.manifest.name), (name) => [name, workspace] as const)
+    A.filterMap(
+      workspaces,
+      Filter.fromPredicateOption((workspace) => O.map(workspace.manifest.name, (name) => [name, workspace] as const))
     )
   )
   // The workspace a path is in: the deepest whose folder holds it.
@@ -1197,8 +1200,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       Effect.map(repo.text(file), (text) =>
         A.appendAll(
           reaching(file, text),
-          A.map(A.getSomes(A.map(readImports({ file, source: text }), drizzleNamed)), (imported) =>
-            BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
+          A.map(
+            A.filterMap(readImports({ file, source: text }), Filter.fromPredicateOption(drizzleNamed)),
+            (imported) =>
+              BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
           )
         )
       ),
@@ -1216,7 +1221,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     A.map(
       A.appendAll(
         A.filter(rootDeclared, (dependency) => A.contains(drizzlePackages, dependency)),
-        A.getSomes(A.map(targetsOf(rootAliases), drizzleNamed))
+        A.filterMap(targetsOf(rootAliases), Filter.fromPredicateOption(drizzleNamed))
       ),
       (dependency) => BoundariesFinding.cases.DeclaresDrizzle.make({ name: "the root's package.json", dependency })
     ),
@@ -1333,7 +1338,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       }): ReadonlyArray<BoundariesFinding> =>
         drizzleHere(file)
           ? A.empty<BoundariesFinding>()
-          : A.map(A.dedupe(A.getSomes(A.map(namedBy(specifier), drizzleNamed))), (imported) =>
+          : A.map(A.dedupe(A.filterMap(namedBy(specifier), Filter.fromPredicateOption(drizzleNamed))), (imported) =>
               BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
             )
       // The app's browser code loads no table either: a host's `.table.ts` or `.relations.ts` brings sqlite-core.
@@ -1445,7 +1450,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
             : A.map(
                 A.appendAll(
                   A.filter(forTests, (dependency) => A.contains(drizzlePackages, dependency)),
-                  A.getSomes(A.map(targetsOf(aliases), drizzleNamed))
+                  A.filterMap(targetsOf(aliases), Filter.fromPredicateOption(drizzleNamed))
                 ),
                 (dependency) => BoundariesFinding.cases.DeclaresDrizzle.make({ name, dependency })
               )

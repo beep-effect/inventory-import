@@ -80,9 +80,11 @@ export const withNotice: {
   return O.some(A.takeRight([...A.filter(before, (one) => !sameNotice(one, notice)), now], keptFor.imports))
 })
 
-/** When the newest notice of a record was left, in milliseconds. */
-export const newest = (stored: NoticesKept): number =>
-  A.reduce(listOf(stored), 0, (latest, one) => Math.max(latest, DateTime.toEpochMillis(one.at)))
+const epoch = DateTime.makeUnsafe(0)
+
+/** The newest notice's time, with the epoch as the floor for older or empty records. */
+export const newest = (stored: NoticesKept): DateTime.Utc =>
+  A.reduce(listOf(stored), epoch, (latest, one) => DateTime.max(latest, one.at))
 
 /**
  * A notice in words: what happened, and to which rows of which import.

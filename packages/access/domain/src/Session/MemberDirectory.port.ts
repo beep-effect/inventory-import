@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -143,8 +144,9 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
       ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
         const state = yield* Ref.get(ref)
         // As D1, which joins accounts to their memberships: an account with no current membership is left out.
-        return A.getSomes(
-          A.map(users, (user) =>
+        return A.filterMap(
+          users,
+          Filter.fromPredicateOption((user) =>
             O.flatMap(
               A.findFirst(state.accounts, (account) => account.userId === user),
               (account) =>

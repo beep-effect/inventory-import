@@ -38,6 +38,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -356,8 +357,11 @@ const readingOf: {
     FromRoot: ({ glob }) => globFits(glob)(fromRoot),
     Local: ({ glob }) => globFits(glob)(fromPackage)
   })
-  const read = A.flatMap(inputs, (written) =>
-    A.map(O.toArray(S.decodeOption(TurboInputText)(written)), (input) => ({ written, input }))
+  const read = A.filterMap(
+    inputs,
+    Filter.fromPredicateOption((written) =>
+      O.map(S.decodeOption(TurboInputText)(written), (input) => ({ written, input }))
+    )
   )
   return O.match(
     A.findFirst(read, ({ input }) => TurboInput.guards.TakesOut(input) && fits(input.files)),
@@ -500,8 +504,9 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
     if (!isCode(file)) return nothing
     const source = yield* repo.text(file)
     // Each relative import, as written and by the path it names, its `?query` and `#fragment` cut off.
-    const relatives = A.flatMap(A.dedupe(readImports({ file, source })), (specifier) =>
-      A.map(O.toArray(relativePathOf(specifier)), (path) => ({ specifier, path }))
+    const relatives = A.filterMap(
+      A.dedupe(readImports({ file, source })),
+      Filter.fromPredicateOption((specifier) => O.map(relativePathOf(specifier), (path) => ({ specifier, path })))
     )
     const resolved = yield* Effect.forEach(
       relatives,
@@ -509,7 +514,10 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       { concurrency: 1 }
     )
     const imported: Imported = {
-      found: A.getSomes(A.map(resolved, (one) => one.found)),
+      found: A.filterMap(
+        resolved,
+        Filter.fromPredicateOption((one) => one.found)
+      ),
       unresolved: A.flatMap(resolved, (one) =>
         O.isSome(one.found) ? [] : [{ file: repo.relative(file, repo.root), specifier: one.specifier }]
       )

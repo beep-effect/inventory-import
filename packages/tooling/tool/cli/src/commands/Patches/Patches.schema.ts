@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -201,7 +202,12 @@ const patchReadOf = (text: string): PatchRead => {
     A.map(headerFields, (name) => [name, O.flatMap(R.get(read.fields, name), S.decodeOption(HeaderText))] as const)
   )
   const valueOf = (name: (typeof headerFields)[number]) => O.flatten(R.get(values, name))
-  const touched = A.dedupe(A.flatMap(lines, (line) => O.toArray(O.fromNullishOr(diffStart.exec(line)?.[1]))))
+  const touched = A.dedupe(
+    A.filterMap(
+      lines,
+      Filter.fromPredicateOption((line) => O.fromNullishOr(diffStart.exec(line)?.[1]))
+    )
+  )
   const header = O.all({
     package: valueOf("Package"),
     appliesTo: valueOf("Applies-to"),

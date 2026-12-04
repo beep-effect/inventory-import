@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -179,7 +180,15 @@ export const digest = (source: SuggestSource): SuggestDigest => {
           heading: Str.slice(0, 80)(column.label),
           filled: column.filled,
           examples: A.take(
-            A.dedupe(A.map(A.getSomes(A.map(dataRows, (row) => filledAt(row, column.index))), Str.slice(0, 40))),
+            A.dedupe(
+              A.map(
+                A.filterMap(
+                  dataRows,
+                  Filter.fromPredicateOption((row) => filledAt(row, column.index))
+                ),
+                Str.slice(0, 40)
+              )
+            ),
             3
           )
         }))
@@ -204,8 +213,9 @@ export const questions = (input: SuggestDigest): number =>
  */
 export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
   SuggestAnswer.make({
-    names: A.getSomes(
-      A.map(input.rowsWithoutName, (row) =>
+    names: A.filterMap(
+      input.rowsWithoutName,
+      Filter.fromPredicateOption((row) =>
         O.map(nameFromDescription(row.description), (name) => ({ rowNumber: row.rowNumber, name }))
       )
     ),

@@ -12,7 +12,7 @@ import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value
 import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import { UntypedField, UntypedReason } from "../table/UntypedField.schema.ts"
-import { alignsRight, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
+import { alignsRight, formatFloat, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
 import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 
 // The identifier the table gives the unit cost's column: the one the catalog's schema declares.
@@ -101,5 +101,17 @@ describe("untypedFieldSentence", () => {
   it("names the row when the path is empty", () => {
     const field = UntypedField.make({ path: [], reason: UntypedReason.cases.NotARow.make({}) })
     expect(untypedFieldSentence(field)).toBe("The row: not a row of named fields. Give the row's own schema.")
+  })
+})
+
+describe("a single-precision number", () => {
+  it("reads in its fewest digits, as it was written", () => {
+    expect(A.map([Math.fround(1.1), Math.fround(2.2), Math.fround(1234.5), 0, Math.fround(-0.3)], formatFloat)).toEqual([
+      "1.1",
+      "2.2",
+      "1,234.5",
+      "0",
+      "-0.3"
+    ])
   })
 })

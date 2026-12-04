@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -77,5 +78,5 @@ export const CatalogStoresD1 = Layer.mergeAll(
 /**
  * `CatalogStoresD1` over `database`: the model Worker's D1 client (`modelD1`), or a test database.
  */
-export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | SqlClient.SqlClient, E, R>) =>
+export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))
