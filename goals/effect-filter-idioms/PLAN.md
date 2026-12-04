@@ -24,4 +24,4 @@ The [combined census](AUDIT.md) links all three site inventories and records the
 
 ## Closing note
 
-The [scope reports and combined census](AUDIT.md) record migrated and retained sites, behavior checks and verification. The publication receipt follows the head on the pull request.
+The [scope reports and combined census](AUDIT.md) record migrated and retained sites, behavior checks and verification. The audit records the partial local publication result. Hosted CI runs on the pull request.
