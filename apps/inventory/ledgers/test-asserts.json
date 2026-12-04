@@ -19,7 +19,6 @@
   "apps/inventory/test/server/RichSpans.slow.test.ts": 1,
   "apps/inventory/test/server/Suggestions.test.ts": 3,
   "apps/inventory/test/server/TakeBack.slow.test.ts": 20,
-  "apps/inventory/test/server/WaitedRows.slow.test.ts": 1,
   "apps/inventory/test/server/WhenLeft.slow.test.ts": 3,
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 8,
   "apps/inventory/test/server/support/upload.ts": 1,
