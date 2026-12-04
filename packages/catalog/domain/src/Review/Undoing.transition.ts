@@ -131,7 +131,7 @@ export const AnUndoIsOfARowOfTheImportItNames: Rule = ({ before, command }) =>
  * @category properties
  */
 export const AnUndoStopsWhereTheHistoryWasLetGo: Rule = ({ before }) =>
-  !RowState.guards.Decided(before.row) || before.row.under.change !== -1
+  !RowState.guards.Decided(before.row) || before.row.under.change >= 0
 
 /**
  * It does not reach past a confirm that stands.

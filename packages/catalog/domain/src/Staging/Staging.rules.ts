@@ -1,6 +1,5 @@
 /**
- * Staging a file that was read: the reader's table trimmed to what the review needs, and the two reasons a table is
- * not staged at all (no rows, too many).
+ * Trimming the reader's table to what the review needs and checking the file against staging limits.
  *
  * @packageDocumentation
  */
@@ -8,11 +7,13 @@
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedNote, maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -25,9 +26,6 @@ import { NoteKind } from "../Reading/values/NoteKind.value.ts"
  */
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 
-// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
-// is not thrown here, and reaches the checks it reached before.
-const unchecked = { disableChecks: true } as const
 /**
  * Prepare the chosen sheet for matching and row review.
  *
@@ -57,37 +55,35 @@ const unchecked = { disableChecks: true } as const
  */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
-  // Staged before `stagingProblem` reads it, so its bounds are that check's to refuse, in words.
-  return StagedTable.make(
-    {
-      fileName: table.fileName,
-      kind: table.kind,
-      sheet: Match.valueTags(table.format, {
-        Xlsx: (format) => O.some(format.chosen.name),
-        Csv: () => O.none<string>()
-      }),
-      headerRowNumber: table.headerRowNumber,
-      columns: A.map(table.columns, (column) =>
-        StagedColumn.make({ index: column.index, letter: column.letter, label: column.label }, unchecked)
-      ),
-      rows: A.map(table.rows, (row) => ({
-        rowNumber: row.rowNumber,
-        // What Excel shows is kept only where it differs from the value.
-        cells: A.map(row.cells, (cell) =>
-          StagedCell.make(
-            {
-              text: cell.text,
-              shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
-            },
-            unchecked
-          )
-        )
-      })),
-      notes: keptNotes(table.notes)
-    },
-    unchecked
-  )
+  return StagedTable.make({
+    fileName: table.fileName,
+    kind: table.kind,
+    sheet: Match.valueTags(table.format, {
+      Xlsx: (format) => O.some(format.chosen.name),
+      Csv: () => O.none<string>()
+    }),
+    headerRowNumber: table.headerRowNumber,
+    columns: A.map(table.columns, (column) =>
+      StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
+    ),
+    rows: A.map(table.rows, (row) => ({
+      rowNumber: row.rowNumber,
+      // What Excel shows is kept only where it differs from the value.
+      cells: A.map(row.cells, (cell) =>
+        StagedCell.make({
+          text: cell.text,
+          shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+        })
+      )
+    })),
+    notes: keptNotes(table.notes)
+  })
 }
+
+const stagedNoteMessage = (message: string): string =>
+  message.length <= maxStagedNoteMessageLength
+    ? message
+    : `${Str.replace(/[\uD800-\uDBFF]$/u, "")(Str.slice(0, maxStagedNoteMessageLength - 1)(message))}…`
 
 /**
  * The reader's notes as staged: all of them when they fit `maxNotes`. Past it, they are kept in three tiers, each in
@@ -99,15 +95,12 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
  */
 const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   const staged = A.map(notes, (note) =>
-    StagedNote.make(
-      {
-        kind: note.kind,
-        level: note.level,
-        message: note.message,
-        rows: note.rows
-      },
-      unchecked
-    )
+    StagedNote.make({
+      kind: note.kind,
+      level: note.level,
+      message: stagedNoteMessage(note.message),
+      rows: note.rows
+    })
   )
   if (staged.length <= maxNotes) return staged
   const warnings = A.filter(staged, isWarning)
@@ -125,24 +118,18 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   return A.append(
     kept,
     warningsLeft > 0
-      ? StagedNote.make(
-          {
-            kind: "NotesNotKept",
-            level: "Warning",
-            message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
-            rows: []
-          },
-          unchecked
-        )
-      : StagedNote.make(
-          {
-            kind: "NotesNotKept",
-            level: "Info",
-            message: `${left} more notes about how the file was read were not kept.`,
-            rows: []
-          },
-          unchecked
-        )
+      ? StagedNote.make({
+          kind: "NotesNotKept",
+          level: "Warning",
+          message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
+          rows: []
+        })
+      : StagedNote.make({
+          kind: "NotesNotKept",
+          level: "Info",
+          message: `${left} more notes about how the file was read were not kept.`,
+          rows: []
+        })
   )
 }
 
@@ -186,6 +173,28 @@ export const stagingProblem = (input: {
   }
   if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, columns: columnCount }))
   return O.none()
+}
+
+const stagedTextFits = S.is(StagedCell.fields.text)
+const stagedHeadingFits = S.is(StagedColumn.fields.label)
+
+/**
+ * Refuses headings and cells with text too long to store.
+ *
+ * @category getters
+ */
+export const stagingTextProblem = (table: SpreadsheetTable): O.Option<FileProblem> => {
+  if (A.some(table.columns, (column) => !stagedHeadingFits(column.label))) {
+    return O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Headings" }))
+  }
+  return A.some(table.rows, (row) =>
+    A.some(
+      row.cells,
+      (cell) => !stagedTextFits(cell.text) || O.exists(shownOf(cell), (shown) => !stagedTextFits(shown))
+    )
+  )
+    ? O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Cells" }))
+    : O.none()
 }
 
 /**

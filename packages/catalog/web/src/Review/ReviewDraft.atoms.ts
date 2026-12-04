@@ -255,9 +255,9 @@ const perform = (input: {
           yield* onceSignedInKnown(registry)
           if (!signedInAs({ registry, owner }))
             return happened(DraftState.Message.cases.SaveSignedOut.make({ id: sent }))
-          // Its bounds are checked as the save is encoded, as before.
-          const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
-          yield* callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
+          yield* SaveRequest.makeEffect({ madeOn, over, ...delta }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue)),
+            Effect.flatMap((payload) => callWrite((api) => api.imports.decide({ params: { id }, payload }))),
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: ({ changed, decidedSince, notApplied, revision }) => {
@@ -360,7 +360,7 @@ const perform = (input: {
           ),
         // Named once, and let go: the import was confirmed, and opened again, before these rows were sent.
         Outlived: (effect) => {
-          const named = Named.make(effect, { disableChecks: true })
+          const named = Named.make(effect)
           const count = leftOverLines(named).length
           void toast.error(sayNotice(ReviewNotice.cases.OutlivedTitle.make({ count })), {
             duration: Number.POSITIVE_INFINITY,
@@ -436,19 +436,23 @@ const perform = (input: {
           // the catalog's model, which refuses a confirm of anything else than the screen was shown.
           const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
           const named = pressOf(O.flatMap(importViewOf(id).peek(registry), (view) => view.press))
-          // Its bounds are checked as the confirm is encoded, as before.
-          const payload = ConfirmRequest.make(
-            { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
-            { disableChecks: true }
-          )
-          // Sent so that it reaches the server even when the page is left right after the press, while its body is
-          // small enough for the browser to keep (`fitsPastThePage`): a confirm carrying many decisions not saved yet
-          // is sent as before.
-          const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
-          yield* call((api) => {
-            const commit = api.imports.commit({ params: { id }, payload })
-            return kept ? outlivesThePage(commit) : commit
+          yield* ConfirmRequest.makeEffect({
+            commandId,
+            seen: named.seen,
+            shown: named.shown,
+            revision,
+            madeOn,
+            ...delta
           }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue)),
+            Effect.flatMap((payload) => {
+              // A small request can still finish after the person leaves the page.
+              const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+              return call((api) => {
+                const commit = api.imports.commit({ params: { id }, payload })
+                return kept ? outlivesThePage(commit) : commit
+              })
+            }),
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {
@@ -457,10 +461,11 @@ const perform = (input: {
                   putConfirmed({ registry, view })
                   // The picture the confirm answered with: rows decided while it was out are named on the result.
                   happened(
-                    DraftState.Message.cases.ConfirmDone.make(
-                      { id: sent, revision: view.revision, decisions: view.decisions },
-                      { disableChecks: true }
-                    )
+                    DraftState.Message.cases.ConfirmDone.make({
+                      id: sent,
+                      revision: view.revision,
+                      decisions: view.decisions
+                    })
                   )
                   forget(registry, id)
                   if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
@@ -514,19 +519,16 @@ const arrivedFrom: {
   (waiting: boolean): (view: ImportView) => DraftState.Message
   (view: ImportView, waiting: boolean): DraftState.Message
 } = dual(2, (view: ImportView, waiting: boolean): DraftState.Message =>
-  DraftState.Message.cases.ViewArrived.make(
-    {
-      revision: view.revision,
-      decisions: view.decisions,
-      open: ImportStatus.is.Open(view.status),
-      // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
-      confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
-      waiting,
-      matches: A.map(view.choices, (choice) => choice.at),
-      takenBack: A.map(view.takenBack, (taken) => TakenBackAt.make({ revision: taken.revision, rows: taken.rows }))
-    },
-    { disableChecks: true }
-  )
+  DraftState.Message.cases.ViewArrived.make({
+    revision: view.revision,
+    decisions: view.decisions,
+    open: ImportStatus.is.Open(view.status),
+    // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
+    confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
+    waiting,
+    matches: A.map(view.choices, (choice) => choice.at),
+    takenBack: A.map(view.takenBack, (taken) => TakenBackAt.make({ revision: taken.revision, rows: taken.rows }))
+  })
 )
 
 /** Keeps what waits of one import's draft in this browser, as it stands now, with its file's name where it is known. */

@@ -80,8 +80,18 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     }
     cursor = page.cursor
   } while (cursor !== undefined)
-  const summary = yield* rebuild({ data, senders })
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
+  const summary = yield* rebuild({
+    data,
+    senders,
+    publishRepositoryPartition: ({ file, repository, table, partition }) =>
+      fs.readFile(file).pipe(
+        Effect.flatMap((payload) => client.partition({ query: { generation, repository, table, partition }, payload })),
+        Effect.mapError(
+          stopped("Could not write a repository Witness partition. The previous generation is still current.")
+        )
+      )
+  })
   for (const table of GenerationTable.literals) {
     const root = path.join(data, "tables", table)
     if (!(yield* fs.exists(root))) continue

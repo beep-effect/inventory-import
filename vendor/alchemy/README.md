@@ -12,18 +12,18 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 21 packages, 42.0 MB as files.
+The commit is `0346630` of the library's `main`, pinned on 2026-12-04: 21 packages, 42.1 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
-| `@alchemy.run/1password` | 2.0.0-beta.88 | Apache-2.0 | 22.8 kB | 1 |
+| `@alchemy.run/1password` | 2.0.0-beta.88 | Apache-2.0 | 22.9 kB | 1 |
 | `@alchemy.run/acme` | 2.0.0-beta.88 | Apache-2.0 | 61.8 kB | 2 |
-| `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 64.4 kB | 8 |
+| `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 3.9 MB | 11 |
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
 | `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.1 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 7 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 204.9 kB | 3 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 212.7 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 340.6 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
 | `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 121.4 kB | 1 |
@@ -36,7 +36,7 @@ The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 21 packag
 | `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.1 kB | 1 |
 | `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 264.5 kB | 1 |
 | `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 488.4 kB | 2 |
-| `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 1.9 MB | 2 |
+| `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.0 MB | 2 |
 <!-- pin:end -->
 
 `sources.json` lists every file: its package, its licence, the address the registry served it from (the address

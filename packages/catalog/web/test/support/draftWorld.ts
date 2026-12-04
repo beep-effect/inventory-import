@@ -17,12 +17,12 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
 import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+import type { DraftDelta } from "@inventory/catalog-web/Draft/values/DraftDelta.value"
 import type { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
 import type { MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/values/State.value"
 import type { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
@@ -36,7 +36,8 @@ export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = LiteralKit(["A", "B", "C"]).pipe($I.annotate("OracleRow", { description: "A row of the simulated import" }))
+export const simulatedRows = ["row-101", "row-102", "row-103"] as const
+const Row = LiteralKit(simulatedRows).pipe($I.annotate("OracleRow", { description: "A row of the simulated import" }))
 /** True for one of the world's rows. */
 export const isRow = S.is(Row)
 const To = LiteralKit(["Out", "Kept", "Accepted", "AcceptedOut", "Empty", "Nothing"]).pipe(
@@ -95,7 +96,7 @@ export declare namespace Command {
   export namespace Decide {
     export interface Encoded {
       readonly _tag: "Decide"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
     }
   }
@@ -103,7 +104,7 @@ export declare namespace Command {
   export namespace SomeoneElse {
     export interface Encoded {
       readonly _tag: "SomeoneElse"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
     }
   }
@@ -212,7 +213,7 @@ export declare namespace Command {
   export namespace TakeUp {
     export interface Encoded {
       readonly _tag: "TakeUp"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
       readonly beside: "No" | "Refused" | "Another"
       readonly as: "Waiting" | "Landed" | "Refused"
@@ -222,7 +223,7 @@ export declare namespace Command {
   export namespace Settle {
     export interface Encoded {
       readonly _tag: "Settle"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly which: "Theirs" | "First" | "Second"
     }
   }
@@ -356,7 +357,7 @@ export interface Snapshot extends Pick<Picture, "revision" | "decisions"> {
 /** A save that is out: what it carries, and what the server will answer once it has taken it. */
 export interface Save {
   readonly id: number
-  readonly delta: DecisionDelta
+  readonly delta: DraftDelta
   readonly madeOn: MadeOn
   readonly over: Several
   /** The rows that had not waited when it was sent, as the world itself recorded it (`waited`): its live presses. */
@@ -418,7 +419,7 @@ export interface WorldState {
   readonly confirm: O.Option<{
     readonly id: number
     readonly revision: number
-    readonly delta: DecisionDelta
+    readonly delta: DraftDelta
     readonly madeOn: MadeOn
     readonly shown: SavedDecisions
     readonly live: ReadonlyArray<string>
@@ -489,7 +490,11 @@ export const start = (decisions: SavedDecisions): World => {
     draft: DraftState.initial,
     server,
     history: { 1: server },
-    everHeld: { A: [R.get(decisions, "A")], B: [R.get(decisions, "B")], C: [R.get(decisions, "C")] },
+    everHeld: {
+      "row-101": [R.get(decisions, "row-101")],
+      "row-102": [R.get(decisions, "row-102")],
+      "row-103": [R.get(decisions, "row-103")]
+    },
     byElse: {},
     decidedByHer: {},
     writes: {},

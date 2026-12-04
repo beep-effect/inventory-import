@@ -226,7 +226,7 @@ const worldWith = (holdDelete: boolean) =>
             const says = (message: ReadMessage) => reader.onmessage?.({ data: message })
             /** The file's head is read: the upload begins. */
             const begin = () => says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
-            const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [] }))
+            const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [{ rowNumber: seq + 2, cells: [] }] }))
             /** She picks her other organization, and the session answers it. */
             const switchOrganization = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
               session.choose("org_northline")
@@ -732,16 +732,28 @@ it.effect(
 )
 
 it.effect(
-  "assembles out-of-order staged chunks by sequence, skipping empty chunks and missing slots",
+  "rejects an empty chunk before sending it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world
+    t.begin()
+    yield* settle
+    t.says(ReadMessage.Chunk({ seq: 0, rows: [] }))
+    yield* settle
+    expect(t.sent).not.toContain("chunk")
+    expect(UploadState.State.guards.Failed(t.state())).toBe(true)
+  })
+)
+
+it.effect(
+  "assembles chunks in sequence when the later chunk arrives first",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const t = yield* world
     const first = StagedRow.make({ rowNumber: 2, cells: [] })
     const last = StagedRow.make({ rowNumber: 4, cells: [] })
     const firstWire = yield* S.encodeEffect(StagedRows)([first])
     const lastWire = yield* S.encodeEffect(StagedRows)([last])
-    t.says(ReadMessage.Head({ head, chunkSizes: [1, 0, 0, 1], workbook: null }))
-    t.says(ReadMessage.Chunk({ seq: 3, rows: lastWire }))
-    t.says(ReadMessage.Chunk({ seq: 1, rows: [] }))
+    t.says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
+    t.says(ReadMessage.Chunk({ seq: 1, rows: lastWire }))
     t.says(ReadMessage.Chunk({ seq: 0, rows: firstWire }))
     t.says(ReadMessage.Done())
     yield* settle

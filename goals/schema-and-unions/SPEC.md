@@ -207,7 +207,9 @@ The other clusters, and the 173 places in none, are in the census files' Cluster
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
 - [x] **The agents and the hook know.** `.claude/agents/backend.md`, `frontend.md` and `domain.md` name the rules.
       `bun run beep hook shapes` names a new break of `unions:check` as a file is written.
-- [ ] **The full check passes**: `bun run check:full`.
+- [x] **The full check passes.** The hosted full-tier workflow passed on `a79ca0c68` and
+      [Benjamin accepted that evidence](decisions/2026-12-04-accept-hosted-full-tier-evidence.md)
+      for `bun run check:full`. See the [run results](history/2026-12-03-step-11-close.md#full-check).
 - [x] **The walk.** In the headless browser, on a fresh database: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, and the same file a second time. The five outcomes add
       up to the rows in the file. What was typed and read is in PLAN.md.
