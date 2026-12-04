@@ -44,9 +44,33 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - Slow tests pass: `HeldItems`, `TakeBack`, `ItemRowsRebuilt`, `TakeBackPreviewHosted` (13 tests).
   - `apps/model`'s fast tests pass.
 
+## SuggestionStore and AssistantLog
+
+Only these two stores use catalog's `internal/auditLine.ts`, so they moved together.
+
+- **Moved:**
+  - `auditLine` is now a `Drizzle.statement` of `db.insert(activity).values(…)`, on access-host's `activity`
+    table. It is an Effect resolved where a store's Layer is built.
+  - The suggestion list is a Drizzle select. Its columns are selected under the suggestion's names, as the raw
+    `AS` did.
+  - The suggestion insert is `INSERT … SELECT` from `importDraft`, with every value an aliased `sql` field.
+    - `(organizationId, id)` is the draft's key, so the select answers at most the open draft's one row. That
+      writes exactly when the raw `WHERE EXISTS` wrote.
+    - It keeps `ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`.
+- **Stays raw, with a reason:**
+  - The whole-suggestion condition is an `sql` fragment over the table's columns (`wholeSuggestionWhere`). It is a
+    `CASE` with a fixed length cap, which no builder writes.
+  - The raw `wholeSuggestion` stays for `internal/importLists.ts`, ImportStore's, until that moves.
+- **Checked:**
+  - Type-checks pass.
+  - catalog-host's `Suggestions`, `DraftStore`, `StorageLogging`, `TakeBack` and `Confirm` pass (14 tests).
+  - The app's slow `Assistant`, `SuggestionRecorded` and `Suggestions` pass (12 tests), and fast `Suggestions`
+    passes (4 tests).
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
 | --- | --- | --- |
 | `ImportResultStore` | the distinct count of `rowNumber \|\| '.' \|\| part` | no Drizzle builder for a distinct count over an expression; an `sql` fragment inside the select |
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
+| `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
