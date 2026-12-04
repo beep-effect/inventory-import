@@ -513,3 +513,84 @@ every calculation of every column in four slices with them.
 - The average of unit costs shows six decimals, so it is drawn as a plain decimal without "$" when its digits pass
   four (PT3, asked). In a narrow column the calculation's name gives way ("Aver…") before the number does.
 - Display-only columns (Every type's Blanks) have no calculation.
+
+## Build 2 step C, "Groups and relative dates"
+
+### What was built
+
+- Groups as data (`table/Group.ts`): the value a group holds (the wire's operand and, where the column reads a unit
+  from a sibling, that unit; or Not set), a group's path (each level's key as text), and one level asked of a source
+  (the column and the sibling its unit is read from). The view keeps `groupBy` (the columns, outermost first) and
+  `closed` (the paths of closed groups); all are open at first.
+- Which columns may group rows comes from the port's `allowedGroupings`, read by the data type's tag
+  (`table/Group.rules.ts`, `groups`): every scalar type groups, a list and a group of fields never do (decision
+  no-grouping-by-a-list-column). The kit now reads each type's groupings from the policy; one matrix test holds the
+  thirteen rows to it (`table/Group.matrix.test.ts`).
+- The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PROVISIONAL PG1), Not
+  set for the blank ones, in the column's own order (a code by the words shown) with Not set last; each group's count
+  and the totals row's calculations over its rows (`totalOf` again, over the group's rows in held order); at the last
+  level the keys of its rows. A source's summary carries the groups (`TableSummary.groups`); a grouping a column does
+  not allow is refused as `GroupingNotAllowed`, said in words ("Rows are not grouped by Tags.").
+- The address: `group=<column>,<column>` and `closed=<path>,<path>` (each path a quoted list of its keys, Not set an
+  empty text). A column it does not know, one that may not group, or one named twice is refused with why.
+- On screen: a Group menu after Sort and Filter (View stays last), made from the sort menu's parts (a field list, the
+  bin, the grip, "Add grouping", "Reset grouping"; no direction); "Group by" in a heading's menu after Format, ticked
+  while the rows are grouped by it (not on a plain heading, PH1). A group is a row tinted as a heading: in the first
+  column a button with `aria-expanded`, a chevron, the value drawn as its cell would with no row
+  (`ResolvedColumn.drawValue`, `table/GroupHeading.rules.ts`: the chosen format, else the column's own, with the
+  group's unit; a code in its owner's words), "· 29 items", a step in per level; under each column the calculation
+  chosen in the totals row, over the group's rows. Rows come under their group in the query's order. The count line and
+  the totals row still count rows.
+- On a phone, each group's heading (the same button) comes above its cards, a step in per level; the cards keep their
+  layout.
+- Relative date ranges as data (`table/RelativeRange.ts`): `Last7Days`, `Last30Days`, `ThisMonth`, `ThisYear`, kept on
+  the query as `within` (a column and its range), never as days. `TableSource.held` reads today from the clock when the
+  query runs, in the reader's zone (the zone rule of `DayOnInstant.rules.ts`, PROVISIONAL), and writes each range into
+  the filter as its days (`resolveWithin`): a day column on or after the first and on or before the last, an instant
+  column as the instants of those days. Which days a choice covers is PROVISIONAL PR1 (`rangeDays`).
+- The address keeps `within=firstReceivedOn.Last30Days`; a column that holds no days or a range it does not know is
+  refused by name.
+- Today's filter menu has no "is relative to today" (its date operators are Is, Is not, before, after, on or before,
+  on or after, between, empty, not empty, and there is no `dt/` folder), so nothing was carried. The calendar filter
+  gains four quick choices above the calendar, two a row, the chosen one filled and named on the trigger ("First
+  received | Last 30 days"); picking days replaces it, Clear and Reset clear it.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-C-*`)
+
+The oracle is a throwaway script in the session scratchpad (never committed), Python over the stored rows of the messy
+sample; its group counts and subtotals are also written into `DataTable.groups.test.ts`, its range counts into
+`DataTable.relative.test.ts`.
+
+- Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and cell text as build B's screenshot, and a
+  Group button between Filter and View. The added button makes the toolbar wrap at 1440: the search is alone on its row
+  and the table starts 44 px lower (see below).
+- Group > Add grouping (listed Name first; the field list offers SKU, Category, UoM, Unit cost, Qty on hand, Reorder
+  point, Active, Lot tracked, First received, Discontinued, Added; no Tags, Dimensions or Vendors), changed to
+  Category, then UoM: `?group=category%2Cuom`. With Unit cost Sum and Qty on hand Sum chosen, the group rows read, as
+  the oracle says: components · 29 items $554.7511 Mixed units; BX · 13 $253.1856 30,135 BX; EA · 16 $301.5655 39,219
+  EA; finished-goods · 26 $11,179.75 61,542 EA; packaging · 28 $205.67 Mixed units (BX 18 $124.41 32,837 BX, EA 10
+  $81.26 14,941 EA); raw-materials · 35 $7,662.45 Mixed units (KG 20 $3,808.95 32,687 KG, M 15 $3,853.50 33,705 M);
+  supplies · 37 $977.38 Mixed units (BX 13 $330.29 24,452 BX, EA 11 $297.34 19,900 EA, L 13 $349.75 8,804 L). Rows
+  inside a group in SKU order. The header still reads "155 items", the totals row "155 items".
+- Clicked "Category: packaging": `closed=Packaging`, its 28 rows and two inner groups gone (170 body rows to 140); a
+  reload keeps it closed and the others open. Open and closed group rows are tinted alike, light and dark.
+- Category's heading menu reads Asc, Desc, Hide, Group by (ticked); unticking it leaves `group=uom`.
+- `?group=firstReceivedOn`: 133 groups, 2019-01-02 first, "Not set · 22 items" last, counts adding to 155.
+- `?group=tags`: "The address held what this table could not read, so it was left out: group: rows are not grouped by
+  "tags" (a list or a group of fields)." and no groups.
+- 390x844, `?group=category,uom&closed=Components`: headings "components · 29 items" (closed), "finished-goods · 26
+  items", "EA · 26 items" a step in, then its cards as before; no sideways scroll.
+- With the browser's clock fixed at 2025-12-06 noon: First received > Last 30 days reads "2 of 155 items" (oracle 2),
+  the trigger "First received | Last 30 days", `?within=firstReceivedOn.Last30Days`, a reload keeps it; This year
+  "14 of 155 items" (oracle 14); picking days on the calendar replaced it with `firstReceivedOn=between...` and no
+  choice pressed. The chosen choice is filled, light and dark; at 390x844 the popover is 250 px wide.
+
+### Differences left, each explained
+
+- The Group button makes the toolbar one button too wide for one row at 1440: the search moves to its own row, as it
+  does today on a narrower page. Asked (the ruled place for the control against the bar).
+- A phone can open and close groups but shows no subtotals on the headings; the totals block after the cards reads the
+  whole.
+- A relative range is not listed in the Filter menu: it is the calendar's, and it is ANDed with the filter whatever the
+  join.
+- While a new summary is on its way the groups shown are the last ones; a row the new query added shows once it comes.

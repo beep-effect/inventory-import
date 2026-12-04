@@ -136,3 +136,17 @@ Build 2 step B (totals, coverage and the median), seen at 1440x900 light and dar
 | B4 | Coverage line | Same, plus | An addition: View > Coverage, "20 of 26" under each heading. Off by default. Seen. |
 | B5 | Totals kept in the address | Same, plus | `total=<column>.<calculation>` and `coverage=on`, written only when they differ; a reload keeps them. Seen. |
 | B6 | Totals on a phone | Same, plus | One block after the cards that reads the count and each chosen total. Seen. A phone cannot choose one. |
+
+## Rows build 2 step C adds or changes
+
+Build 2 step C (groups and relative dates), seen at 1440x900 light and dark and 390x844 on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| C13 | The toolbar's order | Moved | Group sits between Filter and View; View stays last. At 1440 the toolbar no longer fits one row, so the search sits alone above the controls. Asked of Benjamin. |
+| C14 | Groups by exact values, nested | Same, plus | An addition: the Group menu (field list, bin, grip, no direction) and "Group by" in a heading's menu. Tags, Dimensions and Vendors are never offered. Seen: Category then UoM. |
+| C15 | A group's row | Same, plus | An addition: a button with `aria-expanded`, the value drawn as its cell would, its count and the totals row's calculations under each column. Seen against the oracle: packaging 28 $205.67 Mixed units, BX 18 32,837 BX. |
+| C16 | Open and closed groups kept | Same, plus | `group=` and `closed=` in the address; all open at first; a reload keeps them. Seen. |
+| C17 | Not set and the order of groups | Same, plus | Blanks form "Not set", last; a code by its words; rows inside a group in the query's order. Seen: 133 First received groups, Not set 22 last. |
+| C18 | Groups on a phone | Same, plus | A heading above its cards, a step in per level. Seen. No subtotals on a phone heading. |
+| C19 | Relative date ranges | Same, plus | Today's has no "is relative to today". The calendar gains Last 7 days, Last 30 days, This month and This year, worked out against today when the query runs and kept as the range in the address. Seen with the clock fixed: Last 30 days 2 of 155, This year 14 of 155. |
