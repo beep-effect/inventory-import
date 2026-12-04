@@ -79,6 +79,7 @@ import type {
   PutBackSince
 } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -389,6 +390,7 @@ describe("StageImport through CatalogServerApi", () => {
             DraftUploadActivity.make({
               by: ana.memberId,
               action: "UploadedAFile",
+              fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "November stock.csv", rows: 3 })),
               detail: "November stock.csv: 3 rows staged, nothing imported yet"
             })
           ])

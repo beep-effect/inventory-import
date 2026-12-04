@@ -75,6 +75,7 @@ export declare namespace FailedWrite {
           readonly actorId: string
           readonly actorName: string
           readonly action: string
+          readonly actionLabel?: string
           readonly detail: string
           readonly agent: string | null
           readonly reference: string | null
@@ -91,6 +92,7 @@ export declare namespace FailedWrite {
           readonly actorId: string
           readonly actorName: string
           readonly action: string
+          readonly actionLabel?: string
           readonly detail: string
           readonly agent: string | null
           readonly reference: string | null

@@ -22,6 +22,7 @@ export const ReviewFailure = S.TaggedUnion({
   AlreadyImported: { fileName: FileName },
   MissingUpload: {},
   MovedConfirm: {},
+  MovedDownload: {},
   Ahead: {},
   BusyDraft: {},
   BusyItems: {},
@@ -187,6 +188,7 @@ export declare namespace ReviewFailure {
     | AlreadyImported.Encoded
     | MissingUpload.Encoded
     | MovedConfirm.Encoded
+    | { readonly _tag: "MovedDownload" }
     | Ahead.Encoded
     | BusyDraft.Encoded
     | BusyItems.Encoded

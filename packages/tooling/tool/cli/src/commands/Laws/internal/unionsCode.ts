@@ -319,7 +319,16 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
         onNone: () => A.empty<Node>(),
         onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
       })
-      return A.some(members, isStructMember)
+      // A primitive has no property to use as a tag. Imported schemas may still be structs.
+      const candidates = A.filter(
+        members,
+        (member) =>
+          !isSchemaCall({
+            callee: member,
+            names: ["String", "Number", "Boolean", "BigInt", "Symbol", "Null", "Undefined"]
+          })
+      )
+      return candidates.length > 1 && A.some(candidates, isStructMember)
         ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
         : Result.failVoid
     }

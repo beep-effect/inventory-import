@@ -32,7 +32,9 @@ export const reset = Effect.fn("db.reset")(function* (): Effect.fn.Return<
   yield* fs
     .remove(state, { recursive: true, force: true })
     .pipe(
-      Effect.mapError((cause) => CommandFailed.make({ message: `${state} could not be removed: ${cause.message}` }))
+      Effect.mapError((cause) =>
+        CommandFailed.make({ file: state, message: `${state} could not be removed: ${cause.message}` })
+      )
     )
   return yield* migrate()
 })

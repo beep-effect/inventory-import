@@ -10,20 +10,18 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
-import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { englishWords, fitReasonText } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import { recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { saidParts } from "../Review/CellReading.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { ReviewedRow, unreadReason } from "../Review/Review.rules.ts"
-import { plural } from "../Words.rules.ts"
+import { ReviewedRow } from "../Review/Review.rules.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import {
   PlannedAlready,
@@ -34,57 +32,15 @@ import {
   PlannedUpdate,
   oneItemPart
 } from "../values/PlannedRow.value.ts"
-import { Sentence } from "./values/Sentence.value.ts"
 
-// Whether a reason's sentence holds something to say (`Sentence`).
-const isSentence = S.is(Sentence)
+/** The English projection used by outstanding plans and digests. */
+export const fitted = fitReasonText(englishWords)
+/** The sentence-length limit used when fitting reasons into a Confirm plan. */
+export { maxSentence } from "@inventory/catalog-contract/Import/RowReason.catalog"
 
-const notListed = (left: number): string => `${plural(left, "more problem is", "more problems are")} not listed here.`
-
-/**
- * The most characters of one sentence a reason keeps whole when its sentences do not all fit. Far under `maxReason`,
- * so the first sentence is always said, whole or by its start.
- *
- * @category constants
- */
-export const maxSentence = 600
-
-/**
- * A row's reasons as the one reason a plan holds: joined by a space, and never past `maxReason` nor blank, whatever
- * the review said. The review keeps each sentence short (`said` in `CellReading.rules.ts`), so in practice they all
- * fit and the reason is every one of them; this holds the bound where the plan is made, so a confirm cannot fail on
- * the length of a reason. Where they do not all fit, a sentence longer than `maxSentence` is said by its start, ending
- * "…" (the start of the sentence, not of a value, so no length is given), and a sentence that would then still pass the
- * bound is left off, with every one after it, and the reason ends by saying how many.
- *
- * @category formatting
- * @example fitted(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
- * // 'Name is empty. Category "Misc" is not one of the 5 categories.'
- */
-export const fitted = (reasons: ReadonlyArray<string>): string =>
-  A.match(A.filter(reasons, isSentence), {
-    onEmpty: () => englishReason(unreadReason),
-    onNonEmpty: (sentences) => {
-      const whole = A.join(sentences, " ")
-      if (whole.length <= maxReason) return whole
-      const short = A.map(sentences, (sentence) =>
-        sentence.length <= maxSentence ? sentence : saidParts(sentence).text
-      )
-      const shortened = A.join(short, " ")
-      if (shortened.length <= maxReason) return shortened
-      // Some sentence is left off, so the reason ends with the count: its room is kept free of every sentence.
-      const room = maxReason - notListed(short.length).length - 1
-      const kept = A.reduce(short, { text: "", taken: 0, full: false }, (held, sentence, index) => {
-        if (held.full) return held
-        const next = Str.isEmpty(held.text) ? sentence : `${held.text} ${sentence}`
-        return next.length <= room ? { text: next, taken: index + 1, full: false } : { ...held, full: true }
-      })
-      return `${kept.text} ${notListed(short.length - kept.taken)}`
-    }
-  })
-
-/** The English sentence the outcome stores until it can store review cases. */
-const storedReason = (reasons: ReadonlyArray<RowReason>): string => fitted(A.map(reasons, englishReason))
+/** Keep the ordered facts for the result and its download. */
+const storedReason = (reasons: ReadonlyArray<RowReason>) =>
+  OutcomeReason.cases.RowReasons.make({ reasons: A.map(reasons, recordedRowReason) })
 
 /** The row whose decision left this one out: its own, or the kept row it is left out for. */
 const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>

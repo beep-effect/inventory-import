@@ -123,7 +123,9 @@ const BreakingStore = Layer.effect(
     const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = (write) =>
       Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
+    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,

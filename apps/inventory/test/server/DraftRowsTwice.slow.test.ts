@@ -33,6 +33,8 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"
 import * as TestClock from "effect/testing/TestClock"
 
+import * as English from "@beep/locale/English"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
@@ -53,6 +55,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -301,14 +304,18 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   )
   const after = yield* heldOf(Asked.make({ importId: staged.id, organizationId: "org_prairie" }))
   const activityBefore = A.reduce(before, 0, (n, one) => (one.what === "activity" ? one.n : n))
-  // Read by the line's words, not its key: a second line under any key is counted.
-  const lines = yield* SqlSchema.findAll({
+  // Read every persisted match for the file so duplicate rows under different keys are counted.
+  const facts = yield* SqlSchema.findAll({
     Request: LineAsked,
-    Result: MatchLine,
-    execute: ({ fileName, organizationId }) => sql`SELECT action, detail FROM activity
-      WHERE organizationId = ${organizationId} AND action = 'MatchedAColumn'
-        AND instr(detail, ' in ' || ${fileName} || ';') > 0`
+    Result: S.Struct({ fact: S.fromJsonString(ActivityFact) }),
+    execute: ({ fileName, organizationId }) => sql`SELECT fact FROM activity
+      WHERE organizationId = ${organizationId} AND action IN ('Matched', 'MatchedWithTakeBacks')
+        AND EXISTS (SELECT 1 FROM json_each(fact, '$.parts') AS part
+          WHERE json_extract(part.value, '$.fileName') = ${fileName})`
   })(LineAsked.make({ fileName: input.name, organizationId: "org_prairie" }))
+  const lines = A.map(facts, ({ fact }) =>
+    MatchLine.make({ action: activityActionCode(fact), detail: sayActivity(English.words)(fact).detail })
+  )
   return {
     held: A.map(after, (one) =>
       one.what === "activity" ? Held.make({ what: one.what, n: one.n - activityBefore }) : one

@@ -132,9 +132,10 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
       expect(after.value.choicesJson).not.toBe(readOnce.value.choicesJson)
       expect(afterBusy.value.choicesJson).toBe(readAlways.value.choicesJson)
       expect(afterFailure.value.choicesJson).toBe(readFail.value.choicesJson)
-      const activity = yield* sql`SELECT detail FROM activity
-        WHERE organizationId = ${editor.organizationId} AND action = 'MatchedAColumn'`
-      expect(activity).toEqual([{ detail: "Matched once" }])
+      const activity = yield* sql`SELECT json_extract(fact, '$.parts[0].key') AS field,
+        json_extract(fact, '$.parts[0].letter') AS letter FROM activity
+        WHERE organizationId = ${editor.organizationId} AND action IN ('Matched', 'MatchedWithTakeBacks')`
+      expect(activity).toEqual([{ field: "sku", letter: "A" }])
     })
   )
   it.effect(

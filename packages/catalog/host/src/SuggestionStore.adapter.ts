@@ -51,7 +51,7 @@ const SuggestionColumns = suggestionRows.selected.pipe(
             () => new SchemaIssue.InvalidValue({ message: "The stored row says no whole suggestion" }, O.some(row))
           )
         ),
-      encode: (suggestion) => Effect.succeed(suggestionRows.selected.make(suggestionToStored(suggestion)))
+      encode: (suggestion) => Effect.succeed({ ...suggestionToStored(suggestion), basisFormat: "Case" as const })
     })
   ),
   S.annotate({
@@ -83,7 +83,7 @@ export const SuggestionStoreD1 = Layer.effect(
                                  madeBy      AS "by",
                                  model,
                                  confidence,
-                                 basis
+                                 basis, basisFormat
                           FROM importSuggestion
                           WHERE organizationId = ${r.org}
                             AND importId = ${r.id}
@@ -103,7 +103,7 @@ export const SuggestionStoreD1 = Layer.effect(
       Result: S.Array(S.Struct({ id: S.String })),
       execute: (r) => sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
                                                         fromValue, toValue, columnIndex, madeBy, model, confidence,
-                                                        basis, askedById, createdAt)
+                                                        basis, basisFormat, askedById, createdAt)
                           SELECT ${r.row.id},
                                  ${r.org},
                                  ${r.importId},
@@ -118,6 +118,7 @@ export const SuggestionStoreD1 = Layer.effect(
                                  ${r.row.model},
                                  ${r.row.confidence},
                                  ${r.row.basis},
+                                 'Case',
                                  ${r.actor},
                                  ${r.at} WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.importId}
                               AND status = 'Open')
@@ -143,7 +144,7 @@ export const SuggestionStoreD1 = Layer.effect(
         const audit = write.audit
         // One batch: the audit line and every suggestion land together or not at all.
         const answers = yield* batch([
-          line(audit),
+          line({ line: audit, fact: write.fact }),
           ...A.map(write.suggestions, (suggestion) =>
             insert({
               org: audit.organizationId,

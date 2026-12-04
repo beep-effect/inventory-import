@@ -49,12 +49,14 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
+import { auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -408,33 +410,39 @@ export const DraftStoreD1 = Layer.effect(
             AND id = ${importId} AND actorId = ${start.activity.by} AND ${fresh}`)
         ]
       }
+      const auditFields = {
+        at: D1Instant,
+        action: S.String,
+        detail: S.String,
+        fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+      }
       const line = Effect.fnUntraced(function* (
         activity: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
         return yield* D1.statement({
-          Request: D1Instant,
+          Request: S.Struct(auditFields),
           Result: NoRows,
-          execute: (at) => sql`INSERT INTO activity
-          (organizationId, id, actorId, actorName, action, detail, createdAt)
-          SELECT ${organizationId}, ${id}, ${activity.by}, ${memberName(activity.by)}, ${activity.action}, ${activity.detail}, ${at}
+          execute: ({ at, action, detail, fact }) => sql`INSERT INTO activity
+          (organizationId, id, actorId, actorName, action, detail, createdAt, fact)
+          SELECT ${organizationId}, ${id}, ${activity.by}, ${memberName(activity.by)}, ${action}, ${detail}, ${at}, ${fact}
           WHERE ${fresh} ${stageGate}`
-        })(at)
+        })({ at, ...auditColumns(activity), fact: activity.fact })
       })
       // A match's line is keyed by the match itself (`matchedLineId`) and kept by that key alone, not by this write's
       // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name comes named:
       // the one the match recorded at the press, else the member record's when DraftRows wrote it, or "A former member".
       const matchedLine = (line: DraftMatchActivity) =>
         D1.statement({
-          Request: D1Instant,
+          Request: S.Struct(auditFields),
           Result: NoRows,
-          execute: (at) => sql`INSERT INTO activity
-          (organizationId, id, actorId, actorName, action, detail, createdAt)
+          execute: ({ at, action, detail, fact }) => sql`INSERT INTO activity
+          (organizationId, id, actorId, actorName, action, detail, createdAt, fact)
           VALUES (${organizationId}, ${line.id}, ${line.by},
             ${line.byName},
-            ${line.action}, ${line.detail}, ${at})
+            ${action}, ${detail}, ${at}, ${fact})
           ON CONFLICT (organizationId, id) DO NOTHING`
-        })(at)
+        })({ at, ...auditColumns(line), fact: line.fact })
       const writeDecision = D1.statement({
         Request: S.Struct({ ...decisionColumns, at: D1Instant }),
         Result: NoRows,

@@ -172,8 +172,8 @@ layer(stores)("D1 confirm", (it) => {
       const stored = yield* sql`SELECT isActive, discontinuedOn FROM item
         WHERE organizationId = ${organizationId} AND id = ${newItem}`
       expect(stored).toEqual([{ isActive: 0, discontinuedOn: "2025-02-26" }])
-      const columns =
-        yield* sql`SELECT field, fromValue, toValue, source, decidedBy, decidedByName, how, basis, confidence
+      const columns = yield* sql`SELECT field, fromValue, toValue, source, decidedBy, decidedByName, how,
+        json_extract(basis, '$._tag') AS basis, json_extract(basis, '$.row') AS sourceRow, confidence
         FROM importChange WHERE organizationId = ${organizationId} AND batchId = ${batch} ORDER BY field`
       expect(columns).toEqual([
         {
@@ -184,7 +184,8 @@ layer(stores)("D1 confirm", (it) => {
           decidedBy: "Person",
           decidedByName: editor.name,
           how: "AcceptedProposal",
-          basis: '"parts" on row 2 is not one of the 5 categories, and no other row\'s name starts with the same word.',
+          basis: "CategoryNoPeers",
+          sourceRow: 2,
           confidence: "High"
         },
         {
@@ -196,6 +197,7 @@ layer(stores)("D1 confirm", (it) => {
           decidedByName: editor.name,
           how: "Typed",
           basis: null,
+          sourceRow: null,
           confidence: null
         },
         {
@@ -206,43 +208,41 @@ layer(stores)("D1 confirm", (it) => {
           decidedBy: "Rule",
           decidedByName: null,
           how: "AppliedByRule",
-          basis: '"ea" on 1 row is EA written another way; it has no other reading.',
+          basis: "EquivalentSpelling",
+          sourceRow: null,
           confidence: null
         }
       ])
 
       const recorded = yield* imports.changes(organizationId)
-      expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(
-        Change.cases.AcceptedProposal.make({
-          ...proposal,
-          basis: ProposalEvidence.cases.Legacy.make({
-            text: '"parts" on row 2 is not one of the 5 categories, and no other row\'s name starts with the same word.'
-          })
-        })
-      )
-      const recordedApplied = Change.cases.AppliedByRule.make({
-        ...applied,
-        basis: ProposalEvidence.cases.Legacy.make({
-          text: '"ea" on 1 row is EA written another way; it has no other reading.'
-        })
-      })
-
-      yield* sql`UPDATE importChange SET source = 'Person', basis = NULL, confidence = NULL
+      expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(proposal)
+      const literal = '{"_tag":"CategoryNoPeers","written":"as originally recorded"}'
+      yield* sql`UPDATE importChange SET how = 'accepted a proposal', source = 'Person', basis = ${literal}, basisFormat = NULL, confidence = NULL
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
       const legacy = Change.cases.AcceptedProposal.make({
         field: "category",
         from: "parts",
         to: "components",
         source: "Rule",
-        basis: ProposalEvidence.cases.Legacy.make({ text: "" }),
+        basis: ProposalEvidence.cases.Legacy.make({ text: literal }),
         confidence: O.none()
       })
       const before = yield* imports.changes(organizationId)
       expect(A.map(before, ({ change, decidedByName, takenBack }) => [change, decidedByName, takenBack])).toEqual([
         [legacy, O.some(editor.name), false],
         [typed, O.some(editor.name), false],
-        [recordedApplied, O.none(), false]
+        [applied, O.none(), false]
       ])
+      expect(O.getOrThrow(A.findFirst(before, ({ change }) => change.field === "category")).recordedHow).toEqual(
+        O.some("accepted a proposal")
+      )
+      // Migration 0016 normalized the action but retained the original, possibly JSON-looking basis.
+      yield* sql`UPDATE importChange SET how = 'AcceptedProposal'
+        WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
+      const normalized = yield* imports.changes(organizationId)
+      expect(A.findFirst(normalized, ({ change }) => change.field === "category")).toEqual(
+        A.findFirst(before, ({ change }) => change.field === "category")
+      )
       const line = yield* audit("Took back an import")
       const outcome = yield* imports.takeBack(
         TakeBackWrite.make({
@@ -319,7 +319,7 @@ layer(stores)("D1 confirm", (it) => {
           part: O.none(),
           sku: item.sku,
           name: incoming.name,
-          reason: OutcomeReason.cases.AsWritten.make({ text: "This SKU is already there. It is skipped, not changed." })
+          reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({})
         })
       ])
       const history = yield* imports.history(draft, org)

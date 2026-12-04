@@ -31,8 +31,10 @@ class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
  */
 export const auditLine = ({
   guard,
+  tag,
   sql
 }: {
+  readonly tag: "PersonAdded" | "PersonRemoved"
   readonly sql: SqlClient.SqlClient
   readonly guard: (scope: { readonly org: string; readonly member: string }) => Statement.Fragment
 }) => {
@@ -42,10 +44,11 @@ export const auditLine = ({
     execute: ({
       line,
       member
-    }) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-      SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName}, ${line.action}, ${line.detail},
-        ${line.createdAt}
-      WHERE ${guard({ org: line.organizationId, member })}`
+    }) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+      SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName}, ${tag}, '',
+        ${line.createdAt}, json_object('_tag', ${tag}, 'name', name, 'role', role)
+      FROM member
+      WHERE organizationId = ${line.organizationId} AND id = ${member} AND ${guard({ org: line.organizationId, member })}`
   })
   // Made from an activity line and a member id already made, checked again, so nothing is refused here.
   return (guarded: { readonly line: Activity; readonly member: MemberId }) => write(Guarded.make(guarded))

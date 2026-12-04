@@ -200,7 +200,9 @@ const Around = Layer.effect(
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("Commit"), inner.commit(write))
     const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("TakeBack"), inner.takeBack(write))
+    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,

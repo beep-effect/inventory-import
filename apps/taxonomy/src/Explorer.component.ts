@@ -246,16 +246,21 @@ const Explorer = Html.component({
                       ),
                     h.ul.class("result-list").children(
                       A.map(found.value, ({ matched, term }) =>
-                        h.li.key(term.id).children(
-                          h.a
-                            .class("result-link")
-                            .attr("href", detailsHref(term))
-                            .children(
-                              h.span.class("result-label").children(term.label),
-                              h.span.class("result-meta").children(`${kindLabel(term.kind)} · ${Term.namespace(term)}`),
-                              matched === term.label ? null : h.span.class("result-match").children(matched)
-                            )
-                        )
+                        h.li
+                          .class("result-item")
+                          .key(term.id)
+                          .children(
+                            h.a
+                              .class("result-link")
+                              .attr("href", detailsHref(term))
+                              .children(
+                                h.span.class("result-label").children(term.label),
+                                h.span
+                                  .class("result-meta")
+                                  .children(`${kindLabel(term.kind)} · ${Term.namespace(term)}`),
+                                matched === term.label ? null : h.span.class("result-match").children(matched)
+                              )
+                          )
                       )
                     )
                   )

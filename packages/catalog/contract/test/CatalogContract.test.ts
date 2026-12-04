@@ -371,7 +371,7 @@ describe("stored change provenance", () => {
     const appliedRow = changeToStored(applied)
     const ruleRow = changeToStored(rule)
     const modelRow = changeToStored(model)
-    const evidence = { basis: O.some("The unit is written as BX."), confidence: O.some("High") }
+    const evidence = { basis: O.some(fields.basis), confidence: O.some("High") }
     expect(appliedRow).toMatchObject({ ...evidence, how: "AppliedByRule", source: "Rule", decidedBy: "Rule" })
     expect(ruleRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Rule", decidedBy: "Person" })
     expect(modelRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Model", decidedBy: "Person" })
