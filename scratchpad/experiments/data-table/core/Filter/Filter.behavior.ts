@@ -16,6 +16,8 @@ import type { PropertyFilter } from "./Filter.model.ts"
 import {
   And,
   Contains,
+  ContainsText,
+  EndsWith,
   Equals,
   GreaterThan,
   GreaterThanOrEqual,
@@ -25,7 +27,8 @@ import {
   Not,
   ObjectFilter,
   OneOf,
-  Or
+  Or,
+  StartsWith
 } from "./Filter.model.ts"
 
 type PropertyNameOrSelector = string | PropertySelector
@@ -222,6 +225,37 @@ export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
  * @since 0.0.0
  */
 export const contains = withOperand((property, value: ScalarValue) => Contains.make({ property, value }))
+
+/**
+ * Filter for objects whose text property contains a value, ignoring case and accents.
+ *
+ * **Example** (Find names that mention tape)
+ *
+ * ```ts import.meta.vitest name="Find names that mention tape"
+ * import { containsText } from "./index.ts"
+ *
+ * const tape = containsText("name", "tape")
+ * const parts = [tape.type, tape.value]
+ * parts // => ["ContainsText", "tape"]
+ * ```
+ *
+ * @category constructors
+ */
+export const containsText = withOperand((property, value: ScalarValue) => ContainsText.make({ property, value }))
+
+/**
+ * Filter for objects whose text property starts with a value, ignoring case and accents.
+ *
+ * @category constructors
+ */
+export const startsWith = withOperand((property, value: ScalarValue) => StartsWith.make({ property, value }))
+
+/**
+ * Filter for objects whose text property ends with a value, ignoring case and accents.
+ *
+ * @category constructors
+ */
+export const endsWith = withOperand((property, value: ScalarValue) => EndsWith.make({ property, value }))
 
 const isAnd = ObjectFilter.isAnyOf(["And"])
 const isOr = ObjectFilter.isAnyOf(["Or"])

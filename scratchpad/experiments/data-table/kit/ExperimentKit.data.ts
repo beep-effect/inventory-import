@@ -30,7 +30,12 @@ export const floorKit = Kit.byDataType({
   Float: numeric,
   Double: numeric,
   Decimal: { ...numeric, cell: Cell.Decimal },
-  String: { cell: Cell.Text, filters: ["Facet", "Blank"], metrics: ["ExactDistinct"], groupings: ["Exact"] },
+  String: {
+    cell: Cell.Text,
+    filters: ["Text", "Facet", "Blank"],
+    metrics: ["ExactDistinct"],
+    groupings: ["Exact"]
+  },
   Date: { cell: Cell.Date, filters: ["DateRange", "Blank"], metrics: ["Min", "Max"], groupings: ["Exact"] },
   Timestamp: { cell: Cell.Timestamp, filters: ["DateRange", "Blank"], metrics: ["Min", "Max"], groupings: [] },
   Array: { cell: Cell.Tag, filters: ["Contains", "Blank"], metrics: [], groupings: [] },
