@@ -313,6 +313,11 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
 ) {}
 
 export declare namespace EditRequest {
+  /**
+   * The organization, actor and item revision bound when saving an edit.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly actor: MemberId.Encoded
