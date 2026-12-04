@@ -1,11 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { everyTypeTable } from "../EveryType.data.tsx"
+import { EveryTypeRow, everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { DoubleType, FloatType, IntegerType, StringType } from "../core/DataType/index.ts"
@@ -19,6 +21,7 @@ import {
 } from "../core/ValueFormat/index.ts"
 import type { FormatChoice } from "./FormatChoice.ts"
 import { FormatParameters } from "./FormatChoice.ts"
+import { todayOf } from "./DayOnInstant.rules.ts"
 import { formatChoicesFor, withheldKinds } from "./FormatChoice.rules.ts"
 
 const columns = Result.match(everyTypeTable, { onFailure: () => [], onSuccess: (table) => table.columns })
@@ -101,4 +104,39 @@ describe("each data type's format choices on the Every type table", () => {
     )
     expect(A.map(offered, (found) => found.id)).toEqual(numbers)
   })
+})
+
+// Two choices of one column that read the same for every value are one choice listed twice: "ISO 8601" and "ISO 8601,
+// in Asia/Tokyo" read the same instant in UTC whatever the zone. The fixture's rows, and one more at the moment the
+// test runs, since "Relative to now" reads a day near today differently from the day written out.
+describe("each column's format choices on the Every type table", () => {
+  const fixture = Result.getOrElse(everyTypeRows, () => [])
+  const now = DateTime.nowUnsafe()
+  const rows = A.appendAll(
+    fixture,
+    A.filterMap(A.take(fixture, 1), (first) =>
+      Result.flatMap(S.encodeResult(EveryTypeRow)(first), (encoded) =>
+        S.decodeResult(EveryTypeRow)({ ...encoded, day: todayOf(now), instant: DateTime.formatIso(now) })
+      )
+    )
+  )
+
+  it.each(A.map(columns, (column) => [column.property.name, column] as const))(
+    "%s lists no two choices that read the same for every row",
+    (_, column) => {
+      const readings = A.map(column.formats, (found) => ({
+        id: found.id,
+        read: A.join(
+          A.map(rows, (row) => O.getOrElse(column.previewAs(row, found.rule), () => "")),
+          "\u001f"
+        )
+      }))
+      const twins = A.flatMap(readings, (one, at) =>
+        A.filterMap(A.drop(readings, at + 1), (other) =>
+          other.read === one.read ? Result.succeed(`${one.id} = ${other.id}`) : Result.failVoid
+        )
+      )
+      expect(twins).toEqual([])
+    }
+  )
 })

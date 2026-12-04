@@ -134,6 +134,11 @@ const dayChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =
     choice(`Date.${id}`, words, ValueFormat.cases.Date.make({ format }))
   )
 
+// Whether the zone an instant is shown in changes what a format prints: every one but ISO 8601, which prints the
+// instant in UTC whatever zone it is given, so "ISO 8601, in Asia/Tokyo" would read as "ISO 8601" does.
+const readsTheZone = (format: DatetimeFormat): boolean =>
+  !(DatetimeFormat.guards.LocalizedFormat(format) && format.preset === "DateFormatIsoInstant")
+
 const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
   A.flatMap(datetimeFormats("Timestamp", parameters), ([id, words, format]) => [
     choice(
@@ -141,7 +146,8 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
       words,
       ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.User.make({}) })
     ),
-    ...A.map(O.toArray(parameters.zone), (zoneId) =>
+    // A zone variant only of a format the zone changes.
+    ...A.map(readsTheZone(format) ? O.toArray(parameters.zone) : [], (zoneId) =>
       choice(
         `Timestamp.${id}.Zone`,
         zoneId.type === "Constant" ? `${words}, ${formatWords.inZone} ${zoneId.value}` : `${words}, ${formatWords.inItsZone}`,
