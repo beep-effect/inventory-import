@@ -11,6 +11,7 @@ import {
   heldByDefinition,
   hideColumn,
   initialView,
+  inViewOrder,
   leavesRoom,
   moveColumn,
   pinColumn,
@@ -145,5 +146,14 @@ describe("sizing a column", () => {
     expect(Math.abs(drawnEdge({ ...spread, own: set }) - (at + 40))).toBeLessThan(1)
     const wider = { before: 524, after: 1458, frame: 1366 }
     expect(widthForEdge(drawnEdge({ ...wider, own: 104 }) + 40, wider, [48, 800])).toBe(144)
+  })
+})
+
+describe("one order everywhere", () => {
+  it("lists things by their column's place in the view, the definition's order when nothing moved", () => {
+    const things = ["vendors", "sku", "extra", "name"]
+    expect(inViewOrder(things, items, (thing) => thing)).toEqual(["name", "sku", "vendors", "extra"])
+    const moved = sure(moveColumn(items, items, name("name"), "Right"))
+    expect(inViewOrder(things, moved, (thing) => thing)).toEqual(["sku", "name", "vendors", "extra"])
   })
 })

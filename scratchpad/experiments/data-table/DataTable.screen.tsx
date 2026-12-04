@@ -102,16 +102,20 @@ import {
   chooseFormat,
   chooseTotal,
   hideColumn,
+  inViewOrder,
   isClosed,
+  moveColumn,
+  pinColumn,
   placeHeld,
   shownColumns,
   shownWidths,
   switchCoverage,
   toggleColumn,
   toggleGroup,
-  toggleGroupBy
+  toggleGroupBy,
+  unpinColumn
 } from "./table/TableView.rules.ts"
-import type { ColumnPin } from "./table/TableView.ts"
+import type { ColumnPin, TableView } from "./table/TableView.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
 import type { Calculation, GroupNode, TableSummary } from "./table/Totals.ts"
 import { TotalValue } from "./table/Totals.ts"
@@ -397,11 +401,25 @@ const DerivedTable = <Row,>(props: {
   const setQuery = useAtomSet(binding.query)
   const view = useAtomValue(binding.view)
   const setView = useAtomSet(binding.view)
+  const opened = useAtomValue(binding.opened)
   const narrow = useAtomValue(isNarrow)
   const slots = useSlots(binding)
+  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
+  const frameRoom =
+    useAtomValue(contentWidth) - binding.around - A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
+  const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
   // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
   // view chose, as the cells, the cards and a group's heading do.
-  const said: TableBinding<Row> = { ...binding, columns: withFormats(binding.columns, view) }
+  const said: TableBinding<Row> = { ...binding, columns: withFormats(ordered, view) }
+  // A heading's Move left, Move right, Pin to start and Unpin, each where its column can take it.
+  const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
+  const movesOf = (name: PropertyApiName) => ({
+    left: act(moveColumn(view, opened, name, "Left")),
+    right: act(moveColumn(view, opened, name, "Right")),
+    pin: act(pinColumn(view, opened, name, frameRoom)),
+    unpin: act(unpinColumn(view, opened, name))
+  })
   // The last summary worked out, kept while the next is on its way so the totals row does not flicker.
   const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
   // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
@@ -485,6 +503,7 @@ const DerivedTable = <Row,>(props: {
                 }
               }
             : {})}
+          moves={movesOf(PropertyApiName.make(name))}
           {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
         />
       </DataTableHead>
@@ -549,7 +568,7 @@ const DerivedTable = <Row,>(props: {
         </React.Suspense>
         {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
         <React.Suspense fallback={<StandIn icon={<ArrowDownUp className="text-muted-foreground" />} label="Sort" />}>
-          <LazySortMenu table={binding} />
+          <LazySortMenu table={{ ...binding, columns: ordered }} />
         </React.Suspense>
         <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
           <LazyFilterMenu table={said} />
@@ -567,7 +586,7 @@ const DerivedTable = <Row,>(props: {
             )
           }
         >
-          <LazyGroupMenu columns={binding.columns} view={binding.view} />
+          <LazyGroupMenu columns={ordered} view={binding.view} />
         </React.Suspense>
       </DataTableToolbar>
     )
@@ -747,10 +766,21 @@ const DerivedTable = <Row,>(props: {
           )
         )
   const groupKey = (path: GroupPath) => `group:${A.join(path, "\u001f")}`
+  // A card's heading is the table's title column where it is shown, else the first column drawn; its lines are the
+  // other columns in the table's order, so a moved or pinned column moves its line.
+  // PROVISIONAL (build 3's rule 2, the critique's F9): a person's move or pin reorders a card's lines and never makes
+  // another column its heading. Assumes a card is named by its title on a phone whatever was moved on a wide screen.
+  const headingSlot = O.orElse(
+    A.findFirst(
+      slots,
+      (slot) => slot.kind === "Property" && slot.column.property.name === binding.metadata.objectType.titleProperty
+    ),
+    () => A.head(slots)
+  )
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
-    heading: O.match(A.head(slots), { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
-    lines: A.filterMap(A.drop(slots, 1), (slot) =>
+    heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
+    lines: A.filterMap(A.filter(slots, (slot) => !O.exists(headingSlot, (heading) => heading.id === slot.id)), (slot) =>
       isBlank(slot, row)
         ? Result.failVoid
         : Result.succeed({

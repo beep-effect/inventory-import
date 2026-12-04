@@ -672,3 +672,31 @@ export const widthForEdge: {
       : (edge * frame.after - frame.before * (frame.frame - edge)) / (frame.frame - edge)
   return clampWidth(own, range)
 })
+
+/**
+ * Things named by a column, in the view's order of their columns: the View list's entries and the field pickers of the
+ * Sort, Filter and Group menus, so each reads the columns as the table draws them. A thing whose column the view does
+ * not hold comes after, in its own order. With nothing moved it is the definition's order.
+ *
+ * @category rules
+ */
+export const inViewOrder: {
+  <A>(view: TableView, nameOf: (item: A) => string): (items: ReadonlyArray<A>) => ReadonlyArray<A>
+  <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A>
+} = dual(3, <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A> =>
+  A.map(
+    A.sort(
+      A.map(items, (item, index) => [item, index] as const),
+      Order.combine(
+        Order.mapInput(Num.Order, ([item]: readonly [A, number]) =>
+          O.getOrElse(
+            A.findFirstIndex(view.columns, (column) => column.property === nameOf(item)),
+            () => view.columns.length
+          )
+        ),
+        Order.mapInput(Num.Order, ([, index]: readonly [A, number]) => index)
+      )
+    ),
+    ([item]) => item
+  )
+)
