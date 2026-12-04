@@ -12,11 +12,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
-import { Cursor } from "@beep/agent-record-model/Evidence"
 import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { T3Page, t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
+import { latestSessionPage } from "./WitnessPages.task.ts"
 
 /**
  * The parser version for captured T3 Code evidence.
@@ -70,15 +70,7 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
   )
   const failures = MutableList.takeAll(unread)
   if (!A.isReadonlyArrayNonEmpty(pages)) return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }
-  const initial = A.headNonEmpty(pages)
-  const latest = A.reduce(pages, initial, (selected, page) =>
-    Cursor.guards.Whole(page.segment.cursor) &&
-    (!Cursor.guards.Whole(selected.segment.cursor) ||
-      DateTime.isGreaterThan(page.segment.capturedAt, selected.segment.capturedAt))
-      ? page
-      : selected
-  )
-  const { thread } = latest
+  const { thread } = latestSessionPage(pages)
   const row = WitnessSession.make({
     session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
     writer: first.writer,
