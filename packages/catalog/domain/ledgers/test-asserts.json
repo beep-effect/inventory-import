@@ -18,5 +18,5 @@
   "packages/catalog/domain/test/TakeBackHosted.test.ts": 3,
   "packages/catalog/domain/test/Texts.property.test.ts": 3,
   "packages/catalog/domain/test/Upload.test.ts": 1,
-  "packages/catalog/domain/test/WaitedRows.test.ts": 2
+  "packages/catalog/domain/test/WaitedRows.test.ts": 1
 }

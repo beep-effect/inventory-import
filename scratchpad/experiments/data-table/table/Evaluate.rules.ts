@@ -64,7 +64,7 @@ export const readSelected =
     const byName = (name: string) =>
       O.match(readerOf(metadata, name), {
         onNone: () => (): O.Option<unknown> => O.none(),
-        onSome: (reader) => reader.get
+        onSome: (reader) => reader.value
       })
     return PropertySelector.match(selector, {
       Property: ({ apiName }) => byName(apiName),
@@ -138,8 +138,10 @@ const decodeOperands = (
   return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
 }
 
-// PROVISIONAL R13: the three text leaves fold both sides (case and accents ignored, `fold`); equality on text is
-// exact (a code), and the orderings on text use the sort's collator.
+// PROVISIONAL R13, not asked yet (how far text folds is one of the packet's open questions): it assumes the three
+// text leaves fold both sides (case and accents ignored, `fold`) and equality on text is exact (a code). The orderings
+// on text use the sort's collator: decisions/2026-12-04-text-sorts-in-the-persons-language.md decides the sort, and the
+// filter's orderings follow it (not asked).
 const textTest =
   (locale: string, test: (value: string, operand: string) => boolean) =>
   (candidate: unknown, operand: unknown): boolean =>

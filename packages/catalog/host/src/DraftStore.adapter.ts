@@ -14,16 +14,21 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
+
+import type { SQL } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, lt, notExists, or, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
+import { member } from "@inventory/access-host/Member.table"
+import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -37,12 +42,12 @@ import type { DecisionStep } from "@inventory/catalog-domain/Draft/values/Decisi
 import { latestChange } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import type { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
-import type { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import type { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import { DraftWrite, DraftWriteKind } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
@@ -54,15 +59,30 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importBatch } from "./ImportBatch.table.ts"
+import { importChange } from "./ImportChange.table.ts"
+import { importChunk } from "./ImportChunk.table.ts"
+import { importDecision } from "./ImportDecision.table.ts"
+import { importDecisionHistory } from "./ImportDecisionHistory.table.ts"
+import { importDraft } from "./ImportDraft.table.ts"
+import { importDraftFact } from "./ImportDraftFact.table.ts"
+import { importDraftTakenBack } from "./ImportDraftTakenBack.table.ts"
+import { importOutcome } from "./ImportOutcome.table.ts"
+import { importReplaced } from "./ImportReplaced.table.ts"
 import { ImportStoreD1 } from "./ImportStore.adapter.ts"
+import { importSuggestion } from "./ImportSuggestion.table.ts"
+import { importUpload } from "./ImportUpload.table.ts"
+import { importUploadChunk } from "./ImportUploadChunk.table.ts"
+import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
-type ScopeError = S.SchemaError | SqlError.SqlError
+type ScopeError = S.SchemaError | D1Error
 
 const uploadJson = S.fromJsonString(DraftStart.fields.activity)
 const factJson = S.fromJsonString(DraftFact)
@@ -76,6 +96,51 @@ class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
+
+declare namespace Scope {
+  /** `Scope` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly importId: string
+  }
+}
+
+class UploadAsked extends S.Opaque<UploadAsked, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: OrganizationId, importId: S.String, by: S.String }).pipe(
+    $I.annotate("UploadAsked", { description: "An unfinished upload of an import, by the member sending it" })
+  )
+) {}
+declare namespace UploadAsked {
+  /** `UploadAsked` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly importId: string
+    readonly by: string
+  }
+}
+
+class DraftAt extends S.Opaque<DraftAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.String,
+    importId: S.String,
+    place: InputPlace,
+    gate: S.OptionFromNullOr(S.String)
+  }).pipe(
+    $I.annotate("DraftAt", {
+      description:
+        "Where a write of the projection is: its organization, its import, the event it comes from, and the member whose upload a staging must find"
+    })
+  )
+) {}
+declare namespace DraftAt {
+  /** `DraftAt` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly place: InputPlace.Encoded
+    readonly gate: string | null
+  }
+}
 
 class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: OrganizationId }).pipe(
@@ -118,24 +183,26 @@ const noFile: DraftCompared = {
 }
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 const projection = "DraftRows"
+/** The tables a removal clears of the import's rows, each keyed by its organization and import. */
 const removedChildren = [
-  "importSuggestion",
-  "importDecision",
-  "importChunk",
-  "importChange",
-  "importOutcome",
-  "importReplaced",
-  "importBatch",
-  "importDraftFact",
-  "importDecisionHistory",
-  "importDraftTakenBack"
-]
+  importSuggestion,
+  importDecision,
+  importChunk,
+  importChange,
+  importOutcome,
+  importReplaced,
+  importBatch,
+  importDraftFact,
+  importDecisionHistory,
+  importDraftTakenBack
+] as const
+type ImportChild = (typeof removedChildren)[number]
 
 /** DraftStore over the D1 binding and today's staged-file, item and suggestion readers. */
 export const DraftStoreD1 = Layer.effect(
   DraftStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
     const { batch } = yield* D1
     const random = yield* SecureRandom.SecureRandom
     const imports = yield* ImportStore
@@ -146,11 +213,35 @@ export const DraftStoreD1 = Layer.effect(
     const findOwners = SqlSchema.findAll({
       Request: S.String,
       Result: OwnerRow,
-      execute: (id) => sql`SELECT o.id AS organizationId FROM organization o
-        WHERE EXISTS (SELECT 1 FROM importDraft d WHERE d.organizationId = o.id AND d.id = ${id})
-           OR EXISTS (SELECT 1 FROM projectionMarker m WHERE m.organizationId = o.id
-                        AND m.projection = ${projection} AND m.importId = ${id})
-        LIMIT 2`
+      execute: (id) =>
+        query((db) =>
+          db
+            .select({ organizationId: organization.id })
+            .from(organization)
+            .where(
+              or(
+                exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(importDraft)
+                    .where(and(eq(importDraft.organizationId, organization.id), eq(importDraft.id, id)))
+                ),
+                exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(projectionMarker)
+                    .where(
+                      and(
+                        eq(projectionMarker.organizationId, organization.id),
+                        eq(projectionMarker.projection, projection),
+                        eq(projectionMarker.importId, id)
+                      )
+                    )
+                )
+              )
+            )
+            .limit(2)
+        )
     })
     const findScope = Effect.fn("DraftStore.findScope")(function* (
       importId: ImportKey
@@ -160,7 +251,9 @@ export const DraftStoreD1 = Layer.effect(
         ? O.map(A.head(owners), ({ organizationId }) => Scope.make({ organizationId, importId }))
         : O.none()
     })
-    const startRow = D1.statement({
+    const draftOf = (r: Scope.Encoded) =>
+      and(eq(importDraft.organizationId, r.organizationId), eq(importDraft.id, r.importId))
+    const startRow = yield* Drizzle.statement({
       Request: Scope,
       Result: S.Array(
         S.Struct({ ...DraftStart.fields, organizationId: OrganizationId, activity: uploadJson }).pipe(
@@ -170,11 +263,18 @@ export const DraftStoreD1 = Layer.effect(
           })
         )
       ),
-      execute: (r) => sql`SELECT organizationId, fileName, needsAtStart, draftUploadJson AS activity
-        FROM importDraft WHERE organizationId = ${r.organizationId} AND id = ${r.importId}
-          AND draftUploadJson IS NOT NULL`
+      build: ({ request: r, db }) =>
+        db
+          .select({
+            organizationId: importDraft.organizationId,
+            fileName: importDraft.fileName,
+            needsAtStart: importDraft.needsAtStart,
+            activity: sql`${importDraft.draftUploadJson}`.as("activity")
+          })
+          .from(importDraft)
+          .where(and(draftOf(r), isNotNull(importDraft.draftUploadJson)))
     })
-    const decisions = D1.statement({
+    const decisions = yield* Drizzle.statement({
       Request: Scope,
       Result: S.Array(
         S.Struct(decisionColumns).pipe(
@@ -184,31 +284,72 @@ export const DraftStoreD1 = Layer.effect(
           })
         )
       ),
-      execute: (r) => sql`SELECT rowId AS row, decisionJson AS decision, draftHolds AS holds, decidedById AS "by"
-        FROM importDecision WHERE organizationId = ${r.organizationId} AND importId = ${r.importId}
-          AND draftHolds IS NOT NULL`
+      build: ({ request: r, db }) =>
+        db
+          .select({
+            row: sql`${importDecision.rowId}`.as("row"),
+            decision: sql`${importDecision.decisionJson}`.as("decision"),
+            holds: sql`${importDecision.draftHolds}`.as("holds"),
+            by: sql`${importDecision.decidedById}`.as("by")
+          })
+          .from(importDecision)
+          .where(
+            and(
+              eq(importDecision.organizationId, r.organizationId),
+              eq(importDecision.importId, r.importId),
+              isNotNull(importDecision.draftHolds)
+            )
+          )
     })
-    const parts = D1.statement({
+    const parts = yield* Drizzle.statement({
       Request: Scope,
       Result: S.Array(PartRow),
-      execute: (r) => sql`SELECT payload FROM importDraftTakenBack
-        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} ORDER BY rowid`
+      build: ({ request: r, db }) =>
+        db
+          .select({ payload: importDraftTakenBack.payload })
+          .from(importDraftTakenBack)
+          .where(
+            and(
+              eq(importDraftTakenBack.organizationId, r.organizationId),
+              eq(importDraftTakenBack.importId, r.importId)
+            )
+          )
+          // The order the parts were written in: no declared column holds it.
+          .orderBy(sql`rowid`)
     })
-    const currentPlace = D1.statement({
+    const currentPlace = yield* Drizzle.statement({
       Request: Scope,
       Result: S.Array(DraftPlace),
-      execute: (r) => sql`SELECT draftChange AS change, draftStanding AS standing FROM importDraft
-        WHERE organizationId = ${r.organizationId} AND id = ${r.importId}`
+      build: ({ request: r, db }) =>
+        db
+          .select({
+            change: sql`${importDraft.draftChange}`.as("change"),
+            standing: sql`${importDraft.draftStanding}`.as("standing")
+          })
+          .from(importDraft)
+          .where(draftOf(r))
     })
     const findFacts = SqlSchema.findAll({
       Request: Scope,
       Result: FactRow,
-      execute: (r) => sql`SELECT payload FROM importDraftFact
-        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = ${JournalKind.Enum.Fact} ORDER BY rowid`
+      execute: (r) =>
+        query((db) =>
+          db
+            .select({ payload: importDraftFact.payload })
+            .from(importDraftFact)
+            .where(
+              and(
+                eq(importDraftFact.organizationId, r.organizationId),
+                eq(importDraftFact.importId, r.importId),
+                eq(importDraftFact.kind, JournalKind.Enum.Fact)
+              )
+            )
+            .orderBy(sql`rowid`)
+        )
     })
 
     const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(
-      function* (importId: ImportKey): Effect.fn.Return<O.Option<string>, ScopeError | D1Error> {
+      function* (importId: ImportKey): Effect.fn.Return<O.Option<string>, ScopeError> {
         const scope = yield* findScope(importId)
         if (O.isNone(scope)) return O.none()
         const [rows] = yield* batch([startRow(scope.value)])
@@ -228,7 +369,7 @@ export const DraftStoreD1 = Layer.effect(
     )
 
     const read: DraftStoreShape["read"] = Effect.fn("DraftStore.read")(
-      function* (importId: ImportKey): Effect.fn.Return<DraftRead, ScopeError | D1Error> {
+      function* (importId: ImportKey): Effect.fn.Return<DraftRead, ScopeError> {
         const scope = yield* findScope(importId)
         if (O.isNone(scope)) return DraftRead.make({ start: O.none(), decisions: [], takenBack: [], place: asStaged })
         const r = scope.value
@@ -243,29 +384,57 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.read", during: "Read" })
     )
 
+    const uploadBy = (r: UploadAsked.Encoded) =>
+      and(
+        eq(importUpload.organizationId, r.organizationId),
+        eq(importUpload.id, r.importId),
+        eq(importUpload.actorId, r.by)
+      )
+    const upload = yield* Drizzle.statement({
+      Request: UploadAsked,
+      Result: S.Array(S.Struct({ ...Upload.fields, headJson: StagedHeadJson })),
+      build: ({ request: r, db }) =>
+        db
+          .select({
+            id: importUpload.id,
+            fileName: importUpload.fileName,
+            headJson: importUpload.headJson,
+            rowCount: importUpload.rowCount,
+            chunkCount: importUpload.chunkCount
+          })
+          .from(importUpload)
+          .where(uploadBy(r))
+    })
+    const uploadPieces = yield* Drizzle.statement({
+      Request: UploadAsked,
+      Result: S.Array(UploadPiece),
+      build: ({ request: r, db }) =>
+        db
+          .select({ rowsJson: importUploadChunk.rowsJson })
+          .from(importUploadChunk)
+          .innerJoin(
+            importUpload,
+            and(
+              eq(importUpload.organizationId, importUploadChunk.organizationId),
+              eq(importUpload.id, importUploadChunk.uploadId)
+            )
+          )
+          .where(
+            and(
+              eq(importUploadChunk.organizationId, r.organizationId),
+              eq(importUploadChunk.uploadId, r.importId),
+              eq(importUpload.actorId, r.by)
+            )
+          )
+          .orderBy(importUploadChunk.seq)
+    })
+
     const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
       readonly scope: Scope
       readonly by: string
     }): Effect.fn.Return<O.Option<StagedTable>, D1Error> {
-      const {
-        scope: { organizationId, importId },
-        by
-      } = input
-      const upload = D1.statement({
-        Request: S.Void,
-        Result: S.Array(S.Struct({ ...Upload.fields, headJson: StagedHeadJson })),
-        execute: () => sql`SELECT id, fileName, headJson, rowCount, chunkCount FROM importUpload
-          WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
-      })
-      const pieces = D1.statement({
-        Request: S.Void,
-        Result: S.Array(UploadPiece),
-        execute: () => sql`SELECT c.rowsJson FROM importUploadChunk c
-          JOIN importUpload u ON u.organizationId = c.organizationId AND u.id = c.uploadId
-          WHERE c.organizationId = ${organizationId} AND c.uploadId = ${importId} AND u.actorId = ${by}
-          ORDER BY c.seq`
-      })
-      const [uploads, chunks] = yield* batch([upload(undefined), pieces(undefined)])
+      const asked = UploadAsked.make({ ...input.scope, by: input.by })
+      const [uploads, chunks] = yield* batch([upload(asked), uploadPieces(asked)])
       const pending = A.head(uploads)
       if (O.isNone(pending)) return O.none()
       return O.some(
@@ -316,6 +485,13 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.compared", during: "Read" })
     )
 
+    const historyOf = (r: { readonly organizationId: string; readonly importId: string; readonly by: string }) =>
+      and(
+        eq(importDecisionHistory.organizationId, r.organizationId),
+        eq(importDecisionHistory.importId, r.importId),
+        eq(importDecisionHistory.memberId, r.by)
+      )
+
     const mySteps: DraftStoreShape["mySteps"] = dual(
       4,
       Effect.fn("DraftStore.mySteps")(
@@ -329,14 +505,20 @@ export const DraftStoreD1 = Layer.effect(
           const scope = yield* findScope(self)
           if (O.isNone(scope)) return []
           const { organizationId } = scope.value
-          const cursor = before === Infinity ? sql`` : sql`AND latestChange < ${before}`
+          const cursor = before === Infinity ? [] : [lt(importDecisionHistory.latestChange, before)]
           const limit = take === Infinity ? -1 : Math.min(Math.floor(take), Number.MAX_SAFE_INTEGER)
           const rows = yield* SqlSchema.findAll({
             Request: S.Void,
             Result: StepRow,
-            execute: () => sql`SELECT payload FROM importDecisionHistory
-            WHERE organizationId = ${organizationId} AND importId = ${self} AND memberId = ${by}
-              ${cursor} ORDER BY latestChange DESC, position LIMIT ${limit}`
+            execute: () =>
+              query((db) =>
+                db
+                  .select({ payload: importDecisionHistory.payload })
+                  .from(importDecisionHistory)
+                  .where(and(historyOf({ organizationId, importId: self, by }), ...cursor))
+                  .orderBy(desc(importDecisionHistory.latestChange), importDecisionHistory.position)
+                  .limit(limit)
+              )
           })(undefined)
           return A.map(rows, (row) => row.payload.entry)
         },
@@ -354,15 +536,387 @@ export const DraftStoreD1 = Layer.effect(
           const found = yield* SqlSchema.findOneOption({
             Request: S.Void,
             Result: StepRow,
-            execute: () => sql`SELECT payload FROM importDecisionHistory
-            WHERE organizationId = ${organizationId} AND importId = ${self} AND memberId = ${by}
-              AND changeNumber = ${change} ORDER BY position LIMIT 1`
+            execute: () =>
+              query((db) =>
+                db
+                  .select({ payload: importDecisionHistory.payload })
+                  .from(importDecisionHistory)
+                  .where(
+                    and(
+                      historyOf({ organizationId, importId: self, by }),
+                      eq(importDecisionHistory.changeNumber, change)
+                    )
+                  )
+                  .orderBy(importDecisionHistory.position)
+                  .limit(1)
+              )
           })(undefined)
           return O.flatMap(found, (row) => row.payload.under)
         },
         storageRefused({ step: "DraftStore.undoLevel", during: "Read" })
       )
     )
+
+    // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
+    // event handed twice writes once.
+    const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }): SQL =>
+      notExists(
+        db
+          .select({ one: sql`1` })
+          .from(projectionMarker)
+          .where(
+            and(
+              eq(projectionMarker.organizationId, at.organizationId),
+              eq(projectionMarker.projection, projection),
+              eq(projectionMarker.stream, at.place.stream),
+              eq(projectionMarker.seq, at.place.seq)
+            )
+          )
+      )
+    // The upload a member is still sending for this import.
+    const uploading = ({
+      db,
+      at,
+      by
+    }: {
+      readonly db: DrizzleBuilders
+      readonly at: DraftAt.Encoded
+      readonly by: string
+    }) =>
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(importUpload)
+          .where(uploadBy({ organizationId: at.organizationId, importId: at.importId, by }))
+      )
+    // A staging that must consume an unfinished upload is written only while the upload is there.
+    // Any other write is under no such condition: true.
+    const staging = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }): SQL =>
+      O.match(O.fromNullOr(at.gate), {
+        onNone: () => sql`1`,
+        onSome: (by) => uploading({ db, at, by })
+      })
+    const memberName = ({
+      db,
+      at,
+      by
+    }: {
+      readonly db: DrizzleBuilders
+      readonly at: DraftAt.Encoded
+      readonly by: string
+    }) =>
+      sql`(${db
+        .select({ name: member.name })
+        .from(member)
+        .where(and(eq(member.organizationId, at.organizationId), eq(member.id, by)))})`
+    const ofImport = <T extends ImportChild>({ table, at }: { readonly table: T; readonly at: DraftAt.Encoded }) =>
+      and(eq(table.organizationId, at.organizationId), eq(table.importId, at.importId))
+
+    const startDraft = yield* Drizzle.statement({
+      Request: S.Struct({
+        at: DraftAt,
+        now: D1Instant,
+        by: S.String,
+        fileName: DraftStart.fields.fileName,
+        needsAtStart: DraftStart.fields.needsAtStart,
+        activity: uploadJson
+      }),
+      Result: NoRows,
+      build: ({ request: r, db }) => {
+        const { at, by } = r
+        const fromUpload = uploadBy({ organizationId: at.organizationId, importId: at.importId, by })
+        return db
+          .insert(importDraft)
+          .select(
+            db
+              .select({
+                organizationId: sql`${at.organizationId}`.as("organizationId"),
+                id: sql`${at.importId}`.as("id"),
+                actorId: sql`${by}`.as("actorId"),
+                actorName: sql`${memberName({ db, at, by })}`.as("actorName"),
+                fileName: sql`${r.fileName}`.as("fileName"),
+                headJson: sql`COALESCE((${db
+                  .select({ headJson: importUpload.headJson })
+                  .from(importUpload)
+                  .where(fromUpload)}), '')`.as("headJson"),
+                rowCount: sql`COALESCE((${db
+                  .select({ rowCount: importUpload.rowCount })
+                  .from(importUpload)
+                  .where(fromUpload)}), 0)`.as("rowCount"),
+                status: sql`'Open'`.as("status"),
+                createdAt: sql`${r.now}`.as("createdAt"),
+                needsAtStart: sql`${r.needsAtStart}`.as("needsAtStart"),
+                draftUploadJson: sql`${r.activity}`.as("draftUploadJson")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(and(fresh({ db, at }), staging({ db, at })))
+          )
+          .onConflictDoUpdate({
+            target: [importDraft.organizationId, importDraft.id],
+            set: {
+              fileName: sql`excluded.fileName`,
+              needsAtStart: sql`excluded.needsAtStart`,
+              draftUploadJson: sql`excluded.draftUploadJson`
+            }
+          })
+      }
+    })
+    const moveChunks = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, by: S.String }),
+      Result: NoRows,
+      build: ({ request: { at, by }, db }) =>
+        db.insert(importChunk).select(
+          db
+            .select({
+              organizationId: importUploadChunk.organizationId,
+              importId: importUploadChunk.uploadId,
+              seq: importUploadChunk.seq,
+              rowsJson: importUploadChunk.rowsJson
+            })
+            .from(importUploadChunk)
+            .where(
+              and(
+                eq(importUploadChunk.organizationId, at.organizationId),
+                eq(importUploadChunk.uploadId, at.importId),
+                uploading({ db, at, by }),
+                fresh({ db, at })
+              )
+            )
+        )
+    })
+    const dropChunks = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, by: S.String }),
+      Result: NoRows,
+      build: ({ request: { at, by }, db }) =>
+        db
+          .delete(importUploadChunk)
+          .where(
+            and(
+              eq(importUploadChunk.organizationId, at.organizationId),
+              eq(importUploadChunk.uploadId, at.importId),
+              uploading({ db, at, by }),
+              fresh({ db, at })
+            )
+          )
+    })
+    const dropUpload = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, by: S.String }),
+      Result: NoRows,
+      build: ({ request: { at, by }, db }) =>
+        db
+          .delete(importUpload)
+          .where(and(uploadBy({ organizationId: at.organizationId, importId: at.importId, by }), fresh({ db, at })))
+    })
+    const auditFields = {
+      now: D1Instant,
+      action: S.String,
+      detail: S.String,
+      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+    }
+    const insertLine = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, id: S.String, by: S.String, ...auditFields }),
+      Result: NoRows,
+      build: ({ request: r, db }) =>
+        db.insert(activity).select(
+          db
+            .select({
+              organizationId: sql`${r.at.organizationId}`.as("organizationId"),
+              id: sql`${r.id}`.as("id"),
+              actorId: sql`${r.by}`.as("actorId"),
+              actorName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("actorName"),
+              action: sql`${r.action}`.as("action"),
+              detail: sql`${r.detail}`.as("detail"),
+              createdAt: sql`${r.now}`.as("createdAt"),
+              fact: sql`${r.fact}`.as("fact")
+            })
+            .from(sql`(SELECT 1)`)
+            .where(and(fresh({ db, at: r.at }), staging({ db, at: r.at })))
+        )
+    })
+    // A match's line is keyed by the match itself (`matchedLineId`) and kept by that key alone, not by this write's
+    // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name comes named:
+    // the one the match recorded at the press, else the member record's when DraftRows wrote it, or "A former member".
+    const insertMatchedLine = yield* Drizzle.statement({
+      Request: S.Struct({ organizationId: S.String, id: S.String, by: S.String, byName: S.String, ...auditFields }),
+      Result: NoRows,
+      build: ({ request: r, db }) =>
+        db
+          .insert(activity)
+          .values({
+            organizationId: r.organizationId,
+            id: r.id,
+            actorId: r.by,
+            actorName: r.byName,
+            action: r.action,
+            detail: r.detail,
+            createdAt: r.now,
+            fact: r.fact
+          })
+          .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
+    })
+    const writeDecision = yield* Drizzle.statement({
+      Request: S.Struct({ ...decisionColumns, at: DraftAt, now: D1Instant }),
+      Result: NoRows,
+      build: ({ request: r, db }) =>
+        db
+          .insert(importDecision)
+          .select(
+            db
+              .select({
+                organizationId: sql`${r.at.organizationId}`.as("organizationId"),
+                importId: sql`${r.at.importId}`.as("importId"),
+                rowId: sql`${r.row}`.as("rowId"),
+                decisionJson: sql`${r.decision}`.as("decisionJson"),
+                decidedById: sql`${r.by}`.as("decidedById"),
+                decidedByName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("decidedByName"),
+                updatedAt: sql`${r.now}`.as("updatedAt"),
+                draftHolds: sql`${r.holds}`.as("draftHolds")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(fresh({ db, at: r.at }))
+          )
+          .onConflictDoUpdate({
+            target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
+            set: {
+              decisionJson: sql`excluded.decisionJson`,
+              decidedById: sql`excluded.decidedById`,
+              decidedByName: sql`excluded.decidedByName`,
+              updatedAt: sql`excluded.updatedAt`,
+              draftHolds: sql`excluded.draftHolds`
+            }
+          })
+    })
+    const journal = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, position: S.Int, entry: JournalEntry }),
+      Result: NoRows,
+      build: ({ request: { at, position, entry }, db }) =>
+        db.insert(importDraftFact).select(
+          db
+            .select({
+              organizationId: sql`${at.organizationId}`.as("organizationId"),
+              importId: sql`${at.importId}`.as("importId"),
+              kind: sql`${entry.kind}`.as("kind"),
+              stream: sql`${at.place.stream}`.as("stream"),
+              seq: sql`${at.place.seq}`.as("seq"),
+              position: sql`${position}`.as("position"),
+              payload: sql`${entry.payload}`.as("payload")
+            })
+            .from(sql`(SELECT 1)`)
+            .where(and(fresh({ db, at }), staging({ db, at })))
+        )
+    })
+    const insertPart = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, payload: partJson }),
+      Result: NoRows,
+      build: ({ request: { at, payload }, db }) =>
+        db
+          .insert(importDraftTakenBack)
+          .select(
+            db
+              .select({
+                organizationId: sql`${at.organizationId}`.as("organizationId"),
+                importId: sql`${at.importId}`.as("importId"),
+                payload: sql`${payload}`.as("payload")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(fresh({ db, at }))
+          )
+          .onConflictDoNothing({
+            target: [importDraftTakenBack.organizationId, importDraftTakenBack.importId, importDraftTakenBack.payload]
+          })
+    })
+    const erase = (table: ImportChild) =>
+      Drizzle.statement({
+        Request: DraftAt,
+        Result: NoRows,
+        build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
+      })
+    const eraseHistory = yield* erase(importDecisionHistory)
+    const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
+    const clearDecision = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, row: S.String }),
+      Result: NoRows,
+      build: ({ request: { at, row }, db }) =>
+        db
+          .delete(importDecision)
+          .where(
+            and(
+              ofImport({ table: importDecision, at }),
+              eq(importDecision.rowId, row),
+              isNotNull(importDecision.draftHolds),
+              fresh({ db, at })
+            )
+          )
+    })
+    const insertStep = yield* Drizzle.statement({
+      Request: S.Struct({
+        at: DraftAt,
+        position: S.Int,
+        by: S.String,
+        change: S.Int,
+        latest: S.Int,
+        payload: stepJson
+      }),
+      Result: NoRows,
+      build: ({ request: r, db }) =>
+        db.insert(importDecisionHistory).select(
+          db
+            .select({
+              organizationId: sql`${r.at.organizationId}`.as("organizationId"),
+              importId: sql`${r.at.importId}`.as("importId"),
+              position: sql`${r.position}`.as("position"),
+              memberId: sql`${r.by}`.as("memberId"),
+              changeNumber: sql`${r.change}`.as("changeNumber"),
+              latestChange: sql`${r.latest}`.as("latestChange"),
+              payload: sql`${r.payload}`.as("payload")
+            })
+            .from(sql`(SELECT 1)`)
+            .where(fresh({ db, at: r.at }))
+        )
+    })
+    const placeDraft = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, standing: DraftPlace }),
+      Result: NoRows,
+      build: ({ request: { at, standing }, db }) =>
+        db
+          .update(importDraft)
+          .set({ draftChange: standing.change, draftStanding: standing.standing })
+          .where(
+            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
+          )
+    })
+    const removeDraft = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .delete(importDraft)
+          .where(
+            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
+          )
+    })
+    const mark = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .insert(projectionMarker)
+          .values({
+            organizationId: at.organizationId,
+            projection,
+            stream: at.place.stream,
+            seq: at.place.seq,
+            importId: at.importId
+          })
+          .onConflictDoNothing({
+            target: [
+              projectionMarker.organizationId,
+              projectionMarker.projection,
+              projectionMarker.stream,
+              projectionMarker.seq
+            ]
+          })
+    })
 
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (
       input: DraftWrite
@@ -377,151 +931,78 @@ export const DraftStoreD1 = Layer.effect(
           Invariant.make({ message: `DraftRows cannot resolve the organization of ${importId}` })
         )
       const { organizationId } = scope.value
-      const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
-                          AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-      const at = yield* DateTime.now
-      const pending = (query: Statement.Statement<unknown>) =>
-        D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
-      const memberName = (by: string) =>
-        sql`(SELECT name FROM member WHERE organizationId = ${organizationId} AND id = ${by})`
-      const uploading = (by: string) => sql`SELECT 1 FROM importUpload
-        WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
-      // A staging that must consume an unfinished upload is written only while the upload is there.
-      const stageGate = DraftWriteKind.match(input.kind, {
-        Staged: ({ start: one, fromUpload }) => (fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``),
-        Acted: () => sql``,
-        Reopened: () => sql``,
-        Removed: () => sql``
+      const at = DraftAt.make({
+        organizationId,
+        importId,
+        place,
+        gate: DraftWriteKind.match(input.kind, {
+          Staged: ({ start: one, fromUpload }) => (fromUpload ? O.some(one.activity.by) : O.none()),
+          Acted: () => O.none(),
+          Reopened: () => O.none(),
+          Removed: () => O.none()
+        })
       })
-      const startDraft = (start: DraftStart) =>
-        D1.statement({
-          Request: S.Struct({ at: D1Instant, activity: uploadJson }),
-          Result: NoRows,
-          execute: ({ at, activity }) => sql`INSERT INTO importDraft
-          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, needsAtStart, draftUploadJson)
-          SELECT ${organizationId}, ${importId}, ${start.activity.by}, ${memberName(start.activity.by)}, ${start.fileName},
-            COALESCE((SELECT u.headJson FROM importUpload u WHERE u.organizationId = ${organizationId}
-              AND u.id = ${importId} AND u.actorId = ${start.activity.by}), ''),
-            COALESCE((SELECT u.rowCount FROM importUpload u WHERE u.organizationId = ${organizationId}
-              AND u.id = ${importId} AND u.actorId = ${start.activity.by}), 0),
-            'Open', ${at}, ${start.needsAtStart}, ${activity}
-          WHERE ${fresh} ${stageGate}
-          ON CONFLICT (organizationId, id) DO UPDATE SET
-            fileName = excluded.fileName, needsAtStart = excluded.needsAtStart, draftUploadJson = excluded.draftUploadJson`
-        })({ at, activity: start.activity })
-      const moveUpload = (start: DraftStart) => {
-        const pendingUpload = sql`EXISTS (${uploading(start.activity.by)})`
-        return [
-          pending(sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
-            SELECT organizationId, uploadId, seq, rowsJson FROM importUploadChunk
-            WHERE organizationId = ${organizationId} AND uploadId = ${importId} AND ${pendingUpload} AND ${fresh}`),
-          pending(sql`DELETE FROM importUploadChunk WHERE organizationId = ${organizationId}
-            AND uploadId = ${importId} AND ${pendingUpload} AND ${fresh}`),
-          pending(sql`DELETE FROM importUpload WHERE organizationId = ${organizationId}
-            AND id = ${importId} AND actorId = ${start.activity.by} AND ${fresh}`)
-        ]
-      }
-      const auditFields = {
-        at: D1Instant,
-        action: S.String,
-        detail: S.String,
-        fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
-      }
+      const now = yield* DateTime.now
       const line = Effect.fnUntraced(function* (
-        activity: DraftUploadActivity | DraftActivity
+        entry: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* D1.statement({
-          Request: S.Struct(auditFields),
-          Result: NoRows,
-          execute: ({ at, action, detail, fact }) => sql`INSERT INTO activity
-          (organizationId, id, actorId, actorName, action, detail, createdAt, fact)
-          SELECT ${organizationId}, ${id}, ${activity.by}, ${memberName(activity.by)}, ${action}, ${detail}, ${at}, ${fact}
-          WHERE ${fresh} ${stageGate}`
-        })({ at, ...auditColumns(activity), fact: activity.fact })
+        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact })
       })
-      // A match's line is keyed by the match itself (`matchedLineId`) and kept by that key alone, not by this write's
-      // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name comes named:
-      // the one the match recorded at the press, else the member record's when DraftRows wrote it, or "A former member".
-      const matchedLine = (line: DraftMatchActivity) =>
-        D1.statement({
-          Request: S.Struct(auditFields),
-          Result: NoRows,
-          execute: ({ at, action, detail, fact }) => sql`INSERT INTO activity
-          (organizationId, id, actorId, actorName, action, detail, createdAt, fact)
-          VALUES (${organizationId}, ${line.id}, ${line.by},
-            ${line.byName},
-            ${action}, ${detail}, ${at}, ${fact})
-          ON CONFLICT (organizationId, id) DO NOTHING`
-        })({ at, ...auditColumns(line), fact: line.fact })
-      const writeDecision = D1.statement({
-        Request: S.Struct({ ...decisionColumns, at: D1Instant }),
-        Result: NoRows,
-        execute: (r) => sql`INSERT INTO importDecision
-          (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt, draftHolds)
-          SELECT ${organizationId}, ${importId}, ${r.row}, ${r.decision}, ${r.by}, ${memberName(r.by)}, ${r.at}, ${r.holds}
-          WHERE ${fresh}
-          ON CONFLICT (organizationId, importId, rowId) DO UPDATE SET
-            decisionJson = excluded.decisionJson, decidedById = excluded.decidedById,
-            decidedByName = excluded.decidedByName, updatedAt = excluded.updatedAt, draftHolds = excluded.draftHolds`
-      })
-      const journal = (position: number) =>
-        D1.statement({
-          Request: JournalEntry,
-          Result: NoRows,
-          execute: ({ kind, payload }) => sql`INSERT INTO importDraftFact
-        (organizationId, importId, kind, stream, seq, position, payload)
-        SELECT ${organizationId}, ${importId}, ${kind}, ${place.stream}, ${place.seq}, ${position}, ${payload}
-        WHERE ${fresh} ${stageGate}`
-        })
-      const insertPart = D1.statement({
-        Request: partJson,
-        Result: NoRows,
-        execute: (payload) => sql`INSERT INTO importDraftTakenBack (organizationId, importId, payload)
-          SELECT ${organizationId}, ${importId}, ${payload} WHERE ${fresh}
-          ON CONFLICT (organizationId, importId, payload) DO NOTHING`
-      })
-      const erase = (table: string) =>
-        pending(sql`DELETE FROM ${sql(table)}
-        WHERE organizationId = ${organizationId} AND importId = ${importId} AND ${fresh}`)
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
-        ...A.map(A.fromOption(start), startDraft),
+        ...A.map(A.fromOption(start), (one) =>
+          startDraft({
+            at,
+            now,
+            by: one.activity.by,
+            fileName: one.fileName,
+            needsAtStart: one.needsAtStart,
+            activity: one.activity
+          })
+        ),
         ...A.map(draftLines, line),
-        ...A.map(input.matched, matchedLine),
-        ...A.map(input.facts, (payload, position) => journal(position)({ kind: JournalKind.Enum.Fact, payload })),
-        ...A.map(input.history, (payload, position) => journal(position)({ kind: JournalKind.Enum.Act, payload })),
-        ...A.map(input.decisions, (row) => writeDecision({ ...row, at })),
-        ...A.map(input.cleared, (row) =>
-          pending(sql`DELETE FROM importDecision
-          WHERE organizationId = ${organizationId} AND importId = ${importId} AND rowId = ${row}
-            AND draftHolds IS NOT NULL AND ${fresh}`)
+        ...A.map(input.matched, (matched) =>
+          insertMatchedLine({
+            organizationId,
+            id: matched.id,
+            by: matched.by,
+            byName: matched.byName,
+            now,
+            ...auditColumns(matched),
+            fact: matched.fact
+          })
         ),
-        ...A.map(input.takenBack, insertPart),
-        erase("importDecisionHistory"),
+        ...A.map(input.facts, (payload, position) =>
+          journal({ at, position, entry: { kind: JournalKind.Enum.Fact, payload } })
+        ),
+        ...A.map(input.history, (payload, position) =>
+          journal({ at, position, entry: { kind: JournalKind.Enum.Act, payload } })
+        ),
+        ...A.map(input.decisions, (row) => writeDecision({ ...row, at, now })),
+        ...A.map(input.cleared, (row) => clearDecision({ at, row })),
+        ...A.map(input.takenBack, (payload) => insertPart({ at, payload })),
+        eraseHistory(at),
         ...A.map(input.decisionHistory, (entry, position) =>
-          D1.statement({
-            Request: stepJson,
-            Result: NoRows,
-            execute: (payload) => sql`INSERT INTO importDecisionHistory
-            (organizationId, importId, position, memberId, changeNumber, latestChange, payload)
-            SELECT ${organizationId}, ${importId}, ${position}, ${entry.by}, ${entry.entry.change},
-              ${latestChange(entry.entry)}, ${payload} WHERE ${fresh}`
-          })(entry)
+          insertStep({
+            at,
+            position,
+            by: entry.by,
+            change: entry.entry.change,
+            latest: latestChange(entry.entry),
+            payload: entry
+          })
         ),
-        pending(sql`UPDATE importDraft SET draftChange = ${input.at.change}, draftStanding = ${input.at.standing}
-          WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`),
+        placeDraft({ at, standing: input.at }),
         ...(DraftWriteKind.guards.Removed(input.kind)
-          ? [
-              ...A.map(removedChildren, erase),
-              pending(sql`DELETE FROM importDraft
-                WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`)
-            ]
+          ? [...A.map(eraseChildren, (eraseOne) => eraseOne(at)), removeDraft(at)]
           : []),
-        ...A.flatMap(A.fromOption(start), moveUpload),
-        pending(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
-          VALUES (${organizationId}, ${projection}, ${place.stream}, ${place.seq}, ${importId})
-          ON CONFLICT (organizationId, projection, stream, seq) DO NOTHING`)
+        ...A.flatMap(A.fromOption(start), (one) => [
+          moveChunks({ at, by: one.activity.by }),
+          dropChunks({ at, by: one.activity.by }),
+          dropUpload({ at, by: one.activity.by })
+        ]),
+        mark(at)
       ])
     })
 
@@ -534,4 +1015,4 @@ export const DraftStoreD1 = Layer.effect(
 
     return DraftStore.of({ organizationOf, facts, compared, read, write, mySteps, undoLevel })
   })
-).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)))
+).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)), Layer.provide(Drizzle.layer))

@@ -16,9 +16,13 @@ import type { OneValueOperator, SeveralValueOperator } from "./Condition.ts"
 import { Condition as ConditionSchema } from "./Condition.ts"
 import { toFilter } from "./QueryEdit.rules.ts"
 import type { AddressEntry } from "./TableAddress.ts"
-import { readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
+import { FormatChoiceId } from "./FormatChoice.ts"
+import { columnFormats } from "./FormatChoice.rules.ts"
+import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
-import { hideColumn, initialView } from "./TableView.rules.ts"
+import { groupableColumns } from "./Group.rules.ts"
+import { chooseTotal, groupRowsBy, hideColumn, initialView, switchCoverage, toggleGroup } from "./TableView.rules.ts"
+import { calculationsOf } from "./TotalChoice.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
@@ -139,13 +143,16 @@ describe("a table's query in the address", () => {
       page
     )
     expect([read.refused, sameQuery(read.value, query({ chips: [several("category", "IsAnyOf", ["Supplies"])] }))]).toEqual([
-      ['joinOperator: "xor"', "where: not base64url", 'quantityOnHand: "lots" is not a Integer'],
+      ['joinOperator: "xor"', "where: not base64url", 'quantityOnHand: "lots" is not an Integer'],
       true
     ])
+    // The article follows the type's name.
+    expect(readQuery([["unitCost", "lt.cheap"]], page).refused).toEqual(['unitCost: "cheap" is not a Decimal'])
   })
 
-  it.effect("reads back every query of the menu's conditions it wrote, in compact keys", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back every query of the menu's conditions it wrote, in compact keys",
+    Effect.fnUntraced(function* () {
       const indexOf = (count: number) => S.Int.check(S.isBetween({ minimum: 0, maximum: count - 1 }))
       const indexes = Arbitrary.schema(indexOf(pool.length).pipe(S.Array))
       const sortKeys = Arbitrary.schema(S.Tuple([indexOf(sortable.length), S.Literals(["Asc", "Desc", "None"])]).pipe(S.Array))
@@ -177,8 +184,9 @@ describe("a table's query in the address", () => {
     })
   )
 
-  it.effect("reads back any query at all it wrote, or refuses by name what the table does not hold", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back any query at all it wrote, or refuses by name what the table does not hold",
+    Effect.fnUntraced(function* () {
       const notHeld = ["is not a column of this table", "cannot be sorted", "is not one of its values", "is after"]
       const result = yield* Arbitrary.checkEffect(Arbitrary.schema(TableQuery), (asked) => {
         const back = readQuery(writeQuery(asked, beside), beside)
@@ -239,14 +247,41 @@ describe("a table's query in the address", () => {
 
 describe("a table's view in the address", () => {
   const base = initialView(itemsLayout, 1440 - 255, 74)
-  const options = { prefix: "", base }
+  const formats = columnFormats(columns)
+  const options = { prefix: "", base, formats }
+  const choose = (view: TableView, property: string, id: O.Option<string>) =>
+    TableView.make({
+      columns: A.map(view.columns, (column) =>
+        column.property === property ? ColumnView.make({ ...column, format: O.map(id, FormatChoiceId.make) }) : column
+      )
+    })
 
   it("writes nothing for the view the table opened with, and the hidden and held columns when they differ", () => {
     const hidden = hideColumn(base, name("sku"))
     expect([writeView(base, options), writeView(hidden, options)]).toEqual([
       [],
-      [["hide", "sku,reorderPoint,lotTracked,tags,firstReceivedOn,dimensions,createdAt"]]
+      [["hide", "sku,reorderPoint,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,createdAt"]]
     ])
+  })
+
+  it("keeps writing show while the view only shows columns it opened hidden, whichever control changed the view", () => {
+    // Opened at ?show=reorderPoint,firstReceivedOn, then a format chosen from a heading's menu.
+    const opened = readView([["show", "reorderPoint,firstReceivedOn"]], options)
+    expect(opened.refused).toEqual([])
+    const formatted = choose(opened.value, "quantityOnHand", O.some("Number.Scale.Thousands"))
+    expect(writeView(formatted, options)).toEqual([
+      ["show", "reorderPoint,firstReceivedOn"],
+      ["format", "quantityOnHand.Number.Scale.Thousands"]
+    ])
+    expect(readView(writeView(formatted, options), options).value).toEqual(formatted)
+  })
+
+  it("writes no empty key: every column shown again is written as the columns shown that it opened hidden", () => {
+    const shown = TableView.make({
+      columns: A.map(base.columns, (column) => ColumnView.make({ ...column, hidden: false }))
+    })
+    expect(writeView(shown, options)).toEqual([["show", "reorderPoint,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,createdAt"]])
+    expect(readView(writeView(shown, options), options).value).toEqual(shown)
   })
 
   it("refuses a column the table does not have", () => {
@@ -254,10 +289,72 @@ describe("a table's view in the address", () => {
     expect(read.refused).toEqual(['hide: no column "nope"', 'pin: "name.middle"'])
   })
 
-  it.effect("reads back every view it wrote", () =>
-    Effect.gen(function* () {
+  it("writes a chosen format as its column and id, reads it back, and writes no key once it is cleared", () => {
+    const thousands = choose(base, "quantityOnHand", O.some("Number.Scale.Thousands"))
+    const dated = choose(thousands, "firstReceivedOn", O.some("Date.DateFormatDate"))
+    expect(writeView(dated, options)).toEqual([
+      ["format", "quantityOnHand.Number.Scale.Thousands,firstReceivedOn.Date.DateFormatDate"]
+    ])
+    expect(readView(writeView(dated, options), options)).toEqual({ value: dated, refused: [] })
+    const cleared = choose(dated, "quantityOnHand", O.none())
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(dated, options)]
+    const once = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(once).toEqual([["q", "x"], ["format", "firstReceivedOn.Date.DateFormatDate"]])
+    const twice = replaceOwned(once, ownsViewKey(""), writeView(choose(cleared, "firstReceivedOn", O.none()), options))
+    expect(twice).toEqual([["q", "x"]])
+    expect(readView(twice, options).value).toEqual(base)
+  })
+
+  it("refuses a format of no column, or one its column does not offer, and reads the rest", () => {
+    const read = readView(
+      [["format", "nope.Number.Standard,sku.Number.Standard,quantityOnHand.Number.Bogus,unitCost.Number.Currency.Compact"]],
+      options
+    )
+    expect(read.refused).toEqual([
+      'format: no column "nope"',
+      'format: "sku.Number.Standard" is not a format of sku',
+      'format: "quantityOnHand.Number.Bogus" is not a format of quantityOnHand'
+    ])
+    expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency.Compact")))
+  })
+
+  // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md
+  it("refuses a choice a column that reads a unit no longer lists, as any choice it does not offer", () => {
+    const read = readView([["format", "quantityOnHand.Number.Ratio.Percentage,reorderPoint.Number.Ratio.BasisPoints"]], options)
+    expect(read.refused).toEqual([
+      'format: "quantityOnHand.Number.Ratio.Percentage" is not a format of quantityOnHand',
+      'format: "reorderPoint.Number.Ratio.BasisPoints" is not a format of reorderPoint'
+    ])
+    expect(read.value).toEqual(base)
+  })
+
+  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
+  it("keeps Active's and Lot tracked's declared words in the address and reads them back", () => {
+    const chosen = choose(choose(base, "isActive", O.some("Boolean.Words")), "lotTracked", O.some("Boolean.Words"))
+    expect(writeView(chosen, options)).toEqual([["format", "isActive.Boolean.Words,lotTracked.Boolean.Words"]])
+    expect(readView(writeView(chosen, options), options)).toEqual({ value: chosen, refused: [] })
+  })
+
+  it("reads a link written before formats as it read then", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["pin", "name.start"]]
+    expect(readView(old, options)).toEqual(readView(old, { prefix: "", base }))
+  })
+
+  it.effect(
+    "reads back every view it wrote",
+    Effect.fnUntraced(function* () {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
-      const changes = Arbitrary.schema(S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None"])]).pipe(S.Array))
+      const changes = Arbitrary.schema(
+        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
+          S.Array
+        )
+      )
+      // The column's k-th choice, if its catalogue has one.
+      const nth = (property: string, k: number) =>
+        O.flatMap(
+          A.findFirst(formats, (column) => column.property === property),
+          (column) => A.get(column.choices, k)
+        )
       const views = Arbitrary.map(changes, (list) =>
         TableView.make({
           columns: A.map(base.columns, (column, index) =>
@@ -268,7 +365,13 @@ describe("a table's view in the address", () => {
                 ColumnView.make({
                   ...now,
                   hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin
+                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin,
+                  format:
+                    change === "Default"
+                      ? O.none()
+                      : change === "Format0" || change === "Format1" || change === "Format5"
+                        ? O.orElse(nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5), () => now.format)
+                        : now.format
                 })
             )
           )
@@ -276,11 +379,142 @@ describe("a table's view in the address", () => {
       )
       const json = S.encodeResult(TableView.pipe(S.fromJsonString))
       const encode = (view: TableView) => json(view).pipe(Result.getSuccess, O.getOrUndefined)
+      // No held column writes no key, so it reads back as the opened view's held columns (`listKey`).
+      const expected = (view: TableView) =>
+        TableView.make({
+          columns: A.map(view.columns, (column, index) =>
+            ColumnView.make({
+              ...column,
+              pin: A.some(view.columns, (found) => found.pin !== "None")
+                ? column.pin
+                : O.getOrElse(A.get(base.columns, index), () => column).pin
+            })
+          )
+        })
       const result = yield* Arbitrary.checkEffect(views, (view) => {
         const back = readView(writeView(view, options), options)
-        return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(view)
+        return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(expected(view))
       }, { runs: 200 })
       passed(result)
     })
   )
+})
+
+describe("the totals row's choices in the address", () => {
+  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const totals = A.map(columns, (column) => ({
+    property: column.property.name,
+    calculations: calculationsOf(column.metrics)
+  }))
+  const options = { prefix: "", base, formats: columnFormats(columns), totals }
+
+  it("writes a calculation as its column and name, the coverage line as on, and reads both back", () => {
+    const summed = chooseTotal(chooseTotal(base, name("unitCost"), O.some("Sum")), name("firstReceivedOn"), O.some("Median"))
+    const covered = switchCoverage(summed)
+    expect(writeView(covered, options)).toEqual([
+      ["total", "unitCost.Sum,firstReceivedOn.Median"],
+      ["coverage", "on"]
+    ])
+    expect(readView(writeView(covered, options), options)).toEqual({ value: covered, refused: [] })
+  })
+
+  it("writes no key once each is cleared, keeping the others in place", () => {
+    const chosen = switchCoverage(chooseTotal(base, name("unitCost"), O.some("Avg")))
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(chosen, options)]
+    const cleared = switchCoverage(chooseTotal(chosen, name("unitCost"), O.none()))
+    const after = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(after).toEqual([["q", "x"]])
+    expect(readView(after, options).value).toEqual(base)
+  })
+
+  it("reads an address written before the totals row as it read it", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["format", "quantityOnHand.Number.Scale.Thousands"]]
+    const read = readView(old, options)
+    expect(read.refused).toEqual([])
+    expect([read.value.coverage, A.every(read.value.columns, (column) => O.isNone(column.total))]).toEqual([false, true])
+  })
+
+  it("refuses a calculation of no column, one its column does not offer, or another coverage, and reads the rest", () => {
+    const read = readView(
+      [
+        ["total", "nope.Sum,name.Sum,unitCost.Bogus,quantityOnHand.Median"],
+        ["coverage", "yes"]
+      ],
+      options
+    )
+    expect(read.refused).toEqual([
+      'total: no column "nope"',
+      'total: "name.Sum" is not a calculation of name',
+      'total: "unitCost.Bogus" is not a calculation of unitCost',
+      'coverage: "yes"'
+    ])
+    expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
+  })
+
+  it("refuses a second calculation for a column, keeping the first, and a second format too", () => {
+    const read = readView(
+      [
+        ["total", "unitCost.Avg,unitCost.Sum"],
+        ["format", "quantityOnHand.Number.Scale.Thousands,quantityOnHand.Number.Standard"]
+      ],
+      options
+    )
+    expect(read.refused).toEqual([
+      'format: "quantityOnHand.Number.Standard" is a second format of quantityOnHand',
+      'total: "unitCost.Sum" is a second calculation of unitCost'
+    ])
+    expect(O.flatMap(A.findFirst(read.value.columns, (column) => column.property === "unitCost"), (column) => column.total)).toEqual(
+      O.some("Avg")
+    )
+  })
+})
+
+describe("grouping in the address", () => {
+  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const options = { prefix: "", base, groupable: groupableColumns(columns) }
+
+  it("offers grouping on every column of a scalar type, never on a list or a group of fields", () => {
+    expect(options.groupable).not.toContain("tags")
+    expect(options.groupable).not.toContain("vendors")
+    expect(options.groupable).not.toContain("dimensions")
+    expect(options.groupable).toEqual(expect.arrayContaining(["category", "uom", "unitCost", "createdAt", "isActive"]))
+  })
+
+  it("writes the grouping and the closed groups, each path quoted as one item, and reads them back", () => {
+    const grouped = groupRowsBy(base, [name("category"), name("uom")])
+    const closed = toggleGroup(toggleGroup(toggleGroup(grouped, ["Supplies"]), ["Packaging", "BX"]), ["Supplies", ""])
+    const written = writeView(closed, options)
+    expect(written).toEqual([
+      ["group", "category,uom"],
+      ["closed", 'Supplies,"Packaging,BX","Supplies,"""""']
+    ])
+    expect(readView(written, options)).toEqual({ value: closed, refused: [] })
+  })
+
+  it("writes no key once the grouping is cleared, and clearing it opens every group", () => {
+    const closed = toggleGroup(groupRowsBy(base, [name("category")]), ["Supplies"])
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(closed, options)]
+    const cleared = groupRowsBy(closed, [])
+    expect(cleared.closed).toEqual([])
+    const after = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(after).toEqual([["q", "x"]])
+    expect(readView(after, options).value).toEqual(base)
+  })
+
+  it("refuses a list, a group of fields, no column and a column twice, and keeps the rest", () => {
+    const read = readView([["group", "tags,dimensions,nope,category,category"]], options)
+    expect(read.refused).toEqual([
+      'group: rows are not grouped by "tags" (a list or a group of fields)',
+      'group: rows are not grouped by "dimensions" (a list or a group of fields)',
+      'group: no column "nope"',
+      'group: "category" twice'
+    ])
+    expect(read.value.groupBy).toEqual(["category"])
+  })
+
+  it("reads an address written before grouping as it read it", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["coverage", "on"]]
+    const read = readView(old, options)
+    expect([read.refused, read.value.groupBy, read.value.closed]).toEqual([[], [], []])
+  })
 })

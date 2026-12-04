@@ -39,6 +39,21 @@ const throughDigits = (format: Intl.NumberFormat, value: BigDecimal.BigDecimal):
   return isNumericText(digits) ? format.format(digits) : digits
 }
 
+// Money with every decimal a total holds: a median between two costs keeps the fifth decimal its halving gave.
+const moneyTotal = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20
+})
+
+/**
+ * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$0.00015".
+ *
+ * @category formatting
+ */
+export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => throughDigits(moneyTotal, value)
+
 /**
  * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
  *
@@ -52,6 +67,15 @@ export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigi
  * @category formatting
  */
 export const formatWhole = (value: number | bigint): string => plain.format(value)
+
+/**
+ * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it: "1,204".
+ *
+ * @category formatting
+ */
+// PT5, not asked: a count is a number of rows, not a value of the column, so it is drawn as a plain whole number with
+// thousands separators, never in the column's format: 155, not $155.00 nor 155 EA.
+export const formatCount = (count: number): string => formatWhole(count)
 
 /**
  * The fewest digits that read back as the same single-precision number: 1.100000023841858 held in a float is the 1.1

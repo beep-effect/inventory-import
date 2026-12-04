@@ -9,7 +9,12 @@
 import type * as SqlClient from "effect/sql/SqlClient"
 import type * as Statement from "effect/sql/Statement"
 
+import type { SQL } from "drizzle-orm"
+import { sql as drizzleSql } from "drizzle-orm"
+
 import { maxModelLength } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+
+import { importSuggestion } from "../ImportSuggestion.table.ts"
 
 /**
  * The rows that read as a whole suggestion (`suggestionFromStored`): a column one with its column, at a place from the
@@ -23,3 +28,14 @@ export const wholeSuggestion = (sql: SqlClient.SqlClient): Statement.Fragment =>
   sql`(CASE WHEN kind = 'column' THEN columnIndex IS NOT NULL AND columnIndex >= 0
         ELSE rowId <> '' AND rowNumber IS NOT NULL END)
       AND (madeBy <> 'Model' OR model IS NULL OR length(model) <= ${sql.literal(String(maxModelLength))})`
+
+/**
+ * `wholeSuggestion` as a Drizzle condition over `importSuggestion`, for a select built with Drizzle.
+ *
+ * @category constants
+ */
+export const wholeSuggestionWhere: SQL = drizzleSql`(CASE WHEN ${importSuggestion.kind} = 'column'
+      THEN ${importSuggestion.columnIndex} IS NOT NULL AND ${importSuggestion.columnIndex} >= 0
+      ELSE ${importSuggestion.rowId} <> '' AND ${importSuggestion.rowNumber} IS NOT NULL END)
+    AND (${importSuggestion.madeBy} <> 'Model' OR ${importSuggestion.model} IS NULL
+      OR length(${importSuggestion.model}) <= ${drizzleSql.raw(String(maxModelLength))})`

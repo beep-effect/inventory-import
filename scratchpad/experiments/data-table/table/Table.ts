@@ -7,13 +7,20 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import type { FormatViolation } from "../core/ValueFormat/index.ts"
+import { checkFormat, ValueFormat } from "../core/ValueFormat/index.ts"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import { FormatParameters } from "./FormatChoice.ts"
+import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
+import { QueryKey, ViewKey } from "./TableAddress.ts"
 
 type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
   infer Head extends string,
@@ -44,6 +51,15 @@ export type TableProblem = Data.TaggedEnum<{
   NamedTwice: { readonly name: string }
   /** An override of a name the table does not show: nothing changed. */
   NotAColumn: { readonly name: string }
+  /** An override's format the column's data type does not admit, or whose sibling is missing or not text. */
+  FormatRefused: { readonly name: string; readonly violation: FormatViolation }
+  /** An override that gives both a cell and a format: the cell draws, and the format is never used. */
+  CellAndFormat: { readonly name: string }
+  /**
+   * A column named as one of the address's own keys (`group`, `sort`): its filter would be read as the view or the
+   * query. The column is made; the name is said.
+   */
+  NameIsAKey: { readonly name: string }
 }>
 
 /**
@@ -83,6 +99,56 @@ export interface TableBuilder<Row> {
   ) => Table<Row, Names>
 }
 
+const noParameters = FormatParameters.make({})
+
+// A column with its catalogue: the choices its data type admits with the parameters declared for it, read against
+// every property of the table, so a sibling that is missing or not text is never offered.
+const catalogued = <Row>(
+  metadata: Metadata<Row>,
+  column: ResolvedColumn<Row>,
+  parameters: FormatParameters
+): ResolvedColumn<Row> => ({
+  ...column,
+  // A choice whose rule is the one Default reads as (the column's own format, else the rule its cell writes) draws as
+  // Default does: it is left out, so no two entries read alike. A column whose own format reads a unit keeps only the
+  // choices that keep it (`keptInItsUnit`).
+  formats: A.filter(
+    keptInItsUnit(formatChoicesFor(column.property, parameters, metadata.objectType.properties), column.format),
+    (choice) => !O.exists(column.writes, (own) => sameRule(own, choice.rule))
+  )
+})
+
+const sameRule = S.toEquivalence(ValueFormat)
+
+// What an override's format breaks: a cell beside it, or the formats policy of the column's data type.
+const formatProblems = <Row, A>(
+  metadata: Metadata<Row>,
+  name: string,
+  override: Override<Row, A>
+): ReadonlyArray<TableProblem> =>
+  O.match(O.fromUndefinedOr(override.format), {
+    onNone: (): ReadonlyArray<TableProblem> => [],
+    onSome: (rule) =>
+      A.appendAll(
+        override.cell === undefined ? [] : [TableProblem.CellAndFormat({ name })],
+        O.match(
+          A.findFirst(metadata.ordered, (reader) => reader.name === name),
+          {
+            onNone: (): ReadonlyArray<TableProblem> => [],
+            onSome: (reader) =>
+              A.map(
+                checkFormat(
+                  rule,
+                  { name: PropertyApiName.make(name), type: reader.definition.dataType },
+                  metadata.objectType.properties
+                ),
+                (violation) => TableProblem.FormatRefused({ name, violation })
+              )
+          }
+        )
+      )
+  })
+
 const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
   metadata: Metadata<Row>,
   kit: Kit,
@@ -97,15 +163,20 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
     A.some(named.columns, (column) => column.property.name === name)
       ? makeTable(metadata, kit, {
           columns: A.map(named.columns, (column) =>
-            column.property.name === name ? resolve(kit, metadata, name, override) : column
+            column.property.name === name
+              ? catalogued(metadata, resolve(kit, metadata, name, override), override.formats ?? noParameters)
+              : column
           ),
-          problems: named.problems
+          problems: A.appendAll(named.problems, formatProblems(metadata, name, override))
         })
       : makeTable(metadata, kit, {
           columns: named.columns,
           problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
         })
 })
+
+// A name the address writes as a key of its own, so a column of that name could not keep its filter there.
+const isAddressKey = (name: string): boolean => S.is(QueryKey)(name) || S.is(ViewKey)(name)
 
 interface Named<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
@@ -122,7 +193,10 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
           A.findFirst(metadata.ordered, (reader) => reader.name === name),
           {
             onNone: () => ({ columns: acc.columns, problems: A.append(acc.problems, TableProblem.NotAProperty({ name })) }),
-            onSome: (reader) => ({ columns: A.append(acc.columns, resolveReader(kit, reader, {})), problems: acc.problems })
+            onSome: (reader) => ({
+              columns: A.append(acc.columns, catalogued(metadata, resolveReader(kit, reader, {}), noParameters)),
+              problems: isAddressKey(name) ? A.append(acc.problems, TableProblem.NameIsAKey({ name })) : acc.problems
+            })
           }
         )
   )
@@ -145,7 +219,7 @@ export const Table = {
 
   /** A table whose columns are known only at run time: every property of the object type, in its record's order. */
   fromMetadata: (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
-    const metadata = Metadata.fromObjectType(objectType)
+    const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
     return makeTable(
       metadata,
       kit,

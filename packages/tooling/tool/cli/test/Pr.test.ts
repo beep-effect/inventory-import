@@ -435,6 +435,20 @@ prFixtures("pr open", (it) => {
       })
     )
   )
+
+  it.effect("names what to write when the body file is missing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        yield* onBranch({ branch: "feat/demo", pushed: true })
+        const { result } = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
+        expect(result.message).toContain("body.md could not be read")
+        expect(result.message).toContain(
+          "Write the Markdown body to that path or pass an existing readable file with --body-file."
+        )
+      })
+    )
+  )
 })
 
 prFixtures("pr body", (it) => {

@@ -72,13 +72,22 @@ export declare namespace OrderDirection {
  * import { AggregationKind, PropertyMetricKind } from "./index.ts"
  *
  * const sizes = [AggregationKind.literals.length, PropertyMetricKind.literals.length]
- * sizes // => [6, 5]
+ * sizes // => [8, 7]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const AggregationKind = LiteralKit(["Count", "Sum", "Avg", "Min", "Max", "ExactDistinct"]).pipe(
+export const AggregationKind = LiteralKit([
+  "Count",
+  "Sum",
+  "Avg",
+  "Min",
+  "Max",
+  "ExactDistinct",
+  "Filled",
+  "Percentile"
+]).pipe(
   $I.annotate("AggregationKind", {
     description: "Every metric an aggregation can compute over a set of objects."
   })
@@ -499,6 +508,106 @@ export declare namespace ExactDistinctAggregation {
 }
 
 /**
+ * Counts the objects in each group whose property holds a value: a blank value is not counted.
+ *
+ * **Details**
+ *
+ * Not one of OSDK's metrics: the table's totals row says how many rows hold a value ("133 of 155"), which neither
+ * the object count nor the distinct count tells.
+ *
+ * @category models
+ */
+export class FilledAggregation extends S.Opaque<FilledAggregation, { readonly brand: unique symbol }>()(
+  propertyMetric("Filled").pipe(
+    $I.annotate("FilledAggregation", {
+      description: "Counts the objects in each group whose property holds a value."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link FilledAggregation}.
+ *
+ * @category type-level
+ */
+export declare namespace FilledAggregation {
+  /**
+   * Encoded form of {@link FilledAggregation}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "Filled"
+    readonly property: PropertySelector.Encoded
+    readonly name?: MetricName.Encoded
+    readonly direction?: OrderDirection.Encoded
+  }
+}
+
+/**
+ * A fraction from 0 to 1: which percentile a metric takes (0.5 is the median).
+ *
+ * @category models
+ */
+export const PercentileFraction = S.Finite.check(
+  S.isBetween(
+    { minimum: 0, maximum: 1 },
+    { title: "Percentile", description: "A fraction from 0 to 1.", message: "Expected a fraction from 0 to 1" }
+  )
+).pipe($I.annotate("PercentileFraction", { description: "Which percentile a metric takes, as a fraction from 0 to 1." }))
+
+/**
+ * Runtime type of {@link PercentileFraction}.
+ *
+ * @category models
+ */
+export type PercentileFraction = typeof PercentileFraction.Type
+
+/**
+ * Takes a percentile of a property's values in each group, exactly over the objects held (the port's cut
+ * `approximatePercentile`, renamed because nothing here approximates).
+ *
+ * **Gotchas**
+ *
+ * The table computes only the median (0.5); another fraction needs a rule for where between two values it falls,
+ * which nobody has decided, and is refused.
+ *
+ * @category models
+ */
+export class PercentileAggregation extends S.Opaque<PercentileAggregation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Percentile"),
+    property: propertyField,
+    percentile: PercentileFraction.annotateKey({ description: "Which percentile, from 0 to 1; 0.5 is the median." }),
+    ...metricFields
+  }).pipe(
+    $I.annotate("PercentileAggregation", {
+      description: "Takes a percentile of a property's values in each group, exactly over the objects held."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link PercentileAggregation}.
+ *
+ * @category type-level
+ */
+export declare namespace PercentileAggregation {
+  /**
+   * Encoded form of {@link PercentileAggregation}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "Percentile"
+    readonly property: PropertySelector.Encoded
+    readonly percentile: number
+    readonly name?: MetricName.Encoded
+    readonly direction?: OrderDirection.Encoded
+  }
+}
+
+/**
  * One metric to compute over each group of objects.
  *
  * @category models
@@ -511,7 +620,9 @@ export const Aggregation = AggregationKind.mapMembers(() =>
     AverageAggregation,
     MinAggregation,
     MaxAggregation,
-    ExactDistinctAggregation
+    ExactDistinctAggregation,
+    FilledAggregation,
+    PercentileAggregation
   )
 ).pipe(
   S.toTaggedUnion("type"),
@@ -546,6 +657,8 @@ export declare namespace Aggregation {
     | MinAggregation.Encoded
     | MaxAggregation.Encoded
     | ExactDistinctAggregation.Encoded
+    | FilledAggregation.Encoded
+    | PercentileAggregation.Encoded
 }
 
 // -----------------------------------------------------------------------------
@@ -1120,6 +1233,8 @@ export declare namespace PropertyMetricValues {
     readonly Min?: typeof S.Json.Encoded
     readonly Max?: typeof S.Json.Encoded
     readonly ExactDistinct?: typeof S.Json.Encoded
+    readonly Filled?: typeof S.Json.Encoded
+    readonly Percentile?: typeof S.Json.Encoded
   }
 }
 

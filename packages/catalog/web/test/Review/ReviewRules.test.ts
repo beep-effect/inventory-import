@@ -223,15 +223,10 @@ describe("an edit of one item", () => {
       const badDiscontinued = yield* refusedOn({ ...edit, stocking: { kind: "Discontinued", on: "2024-13-45" } })
       // Discontinued and active at once has no way to be written: the old pair of fields is not read.
       const oldPair = yield* refusedOn({ ...edit, stocking: undefined, isActive: true, discontinuedOn: "2024-06-19" })
-      expect([plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair]).toEqual([
-        "accepted",
-        "accepted",
-        "name",
-        "firstReceivedOn",
-        "firstReceivedOn",
-        "stocking",
-        "stocking"
-      ])
+      expect(
+        [plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair],
+        "If an accepted case now names a new ItemEdit field, include that field in the wire edit fixture with its encoded value, such as null for an empty nullable field."
+      ).toEqual(["accepted", "accepted", "name", "firstReceivedOn", "firstReceivedOn", "stocking", "stocking"])
     })
   )
   it("the two values an item is stored with read as one: a date wins over the flag, so no item is both", () => {

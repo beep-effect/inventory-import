@@ -19,27 +19,33 @@ import { NotSet } from "@inventory/ui/NotSet.component"
 import { Badge } from "@inventory/ui/components/badge"
 
 import type { Day } from "../core/Value/Value.model.ts"
+import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
-import { formatDecimal, formatFloat, formatMoney, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
+import { formatDecimal, formatFloat, formatMoney, formatMoneyTotal, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
-const NumberCell = (props: CellProps<number | bigint>) => formatWhole(props.value)
+// A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
+// the whole value.
+const TitledText = (props: { readonly text: string }) => <span title={props.text}>{props.text}</span>
 
-const FloatCell = (props: CellProps<number>) => formatFloat(props.value)
+const NumberCell = (props: CellProps<number | bigint>) => <TitledText text={formatWhole(props.value)} />
+
+const FloatCell = (props: CellProps<number>) => <TitledText text={formatFloat(props.value)} />
 
 // An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
-const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : props.value)
+const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : <TitledText text={props.value} />)
 
-const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatDecimal(props.value)
+const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText text={formatDecimal(props.value)} />
 
-// PROVISIONAL: a day is shown as written, year-month-day, until Benjamin says how a day reads in a table.
-const DateCell = (props: CellProps<Day>) => props.value
+// A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
+// cells), as decisions/2026-12-04-a-day-in-a-table-reads-as-written.md says.
+const DateCell = (props: CellProps<Day>) => <span className="tabular-nums">{props.value}</span>
 
 const TimestampCell = (props: CellProps<DateTime.Utc>) => when(props.value)
 
-const BooleanCell = (props: CellProps<boolean>) => (props.value ? cellWords.yes : cellWords.no)
+const BooleanCell = (props: CellProps<boolean>) => <TitledText text={props.value ? cellWords.yes : cellWords.no} />
 
 // A list: its words as outline badges, anything else counted. An empty list is a value that is not set.
 const TagCell = (props: CellProps<ReadonlyArray<unknown>>) => {
@@ -85,7 +91,9 @@ const FieldsCell = (props: CellProps<{ readonly [field: string]: unknown }>) => 
 
 const CodeCell = (props: CellProps<string>) => <Code>{props.value}</Code>
 
-const MoneyCell = (props: CellProps<UnitCost>) => formatMoney(props.value)
+const MoneyCell = (props: CellProps<UnitCost>) => <TitledText text={formatMoney(props.value)} />
+
+const MoneyTotalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatMoneyTotal(props.value)
 
 const BlankCell = () => <NotSet />
 
@@ -105,6 +113,20 @@ const MismatchCell = (props: MismatchProps) => (
   <span className="text-destructive">{mismatchSentence(props.expected)}</span>
 )
 
+/**
+ * What the refused cell takes: why the format could not print the value, and the value as written.
+ *
+ * @category models
+ */
+export interface RefusedProps {
+  readonly reason: FormatRefusedReason
+  readonly text: string
+}
+
+const RefusedCell = (props: RefusedProps) => (
+  <span className="text-destructive">{`${cellWords.refused[props.reason]}: ${props.text}`}</span>
+)
+
 // Exported under the data types' names; declared with a suffix, so no global (Number, Boolean, Date) is shadowed.
 export {
   BlankCell as Blank,
@@ -117,8 +139,11 @@ export {
   MismatchCell as Mismatch,
   MissingCell as Missing,
   MoneyCell as Money,
+  MoneyTotalCell as MoneyTotal,
   NumberCell as Number,
+  RefusedCell as Refused,
   TagCell as Tag,
   TextCell as Text,
+  TitledText,
   TimestampCell as Timestamp
 }

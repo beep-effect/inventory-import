@@ -10,19 +10,18 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { facetsShown, sampleRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
+import { facetsShown, itemRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import {
   itemsAlwaysShown,
   itemsAround,
   itemsDefaultOrder,
   itemsFilterKinds,
-  itemsFilterOrder,
   itemsHeadings,
   itemsQuickFacets,
   itemsRangeFilters,
   itemsTable
 } from "./DataTable.data.tsx"
-import { everyTypeView, tableView, tableViewRefused } from "./DataTableView.atoms.ts"
+import { everyTypeSummary, everyTypeView, tableSummary, tableView, tableViewRefused } from "./DataTableView.atoms.ts"
 import type { DisplayColumn, HeadingMode, TableBinding } from "./DerivedTable.binding.ts"
 import {
   everyTypeAll,
@@ -59,12 +58,12 @@ export const itemsBinding = Result.map(
     view: tableView,
     refused: itemsRefused,
     shown: shownRows,
-    all: sampleRows,
+    all: itemRows,
+    summary: tableSummary,
     facets: facetsShown,
     quickFacets: itemsQuickFacets,
     headings: itemsHeadings,
     alwaysShown: itemsAlwaysShown,
-    filterOrder: itemsFilterOrder,
     filterKinds: itemsFilterKinds,
     rangeFilters: itemsRangeFilters,
     defaultOrder: itemsDefaultOrder,
@@ -131,6 +130,7 @@ export const everyTypeBinding = Result.map(
     refused: everyTypeRefused,
     shown: everyTypeShown,
     all: everyTypeAll,
+    summary: everyTypeSummary,
     facets: everyTypeFacets,
     quickFacets: everyTypeQuickFacets,
     headings: R.fromEntries(
@@ -140,7 +140,6 @@ export const everyTypeBinding = Result.map(
       ])
     ),
     alwaysShown: ["name"],
-    filterOrder: [],
     filterKinds: {},
     rangeFilters: everyTypeRangeFilters,
     defaultOrder: [],

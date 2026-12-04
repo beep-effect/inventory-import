@@ -161,6 +161,7 @@ ledger rises once for a new rule").
 | `version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
 | `waits:check` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
 | `words:check` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+| `workflow-fingerprints:check` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
 ## `bun run beep`
 
@@ -178,6 +179,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep decisions` | Decisions as one file each, and the logs frozen before them |
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
+| `bun run beep goals` | Goals as main holds them: whether one is complete |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
@@ -213,6 +215,8 @@ Run the check, a tier or a part of it, through turbo, or read how the last one e
 | `bun run beep check packages` | Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`). |
 | `bun run beep check types` | Type-check every package through turbo, and nothing else: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes. |
 | `bun run beep check proofs` | The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
+| `bun run beep check history` | List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held at one sample, taken every 2 s, so a peak between two is missed (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs the host's budget counted beside it (not the checks a push runs, whose HOME is the clone's), how many recorded runs overlapped it, pushes included, the least memory the host had available, and how it ended. Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `ci preflight` and pre-push hook (the push and each of its steps), on a workstation or on GitHub's runner, writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. A number not measured says "not measured" and why. A run with no end is "going" while its process (its pid with its start time) lives, and "unended" once it is gone. The last line counts the lines that could not be read. |
+| `bun run beep check baseline` | Run one case of the check-footprint baseline `--runs` times, one after another, each recorded under a label (`baseline-<today>` unless `--label` names one), then print the label's summary as `check history --label <label> --summary` does. The cases: `warm` (`bun run check`, after one warm-up run), `changed-one-file` (`bun run check:changed` after a comment line is appended to one file of a package nothing depends on, the file's bytes put back after each run, an interrupted one too), `push-code` and `push-document` (`ci preflight <ref>`, the hook's own work with no push), and `types`, `promises` and `tests` (one task of the tooling package through `check run`). `--at-once <k>` starts k copies of each run at once, a check case in as many clean worktrees (`--worktrees a,b,...`), a push case all from this worktree, since each preflight clones its own. It refuses, in one sentence and before starting anything, a push case without `--ref`, a worktree with changes, the one-file case off `origin/main`, and more copies than worktrees. `--runs` has no default, so a long baseline never starts by accident; `--dry` prints each run it would start and how long they would take, from this host's records of the case or the plan's estimate. |
 
 ### `bun run beep ci`
 
@@ -294,6 +298,14 @@ The repository's documents
 | `bun run beep docs rework` | Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed. |
 | `bun run beep docs decision-outcomes` | Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement |
 | `bun run beep docs briefing-evidence` | Read package and skill inventory and stated outcome references from enrolled main. |
+
+### `bun run beep goals`
+
+Goals as main holds them: whether one is complete
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep goals done` | Whether a goal is complete as main holds it, never the working tree: fetches origin main, then reads goals/<slug>/SPEC.md and PLAN.md from origin/main. Complete means the SPEC's status is done (active is not, and dropped is said as dropped), no box of its Acceptance section is unchecked (a box in a code fence is not read), every status of the plan's step table (goals/README.md) is done or dropped, and GitHub shows no open pull request of the goal: one whose branch starts with <slug>/ or goals/<slug>, or whose title or body names goals/<slug> followed by a character no slug holds. Prints `goals/<slug>: complete` and exits 0, or each thing left on its own line, then `goals/<slug>: not complete`, and exits 1. A fetch that fails, or a GitHub it cannot ask, is not complete. An agent's harness marks a /goal run complete only on this command's word. |
 
 ### `bun run beep hook`
 
@@ -428,6 +440,7 @@ The repository's rules over its own source
 | `bun run beep laws unrun-examples` | Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
 | `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+| `bun run beep laws workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
 ### `bun run beep lint`
 
@@ -674,7 +687,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | --- | --- |
 | `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
-| `bun run --cwd apps/inventory build` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
 | `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |

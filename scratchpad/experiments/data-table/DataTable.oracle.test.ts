@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
+import { itemsDerived } from "./ItemsDerived.data.ts"
 import * as Filter from "./core/Filter/index.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
@@ -22,8 +23,8 @@ import { TableQuery } from "./table/TableQuery.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 
-// PROVISIONAL: the search reads the name, the SKU, the category in the catalog's words, the unit and the tags: the
-// items table's text columns, as `itemsSearch` derives them from the table.
+// The search reads the items table's text columns as shown (the name, the SKU, the category in the catalog's words, the
+// unit and the tags), as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
 const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const key = (property: string, direction: "Asc" | "Desc") =>
@@ -176,7 +177,7 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
 ]
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
 )
 
 layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (it) => {

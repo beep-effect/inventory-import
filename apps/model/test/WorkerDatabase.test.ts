@@ -47,7 +47,8 @@ it.effect(
   "builds one deferred D1 layer and answers a Catalog read through the directory and draft store",
   Effect.fnUntraced(
     function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
-      // The member directory reads through Drizzle, which asks for its rows as arrays (`raw`) in its selection's order.
+      // The member directory and the draft store read through Drizzle, which asks for its rows as arrays (`raw`) in its
+      // selection's order.
       const prepare = vi.fn((query: string) => ({
         bind: () => ({
           all: vi.fn().mockResolvedValue({ results: [] }),
@@ -77,7 +78,7 @@ it.effect(
         .pipe(Effect.result)
       assertFailure(read, ImportNotFound.make({ reason: NoImportThere }))
       expect(prepare).toHaveBeenCalledWith(expect.stringContaining('from "member"'))
-      expect(prepare).toHaveBeenCalledWith(expect.stringContaining("FROM importDraft"))
+      expect(prepare).toHaveBeenCalledWith(expect.stringContaining('from "importDraft"'))
     },
     saidPerCall,
     Effect.scoped,

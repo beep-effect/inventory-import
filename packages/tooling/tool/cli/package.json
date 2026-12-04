@@ -119,7 +119,8 @@
     "vendor:check": "bun src/bin.main.ts vendor check",
     "version-sync": "bun src/bin.main.ts version-sync",
     "waits:check": "bun src/bin.main.ts laws waits",
-    "words:check": "bun src/bin.main.ts laws words"
+    "words:check": "bun src/bin.main.ts laws words",
+    "workflow-fingerprints:check": "bun src/bin.main.ts laws workflow-fingerprints"
   },
   "dependencies": {
     "@beep/agent-record-model": "workspace:*",
@@ -138,7 +139,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-0346630",
+    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
     "@beep/test-throw": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
