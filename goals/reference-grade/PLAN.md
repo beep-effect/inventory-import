@@ -490,15 +490,16 @@ active stays open with its owner named.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
-| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
-| [repository-acceptance](../repository-acceptance/PLAN.md) | The two reviewers' journey passing, and the staging import with its take-back. Seven of the 18 lines are two-tab cases; step 9 says which of them that journey and the uptake settle | active |
+| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | Move 3 is open. The [owning plan](../alchemy-domain-uptake/PLAN.md#move-3-after-the-december-3-audit) names the old Review save, Result and Activity as remaining work. |
+| [repository-acceptance](../repository-acceptance/PLAN.md) | The two reviewers' journey and the staging import with its take-back. Step 9 names the cases this journey and the uptake settle. | The [two-reviewer check](../repository-acceptance/history/2026-12-03-step-4-after-ui-grammar.md) and [staging receipt](../repository-acceptance/history/2026-12-03-step-5-hosted.md) are recorded. Step 6, the candidate's full gate and independent re-rating, is open. |
 | [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | done |
 | [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | done |
 
 ## Current blocker
 
-The remaining evidence includes the consecutive main and nightly runs, the fresh-agent trials and independent
-re-rating. The re-rating waits for Alchemy domain uptake and the repository acceptance receipts.
+The consecutive main and nightly runs and the three inside trials are still open. The independent re-rating waits
+for Alchemy domain uptake and repository acceptance to finish. The two-reviewer and staging receipts cover the
+paths they exercised. The eight open rows in step 9 still need their own settlement.
 
 ## Choices made along the way
 
