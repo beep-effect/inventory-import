@@ -219,6 +219,9 @@ that timed out in the prior group passed in 2m22s. The batch's [main push CI](ht
 passed at the final commit. The [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47329894945/job/145037152574)
 and [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47329894945/job/145034114847)
 both passed. The five merges produced one push, bringing the streak to five.
+The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47331947895/job/145037538543)
+read the passing run's `CHECKED` value, advanced `reference` from `ad277c49` to `92945458`, and the remote ref
+matched the new SHA. The workflow run itself used the newer default-branch checkout at `edd33243`.
 
 Four further queue merges produced four separate pushes. Each timeline records removal for reason `merged`.
 The merge commits are consecutive on the first-parent chain after `9294545824a5ca0275adf223ef9b683dcab09431`.
