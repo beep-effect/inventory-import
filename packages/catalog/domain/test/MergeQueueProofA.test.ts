@@ -15,7 +15,11 @@ import type { BadArgument, PlatformError } from "effect/PlatformError"
 layer(NodeServices.layer)("merge queue proof", (it) => {
   it.effect(
     "fixture A cannot coexist with fixture B",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BadArgument | PlatformError, FileSystem.FileSystem | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      BadArgument | PlatformError,
+      FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const fixture = yield* path.fromFileUrl(new URL(import.meta.url))
