@@ -36,6 +36,8 @@ import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import type { RelativeRange } from "./RelativeRange.ts"
+import { WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 type ObjectFilter = Filter.ObjectFilter
@@ -47,12 +49,14 @@ const withParts = (
     readonly where?: O.Option<ObjectFilter>
     readonly orderBy?: ReadonlyArray<PropertyOrdering>
     readonly search?: string
+    readonly within?: ReadonlyArray<WithinRange>
   }
 ): TableQuery =>
   TableQuery.make({
     where: parts.where ?? query.where,
     orderBy: parts.orderBy ?? query.orderBy,
-    search: parts.search ?? query.search
+    search: parts.search ?? query.search,
+    within: parts.within ?? query.within
   })
 
 // -----------------------------------------------------------------------------
@@ -332,11 +336,13 @@ export const withConditions: {
 export const clearFilters = (query: TableQuery): TableQuery => withParts(query, { where: O.none() })
 
 /**
- * Today's Reset: every filter and the search cleared (the join goes with the filters); the sort is kept.
+ * Today's Reset: every filter, each relative range and the search cleared (the join goes with the filters); the sort
+ * is kept.
  *
  * @category rules
  */
-export const clearAll = (query: TableQuery): TableQuery => withParts(query, { where: O.none(), search: "" })
+export const clearAll = (query: TableQuery): TableQuery =>
+  withParts(query, { where: O.none(), search: "", within: [] })
 
 // -----------------------------------------------------------------------------
 // The quick facets
@@ -522,6 +528,40 @@ export const daysChosen: {
     })
   )
 )
+
+/**
+ * The relative range a calendar filter keeps a property within, when one is chosen.
+ *
+ * @category getters
+ */
+export const withinChosen: {
+  (property: PropertyApiName): (query: TableQuery) => O.Option<RelativeRange>
+  (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange>
+} = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange> =>
+  O.map(
+    A.findFirst(query.within, (within) => within.property === property),
+    (within) => within.range
+  )
+)
+
+/**
+ * Keeps a property within a relative range, as a calendar filter's quick choice does, or none: the days the calendar
+ * picked on it go, since a column is kept within one range of days at a time. The range is kept, never its days.
+ *
+ * @category rules
+ */
+export const setWithin: {
+  (property: PropertyApiName, range: O.Option<RelativeRange>): (query: TableQuery) => TableQuery
+  (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery
+} = dual(3, (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery => {
+  const others = A.filter(query.within, (within) => within.property !== property)
+  return withParts(O.isSome(range) ? setDays(query, property, O.none()) : query, {
+    within: O.match(range, {
+      onNone: () => others,
+      onSome: (chosen) => A.append(others, WithinRange.make({ property, range: chosen }))
+    })
+  })
+})
 
 /**
  * Sets the days today's calendar filter writes on a property: one day as "is", a first and a last as "is between"

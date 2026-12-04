@@ -21,7 +21,7 @@ import * as Base64Url from "effect/encoding/Base64Url"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { PropertySelector } from "../core/Property/Property.model.ts"
+import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import {
@@ -36,6 +36,7 @@ import type { PropertyDescription } from "./Metadata.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { AddressEntry } from "./TableAddress.ts"
+import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
 import type { Calculation } from "./Totals.ts"
@@ -106,7 +107,7 @@ export interface AddressRead<A> {
 const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
 
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
-const queryKeys = ["sort", "joinOperator", "search", "where"] as const
+const queryKeys = ["sort", "joinOperator", "search", "where", "within"] as const
 /** The view's keys. */
 const viewKeys = ["hide", "show", "pin", "format", "total", "coverage", "group", "closed"] as const
 
@@ -437,6 +438,39 @@ const compactWhere = (
     : O.none()
 }
 
+// The columns kept within a relative range, as "firstReceivedOn.Last30Days", in a list: the range, never its days.
+const withinEntries = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
+  A.isReadonlyArrayEmpty(query.within)
+    ? []
+    : [
+        [
+          keyOf(options.prefix, "within"),
+          listText(A.map(query.within, (within) => `${within.property}.${within.range}`))
+        ]
+      ]
+
+const isRange = S.is(RelativeRange)
+
+// One "column.Range" of the address's `within`: a column of days or instants of this table, and a range it knows.
+const withinOfText = (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string> => {
+  const at = O.getOrElse(Str.lastIndexOf(".")(text), () => text.length)
+  const property = Str.slice(0, at)(text)
+  const range = Str.slice(at + 1)(text)
+  return O.match(
+    A.findFirst(options.columns, (column) => column.property.name === property),
+    {
+      onNone: () => Result.fail(`within: "${property}" is not a column of this table`),
+      onSome: (column) =>
+        !PropertyType.guards.Date(column.property.definition.dataType) &&
+        !PropertyType.guards.Timestamp(column.property.definition.dataType)
+          ? Result.fail(`within: ${property} holds no days`)
+          : isRange(range)
+            ? Result.succeed(WithinRange.make({ property: PropertyApiName.make(property), range }))
+            : Result.fail(`within: "${range}" is not a range of days`)
+    }
+  )
+}
+
 const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
@@ -473,8 +507,9 @@ const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyAr
 
 /**
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
- * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`. Each key
- * that cannot be read is refused with why and read as absent.
+ * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`; and the
+ * columns kept within a relative range from `within` ("firstReceivedOn.Last30Days"). Each key that cannot be read is
+ * refused with why and read as absent.
  *
  * @category rules
  */
@@ -539,6 +574,13 @@ export const readQuery: {
       )
     )
   )
+  // Each range read on its own: one the table cannot read is refused by name, the others kept; a column named twice
+  // keeps its first range.
+  const within = O.match(at("within"), {
+    onNone: (): ReadonlyArray<Result.Result<WithinRange, string>> => [],
+    onSome: (text) => A.map(readList(text), (item) => withinOfText(item, options))
+  })
+  const ranges = A.dedupeWith(A.getSuccesses(within), (a, b) => a.property === b.property)
   const joined = O.getOrElse(O.flatMap(join, Result.getSuccess), () => "And" as const)
   const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
@@ -563,14 +605,16 @@ export const readQuery: {
     value: TableQuery.make({
       where,
       orderBy: O.getOrElse(O.flatMap(sort, Result.getSuccess), () => []),
-      search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => "")
+      search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => ""),
+      within: ranges
     }),
     refused: A.flatten([
       failure(sort),
       failure(search),
       failure(join),
       failure(whole),
-      O.isSome(fromWhole) ? besideWhole : A.getFailures(chips)
+      O.isSome(fromWhole) ? besideWhole : A.getFailures(chips),
+      A.getFailures(within)
     ])
   }
 })
@@ -595,10 +639,13 @@ export const writeQuery: {
       sameFilter(back.value.where, query.where)
     )
   }
-  return pipe(
-    [writeCompact(query, options, true), writeCompact(query, options, false), writeWhole(query, options)],
-    A.findFirst(same),
-    O.getOrElse(() => writeWhole(query, options))
+  return A.appendAll(
+    pipe(
+      [writeCompact(query, options, true), writeCompact(query, options, false), writeWhole(query, options)],
+      A.findFirst(same),
+      O.getOrElse(() => writeWhole(query, options))
+    ),
+    withinEntries(query, options)
   )
 })
 

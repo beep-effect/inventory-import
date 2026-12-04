@@ -1,0 +1,93 @@
+/**
+ * Relative date ranges, pure: the days a range covers given today, and a query with each column kept within its range
+ * written into its filter as those days, which the interpreter, the facets and the summary then run as any other
+ * condition. Today comes in from outside (`TableSource.held` reads it from the clock when the query runs).
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+
+import * as Filter from "../core/Filter/index.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
+import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
+import type { Metadata } from "./Metadata.ts"
+import type { RelativeRange } from "./RelativeRange.ts"
+import { TableQuery } from "./TableQuery.ts"
+
+/**
+ * The first and the last day of a range, both written year-month-day and both in it.
+ *
+ * @category models
+ */
+export interface RangeDays {
+  readonly from: string
+  readonly to: string
+}
+
+// A day as a midnight in UTC: days are counted on the calendar, so no zone moves them.
+const dayAt = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
+const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
+
+// PROVISIONAL PR1 (asked of Benjamin: which days each quick choice covers): "Last 7 days" is today and the six days
+// before it, "Last 30 days" today and the 29 before; "This month" and "This year" are the whole calendar month and
+// year today falls in, days after today included. A different answer changes this one table.
+const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
+  Last7Days: (today) => ({ from: written(DateTime.subtract(today, { days: 6 })), to: written(today) }),
+  Last30Days: (today) => ({ from: written(DateTime.subtract(today, { days: 29 })), to: written(today) }),
+  ThisMonth: (today) => ({
+    from: written(DateTime.startOf(today, "month")),
+    to: written(DateTime.endOf(today, "month"))
+  }),
+  ThisYear: (today) => ({ from: written(DateTime.startOf(today, "year")), to: written(DateTime.endOf(today, "year")) })
+}
+
+/**
+ * The days a relative range covers, given today's day.
+ *
+ * @category rules
+ */
+export const daysOf: {
+  (today: string): (range: RelativeRange) => RangeDays
+  (range: RelativeRange, today: string): RangeDays
+} = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
+
+/**
+ * A query with each column it keeps within a relative range written into its filter as the days the range covers
+ * today: a column of days as on or after the first and on or before the last, a column of instants as the instants of
+ * those days in the reader's zone (`instantFilterOfDays`). Each range is ANDed with the filter, whatever its join. A
+ * range on a column that is neither (the address's reader refuses one) keeps no row, never every row.
+ *
+ * @category rules
+ */
+export const resolveWithin: {
+  <Row>(metadata: Metadata<Row>, today: string): (query: TableQuery) => TableQuery
+  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery
+} = dual(3, <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery => {
+  if (A.isReadonlyArrayEmpty(query.within)) return query
+  const conditions = A.map(query.within, ({ property, range }) => {
+    const days = daysOf(range, today)
+    const type = O.map(
+      A.findFirst(metadata.ordered, (reader) => reader.name === property),
+      (reader) => reader.definition.dataType
+    )
+    return O.getOrElse(
+      O.flatMap(type, (found) =>
+        PropertyType.guards.Timestamp(found)
+          ? instantFilterOfDays(property, "Between", [days.from, days.to])
+          : PropertyType.guards.Date(found)
+            ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)]))
+            : O.none()
+      ),
+      // Nothing is both before and after the same day: the range keeps no row.
+      () => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])
+    )
+  })
+  return TableQuery.make({
+    ...query,
+    where: O.some(Filter.every(A.appendAll(O.toArray(query.where), conditions))),
+    within: []
+  })
+})

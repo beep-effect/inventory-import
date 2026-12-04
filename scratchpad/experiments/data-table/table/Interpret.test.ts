@@ -558,7 +558,8 @@ describe("the query as data", () => {
         filters: [{ type: "ContainsText", property: { type: "Property", apiName: "name" }, value: "steel" }]
       },
       orderBy: [{ property: "name", direction: "Desc" }],
-      search: "tube"
+      search: "tube",
+      within: []
     })
     expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
     expect(Result.isFailure(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }))).toBe(true)

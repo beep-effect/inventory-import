@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
@@ -15,6 +16,8 @@ import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { QueryRefused } from "./QueryRefused.ts"
+import { todayOf } from "./DayOnInstant.rules.ts"
+import { resolveWithin } from "./RelativeRange.rules.ts"
 import { summarize } from "./Summary.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 import type { SummaryRequest, TableSummary } from "./Totals.ts"
@@ -26,8 +29,9 @@ import type { SummaryRequest, TableSummary } from "./Totals.ts"
  * **Details**
  *
  * A facet counts, for one column, the rows the query's search and its other conditions leave (`facetScope`): its
- * values with their counts and its blank rows, or its lowest and highest value. A summary works out, over the rows the
- * whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
+ * values with their counts and its blank rows, or its lowest and highest value. A column kept within a relative range
+ * ("Last 30 days") is kept within the days it covers today, read from the clock each time a query runs. A summary
+ * works out, over the rows the whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
  * and, when the coverage line is on, how many rows hold a value in each column.
  *
  * @category models
@@ -52,29 +56,35 @@ export const TableSource = {
    * each facet by its pure rules (`Facet.rules.ts`), each summary by its own (`Summary.rules.ts`), and a refused one
    * fails with `QueryRefused`.
    */
-  held: <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>): TableSource<Row> => ({
-    rows: (query) => Effect.suspend(() => Effect.fromResult(interpret(query, rows, metadata, options))),
-    facets: (query, requests) =>
-      Effect.suspend(() => {
-        const results = A.map(
-          requests,
-          FacetRequest.match({
-            Values: (request) => facetValues({ rows, metadata, options }, query, request),
-            Bounds: ({ property }) => facetBounds({ rows, metadata, options }, query, property)
-          })
-        )
-        const refused = A.flatten(A.getFailures(results))
-        return A.isReadonlyArrayNonEmpty(refused)
-          ? Effect.fail(QueryRefused.make({ reasons: refused }))
-          : Effect.succeed(A.getSuccesses(results))
-      }),
-    summary: (query, request) =>
-      Effect.suspend(() =>
-        Effect.fromResult(
-          Result.mapError(summarize({ rows, metadata, options }, query, request), (reasons) =>
-            QueryRefused.make({ reasons })
+  held: <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>): TableSource<Row> => {
+    // The query with its relative ranges as days, worked out against today when it runs.
+    const resolved = (query: TableQuery) =>
+      Effect.map(DateTime.now, (now) => resolveWithin(query, metadata, todayOf(now)))
+    return {
+      rows: (query) =>
+        Effect.flatMap(resolved(query), (found) => Effect.fromResult(interpret(found, rows, metadata, options))),
+      facets: (query, requests) =>
+        Effect.flatMap(resolved(query), (found) => {
+          const results = A.map(
+            requests,
+            FacetRequest.match({
+              Values: (request) => facetValues({ rows, metadata, options }, found, request),
+              Bounds: ({ property }) => facetBounds({ rows, metadata, options }, found, property)
+            })
+          )
+          const refused = A.flatten(A.getFailures(results))
+          return A.isReadonlyArrayNonEmpty(refused)
+            ? Effect.fail(QueryRefused.make({ reasons: refused }))
+            : Effect.succeed(A.getSuccesses(results))
+        }),
+      summary: (query, request) =>
+        Effect.flatMap(resolved(query), (found) =>
+          Effect.fromResult(
+            Result.mapError(summarize({ rows, metadata, options }, found, request), (reasons) =>
+              QueryRefused.make({ reasons })
+            )
           )
         )
-      )
-  })
+    }
+  }
 }
