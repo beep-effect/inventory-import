@@ -188,6 +188,7 @@ one-shot credential helper and by writing the body file.
 [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47340236628) passed on the exact rerun
 head, including the [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47340236628/job/145070141870)
 and [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47340236628/job/145069123511).
+The agent recorded the hosted results and the orchestrator closed the draft unmerged at 13:13:18 UTC.
 [PR #1082](https://github.com/beep-effect/inventory-import/pull/1082) puts the credential helper in the first-push
 instructions and links it from the reference clone instructions. The next fresh reruns wait for a promoted
 reference containing this note and the missing-body diagnostic from #1080.
@@ -225,7 +226,7 @@ in the guides and adds a missing-body hint to the PR command. Its published head
 Fallow and Preview passed on that head. The orchestrator queued it, its
 [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47338121993) passed, and GitHub merged
 it at `44870c08386f188a614fa63e14aabe769ffd5740`. The
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47339678220) started at that commit.
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47339678220) passed on that commit.
 The trial branch and independent receipt were left intact.
 
 ### Outside application trial
