@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
@@ -34,6 +35,7 @@ import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { mergeLinks } from "./MergeLinks.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
@@ -187,6 +189,34 @@ const outcomesCommand = Command.make(
   example({ does: "Resumes from each repository's saved outcome checkpoint" })
 )
 
+const linksCommand = Command.make(
+  "links",
+  {
+    repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
+    enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The local enrollment file"), Flag.optional),
+    data: Flag.String("data").pipe(Flag.withDescription("The local rebuilt record directory"), Flag.optional)
+  },
+  (args) =>
+    folders({ enrollment: args.enrollment, data: args.data, projects: O.none() }).pipe(
+      Effect.flatMap((where) =>
+        readEnrollment(where.enrollment).pipe(
+          Effect.flatMap((enrollment) =>
+            mergeLinks({ repository: args.repository, enrollment, file: where.enrollment, data: where.data })
+          )
+        )
+      ),
+      Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { discard: true, concurrency: 1 }))
+    )
+).pipe(
+  Command.withDescription(
+    "Print private session-to-merge coverage first, followed by each link with its evidence and confidence."
+  ),
+  example({
+    words: "octocat/example",
+    does: "Reads an enrolled repository and local Witness tables to report coverage"
+  })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
   Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
@@ -201,6 +231,7 @@ export const agentsCommand = Command.make("agents").pipe(
       viewCommand,
       scheduleCommand,
       outcomesCommand,
+      linksCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )

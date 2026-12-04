@@ -178,9 +178,18 @@ const isModuleBlock = (doc: ts.JSDoc): boolean =>
     return !A.some(fenceStretches(doc.getText()), ([start, end]) => start <= position && position < end)
   })
 
-// The block a declaration carries: the last doc block before it, the module's own block left out.
-const jsDocOf = (node: ts.Node): O.Option<ts.JSDoc> =>
-  A.last(A.filter(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc), (doc) => !isModuleBlock(doc)))
+/**
+ * The declaration's API block, with its own block taking precedence over a shared one.
+ *
+ * @category getters
+ */
+export const declarationDoc = (node: ts.Node): O.Option<ts.JSDoc> => {
+  const docs = A.filter(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc), (doc) => !isModuleBlock(doc))
+  return O.orElse(
+    A.findLast(docs, (doc) => doc.parent === node),
+    () => A.last(docs)
+  )
+}
 
 type LinkNode = ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain
 
@@ -504,7 +513,7 @@ const membersOf = (members: ReadonlyArray<ts.TypeElement | ts.ClassElement>): Re
       ) {
         return O.none()
       }
-      return O.flatMap(jsDocOf(member), (doc) =>
+      return O.flatMap(declarationDoc(member), (doc) =>
         O.map(memberName(member), (name) => ({
           name,
           range: rangeOf(member),
@@ -710,7 +719,7 @@ const mergeTwins = (input: {
             path: [...candidate.sourcePath, candidate.name],
             range: record.source.range
           },
-          hasBlock: O.isSome(jsDocOf(candidate.node))
+          hasBlock: O.isSome(declarationDoc(candidate.node))
         }
         MutableHashMap.set(
           twinsOf,
@@ -762,7 +771,7 @@ export const readSource = (input: {
   const readSignature = (node: ts.Node): void => {
     if (node.getSourceFile() !== sourceFile || MutableHashSet.has(signatures, node.pos)) return
     MutableHashSet.add(signatures, node.pos)
-    const block = read(jsDocOf(node))
+    const block = read(declarationDoc(node))
     if (O.isSome(block))
       signatureLinks = A.appendAll(signatureLinks, [
         ...block.value.links,
@@ -915,7 +924,7 @@ export const readSource = (input: {
       const { namespacePath, parentApiName, sourcePath, statementBlock } = site
       const apiName = parentApiName === null ? root.name : `${parentApiName}.${root.name}`
       const range = rangeOf(root.rangeNode)
-      const block = O.orElse(read(jsDocOf(root.docHost)), () => statementBlock)
+      const block = O.orElse(read(declarationDoc(root.docHost)), () => statementBlock)
       const lead = O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.reading.description.lead)))
       apis = A.append(
         apis,
@@ -969,7 +978,7 @@ export const readSource = (input: {
         memberPath: [],
         sourcePath: namespace.sourcePath,
         range: rangeOf(namespace.node),
-        block: read(jsDocOf(namespace.node)),
+        block: read(declarationDoc(namespace.node)),
         facets: { ...noFacets, form: O.some("Namespace") }
       })
     )
@@ -1008,7 +1017,7 @@ export const readSource = (input: {
           namespacePath,
           parentApiName: apiName,
           sourcePath,
-          statementBlock: read(jsDocOf(statement))
+          statementBlock: read(declarationDoc(statement))
         })
       })
     })
@@ -1041,7 +1050,7 @@ export const readSource = (input: {
             memberPath: [],
             sourcePath: ["namespaces", namespaceIndex],
             range: rangeOf(statement),
-            block: read(jsDocOf(statement)),
+            block: read(declarationDoc(statement)),
             facets: { ...noFacets, form: O.some("Namespace") }
           })
         )
@@ -1049,7 +1058,7 @@ export const readSource = (input: {
         return
       }
       // A name's block is written in the braces, or above the statement for every name it lists: read once.
-      const statementBlock = read(jsDocOf(statement))
+      const statementBlock = read(declarationDoc(statement))
       A.forEach(clause.elements, (specifier) => {
         const target = O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(specifier.name)), (symbol) =>
           (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
@@ -1087,7 +1096,7 @@ export const readSource = (input: {
       if (MutableHashSet.has(overloaded, statement.name.text)) return
       MutableHashSet.add(overloaded, statement.name.text)
     }
-    A.forEach(rootsOf(statement), addRoot(read(jsDocOf(statement))))
+    A.forEach(rootsOf(statement), addRoot(read(declarationDoc(statement))))
   })
   const memberDiagnostics = memberOverloads({
     file: context.file,

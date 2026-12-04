@@ -6,6 +6,7 @@
 
 import * as O from "effect/Option"
 
+import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { isWordsRead } from "./Words.check.ts"
 import { ledgerShard } from "./internal/ledger.ts"
@@ -27,7 +28,7 @@ const readerTextLeftOut = [...shapesLeftOut, "packages/tooling/", "packages/infr
  */
 export const formatSpec: ListedSpec = {
   check: "locale-format:check",
-  rule: "Reader formatting goes through @beep/locale and catalogs are checked against their cases",
+  rule: formatRule,
   instead:
     "Use the reader’s Formatters and language tag. Check catalog literals with satisfies against their cases and pass formatted money as plain text",
   ledger: O.some(ledgerShard("locale-format")),
@@ -43,7 +44,7 @@ export const formatSpec: ListedSpec = {
  */
 export const pluralSpec: ListedSpec = {
   check: "plural-helpers:check",
-  rule: "Plural words come from the catalog",
+  rule: pluralRule,
   instead: "Write the count and its alternatives in the message catalog",
   ledger: O.some(ledgerShard("plural-helpers")),
   leftOut: readerTextLeftOut,
@@ -55,7 +56,7 @@ export const pluralSpec: ListedSpec = {
 /** Schema annotations describe values and a catalog words their issues. */
 export const messageSpec: ListedSpec = {
   check: "schema-messages:check",
-  rule: "Schema annotations describe values and a catalog words their issues",
+  rule: messageRule,
   instead: "Remove the message annotation and word the issue from its case",
   ledger: O.some(ledgerShard("schema-messages")),
   leftOut: readerTextLeftOut,
@@ -63,9 +64,6 @@ export const messageSpec: ListedSpec = {
   offsets: messageOffsets,
   exceptions: []
 }
-
-/** Screen layout uses logical directions. */
-export const directionRule = "Screen layout uses logical directions"
 
 /** The direction law reads the same house UI sources as the words law. */
 export const directionSpecFor = (packages: ReadonlyArray<UiPackage>): ListedSpec => ({

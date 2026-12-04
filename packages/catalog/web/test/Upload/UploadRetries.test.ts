@@ -22,7 +22,8 @@ import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
-import { UploadEnd, startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
+import { startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
+import { UploadEnd } from "@inventory/catalog-web/Upload/values/UploadEnd.value"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
