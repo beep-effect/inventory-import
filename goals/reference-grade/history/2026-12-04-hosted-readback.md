@@ -135,3 +135,10 @@ that quoted the original command. That second refusal was triggered by the text 
 the baseline fetch and Option guidance, and documents the HTTPS recovery. The item-form, Review and OpenAPI
 assertion messages follow after their owners' queued changes land. The first trial remains a finding until
 the repairs are part of the promoted reference and a fresh agent completes the rerun.
+
+At `561d3779098903ceb978bbf47f7ff8de5ac8dc6b`, #1075's
+[CI run](https://github.com/beep-effect/inventory-import/actions/runs/47329226469) passed both required checks.
+[Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47329226494) and
+[Preview](https://github.com/beep-effect/inventory-import/actions/runs/47329226449) also passed at that head.
+[CodeRabbit reported a review limit](https://github.com/beep-effect/inventory-import/pull/1075#issuecomment-7410681105).
+The orchestrator received the checked head for the normal merge gate.
