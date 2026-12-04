@@ -311,3 +311,51 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - The sort menu offers Lot tracked (the ordering policy orders a yes or no); today's Items turns its sort off.
 - Reset sorting empties the sort; today's Items goes back to SKU ascending (the experiment's query has no sort of its
   own).
+
+## Rework step C, "The rest of parity"
+
+### What was built
+
+- Held columns as today's (`placeHeld`, `shownLayout` in `table/TableView.rules.ts`; `ColumnLayout.pin`): sticky,
+  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name.
+- `dir` on the frame and every popover; `labels` on the heading menu, the View list and the faceted filter.
+- The address (`table/TableAddress.ts`, `.rules.ts`): today's compact keys (`sort`, `joinOperator`, `search`, one key a
+  filtered column), written only when they read back the same, else the tree whole under `where`; `hide` and `pin`
+  for the view; a per-table prefix; a bad key refused with why and said over the table. Round-trip properties.
+  `TableKeep` (address or local) behind the query and view atoms (`table/TableKeep.atoms.ts`); the page puts Items in
+  the address (`web.main.tsx`), the tests and Every type keep their own atoms.
+- One frame drawn from a binding (`DerivedTable.binding.ts`, `DerivedTables.bindings.tsx`): phone cards
+  (`primitives/DataTableCards.component.tsx`) with the toolbar above in `px-3 pb-2`, the skeleton in the view's
+  columns and widths, the menus, strip and View behind disabled stand-ins, no toolbar when no rows are held, a
+  display-only column (Every type's Blanks, held at the end).
+- The "Every type" tab (`EveryType.data.tsx`, `EveryType.atoms.ts`): one column of each of the 13 types through
+  `Metadata.fromSchema` (Byte, Short and Float through value types), 40 generated rows with blanks.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/parity-C-*`)
+
+- 1440x900: Category supplies, Unit cost Desc, SKU hidden, then a reload: the address read
+  `?sort=unitCost.desc&category=in.Supplies&hide=sku,…`, the header "37 of 155 items", the first rows $59.56, $55.82,
+  $55.42, SKU gone, the Category badge "supplies".
+- 1440x900, the menus' module held back 6 s: the range buttons, Sort, Filter and View disabled where they then load.
+  The skeleton was not seen: the rows arrive in the page before a frame is drawn.
+- Every type scrolled 600 px sideways: String stays at 37 px, Blanks held at the end.
+- Every type, one reading per type (row 2, then the filter menu's operators):
+  String "Sample 2" (contains, does not contain, is, is not, is empty, is not empty, starts with, ends with);
+  Boolean "No" (is, is not); Byte "-91", Short "-30,057", Integer "-775", Long "1,000,000,007", Float
+  "1.100000023841858", Double "0.142857", Decimal "3.175" (each: is, is not, the four comparisons, is between, is
+  empty, is not empty); Date "2024-02-02" and Timestamp "Feb 1, 2024, 7:30 PM" (is, is not, before, after, on or
+  before, on or after, between, empty, not empty); Array "fragile" (has any of, has all of, has none of, empty, not
+  empty); Struct "Width: 3.5 · Unit: cm" (empty, not empty). Quick filter Boolean: Not set 8, false 0, true 0 under a
+  "Struct is empty" row; ticking Not set left rows 5, 10, …, 40, and the address stayed empty.
+- 390x844: cards with the name as heading and labelled lines, the blank reorder point left out, no sideways scroll;
+  Sort above the cards opens "No sorting applied". Today's tab: the held list's cards, reorder point "Not set".
+
+### Differences left, each explained
+
+- The Boolean quick filter says false and true; today's says Yes and No (the floor gives booleans no words).
+- A Float shows its single-precision digits (1.100000023841858); an empty String shows nothing, not "Not set".
+- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with.
+- View loads lazily, as the menus do; today's does not.
+- On the Every type tab the header line still counts the items.
+- The commit that put Items in the address imports the Every type files the next commit adds: the commit between does
+  not compile on its own.
