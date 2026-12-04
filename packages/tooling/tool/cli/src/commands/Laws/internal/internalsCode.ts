@@ -594,7 +594,7 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** Whether a key opens a module: `./package.json` opens the manifest, which nothing imports as code. */
+/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
 const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
   key !== "./package.json" && A.isReadonlyArrayNonEmpty(targetsOf(value))
 
