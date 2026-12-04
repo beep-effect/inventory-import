@@ -124,7 +124,10 @@ export const maxRequestRejectionBytes = 8192
 const encodeIssue = S.encodeResult(S.fromJsonString(LocatedIssue))
 const utf8 = new TextEncoder()
 
-/** Collect a bounded prefix in Effect's issue order, keeping the outer check and the path of each leaf. */
+/** Collect a bounded prefix in Effect's issue order, keeping the outer check and the path of each leaf.
+ *
+ * @category converting
+ */
 export const locatedIssues = ({
   root,
   slot

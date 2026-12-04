@@ -14,7 +14,10 @@ import * as S from "effect/Schema"
 import type { Term } from "@beep/vocabulary/Taxonomy"
 import { TermKind } from "@beep/vocabulary/Taxonomy"
 
-/** The labels for term kinds shown in search and details. */
+/** The labels for term kinds shown in search and details.
+ *
+ * @category formatting
+ */
 export const kindLabel = (kind: TermKind): string =>
   TermKind.match(kind, {
     Class: () => "Class",
@@ -38,7 +41,10 @@ const matchingText = ({ term, query }: { readonly term: Term; readonly query: Re
 
 const searchText = S.decodeOption(S.Trim.check(S.isNonEmpty()))
 
-/** A blank query leaves the tree visible. Otherwise exact aliases and identifiers precede substring matches. */
+/** A blank query leaves the tree visible. Otherwise exact aliases and identifiers precede substring matches.
+ *
+ * @category getters
+ */
 export const searchTerms = ({ terms, query }: { readonly terms: ReadonlyArray<Term>; readonly query: string }) =>
   O.map(searchText(query), (needle) => {
     const literal = Regex.escape(needle)

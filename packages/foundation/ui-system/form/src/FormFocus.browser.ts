@@ -20,6 +20,8 @@ const firstMarkedOf = new WeakMap<object, FirstMarked>()
 /**
  * Says where a form is drawn: how to find its first marked box. A bound box says it as it is drawn (`boxRefOf`), from
  * the `<form>` element it is in, so the layer reaches the element whoever wrote that element's submit.
+ *
+ * @category programs
  */
 export const drawnIn: {
   (firstMarked: FirstMarked): (form: object) => void
@@ -32,6 +34,8 @@ export const drawnIn: {
  * Moves focus to the form's first marked box once the marks are drawn (Benjamin, 2026-11-29, "where focus goes when a
  * form refuses a save"). A refusal is put on TanStack's store, which React draws a render later, so the render is
  * flushed first; a refusal said only of the form marks no box and moves nothing.
+ *
+ * @category programs
  */
 export const focusFirstMarked = (form: object): void => {
   ReactDOM.flushSync(() => undefined)

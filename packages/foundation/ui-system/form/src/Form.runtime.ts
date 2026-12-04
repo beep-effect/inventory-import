@@ -469,6 +469,8 @@ const focusing = <Props extends { readonly formApi: ErrorsHolder }>(onSubmit: (p
  * screen with `useForm`.
  *
  * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
+ *
+ * @category constructors
  */
 export const makeForms = (words: Words) => ({
   make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: FormSpec<Schema, A, E>) => {

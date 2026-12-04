@@ -87,7 +87,7 @@ export declare namespace ModelName {
  * asked wins a tie: a name that is the model asked, or a dated variant of it, is never a fallback, even when a
  * fallback's id is the start of it (`openai/gpt-4o-mini` asked, `openai/gpt-4o` its fallback).
  *
- * @category behaviour
+ * @category predicates
  */
 export const isFallbackOf: {
   (asked: {
@@ -225,7 +225,7 @@ export declare namespace ModelAccess {
 /**
  * The access the settings give: on only when enabled and a key is set.
  *
- * @category behaviour
+ * @category converting
  */
 export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
   if (!settings.enabled) return AccessOff.make({ why: "Disabled", model: settings.model })
@@ -304,7 +304,7 @@ export declare namespace ModelStatus {
 /**
  * The status an access shows: the same, without the key.
  *
- * @category behaviour
+ * @category converting
  */
 export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   ModelAccess.match(access, {
@@ -400,7 +400,7 @@ const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
  * What one failed call means: which trouble it is, and whether trying again later may help. OpenRouter answers an
  * empty credit with HTTP 402, which reaches here as an `UnknownError` carrying that status.
  *
- * @category behaviour
+ * @category converting
  */
 export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(error.reason)
 
@@ -409,7 +409,7 @@ export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(e
  * not: `AiError.isRetryable` says it is, and it is deliberately not used. Read from `troubleOf`, so the retry and the
  * words say the same of every failure.
  *
- * @category behaviour
+ * @category predicates
  */
 export const isTransient = (error: AiError.AiError): boolean => troubleOf(error).retryable
 

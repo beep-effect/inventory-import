@@ -53,8 +53,14 @@ export declare namespace Problems {
 /** A form with nothing wrong. */
 export const noProblems: Problems = Problems.make({})
 
-/** A sentence about the form as a whole, with no reference, and no box. */
+/** A sentence about the form as a whole, with no reference, and no box.
+ *
+ * @category constructors
+ */
 export const saidOfForm = (sentence: string): Problems => Problems.make({ form: FormSentence.makeOption({ sentence }) })
 
-/** Whether anything is wrong. */
+/** Whether anything is wrong.
+ *
+ * @category predicates
+ */
 export const hasProblems = Problems.hasProblems

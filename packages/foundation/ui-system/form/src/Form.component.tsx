@@ -68,6 +68,8 @@ export type FormTextFieldProps = {
  * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
  * from a row needs (docs/standards/phone.md).
  * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
+ *
+ * @category constructors
  */
 export const FormTextField = (props: FormTextFieldProps) => {
   const field = useFieldContext<string>()
@@ -103,7 +105,10 @@ export const FormTextField = (props: FormTextFieldProps) => {
 /** What a box of longer text is drawn with: its label, and how many lines high it is. */
 export type FormLongTextFieldProps = { readonly label: string; readonly rows?: number }
 
-/** A box of longer text, `rows` lines high. */
+/** A box of longer text, `rows` lines high.
+ *
+ * @category constructors
+ */
 export const FormLongTextField = (props: FormLongTextFieldProps) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -139,6 +144,8 @@ export type FormChoiceFieldProps<Choice extends string> = {
  * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made; `labelOf` words each
  * choice for the person ("Editor: can import"), and a choice is shown as itself without it. A problem a refusal put on
  * the box is said under it, as a text box's is. `touch`, as on `FormTextField`.
+ *
+ * @category constructors
  */
 export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldProps<Choice>) => {
   const field = useFieldContext<Choice>()
@@ -177,7 +184,10 @@ export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldPro
 /** What a switch is drawn with: its label. */
 export type FormSwitchFieldProps = { readonly label: string }
 
-/** A yes or a no. */
+/** A yes or a no.
+ *
+ * @category constructors
+ */
 export const FormSwitchField = (props: FormSwitchFieldProps) => {
   const field = useFieldContext<boolean>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -208,6 +218,8 @@ export type FormProblemProps = { readonly title?: string }
  * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
  * it is the sentence alone, a line under the boxes as a box's own problem is drawn (the sign-in page's, which has
  * said a refusal so since before its form moved here).
+ *
+ * @category constructors
  */
 export const FormProblem = (props: FormProblemProps) => {
   const form = useFormContext()
@@ -247,6 +259,8 @@ export type FormSubmitButtonProps = {
  * `waiting` (the form's own submit atom's, `useAtomValue(definition.submitOf(form)).waiting`), while the submit
  * runs. Given `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own
  * press, where another press on the screen (a test account's one-click sign-in) can also make it wait.
+ *
+ * @category constructors
  */
 export const FormSubmitButton = ({ children, waiting = false, spinner = false }: FormSubmitButtonProps) => {
   const form = useFormContext()

@@ -86,6 +86,8 @@ export const attemptCodecs = { timedOut: AttemptTimedOut }
 /**
  * Asks the model in `models` (a `LanguageModel` context) for one object, under `policy`. `model` and `fallbackModels`
  * say which answer was a fallback.
+ *
+ * @category programs
  */
 export const ask = Effect.fnUntraced(
   function* <Sc extends AnswerSchema>(options: {

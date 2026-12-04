@@ -1,21 +1,21 @@
 {
-  "base": "0d781e7c2cc904266ed9e94dd2aed02e3409fb8e",
+  "base": "1358b8908647c53d0eaee8c78ee9020fa5afe3ee",
   "exports": {
-    "RootDeclaration:Value:@inventory/taxonomy/Details.component.detailsView": "074e3563349b3ef3e2d5c487a6d0980436afd9a0194955cc9bae2fcdf2a82059:47c192c09900712b26c7d165b989fe9e4fe648cf5bb36d24db5b2eca648a0194",
+    "RootDeclaration:Value:@inventory/taxonomy/Details.component.detailsView": "074e3563349b3ef3e2d5c487a6d0980436afd9a0194955cc9bae2fcdf2a82059:6adfe46a853f0e83575e8bfd9e7e818fd55b9b4e63e762e1843dcbd8fc7e00f2",
     "RootDeclaration:Value:@inventory/taxonomy/Explorer.component.Components": "6f5a9028ef2e47cb66fd13d76e14b471dd42863a4f085de1cd47fc16c5ec1814:477404cec09e9658071a84c88416bcc154ba72b8ee8b0940f1ac053cbfd34502",
     "RootDeclaration:Value:@inventory/taxonomy/Explorer.rules.TermOrder": "50ce9ddcb2f6f2751d7083cf3444e5d0651529613eee781d7c17b060a982db74:0786200cb9db5d1836dbde340fd484d9f7e7ad6dfe4a332f0937291ae475f846",
-    "RootDeclaration:Value:@inventory/taxonomy/Explorer.rules.kindLabel": "e76a2e10ecee32db1f6bf5a0e0cce06c451b8d88a4b0bab940b6d568e859c72b:dddeb1d2306608dcc6ee3f4449f257d9dec80f9d1c93c4b729967ca6547839ba",
-    "RootDeclaration:Value:@inventory/taxonomy/Explorer.rules.searchTerms": "10765de30c61cbf5723d03a0e9f797bafd5d84ab82ef78e2e66b2af4f9417ac7:ad7abc4472bef27432cc20d9e29ec9d028d426995a7c14cec25a234f0b515818",
+    "RootDeclaration:Value:@inventory/taxonomy/Explorer.rules.kindLabel": "e76a2e10ecee32db1f6bf5a0e0cce06c451b8d88a4b0bab940b6d568e859c72b:9e9d166cb989ad89fa691198a67619667017e73a4015adfbe1f7bffae3969811",
+    "RootDeclaration:Value:@inventory/taxonomy/Explorer.rules.searchTerms": "10765de30c61cbf5723d03a0e9f797bafd5d84ab82ef78e2e66b2af4f9417ac7:3099294ef8f0ec600d1fa7b25cfe0a03cf339a7093ec44518ee08f8d2cd0e9ad",
     "RootDeclaration:Value:@inventory/taxonomy/ExplorerRoute.schema.ExplorerRoute": "16cfa41a3ac2b1c10248e40cf4a23cb025f087f10647d95f74af5e093b3a163c:b4bc06f65260780de60b162b7f00247e0b39973c4790508d63a2f3462084c0e0",
-    "RootDeclaration:Value:@inventory/taxonomy/Graph.component.graphView": "ecb15ebb4033468c1d2194a4ef9c88ccce6818920b5004958df82847d5bf6a43:0a6ee18ef37f595afba0be18e2231bdcb47014fa245455b6a1e3429066917e9c",
-    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.classEdges": "6a5c267be774fd9d4ca3c64d3c49214260ee692549c41a9431433fff3fdc4464:d0f65dcaeb2d85086250a2a7160098a5dad0d2aeb7150a8aad74de0f234cf92b",
+    "RootDeclaration:Value:@inventory/taxonomy/Graph.component.graphView": "ecb15ebb4033468c1d2194a4ef9c88ccce6818920b5004958df82847d5bf6a43:0617ab20238a1c519c768c67246beef6a5fe87782664cd44d1120b2e8d3ab465",
+    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.classEdges": "6a5c267be774fd9d4ca3c64d3c49214260ee692549c41a9431433fff3fdc4464:193f5ea73fcd515655e4e53d5839c88506a54f1beb558de8b27bccb99760a5e5",
     "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.classNode": "2ffd759a9fd616a5f848286a1f773bb1fd0b6f2fe4609ecf1aa54c2dd6c32f70:c32ca474fbb3aa1d35d23182a6aee7f5dbdee829ac9213ab81b8c8550a187c6a",
-    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.isHierarchy": "084fbeabe44260b98384a6f959cbc11f02144e24d494f031bdb42f7177bf5217:a0a68b0d6fcf3460cf6eac147b9b0e346a1e04b2a63558dae820c8bd239bc350",
-    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.layoutClassGraph": "ea65db9e6b251e7044e40d1bd247f32710ee478b205de9f8828636d48784e5ac:cc2d83ce38b1747cb68ac9f258d0f6e3da9743e06324f31185d803bd16c7b26e",
+    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.isHierarchy": "084fbeabe44260b98384a6f959cbc11f02144e24d494f031bdb42f7177bf5217:4ee7bcda17e56a9bc5bbeb3b49aedae73af731d4be7f126e6d4dd691f1f91667",
+    "RootDeclaration:Value:@inventory/taxonomy/Graph.rules.layoutClassGraph": "ea65db9e6b251e7044e40d1bd247f32710ee478b205de9f8828636d48784e5ac:ed288e89cb9ff0fdc0bc389d5e85182251e4a9118fdef4d6e81ac5d0ea046bba",
     "RootDeclaration:Value:@inventory/taxonomy/Tree.component.initialTreeGroups": "2c8e7ed6f5d9ad669e3516ba9056999c1ef6233691062908443682274908388a:90c380a3e568e92d3725876110768d53f827836fa004b41964c9115035f1ea1b",
     "RootDeclaration:Value:@inventory/taxonomy/Tree.component.selectedTreeLink": "202a2f11fe9797472f15d773fc1a656e79f89660c7fb77a7c34aae9528698216:a312714c4e3139b133481537f224a738d2ac383c2ded20266fa3f53ee4a6f234",
-    "RootDeclaration:Value:@inventory/taxonomy/Tree.component.treePath": "2b13dbae48a5768eb4d3ae574fa907e1d3425290c40063ac837a0447b208661a:1985d8eb75ef399ae552e9681a53721f54d36feab8077e5b2cafe2e78b4588e7",
-    "RootDeclaration:Value:@inventory/taxonomy/Tree.component.treeView": "9885c8599b4d295c099fe2f89566c74453a11f798530532416a598eb91ddf135:8c68b71d88e4c5760787b57059a084a1f1348ecf980c9f37c0e56dc7bcebe281",
+    "RootDeclaration:Value:@inventory/taxonomy/Tree.component.treePath": "2b13dbae48a5768eb4d3ae574fa907e1d3425290c40063ac837a0447b208661a:54bf7312df371cbb9d44fe9b388ca3030c8b68622ec91342e0257379792b5845",
+    "RootDeclaration:Value:@inventory/taxonomy/Tree.component.treeView": "9885c8599b4d295c099fe2f89566c74453a11f798530532416a598eb91ddf135:724f453da2bcfbba31e33d96930335a15f1a80d61fd661749f9af894926d277c",
     "RootDeclaration:Value:@inventory/taxonomy/internal/identity.$I": "ec87c3e404c162b5f6e2e97536de8d0ccced1324962fb67e61491652fc102c74:f13a710f21f91f9b583332d1eb44f3db005776058ea355be043f7fb36cb6978d"
   }
 }

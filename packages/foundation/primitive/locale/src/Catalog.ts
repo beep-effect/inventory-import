@@ -185,7 +185,10 @@ const bookLines = ({
     ...lines({ language: "es-MX", texts: R.map(book["es-MX"], (entry) => entry.text) })
   ]
 }
-/** Hash the exact shipped words in named books, independent of their declaration order. */
+/** Hash the exact shipped words in named books, independent of their declaration order.
+ *
+ * @category converting
+ */
 export const catalogEditionOf = (groups: Readonly<Record<string, Readonly<Record<string, TextBook>>>>): SourceHash => {
   const entries = A.flatMap(R.toEntries(groups), ([group, books]) =>
     A.flatMap(R.toEntries(books), ([name, book]) => bookLines({ group, name, book }))

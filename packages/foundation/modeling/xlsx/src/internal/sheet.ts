@@ -509,7 +509,7 @@ export class SheetReader {
 
   private styleFormat(address: () => XlsxAddress): StyleFormat {
     // No `s` is style 0; a written `s` is the style it names, and one the workbook lacks (-1, a fraction, past the
-    // last style) is read as General with a warning. The warning names a whole index it can hold, else 0.
+    // last style) is read as General with a warning unless the written index is 0 and the workbook has no styles. The warning names a whole index it can hold, else 0.
     if (O.isNone(this.cellStyle.current)) return this.styles[0] ?? generalStyle
     const index = this.cellStyle.current.value
     const whole = Number.isSafeInteger(index) && index >= 0

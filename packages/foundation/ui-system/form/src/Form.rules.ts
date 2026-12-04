@@ -36,7 +36,10 @@ import { NoBoxIssues } from "./values/NoBoxIssues.value.ts"
 import type { NormalizedFieldProblem } from "./values/NormalizedFieldProblem.value.ts"
 import { Problems, noProblems } from "./values/Problems.value.ts"
 
-/** A sentence of the form with no reference: a refusal, or what a schema said of no box. */
+/** A sentence of the form with no reference: a refusal, or what a schema said of no box.
+ *
+ * @category constructors
+ */
 export const plainSentence = (sentence: string): FormSentence => FormSentence.make({ sentence })
 
 /** One issue as a schema or a server reports it: where, and what to do. Standard Schema's own issue. */
@@ -54,6 +57,8 @@ const segment = (key: PropertyKey | { readonly key: PropertyKey }): PropertyKey 
  *
  * boxPath(["vendors", 0, "name"]) // => "vendors[0].name"
  * ```
+ *
+ * @category converting
  */
 export const boxPath = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>): string =>
   A.reduce(path, "", (said, key) => {
@@ -61,7 +66,10 @@ export const boxPath = (path: ReadonlyArray<PropertyKey | { readonly key: Proper
     return P.isNumber(part) ? `${said}[${part}]` : Str.isEmpty(said) ? String(part) : `${said}.${String(part)}`
   })
 
-/** Issues as `Problems`: the first sentence said of each box, and the first said of no box as the form's. */
+/** Issues as `Problems`: the first sentence said of each box, and the first said of no box as the form's.
+ *
+ * @category converting
+ */
 export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
   A.isReadonlyArrayEmpty(issues)
     ? noProblems
@@ -82,7 +90,10 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
 
 const sentenceOf = S.decodeUnknownOption(ErrorMessage)
 
-/** The sentence a raw error of TanStack's carries, when it carries one: text, or the text of its `message`. */
+/** The sentence a raw error of TanStack's carries, when it carries one: text, or the text of its `message`.
+ *
+ * @category getters
+ */
 export const errorSentence = (error: unknown): O.Option<string> => sentenceOf(error)
 
 /** A raw error of TanStack's read as what it says of the whole form: a `FormSentence`, or the text it carries. */
@@ -101,6 +112,8 @@ const noBoxIssues = S.decodeUnknownOption(NoBoxIssues)
 /**
  * What a raw error of TanStack's says of the whole form: a `FormSentence` as it is, a plain one from its text, or the
  * first issue a form-level validator said of no box, as TanStack groups a validator's issues by path.
+ *
+ * @category getters
  */
 export const formSentence = (error: unknown): O.Option<FormSentence> =>
   O.orElse(S.decodeUnknownOption(SaidOfForm)(error), () =>
@@ -139,6 +152,8 @@ export type Refused<Values, E> = {
 /**
  * The fields a definition mapped a failure's tag to, when it mapped that tag. Effect's matcher finds the entry, so no
  * tag is read by hand.
+ *
+ * @category getters
  */
 export const mappedFields: {
   <Values, E>(refused: Refused<Values, E>): (error: unknown) => O.Option<ReadonlyArray<FieldProblem<Values>>>
@@ -175,6 +190,8 @@ export type Opening<Schema> = Schema extends { readonly from: infer From }
 
 /**
  * The values a form opens with: every blank, then what the caller gave. No check runs: a blank is not valid.
+ *
+ * @category constructors
  */
 export const filled: {
   <Schema extends S.ConstraintDecoder<unknown>>(initial: Opening<Schema>): (schema: Schema) => Schema["Encoded"]
@@ -254,6 +271,8 @@ export interface Submission<Values, A = unknown> {
  * A rule over more than one field, said on one of them.
  *
  * @example across<ItemValues>()("isActive", (typed) => ...)
+ *
+ * @category constructors
  */
 export const across =
   <Values>() =>
@@ -264,6 +283,8 @@ export const across =
  * Give an annotated source to document the encoded text key.
  *
  * @example fieldCodec(S.Finite)({ read: (text) => ..., show: (count) => `${count}` })
+ *
+ * @category constructors
  */
 export const fieldCodec =
   <To extends S.Top>(to: To) =>
@@ -335,6 +356,8 @@ const drawsBox: {
  * Problems as they can be shown on a mounted form: each on its box when the form draws that box, and every other one
  * said of the form after the form's own sentence, which keeps its reference, so no reason is lost on a box that is
  * not on screen.
+ *
+ * @category converting
  */
 export const shownOn: {
   (problems: Problems): (form: ErrorsHolder) => Problems
@@ -359,7 +382,10 @@ export const shownOn: {
   })
 })
 
-/** Problems put on a mounted form's error map under `key`, each where `shownOn` says it can be shown. */
+/** Problems put on a mounted form's error map under `key`, each where `shownOn` says it can be shown.
+ *
+ * @category programs
+ */
 export const putProblems: {
   (key: ProblemsKey, problems: Problems): (form: ErrorsHolder) => void
   (form: ErrorsHolder, key: ProblemsKey, problems: Problems): void

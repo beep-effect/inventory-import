@@ -88,7 +88,7 @@ export const parameter =
 /**
  * A slot of the shell to draw into: null until its element is mounted and after it is removed, so none then.
  *
- * @category getters
+ * @category converting
  */
 export const portalTarget = (target: HTMLElement | null): O.Option<HTMLElement> => O.fromNullOr(target)
 

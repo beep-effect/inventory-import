@@ -108,7 +108,10 @@ const branchPath = ({
     term.id === id ? O.some([]) : O.map(branchPath({ branches: children, id }), A.prepend(term.id))
   )
 
-/** The groups and branches that reveal a selected term in the tree. */
+/** The groups and branches that reveal a selected term in the tree.
+ *
+ * @category getters
+ */
 export const treePath = ({
   terms,
   id
@@ -123,7 +126,10 @@ export const treePath = ({
 /** The classes start open so readers can browse or search immediately. */
 export const initialTreeGroups: ReadonlyArray<string> = [classesId]
 
-/** A nested list with separate expand and follow controls for terms with children. */
+/** A nested list with separate expand and follow controls for terms with children.
+ *
+ * @category converting
+ */
 export const treeView = <Msg>(options: {
   readonly h: Html.H<Msg>
   readonly terms: ReadonlyArray<Term>

@@ -340,7 +340,7 @@ export const open = Effect.fnUntraced(function* (input: {
       bytes,
       limits,
       // Every small XML part is held on this pass, so the workbook part, the styles and the shared text are usually
-      // in hand without a second one; a sheet's own XML is not held, wherever the workbook says it is.
+      // in hand without a second one; this pass skips XML files whose paths contain `/worksheets/`.
       keep: (path) =>
         Str.endsWith(".rels")(path) ||
         path === "[Content_Types].xml" ||
