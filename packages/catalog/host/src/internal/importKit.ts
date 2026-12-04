@@ -1,7 +1,8 @@
 /**
  * What every part of the import store is handed: the row schemas its statements share, what cuts a long list into
- * pieces, and the layer's clients (SQL, Drizzle, D1's batch and run, randomness). `ImportStoreD1` builds its parts on it, and so
- * does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ * pieces, and the layer's clients (SQL, Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
+ * parts on it, and so does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement
+ * is defined once.
  *
  * The one thing not to break: each schema here is the shape a statement binds or reads; a change to one changes the
  * SQL parameters of every part that reads it.
@@ -392,15 +393,15 @@ const shared = {
 export type ImportStoreKit = typeof shared & {
   readonly sql: SqlClient.SqlClient
   readonly query: Effect.Success<typeof drizzleReads>
-  readonly drizzle: Drizzle["Service"]
   readonly batch: D1Shape["batch"]
   readonly run: D1Shape["run"]
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
 /**
- * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, Drizzle's reads and
- * service, D1's batch and run, and randomness. `ImportStoreD1` builds its parts on it, and so does an adapter that
+ * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, Drizzle's reads,
+ * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
+ * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
  * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
  */
 export const importStoreKit: Effect.Effect<
@@ -410,9 +411,8 @@ export const importStoreKit: Effect.Effect<
 > = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const query = yield* drizzleReads
-  const drizzle = yield* Drizzle
   const d1 = yield* D1
   const { batch, run } = d1
   const random = yield* SecureRandom.SecureRandom
-  return { ...shared, sql, query, drizzle, batch, run, random }
+  return { ...shared, sql, query, batch, run, random }
 })
