@@ -36,7 +36,9 @@ export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = LiteralKit(["A", "B", "C"]).pipe($I.annotate("OracleRow", { description: "A row of the simulated import" }))
+const Row = LiteralKit(["row-101", "row-102", "row-103"]).pipe(
+  $I.annotate("OracleRow", { description: "A row of the simulated import" })
+)
 /** True for one of the world's rows. */
 export const isRow = S.is(Row)
 const To = LiteralKit(["Out", "Kept", "Accepted", "AcceptedOut", "Empty", "Nothing"]).pipe(
@@ -95,7 +97,7 @@ export declare namespace Command {
   export namespace Decide {
     export interface Encoded {
       readonly _tag: "Decide"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
     }
   }
@@ -103,7 +105,7 @@ export declare namespace Command {
   export namespace SomeoneElse {
     export interface Encoded {
       readonly _tag: "SomeoneElse"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
     }
   }
@@ -212,7 +214,7 @@ export declare namespace Command {
   export namespace TakeUp {
     export interface Encoded {
       readonly _tag: "TakeUp"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly to: To
       readonly beside: "No" | "Refused" | "Another"
       readonly as: "Waiting" | "Landed" | "Refused"
@@ -222,7 +224,7 @@ export declare namespace Command {
   export namespace Settle {
     export interface Encoded {
       readonly _tag: "Settle"
-      readonly row: "A" | "B" | "C"
+      readonly row: "row-101" | "row-102" | "row-103"
       readonly which: "Theirs" | "First" | "Second"
     }
   }
@@ -489,7 +491,11 @@ export const start = (decisions: SavedDecisions): World => {
     draft: DraftState.initial,
     server,
     history: { 1: server },
-    everHeld: { A: [R.get(decisions, "A")], B: [R.get(decisions, "B")], C: [R.get(decisions, "C")] },
+    everHeld: {
+      "row-101": [R.get(decisions, "row-101")],
+      "row-102": [R.get(decisions, "row-102")],
+      "row-103": [R.get(decisions, "row-103")]
+    },
     byElse: {},
     decidedByHer: {},
     writes: {},

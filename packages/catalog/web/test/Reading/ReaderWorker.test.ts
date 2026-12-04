@@ -161,19 +161,20 @@ describe("the reader worker", () => {
   )
 
   it.effect(
-    "reports the failing chunk encoder without including the cell in the crash",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const text = Str.repeat(3_000)("private text")
-      const file = new File([`SKU,Item\nBRK-040,${text}\n`], "items.csv")
-      const said = yield* readIn({ csv: "Built", file })
-      const crashed = onlyOne({ said, tag: "Crashed" })
-      const cause = yield* S.decodeEffect(ReaderCause)(crashed.cause)
-      expect(Cause.hasDies(cause)).toBe(true)
-      expect(Cause.pretty(cause)).toContain("Could not encode staged chunk 0")
-      expect(Cause.pretty(cause)).not.toContain("private text")
-      expect(crashed.message).toBe(
-        '"items.csv" could not be read. Try again, and reload the page if it keeps happening.'
-      )
+    "tells the person to shorten an oversized cell without posting any rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const text = Str.repeat(32_767)("x")
+      const csv = (description: string) => new File([`SKU,Item\nBRK-040,${description}\n`], "items.csv")
+      const accepted = yield* readIn({ csv: "Built", file: csv(text) })
+      expect(A.map(accepted, (message) => message._tag)).toEqual(["Head", "Chunk", "Done"])
+
+      const said = yield* readIn({ csv: "Built", file: csv(`${text}x`) })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has cells too long to store.',
+        todo: "Shorten the longest descriptions and choose it again."
+      })
     })
   )
 

@@ -360,7 +360,7 @@ const perform = (input: {
           ),
         // Named once, and let go: the import was confirmed, and opened again, before these rows were sent.
         Outlived: (effect) => {
-          const named = Named.make(effect, { disableChecks: true })
+          const named = Named.make(effect)
           const count = leftOverLines(named).length
           void toast.error(sayNotice(ReviewNotice.cases.OutlivedTitle.make({ count })), {
             duration: Number.POSITIVE_INFINITY,
@@ -457,10 +457,11 @@ const perform = (input: {
                   putConfirmed({ registry, view })
                   // The picture the confirm answered with: rows decided while it was out are named on the result.
                   happened(
-                    DraftState.Message.cases.ConfirmDone.make(
-                      { id: sent, revision: view.revision, decisions: view.decisions },
-                      { disableChecks: true }
-                    )
+                    DraftState.Message.cases.ConfirmDone.make({
+                      id: sent,
+                      revision: view.revision,
+                      decisions: view.decisions
+                    })
                   )
                   forget(registry, id)
                   if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })

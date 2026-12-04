@@ -190,9 +190,7 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     3
   )
   const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
-  return A.map(vendors, (vendor, index) =>
-    VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }, { disableChecks: true })
-  )
+  return A.map(vendors, (vendor, index) => VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }))
 }
 
 /**

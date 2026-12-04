@@ -51,14 +51,11 @@ const withShown: {
   (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell
 } = dual(3, (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell => {
   const display = O.filter(shown, (text) => text !== cell.text)
-  return Cell.make(
-    {
-      ...cell,
-      ...(O.isSome(display) ? { shown: display.value } : {}),
-      ...(O.isSome(formula) ? { formula: `=${formula.value}` } : {})
-    },
-    { disableChecks: true }
-  )
+  return Cell.make({
+    ...cell,
+    ...(O.isSome(display) ? { shown: display.value } : {}),
+    ...(O.isSome(formula) ? { formula: `=${formula.value}` } : {})
+  })
 })
 
 /** One cell of the package as the app's cell: its type, its text without coercion, and its displayed text. */
@@ -137,15 +134,12 @@ const unreadableNote: {
   (unreadableRows: ReadonlyArray<number>): (unreadable: A.NonEmptyReadonlyArray<string>) => Note
   (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note
 } = dual(2, (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
-  Note.make(
-    {
-      kind: "UnreadableCells",
-      level: "Warning",
-      message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
-      rows: unreadableRows
-    },
-    { disableChecks: true }
-  )
+  Note.make({
+    kind: "UnreadableCells",
+    level: "Warning",
+    message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
+    rows: unreadableRows
+  })
 )
 
 /** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
@@ -235,15 +229,12 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
       if (A.isReadonlyArrayNonEmpty(unreadable)) notes.push(unreadableNote(unreadable, unreadableRows))
       for (const [code, cells] of notShown) {
         notes.push(
-          Note.make(
-            {
-              kind: "FormatNotShown",
-              level: "Info",
-              message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
-              rows: []
-            },
-            { disableChecks: true }
-          )
+          Note.make({
+            kind: "FormatNotShown",
+            level: "Info",
+            message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
+            rows: []
+          })
         )
       }
       const merges: Array<MergedRange> = A.map(sheet.merges, (range) => ({

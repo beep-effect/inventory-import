@@ -1,6 +1,5 @@
 /**
- * Staging a file that was read: the reader's table trimmed to what the review needs, and the two reasons a table is
- * not staged at all (no rows, too many).
+ * Trimming the reader's table to what the review needs and checking the file against staging limits.
  *
  * @packageDocumentation
  */
@@ -8,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -57,7 +57,6 @@ const unchecked = { disableChecks: true } as const
  */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
-  // Staged before `stagingProblem` reads it, so its bounds are that check's to refuse, in words.
   return StagedTable.make(
     {
       fileName: table.fileName,
@@ -74,13 +73,10 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
         rowNumber: row.rowNumber,
         // What Excel shows is kept only where it differs from the value.
         cells: A.map(row.cells, (cell) =>
-          StagedCell.make(
-            {
-              text: cell.text,
-              shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
-            },
-            unchecked
-          )
+          StagedCell.make({
+            text: cell.text,
+            shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+          })
         )
       })),
       notes: keptNotes(table.notes)
@@ -187,6 +183,23 @@ export const stagingProblem = (input: {
   if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, columns: columnCount }))
   return O.none()
 }
+
+const stagedTextFits = S.is(StagedCell.fields.text)
+
+/**
+ * Refuses a cell whose stored or displayed text exceeds the staged cell's length bound.
+ *
+ * @category getters
+ */
+export const stagingCellProblem = (table: SpreadsheetTable): O.Option<FileProblem> =>
+  A.some(table.rows, (row) =>
+    A.some(
+      row.cells,
+      (cell) => !stagedTextFits(cell.text) || O.exists(shownOf(cell), (shown) => !stagedTextFits(shown))
+    )
+  )
+    ? O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Cells" }))
+    : O.none()
 
 /**
  * The reader's Notes the person is shown on the Review step before they import: the warnings. A warning says the reader

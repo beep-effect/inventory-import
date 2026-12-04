@@ -87,7 +87,9 @@ const limit = runs * 120
 // That ordering is what is kept, pinned by name below ("orderings the properties met, pinned"), never the seed: a
 // seed replays a thousand runs to reach one ordering, and draws another once the world's commands change.
 /** Some rows of an import, each with one of three decisions: what a screen showed at one moment. */
-const ShownDecisions = S.Array(S.Tuple([S.Literals(["A", "B", "C", "D"]), S.Literals(["Out", "Kept", "Accepted"])]))
+const ShownDecisions = S.Array(
+  S.Tuple([S.Literals(["row-101", "row-102", "row-103", "row-104"]), S.Literals(["Out", "Kept", "Accepted"])])
+)
 type ShownDecisions = typeof ShownDecisions.Type
 const decisionsOf = (shown: ShownDecisions): SavedDecisions =>
   R.fromEntries(A.map(shown, ([rowId, name]) => [rowId, { Out: out, Kept: kept, Accepted: accepted }[name]] as const))
@@ -138,14 +140,14 @@ describe("the orderings that lost or hid a decision", () => {
     const C = Command.cases
     expect(
       broken([
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveFails.make({ which: "Last" }),
         C.SaveAgain.make({}),
         C.SaveRefused.make({ which: "Last" }),
-        C.Settle.make({ row: "B", which: "Theirs" }),
-        C.TakeUp.make({ row: "B", to: "Out", beside: "Another", as: "Refused" }),
-        C.Settle.make({ row: "B", which: "Theirs" }),
+        C.Settle.make({ row: "row-102", which: "Theirs" }),
+        C.TakeUp.make({ row: "row-102", to: "Out", beside: "Another", as: "Refused" }),
+        C.Settle.make({ row: "row-102", which: "Theirs" }),
         C.Reload.make({})
       ])
     ).toEqual(O.none())
@@ -155,20 +157,20 @@ describe("the orderings that lost or hid a decision", () => {
     const C = Command.cases
     expect(
       broken([
-        C.TakeUp.make({ row: "A", to: "Out", beside: "Refused", as: "Waiting" }),
+        C.TakeUp.make({ row: "row-101", to: "Out", beside: "Refused", as: "Waiting" }),
         C.SomeoneConfirms.make({}),
-        C.TakeUp.make({ row: "C", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
+        C.TakeUp.make({ row: "row-103", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
         C.SomeoneReopens.make({}),
         C.Leave.make({}),
         C.OtherAnswerSent.make({}),
-        C.Settle.make({ row: "C", which: "Theirs" }),
+        C.Settle.make({ row: "row-103", which: "Theirs" }),
         C.SaveSignedOut.make({ which: "Last" }),
         C.SaveAgain.make({}),
         C.OtherAnswerArrives.make({}),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveFails.make({ which: "Last" }),
         C.ComeBackQuickly.make({}),
-        C.TakeUp.make({ row: "C", to: "Accepted", beside: "Another", as: "Waiting" })
+        C.TakeUp.make({ row: "row-103", to: "Accepted", beside: "Another", as: "Waiting" })
       ])
     ).toEqual(O.none())
   })
@@ -184,14 +186,14 @@ describe("the orderings that lost or hid a decision", () => {
     expect(
       broken([
         C.SomeoneConfirms.make({}),
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.OtherAnswerSent.make({}),
         C.OtherAnswerArrives.make({}),
         C.SomeoneReopens.make({}),
         C.OtherAnswerSent.make({}),
         C.ServerTakesSave.make({ which: "Last" }),
         C.OtherAnswerArrives.make({}),
-        C.Decide.make({ row: "B", to: "Empty" }),
+        C.Decide.make({ row: "row-102", to: "Empty" }),
         C.Reload.make({})
       ])
     ).toEqual(O.none())
@@ -202,16 +204,16 @@ describe("the orderings that lost or hid a decision", () => {
     expect(
       broken([
         C.SomeoneConfirms.make({}),
-        C.Decide.make({ row: "A", to: "Empty" }),
+        C.Decide.make({ row: "row-101", to: "Empty" }),
         C.SaveRefused.make({ which: "Last" }),
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.SomeoneReopens.make({}),
         C.ServerTakesRead.make({}),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveFails.make({ which: "Last" }),
         C.ReadArrives.make({}),
         C.PressConfirm.make({}),
-        C.Decide.make({ row: "B", to: "Kept" })
+        C.Decide.make({ row: "row-102", to: "Kept" })
       ])
     ).toEqual(O.none())
   })
@@ -221,18 +223,18 @@ describe("the orderings that lost or hid a decision", () => {
     expect(
       broken([
         C.Reload.make({}),
-        C.TakeUp.make({ row: "C", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
+        C.TakeUp.make({ row: "row-103", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
         C.OtherAnswerSent.make({}),
         C.OtherAnswerArrives.make({}),
         C.SettleAll.make({ which: "First" }),
         C.ServerTakesSave.make({ which: "Last" }),
-        C.Decide.make({ row: "A", to: "Kept" }),
+        C.Decide.make({ row: "row-101", to: "Kept" }),
         C.SaveFails.make({ which: "Last" }),
-        C.Decide.make({ row: "A", to: "Nothing" }),
+        C.Decide.make({ row: "row-101", to: "Nothing" }),
         C.SaveRefused.make({ which: "Last" }),
         C.Match.make({}),
-        C.Decide.make({ row: "B", to: "AcceptedOut" }),
-        C.Decide.make({ row: "C", to: "Accepted" })
+        C.Decide.make({ row: "row-102", to: "AcceptedOut" }),
+        C.Decide.make({ row: "row-103", to: "Accepted" })
       ])
     ).toEqual(O.none())
   })
@@ -240,12 +242,12 @@ describe("the orderings that lost or hid a decision", () => {
   it("a row decided otherwise since, while an earlier decision of it was on its way, comes back after a reload on a line, and its earlier copy is not sent", () => {
     const world = opened({})
     for (const command of [
-      Command.cases.SomeoneElse.make({ row: "B", to: "Out" }),
-      Command.cases.Decide.make({ row: "B", to: "Kept" }),
+      Command.cases.SomeoneElse.make({ row: "row-102", to: "Out" }),
+      Command.cases.Decide.make({ row: "row-102", to: "Kept" }),
       Command.cases.SaveFails.make({ which: "Last" }),
-      Command.cases.Decide.make({ row: "A", to: "Out" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Out" }),
       Command.cases.OtherAnswerSent.make({}),
-      Command.cases.Decide.make({ row: "B", to: "Nothing" }),
+      Command.cases.Decide.make({ row: "row-102", to: "Nothing" }),
       Command.cases.OtherAnswerArrives.make({}),
       Command.cases.Reload.make({}),
       // After the reload the rows wait. The picture read shows row b decided otherwise since: it is put on a line for the
@@ -259,125 +261,127 @@ describe("the orderings that lost or hid a decision", () => {
     expect([
       R.keys(world.current.draft.lines),
       O.map(A.last(world.current.saves), (save) => sentRows(save.delta))
-    ]).toEqual([["B"], O.some(["A"])])
+    ]).toEqual([["row-102"], O.some(["row-101"])])
   })
 
   it("back on Review with a decision unsaved, another person's rows are still followed and never sent over", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.Leave.make({}))
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ComeBack.make({}))
     // The row goes at once, as one that waited: written only over what the server may hold of it. Nothing is judged
     // before it goes; the server does that.
     expect(O.map(A.last(world.current.saves), (save) => [save.delta, save.over])).toEqual(
-      O.some([{ set: { A: out }, clear: [] }, { A: [O.none(), O.some(out)] }])
+      O.some([{ set: { "row-101": out }, clear: [] }, { "row-101": [O.none(), O.some(out)] }])
     )
     quiet(world)
     // Both are on the server and on screen: theirs, and the person's own.
     expect([world.current.server.decisions, shown(world.current.draft)]).toEqual([
-      { A: out, B: kept },
-      { A: out, B: kept }
+      { "row-101": out, "row-102": kept },
+      { "row-101": out, "row-102": kept }
     ])
   })
 
   it("a quick return after the region was started again starts from what is shown, and the next decision clears nothing", () => {
-    const world = opened({ A: out })
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    const world = opened({ "row-101": out })
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ReturnToTab.make({}))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect(world.current.restarts).toBe(1)
-    run(world, Command.cases.Decide.make({ row: "C", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-103", to: "Out" }))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
     run(world, Command.cases.Leave.make({}))
     run(world, Command.cases.ComeBackQuickly.make({}))
     // Back within the idle time: the region is not the one it was, it is what the draft shows.
     expect([shown(world.current.draft), regionShows(world)]).toEqual([
-      { A: out, B: kept, C: out },
-      { A: out, B: kept, C: out }
+      { "row-101": out, "row-102": kept, "row-103": out },
+      { "row-101": out, "row-102": kept, "row-103": out }
     ])
-    run(world, Command.cases.Decide.make({ row: "A", to: "Nothing" }))
-    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(O.some({ set: {}, clear: ["A"] }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Nothing" }))
+    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(O.some({ set: {}, clear: ["row-101"] }))
     quiet(world)
-    expect(world.current.server.decisions).toEqual({ B: kept, C: out })
+    expect(world.current.server.decisions).toEqual({ "row-102": kept, "row-103": out })
   })
 
   it("an answer from another request that lands after a later save keeps the decision just saved on screen", () => {
     const world = opened({})
     // A match is taken by the server; its answer is slow.
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.OtherAnswerSent.make({}))
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     // The save's answer is two revisions on: the import is asked again.
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
     assertTrue(O.isSome(world.current.read))
     // The match's answer lands now, without the person's row in it.
     run(world, Command.cases.OtherAnswerArrives.make({}))
-    expect(shown(world.current.draft)).toEqual({ A: out, B: kept })
+    expect(shown(world.current.draft)).toEqual({ "row-101": out, "row-102": kept })
     // The ask is still out, and its answer is the newer picture.
     assertTrue(O.isSome(world.current.read))
     quiet(world)
-    expect(shown(world.current.draft)).toEqual({ A: out, B: kept })
+    expect(shown(world.current.draft)).toEqual({ "row-101": out, "row-102": kept })
   })
 
   it("a decision the server refused is held with the reason on the next visit, not shown as standing, and not sent with the next one", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveRefused.make({ which: "Last" }))
     run(world, Command.cases.Leave.make({}))
     run(world, Command.cases.ComeBack.make({}))
     expect(shown(world.current.draft)).toEqual({})
     expect(
       R.map(world.current.draft.lines, (line) => A.map(line.sides, (side) => [side.decision, side.refused] as const))
-    ).toEqual({ A: [[O.some(out), O.some("The import was already imported.")]] })
-    run(world, Command.cases.Decide.make({ row: "B", to: "Kept" }))
-    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(O.some({ set: { B: kept }, clear: [] }))
-    expect(R.keys(world.current.draft.lines)).toEqual(["A"])
+    ).toEqual({ "row-101": [[O.some(out), O.some("The import was already imported.")]] })
+    run(world, Command.cases.Decide.make({ row: "row-102", to: "Kept" }))
+    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(
+      O.some({ set: { "row-102": kept }, clear: [] })
+    )
+    expect(R.keys(world.current.draft.lines)).toEqual(["row-101"])
   })
 
   it("a save waiting for Save again does not stop a newer draft from being followed", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ReturnToTab.make({}))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
-    expect(shown(world.current.draft)).toEqual({ A: out, B: kept })
+    expect(shown(world.current.draft)).toEqual({ "row-101": out, "row-102": kept })
     expect(world.current.restarts).toBe(1)
   })
 
   it("a save answered after the person left is the person's own: the view moves on, and the return starts nothing again", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.Leave.make({}))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
     expect(O.map(world.current.view, (view) => view.revision)).toEqual(O.some(2))
     run(world, Command.cases.ComeBack.make({}))
-    expect(shown(world.current.draft)).toEqual({ A: out })
+    expect(shown(world.current.draft)).toEqual({ "row-101": out })
     expect(world.current.restarts).toBe(0)
   })
 
   it("a save the server counts as no change is not taken for the person's own next revision", () => {
     const world = opened({})
     // The person leaves a row out and takes that back while the save is out; the save fails and waits.
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
-    run(world, Command.cases.Decide.make({ row: "A", to: "Nothing" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Nothing" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     // "Save again" sends the clear at once, written only where the server holds what may be hers: what it held when
     // she began (nothing), and the leave-out that failed.
     run(world, Command.cases.SaveAgain.make({}))
     expect(O.map(A.last(world.current.saves), (save) => [save.delta, save.over])).toEqual(
-      O.some([{ set: {}, clear: ["A"] }, { A: [O.none(), O.some(out)] }])
+      O.some([{ set: {}, clear: ["row-101"] }, { "row-101": [O.none(), O.some(out)] }])
     )
     // Somebody else decides another row before the server takes it. It holds nothing of row a, which is what the clear
     // asks for: nothing changes, at the other person's revision.
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     expect(O.flatMap(A.last(world.current.saves), (save) => save.answer)).toEqual(
       O.some({ revision: 2, changed: false, notApplied: [], decidedSince: [] })
@@ -390,22 +394,22 @@ describe("the orderings that lost or hid a decision", () => {
     assertTrue(O.isSome(world.current.read))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
-    expect(shown(world.current.draft)).toEqual({ B: kept })
+    expect(shown(world.current.draft)).toEqual({ "row-102": kept })
   })
 
   it("a row somebody else accepted, taken up from a closed tab and matched again, still shows what the server took", () => {
     const C = Command.cases
     expect(
       broken([
-        C.Decide.make({ row: "A", to: "Kept" }),
+        C.Decide.make({ row: "row-101", to: "Kept" }),
         C.ServerTakesSave.make({ which: "Last" }),
-        C.SomeoneElse.make({ row: "B", to: "Accepted" }),
-        C.Decide.make({ row: "B", to: "Accepted" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
+        C.Decide.make({ row: "row-102", to: "Accepted" }),
         C.Match.make({}),
-        C.Decide.make({ row: "A", to: "Out" }),
+        C.Decide.make({ row: "row-101", to: "Out" }),
         C.SaveAnswers.make({ which: "Last" }),
         C.ServerTakesSave.make({ which: "Last" }),
-        C.TakeUp.make({ row: "B", to: "Accepted", beside: "Refused", as: "Landed" }),
+        C.TakeUp.make({ row: "row-102", to: "Accepted", beside: "Refused", as: "Landed" }),
         C.OtherAnswerSent.make({}),
         C.OtherAnswerArrives.make({}),
         C.Match.make({})
@@ -418,12 +422,15 @@ describe("a confirm", () => {
   const sent = (world: World) => O.map(world.current.confirm, (confirm) => [confirm.revision, confirm.delta] as const)
 
   it("made on a picture somebody has changed since is refused, writes nothing, and the next one is on their row too", () => {
-    const world = opened({ A: out })
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    const world = opened({ "row-101": out })
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.PressConfirm.make({}))
     expect(sent(world)).toEqual(O.some([1, { set: {}, clear: [] }]))
     run(world, Command.cases.ServerTakesConfirm.make({}))
-    expect([world.pipe(closedAs, O.isNone), world.current.server.decisions]).toEqual([true, { A: out, B: kept }])
+    expect([world.pipe(closedAs, O.isNone), world.current.server.decisions]).toEqual([
+      true,
+      { "row-101": out, "row-102": kept }
+    ])
     run(world, Command.cases.ConfirmAnswers.make({}))
     // Not made, and said so; the newer picture is asked for, and the button waits for it.
     expect([world.current.draft.confirm, world.current.draft.heldBack, O.isSome(world.current.read)]).toEqual([
@@ -437,14 +444,14 @@ describe("a confirm", () => {
     run(world, Command.cases.ReadArrives.make({}))
     // Their row is on screen now, counted, and the region was started again from it.
     expect([shown(world.current.draft), world.current.draft.heldBack, world.current.restarts]).toEqual([
-      { A: out, B: kept },
+      { "row-101": out, "row-102": kept },
       O.some({ read: true, apart: 1, accepts: [], said: O.none() }),
       1
     ])
     run(world, Command.cases.PressConfirm.make({}))
     expect([sent(world), world.current.draft.heldBack]).toEqual([O.some([2, { set: {}, clear: [] }]), O.none()])
     run(world, Command.cases.ServerTakesConfirm.make({}))
-    expect(closedAs(world)).toEqual(O.some({ A: out, B: kept }))
+    expect(closedAs(world)).toEqual(O.some({ "row-101": out, "row-102": kept }))
   })
 
   it("goes after Review again, though the Result step's leaving is told after the Review step was drawn", () => {
@@ -476,19 +483,19 @@ describe("a confirm", () => {
 
   it("waits for the save that is out, then carries only the rows not sent yet, with no save beside it", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
-    run(world, Command.cases.Decide.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.PressConfirm.make({}))
     expect([world.current.draft.confirm, O.isNone(world.current.confirm)]).toEqual(["Waiting", true])
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
     // Row a is saved at revision 2; the confirm names that revision and carries row b alone.
     expect([sent(world), O.isNone(A.last(world.current.saves))]).toEqual([
-      O.some([2, { set: { B: kept }, clear: [] }]),
+      O.some([2, { set: { "row-102": kept }, clear: [] }]),
       true
     ])
     run(world, Command.cases.ServerTakesConfirm.make({}))
-    expect(closedAs(world)).toEqual(O.some({ A: out, B: kept }))
+    expect(closedAs(world)).toEqual(O.some({ "row-101": out, "row-102": kept }))
     run(world, Command.cases.ConfirmAnswers.make({}))
     // Ended on the confirmed picture, with nothing left over: both rows are in it.
     // Its ids carry on: none is used twice in the page.
@@ -499,14 +506,14 @@ describe("a confirm", () => {
       epoch: 1,
       lastId: 2,
       ended: true,
-      endedOn: { A: out, B: kept }
+      endedOn: { "row-101": out, "row-102": kept }
     })
   })
 
   it("that waits is held back when its save's answer says somebody else saved in between", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
@@ -520,17 +527,17 @@ describe("a confirm", () => {
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect([shown(world.current.draft), world.current.draft.heldBack]).toEqual([
-      { A: out, B: kept },
+      { "row-101": out, "row-102": kept },
       O.some({ read: true, apart: 1, accepts: [], said: O.none() })
     ])
   })
 
   it("that waits is held back by a newer picture that arrives before its save is answered", () => {
     const world = opened({})
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ReturnToTab.make({}))
     run(world, Command.cases.ServerTakesRead.make({}))
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect([world.current.draft.confirm, world.current.draft.heldBack]).toEqual([
@@ -543,11 +550,11 @@ describe("a confirm", () => {
   })
 
   it("carries the clear of a decision the person took back and the server never heard of", () => {
-    const world = opened({ A: out })
-    run(world, Command.cases.Decide.make({ row: "A", to: "Nothing" }))
+    const world = opened({ "row-101": out })
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Nothing" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.PressConfirm.make({}))
-    expect(sent(world)).toEqual(O.some([1, { set: {}, clear: ["A"] }]))
+    expect(sent(world)).toEqual(O.some([1, { set: {}, clear: ["row-101"] }]))
     run(world, Command.cases.ServerTakesConfirm.make({}))
     // Without the clear the import would be confirmed with row a left out, as nobody on this screen saw it.
     expect(closedAs(world)).toEqual(O.some({}))
@@ -555,7 +562,7 @@ describe("a confirm", () => {
 
   it("that did not get through sends nothing and offers no Save again before the import is read; a read that says it is open sends the rows", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ConfirmFails.make({}))
@@ -572,15 +579,17 @@ describe("a confirm", () => {
     // It wrote nothing: the read answers the revision held, open, and that is the answer: the rows go by themselves.
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
-    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(O.some({ set: { A: out }, clear: [] }))
+    expect(O.map(A.last(world.current.saves), (save) => save.delta)).toEqual(
+      O.some({ set: { "row-101": out }, clear: [] })
+    )
     // Decisions made after it are sent as any are: nothing waits for a picture any more.
     quiet(world)
-    expect(world.current.server.decisions).toEqual({ A: out })
+    expect(world.current.server.decisions).toEqual({ "row-101": out })
   })
 
   it("that did not get through, then the step drawn again: the view given again is not the answer, and the next read is", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ConfirmFails.make({}))
@@ -592,7 +601,7 @@ describe("a confirm", () => {
     run(world, Command.cases.ReadArrives.make({}))
     expect([world.current.draft.waitsForPicture, O.map(A.last(world.current.saves), (save) => save.delta)]).toEqual([
       false,
-      O.some({ set: { A: out }, clear: [] })
+      O.some({ set: { "row-101": out }, clear: [] })
     ])
   })
 })
@@ -601,7 +610,7 @@ describe("rows that wait, kept in the browser", () => {
   /** Row a left out on revision 4, over nothing, never known to be sent. */
   const waitingA: O.Option<Waiting> = O.some(
     Waiting.make({
-      rows: { A: waits(O.some(out), 4, [O.none<SavedDecisions[string]>()]) },
+      rows: { "row-101": waits(O.some(out), 4, [O.none<SavedDecisions[string]>()]) },
       lines: {},
       confirms: O.some(0),
       leftOver: O.none()
@@ -611,7 +620,7 @@ describe("rows that wait, kept in the browser", () => {
   it("come back after a reload over what the server holds, and are sent as made on their revision, over what it may hold", () => {
     const back = DraftState.update(DraftState.initial, DraftState.Message.cases.Opened.make({ kept: waitingA }))
     // Nothing is sent before the import's picture has arrived: it says whether the import can still be decided.
-    expect([back.intents, R.keys(back.state.unsent)]).toEqual([[], ["A"]])
+    expect([back.intents, R.keys(back.state.unsent)]).toEqual([[], ["row-101"]])
     // The picture the step finds goes straight to the server with the row: nothing is judged before it goes.
     const found = DraftState.update(
       back.state,
@@ -621,21 +630,21 @@ describe("rows that wait, kept in the browser", () => {
           matches: [],
           takenBack: [],
           revision: 9,
-          decisions: { B: kept },
+          decisions: { "row-102": kept },
           open: true,
           confirms: 0
         },
         { disableChecks: true }
       )
     )
-    expect(shown(found.state)).toEqual({ A: out, B: kept })
+    expect(shown(found.state)).toEqual({ "row-101": out, "row-102": kept })
     expect(A.filter(found.intents, DraftState.Intent.guards.Send)).toEqual([
       DraftState.Intent.cases.Send.make(
         {
           id: 1,
-          delta: DecisionDelta.make({ set: { A: out }, clear: [] }, { disableChecks: true }),
-          madeOn: { A: 4 },
-          over: { A: [O.none()] }
+          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
+          madeOn: { "row-101": 4 },
+          over: { "row-101": [O.none()] }
         },
         { disableChecks: true }
       )
@@ -644,7 +653,7 @@ describe("rows that wait, kept in the browser", () => {
 
   it("are sent again when a picture arrives after a save that failed, and the failure is said once", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     expect([world.current.said, notSaved(world.current.draft) > 0, O.isNone(A.last(world.current.saves))]).toEqual([
       1,
@@ -657,24 +666,24 @@ describe("rows that wait, kept in the browser", () => {
     expect(
       DraftState.update(world.current.draft, DraftState.Message.cases.SaveRefused.make({ id: 7, reason: "No." })).state
     ).toEqual(world.current.draft)
-    run(world, Command.cases.SomeoneElse.make({ row: "B", to: "Kept" }))
+    run(world, Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ReturnToTab.make({}))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect(O.map(A.last(world.current.saves), (save) => [save.delta, save.over])).toEqual(
-      O.some([{ set: { A: out }, clear: [] }, { A: [O.none(), O.some(out)] }])
+      O.some([{ set: { "row-101": out }, clear: [] }, { "row-101": [O.none(), O.some(out)] }])
     )
   })
 
   it("are named and never sent when somebody else confirms the import, and kept until the result has named them", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.SomeoneConfirms.make({}))
     run(world, Command.cases.ReturnToTab.make({}))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
-    const named = O.some({ rows: { A: O.some(out) }, beside: {}, theirs: {} })
+    const named = O.some({ rows: { "row-101": O.some(out) }, beside: {}, theirs: {} })
     expect([world.current.draft.ended, world.current.draft.leftOver, O.isNone(A.last(world.current.saves))]).toEqual([
       true,
       named,
@@ -691,8 +700,8 @@ describe("rows that wait, kept in the browser", () => {
   })
 
   it("that the confirm already wrote are not named: only what the confirmed import does not say", () => {
-    const world = opened({ A: out })
-    run(world, Command.cases.Decide.make({ row: "B", to: "Kept" }))
+    const world = opened({ "row-101": out })
+    run(world, Command.cases.Decide.make({ row: "row-102", to: "Kept" }))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     // The server took row b; its answer is lost on the way, and somebody else confirms.
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
@@ -724,13 +733,16 @@ describe("a save that names what it was made on", () => {
   ).state
 
   it("names the revision the earliest waiting row was decided on, whatever was read since", () => {
-    const first = DraftState.update(held, DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }))
+    const first = DraftState.update(
+      held,
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } })
+    )
     expect(first.intents).toEqual([
       DraftState.Intent.cases.Send.make(
         {
           id: 1,
-          delta: DecisionDelta.make({ set: { A: out }, clear: [] }, { disableChecks: true }),
-          madeOn: { A: 5 },
+          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
+          madeOn: { "row-101": 5 },
           over: {}
         },
         { disableChecks: true }
@@ -760,9 +772,9 @@ describe("a save that names what it was made on", () => {
       DraftState.Intent.cases.Send.make(
         {
           id: 2,
-          delta: DecisionDelta.make({ set: { A: out }, clear: [] }, { disableChecks: true }),
-          madeOn: { A: 5 },
-          over: { A: [O.none(), O.some(out)] }
+          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
+          madeOn: { "row-101": 5 },
+          over: { "row-101": [O.none(), O.some(out)] }
         },
         { disableChecks: true }
       )
@@ -772,9 +784,9 @@ describe("a save that names what it was made on", () => {
   it("takes out the accepts the server did not apply, keeps the rest of the row, and says which", () => {
     const sent = DraftState.update(
       held,
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(accept) } })
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(accept) } })
     ).state
-    const stale = [StaleAccept.make({ rowId: "A", field: "unitCost", kind: "Accept" }, { disableChecks: true })]
+    const stale = [StaleAccept.make({ rowId: "row-101", field: "unitCost", kind: "Accept" }, { disableChecks: true })]
     const answered = DraftState.update(
       sent,
       DraftState.Message.cases.SaveAnswered.make({
@@ -786,9 +798,9 @@ describe("a save that names what it was made on", () => {
       })
     )
     const saved = decisionFromFlags({ edits: { name: "Steel Tube 1in" } })
-    expect(shown(answered.state)).toEqual({ A: saved })
+    expect(shown(answered.state)).toEqual({ "row-101": saved })
     expect(answered.intents).toEqual([
-      DraftState.Intent.cases.Put.make({ revision: 6, decisions: { A: saved } }, { disableChecks: true }),
+      DraftState.Intent.cases.Put.make({ revision: 6, decisions: { "row-101": saved } }, { disableChecks: true }),
       DraftState.Intent.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts: stale }) }),
       // The region is drawn again from the row as it was saved, and not told of "another screen".
       DraftState.Intent.cases.Restart.make({ announce: false })
@@ -797,9 +809,15 @@ describe("a save that names what it was made on", () => {
 
   it("asks which items are already there only once the server has the SKU that was typed", () => {
     const sku = decisionFromFlags({ edits: { sku: "X-1" } })
-    const first = DraftState.update(held, DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } })).state
+    const first = DraftState.update(
+      held,
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } })
+    ).state
     // Typed while the first save is out: it waits behind it.
-    const typed = DraftState.update(first, DraftState.Message.cases.Decided.make({ changes: { B: O.some(sku) } })).state
+    const typed = DraftState.update(
+      first,
+      DraftState.Message.cases.Decided.make({ changes: { "row-102": O.some(sku) } })
+    ).state
     const one = DraftState.update(
       typed,
       DraftState.Message.cases.SaveAnswered.make({
@@ -842,9 +860,9 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ServerTakesConfirm.make({}))
     // The commit takes seconds on a large file; the region stays live.
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.ConfirmAnswers.make({}))
-    const named = O.some({ rows: { A: O.some(out) }, beside: {}, theirs: {} })
+    const named = O.some({ rows: { "row-101": O.some(out) }, beside: {}, theirs: {} })
     expect([world.current.draft.ended, world.current.draft.leftOver, world.current.kept]).toEqual([
       true,
       named,
@@ -854,7 +872,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
 
   it("refused because somebody else confirmed it sends nothing: the import is read, and its rows are named", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.SomeoneConfirms.make({}))
     run(world, Command.cases.PressConfirm.make({}))
@@ -866,17 +884,17 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     expect([O.isNone(A.last(world.current.saves)), world.current.draft.ended, world.current.draft.leftOver]).toEqual([
       true,
       true,
-      O.some({ rows: { A: O.some(out) }, beside: {}, theirs: {} })
+      O.some({ rows: { "row-101": O.some(out) }, beside: {}, theirs: {} })
     ])
   })
 
   it("made, with its answer lost on the way back: nothing is sent, and the closed picture names nothing it wrote", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.SaveFails.make({ which: "Last" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ServerTakesConfirm.make({}))
-    expect(closedAs(world)).toEqual(O.some({ A: out }))
+    expect(closedAs(world)).toEqual(O.some({ "row-101": out }))
     run(world, Command.cases.ConfirmFails.make({}))
     assertNone(A.last(world.current.saves))
     run(world, Command.cases.ServerTakesRead.make({}))
@@ -891,7 +909,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
   it("kept from before a reload, of an import confirmed and opened again since: named once, and not sent into it", () => {
     const kept: O.Option<Waiting> = O.some(
       Waiting.make({
-        rows: { A: waits(O.some(out), 4, [O.none<SavedDecisions[string]>()]) },
+        rows: { "row-101": waits(O.some(out), 4, [O.none<SavedDecisions[string]>()]) },
         lines: {},
         confirms: O.some(0),
         leftOver: O.none()
@@ -919,7 +937,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     expect(A.some(arrived.intents, DraftState.Intent.guards.Send)).toBe(false)
     expect(A.filter(arrived.intents, DraftState.Intent.guards.Say)).toEqual([
       DraftState.Intent.cases.Say.make({
-        what: Said.cases.Outlived.make(Named.make({ rows: { A: O.some(out) }, beside: {}, theirs: {} }))
+        what: Said.cases.Outlived.make(Named.make({ rows: { "row-101": O.some(out) }, beside: {}, theirs: {} }))
       })
     ])
     expect([arrived.state.unsent, waiting(arrived.state)]).toEqual([{}, O.none()])
@@ -944,7 +962,10 @@ describe("what a save and a confirm name", () => {
   ).state
 
   it("names each row's own revision: a row waiting from long ago never dates a newer one", () => {
-    const sent = DraftState.update(atFour, DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }))
+    const sent = DraftState.update(
+      atFour,
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } })
+    )
     const failed = DraftState.update(sent.state, DraftState.Message.cases.SaveFailed.make({ id: sent.state.lastId }))
     // A newer picture: the resend of row a goes, and fails again.
     const resent = DraftState.update(
@@ -965,14 +986,17 @@ describe("what a save and a confirm name", () => {
     const again = DraftState.update(resent.state, DraftState.Message.cases.SaveFailed.make({ id: resent.state.lastId }))
     // Row b goes with it, made on 5; row a keeps 4, and goes over what the server may hold of it (nothing, or the
     // leave-out sent twice).
-    const both = DraftState.update(again.state, DraftState.Message.cases.Decided.make({ changes: { B: O.some(kept) } }))
+    const both = DraftState.update(
+      again.state,
+      DraftState.Message.cases.Decided.make({ changes: { "row-102": O.some(kept) } })
+    )
     expect(A.filter(both.intents, DraftState.Intent.guards.Send)).toEqual([
       DraftState.Intent.cases.Send.make(
         {
           id: 3,
-          delta: DecisionDelta.make({ set: { A: out, B: kept }, clear: [] }, { disableChecks: true }),
-          madeOn: { A: 4, B: 5 },
-          over: { A: [O.none(), O.some(out)] }
+          delta: DecisionDelta.make({ set: { "row-101": out, "row-102": kept }, clear: [] }, { disableChecks: true }),
+          madeOn: { "row-101": 4, "row-102": 5 },
+          over: { "row-101": [O.none(), O.some(out)] }
         },
         { disableChecks: true }
       )
@@ -981,9 +1005,9 @@ describe("what a save and a confirm name", () => {
 
   it("decided and undone before anything of it was sent: the entry goes, and no clear is sent", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "B", to: "Kept" }))
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
-    run(world, Command.cases.Decide.make({ row: "A", to: "Nothing" }))
+    run(world, Command.cases.Decide.make({ row: "row-102", to: "Kept" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Nothing" }))
     expect(world.current.draft.unsent).toEqual({})
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "Last" }))
@@ -993,10 +1017,13 @@ describe("what a save and a confirm name", () => {
   it("a row decided again behind a save whose accept was not applied loses that accept too", () => {
     const accepted = decisionFromFlags({ accepted: ["unitCost"] })
     const named = decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Bolt" } })
-    const out1 = DraftState.update(atFour, DraftState.Message.cases.Decided.make({ changes: { r: O.some(accepted) } }))
+    const out1 = DraftState.update(
+      atFour,
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(accepted) } })
+    )
     const behind = DraftState.update(
       out1.state,
-      DraftState.Message.cases.Decided.make({ changes: { r: O.some(named) } })
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(named) } })
     )
     const answered = DraftState.update(
       behind.state,
@@ -1005,7 +1032,7 @@ describe("what a save and a confirm name", () => {
         revision: 5,
         changed: true,
         notApplied: [
-          StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
+          StaleAccept.make({ rowId: "row-101", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
         ],
         decidedSince: []
       })
@@ -1015,10 +1042,10 @@ describe("what a save and a confirm name", () => {
         {
           id: 2,
           delta: DecisionDelta.make(
-            { set: { r: decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] },
+            { set: { "row-101": decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] },
             { disableChecks: true }
           ),
-          madeOn: { r: 4 },
+          madeOn: { "row-101": 4 },
           over: {}
         },
         { disableChecks: true }
@@ -1046,7 +1073,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
 
   it("that waits for its save goes on the save's own picture, read before the save's answer", () => {
     const world = opened({})
-    run(world, Command.cases.Decide.make({ row: "A", to: "Out" }))
+    run(world, Command.cases.Decide.make({ row: "row-101", to: "Out" }))
     run(world, Command.cases.PressConfirm.make({}))
     run(world, Command.cases.ServerTakesSave.make({ which: "Last" }))
     // The read taken after the save brings the person's own row back before the save's answer does.
@@ -1059,7 +1086,10 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
   })
 
   it("that waits is held back by a picture later than its save's, even one that changes nothing shown", () => {
-    const sending = DraftState.update(atFour, DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }))
+    const sending = DraftState.update(
+      atFour,
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } })
+    )
     const waits = DraftState.update(sending.state, DraftState.Message.cases.ConfirmPressed.make({}))
     // A match elsewhere (no decision changed) and then the person's row, read at 6.
     const later = DraftState.update(
@@ -1070,7 +1100,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
           matches: [],
           takenBack: [],
           revision: 6,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: true,
           confirms: 0
         },
@@ -1099,7 +1129,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
     const decided = DraftState.update(atFour, DraftState.Message.cases.SaveFailed.make({ id: atFour.lastId }))
     const withRow = DraftState.update(
       decided.state,
-      DraftState.Message.cases.Decided.make({ changes: { r: O.some(accepted) } })
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(accepted) } })
     )
     const failed = DraftState.update(
       withRow.state,
@@ -1111,7 +1141,9 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.state,
       DraftState.Message.cases.ConfirmStale.make({
         id: pressed.state.lastId,
-        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })]
+        accepts: [
+          StaleAccept.make({ rowId: "row-101", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
+        ]
       })
     )
     // The server checked the revision before the accepts: the screen holds the picture the confirm named, so there is
@@ -1120,7 +1152,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       O.some({
         read: true,
         apart: 0,
-        accepts: [{ rowId: "r", field: "unitCost", kind: "Accept" as const }],
+        accepts: [{ rowId: "row-101", field: "unitCost", kind: "Accept" as const }],
         said: O.none()
       }),
       true
@@ -1140,7 +1172,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
   it("refused for an accept taken back keeps the rest of a row that had more than the accept", () => {
     const named = decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Bolt" } })
     const failed = DraftState.update(
-      DraftState.update(atFour, DraftState.Message.cases.Decided.make({ changes: { r: O.some(named) } })).state,
+      DraftState.update(atFour, DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(named) } })).state,
       DraftState.Message.cases.SaveFailed.make({ id: 1 })
     )
     const pressed = DraftState.update(failed.state, DraftState.Message.cases.ConfirmPressed.make({}))
@@ -1148,12 +1180,14 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.state,
       DraftState.Message.cases.ConfirmStale.make({
         id: pressed.state.lastId,
-        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })]
+        accepts: [
+          StaleAccept.make({ rowId: "row-101", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
+        ]
       })
     )
     // Sent again at once, without the accept.
     expect(O.map(stale.state.flight, (flight) => R.map(flight.rows, (side) => side.decision))).toEqual(
-      O.some({ r: O.some(decisionFromFlags({ edits: { name: "Bolt" } })) })
+      O.some({ "row-101": O.some(decisionFromFlags({ edits: { name: "Bolt" } })) })
     )
   })
 })
@@ -1163,46 +1197,46 @@ describe("orderings the properties met, pinned", () => {
   it("a closed tab's refused decision equal to a save of hers whose answer was lost, after she decided the row again or picked on its line, is not sent", () => {
     // Whatever she did of the row since, the lost save is not what goes: the refused one taken up after stays refused.
     const C = Command.cases
-    const refusedOut = C.TakeUp.make({ row: "B", to: "Out", beside: "No", as: "Refused" })
+    const refusedOut = C.TakeUp.make({ row: "row-102", to: "Out", beside: "No", as: "Refused" })
     const orderings: ReadonlyArray<ReadonlyArray<Command>> = [
       [
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.SaveFails.make({ which: "Last" }),
-        C.Decide.make({ row: "B", to: "Kept" }),
+        C.Decide.make({ row: "row-102", to: "Kept" }),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveAnswers.make({ which: "Last" }),
-        C.SomeoneElse.make({ row: "B", to: "Accepted" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
         refusedOut
       ],
       [
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.Reload.make({}),
         C.ServerTakesRead.make({}),
         C.ReadArrives.make({}),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveAnswers.make({ which: "Last" }),
-        C.Decide.make({ row: "B", to: "Kept" }),
+        C.Decide.make({ row: "row-102", to: "Kept" }),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveAnswers.make({ which: "Last" }),
-        C.SomeoneElse.make({ row: "B", to: "Accepted" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
         refusedOut
       ],
       [
-        C.Decide.make({ row: "B", to: "Out" }),
-        C.SomeoneElse.make({ row: "B", to: "Kept" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Kept" }),
         C.Reload.make({}),
         C.OtherAnswerSent.make({}),
         C.OtherAnswerArrives.make({}),
-        C.Settle.make({ row: "B", which: "Theirs" }),
-        C.SomeoneElse.make({ row: "B", to: "Accepted" }),
+        C.Settle.make({ row: "row-102", which: "Theirs" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
         refusedOut
       ],
       [
-        C.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Waiting" }),
+        C.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Waiting" }),
         C.SaveSignedOut.make({ which: "Last" }),
-        C.TakeUp.make({ row: "A", to: "Out", beside: "No", as: "Landed" }),
-        C.SomeoneElse.make({ row: "C", to: "Accepted" }),
-        C.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Refused" }),
+        C.TakeUp.make({ row: "row-101", to: "Out", beside: "No", as: "Landed" }),
+        C.SomeoneElse.make({ row: "row-103", to: "Accepted" }),
+        C.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Refused" }),
         C.Reload.make({})
       ]
     ]
@@ -1212,20 +1246,20 @@ describe("orderings the properties met, pinned", () => {
   it("her decision made again over her own on its way, after a match took a part of that one, is stored with no line", () => {
     // What the newer picture holds of the row is what the match left of her own decision: nobody decided it since.
     const ordering = [
-      Command.cases.Decide.make({ row: "A", to: "AcceptedOut" }),
+      Command.cases.Decide.make({ row: "row-101", to: "AcceptedOut" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
       Command.cases.Match.make({}),
       Command.cases.ReturnToTab.make({}),
       Command.cases.ServerTakesRead.make({}),
       Command.cases.ReadArrives.make({}),
-      Command.cases.Decide.make({ row: "A", to: "Kept" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Kept" }),
       Command.cases.SaveAnswers.make({ which: "Last" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
       Command.cases.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
-    expect([R.get(world.current.server.decisions, "A"), world.current.draft.lines]).toEqual([O.some(kept), {}])
+    expect([R.get(world.current.server.decisions, "row-101"), world.current.draft.lines]).toEqual([O.some(kept), {}])
     expect(broken(ordering)).toEqual(O.none())
   })
 
@@ -1234,13 +1268,13 @@ describe("orderings the properties met, pinned", () => {
     // way is hers again, and the closed tab's refusal is not hers.
     expect(
       broken([
-        Command.cases.TakeUp.make({ row: "A", to: "Accepted", beside: "Another", as: "Refused" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Accepted", beside: "Another", as: "Refused" }),
         Command.cases.SomeoneConfirms.make({}),
         Command.cases.SomeoneReopens.make({}),
-        Command.cases.Settle.make({ row: "A", which: "First" }),
+        Command.cases.Settle.make({ row: "row-101", which: "First" }),
         Command.cases.OtherAnswerSent.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Accepted" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Out", beside: "No", as: "Refused" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Accepted" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Out", beside: "No", as: "Refused" }),
         Command.cases.OtherAnswerArrives.make({}),
         Command.cases.Reload.make({})
       ])
@@ -1250,20 +1284,20 @@ describe("orderings the properties met, pinned", () => {
   it("her decision made again over her own on its way, after a picture showed somebody else's since, is no live press: she is asked", () => {
     // Her screen showed her own decision on its way, never the other one: a live press would write over it unasked.
     const ordering = [
-      Command.cases.Decide.make({ row: "A", to: "Out" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Out" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
-      Command.cases.SomeoneElse.make({ row: "A", to: "Kept" }),
+      Command.cases.SomeoneElse.make({ row: "row-101", to: "Kept" }),
       Command.cases.ReturnToTab.make({}),
       Command.cases.ServerTakesRead.make({}),
       Command.cases.ReadArrives.make({}),
-      Command.cases.Decide.make({ row: "A", to: "Accepted" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Accepted" }),
       Command.cases.SaveAnswers.make({ which: "Last" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
       Command.cases.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
-    expect([R.get(world.current.server.decisions, "A"), R.has(world.current.draft.lines, "A")]).toEqual([
+    expect([R.get(world.current.server.decisions, "row-101"), R.has(world.current.draft.lines, "row-101")]).toEqual([
       O.some(kept),
       true
     ])
@@ -1275,33 +1309,33 @@ describe("orderings the properties met, pinned", () => {
     const C = Command.cases
     const orderings: ReadonlyArray<ReadonlyArray<Command>> = [
       [
-        C.Decide.make({ row: "A", to: "AcceptedOut" }),
+        C.Decide.make({ row: "row-101", to: "AcceptedOut" }),
         C.ServerTakesSave.make({ which: "Last" }),
         C.Match.make({}),
-        C.SomeoneElse.make({ row: "A", to: "Kept" }),
-        C.SomeoneElse.make({ row: "A", to: "Out" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Kept" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Out" }),
         C.ReturnToTab.make({}),
         C.ServerTakesRead.make({}),
         C.ReadArrives.make({}),
-        C.Decide.make({ row: "A", to: "Kept" }),
+        C.Decide.make({ row: "row-101", to: "Kept" }),
         C.SaveAnswers.make({ which: "Last" }),
         C.ServerTakesSave.make({ which: "Last" }),
         C.SaveAnswers.make({ which: "Last" })
       ],
       [
-        C.SomeoneElse.make({ row: "A", to: "AcceptedOut" }),
+        C.SomeoneElse.make({ row: "row-101", to: "AcceptedOut" }),
         C.ReturnToTab.make({}),
         C.ServerTakesRead.make({}),
         C.ReadArrives.make({}),
-        C.Decide.make({ row: "A", to: "Kept" }),
+        C.Decide.make({ row: "row-101", to: "Kept" }),
         C.ServerTakesSave.make({ which: "Last" }),
-        C.SomeoneElse.make({ row: "A", to: "Accepted" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Accepted" }),
         C.Match.make({}),
-        C.SomeoneElse.make({ row: "A", to: "Out" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Out" }),
         C.ReturnToTab.make({}),
         C.ServerTakesRead.make({}),
         C.ReadArrives.make({}),
-        C.Decide.make({ row: "A", to: "Accepted" }),
+        C.Decide.make({ row: "row-101", to: "Accepted" }),
         C.SaveAnswers.make({ which: "Last" }),
         C.ServerTakesSave.make({ which: "Last" })
       ]
@@ -1309,7 +1343,7 @@ describe("orderings the properties met, pinned", () => {
     const ends = A.map(orderings, (ordering) => {
       const world = opened({})
       for (const command of ordering) run(world, command)
-      return [R.get(world.current.server.decisions, "A"), R.has(world.current.draft.lines, "A")] as const
+      return [R.get(world.current.server.decisions, "row-101"), R.has(world.current.draft.lines, "row-101")] as const
     })
     expect(ends).toEqual([
       [O.some(out), true],
@@ -1322,24 +1356,24 @@ describe("orderings the properties met, pinned", () => {
     // The picture holds what her press on its way went over, but Marcus saved it again after her save: not hers.
     const C = Command.cases
     const ordering = [
-      C.SomeoneElse.make({ row: "A", to: "Kept" }),
+      C.SomeoneElse.make({ row: "row-101", to: "Kept" }),
       C.ReturnToTab.make({}),
       C.ServerTakesRead.make({}),
       C.ReadArrives.make({}),
-      C.Decide.make({ row: "A", to: "Out" }),
+      C.Decide.make({ row: "row-101", to: "Out" }),
       C.ServerTakesSave.make({ which: "Last" }),
-      C.SomeoneElse.make({ row: "A", to: "Kept" }),
+      C.SomeoneElse.make({ row: "row-101", to: "Kept" }),
       C.ReturnToTab.make({}),
       C.ServerTakesRead.make({}),
       C.ReadArrives.make({}),
-      C.Decide.make({ row: "A", to: "Accepted" }),
+      C.Decide.make({ row: "row-101", to: "Accepted" }),
       C.SaveAnswers.make({ which: "Last" }),
       C.ServerTakesSave.make({ which: "Last" }),
       C.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
-    expect([R.get(world.current.server.decisions, "A"), R.has(world.current.draft.lines, "A")]).toEqual([
+    expect([R.get(world.current.server.decisions, "row-101"), R.has(world.current.draft.lines, "row-101")]).toEqual([
       O.some(kept),
       true
     ])
@@ -1349,20 +1383,23 @@ describe("orderings the properties met, pinned", () => {
   it("her decision made again over her own on its way, after a picture showed only another row saved since, is stored with no line", () => {
     const C = Command.cases
     const ordering = [
-      C.Decide.make({ row: "A", to: "Out" }),
+      C.Decide.make({ row: "row-101", to: "Out" }),
       C.ServerTakesSave.make({ which: "Last" }),
-      C.SomeoneElse.make({ row: "B", to: "Kept" }),
+      C.SomeoneElse.make({ row: "row-102", to: "Kept" }),
       C.ReturnToTab.make({}),
       C.ServerTakesRead.make({}),
       C.ReadArrives.make({}),
-      C.Decide.make({ row: "A", to: "Accepted" }),
+      C.Decide.make({ row: "row-101", to: "Accepted" }),
       C.SaveAnswers.make({ which: "Last" }),
       C.ServerTakesSave.make({ which: "Last" }),
       C.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
-    expect([R.get(world.current.server.decisions, "A"), world.current.draft.lines]).toEqual([O.some(accepted), {}])
+    expect([R.get(world.current.server.decisions, "row-101"), world.current.draft.lines]).toEqual([
+      O.some(accepted),
+      {}
+    ])
     expect(broken(ordering)).toEqual(O.none())
   })
 
@@ -1371,21 +1408,21 @@ describe("orderings the properties met, pinned", () => {
     // real server is in DraftServer.test.ts.
     const C = Command.cases
     const ordering = [
-      C.Decide.make({ row: "A", to: "AcceptedOut" }),
-      C.SomeoneElse.make({ row: "A", to: "AcceptedOut" }),
+      C.Decide.make({ row: "row-101", to: "AcceptedOut" }),
+      C.SomeoneElse.make({ row: "row-101", to: "AcceptedOut" }),
       C.ServerTakesSave.make({ which: "Last" }),
       C.Match.make({}),
       C.ReturnToTab.make({}),
       C.ServerTakesRead.make({}),
       C.ReadArrives.make({}),
-      C.Decide.make({ row: "A", to: "Kept" }),
+      C.Decide.make({ row: "row-101", to: "Kept" }),
       C.SaveAnswers.make({ which: "Last" }),
       C.ServerTakesSave.make({ which: "Last" }),
       C.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
-    expect([R.get(world.current.server.decisions, "A"), R.has(world.current.draft.lines, "A")]).toEqual([
+    expect([R.get(world.current.server.decisions, "row-101"), R.has(world.current.draft.lines, "row-101")]).toEqual([
       O.some(out),
       true
     ])
@@ -1395,11 +1432,11 @@ describe("orderings the properties met, pinned", () => {
   it("her decision made again while somebody else's answer showed theirs since, behind her own press, is no live press", () => {
     expect(
       broken([
-        Command.cases.Decide.make({ row: "A", to: "Kept" }),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Kept" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Out" })
+        Command.cases.Decide.make({ row: "row-101", to: "Out" })
       ])
     ).toEqual(O.none())
   })
@@ -1407,36 +1444,36 @@ describe("orderings the properties met, pinned", () => {
   it("her decision of a row, made again over her own press on its way after a closed tab's same decision beside it was found saved, is no live press once a newer picture came", () => {
     const ordering = [
       Command.cases.ReturnToTab.make({}),
-      Command.cases.Decide.make({ row: "A", to: "Out" }),
-      Command.cases.TakeUp.make({ row: "A", to: "Out", beside: "Refused", as: "Waiting" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Out" }),
+      Command.cases.TakeUp.make({ row: "row-101", to: "Out", beside: "Refused", as: "Waiting" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
       Command.cases.ServerTakesRead.make({}),
       Command.cases.ReadArrives.make({}),
-      Command.cases.Decide.make({ row: "A", to: "Kept" }),
+      Command.cases.Decide.make({ row: "row-101", to: "Kept" }),
       Command.cases.SaveAnswers.make({ which: "Last" })
     ]
     const world = opened({})
     for (const command of ordering) run(world, command)
     // The press of Keep goes once the one on its way answered: over the decision she knew of, not as a live press.
-    expect(A.map(world.current.saves, ({ over, live }) => [R.get(over, "A"), A.contains(live, "A")])).toEqual([
-      [O.some([O.some(out)]), false]
-    ])
+    expect(
+      A.map(world.current.saves, ({ over, live }) => [R.get(over, "row-101"), A.contains(live, "row-101")])
+    ).toEqual([[O.some([O.some(out)]), false]])
     expect(broken(ordering)).toEqual(O.none())
   })
 
   it("a closed tab's decisions taken up with no press of this tab's beside them: what she decides of the row after waited", () => {
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Kept" }),
-        Command.cases.TakeUp.make({ row: "A", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Kept" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Kept" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Kept" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
         Command.cases.SaveAnswers.make({ which: "Last" }),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Accepted" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Accepted" }),
         Command.cases.ServerTakesSave.make({ which: "Last" })
       ])
     ).toEqual(O.none())
@@ -1445,11 +1482,11 @@ describe("orderings the properties met, pinned", () => {
   it("a closed tab's refused decision, beside the one this tab took up and sent, is settled when she decides the row again: nothing of it is owed", () => {
     expect(
       broken([
-        Command.cases.TakeUp.make({ row: "A", to: "Out", beside: "No", as: "Waiting" }),
-        Command.cases.Decide.make({ row: "A", to: "AcceptedOut" }),
-        Command.cases.TakeUp.make({ row: "A", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
-        Command.cases.Decide.make({ row: "A", to: "Accepted" }),
-        Command.cases.Decide.make({ row: "A", to: "AcceptedOut" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Out", beside: "No", as: "Waiting" }),
+        Command.cases.Decide.make({ row: "row-101", to: "AcceptedOut" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "AcceptedOut", beside: "Refused", as: "Waiting" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Accepted" }),
+        Command.cases.Decide.make({ row: "row-101", to: "AcceptedOut" }),
         Command.cases.Reload.make({})
       ])
     ).toEqual(O.none())
@@ -1458,10 +1495,10 @@ describe("orderings the properties met, pinned", () => {
   it("her own decision trimmed by a match to what a closed tab was refused is still hers, and goes", () => {
     expect(
       broken([
-        Command.cases.Decide.make({ row: "A", to: "Accepted" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Accepted" }),
         Command.cases.Match.make({}),
-        Command.cases.Decide.make({ row: "A", to: "AcceptedOut" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Out", beside: "Refused", as: "Refused" })
+        Command.cases.Decide.make({ row: "row-101", to: "AcceptedOut" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Out", beside: "Refused", as: "Refused" })
       ])
     ).toEqual(O.none())
   })
@@ -1469,14 +1506,14 @@ describe("orderings the properties met, pinned", () => {
   it("a row decided again behind a failed save, beside somebody else's answer, does not wait for nothing after a confirm", () => {
     expect(
       broken([
-        Command.cases.Decide.make({ row: "A", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Out" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
-        Command.cases.SomeoneElse.make({ row: "C", to: "Out" }),
-        Command.cases.Decide.make({ row: "C", to: "Kept" }),
+        Command.cases.SomeoneElse.make({ row: "row-103", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-103", to: "Kept" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.SaveFails.make({ which: "Last" }),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Nothing" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Nothing" }),
         Command.cases.PressConfirm.make({})
       ])
     ).toEqual(O.none())
@@ -1484,14 +1521,14 @@ describe("orderings the properties met, pinned", () => {
   it("a pick sent behind a confirm whose answer ends the draft, refused as decided since, comes back as a line: never dropped with the draft it went out from", () => {
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "B", to: "AcceptedOut" }),
+        Command.cases.SomeoneElse.make({ row: "row-102", to: "AcceptedOut" }),
         Command.cases.Match.make({}),
         Command.cases.SomeoneConfirms.make({}),
         Command.cases.PressConfirm.make({}),
-        Command.cases.TakeUp.make({ row: "B", to: "Accepted", beside: "Another", as: "Landed" }),
+        Command.cases.TakeUp.make({ row: "row-102", to: "Accepted", beside: "Another", as: "Landed" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.SomeoneReopens.make({}),
-        Command.cases.SomeoneElse.make({ row: "B", to: "Accepted" }),
+        Command.cases.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
         Command.cases.SettleAll.make({ which: "Theirs" })
       ])
     ).toEqual(O.none())
@@ -1502,10 +1539,10 @@ describe("orderings the properties met, pinned", () => {
       broken([
         Command.cases.SomeoneConfirms.make({}),
         Command.cases.PressConfirm.make({}),
-        Command.cases.TakeUp.make({ row: "B", to: "Accepted", beside: "Another", as: "Landed" }),
+        Command.cases.TakeUp.make({ row: "row-102", to: "Accepted", beside: "Another", as: "Landed" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.SomeoneReopens.make({}),
-        Command.cases.SomeoneElse.make({ row: "B", to: "Kept" })
+        Command.cases.SomeoneElse.make({ row: "row-102", to: "Kept" })
       ])
     ).toEqual(O.none())
   })
@@ -1513,15 +1550,15 @@ describe("orderings the properties met, pinned", () => {
   it("a pick let go because a late closed picture holds the same value is named when the import, opened again, holds another", () => {
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "B", to: "AcceptedOut" }),
+        Command.cases.SomeoneElse.make({ row: "row-102", to: "AcceptedOut" }),
         Command.cases.Match.make({}),
         Command.cases.SomeoneConfirms.make({}),
         Command.cases.PressConfirm.make({}),
         Command.cases.ConfirmFails.make({}),
-        Command.cases.TakeUp.make({ row: "B", to: "Accepted", beside: "Another", as: "Landed" }),
+        Command.cases.TakeUp.make({ row: "row-102", to: "Accepted", beside: "Another", as: "Landed" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.SomeoneReopens.make({}),
-        Command.cases.SomeoneElse.make({ row: "B", to: "Accepted" }),
+        Command.cases.SomeoneElse.make({ row: "row-102", to: "Accepted" }),
         Command.cases.SettleAll.make({ which: "Theirs" })
       ])
     ).toEqual(O.none())
@@ -1531,11 +1568,11 @@ describe("orderings the properties met, pinned", () => {
     expect(
       broken([
         Command.cases.Match.make({}),
-        Command.cases.Decide.make({ row: "A", to: "AcceptedOut" }),
+        Command.cases.Decide.make({ row: "row-101", to: "AcceptedOut" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
         Command.cases.SaveFails.make({ which: "Last" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Waiting" }),
-        Command.cases.Settle.make({ row: "A", which: "Theirs" })
+        Command.cases.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Waiting" }),
+        Command.cases.Settle.make({ row: "row-101", which: "Theirs" })
       ])
     ).toEqual(O.none())
   })
@@ -1543,17 +1580,17 @@ describe("orderings the properties met, pinned", () => {
   it("her decision the screen reads as saved leaves its line remembering the save of hers whose answer was lost: what that save wrote is not said as someone else's", () => {
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "C", to: "AcceptedOut" }),
+        Command.cases.SomeoneElse.make({ row: "row-103", to: "AcceptedOut" }),
         Command.cases.OtherAnswerSent.make({}),
-        Command.cases.Decide.make({ row: "C", to: "Empty" }),
+        Command.cases.Decide.make({ row: "row-103", to: "Empty" }),
         Command.cases.Match.make({}),
-        Command.cases.Decide.make({ row: "C", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-103", to: "Out" }),
         Command.cases.OtherAnswerSent.make({}),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
         Command.cases.SaveFails.make({ which: "Last" }),
         Command.cases.OtherAnswerArrives.make({}),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Decide.make({ row: "C", to: "AcceptedOut" }),
+        Command.cases.Decide.make({ row: "row-103", to: "AcceptedOut" }),
         Command.cases.SaveFails.make({ which: "Last" })
       ])
     ).toEqual(O.none())
@@ -1562,15 +1599,15 @@ describe("orderings the properties met, pinned", () => {
   it("what an answer said of a row is known as of that answer, not a later one: her own saved decision, matched since, is never said as decided by someone else", () => {
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
-        Command.cases.Decide.make({ row: "C", to: "AcceptedOut" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-103", to: "AcceptedOut" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
         Command.cases.SaveAnswers.make({ which: "Last" }),
         Command.cases.Match.make({}),
         Command.cases.Match.make({}),
-        Command.cases.TakeUp.make({ row: "A", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
-        Command.cases.Settle.make({ row: "A", which: "Theirs" }),
-        Command.cases.TakeUp.make({ row: "C", to: "Nothing", beside: "Another", as: "Refused" })
+        Command.cases.TakeUp.make({ row: "row-101", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
+        Command.cases.Settle.make({ row: "row-101", which: "Theirs" }),
+        Command.cases.TakeUp.make({ row: "row-103", to: "Nothing", beside: "Another", as: "Refused" })
       ])
     ).toEqual(O.none())
   })
@@ -1578,15 +1615,15 @@ describe("orderings the properties met, pinned", () => {
   it("on that ordering, her pick of the closed tab's decision goes at once: what an answer said of the row before the matches does not hold it on a line", () => {
     const world = opened({})
     for (const command of [
-      Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
-      Command.cases.Decide.make({ row: "C", to: "AcceptedOut" }),
+      Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
+      Command.cases.Decide.make({ row: "row-103", to: "AcceptedOut" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
       Command.cases.SaveAnswers.make({ which: "Last" }),
       Command.cases.Match.make({}),
       Command.cases.Match.make({}),
-      Command.cases.TakeUp.make({ row: "A", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
-      Command.cases.Settle.make({ row: "A", which: "Theirs" }),
-      Command.cases.TakeUp.make({ row: "C", to: "Nothing", beside: "Another", as: "Refused" }),
+      Command.cases.TakeUp.make({ row: "row-101", to: "AcceptedOut", beside: "Another", as: "Waiting" }),
+      Command.cases.Settle.make({ row: "row-101", which: "Theirs" }),
+      Command.cases.TakeUp.make({ row: "row-103", to: "Nothing", beside: "Another", as: "Refused" }),
       // She picks the other tab's leave-out of row c; the save of row a out before it is answered.
       Command.cases.SettleAll.make({ which: "First" }),
       Command.cases.ServerTakesSave.make({ which: "Last" }),
@@ -1596,21 +1633,21 @@ describe("orderings the properties met, pinned", () => {
     expect([
       R.keys(world.current.draft.lines),
       O.map(world.current.draft.flight, (flight) => R.keys(flight.rows))
-    ]).toEqual([[], O.some(["C"])])
+    ]).toEqual([[], O.some(["row-103"])])
   })
 
   it("a decision the server refused is not sent again unasked because a closed tab taken up afterwards had the same one", () => {
     expect(
       broken([
-        Command.cases.TakeUp.make({ row: "A", to: "Accepted", beside: "Another", as: "Landed" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Accepted", beside: "Another", as: "Landed" }),
         Command.cases.Leave.make({}),
         Command.cases.OtherAnswerSent.make({}),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Settle.make({ row: "A", which: "First" }),
+        Command.cases.Settle.make({ row: "row-101", which: "First" }),
         Command.cases.ComeBack.make({}),
-        Command.cases.SomeoneElse.make({ row: "A", to: "Kept" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Accepted", beside: "No", as: "Waiting" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Kept" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Accepted", beside: "No", as: "Waiting" }),
         Command.cases.SaveRefused.make({ which: "Last" })
       ])
     ).toEqual(O.none())
@@ -1624,15 +1661,15 @@ describe("orderings the properties met, pinned", () => {
     const orderings: ReadonlyArray<ReadonlyArray<Command>> = [
       [
         C.PressConfirm.make({}),
-        C.Decide.make({ row: "A", to: "Kept" }),
-        C.SomeoneElse.make({ row: "C", to: "Kept" }),
+        C.Decide.make({ row: "row-101", to: "Kept" }),
+        C.SomeoneElse.make({ row: "row-103", to: "Kept" }),
         C.OtherAnswerSent.make({}),
         C.ServerTakesConfirm.make({}),
         C.OtherAnswerArrives.make({}),
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.ConfirmAnswers.make({}),
-        C.SomeoneElse.make({ row: "A", to: "Out" }),
-        C.Decide.make({ row: "C", to: "Nothing" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Out" }),
+        C.Decide.make({ row: "row-103", to: "Nothing" }),
         C.PressConfirm.make({}),
         C.ServerTakesSave.make({ which: "Last" }),
         C.Leave.make({}),
@@ -1640,15 +1677,15 @@ describe("orderings the properties met, pinned", () => {
         C.ReadArrives.make({})
       ],
       [
-        C.Decide.make({ row: "A", to: "Out" }),
-        C.Decide.make({ row: "B", to: "Out" }),
+        C.Decide.make({ row: "row-101", to: "Out" }),
+        C.Decide.make({ row: "row-102", to: "Out" }),
         C.SaveFails.make({ which: "Last" }),
-        C.SomeoneElse.make({ row: "A", to: "Out" }),
-        C.SomeoneElse.make({ row: "B", to: "Kept" }),
+        C.SomeoneElse.make({ row: "row-101", to: "Out" }),
+        C.SomeoneElse.make({ row: "row-102", to: "Kept" }),
         C.OtherAnswerSent.make({}),
         C.OtherAnswerArrives.make({}),
         C.PressConfirm.make({}),
-        C.Decide.make({ row: "A", to: "Kept" })
+        C.Decide.make({ row: "row-101", to: "Kept" })
       ]
     ]
     expect(A.map(orderings, broken)).toEqual([O.none(), O.none()])
@@ -1660,15 +1697,15 @@ describe("orderings the properties met, pinned", () => {
     // was said as decided since by someone else or another tab.
     expect(
       broken([
-        Command.cases.TakeUp.make({ row: "B", to: "Out", beside: "Another", as: "Waiting" }),
-        Command.cases.Settle.make({ row: "B", which: "Theirs" }),
+        Command.cases.TakeUp.make({ row: "row-102", to: "Out", beside: "Another", as: "Waiting" }),
+        Command.cases.Settle.make({ row: "row-102", which: "Theirs" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
         Command.cases.SaveFails.make({ which: "Last" }),
         Command.cases.SaveAgain.make({}),
         Command.cases.SaveRefused.make({ which: "Last" }),
-        Command.cases.Settle.make({ row: "B", which: "First" }),
-        Command.cases.TakeUp.make({ row: "B", to: "Accepted", beside: "No", as: "Waiting" }),
-        Command.cases.Decide.make({ row: "B", to: "AcceptedOut" })
+        Command.cases.Settle.make({ row: "row-102", which: "First" }),
+        Command.cases.TakeUp.make({ row: "row-102", to: "Accepted", beside: "No", as: "Waiting" }),
+        Command.cases.Decide.make({ row: "row-102", to: "AcceptedOut" })
       ])
     ).toEqual(O.none())
   })
@@ -1679,12 +1716,12 @@ describe("orderings the properties met, pinned", () => {
     // line took the refused one's word for both: deciding the row again let her "kept" go without a word.
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Landed" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Landed" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
-        Command.cases.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Refused" }),
+        Command.cases.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Refused" }),
         Command.cases.SaveAnswers.make({ which: "Last" }),
-        Command.cases.Decide.make({ row: "A", to: "Empty" })
+        Command.cases.Decide.make({ row: "row-101", to: "Empty" })
       ])
     ).toEqual(O.none())
   })
@@ -1696,17 +1733,17 @@ describe("orderings the properties met, pinned", () => {
     // else or another tab: no decision", which was her own.
     expect(
       broken([
-        Command.cases.SomeoneElse.make({ row: "A", to: "Out" }),
+        Command.cases.SomeoneElse.make({ row: "row-101", to: "Out" }),
         Command.cases.OtherAnswerSent.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Empty" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Empty" }),
         Command.cases.ServerTakesSave.make({ which: "Last" }),
-        Command.cases.Decide.make({ row: "A", to: "Out" }),
+        Command.cases.Decide.make({ row: "row-101", to: "Out" }),
         Command.cases.SaveFails.make({ which: "Last" }),
-        Command.cases.Decide.make({ row: "C", to: "Empty" }),
+        Command.cases.Decide.make({ row: "row-103", to: "Empty" }),
         Command.cases.SaveRefused.make({ which: "Last" }),
-        Command.cases.Decide.make({ row: "B", to: "Accepted" }),
+        Command.cases.Decide.make({ row: "row-102", to: "Accepted" }),
         Command.cases.OtherAnswerArrives.make({}),
-        Command.cases.Decide.make({ row: "A", to: "Kept" })
+        Command.cases.Decide.make({ row: "row-101", to: "Kept" })
       ])
     ).toEqual(O.none())
   })
@@ -1753,7 +1790,7 @@ describe("a save's answer that comes after its draft closed", () => {
       },
       { disableChecks: true }
     ),
-    DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }),
+    DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } }),
     DraftState.Message.cases.SaveFailed.make({ id: 1 }),
     DraftState.Message.cases.SaveAgain.make({}),
     DraftState.Message.cases.ViewArrived.make(
@@ -1773,7 +1810,7 @@ describe("a save's answer that comes after its draft closed", () => {
   it("does not bring her refused pick back against her own newer decision of the row, saved and answered since", () => {
     // The closed picture named row a (it held another decision): the late answer adds nothing.
     const named = played([
-      ...closedWithSaveOut({ A: kept }),
+      ...closedWithSaveOut({ "row-101": kept }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
@@ -1786,7 +1823,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(acceptName) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(acceptName) } }),
       DraftState.Message.cases.SaveAnswered.make({
         id: 3,
         revision: 8,
@@ -1794,26 +1831,26 @@ describe("a save's answer that comes after its draft closed", () => {
         notApplied: [],
         decidedSince: []
       }),
-      answer(2, 5, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+      answer(2, 5, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
     ])
-    expect([named.state.lines, shown(named.state)]).toEqual([{}, { A: acceptName }])
+    expect([named.state.lines, shown(named.state)]).toEqual([{}, { "row-101": acceptName }])
     // The closed picture held her decision, so nothing named it; she decided the row again in the reopened import, and
     // that is saved: what the late answer calls decided since is hers.
     const held = played([
-      ...closedWithSaveOut({ A: out }),
+      ...closedWithSaveOut({ "row-101": out }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: true,
           confirms: 1
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(acceptName) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(acceptName) } }),
       DraftState.Message.cases.SaveAnswered.make({
         id: 3,
         revision: 8,
@@ -1821,9 +1858,9 @@ describe("a save's answer that comes after its draft closed", () => {
         notApplied: [],
         decidedSince: []
       }),
-      answer(2, 8, [DecidedSince.make({ rowId: "A", theirs: O.some(acceptName) })])
+      answer(2, 8, [DecidedSince.make({ rowId: "row-101", theirs: O.some(acceptName) })])
     ])
-    expect([held.state.lines, shown(held.state)]).toEqual([{}, { A: acceptName }])
+    expect([held.state.lines, shown(held.state)]).toEqual([{}, { "row-101": acceptName }])
   })
 
   it("brings her refused pick back on the revision it was made on: a pick of it is sent with that revision", () => {
@@ -1841,7 +1878,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(accepted) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(accepted) } }),
       // Closed holding her decision, opened again, and somebody decides the row: then her save is judged.
       DraftState.Message.cases.ViewArrived.make(
         {
@@ -1849,7 +1886,7 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 5,
-          decisions: { A: accepted },
+          decisions: { "row-101": accepted },
           open: false,
           confirms: 1
         },
@@ -1861,50 +1898,50 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: kept },
+          decisions: { "row-101": kept },
           open: true,
           confirms: 1
         },
         { disableChecks: true }
       ),
-      answer(1, 7, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+      answer(1, 7, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
     ]
     const before = played(events)
     expect(
       A.map(
-        O.match(O.fromUndefinedOr(before.state.lines.A?.sides), { onNone: A.empty, onSome: identity }),
+        O.match(O.fromUndefinedOr(before.state.lines["row-101"]?.sides), { onNone: A.empty, onSome: identity }),
         (side) => side.madeOn
       )
     ).toEqual([4])
     const picked = DraftState.update(
       before.state,
       DraftState.Message.cases.Settled.make({
-        picks: [LinePick.make({ rowId: "A", keep: Keep.cases.Side.make({ decision: O.some(accepted) }) })]
+        picks: [LinePick.make({ rowId: "row-101", keep: Keep.cases.Side.make({ decision: O.some(accepted) }) })]
       })
     )
-    expect(A.map(sends(picked.intents), (send) => send.madeOn)).toEqual([{ A: 4 }])
+    expect(A.map(sends(picked.intents), (send) => send.madeOn)).toEqual([{ "row-101": 4 }])
   })
 
   it("does not name a row a second time, nor put on a line one already said not to be sent, when its draft named it closing", () => {
     // Named by the result, then the late answer: not named again (whatever revision it says).
     for (const revision of [5, 7]) {
       const named = played([
-        ...closedWithSaveOut({ A: kept }),
+        ...closedWithSaveOut({ "row-101": kept }),
         DraftState.Message.cases.LeftOverNamed.make({}),
-        answer(2, revision, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+        answer(2, revision, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
       ])
       expect(named.state.leftOver).toEqual(O.none())
     }
     // Said as outlived when the import opened again, then the late answer: not offered to be sent.
     const reopened = played([
-      ...closedWithSaveOut({ A: kept }),
+      ...closedWithSaveOut({ "row-101": kept }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: kept },
+          decisions: { "row-101": kept },
           open: true,
           confirms: 1
         },
@@ -1916,7 +1953,7 @@ describe("a save's answer that comes after its draft closed", () => {
     ).toHaveLength(1)
     const late = DraftState.update(
       reopened.state,
-      answer(2, 8, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+      answer(2, 8, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
     )
     expect([late.state.lines, late.state.unsent]).toEqual([{}, {}])
   })
@@ -1936,7 +1973,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } }),
       // Closed holding her decision, so nothing named it; opened again and held at 7.
       DraftState.Message.cases.ViewArrived.make(
         {
@@ -1944,7 +1981,7 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 6,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: false,
           confirms: 1
         },
@@ -1956,44 +1993,47 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: true,
           confirms: 1
         },
         { disableChecks: true }
       ),
       // Her save was judged at 9: somebody had decided the row since.
-      answer(1, 9, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+      answer(1, 9, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
     ]
     const gap = played(events)
-    expect([R.keys(gap.state.lines), R.keys(gap.state.unsent), R.get(shown(gap.state), "A")]).toEqual([
-      ["A"],
+    expect([R.keys(gap.state.lines), R.keys(gap.state.unsent), R.get(shown(gap.state), "row-101")]).toEqual([
+      ["row-101"],
       [],
       O.some(kept)
     ])
     // A save sent in the gap does not carry her refused pick.
-    const other = DraftState.update(gap.state, DraftState.Message.cases.Decided.make({ changes: { B: O.some(kept) } }))
-    expect(A.map(sends(other.intents), (send) => R.keys(send.delta.set))).toEqual([["B"]])
+    const other = DraftState.update(
+      gap.state,
+      DraftState.Message.cases.Decided.make({ changes: { "row-102": O.some(kept) } })
+    )
+    expect(A.map(sends(other.intents), (send) => R.keys(send.delta.set))).toEqual([["row-102"]])
   })
 
   it("puts no line over a row the closed picture held as hers when the answer was judged before that picture", () => {
     // The answer is from revision 5, before the import closed at 6 holding her decision: what it calls decided since
     // is older than the picture that held hers.
     const late = played([
-      ...closedWithSaveOut({ A: out }),
+      ...closedWithSaveOut({ "row-101": out }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: true,
           confirms: 1
         },
         { disableChecks: true }
       ),
-      answer(2, 5, [DecidedSince.make({ rowId: "A", theirs: O.some(kept) })])
+      answer(2, 5, [DecidedSince.make({ rowId: "row-101", theirs: O.some(kept) })])
     ])
     expect([late.state.lines, late.state.unsent]).toEqual([{}, {}])
   })
@@ -2017,14 +2057,14 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
           matches: [],
           takenBack: [],
           revision: 6,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: false,
           confirms: 1
         },
@@ -2036,7 +2076,7 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: true,
           confirms: 1
         },
@@ -2046,7 +2086,7 @@ describe("a save's answer that comes after its draft closed", () => {
         here: false,
         kept: {
           rows: {
-            A: Side.make({
+            "row-101": Side.make({
               decision: O.some(kept),
               madeOn: 7,
               dates: {},
@@ -2062,16 +2102,16 @@ describe("a save's answer that comes after its draft closed", () => {
           leftOver: O.none()
         }
       }),
-      answer(1, 9, [DecidedSince.make({ rowId: "A", theirs: O.some(accepted) })])
+      answer(1, 9, [DecidedSince.make({ rowId: "row-101", theirs: O.some(accepted) })])
     ]
     const late = played(events)
     const sides = (draft: DraftState.State) =>
       A.map(
-        O.match(O.fromUndefinedOr(draft.lines.A?.sides), { onNone: A.empty, onSome: identity }),
+        O.match(O.fromUndefinedOr(draft.lines["row-101"]?.sides), { onNone: A.empty, onSome: identity }),
         (side) => side.decision
       )
     expect([A.map(sends(late.intents), (send) => send.id), sides(late.state)]).toEqual([[1, 2], [O.some(out)]])
-    const both = played([...events, answer(2, 9, [DecidedSince.make({ rowId: "A", theirs: O.some(accepted) })])])
+    const both = played([...events, answer(2, 9, [DecidedSince.make({ rowId: "row-101", theirs: O.some(accepted) })])])
     expect([sides(both.state), both.state.unsent]).toEqual([[O.some(kept), O.some(out)], {}])
   })
 
@@ -2092,15 +2132,15 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(out) } }),
-      DraftState.Message.cases.Decided.make({ changes: { A: O.some(kept) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } }),
+      DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(kept) } }),
       DraftState.Message.cases.ViewArrived.make(
         {
           waiting: false,
           matches: [],
           takenBack: [],
           revision: 6,
-          decisions: { A: out },
+          decisions: { "row-101": out },
           open: false,
           confirms: 1
         },
@@ -2112,13 +2152,13 @@ describe("a save's answer that comes after its draft closed", () => {
           matches: [],
           takenBack: [],
           revision: 7,
-          decisions: { A: accepted },
+          decisions: { "row-101": accepted },
           open: true,
           confirms: 1
         },
         { disableChecks: true }
       ),
-      answer(1, 7, [DecidedSince.make({ rowId: "A", theirs: O.some(accepted) })])
+      answer(1, 7, [DecidedSince.make({ rowId: "row-101", theirs: O.some(accepted) })])
     ])
     expect([waited.state.lines, waited.state.unsent]).toEqual([{}, {}])
   })
@@ -2133,28 +2173,31 @@ describe("what this tab sent whose answer never came back, as the properties' wo
     for (const command of ordering) run(world, command)
     return R.keys(world.current.unanswered)
   }
-  const lostOnItsWay = [D.Decide.make({ row: "A", to: "Out" }), D.SaveSignedOut.make({ which: "Last" })]
+  const lostOnItsWay = [D.Decide.make({ row: "row-101", to: "Out" }), D.SaveSignedOut.make({ which: "Last" })]
 
   it("a save lost with a reload, or signed out, is kept", () => {
-    expect([after([D.Decide.make({ row: "A", to: "Out" }), D.Reload.make({})]), after(lostOnItsWay)]).toEqual([
-      ["A"],
-      ["A"]
+    expect([after([D.Decide.make({ row: "row-101", to: "Out" }), D.Reload.make({})]), after(lostOnItsWay)]).toEqual([
+      ["row-101"],
+      ["row-101"]
     ])
   })
 
   it("is forgotten when she decides the row again", () => {
-    expect(after([...lostOnItsWay, D.Decide.make({ row: "A", to: "Kept" })])).toEqual([])
+    expect(after([...lostOnItsWay, D.Decide.make({ row: "row-101", to: "Kept" })])).toEqual([])
   })
 
   it("is forgotten when she picks on the row's line", () => {
     const lined = [
-      D.Decide.make({ row: "B", to: "Out" }),
-      D.SomeoneElse.make({ row: "B", to: "Kept" }),
+      D.Decide.make({ row: "row-102", to: "Out" }),
+      D.SomeoneElse.make({ row: "row-102", to: "Kept" }),
       D.Reload.make({}),
       D.OtherAnswerSent.make({}),
       D.OtherAnswerArrives.make({})
     ]
-    expect([after(lined), after([...lined, D.Settle.make({ row: "B", which: "Theirs" })])]).toEqual([["B"], []])
+    expect([after(lined), after([...lined, D.Settle.make({ row: "row-102", which: "Theirs" })])]).toEqual([
+      ["row-102"],
+      []
+    ])
   })
 
   it("is forgotten when a save carrying the row is answered, or refused", () => {
@@ -2166,11 +2209,13 @@ describe("what this tab sent whose answer never came back, as the properties' wo
   })
 
   it("is forgotten when a closed tab's decision of the row is taken up", () => {
-    expect(after([...lostOnItsWay, D.TakeUp.make({ row: "A", to: "Kept", beside: "No", as: "Waiting" })])).toEqual([])
+    expect(
+      after([...lostOnItsWay, D.TakeUp.make({ row: "row-101", to: "Kept", beside: "No", as: "Waiting" })])
+    ).toEqual([])
   })
 
   it("is forgotten when a confirm is made", () => {
     const confirming = [...lostOnItsWay, D.PressConfirm.make({}), D.ServerTakesConfirm.make({})]
-    expect([after(confirming), after([...confirming, D.ConfirmAnswers.make({})])]).toEqual([["A"], []])
+    expect([after(confirming), after([...confirming, D.ConfirmAnswers.make({})])]).toEqual([["row-101"], []])
   })
 })

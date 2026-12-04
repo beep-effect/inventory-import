@@ -431,7 +431,7 @@ const start = (input: {
   send(registry, UploadState.Message.cases.Started.make({ fileName: file.name }))
   const startedAs = registry.get(memberKey)
   const fiber = fork((client) =>
-    program(ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), { registry, client, startedAs })
+    program(ReadRequest.make({ file, sheet: input.sheet }), { registry, client, startedAs })
   )
   /** This upload, while it is still the one under way. */
   const mine = () => O.filter(registry.get(uploadRunning), (now) => now.fiber === fiber)

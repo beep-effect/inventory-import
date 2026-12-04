@@ -35,6 +35,7 @@ export function PastImports() {
       key="imports"
       caption={pastImportsCaption}
       searchLabel="Search imports"
+      urlState="imports"
       columns={pastImportColumnList}
       rows={confirmedImportRows}
       rowKey={(entry) => entry.id}
@@ -86,6 +87,7 @@ export function PastImportsShort() {
       <ListTable
         caption="Files imported before"
         searchLabel="Search past imports"
+        urlState="pastImports"
         columns={pastImportShortColumnList}
         rows={pastImportRows}
         rowKey={(entry) => entry.id}

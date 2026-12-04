@@ -320,7 +320,7 @@ const sees: {
   (decisions: SavedDecisions): (world: World) => void
   (world: World, decisions: SavedDecisions): void
 } = dual(2, (world: World, decisions: SavedDecisions): void => {
-  for (const row of ["A", "B", "C"]) {
+  for (const row of ["row-101", "row-102", "row-103"]) {
     updateWorld(world, {
       couldSee: R.set(world.current.couldSee, row, [
         ...O.match(R.get(world.current.couldSee, row), { onNone: A.empty, onSome: identity }),
@@ -844,4 +844,4 @@ export const pickOnAll: {
   )
 )
 
-export const rows = ["A", "B", "C"] as const
+export const rows = ["row-101", "row-102", "row-103"] as const
