@@ -48,11 +48,10 @@ A goal run with Claude Code's `/goal` ends its condition with a hand-off clause:
 /goal follow the instructions in goals/<slug>/, or stop when the only work left is a step the plan names as Benjamin's
 ```
 
-The `/goal` judge checks the condition at the end of every turn and cannot tell on its own that a step is Benjamin's
-(a deploy, a secret, a repository setting, a product decision). Without the clause it keeps blocking the turn until
-Claude Code's cap of nine ends it ("A hook blocked the turn from ending 9 consecutive times"). The `ci-speed` run did
-this on step 9 while it waited on the cache variable and the GitHub stack's deploy. So a plan names every step that is
-Benjamin's as his, and when only those are left the agent says which step, what it unblocks, and stops.
+The `/goal` judge checks the condition at the end of every turn. Name the steps reserved for Benjamin in the plan:
+product and architecture decisions, production releases and data exports, and the hard stops in [How we work](../CLAUDE.md#how-we-work).
+When only those steps are left, say which step is waiting and what it unblocks. Agents carry out procedural work
+on started goals under the standing rule.
 
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the

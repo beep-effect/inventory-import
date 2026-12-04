@@ -8,7 +8,8 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
+Run `bun run check:changed` before a commit. Checks need no slot. Push your feature branch and open its pull
+request without asking. Check the origin's push URL before choosing the command below.
 
 ### First push from a fresh HTTPS clone
 
@@ -52,4 +53,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-Hosted checks, branch rules and `bun run beep pr merge` still decide whether a PR can land. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
+after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
+branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

@@ -62,9 +62,10 @@ cf --profile preview auth whoami
 reads, wins over every profile: unset it before using one. An error that the account "does not belong to the
 authenticated user" means a login of the other account.
 
-What is done by hand in the previews' account (Access for previews, below; a token rotated, [Releasing and
-deploying](releasing.md)) is done in the dashboard signed in as its owner. Done under Benjamin's login it lands in
-production's account, and the previews' deploys still fail.
+Agents deploy staging, previews and the GitHub stack and change Cloudflare and GitHub settings. Start with
+Alchemy or the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
+and verify the dashboard is in the previews' account before making changes. A production release, a production
+data export and the hard stops still require Benjamin. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 
 Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `default`, `inventory-preview` and
 `inventory-production`; the dashboard under Benjamin's login answered for the previews' account that it "does not
@@ -139,7 +140,8 @@ A preview (`pr-<number>`) is behind Cloudflare Access: its address asks for an e
 the app's own sign-in page, and only the emails in the `preview` environment's secret `PREVIEW_ACCESS` pass. No
 other stage has a gate. The emails are in no file of the repository, which is public.
 
-The list is a field of a 1Password item: the emails on one line, separated by commas. Its reference is the line
+The list is a field of a 1Password item: the emails on one line, separated by commas. Agents use the service
+account to edit the item, pass values on stdin, and keep only the `op://` reference. Its reference is the line
 `PREVIEW_ACCESS="op://<vault>/<item>/<field>"` in `packages/infra/env/op.env.local`, and the repository's stack
 writes it to the `preview` environment as a secret. Production's sign-up list is handled the same way, through the
 line `SIGN_UP` there, written to the `production` environment. To change either list, edit the item's field, then
@@ -154,9 +156,9 @@ list at its next deploy (a push to its pull request, or a re-run of its Preview 
 email stops the deploy with `MissingPreviewAccess`, which says so without repeating the list. In a preview's plan
 the gate is the line `[Website/Access]`.
 
-The gate also needs Access turned on in the previews' account, once: in its dashboard, signed in as its owner (above),
-open Zero Trust and finish its first setup (a team name; the free plan is enough), then check that "One-time PIN" is
-a login method. The previews' token needs the account permission "Access: Apps and Policies, Edit". Until Access is
+The gate needs Access enabled once in the previews' account. Use Alchemy or the API where available. For a
+browser-only setup, use the previews' account dashboard, open Zero Trust and finish its first setup with a team
+name on the free plan. Check that "One-time PIN" is a login method. The previews' token needs the account permission "Access: Apps and Policies, Edit". Until Access is
 on, every preview's deploy stops at `[Website/Access] create` with `access.api.error.not_enabled: Access is not
 enabled` (seen on pull request 32, 2026-11-26).
 
@@ -235,8 +237,8 @@ changing the account, or the reverse. They are recovery tools, not ways of looki
 
 A dump is the rows of a stage's tables as they were at one moment, in a file on Benjamin's workstation. It is not
 a backup: nothing takes one on a schedule, and nothing keeps one. It is taken before a deploy whose plan would
-lose the database, or to move a stage's rows into a new one. Only he takes one (decision of 2026-11-26): the file
-holds every person's email and password hash.
+lose the database, or to move a stage's rows into a new one. The file holds every person's email and password hash.
+A production export requires Benjamin's approval for that export. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 
 ```bash
 bun run beep infra export --stage staging
