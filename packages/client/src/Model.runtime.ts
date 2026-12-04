@@ -37,7 +37,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { MemberKey } from "@inventory/kernel/Member"

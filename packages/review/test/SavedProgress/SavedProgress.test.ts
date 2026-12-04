@@ -28,7 +28,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { localStore } from "@beep/browser/Storage.browser"
+import { localStore } from "@beep/browser/Storage"
 import { throwInTest } from "@beep/test-throw"
 
 import { act } from "@inventory/review/Draft/Act.rules"

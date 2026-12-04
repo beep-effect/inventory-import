@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

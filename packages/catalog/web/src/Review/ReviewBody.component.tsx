@@ -20,8 +20,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as React from "react"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom.browser"
-import { focusReturned } from "@beep/browser/Focus.browser"
+import { refCallback } from "@beep/browser/Dom"
+import { focusReturned } from "@beep/browser/Focus"
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
 

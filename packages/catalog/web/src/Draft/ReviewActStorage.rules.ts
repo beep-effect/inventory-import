@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { BrowserStorage } from "@beep/browser/Storage.browser"
+import type { BrowserStorage } from "@beep/browser/Storage"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RequestId } from "@inventory/kernel/Ids"

@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
-import { viewport } from "@beep/browser/Dom.browser"
+import { viewport } from "@beep/browser/Dom"
 
 import { Button } from "@inventory/ui/components/button"
 import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"

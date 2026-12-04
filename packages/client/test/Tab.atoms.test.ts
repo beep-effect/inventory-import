@@ -20,7 +20,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, onTestFinished, vi } from "vitest"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 import { throwInTest } from "@beep/test-throw"
 
 import { thisTab } from "@inventory/client/Tab.atoms"

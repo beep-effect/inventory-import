@@ -128,7 +128,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
 | `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
-| `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
+| `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |

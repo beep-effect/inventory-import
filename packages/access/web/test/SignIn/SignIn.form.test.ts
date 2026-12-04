@@ -46,7 +46,7 @@ import { vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 import * as English from "@beep/locale/English"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"

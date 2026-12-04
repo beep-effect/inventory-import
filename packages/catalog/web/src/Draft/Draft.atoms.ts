@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { kept } from "@inventory/review/Kept/Kept.atoms"

@@ -9,8 +9,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { BrowserStorage } from "@beep/browser/Storage.browser"
-import { sharedStorage } from "@beep/browser/Storage.browser"
+import type { BrowserStorage } from "@beep/browser/Storage"
+import { sharedStorage } from "@beep/browser/Storage"
 
 const generationKey = "inventory:progress-generation"
 let pageGeneration = sharedStorage.read(generationKey)

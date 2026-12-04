@@ -27,8 +27,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom.browser"
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { refCallback } from "@beep/browser/Dom"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import type { WordsShape } from "@beep/locale/Words"
 
 import { contentWidth } from "@inventory/ui/ContentWidth.atoms"

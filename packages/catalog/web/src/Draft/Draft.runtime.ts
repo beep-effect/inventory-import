@@ -28,8 +28,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage, storageText } from "@beep/browser/Storage.browser"
-import { browserLocks } from "@beep/browser/Window.browser"
+import { sharedStorage, storageText } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
