@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 
 import * as ReactDOMServer from "react-dom/server"
 
-import { DataTable, DataTableCell, DataTableEmpty, DataTableHead, DataTableRow } from "./DataTable.component.tsx"
+import { DataTable, DataTableCell, DataTableEmpty, DataTableHead, DataTableRow, scrollPadding } from "./DataTable.component.tsx"
 import { DataTableColumnHeader } from "./DataTableColumnHeader.component.tsx"
 
 const header = (sorted: "Asc" | "Desc" | "None", canSort = true, canHide = true) =>
@@ -65,6 +65,15 @@ describe("today's frame, carried", () => {
       'overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]'
     )
     expect(html).toContain('style="inset-inline-start:0px;position:sticky;width:200px;z-index:20">Washer')
+  })
+
+  it("pads the scrolling region by the held columns' widths, so a cell scrolled into view is never under them", () => {
+    const blanks = { id: "blanks", width: 88, pin: "End", offset: 0 } as const
+    expect(scrollPadding([nameColumn, skuColumn, blanks])).toEqual({
+      scrollPaddingInlineStart: "200px",
+      scrollPaddingInlineEnd: "88px"
+    })
+    expect(html).toContain("scroll-padding-inline-start:200px;scroll-padding-inline-end:0px")
   })
 
   it("says why there are no rows across every column", () => {

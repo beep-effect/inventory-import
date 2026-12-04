@@ -317,7 +317,10 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### What was built
 
 - Held columns as today's (`placeHeld`, `shownLayout` in `table/TableView.rules.ts`; `ColumnLayout.pin`): sticky,
-  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name.
+  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name. The
+  scrolling region is padded inline by the held widths (`scrollPadding`), so a cell scrolled into view stops at a held
+  column's inner edge. At rest a held column still lies over whatever column scrolls under it (Every type at 1440:
+  the end of the Decimal values under Blanks); that is asked.
 - `dir` on the frame and every popover; `labels` on the heading menu, the View list and the faceted filter.
 - The address (`table/TableAddress.ts`, `.rules.ts`): today's compact keys (`sort`, `joinOperator`, `search`, one key a
   filtered column), written only when they read back the same, else the tree whole under `where`; `hide` and `pin`

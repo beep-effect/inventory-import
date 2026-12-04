@@ -74,6 +74,26 @@ const heldClass =
 const placeClass = (column: FrameColumn): string =>
   ColumnPin.match(column.pin, { Start: () => heldClass, End: () => heldClass, None: () => "overflow-hidden" })
 
+// How wide the held columns are at each edge.
+const heldWidth = (columns: ReadonlyArray<FrameColumn>, pin: ColumnPin): number =>
+  A.reduce(
+    A.filter(columns, (column) => column.pin === pin),
+    0,
+    (sum, column) => Num.sum(sum, column.width)
+  )
+
+/**
+ * The scrolling region's inline padding: the held columns' widths at each edge, as today's `scroll-pt-10` keeps the
+ * held heading row clear. A cell the browser scrolls into view (a heading's menu reached with Tab, a focused cell) is
+ * brought to the held columns' inner edge, never left under them.
+ *
+ * @category rules
+ */
+export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSProperties => ({
+  scrollPaddingInlineStart: `${heldWidth(columns, "Start")}px`,
+  scrollPaddingInlineEnd: `${heldWidth(columns, "End")}px`
+})
+
 /**
  * The frame: the toolbar, then the table in its bordered, scrolling region, its heading row held at the top.
  *
@@ -82,7 +102,9 @@ const placeClass = (column: FrameColumn): string =>
 export const DataTable = (props: DataTableProps) => (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
-    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible">
+    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
+      style={scrollPadding(props.columns)}
+    >
       <Table
         className="table-fixed"
         aria-label={props.label}
