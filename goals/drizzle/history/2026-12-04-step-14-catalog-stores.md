@@ -146,6 +146,39 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 - **Not checked here:** no suite ran locally. Hosted CI runs the Items slow tests, the d1 slow test and the
   journeys.
 
+## DraftStore
+
+Built on `ItemStore`'s pull request: the batched reads answer aliased columns, which only the widened
+`Drizzle.statement` accepts.
+
+- **Moved:** every statement.
+  - The owner lookup (`organization` with two correlated `EXISTS`), the facts, the steps and the undo level go
+    through `Drizzle.query`. The steps' cursor is an optional `latestChange <` condition, and their limit is -1
+    for no limit, as before.
+  - The start, decisions, taken-back parts and place are `Drizzle.statement`s in the same `D1.batch`, each column
+    under the name its row schema reads (`draftUploadJson` as `activity`, `rowId` as `row`, and the rest).
+  - The upload and its pieces (a join of `importUploadChunk` and `importUpload`) are one batch, as before.
+  - Every write is a `Drizzle.statement` resolved once, where the raw store made one per write. They are the
+    draft's start, the upload's move (chunks copied, then both deleted), the Activity lines, the journal, the
+    decisions, the cleared rows, the parts, the history, the place, the removal and the marker. A write's request
+    carries `DraftAt`: its organization, its import, its event, and the member whose upload a staging must still
+    find.
+  - The removal clears the same ten tables, one statement each, resolved once.
+- **One change in the SQL text:** a write that is not a staging from an upload was guarded by `fresh` alone. It
+  is now `fresh AND 1`, from one guard for every write. The rows it writes are the same.
+- **Stays raw, with a reason:**
+  - `ORDER BY rowid` on `importDraftTakenBack` and `importDraftFact`: the write order has no declared column.
+  - The `(SELECT 1)` sources, and the `excluded.<column>` values of the draft and decision upserts.
+  - The member name and the upload's `headJson` and `rowCount`, as scalar subqueries wrapped in `sql` for their
+    parentheses, the last two inside `COALESCE`.
+  - The fixed `'Open'` status.
+- **Checked:**
+  - `catalog-host` (source and tests), `apps/model` and `apps/inventory` type-check.
+  - `catalog-host` lints clean.
+  - The laws for defaults, dual, fn-return, schema-types, identity, imports, boundaries, comment paths,
+    collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the `DraftStore` slow tests and the journeys.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
@@ -156,3 +189,4 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 | `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
 | `ItemStore` | the FTS5 `MATCH` subqueries; `json_each` lists; filter and order fragments; the audit fact's `json_object` | `itemSearch` is not declared; one bound value per list; `instr`, `COLLATE NOCASE`, `CAST` and `IS NULL` ordering have no builder; all over `item`'s columns |
+| `DraftStore` | `ORDER BY rowid` twice; `(SELECT 1)` sources; `excluded.*`; the member-name and upload scalar subqueries; `'Open'` | no declared column holds the write order; no builder for a source-less select, `excluded` or a subquery as a value |
