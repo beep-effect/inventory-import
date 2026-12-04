@@ -15,3 +15,7 @@ export * from "./ValueFormat.model.ts"
  * @since 0.0.0
  */
 export * from "./ValueFormat.values.ts"
+/**
+ * @category policies
+ */
+export * from "./ValueFormat.policy.ts"
