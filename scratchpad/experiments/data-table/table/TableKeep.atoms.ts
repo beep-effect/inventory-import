@@ -63,7 +63,8 @@ export const keptQuery: {
   (options: Omit<QueryAddressOptions, "prefix">): (keep: Atom.Atom<TableKeep>) => KeptQuery
   (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery
 } = dual(2, (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery => {
-  const local = Atom.make(TableQuery.empty)
+  // Kept while nothing reads it: a table drawn again (its tab shown again) finds what was set on it.
+  const local = Atom.keepAlive(Atom.make(TableQuery.empty))
   const read = Atom.make(
     (get): AddressRead<TableQuery> =>
       TableKeep.match(get(keep), {
@@ -108,9 +109,12 @@ export const keptView: {
   (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
   (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
 } = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals, groupable }: ViewChoices): KeptView => {
-  const local = Atom.writable(
-    (get): TableView => get.once(base),
-    (ctx, next: TableView) => ctx.setSelf(next)
+  // Kept while nothing reads it, as the query's own atom is.
+  const local = Atom.keepAlive(
+    Atom.writable(
+      (get): TableView => get.once(base),
+      (ctx, next: TableView) => ctx.setSelf(next)
+    )
   )
   const read = Atom.make(
     (get): AddressRead<TableView> =>
