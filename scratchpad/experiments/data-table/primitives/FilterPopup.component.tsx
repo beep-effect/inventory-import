@@ -24,11 +24,19 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { ConditionOperator } from "../table/Condition.ts"
-import { DraftProblem, applyCondition, conditionOfDraft, operatorsFor, toFilter } from "../table/QueryEdit.rules.ts"
+import {
+  DraftProblem,
+  applyCondition,
+  conditionOfDraft,
+  conditionsOf,
+  operatorsFor,
+  toFilter
+} from "../table/QueryEdit.rules.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 import type { Draft, FilterPopupInput } from "./FilterDraft.rules.ts"
 import { chooseOperator, tickValue, typeValue, withProblem } from "./FilterDraft.rules.ts"
 import { FilterPopupScope } from "./FilterPopup.atoms.ts"
+import { focusSelectors, found, keepFocus } from "./Focus.runtime.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import { problemSentence } from "./QueryWords.rules.ts"
 
@@ -47,14 +55,22 @@ export interface FilterPopupProps extends FilterPopupInput {
 
 /**
  * The popup's content, inside a `Popover` its caller owns (a chip's, or a heading's): its draft is made each time it
- * opens.
+ * opens. A popup with no trigger to give the focus back to (a heading's, whose menu has closed) says where it goes.
  *
  * @category components
  */
-export const FilterPopup = (props: FilterPopupProps) => (
-  <PopoverContent align="start" className="flex w-80 flex-col gap-3">
+export const FilterPopup = (
+  props: FilterPopupProps & { readonly onCloseAutoFocus?: (event: Event) => void }
+) => (
+  <PopoverContent
+    align="start"
+    collisionPadding={16}
+    aria-label={`${queryWords.filterDialog} ${props.column.label}`}
+    className="flex w-80 flex-col gap-3"
+    {...(props.onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus: props.onCloseAutoFocus })}
+  >
     <FilterPopupScope.Provider value={{ column: props.column, editing: props.editing }}>
-      <FilterForm {...props} />
+      <FilterForm query={props.query} column={props.column} editing={props.editing} />
     </FilterPopupScope.Provider>
   </PopoverContent>
 )
@@ -201,6 +217,7 @@ export const FilterForm = (props: FilterPopupProps) => {
   const draftAtom = FilterPopupScope.use()
   const draft = useAtomValue(draftAtom)
   const set = useAtomSet(draftAtom)
+  const query = useAtomValue(props.query)
   const setQuery = useAtomSet(props.query)
   const id = React.useId()
   const ids = { operator: `${id}-operator`, value: `${id}-value`, problem: `${id}-problem` }
@@ -216,13 +233,14 @@ export const FilterForm = (props: FilterPopupProps) => {
             return false
           },
           onSuccess: (condition) => {
-            setQuery((query) =>
-              applyCondition(
-                query,
-                O.map(props.editing, ({ index }) => index),
-                toFilter(condition)
-              )
-            )
+            const editing = O.map(props.editing, ({ index }) => index)
+            // The chip this writes: in the place of the one edited, or after the others.
+            const written = O.getOrElse(editing, () => conditionsOf(query).length)
+            setQuery((now) => applyCondition(now, editing, toFilter(condition)))
+            keepFocus([
+              found({ selector: focusSelectors.chip(written) }),
+              found({ selector: focusSelectors.removeChip(written) })
+            ])
             return true
           }
         })
@@ -257,7 +275,7 @@ export const FilterForm = (props: FilterPopupProps) => {
       {O.match(draft.problem, {
         onNone: () => null,
         onSome: (problem) => (
-          <p id={ids.problem} className="text-sm text-destructive">
+          <p id={ids.problem} role="alert" className="text-sm text-destructive">
             {problemSentence(problem)}
           </p>
         )

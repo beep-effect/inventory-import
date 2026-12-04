@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 
 import { ArrowDown, ArrowUp } from "lucide-react"
+import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import {
@@ -29,8 +30,9 @@ import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 import type { QueryTable } from "./FilterBar.rules.ts"
 import { FilterPopup } from "./FilterPopup.component.tsx"
+import { held, keepFocus } from "./Focus.runtime.ts"
 import { HeadingFilterScope, PopupState } from "./FilterPopup.atoms.ts"
-import { HeadingItem, headingItems } from "./HeaderMenu.rules.ts"
+import { HeadingItem, chipOfColumn, headingItems } from "./HeaderMenu.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import { sortedSentence } from "./QueryWords.rules.ts"
 import { HeaderCell } from "./Table.component.tsx"
@@ -95,6 +97,7 @@ const Heading = (props: HeaderMenuProps) => {
   const popup = useAtomValue(openAtom)
   const setPopup = useAtomSet(openAtom)
   const open = PopupState.is.Open(popup)
+  const heading = React.useRef<HTMLButtonElement>(null)
   const name = PropertyApiName.make(props.column.property.name)
   const sorted = sortPriority(query, name)
   const act = HeadingItem.match({
@@ -109,7 +112,7 @@ const Heading = (props: HeaderMenuProps) => {
         <span className="inline-flex">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm">
+              <Button ref={heading} variant="ghost" size="sm">
                 {props.column.label}
                 <SortIndicator sorted={sorted} keys={query.orderBy.length} />
               </Button>
@@ -134,7 +137,19 @@ const Heading = (props: HeaderMenuProps) => {
           </DropdownMenu>
         </span>
       </PopoverAnchor>
-      {open ? <FilterPopup column={props.column} editing={O.none()} query={props.query} /> : null}
+      {open ? (
+        <FilterPopup
+          column={props.column}
+          editing={chipOfColumn(query, props.column)}
+          query={props.query}
+          // The popup opened from the menu, which has closed: the focus goes back to the heading (or, after Apply, to
+          // the chip written), never to the page's body.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            keepFocus([held(heading)])
+          }}
+        />
+      ) : null}
     </Popover>
   )
 }

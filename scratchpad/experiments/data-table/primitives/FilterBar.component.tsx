@@ -26,6 +26,7 @@ import type { TableQuery } from "../table/TableQuery.ts"
 import type { Chip, QueryTable } from "./FilterBar.rules.ts"
 import { chipsOf } from "./FilterBar.rules.ts"
 import { FilterPopup } from "./FilterPopup.component.tsx"
+import { focusSelectors, found, keepFocus } from "./Focus.runtime.ts"
 import { queryWords } from "./QueryWords.data.ts"
 
 /**
@@ -55,7 +56,7 @@ export const FilterChip = (props: FilterBarProps & { readonly chip: Chip; readon
         onSome: ({ column, condition }) => (
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" data-filter-chip={props.index}>
                 {props.chip.sentence}
               </Button>
             </PopoverTrigger>
@@ -72,7 +73,16 @@ export const FilterChip = (props: FilterBarProps & { readonly chip: Chip; readon
         size="icon-sm"
         aria-label={`${queryWords.removeFilter} ${props.chip.sentence}`}
         title={`${queryWords.removeFilter} ${props.chip.sentence}`}
-        onClick={() => setQuery((query) => removeCondition(query, props.index))}
+        data-filter-remove={props.index}
+        onClick={() => {
+          setQuery((query) => removeCondition(query, props.index))
+          // The chip that moves into this place, else the one before, else the search box.
+          keepFocus([
+            found({ selector: focusSelectors.removeChip(props.index) }),
+            found({ selector: focusSelectors.removeChip(props.index - 1) }),
+            found({ selector: focusSelectors.searchBox })
+          ])
+        }}
       >
         <X />
       </Button>
@@ -123,10 +133,18 @@ export const FilterBar = (props: FilterBarProps) => {
   return A.isReadonlyArrayEmpty(chips) ? null : (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
       {A.map(chips, (chip, index) => (
-        <FilterChip key={`${index}-${chip.sentence}`} {...props} chip={chip} index={index} />
+        // Keyed by place, so an edited chip keeps its button and its popup gives the focus back to it.
+        <FilterChip key={index} {...props} chip={chip} index={index} />
       ))}
       {chips.length >= 2 ? <JoinSwitch query={props.query} /> : null}
-      <Button variant="ghost" size="sm" onClick={() => setQuery(clearFilters)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setQuery(clearFilters)
+          keepFocus([found({ selector: focusSelectors.searchBox })])
+        }}
+      >
         {queryWords.clearFilters}
       </Button>
     </div>

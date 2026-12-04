@@ -66,6 +66,8 @@ export const queryWords = {
   sortDescending: "Sort descending",
   removeSort: "Remove sort",
   filter: "Filter…",
+  /** The filter popup's name for a screen reader, before the column's label ("Filter Unit cost"). */
+  filterDialog: "Filter",
   applyFilter: "Apply filter",
   cancel: "Cancel",
   clearFilters: "Clear filters",

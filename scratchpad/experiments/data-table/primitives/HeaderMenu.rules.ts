@@ -5,14 +5,17 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { $I } from "../internal/identity.ts"
+import type { Condition } from "../table/Condition.ts"
+import { conditionsOf, fromFilter } from "../table/QueryEdit.rules.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
+import type { TableQuery } from "../table/TableQuery.ts"
 
 /**
  * One item of a heading's menu.
@@ -57,5 +60,34 @@ export const headingItems: {
           )
         : [],
       ["Filter"]
+    )
+)
+
+/**
+ * The first chip a column's filter popup can edit, with its place: a heading's "Filter…" on a column already filtered
+ * opens it, so a second condition on the same column is never added by mistake. None when the column has no such chip.
+ *
+ * @category rules
+ */
+export const chipOfColumn: {
+  (
+    column: Pick<ResolvedColumn<never>, "property">
+  ): (query: TableQuery) => O.Option<{ readonly index: number; readonly condition: Condition }>
+  (
+    query: TableQuery,
+    column: Pick<ResolvedColumn<never>, "property">
+  ): O.Option<{ readonly index: number; readonly condition: Condition }>
+} = dual(
+  2,
+  (
+    query: TableQuery,
+    column: Pick<ResolvedColumn<never>, "property">
+  ): O.Option<{ readonly index: number; readonly condition: Condition }> =>
+    A.findFirst(conditionsOf(query), (filter, index) =>
+      pipe(
+        fromFilter(filter, { [column.property.name]: column.property.definition }),
+        O.filter((condition) => condition.property === column.property.name),
+        O.map((condition) => ({ index, condition }))
+      )
     )
 )

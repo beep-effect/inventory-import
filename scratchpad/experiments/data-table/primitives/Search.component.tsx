@@ -94,7 +94,10 @@ const Box = (props: SearchProps & { readonly fieldId: string }) => {
         {waiting ? <Spinner aria-label="Searching" /> : null}
         {Str.isEmpty(draft) ? (
           props.shortcutHint ? (
-            <Kbd aria-hidden>/</Kbd>
+            // A key hint means nothing on a phone, which has no "/" key at hand.
+            <Kbd aria-hidden className="hidden sm:inline-flex">
+              /
+            </Kbd>
           ) : null
         ) : (
           <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={box.clear}>

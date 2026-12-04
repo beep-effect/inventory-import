@@ -28,7 +28,7 @@ import { chipsOf } from "./FilterBar.rules.ts"
 import { FilterForm } from "./FilterPopup.component.tsx"
 import { FilterPopupScope } from "./FilterPopup.atoms.ts"
 import { SortIndicator } from "./HeaderMenu.component.tsx"
-import { headingItems } from "./HeaderMenu.rules.ts"
+import { chipOfColumn, headingItems } from "./HeaderMenu.rules.ts"
 import { NoMatch } from "./NoMatch.component.tsx"
 import { conditionSentence, problemSentence, refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
 import { CountLine } from "./Toolbar.component.tsx"
@@ -189,6 +189,21 @@ describe("the toolbar's primitives, as the browser receives them", () => {
       ["Filter"],
       ["SortAscending", "SortDescending", "Filter"],
       ["SortAscending", "SortDescending", "RemoveSort", "Filter"]
+    ])
+  })
+
+  it("open a filtered column's own chip from its heading, not a second condition", () => {
+    const query = TableQuery.make({
+      where: O.some(Filter.every([supplies, Filter.lt(name("quantityOnHand"), 500), underFiveHundred]))
+    })
+    expect([
+      chipOfColumn(query, column("quantityOnHand")),
+      chipOfColumn(query, column("category")),
+      chipOfColumn(query, column("unitCost"))
+    ]).toEqual([
+      O.some({ index: 2, condition: one("quantityOnHand", "AtMost", 499) }),
+      O.some({ index: 0, condition: several("category", "IsAnyOf", ["Supplies"]) }),
+      O.none()
     ])
   })
 

@@ -12,6 +12,7 @@ import { Button } from "@inventory/ui/components/button"
 
 import { clearFilters, setSearch } from "../table/QueryEdit.rules.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
+import { focusSelectors, found, keepFocus } from "./Focus.runtime.ts"
 import { queryWords } from "./QueryWords.data.ts"
 
 /**
@@ -43,7 +44,14 @@ export const NoMatch = (props: NoMatchProps) => {
             ? queryWords.noRowsMatch
             : `${queryWords.noRowsMatchSearch.before}${search}${queryWords.noRowsMatchSearch.after}`}
         </span>{" "}
-        <Button variant="link" size="sm" onClick={() => setQuery((query) => setSearch(clearFilters(query), ""))}>
+        <Button
+          variant="link"
+          size="sm"
+          onClick={() => {
+            setQuery((query) => setSearch(clearFilters(query), ""))
+            keepFocus([found({ selector: focusSelectors.searchBox })])
+          }}
+        >
           {queryWords.clearFiltersAndSearch}
         </Button>
       </TableCell>

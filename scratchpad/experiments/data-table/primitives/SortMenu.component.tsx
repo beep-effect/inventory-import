@@ -22,6 +22,7 @@ import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { addSortKey, removeSortKey, reverseSortKey } from "../table/QueryEdit.rules.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 import type { QueryTable } from "./FilterBar.rules.ts"
+import { focusSelectors, found, keepFocus } from "./Focus.runtime.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import { directionSentence } from "./QueryWords.rules.ts"
 
@@ -58,9 +59,14 @@ export const SortMenu = (props: SortMenuProps) => {
           {count === 0 ? queryWords.sort : `${queryWords.sort} · ${count}`}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-80 flex-col gap-3">
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        aria-labelledby={`${id}-title`}
+        className="flex w-80 flex-col gap-3"
+      >
         <PopoverHeader>
-          <PopoverTitle>{queryWords.sort}</PopoverTitle>
+          <PopoverTitle id={`${id}-title`}>{queryWords.sort}</PopoverTitle>
         </PopoverHeader>
         {count === 0 ? (
           <p className="text-sm text-muted-foreground">{queryWords.noSort}</p>
@@ -83,7 +89,21 @@ export const SortMenu = (props: SortMenuProps) => {
                         · {queryWords.reverse} {column.label}
                       </span>
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setQuery((now) => removeSortKey(now, index))}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-sort-remove={index}
+                      onClick={(event) => {
+                        const content = event.currentTarget.closest('[data-slot="popover-content"]')
+                        setQuery((now) => removeSortKey(now, index))
+                        // The key that moves into this place, else the one before, else "Then sort by".
+                        keepFocus([
+                          found({ selector: focusSelectors.removeSortKey(index), root: content }),
+                          found({ selector: focusSelectors.removeSortKey(index - 1), root: content }),
+                          found({ selector: `#${CSS.escape(`${id}-then`)}`, root: content })
+                        ])
+                      }}
+                    >
                       {queryWords.remove}
                       <span className="sr-only"> {column.label}</span>
                     </Button>
