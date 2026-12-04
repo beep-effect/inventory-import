@@ -7,14 +7,16 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as SqlClient from "effect/sql/SqlClient"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { Drizzle } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
@@ -107,8 +109,8 @@ export const auditColumns = (entry: {
   })
 
 /** The insert of one audit line. */
-export const auditLine = (sql: SqlClient.SqlClient) => {
-  const insert = D1.statement({
+export const auditLine = Effect.gen(function* () {
+  const insert = yield* Drizzle.statement({
     Request: S.Struct({
       line: ActivityLine,
       action: S.String,
@@ -116,16 +118,20 @@ export const auditLine = (sql: SqlClient.SqlClient) => {
       fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
     }),
     Result: NoRows,
-    execute: ({
-      line: r,
-      action,
-      detail,
-      fact
-    }) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, agent,
-        reference, fact)
-      VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${action},
-        ${detail}, ${r.at}, ${r.agent}, ${r.reference}, ${fact})`
+    build: ({ request: { line: r, action, detail, fact }, db }) =>
+      db.insert(activity).values({
+        id: r.id,
+        organizationId: r.org,
+        actorId: r.actor,
+        actorName: r.name,
+        action,
+        detail,
+        createdAt: r.at,
+        agent: r.agent,
+        reference: r.reference,
+        fact
+      })
   })
   return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
     insert({ ...entry, ...auditColumns({ ...entry.line, fact: entry.fact }) })
-}
+})
