@@ -270,16 +270,34 @@ const sourceText = (width: NoteWidth): string =>
         : width.source === "Derived"
           ? "host"
           : width.source === "Shared"
-            ? O.match(width.runs, { onNone: () => "shared", onSome: (runs) => `shared by ${runs}` })
+            ? sharedText(width)
             : width.source
   )
 
-/** One turbo run's widths: "turbo 4 (--concurrency), vitest 4 (VITEST_MAX_WORKERS)". */
+/** A shared width's source: the runs it was shared by, alone when it was one, and the turbo runs its part was split by. */
+const sharedText = (width: NoteWidth): string => {
+  const runs = O.match(width.runs, {
+    onNone: () => "shared",
+    onSome: (count) => (count === 1 ? "alone on the host" : `shared by ${count}`)
+  })
+  return O.match(
+    O.filter(width.lanes, (lanes) => lanes > 1),
+    { onNone: () => runs, onSome: (lanes) => `${runs}, split between ${lanes} turbo runs` }
+  )
+}
+
+/**
+ * One turbo run's widths: "turbo 4 (--concurrency), vitest 4 (VITEST_MAX_WORKERS)". A ceiling is said as a maximum,
+ * "at most 10 (BEEP_TURBO_CEILING)": a push's step keeps its ceilings, which its runner may have gone below.
+ */
 const noteWidths = (note: TurboNote): string => {
   const one = (input: { readonly tool: string; readonly width: O.Option<NoteWidth> }) =>
     O.match(input.width, {
       onNone: () => `${input.tool} default`,
-      onSome: (width) => `${input.tool} ${width.text} (${sourceText(width)})`
+      onSome: (width) =>
+        width.source === "Ceiling"
+          ? `${input.tool} at most ${width.text} (${sourceText(width)})`
+          : `${input.tool} ${width.text} (${sourceText(width)})`
     })
   return `${one({ tool: "turbo", width: note.turbo })}, ${one({ tool: "vitest", width: note.vitest })}`
 }

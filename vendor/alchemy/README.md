@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `0346630` of the library's `main`, pinned on 2026-12-04: 21 packages, 42.1 MB as files.
+The commit is `480c28e` of the library's `main`, pinned on 2026-12-04: 21 packages, 42.2 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -21,12 +21,12 @@ The commit is `0346630` of the library's `main`, pinned on 2026-12-04: 21 packag
 | `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 3.9 MB | 11 |
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.1 kB | 1 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.5 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 7 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 212.7 kB | 3 |
-| `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 340.6 kB | 6 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.9 kB | 3 |
+| `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 121.4 kB | 1 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 122.8 kB | 1 |
 | `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.3 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
 | `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.1 kB | 1 |

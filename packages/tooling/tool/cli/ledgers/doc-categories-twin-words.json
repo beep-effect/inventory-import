@@ -18,7 +18,6 @@
   "packages/tooling/tool/cli/src/commands/Check/CheckReplay.schema.ts": 4,
   "packages/tooling/tool/cli/src/commands/Check/CheckSummary.schema.ts": 9,
   "packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Check/HostBudget.schema.ts": 9,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.schema.ts": 22,
   "packages/tooling/tool/cli/src/commands/Ci/CiGitHub.service.ts": 5,
   "packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts": 6,

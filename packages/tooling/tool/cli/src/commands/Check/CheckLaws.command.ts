@@ -19,11 +19,11 @@ import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
-import { checkRun } from "./CheckRunner.task.ts"
+import { checkRun, checkRunIn } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
-import type { HostBudget } from "./HostBudget.service.ts"
+import { HostBudget } from "./HostBudget.service.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
@@ -65,6 +65,7 @@ export const longestLaws: ReadonlyArray<string> = [
 /**
  * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
  * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
+ * It is one check run among the host's: it joins the host once, and its two turbo runs split its part of the widths.
  */
 export const checkLaws = Effect.fn("Check.laws")(function* ({
   args,
@@ -82,9 +83,12 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
   const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
   const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
-  const ended = yield* Effect.forEach(runs, (group) => Effect.result(checkRun(["turbo", "run", ...group, ...args])), {
-    concurrency: "unbounded"
-  })
+  const run = yield* (yield* HostBudget).joined
+  const ended = yield* Effect.forEach(
+    runs,
+    (group) => Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length })),
+    { concurrency: "unbounded" }
+  )
   yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
 })
 

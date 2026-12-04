@@ -13,7 +13,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRegistry.service.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyTar.rules.ts#@example": 3,
-  "packages/tooling/tool/cli/src/commands/Check/HostBudget.schema.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.rules.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.schema.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts#@example": 2,

@@ -26,7 +26,8 @@ import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckReco
 import { CurrentRecording } from "./CheckRecorder.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import { checkWidths, sharedWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
+import type { HostRun } from "./HostBudget.schema.ts"
+import { runWidths, turboWidthArgs, uncountedRun, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 
 /**
@@ -40,8 +41,16 @@ const LogChoice = S.TaggedUnion({
 })
 type LogChoice = typeof LogChoice.Type
 
-/** Where the arguments put the log, `--log-file=<path>` before `--log-file <path>`; `own` when they name none. */
-const logChoiceOf = ({ args, own }: { readonly args: ReadonlyArray<string>; readonly own: string }): LogChoice => {
+/** The runner's own words: those before turbo's `--`, after which every word is a task's. */
+const runnerWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => A.takeWhile(args, (arg) => arg !== "--")
+
+/**
+ * Where the arguments put the log, `--log-file=<path>` before `--log-file <path>`; `own` when they name none. Only the
+ * words before turbo's `--` are read: a `--log-file` after it is a task's.
+ */
+const logChoiceOf = (input: { readonly args: ReadonlyArray<string>; readonly own: string }): LogChoice => {
+  const { own } = input
+  const args = runnerWords(input.args)
   const supplied = O.map(
     A.findFirst(args, (arg) => Str.startsWith("--log-file=")(arg)),
     Str.slice(11)
@@ -112,18 +121,66 @@ const cacheTokenEnv = Effect.fnUntraced(function* (): Effect.fn.Return<
   return { TURBO_TOKEN: Redacted.make(reply.stdout) }
 })
 
+/** The flags the runner sets itself, which it takes out of the caller's words so turbo reads each once. */
+const ownFlag = (arg: string): boolean =>
+  arg === "--continue" ||
+  Str.startsWith("--continue=")(arg) ||
+  arg === "--summarize" ||
+  Str.startsWith("--summarize=")(arg)
+
 /**
- * Runs turbo, retaining exactly its exit code even when the summary cannot be read. A turbo run is given the host's
- * widths (`HostBudget.schema.ts`): `--concurrency` unless the caller gave its own, and `VITEST_MAX_WORKERS` for every
- * task unless the environment already sets it. Check runs at the same time on one host share those widths.
+ * Turbo's words for a run, the runner's own before turbo's `--` so that none reaches a task.
+ *
+ * **Details**
+ *
+ * The caller's words before turbo's `--` (without `--continue` and `--summarize`, which the runner sets), then
+ * `--continue`, `--summarize`, the width words and the log words, then `--` and the task words when the caller gave a
+ * `--`. The slow tests' `run test:slow -- --no-cache` becomes `run test:slow --continue --summarize --concurrency=2 --
+ * --no-cache`.
+ *
+ * @category converting
  */
-export const checkRun = Effect.fn("Check.run")(function* (
-  args: ReadonlyArray<string>
-): Effect.fn.Return<
+export const turboWords = (input: {
+  readonly args: ReadonlyArray<string>
+  readonly widthArgs: ReadonlyArray<string>
+  readonly logArgs: ReadonlyArray<string>
+}): ReadonlyArray<string> => {
+  const before = runnerWords(input.args)
+  const after = A.drop(input.args, before.length)
+  return [
+    ...A.filter(before, (arg) => !ownFlag(arg)),
+    "--continue",
+    "--summarize",
+    ...input.widthArgs,
+    ...input.logArgs,
+    ...after
+  ]
+}
+
+/**
+ * Runs a check command in its place among the host's check runs, retaining exactly its exit code even when the
+ * summary cannot be read.
+ *
+ * **Details**
+ *
+ * A turbo run is given the host's widths (`runWidths`): `--concurrency` unless the caller gave its own, and
+ * `VITEST_MAX_WORKERS` for every task unless the environment already sets it. Check runs at the same time on one host
+ * share those widths, and a caller's ceilings cap them. A run counts itself among the host's (`HostBudget.joined`)
+ * unless its caller already did and says so with `run`: `check laws` joins once and gives each of its turbo runs that
+ * run and how many turbo runs (`lanes`) split its part.
+ *
+ * @category programs
+ */
+export const checkRunIn = Effect.fn("Check.run")(function* (input: {
+  readonly args: ReadonlyArray<string>
+  readonly run?: HostRun
+  readonly lanes?: number
+}): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
+  const { args } = input
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
@@ -131,12 +188,13 @@ export const checkRun = Effect.fn("Check.run")(function* (
   // Only turbo is given widths: any other command (`check run -- <command>`) runs as it is written.
   const budget = yield* HostBudget
   const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
-  // This run is counted among the host's until it ends, and takes its part of the widths when it is not alone.
-  const runs = O.isSome(host) ? yield* budget.joined : 1
+  // This run is counted among the host's until it ends, unless its caller counted it, and takes its part of the
+  // widths when it is not alone.
+  const run = O.isSome(host) ? (input.run ?? (yield* budget.joined)) : uncountedRun
   const widths = O.map(host, (readings) =>
-    sharedWidths({ widths: checkWidths({ args: A.drop(args, 1), host: readings }), runs })
+    runWidths({ args: A.drop(args, 1), host: readings, run, lanes: input.lanes ?? 1 })
   )
-  if (O.isSome(widths)) yield* Console.log(widthsSentence(widths.value))
+  if (O.isSome(widths)) yield* Console.log(widthsSentence({ widths: widths.value, run }))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
   const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
@@ -158,20 +216,11 @@ export const checkRun = Effect.fn("Check.run")(function* (
     .spawn(
       ChildProcess.make(
         command.value,
-        [
-          ...A.filter(
-            A.drop(args, 1),
-            (arg) =>
-              arg !== "--continue" &&
-              !Str.startsWith("--continue=")(arg) &&
-              arg !== "--summarize" &&
-              !Str.startsWith("--summarize=")(arg)
-          ),
-          "--continue",
-          "--summarize",
-          ...O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
-          ...(ownsLog ? [`--log-file=${structuredPath}`] : [])
-        ],
+        turboWords({
+          args: A.drop(args, 1),
+          widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
+          logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
+        }),
         {
           cwd: repo.root,
           stdin: "inherit",
@@ -218,7 +267,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
               A.findFirstIndex(args, (arg) => arg === "run"),
               {
                 onNone: () => A.empty<string>(),
-                onSome: (index) => A.filter(A.drop(args, index + 1), (arg) => !Str.startsWith("-")(arg))
+                onSome: (index) => A.filter(runnerWords(A.drop(args, index + 1)), (arg) => !Str.startsWith("-")(arg))
               }
             )
           })
@@ -243,7 +292,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
         words: noteWords(args),
         turbo: O.map(widths, (chosen) => recordWidthOf(chosen.turbo)),
         vitest: O.map(widths, (chosen) => recordWidthOf(chosen.vitest)),
-        runs: O.map(host, () => runs),
+        runs: O.map(host, () => run.runs),
         counts
       })
     )
@@ -309,3 +358,12 @@ export const checkRun = Effect.fn("Check.run")(function* (
   ).pipe(Effect.catchTag("RepoError", (error) => Console.error(`Run records could not be pruned: ${error.message}`)))
   if (code !== 0) return yield* CheckRunFailed.make({ code })
 }, Effect.scoped)
+
+/**
+ * Runs a check command as a run of its own among the host's, retaining exactly its exit code even when the summary
+ * cannot be read.
+ *
+ * @see {@link checkRunIn} for a run whose caller already counted it
+ * @category programs
+ */
+export const checkRun = (args: ReadonlyArray<string>) => checkRunIn({ args })

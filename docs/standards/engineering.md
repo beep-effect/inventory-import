@@ -147,7 +147,15 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
   of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
   start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
-  already going keeps the widths it started with. Four runs each as wide as the host kept its CPU pressure above 75%
+  already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
+  `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
+  the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
+  an exact width, which nothing divides; it is CI's. `check laws` is one run whose two turbo runs split its part. The
+  pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
+  clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
+  `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file
+  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. None of the four variables is in a `turbo.json`
+  list, so none reaches a task or a hash. Four runs each as wide as the host kept its CPU pressure above 75%
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
