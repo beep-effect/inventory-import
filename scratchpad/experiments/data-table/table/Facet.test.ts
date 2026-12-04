@@ -8,12 +8,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { itemsMetadata, itemsSearch } from "../DataTable.data.ts"
+import { itemsMetadata, itemsSearch } from "../DataTable.data.tsx"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import type { Facet } from "./Facet.ts"
@@ -33,7 +34,7 @@ const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
 
 const counts = (facet: Facet): Readonly<Record<string, number>> =>
   facet._tag === "Values"
-    ? { ...Object.fromEntries(A.map(facet.values, (found) => [String(found.value), found.count])), "": facet.blank }
+    ? { ...R.fromEntries(A.map(facet.values, (found) => [String(found.value), found.count] as const)), "": facet.blank }
     : {}
 
 const values = (property: string) => FacetRequest.cases.Values.make({ property: name(property) })
@@ -48,9 +49,8 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
     Effect.fnUntraced(function* () {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
-      const [category, uom] = A.map(["category", "uom"], (property) =>
-        Result.getOrThrow(facetValues(held, TableQuery.empty, values(property)))
-      )
+      const category = Result.getOrThrow(facetValues(held, TableQuery.empty, values("category")))
+      const uom = Result.getOrThrow(facetValues(held, TableQuery.empty, values("uom")))
       expect(counts(category)).toEqual({
         Components: 29,
         FinishedGoods: 26,

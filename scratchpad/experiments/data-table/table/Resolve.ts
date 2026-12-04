@@ -205,9 +205,13 @@ export const resolveReader: {
               ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
             )
     }),
-    A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
-      ColumnProblem.NestedNotDrawn({ path })
-    )
+    // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell draws the
+    // whole value itself.
+    override.cell === undefined
+      ? A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
+          ColumnProblem.NestedNotDrawn({ path })
+        )
+      : []
   )
   const typeOffers = O.flatMap(byType, (entry) => entry.offers)
   const lower = O.getOrElse(typeOffers, () => kit.offersByDataType(tag))

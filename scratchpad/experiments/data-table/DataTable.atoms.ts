@@ -1,4 +1,8 @@
-/** The sample selection, the rows read from the hosted scratch query, the table's query and the rows it leaves. */
+/**
+ * The sample selection, the rows read from the hosted scratch query, the table's query, the rows it leaves and the
+ * quick facets' counts.
+ */
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
@@ -8,10 +12,11 @@ import { intlLocaleOf } from "@beep/locale/LocaleTag"
 
 import { readerLanguage } from "@inventory/client/Reader.atoms"
 
-import { itemsMetadata, itemsSearch } from "./DataTable.data.ts"
+import { itemsMetadata, itemsQuickFacets, itemsSearch } from "./DataTable.data.tsx"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
+import { FacetRequest } from "./table/Facet.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 import { TableSource } from "./table/TableSource.ts"
 
@@ -34,20 +39,43 @@ export const tableQuery = Atom.make(TableQuery.empty)
 /** The person's language as an Intl locale: text sorts and matches in it. "en" on the scratch page. */
 export const readerLocale = Atom.map(readerLanguage, intlLocaleOf)
 
+// The selected sample's rows held under the items source, through the tag only.
+const heldSource = runtime.atom(
+  Effect.fnUntraced(function* (get) {
+    const rows = yield* get.result(sampleRows)
+    const locale = get(readerLocale)
+    const metadata = yield* Effect.fromResult(
+      Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))
+    )
+    return ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch }))
+  })
+)
+
 /**
  * The rows the table shows: the selected sample's rows through the items source, under the table's query. A refused
  * query fails with `QueryRefused`. The held source is provided here; the rows are read through the tag only.
  */
 export const shownRows = runtime.atom(
   Effect.fnUntraced(function* (get) {
-    const rows = yield* get.result(sampleRows)
+    const source = yield* get.result(heldSource)
     const query = get(tableQuery)
-    const locale = get(readerLocale)
-    const metadata = yield* Effect.fromResult(
-      Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))
-    )
-    return yield* ItemsSource.use((source) => source.rows(query)).pipe(
-      Effect.provideService(ItemsSource, ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch })))
-    )
+    return yield* ItemsSource.use((items) => items.rows(query)).pipe(Effect.provideService(ItemsSource, source))
+  })
+)
+
+/**
+ * The quick facets' counts under the table's query: for Category and UoM, each value with the rows it would show, and
+ * the rows with none ("Not set").
+ */
+export const facetsShown = runtime.atom(
+  Effect.fnUntraced(function* (get) {
+    const source = yield* get.result(heldSource)
+    const query = get(tableQuery)
+    return yield* ItemsSource.use((items) =>
+      items.facets(
+        query,
+        A.map(itemsQuickFacets, (property) => FacetRequest.cases.Values.make({ property }))
+      )
+    ).pipe(Effect.provideService(ItemsSource, source))
   })
 )

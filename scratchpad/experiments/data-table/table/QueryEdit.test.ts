@@ -8,7 +8,7 @@ import * as Str from "effect/String"
 
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.ts"
+import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import {
   Condition,
