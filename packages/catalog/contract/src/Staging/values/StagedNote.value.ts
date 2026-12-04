@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
 
-/** The longest sentence a staged reader note can store. */
+/**
+ * The longest sentence a staged reader note can store.
+ *
+ * @category constants
+ */
 export const maxStagedNoteMessageLength = 4000
 
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */

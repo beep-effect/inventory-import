@@ -50,4 +50,6 @@ merge adds only B's test to its first parent.
 A's [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47287410283) checks
 `e20728ef8496742bdb6cbeb119de899ef5047d58`. GitHub returned B's queue commit as its first parent and A's
 independently green head as its second parent. Both fixture files are present in the tree. The catalog-domain
-job had started at the time of this readback. The assertions and removal reason still need to be verified.
+job failed on the two intended assertions. Each test found the other fixture file and failed with
+`expected true to be false`. The [job log](https://github.com/beep-effect/inventory-import/actions/runs/47287410283/job/144887329959)
+shows both failures. The queue removal reason still needs to be verified.

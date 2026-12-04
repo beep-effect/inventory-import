@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -82,7 +83,7 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
 const stagedNoteMessage = (message: string): string =>
   message.length <= maxStagedNoteMessageLength
     ? message
-    : `${message.slice(0, maxStagedNoteMessageLength - 1).replace(/[\uD800-\uDBFF]$/u, "")}…`
+    : `${Str.replace(/[\uD800-\uDBFF]$/u, "")(Str.slice(0, maxStagedNoteMessageLength - 1)(message))}…`
 
 /**
  * The reader's notes as staged: all of them when they fit `maxNotes`. Past it, they are kept in three tiers, each in

@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -215,9 +215,13 @@ describe("the reader worker", () => {
       const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
       expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", heading, `${heading} (column C)`])
       const duplicate = A.findFirst(head.notes, (note) => note.kind === "DuplicateHeader")
-      assertTrue(O.isSome(duplicate), "expected the duplicate-heading warning")
-      expect(duplicate.value.message).toContain('..." (columns B and C)')
-      expect(duplicate.value.message).not.toContain(heading)
+      assertSome(
+        O.map(duplicate, ({ message }) => [
+          Str.includes('..." (columns B and C)')(message),
+          Str.includes(heading)(message)
+        ]),
+        [true, false]
+      )
     })
   )
 

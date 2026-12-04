@@ -31,5 +31,6 @@ shows a queue removal with reason `merged` and a merge at the commit the group c
 | [#1027](https://github.com/beep-effect/inventory-import/pull/1027) | `d932fa7c1ea592c97fc40ce233bd93bc48150883` | [47282910135](https://github.com/beep-effect/inventory-import/actions/runs/47282910135) passed |
 | [#1030](https://github.com/beep-effect/inventory-import/pull/1030) | `a01d2375cfc603c48c71d26d17bfc9ba55af11fc` | [47282911515](https://github.com/beep-effect/inventory-import/actions/runs/47282911515) passed |
 
-The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286855232) was still in progress
-when these entries were verified. The verified streak still contains one push.
+The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286855232) passed. The streak
+contains two consecutive green pushes. The [reference update](https://github.com/beep-effect/inventory-import/actions/runs/47288497763)
+passed, and GitHub returned `a01d2375cfc603c48c71d26d17bfc9ba55af11fc` for `reference`.

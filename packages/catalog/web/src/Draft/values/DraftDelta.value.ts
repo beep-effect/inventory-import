@@ -10,7 +10,15 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 
 import { $I } from "../../internal/identity.ts"
 
-/** Pending decisions and withdrawals. The request constructor checks the API's row keys and size limits. */
+/**
+ * Decisions and withdrawals pending in a review draft
+ *
+ * **Details**
+ *
+ * The request constructor checks the API's row keys and size limits.
+ *
+ * @category models
+ */
 export class DraftDelta extends S.Opaque<DraftDelta, { readonly brand: unique symbol }>()(
   S.Struct({
     set: S.Record(S.String, RowDecision).annotateKey({ description: "Rows with a decision to send" }),
@@ -18,9 +26,12 @@ export class DraftDelta extends S.Opaque<DraftDelta, { readonly brand: unique sy
   }).pipe($I.annotate("DraftDelta", { description: "Decisions and withdrawals pending in a review draft" }))
 ) {}
 
-/** The pending draft edits in encoded form. */
 export declare namespace DraftDelta {
-  /** Rows to save and rows to clear. */
+  /**
+   * Rows to save and rows to clear in the encoded draft.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly set: Readonly<Record<string, RowDecision.Encoded>>
     readonly clear: ReadonlyArray<string>
