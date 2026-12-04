@@ -1406,6 +1406,13 @@
     "words:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false
+    },
+    // Every workflow file has the fingerprint the pre-push plan was reviewed against (`beep laws
+    // workflow-fingerprints`). It reads no git and no main, so its result is replayed while these hold.
+    "workflow-fingerprints:check": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_ROOT$/.github/workflows/**", "src/**", "$TURBO_ROOT$/package.json", "$TURBO_ROOT$/turbo.json"],
+      "outputs": []
     }
   }
 }

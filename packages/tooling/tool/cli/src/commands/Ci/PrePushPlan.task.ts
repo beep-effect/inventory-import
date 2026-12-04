@@ -14,57 +14,36 @@ import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import type { Repo } from "../../Repo.service.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { tierTasks } from "../Check/CheckTier.schema.ts"
+import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
+import { plannedWorkflows } from "./PrePushWorkflows.data.ts"
+import { WorkflowDrift } from "./PrePushWorkflows.schema.ts"
 
-const workflows = [
-  ["ci.yml", "9530066b08e28b36f20c58ff355248e9e34f5ebfec4d2038dae8a985e1b08b7b"],
-  ["deploy.yml", "aa84deec112730c44fa2f51871217bda6fed44c2d5d772855f4c4b4bcaa69cbe"],
-  ["fallow.yml", "2e7dcf01e7ced2692d85a95b467e1bbaa6d3f61aa805bacad6e39f9bec52b30f"],
-  ["proofs-nightly.yml", "0c041cecc6f428cd34c6f5c62ef8cae119e59119bb3d523d9148e77a4c18012f"],
-  ["reference.yml", "efb6fd7848fba23468535c95a7eba4f8d78c640475132795991c954d87638721"]
-] as const
+/** The sentence the hook prints for one drift, naming the file and, for a changed one, the fingerprint to write. */
+const driftSentence: (drift: WorkflowDrift) => string = WorkflowDrift.match({
+  Changed: ({ file, actual }) =>
+    `Review ${file} against the publication plan and update its fingerprint to ${actual} in PrePushWorkflows.data.ts before pushing.`,
+  Unplanned: ({ file }) => `Review new workflow ${file} in the publication plan and add its fingerprint.`,
+  Missing: ({ file }) => `Take ${file} out of PrePushWorkflows.data.ts: the folder does not hold it.`
+})
 
 /**
- * Refuses to claim CI coverage until the current workflows have been reviewed alongside the local plan.
+ * Refuses to claim CI coverage until the current workflows have been reviewed alongside the local plan. It reads the
+ * difference through `workflowDrift`, as `laws workflow-fingerprints` does, so the hook and the law cannot disagree.
  *
  * @category programs
  */
 export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(function* (
   cwd: string
 ): Effect.fn.Return<void, PlatformError.PlatformError | RepoError, Repo | FileSystem.FileSystem> {
-  const fs = yield* FileSystem.FileSystem
-  const repo = yield* Repo
   const dir = `${cwd}/.github/workflows`
-  const entries = yield* fs.readDirectory(dir)
-  const names = A.filter(entries, (name) => /\.ya?ml$/.test(name))
-  const expectedNames = A.map(workflows, ([name]) => name)
-  const extra = A.filter(names, (name) => !A.some(expectedNames, (expected) => expected === name))
-  if (A.isReadonlyArrayNonEmpty(extra))
-    return yield* RepoError.make({
-      path: dir,
-      message: `Review new workflow(s) in the publication plan: ${A.join(extra, ", ")}`
-    })
-  yield* Effect.forEach(
-    workflows,
-    Effect.fnUntraced(function* ([name, expected]: (typeof workflows)[number]): Effect.fn.Return<
-      void,
-      PlatformError.PlatformError | RepoError
-    > {
-      const path = `${dir}/${name}`
-      const bytes = yield* fs.readFile(path)
-      const actual = yield* repo.sha256(bytes)
-      if (actual !== expected)
-        return yield* RepoError.make({
-          path,
-          message: `Review ${name} against the publication plan and update its fingerprint before pushing.`
-        })
-    }),
-    { concurrency: 1, discard: true }
-  )
+  const drifts = yield* workflowDrift({ folder: dir, planned: plannedWorkflows })
+  if (A.isReadonlyArrayNonEmpty(drifts))
+    return yield* RepoError.make({ path: dir, message: A.join(A.map(drifts, driftSentence), " ") })
 })
 
 const turbo = (args: ReadonlyArray<string>) => ["x", "--no-install", "turbo", "run", ...args]
