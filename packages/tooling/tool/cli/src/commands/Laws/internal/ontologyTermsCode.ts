@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -336,8 +337,9 @@ const handKeysOf: {
     annotation: AnnotationMode,
     { lookup = noLookup }: { readonly lookup?: Lookup }
   ): ReadonlyArray<string> =>
-    A.getSomes(
-      A.map(nodesAt(object, "properties"), (property) =>
+    A.filterMap(
+      nodesAt(object, "properties"),
+      Filter.fromPredicateOption((property) =>
         O.flatMap(
           O.all({ key: keyOf(property, { lookup: lookup }), value: nodeAt(property, "value") }),
           ({ key, value }) =>
@@ -381,8 +383,9 @@ const declared = (
       ? O.getOrElse(nodeAt(statement, "declaration"), () => statement)
       : statement
   if (inner.type === "VariableDeclaration") {
-    return A.getSomes(
-      A.map(nodesAt(inner, "declarations"), (declarator) =>
+    return A.filterMap(
+      nodesAt(inner, "declarations"),
+      Filter.fromPredicateOption((declarator) =>
         O.map(
           O.flatMap(nodeAt(declarator, "id"), (id) =>
             id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none()

@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -770,8 +771,9 @@ describe("docs graph", () => {
       expect(O.exists(A.head(lines), Str.includes("  8 documents in"))).toBe(true)
       // The reason is the file system's words, not ours: that one is there is what is checked.
       expect(
-        A.getSomes(
-          A.map(lines, (line) =>
+        A.filterMap(
+          lines,
+          Filter.fromPredicateOption((line) =>
             O.flatMap(Str.match(/^out: {3}document could not be read {2}(\S+) {2}\S/)(line), (found) => A.get(found, 1))
           )
         )

@@ -42,6 +42,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -192,7 +193,9 @@ const listed = (call: Node): ReadonlyArray<{ readonly member: string; readonly a
   O.match(O.map(firstArgument(call), bare), {
     onNone: () => [],
     onSome: (list) =>
-      isNode(list) && list.type === "ArrayExpression" ? A.getSomes(A.map(nodes(list["elements"]), stringAt)) : []
+      isNode(list) && list.type === "ArrayExpression"
+        ? A.filterMap(nodes(list["elements"]), Filter.fromPredicateOption(stringAt))
+        : []
   })
 
 const first = (call: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> =>

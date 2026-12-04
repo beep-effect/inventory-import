@@ -10,7 +10,7 @@
  * laws run here, in this process, with the repository rooted there. Otherwise that checkout's own program is started
  * with the same payload (`bun <root>/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, one process more) and
  * its refusals are relayed: the laws of a branch are its own code, which this program's may not be. The invoking
- * program reads the edited file and renders any advisory switch hint itself. A checkout whose `Hook.command.ts`
+ * program reads the edited file and renders any advisory idiom hints itself. A checkout whose `Hook.command.ts`
  * does not make the command (one cut before it came in), or that has none, supplies no refusal.
  *
  * The one thing not to break: a hook never stops an agent because the hook broke. A payload it cannot read, a file
@@ -71,6 +71,7 @@ import { SwitchFinding, readSwitches, readsSwitches, switchFindingSentence } fro
 import { unionsFiles, unionsSentence } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
@@ -207,20 +208,24 @@ const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   const file = repo.relative(edited.file, edited.root)
   if (!readsSwitches(file)) return ""
   const source = yield* repo.text(edited.file)
-  const switches = LawRead.$match(readSwitches({ file, source }), {
+  const read = readSwitches({ file, source })
+  const syntaxHints = LawRead.$match(read, {
     Stopped: () => A.empty<string>(),
     Read: ({ found }) =>
-      A.map(
-        found,
-        ({ line, inExample }) =>
-          switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
+      A.appendAll(
+        A.map(
+          found,
+          ({ line, inExample }) =>
+            switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
+        ),
+        schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  const advice = A.appendAll(switches, temporalIdiomHints({ file, source }))
-  if (A.isReadonlyArrayEmpty(advice)) return ""
+  const hints = A.appendAll(syntaxHints, temporalIdiomHints({ file, source }))
+  if (A.isReadonlyArrayEmpty(hints)) return ""
   return yield* encodeHint(
     IdiomHookOutput.make({
-      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: A.join(advice, "\n") }
+      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: A.join(hints, "\n") }
     })
   )
 })

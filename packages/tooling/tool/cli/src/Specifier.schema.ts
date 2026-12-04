@@ -12,7 +12,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -214,24 +216,25 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
   if (Str.startsWith("#")(bare) || Str.startsWith("@/")(bare) || Str.startsWith("~/")(bare)) {
     return { kind: "Alias", written: text, path: bare }
   }
-  const builtin = pipe(
-    Str.match(/^([a-z]+):(.+)$/)(bare),
-    O.flatMap((found) => O.all([O.filter(A.get(found, 1), S.is(BuiltinScheme)), A.get(found, 2)]))
-  )
-  if (O.isSome(builtin)) {
-    const [scheme, name] = builtin.value
-    return { kind: "Builtin", written: text, scheme, name }
-  }
-  return O.match(Str.match(packageName)(bare), {
-    onNone: (): ModuleSpecifierParts.Encoded => ({ kind: "Absolute", written: text, path: bare }),
-    onSome: (found): ModuleSpecifierParts.Encoded => ({
+  return Match.value(bare).pipe(
+    Match.withReturnType<ModuleSpecifierParts.Encoded>(),
+    Match.whenFilter(
+      Filter.fromPredicateOption((name: string) =>
+        O.flatMap(Str.match(/^([a-z]+):(.+)$/)(name), (found) =>
+          O.all([O.filter(A.get(found, 1), S.is(BuiltinScheme)), A.get(found, 2)])
+        )
+      ),
+      ([scheme, name]) => ({ kind: "Builtin", written: text, scheme, name })
+    ),
+    Match.whenFilter(Filter.fromPredicateOption(Str.match(packageName)), (found) => ({
       kind: "Package",
       written: text,
       name: O.getOrElse(A.get(found, 1), () => bare),
       // A group that did not match is undefined in the match array.
       subpath: O.filter(O.flatMap(A.get(found, 2), O.fromNullishOr), Str.isNonEmpty)
-    })
-  })
+    })),
+    Match.orElse((path) => ({ kind: "Absolute", written: text, path }))
+  )
 }
 
 /**

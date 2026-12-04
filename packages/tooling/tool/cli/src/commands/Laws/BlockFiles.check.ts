@@ -92,6 +92,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -373,7 +374,10 @@ const plural: {
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /** The registry's kinds that name a block of a model, each with what declares it as a reader writes it. */
-const blocks: Readonly<Record<string, string>> = R.getSomes(R.map(kinds, (kind) => kind.block))
+const blocks: Readonly<Record<string, string>> = R.filterMap(
+  kinds,
+  Filter.fromPredicateOption((kind) => kind.block)
+)
 
 /** The endings a file must declare the block of: a view's, a policy's, a command's. */
 const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, ending) =>
@@ -403,7 +407,10 @@ const roles: Readonly<Record<string, { readonly block: string; readonly beside: 
 }
 
 /** The kinds that take a folder, each with the folder's name. */
-const folders: Readonly<Record<string, string>> = R.getSomes(R.map(kinds, (kind) => kind.folder))
+const folders: Readonly<Record<string, string>> = R.filterMap(
+  kinds,
+  Filter.fromPredicateOption((kind) => kind.folder)
+)
 
 /**
  * The endings of a model's block files, each with the kinds a file with it may hold whatever else it declares. A kind
@@ -1456,7 +1463,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     { concurrency: 1 }
   )
   const states = A.flatMap(webs, (one) => one.states)
-  const webPackages = A.flatMap(webs, (one) => O.toArray(one.named))
+  const webPackages = A.filterMap(
+    webs,
+    Filter.fromPredicateOption((one) => one.named)
+  )
   const stateOf =
     (importer: string) =>
     (specifier: string): O.Option<string> =>

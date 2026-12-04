@@ -18,6 +18,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -67,7 +68,13 @@ const forwardedHelp = (name: string) =>
 
 /** Each kind's file to copy, written empty: the map part asks only that it is there and of its kind. */
 const copies: Tree = R.fromEntries(
-  A.map(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy)), (file) => [file, ""] as const)
+  A.map(
+    A.filterMap(
+      R.values(kindGuides),
+      Filter.fromPredicateOption((guide) => guide.copy)
+    ),
+    (file) => [file, ""] as const
+  )
 )
 
 /** A tree every part of `docs check` passes. */

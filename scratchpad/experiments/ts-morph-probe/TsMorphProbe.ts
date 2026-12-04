@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as PathFilter from "effect/PathFilter"
 import * as Str from "effect/String"
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
@@ -75,11 +76,14 @@ export interface ProbeResult {
   readonly millis: number
 }
 
-const isOwnSource = (file: string): boolean =>
-  (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
-  !Str.endsWith(".d.ts")(file) &&
-  /(^|\/)src\//.test(file) &&
-  !/(^|\/)node_modules\//.test(file)
+const ownSources = PathFilter.select([
+  "**/src/**/*.ts",
+  "**/src/**/*.tsx",
+  PathFilter.exclude("**/*.d.ts", { subtree: "self" }),
+  "!**/node_modules/**"
+], { dot: true })
+
+const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 
 const gitFiles = (root: string, pathspec: ReadonlyArray<string>): ReadonlyArray<string> =>
   pipe(

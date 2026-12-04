@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
+import * as Filter from "effect/Filter"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
@@ -73,7 +74,13 @@ export const rowsAbout = (input: {
 export const savedRows = (input: {
   readonly chunkSizes: ReadonlyArray<number>
   readonly acknowledged: ReadonlyArray<number>
-}): number => Num.sumAll(A.getSomes(A.map(A.dedupe(input.acknowledged), (seq) => A.get(input.chunkSizes, seq))))
+}): number =>
+  Num.sumAll(
+    A.filterMap(
+      A.dedupe(input.acknowledged),
+      Filter.fromPredicateOption((seq) => A.get(input.chunkSizes, seq))
+    )
+  )
 
 /**
  * The rows of a staged file in the pieces they travel and are stored in, in order.

@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -199,24 +200,27 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             O.filter(Str.isNonEmpty),
             O.match({ onNone: () => basePath, onSome: identity })
           )
-          const routes = A.flatMap(R.values(auth.api), (endpoint): ReadonlyArray<TraceRoute> => {
-            if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return []
-            const { options: routing } = endpoint
-            if (
-              P.hasProperty(routing, "metadata") &&
-              P.hasProperty(routing.metadata, "SERVER_ONLY") &&
-              routing.metadata.SERVER_ONLY === true
-            )
-              return []
-            const { method } = routing
-            return A.map(A.fromOption(S.decodeOption(RoutePath)(endpoint.path)), (path) => ({
-              template: endpoint.path,
-              methods: A.isArray(method) ? method : [method],
-              trailingSlash: Str.endsWith("/")(endpoint.path),
-              path,
-              segments: Str.split("/")(path)
-            }))
-          })
+          const routes = A.filterMap(
+            R.values(auth.api),
+            Filter.fromPredicateOption((endpoint): O.Option<TraceRoute> => {
+              if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return O.none()
+              const { options: routing } = endpoint
+              if (
+                P.hasProperty(routing, "metadata") &&
+                P.hasProperty(routing.metadata, "SERVER_ONLY") &&
+                routing.metadata.SERVER_ONLY === true
+              )
+                return O.none()
+              const { method } = routing
+              return O.map(S.decodeOption(RoutePath)(endpoint.path), (path) => ({
+                template: endpoint.path,
+                methods: A.isArray(method) ? method : [method],
+                trailingSlash: Str.endsWith("/")(endpoint.path),
+                path,
+                segments: Str.split("/")(path)
+              }))
+            })
+          )
 
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
             request: Request

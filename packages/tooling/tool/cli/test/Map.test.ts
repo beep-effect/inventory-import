@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -199,7 +200,14 @@ describe("docs map", () => {
       const { runs, missing, planted, page } = yield* inTree(repository, run())
       expect(runs).toEqual([["Stale 1"], ["Written"], ["Current"], ["Current"], [`Stale ${planted}`]])
       // The temporary repository holds none of the files to copy: each kind that names one is refused.
-      expect(missing).toBe(A.length(A.getSomes(A.map(R.values(kindGuides), (guide) => guide.copy))))
+      expect(missing).toBe(
+        A.length(
+          A.filterMap(
+            R.values(kindGuides),
+            Filter.fromPredicateOption((guide) => guide.copy)
+          )
+        )
+      )
       expect(page).toContain("| [Tables](standards/tables.md) | Every table on tablecn. | none numbered yet | own |")
       expect(page).toContain("| `format` |")
       expect(page).not.toContain("[Standards](standards/index.md)")

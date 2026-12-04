@@ -33,6 +33,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { constFalse, constTrue, dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -576,7 +577,7 @@ export const schemaIdiomHintsOfParse: {
     definitions: HashMap.fromIterable(A.filter(A.flatMap(parsed.program.body, declaredConsts), ([name]) => once(name))),
     boundOnce: once
   }
-  const rewritten = rewrittenBy(HashMap.fromIterable(A.getSomes(A.map(calls, carrierOf(scope)))))
+  const rewritten = rewrittenBy(HashMap.fromIterable(A.filterMap(calls, Filter.fromPredicateOption(carrierOf(scope)))))
   const starts = lineStartsOf(input.text)
   const spans = O.map(input.written, A.flatMap(uniqueSpanOf(input.text)))
   const containers = A.filter(calls, (call: CallExpression) => !rewritten(spanKey(call)))
@@ -589,8 +590,9 @@ export const schemaIdiomHintsOfParse: {
     ),
     (property) => O.match(spans, { onNone: constTrue, onSome: A.some(covers(property)) })
   )
-  const hints = A.getSomes(
-    A.map(properties, (property) =>
+  const hints = A.filterMap(
+    properties,
+    Filter.fromPredicateOption((property) =>
       pipe(
         O.Do,
         O.bind("field", () => propertyName(property)),

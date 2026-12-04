@@ -30,6 +30,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -285,7 +286,7 @@ export const wordsOf = (input: {
   const body = nodes(input.program["body"])
   const lineAt = linesOf(input.source)
   const places = A.flatMap(
-    A.getSomes(A.map(body, heldBy)),
+    A.filterMap(body, Filter.fromPredicateOption(heldBy)),
     placesOf({ file: input.file, namespaces: namespacesOf(body) })
   )
   return A.sort(

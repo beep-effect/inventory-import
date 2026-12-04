@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -29,22 +30,25 @@ const isPropertyTarget = (relation: Relation): relation is Relation & { readonly
 /** Immediate relationships of the selected class, in their asserted direction. */
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {
   const byId = R.fromEntries(A.map(terms, (entry) => [entry.id, entry] as const))
-  const parents = A.getSomes(
-    A.map(term.relations, (relation): O.Option<Edge> =>
+  const parents = A.filterMap(
+    term.relations,
+    Filter.fromPredicateOption((relation): O.Option<Edge> =>
       RelationKind.is.Parent(relation.kind)
         ? O.map(R.get(byId, relation.target), (parent) => ({ kind: "Parent", from: term, to: parent }))
         : O.none()
     )
   )
-  const children = A.getSomes(
-    A.map(terms, (entry): O.Option<Edge> =>
+  const children = A.filterMap(
+    terms,
+    Filter.fromPredicateOption((entry): O.Option<Edge> =>
       A.some(entry.relations, ({ kind, target }) => RelationKind.is.Parent(kind) && target === term.id)
         ? O.some({ kind: "Parent", from: entry, to: term })
         : O.none()
     )
   )
-  const properties = A.getSomes(
-    A.map(terms, (property): O.Option<Edge> => {
+  const properties = A.filterMap(
+    terms,
+    Filter.fromPredicateOption((property): O.Option<Edge> => {
       if (!TermKind.is.ObjectProperty(property.kind) && !TermKind.is.DatatypeProperty(property.kind)) return O.none()
 
       const domain = A.findFirst(property.relations, (relation) => RelationKind.is.Domain(relation.kind))

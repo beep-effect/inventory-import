@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -74,7 +75,10 @@ const Cells = S.Tuple([
 
 /** The names a cell gives in backticks, in order. */
 const namesIn = (cell: string): ReadonlyArray<string> =>
-  A.flatMap(A.fromIterable(Str.matchAll(/`([^`]+)`/g)(cell)), (found) => A.fromOption(A.get(found, 1)))
+  A.filterMap(
+    Str.matchAll(/`([^`]+)`/g)(cell),
+    Filter.fromPredicateOption((found) => A.get(found, 1))
+  )
 
 /** The lines of the table's section, or none when the heading is missing. */
 const sectionLines = (text: string): ReadonlyArray<string> => {

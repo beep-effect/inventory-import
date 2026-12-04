@@ -16,6 +16,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { dual, flow, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -120,7 +121,7 @@ const patternTarget: {
   (exportsMap: ExportsMap, subpath: string): O.Option<O.Option<string>>
 } = dual(2, (exportsMap: ExportsMap, subpath: string): O.Option<O.Option<string>> =>
   pipe(
-    A.getSomes(A.map(R.keys(exportsMap), patternMatchOf(subpath))),
+    A.filterMap(R.keys(exportsMap), Filter.fromPredicateOption(patternMatchOf(subpath))),
     A.sort(byMostSpecific),
     A.head,
     O.flatMap((match) => O.map(R.get(exportsMap, match.key), O.map(Str.replaceAll("*", match.middle))))

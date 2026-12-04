@@ -12,6 +12,7 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -100,6 +101,10 @@ export const heldLocks = (locks: LockManager): Effect.Effect<ReadonlyArray<strin
     (snapshot) =>
       O.match(O.fromUndefinedOr(snapshot.held), {
         onNone: A.empty<string>,
-        onSome: (held) => A.getSomes(A.map(held, (lock) => O.fromUndefinedOr(lock.name)))
+        onSome: (held) =>
+          A.filterMap(
+            held,
+            Filter.fromPredicateOption((lock) => O.fromUndefinedOr(lock.name))
+          )
       })
   )

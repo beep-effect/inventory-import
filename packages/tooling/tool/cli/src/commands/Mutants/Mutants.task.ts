@@ -26,6 +26,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -729,7 +730,7 @@ const trialOf: {
     : notes
   const why = [...read.rules, ...read.other]
   if (A.isReadonlyArrayNonEmpty(read.rules)) {
-    const names = A.sort(A.dedupe(A.getSomes(A.map(read.rules, ruleName))), Order.String)
+    const names = A.sort(A.dedupe(A.filterMap(read.rules, Filter.fromPredicateOption(ruleName))), Order.String)
     return t.Rule.make({ key: name, took, why, rules: names, stories: read.stories, notes: noted })
   }
   if (A.isReadonlyArrayNonEmpty(read.other))
@@ -749,7 +750,7 @@ export const weakerRules: {
   (trial: Trial): (mutant: Mutant) => ReadonlyArray<string>
   (mutant: Mutant, trial: Trial): ReadonlyArray<string>
 } = dual(2, (mutant: Mutant, trial: Trial): ReadonlyArray<string> => {
-  const first = A.sort(A.dedupe(A.getSomes(A.map(mutant.trialRules, ruleName))), Order.String)
+  const first = A.sort(A.dedupe(A.filterMap(mutant.trialRules, Filter.fromPredicateOption(ruleName))), Order.String)
   return A.filter(first, (name) => !A.contains(rulesOf(trial), name))
 })
 
@@ -968,11 +969,9 @@ const pickMutants = ({
   const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
   if (A.isReadonlyArrayNonEmpty(unknownLeft))
     return Result.fail(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
-  const chosen = A.getSomes(
-    A.map(
-      A.filter(wanted, (k) => !A.contains(leftOut, k)),
-      (k) => HashMap.get(byKey, k)
-    )
+  const chosen = A.filterMap(
+    A.filter(wanted, (k) => !A.contains(leftOut, k)),
+    Filter.fromPredicateOption((k) => HashMap.get(byKey, k))
   )
   return Result.succeed({ chosen, leftOut })
 }

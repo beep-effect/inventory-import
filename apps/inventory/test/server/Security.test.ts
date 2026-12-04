@@ -1,6 +1,7 @@
 import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -430,10 +431,9 @@ layer(App)("the API over HTTP", (it) => {
         )
       ).toEqual([false, true])
       // Every `$ref` names a component the document has, under the name it was given.
-      const refs = A.getSomes(
-        A.map(A.fromIterable(Str.matchAll(/"\$ref":\s*"#\/components\/schemas\/([^"]+)"/g)(document.text)), (match) =>
-          A.get(match, 1)
-        )
+      const refs = A.filterMap(
+        A.fromIterable(Str.matchAll(/"\$ref":\s*"#\/components\/schemas\/([^"]+)"/g)(document.text)),
+        Filter.fromPredicateOption((match) => A.get(match, 1))
       )
       expect(A.isReadonlyArrayNonEmpty(refs)).toBe(true)
       expect(A.filter(refs, (name) => !R.has(spec.components.schemas, name))).toEqual([])

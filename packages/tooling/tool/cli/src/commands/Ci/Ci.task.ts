@@ -14,6 +14,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -107,8 +108,9 @@ export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): E
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)
   return A.dedupe(
-    A.getSomes(
-      A.map(files, (file) =>
+    A.filterMap(
+      files,
+      Filter.fromPredicateOption((file) =>
         pipe(
           S.decodeOption(LedgerPart)(file),
           O.filter(

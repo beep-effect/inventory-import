@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -141,7 +142,12 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    ...sumTakeBackHistory(A.getSomes(A.map(sameTakeBack(row), (same) => same.takeBack)))
+                    ...sumTakeBackHistory(
+                      A.filterMap(
+                        sameTakeBack(row),
+                        Filter.fromPredicateOption((same) => same.takeBack)
+                      )
+                    )
                   })
                 ]
               : []
@@ -179,11 +185,10 @@ export const memoryConfirms = ({
     const changedCreated = (kept: boolean) =>
       A.filter(mine, (entry) => entry.item.revision > 1 && live(entry.confirm) !== kept)
     const changedReplaced = (kept: boolean) =>
-      A.getSomes(
-        A.map(
-          A.filter(copies, (copy) => live(copy.confirm) !== kept),
-          (copy) =>
-            O.filter(itemOf(copy), (entry) => (kept ? !copy.restored : entry.item.revision !== copy.revisionAfter))
+      A.filterMap(
+        A.filter(copies, (copy) => live(copy.confirm) !== kept),
+        Filter.fromPredicateOption((copy) =>
+          O.filter(itemOf(copy), (entry) => (kept ? !copy.restored : entry.item.revision !== copy.revisionAfter))
         )
       )
     return { confirms, live, mine, copies, itemOf, changedCreated, changedReplaced }
@@ -250,10 +255,10 @@ export const memoryConfirms = ({
       byMoment
     )
     const latest = R.fromEntries(A.map(confirmations, (last, position) => [last.importId, { last, position }] as const))
-    const past = A.getSomes(
-      A.map(
-        A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
-        (entry) => O.map(R.get(latest, entry.draft.id), ({ last, position }) => ({ entry, last, position }))
+    const past = A.filterMap(
+      A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
+      Filter.fromPredicateOption((entry) =>
+        O.map(R.get(latest, entry.draft.id), ({ last, position }) => ({ entry, last, position }))
       )
     )
     const newest = A.sortWith(past, (row) => row.position, Order.flip(Order.Number))
@@ -310,8 +315,9 @@ export const memoryConfirms = ({
   ): Effect.fn.Return<ReadonlyArray<ChangeRecord>> {
     const state = yield* Ref.get(ref)
     const mine = A.filter(state.changes, (entry) => entry.organizationId === organizationId)
-    return A.getSomes(
-      A.map(A.reverse(mine), (entry): O.Option<ChangeRecord> =>
+    return A.filterMap(
+      A.reverse(mine),
+      Filter.fromPredicateOption((entry): O.Option<ChangeRecord> =>
         O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) =>
           ChangeRecord.make({
             importId: entry.importId,

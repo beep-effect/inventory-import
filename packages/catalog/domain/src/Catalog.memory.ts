@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -290,7 +291,10 @@ const pageOf: {
     )
   const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
   const narrowed = A.filter(searched, (item) => {
-    const verdicts = A.getSomes(A.map(query.filters, (filter) => passes(item, filter)))
+    const verdicts = A.filterMap(
+      query.filters,
+      Filter.fromPredicateOption((filter) => passes(item, filter))
+    )
     if (A.isReadonlyArrayEmpty(verdicts)) return true
     return query.joinOperator === "and" ? A.every(verdicts, (ok) => ok) : A.some(verdicts, (ok) => ok)
   })
@@ -594,8 +598,9 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
             ...state,
             suggestions: [
               ...state.suggestions,
-              ...A.getSomes(
-                A.map(made, (suggestion) =>
+              ...A.filterMap(
+                made,
+                Filter.fromPredicateOption((suggestion) =>
                   O.map(suggestionFromStored(suggestionToStored(suggestion)), (stored) =>
                     MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion: stored })
                   )

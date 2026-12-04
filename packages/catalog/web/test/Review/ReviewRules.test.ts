@@ -11,6 +11,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -82,7 +83,10 @@ describe("a second import", () => {
         [line({ ...lineStart, sku: "AWP-1853" }), line({ ...lineStart, sku: "TBD-0002" })],
         []
       )
-      const stored = A.getSomes(A.map(first.rows, (row) => row.item))
+      const stored = A.filterMap(
+        first.rows,
+        Filter.fromPredicateOption((row) => row.item)
+      )
       expect(stored.length).toBe(2)
       // The same two SKUs again: one in lower case (its own proposal is open), one with a cost nobody can read.
       const again = yield* reviewed(
