@@ -375,3 +375,9 @@ UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/r
 [rule suite 5581024108](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581024108)
 passed at `b02cf5ca9c0bf684ab0186789d2deb3a9c948b01`, the first-parent successor of #1098. Its first
 [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47422759097) had not finished at readback.
+
+[#1097](https://github.com/beep-effect/inventory-import/pull/1097) left the queue for reason `merged` at 20:53:13
+UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47421396472) and
+[rule suite 5581027786](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581027786)
+passed at `12dfb0190348eecfd50e7c2db6dbb7c276c01978`, the first-parent successor of #1099. Its first
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47423106735) was still in progress.
