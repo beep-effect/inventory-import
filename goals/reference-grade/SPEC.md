@@ -117,16 +117,16 @@ most of it is research.
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
       The plan records the command's test, the runs and the ruleset evidence.
-- [ ] **A typed value is valid.** `docs/standards/schema-first.md` has the rule Benjamin chose (decode or prove),
+- [x] **A typed value is valid.** `docs/standards/schema-first.md` has the rule Benjamin chose (decode or prove),
       `bun run check` runs a law that refuses an unchecked constructor anywhere but on a value just decoded or read
       from storage through a schema, and its ledger is empty. Each place where a refusal now comes earlier than the
       check it reached before is listed in the plan.
-- [ ] **A defect is a decision.** A standard says which failures may become a defect, a law reads every `orDie` and
+- [x] **A defect is a decision.** A standard says which failures may become a defect, a law reads every `orDie` and
       `die` against it, and its ledger is empty.
 - [x] **No check is turned off in our code.** Outside the vendored components and the kit, no comment turns a rule
       off and no `as unknown as` remains; the kit's eight are in
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
-- [ ] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`
+- [x] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`
       has `mutants:sample` in `bun run beep check proofs`, each survivor killed or named with its reason.
 - [ ] **The nightly proofs pass seven nights in a row**: `gh run list --workflow proofs-nightly.yml`.
 - [ ] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
@@ -134,13 +134,13 @@ most of it is research.
 - [ ] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to
       copy and the law that holds it, and links the goals' and explorations' indexes, which say which folders are archive ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)); `bun run beep docs check` refuses a planted
       stale line.
-- [ ] **Every rule names its check.** Each rule of `docs/standards/` names the command that holds it or says a
+- [x] **Every rule names its check.** Each rule of `docs/standards/` names the command that holds it or says a
       person judges it; `bun run beep docs check` refuses a rule with neither.
-- [ ] **What another project can take is written down**: each law and each standard is in the kit, offered to
+- [x] **What another project can take is written down**: each law and each standard is in the kit, offered to
       beep-effect, or named as this app's own, with none unsorted.
-- [ ] **Alchemy has a way out on paper and a signal.** A command says whether the newest published release holds
+- [x] **Alchemy has a way out on paper and a signal.** A command says whether the newest published release holds
       every block the code imports, and `vendor/alchemy/README.md` says what is done on the day it does.
-- [ ] **The walk.** At the reference point, in the headless browser: the messy sample from Upload to Confirm, the
+- [x] **The walk.** At the reference point, in the headless browser: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, the same file a second time, and the review at 375 px.
       What was typed and read is in the plan; each thing wrong is fixed or is a line of the table above.
 - [ ] **Three trials inside.** Three fresh agents each make one named change in a fresh clone at the reference point

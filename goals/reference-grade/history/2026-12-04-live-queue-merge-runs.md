@@ -101,4 +101,24 @@ at 09:05:54 UTC. Their merge-group runs
 [47301356042](https://github.com/beep-effect/inventory-import/actions/runs/47301356042) and
 [47301359324](https://github.com/beep-effect/inventory-import/actions/runs/47301359324) passed at
 `662a4332693ad531927dac2daf94e9c39fb87870` and `8e1fb7b0b86be9c5895f3e51ca6ba229f085d87f`, respectively.
-The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47303343921) is pending.
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47303343921) subsequently failed.
+Its [two-reviewer job](https://github.com/beep-effect/inventory-import/actions/runs/47303343921/job/144945111279)
+timed out after 30 seconds waiting for the Oak Stool rowheader. The same symptom occurred in an earlier
+#1046 merge group. The cause is still open. The failed push breaks the streak despite both merge groups having
+passed.
+
+The next push contained only [#1043](https://github.com/beep-effect/inventory-import/pull/1043). It was removed
+for reason `merged` at 09:09:31 UTC and matches the passing
+[merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47302696603)
+at `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. Its
+[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47303903013) passed
+while the Alchemy push run was still active. The
+[root laws job](https://github.com/beep-effect/inventory-import/actions/runs/47303903013/job/144941967564)
+compared ledgers with the earlier passing commit `ff709949f89266993b2872ad4096bc78a52a711f`.
+This is the first passing push of the new streak.
+
+[PR #1056](https://github.com/beep-effect/inventory-import/pull/1056) was subsequently removed for reason
+`merged` at 09:23:17 UTC, as the first-parent successor of #1043. Its
+[merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47304534283) passed on
+`0e137acf63b9b234a3d7cfa53fd44b2cd73af182`. Its
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47306049180) is in progress.

@@ -36,8 +36,10 @@ Dana's released request received `DecidedSince`. She saw **1 row waits for you**
 her own choice, and **Use mine** and **Keep theirs**.
 
 Dana clicked **Import 157, skip 43**. Focus moved to the **Rows that wait for you** group.
-No import confirmation dialog opened and the request observer recorded no confirmation. This exercise covered
-the Import click with an already-held row. It did not exercise a row becoming held after the dialog opens.
+The request observer recorded no confirmation. The overlay probe matched ordinary dialogs. The later desktop
+walk showed that confirmation uses an alert dialog, so the overlay probe alone cannot establish its absence.
+This exercise covered the Import click with an already-held row. It did not exercise a row becoming held after
+the dialog opens.
 The worker's stack and browser were stopped after the exercise. The unit and cgroup were
 gone, both listeners were closed, and the SSH tunnel was closed.
 
@@ -59,9 +61,20 @@ It landed through the native queue at `8e1fb7b0b86be9c5895f3e51ca6ba229f085d87f`
 `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`, whose first parent is that dependency update.
 Both required checks passed, and GitHub removed #1043 from the queue for reason `merged` at 09:09:31 UTC
 on December 4. Main pointed to the same commit. Its
-[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47303903013) was queued at readback.
+[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47303903013) passed.
+The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47305868137)
+then passed, and the remote `reference` ref matched the landed commit.
 The loopback exercise above used local providers. The final PR's Preview on the compatible pin and a signed-in
 hosted visit still need their own evidence.
+After the main push passed, the repository's
+[Staging workflow](https://github.com/beep-effect/inventory-import/actions/runs/47305867841/job/144948591155)
+planned and applied the compatible stack on the landed commit. Preview and Production were skipped on
+that run.
+
+The same passing push's [root laws](https://github.com/beep-effect/inventory-import/actions/runs/47303903013/job/144941967564)
+passed the unchecked-constructor and named-defect checks. The exact GitHub tree held no unchecked or
+named-defect ledger. The documentation check verified 66 map kinds and closing check or judge lines on
+97 numbered rules.
 
 [Package quality](../../package-quality-loop/history/2026-12-03-close.md),
 [CI speed](../../ci-speed/SPEC.md) and [CI cache](../../ci-cache/SPEC.md) are done on `main`.
