@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -46,19 +47,21 @@ const reviewed = (decisions: SavedDecisions) =>
 describe("a unit written as unit of stock", () => {
   it("is offered Each by rule, and waits for the person", () => {
     const row = reviewed({}).rows[0]
-    const unit = A.findFirst(row?.proposals ?? [], (proposal) => proposal.field === "uom")
+    assertDefined(row)
+    const unit = A.findFirst(row.proposals, (proposal) => proposal.field === "uom")
     expect(O.map(unit, (proposal) => [proposal.to, proposal.by, proposal.kind, proposal.reading._tag])).toEqual(
       O.some(["EA", "Rule", "Uom", "Likely"])
     )
-    expect(row?.outcome).toBe("Decision")
-    expect(row?.changes).toEqual([])
+    expect(row.outcome).toBe("Decision")
+    expect(row.changes).toEqual([])
   })
 
   it("is imported as Each once the person accepts it, the change named as theirs", () => {
     const row = reviewed({ "row-2": decisionFromFlags({ accepted: ["uom"] }) }).rows[0]
-    expect(row?.outcome).toBe("Ready")
-    expect(O.map(row?.item ?? O.none(), (item) => item.uom)).toEqual(O.some("EA"))
-    expect(A.map(row?.changes ?? [], (change) => [change.how, change.field, change.from, change.to])).toEqual([
+    assertDefined(row)
+    expect(row.outcome).toBe("Ready")
+    assertSome(O.map(row.item, (item) => item.uom), "EA")
+    expect(A.map(row.changes, (change) => [change.how, change.field, change.from, change.to])).toEqual([
       ["AcceptedProposal", "uom", "unit of stock", "EA"]
     ])
   })
