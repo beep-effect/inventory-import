@@ -29,19 +29,14 @@ export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), 
   })
 )
 
-/**
- * The decoded value of `DisplayName`.
- *
- * @category models
- */
 export type DisplayName = typeof DisplayName.Type
 
-/**
- * `DisplayName` on the wire.
- *
- * @category models
- */
 export declare namespace DisplayName {
+  /**
+   * The display name as text before validation.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -61,19 +56,14 @@ export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.
   })
 )
 
-/**
- * The decoded value of `Sentence`.
- *
- * @category models
- */
 export type Sentence = typeof Sentence.Type
 
-/**
- * `Sentence` on the wire.
- *
- * @category models
- */
 export declare namespace Sentence {
+  /**
+   * The words shown to the person, encoded as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -136,18 +126,13 @@ export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
     )
   )
 
-/**
- * The decoded value of `Instant`.
- *
- * @category models
- */
 export type Instant = typeof Instant.Type
 
-/**
- * `Instant` on the wire: its ISO 8601 text.
- *
- * @category models
- */
 export declare namespace Instant {
+  /**
+   * An ISO 8601 instant in UTC, encoded as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

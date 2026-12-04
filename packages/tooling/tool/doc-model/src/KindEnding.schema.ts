@@ -92,15 +92,14 @@ export const KindEnding = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `KindEnding`.
- *
- * @category models
- */
 export type KindEnding = typeof KindEnding.Type
 
-/** The encoded value of `KindEnding`, written out. */
 export declare namespace KindEnding {
+  /**
+   * The literal suffixes used to classify source files.
+   *
+   * @category models
+   */
   export type Encoded =
     | "id"
     | "value"

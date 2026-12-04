@@ -24,6 +24,5 @@
   "packages/catalog/host/src/ItemRow.table.ts": 1,
   "packages/catalog/host/src/ItemRowCopy.table.ts": 1,
   "packages/catalog/host/src/ProjectionMarker.table.ts": 1,
-  "packages/catalog/host/src/Upload.metrics.ts": 2,
   "packages/catalog/host/src/ViolationRules.config.ts": 1
 }

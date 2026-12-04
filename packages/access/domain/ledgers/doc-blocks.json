@@ -1,5 +1,5 @@
 {
-  "packages/access/domain/src/Access.memory.ts": 6,
+  "packages/access/domain/src/Access.memory.ts": 2,
   "packages/access/domain/src/AccessState.memory.ts": 5,
   "packages/access/domain/src/People/LastAdmin.rules.ts": 1,
   "packages/access/domain/src/People/PeopleStore.port.ts": 4,

@@ -3,9 +3,6 @@
   "packages/infra/src/Inventory.stack.ts": 8,
   "packages/infra/src/InventoryDev.stack.ts": 2,
   "packages/infra/src/InventoryLocal.stack.ts": 1,
-  "packages/infra/src/OpReferences.rules.ts": 2,
   "packages/infra/src/OpReferences.stack.ts": 1,
-  "packages/infra/src/Stage.schema.ts": 17,
-  "packages/infra/src/StagePlan.rules.ts": 8,
-  "packages/infra/src/TurboCache.rules.ts": 1
+  "packages/infra/src/StagePlan.rules.ts": 5
 }

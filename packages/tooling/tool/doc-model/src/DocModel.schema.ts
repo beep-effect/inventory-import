@@ -40,7 +40,7 @@ import { $I } from "./internal/identity.ts"
 import { KindEnding } from "./KindEnding.schema.ts"
 
 /**
- * The role of an export in its module: the closed list of thirteen values.
+ * The role of an export in its module, one of the thirteen values of the closed list
  *
  * **Details**
  *
@@ -71,19 +71,14 @@ export const DocCategory = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `DocCategory`.
- *
- * @category models
- */
 export type DocCategory = typeof DocCategory.Type
 
-/**
- * `DocCategory` as it is written.
- *
- * @category models
- */
 export declare namespace DocCategory {
+  /**
+   * The thirteen role names accepted from source and written to the model.
+   *
+   * @category models
+   */
   export type Encoded =
     | "models"
     | "errors"
@@ -101,7 +96,11 @@ export declare namespace DocCategory {
 }
 
 /**
- * Where a record's category comes from: generated from the declaration, or written as a `@category` tag.
+ * Whether a category was generated from the declaration or written as a `@category` tag
+ *
+ * **Details**
+ *
+ * The extractor records the source so an authored role can be distinguished from one inferred by a rule.
  *
  * @category models
  */
@@ -111,25 +110,19 @@ export const DocCategorySource = LiteralKit(["Generated", "Written"]).pipe(
   })
 )
 
-/**
- * The decoded value of `DocCategorySource`.
- *
- * @category models
- */
 export type DocCategorySource = typeof DocCategorySource.Type
 
-/**
- * `DocCategorySource` as it is written.
- *
- * @category models
- */
 export declare namespace DocCategorySource {
+  /**
+   * Whether the role was derived from the declaration or supplied in its doc block.
+   *
+   * @category models
+   */
   export type Encoded = "Generated" | "Written"
 }
 
 /**
- * The syntax of a declaration: a class, a function, a dual, a type, an interface, a namespace, a schema or a
- * constant.
+ * The syntax of a declaration: class, function, dual, type, interface, namespace, schema or constant
  *
  * @category models
  */
@@ -148,19 +141,14 @@ export const DocForm = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `DocForm`.
- *
- * @category models
- */
 export type DocForm = typeof DocForm.Type
 
-/**
- * `DocForm` as it is written.
- *
- * @category models
- */
 export declare namespace DocForm {
+  /**
+   * The declaration forms accepted in a serialized export record.
+   *
+   * @category models
+   */
   export type Encoded = "Class" | "Function" | "Dual" | "Type" | "Interface" | "Namespace" | "Schema" | "Constant"
 }
 
@@ -181,8 +169,11 @@ export const docFormWords: (form: DocForm) => string = DocForm.match({
 })
 
 /**
- * The kind of the file a record is in: an ending the registry of kinds knows, or `module` for a library file named
- * for its module.
+ * The kind of a file: an ending the registry of kinds knows, or module for a library file
+ *
+ * **Details**
+ *
+ * A library file named for its module receives the fallback kind `module`.
  *
  * @category models
  */
@@ -193,25 +184,23 @@ export const DocModuleKind = LiteralKit([...KindEnding.literals, "module"]).pipe
   })
 )
 
-/**
- * The decoded value of `DocModuleKind`.
- *
- * @category models
- */
 export type DocModuleKind = typeof DocModuleKind.Type
 
-/**
- * `DocModuleKind` as it is written.
- *
- * @category models
- */
 export declare namespace DocModuleKind {
+  /**
+   * The registered module ending, or the fallback kind for a file named for its module.
+   *
+   * @category models
+   */
   export type Encoded = KindEnding.Encoded | "module"
 }
 
 /**
- * Where a record sits: a declaration at the root of its module, a namespace, a declaration inside a namespace, or a
- * member of a declaration. Effect's model calls this the record's `kind`.
+ * Where a record sits: a root declaration, a namespace, a declaration in a namespace, or a member
+ *
+ * **Details**
+ *
+ * This is the facet Effect's model calls `kind`.
  *
  * @category models
  */
@@ -221,24 +210,19 @@ export const DocScope = LiteralKit(["RootDeclaration", "Namespace", "NamespaceDe
   })
 )
 
-/**
- * The decoded value of `DocScope`.
- *
- * @category models
- */
 export type DocScope = typeof DocScope.Type
 
-/**
- * `DocScope` as it is written.
- *
- * @category models
- */
 export declare namespace DocScope {
+  /**
+   * The serialized position of a declaration within its module or containing type.
+   *
+   * @category models
+   */
   export type Encoded = "RootDeclaration" | "Namespace" | "NamespaceDeclaration" | "Member"
 }
 
 /**
- * Whether an export is a value or a type.
+ * Whether an export is a value or a type
  *
  * @category models
  */
@@ -246,25 +230,23 @@ export const DocBucket = LiteralKit(["Value", "Type"]).pipe(
   $I.annotate("DocBucket", { description: "Whether an export is a value or a type" })
 )
 
-/**
- * The decoded value of `DocBucket`.
- *
- * @category models
- */
 export type DocBucket = typeof DocBucket.Type
 
-/**
- * `DocBucket` as it is written.
- *
- * @category models
- */
 export declare namespace DocBucket {
+  /**
+   * Whether the record represents a value or a type.
+   *
+   * @category models
+   */
   export type Encoded = "Value" | "Type"
 }
 
 /**
- * The form of one call signature of a dual: data-first takes the data and answers directly, data-last takes the
- * other arguments and answers a function of the data.
+ * The form of one call signature: data-first answers directly, data-last answers a function
+ *
+ * **Details**
+ *
+ * Data-first takes the data and answers directly. Data-last takes the other arguments and returns a function of the data.
  *
  * @category models
  */
@@ -274,24 +256,19 @@ export const DocOverloadForm = LiteralKit(["DataFirst", "DataLast"]).pipe(
   })
 )
 
-/**
- * The decoded value of `DocOverloadForm`.
- *
- * @category models
- */
 export type DocOverloadForm = typeof DocOverloadForm.Type
 
-/**
- * `DocOverloadForm` as it is written.
- *
- * @category models
- */
 export declare namespace DocOverloadForm {
+  /**
+   * The data-first or data-last marker written on a dual signature.
+   *
+   * @category models
+   */
   export type Encoded = "DataFirst" | "DataLast"
 }
 
 /**
- * The syntax of a twin: the `type` alias, the `interface` or the `namespace` that shares a value's name.
+ * The syntax of a twin: the type alias, interface or namespace that shares a value's name
  *
  * @category models
  */
@@ -301,24 +278,19 @@ export const DocTwinForm = LiteralKit(["Type", "Interface", "Namespace"]).pipe(
   })
 )
 
-/**
- * The decoded value of `DocTwinForm`.
- *
- * @category models
- */
 export type DocTwinForm = typeof DocTwinForm.Type
 
-/**
- * `DocTwinForm` as it is written.
- *
- * @category models
- */
 export declare namespace DocTwinForm {
+  /**
+   * The declaration forms that may share a value's name.
+   *
+   * @category models
+   */
   export type Encoded = "Type" | "Interface" | "Namespace"
 }
 
 /**
- * Which helper points a schema at the ontology: `aboutClass`, `aboutProperty`, `aboutScheme` or `aboutPath`.
+ * The helper that points a schema at the ontology: aboutClass, aboutProperty, aboutScheme or aboutPath
  *
  * @category models
  */
@@ -328,24 +300,19 @@ export const DocAboutVia = LiteralKit(["Class", "Property", "Scheme", "Path"]).p
   })
 )
 
-/**
- * The decoded value of `DocAboutVia`.
- *
- * @category models
- */
 export type DocAboutVia = typeof DocAboutVia.Type
 
-/**
- * `DocAboutVia` as it is written.
- *
- * @category models
- */
 export declare namespace DocAboutVia {
+  /**
+   * The annotation helper recorded for a schema's ontology link.
+   *
+   * @category models
+   */
   export type Encoded = "Class" | "Property" | "Scheme" | "Path"
 }
 
 /**
- * How an export is imported: a namespace of a barrel, a name from a barrel, or a name from its own module.
+ * How an export is imported: a barrel's namespace, a name from a barrel, or a name from its module
  *
  * @category models
  */
@@ -355,24 +322,19 @@ export const DocImportStyle = LiteralKit(["NamespaceBarrel", "NamedBarrel", "Nam
   })
 )
 
-/**
- * The decoded value of `DocImportStyle`.
- *
- * @category models
- */
 export type DocImportStyle = typeof DocImportStyle.Type
 
-/**
- * `DocImportStyle` as it is written.
- *
- * @category models
- */
 export declare namespace DocImportStyle {
+  /**
+   * Which import form the reference shows for an export.
+   *
+   * @category models
+   */
   export type Encoded = "NamespaceBarrel" | "NamedBarrel" | "NamedModule"
 }
 
 /**
- * Why a link resolved to no export: no export has its name, or more than one does.
+ * Why a link resolved to no export: none has its name, or more than one does
  *
  * @category models
  */
@@ -382,19 +344,14 @@ export const DocUnresolvedReason = LiteralKit(["NotFound", "Ambiguous"]).pipe(
   })
 )
 
-/**
- * The decoded value of `DocUnresolvedReason`.
- *
- * @category models
- */
 export type DocUnresolvedReason = typeof DocUnresolvedReason.Type
 
-/**
- * `DocUnresolvedReason` as it is written.
- *
- * @category models
- */
 export declare namespace DocUnresolvedReason {
+  /**
+   * Whether the target was missing or its name matched several records.
+   *
+   * @category models
+   */
   export type Encoded = "NotFound" | "Ambiguous"
 }
 
@@ -416,7 +373,11 @@ class DrawnRange extends S.Opaque<DrawnRange, { readonly brand: unique symbol }>
 ) {}
 
 /**
- * A stretch of a file, as two character offsets: where it starts and the offset after its last character.
+ * A stretch of a file as a start and an end character offset
+ *
+ * **Details**
+ *
+ * The end offset is exclusive.
  *
  * @category models
  */
@@ -433,25 +394,23 @@ export const DocRange = S.declare(S.is(OrderedOffsets), {
   toEquivalence: () => (self, that) => self[0] === that[0] && self[1] === that[1]
 }).pipe($I.annotate("DocRange", { description: "A stretch of a file as a start and an end character offset" }))
 
-/**
- * The decoded value of `DocRange`.
- *
- * @category models
- */
 export type DocRange = typeof DocRange.Type
 
-/**
- * `DocRange` as it is written.
- *
- * @category models
- */
 export declare namespace DocRange {
+  /**
+   * The start and exclusive end offsets in the source.
+   *
+   * @category models
+   */
   export type Encoded = readonly [number, number]
 }
 
 /**
- * The sections of a doc block, in their order: the lead, **When to use**, **Details** and **Gotchas**. A section the
- * block does not have is absent, and so is the lead of an export with no block.
+ * The sections of a doc block: the lead, When to use, Details and Gotchas
+ *
+ * **Details**
+ *
+ * The lead, **When to use**, **Details** and **Gotchas** are stored in their display order. A missing section is represented as absent.
  *
  * @category models
  */
@@ -471,12 +430,12 @@ export class DocSections extends S.Opaque<DocSections, { readonly brand: unique 
   )
 ) {}
 
-/**
- * `DocSections` as it is written.
- *
- * @category models
- */
 export declare namespace DocSections {
+  /**
+   * The prose present on a declaration. Absent sections are encoded as null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string | null
     readonly whenToUse: string | null
@@ -486,8 +445,11 @@ export declare namespace DocSections {
 }
 
 /**
- * One titled example of a doc block: **Example** (Title), the prose under it, and its fence with the fence's language
- * and info string (`ts`, or `ts check` for a fence that is type-checked and not run).
+ * One titled example: its title, its prose, its fence's language and info string, and its code
+ *
+ * **Details**
+ *
+ * The record holds the text below the heading and the code and info string from the example's fence.
  *
  * @category models
  */
@@ -516,12 +478,12 @@ export class DocExample extends S.Opaque<DocExample, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * `DocExample` as it is written.
- *
- * @category models
- */
 export declare namespace DocExample {
+  /**
+   * The example's heading, prose, fence language and code as the model stores them.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly title: string
     readonly body: string | null
@@ -532,7 +494,7 @@ export declare namespace DocExample {
 }
 
 /**
- * The declaration the type-checker resolved a link's name to: its file and its stretch.
+ * The declaration a link's name resolves to: its file and stretch
  *
  * @category models
  */
@@ -545,12 +507,12 @@ export class DocLinkSymbol extends S.Opaque<DocLinkSymbol, { readonly brand: uni
   )
 ) {}
 
-/**
- * `DocLinkSymbol` as it is written.
- *
- * @category models
- */
 export declare namespace DocLinkSymbol {
+  /**
+   * The source file and range of the declaration named by an inline link.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly range: DocRange.Encoded
@@ -558,8 +520,11 @@ export declare namespace DocLinkSymbol {
 }
 
 /**
- * A link's target in the model: the record it resolved to, or why it resolved to none, with the records whose name
- * it might mean.
+ * A link resolved to a record, or unresolved with the reason and the candidates
+ *
+ * **Details**
+ *
+ * An ambiguous link includes the records that share its name.
  *
  * @category models
  */
@@ -580,41 +545,69 @@ export const DocLinkResolution = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `DocLinkResolution`.
- *
- * @category models
- */
 export type DocLinkResolution = typeof DocLinkResolution.Type
 
-/**
- * `DocLinkResolution` as it is written.
- *
- * @category models
- */
 export declare namespace DocLinkResolution {
+  /**
+   * A link with one target in the extracted model.
+   *
+   * @category models
+   */
   export type Resolved = Extract<DocLinkResolution, { readonly _tag: "Resolved" }>
+  /**
+   * The wire representation of a resolved link target.
+   *
+   * @category models
+   */
   export namespace Resolved {
+    /**
+     * The target record's identifier and qualified name.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Resolved"
       readonly apiId: string
       readonly apiFqn: string
     }
   }
+  /**
+   * A link whose target could not be identified uniquely.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<DocLinkResolution, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of an unresolved reference.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * Why a reference could not resolve, with the candidates that shared the requested name.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly reason: DocUnresolvedReason.Encoded
       readonly candidates: ReadonlyArray<string>
     }
   }
+  /**
+   * The lookup result written to a link record.
+   *
+   * @category models
+   */
   export type Encoded = Resolved.Encoded | Unresolved.Encoded
 }
 
 /**
- * One inline link of a block, `@link` in braces: its text as written, its target and display text, where it is, the
- * declaration the type-checker resolved its name to, and the record it resolved to in the model.
+ * One inline reference with its written target and the declaration and record it resolves to
+ *
+ * **Details**
+ *
+ * The record keeps the written target and display text, the declaration resolved by the type-checker, and the result of looking up that declaration in the model.
  *
  * @category models
  */
@@ -634,17 +627,17 @@ export class DocLink extends S.Opaque<DocLink, { readonly brand: unique symbol }
     resolution: DocLinkResolution.pipe(S.annotateKey({ description: "The record the link resolved to, or why none" }))
   }).pipe(
     $I.annotate("DocLink", {
-      description: "One {@link} of a block: as written, its target, the declaration and the record it resolves to"
+      description: "One inline reference with its written target and the declaration and record it resolves to"
     })
   )
 ) {}
 
-/**
- * `DocLink` as it is written.
- *
- * @category models
- */
 export declare namespace DocLink {
+  /**
+   * An inline link's text, target, position and resolution.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly raw: string
     readonly target: string
@@ -656,7 +649,7 @@ export declare namespace DocLink {
 }
 
 /**
- * One `@see` tag: its text and the links in it.
+ * One `@see` tag: its text and its links
  *
  * @category models
  */
@@ -667,12 +660,12 @@ export class DocSeeTag extends S.Opaque<DocSeeTag, { readonly brand: unique symb
   }).pipe($I.annotate("DocSeeTag", { description: "One `@see` tag: its text and its links" }))
 ) {}
 
-/**
- * `DocSeeTag` as it is written.
- *
- * @category models
- */
 export declare namespace DocSeeTag {
+  /**
+   * The text and links retained from one reference tag.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly links: ReadonlyArray<DocLink.Encoded>
@@ -680,7 +673,7 @@ export declare namespace DocSeeTag {
 }
 
 /**
- * The tags of a block as written: `@category` (whatever its value), `@deprecated` and `@default`.
+ * A block's tags as written: `@category`, `@deprecated` and `@default`
  *
  * @category models
  */
@@ -705,12 +698,12 @@ export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }
   )
 ) {}
 
-/**
- * `DocTags` as it is written.
- *
- * @category models
- */
 export declare namespace DocTags {
+  /**
+   * The supported tags on a doc block as they were written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly extraCategories?: ReadonlyArray<string>
     readonly category: string | null
@@ -720,7 +713,7 @@ export declare namespace DocTags {
 }
 
 /**
- * A record's role from the closed list, and whether it was generated or written.
+ * A record's role from the closed list, and whether it was generated or written
  *
  * @category models
  */
@@ -735,12 +728,12 @@ export class DocCategoryFacet extends S.Opaque<DocCategoryFacet, { readonly bran
   )
 ) {}
 
-/**
- * `DocCategoryFacet` as it is written.
- *
- * @category models
- */
 export declare namespace DocCategoryFacet {
+  /**
+   * A role paired with the source that supplied it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly role: DocCategory.Encoded
     readonly from: DocCategorySource.Encoded
@@ -748,7 +741,7 @@ export declare namespace DocCategoryFacet {
 }
 
 /**
- * Where a record is declared: its file, its path of names and indexes from the file's root, and its stretch.
+ * Where a record is declared: its file, its path and its stretch
  *
  * @category models
  */
@@ -762,12 +755,12 @@ export class DocSource extends S.Opaque<DocSource, { readonly brand: unique symb
   }).pipe($I.annotate("DocSource", { description: "Where a record is declared: its file, its path and its stretch" }))
 ) {}
 
-/**
- * `DocSource` as it is written.
- *
- * @category models
- */
 export declare namespace DocSource {
+  /**
+   * A record's file, declaration path and character offsets.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly path: ReadonlyArray<string | number>
@@ -776,7 +769,7 @@ export declare namespace DocSource {
 }
 
 /**
- * The import line that brings an export into scope, and how the export is then named.
+ * The import line for an export, and how the export is named after it
  *
  * @category models
  */
@@ -792,12 +785,12 @@ export class DocImportGuidance extends S.Opaque<DocImportGuidance, { readonly br
   )
 ) {}
 
-/**
- * `DocImportGuidance` as it is written.
- *
- * @category models
- */
 export declare namespace DocImportGuidance {
+  /**
+   * The import code and the name it puts in scope.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly style: DocImportStyle.Encoded
     readonly importDeclaration: string
@@ -806,8 +799,11 @@ export declare namespace DocImportGuidance {
 }
 
 /**
- * One call signature of a dual with its own short block: its index, its form, its text, the line that names its
- * form and the example in that form.
+ * One call signature of a dual: its index, form, text, lead and examples
+ *
+ * **Details**
+ *
+ * The record keeps the signature's position, its printed form and the example specific to that call form.
  *
  * @category models
  */
@@ -829,12 +825,12 @@ export class DocOverload extends S.Opaque<DocOverload, { readonly brand: unique 
   )
 ) {}
 
-/**
- * `DocOverload` as it is written.
- *
- * @category models
- */
 export declare namespace DocOverload {
+  /**
+   * A dual signature with its call form and its short documentation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly form: DocOverloadForm.Encoded
@@ -846,8 +842,7 @@ export declare namespace DocOverload {
 }
 
 /**
- * A twin folded into its value's record: the `type`, `interface` or `namespace` of the same name, its text, where it
- * is, and whether it carries a block, which it need not.
+ * A type, interface or namespace folded into the record of the value it shares a name with
  *
  * @category models
  */
@@ -867,12 +862,12 @@ export class DocTwin extends S.Opaque<DocTwin, { readonly brand: unique symbol }
   )
 ) {}
 
-/**
- * `DocTwin` as it is written.
- *
- * @category models
- */
 export declare namespace DocTwin {
+  /**
+   * A declaration folded into its value's record, with its original source location.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly form: DocTwinForm.Encoded
     readonly signature: string | null
@@ -882,7 +877,7 @@ export declare namespace DocTwin {
 }
 
 /**
- * The ontology term a schema's annotation points at, and the helper that points it.
+ * The ontology term a schema points at, and the helper
  *
  * @category models
  */
@@ -893,12 +888,12 @@ export class DocAbout extends S.Opaque<DocAbout, { readonly brand: unique symbol
   }).pipe($I.annotate("DocAbout", { description: "The ontology term a schema points at, and the helper" }))
 ) {}
 
-/**
- * `DocAbout` as it is written.
- *
- * @category models
- */
 export declare namespace DocAbout {
+  /**
+   * The schema's ontology term and the annotation helper that names it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly via: DocAboutVia.Encoded
     readonly term: string
@@ -906,8 +901,11 @@ export declare namespace DocAbout {
 }
 
 /**
- * The annotation of a schema or a block as its source writes it: `identifier`, `title`, `description`, the source
- * text of each of its `examples` and of its `default`, and its ontology pointer.
+ * A schema's annotation as its source writes it: identifier, title, description, examples, default
+ *
+ * **Details**
+ *
+ * The extractor keeps identifiers, titles, descriptions and the text of schema examples and defaults as written, along with the ontology mark.
  *
  * @category models
  */
@@ -934,12 +932,12 @@ export class DocAnnotations extends S.Opaque<DocAnnotations, { readonly brand: u
   )
 ) {}
 
-/**
- * `DocAnnotations` as it is written.
- *
- * @category models
- */
 export declare namespace DocAnnotations {
+  /**
+   * The schema annotations the extractor found in source.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly identifier: string | null
     readonly title: string | null
@@ -1119,8 +1117,7 @@ const DocApiKept = S.declare((input: unknown): input is DocApiFields => keepsApi
 })
 
 /**
- * One record of the model for an export, a namespace, a declaration in a namespace or a member: Effect's `JSDocApi`
- * with the file's kind, the declaration's form, its role, its overloads, its twins and its annotation.
+ * One record of the documentation model for an export, namespace, namespaced declaration or member
  *
  * **Details**
  *
@@ -1142,12 +1139,12 @@ export class DocApi extends S.Opaque<DocApi, { readonly brand: unique symbol }>(
     )
 ) {}
 
-/**
- * `DocApi` as it is written.
- *
- * @category models
- */
 export declare namespace DocApi {
+  /**
+   * A declaration's complete public record as the reference reads it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly scope: DocScope.Encoded
@@ -1179,7 +1176,7 @@ export declare namespace DocApi {
 }
 
 /**
- * One finding of the checker in a file: its code, its sentence and where it is.
+ * One finding of the checker: code, sentence and place
  *
  * @category models
  */
@@ -1191,12 +1188,12 @@ export class DocDiagnostic extends S.Opaque<DocDiagnostic, { readonly brand: uni
   }).pipe($I.annotate("DocDiagnostic", { description: "One finding of the checker: code, sentence and place" }))
 ) {}
 
-/**
- * `DocDiagnostic` as it is written.
- *
- * @category models
- */
 export declare namespace DocDiagnostic {
+  /**
+   * A documentation finding with its code, explanation and source offsets.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly code: string
     readonly message: string
@@ -1205,8 +1202,11 @@ export declare namespace DocDiagnostic {
 }
 
 /**
- * The record of one module: its import path, package, file and the file's hash, its kind, its module block split as
- * an export's is, and the checker's findings in the file.
+ * The record of one module: its path, package, file, kind, module block and findings
+ *
+ * **Details**
+ *
+ * The module block has the same sections as a declaration. Diagnostics collected for the file stay with the module record.
  *
  * @category models
  */
@@ -1243,12 +1243,12 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * `DocModule` as it is written.
- *
- * @category models
- */
 export declare namespace DocModule {
+  /**
+   * A module's public name, source fingerprint, module documentation and findings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly moduleName: string
@@ -1461,8 +1461,7 @@ const DocModelKept = S.declare((input: unknown): input is DocModelFields => keep
 })
 
 /**
- * The model `bun run beep docs model` writes: its version, what wrote it and when, the hash of what it read, and a
- * record for each module and each export.
+ * The documentation model: a record for each module and each export, with what wrote it and when
  *
  * **Details**
  *
@@ -1484,12 +1483,12 @@ export class DocModel extends S.Opaque<DocModel, { readonly brand: unique symbol
     )
 ) {}
 
-/**
- * `DocModel` as it is written.
- *
- * @category models
- */
 export declare namespace DocModel {
+  /**
+   * The extraction snapshot, including its input hash and the module and export records.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 1
     readonly generatedBy: "@beep/repo-cli"
@@ -1501,26 +1500,25 @@ export declare namespace DocModel {
 }
 
 /**
- * The model as the JSON text of its file, indented by two spaces so a change reads line by line.
+ * The documentation model as the JSON text of its file
  *
- * @category converting
+ * **Details**
+ *
+ * The encoder uses a two-space indent so the snapshot can be reviewed line by line.
+ *
+ * @category models
  */
 export const DocModelJson = S.fromJsonString(DocModel, { space: 2 }).pipe(
   $I.annotate("DocModelJson", { description: "The documentation model as the JSON text of its file" })
 )
 
-/**
- * The decoded value of `DocModelJson`.
- *
- * @category models
- */
 export type DocModelJson = typeof DocModelJson.Type
 
-/**
- * `DocModelJson` as it is written.
- *
- * @category models
- */
 export declare namespace DocModelJson {
+  /**
+   * The documentation snapshot serialized as JSON text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

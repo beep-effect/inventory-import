@@ -13,14 +13,13 @@ import { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * An agent run: which agent is acting, and the most it may do. It always acts for the signed-in person (the
- * `CurrentActor`), so what it may do is the lower of that person's role and `maxRole`: an agent never exceeds the
- * person, and an agent meant only to propose can be held below them.
+ * Which agent acts for the signed-in person, and the most it may do
  *
- * It points at `inv:AgentRun` on its own annotations alone: a run stores no id (decision 135), so no field names the
- * class, and the lift refuses a record of it. `agent` is the run's `agentName`, `maxRole` its `maxRole`.
+ * **Details**
  *
- * @category schemas
+ * An agent's permissions are limited by both the signed-in person's role and the run's `maxRole`. A run stores no id, so its ontology marks describe the agent's name and role cap without producing a separate run record.
+ *
+ * @category models
  */
 export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,12 +83,12 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
   })
 }
 
-/**
- * `AgentRun` on the wire.
- *
- * @category schemas
- */
 export declare namespace AgentRun {
+  /**
+   * An agent's display name and role cap before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly agent: DisplayName.Encoded
     readonly maxRole: Role.Encoded

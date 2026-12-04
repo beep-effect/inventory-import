@@ -16,6 +16,8 @@ import * as O from "effect/Option"
  * the Review step passes `data-import-button` and one second, so the person lands on the line that stopped the import.
  *
  * @example focusReturned({ marked: "data-import-button", move: go, within: Duration.seconds(1) })
+ *
+ * @category programs
  */
 export const focusReturned = (input: {
   readonly marked: string

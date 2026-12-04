@@ -16,13 +16,9 @@ import { HelpTree } from "@beep/cli-help/HelpTree"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * One generated row of docs/commands.md
- *
- * **Details**
- *
  * One row of a generated table: its two cells, in Markdown.
  *
- * @category models
+ * @category schemas
  */
 export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -39,13 +35,9 @@ export declare namespace PageRow {
 }
 
 /**
- * One section of docs/commands.md
- *
- * **Details**
- *
  * One section of the page: its heading, the words before its table, and the table, which may have no rows.
  *
- * @category models
+ * @category schemas
  */
 export class PageSection extends S.Opaque<PageSection, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -70,13 +62,9 @@ export declare namespace PageSection {
 }
 
 /**
- * A package.json the commands page tables
- *
- * **Details**
- *
  * A `package.json` whose lines the page tables, with the section's words.
  *
- * @category models
+ * @category schemas
  */
 export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -103,14 +91,10 @@ export declare namespace ScriptsSource {
 }
 
 /**
- * A CLI a package.json line may run
- *
- * **Details**
- *
  * A CLI the page reaches through a `package.json` line: its entry from the root, the names a line may call it by, and
  * its help.
  *
- * @category models
+ * @category schemas
  */
 export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -132,14 +116,10 @@ export declare namespace LineTarget {
 }
 
 /**
- * What the commands page's check finds
- *
- * **Details**
- *
  * What the page's part of `docs check` finds: a law whose line runs no command of a CLI, or the page stale, written
  * or current.
  *
- * @category models
+ * @category schemas
  */
 export const CommandsPageFinding = S.TaggedUnion({
   LawUnresolved: {

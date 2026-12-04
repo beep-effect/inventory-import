@@ -4,7 +4,7 @@
   "packages/foundation/primitive/locale/src/Entry.schema.ts": 10,
   "packages/foundation/primitive/locale/src/FileLocale.ts": 1,
   "packages/foundation/primitive/locale/src/Formatters.ts": 2,
-  "packages/foundation/primitive/locale/src/Issue.schema.ts": 31,
+  "packages/foundation/primitive/locale/src/Issue.schema.ts": 29,
   "packages/foundation/primitive/locale/src/IssueWords.ts": 1,
   "packages/foundation/primitive/locale/src/LocaleTag.schema.ts": 4,
   "packages/foundation/primitive/locale/src/Reader.schema.ts": 1,

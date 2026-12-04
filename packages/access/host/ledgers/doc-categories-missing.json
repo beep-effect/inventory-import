@@ -1,15 +1,14 @@
 {
-  "packages/access/host/src/AccessTest.test-layer.ts": 4,
-  "packages/access/host/src/AuditTrailStore.adapter.ts": 2,
+  "packages/access/host/src/AccessTest.test-layer.ts": 2,
   "packages/access/host/src/Auth.config.ts": 2,
   "packages/access/host/src/AuthDatabase.config.ts": 2,
-  "packages/access/host/src/AuthOptions.config.ts": 11,
+  "packages/access/host/src/AuthOptions.config.ts": 8,
   "packages/access/host/src/ReaderMiddleware.adapter.ts": 1,
-  "packages/access/host/src/ReaderPreferences.adapter.ts": 3,
+  "packages/access/host/src/ReaderPreferences.adapter.ts": 1,
   "packages/access/host/src/SignIn.route.ts": 2,
-  "packages/access/host/src/TestAccounts.config.ts": 19,
+  "packages/access/host/src/TestAccounts.config.ts": 14,
   "packages/access/host/src/internal/auditLine.ts": 1,
   "packages/access/host/src/internal/authRows.ts": 8,
-  "packages/access/host/src/internal/signedIn.ts": 7,
+  "packages/access/host/src/internal/signedIn.ts": 5,
   "packages/access/host/src/internal/storage.ts": 3
 }

@@ -195,7 +195,11 @@ const notify = Effect.fnUntraced(function* ({
   if (O.isNone(O.fromNullOr(marked))) return yield* failed()
 })
 
-/** The grant, receipt and notice stores share the ingest bucket. */
+/**
+ * The grant, receipt and notice stores share the ingest bucket.
+ *
+ * @category layers
+ */
 export const quietBucketLayer = (env: QuietBindings) =>
   Layer.effect(
     QuietWatch,

@@ -54,11 +54,14 @@ export const StockingColumns = StockingColumnValues.pipe(
   $I.annotate("StockingColumns", { description: "The stocking flag and date read as one stocking value" })
 )
 
-/** The decoded value of `StockingColumns`. */
 export type StockingColumns = typeof StockingColumns.Type
 
-/** `StockingColumns` as the table stores it. */
 export declare namespace StockingColumns {
+  /**
+   * The database row's stocking fields before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly isActive: 0 | 1
     readonly discontinuedOn: string | null

@@ -27,7 +27,6 @@ export const ReadFrame = S.TaggedUnion({
 
 export type ReadFrame = typeof ReadFrame.Type
 
-/** The cases of a read frame and their encoded forms. */
 export declare namespace ReadFrame {
   export type Entry = Extract<ReadFrame, { readonly _tag: "Entry" }>
   export namespace Entry {

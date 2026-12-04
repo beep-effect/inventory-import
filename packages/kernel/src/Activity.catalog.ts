@@ -43,7 +43,11 @@ export const MatchCount = S.TaggedUnion({
   Twin: { count: S.Natural },
   Undo: { count: S.Natural }
 }).pipe($I.annotate("MatchCount", { description: "Decisions taken back by a match, counted by kind" }))
-/** Messages identifying the field and file column that a match changed. */
+/**
+ * Messages identifying the field and file column that a match changed.
+ *
+ * @category constants
+ */
 export const matchParts = {
   cases: MatchPart,
   en: {
@@ -68,7 +72,11 @@ export const matchParts = {
   },
   "es-MX": {}
 } satisfies Book<typeof MatchPart>
-/** Plural messages for decisions reversed by a column match. */
+/**
+ * Plural messages for decisions reversed by a column match.
+ *
+ * @category constants
+ */
 export const matchCounts = {
   cases: MatchCount,
   en: {
@@ -155,7 +163,11 @@ export const ActivityFact = S.TaggedUnion({
 }).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
-  /** The file and field information carried by a recorded column assignment or removal. */
+  /**
+   * The file and field information carried by a recorded column assignment or removal.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Assigned"
@@ -169,7 +181,11 @@ export declare namespace MatchPart {
 }
 export type MatchCount = typeof MatchCount.Type
 export declare namespace MatchCount {
-  /** The decision kind and count written when a match reverses earlier decisions. */
+  /**
+   * The decision kind and count written when a match reverses earlier decisions.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Accept"; readonly count: number }
     | { readonly _tag: "Stored"; readonly count: number }
@@ -178,7 +194,11 @@ export declare namespace MatchCount {
 }
 export type ActivityFact = typeof ActivityFact.Type
 export declare namespace ActivityFact {
-  /** The tagged audit event and its recorded parameters before decoding. */
+  /**
+   * The tagged audit event and its recorded parameters before decoding.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Matched"
@@ -259,7 +279,11 @@ const Count = S.TaggedUnion({
   Restored: { count: S.Natural },
   Kept: { count: S.Natural }
 }).pipe($I.annotate("Count", { description: "The number of items affected by one part of an import or take-back" }))
-/** Plural phrases for items replaced, removed, restored or kept. */
+/**
+ * Plural phrases for items replaced, removed, restored or kept.
+ *
+ * @category constants
+ */
 export const counts = {
   cases: Count,
   en: {
@@ -302,7 +326,11 @@ export const counts = {
   "es-MX": {}
 } satisfies Book<typeof Count>
 
-/** Action codes exposed by the Activity API across reader languages. */
+/**
+ * Action codes exposed by the Activity API across reader languages.
+ *
+ * @category converting
+ */
 export const activityActionCode = ActivityFact.match({
   Matched: () => "MatchedAColumn",
   MatchedWithTakeBacks: () => "MatchedAColumn",
@@ -326,7 +354,11 @@ export const activityActionCode = ActivityFact.match({
   TookBack: () => "TookBackAnImport"
 })
 
-/** Short labels for the action column of the audit trail. */
+/**
+ * Short labels for the action column of the audit trail.
+ *
+ * @category constants
+ */
 export const actions = {
   cases: ActivityFact,
   en: {
@@ -496,7 +528,11 @@ export const actions = {
   "es-MX": {}
 } satisfies Book<typeof ActivityFact>
 
-/** Messages describing the recorded facts behind an audit action. */
+/**
+ * Messages describing the recorded facts behind an audit action.
+ *
+ * @category constants
+ */
 export const details = {
   cases: ActivityFact,
   en: {
@@ -689,9 +725,17 @@ export const details = {
   }
 } satisfies Book<typeof ActivityFact>
 
-/** The audit catalogs included in the edition recorded with an import. */
+/**
+ * The audit catalogs included in the edition recorded with an import.
+ *
+ * @category constants
+ */
 export const activityBooks = { actions, details, counts, matchParts, matchCounts }
-/** Render the action label and detail of one audit event for the reader. */
+/**
+ * Render the action label and detail of one audit event for the reader.
+ *
+ * @category formatting
+ */
 export const sayActivity = (words: WordsShape) => (fact: ActivityFact) => ({
   action: words.say(fact, actions),
   detail: words.say(fact, details)

@@ -2,6 +2,8 @@
  * The shared session lookup and member check used by the API and each model's session middleware. The access host
  * implements both. The session determines who acts, and a request's headers can only narrow who may act.
  *
+ * **Details**
+ *
  * A verdict is trusted for at most one minute. A guarded live read also checks that the member remains in their
  * organization before sending an update.
  *
@@ -25,9 +27,12 @@ import { $I } from "./internal/identity.ts"
 const trustedFor = Duration.minutes(1)
 
 /**
- * Who a request's session acts as, and until when that answer may be trusted. A live read is judged again at `until`,
- * which a model's `Session` Layer sets as its expiry (the usage model's does); a command or a query is judged on every
- * call, so it reads `member` only.
+ * Who a request's session acts as, and until when that answer may be trusted
+ *
+ * **Details**
+ *
+ * A model's `Session` layer sets a live read to expire at `until`. A command or query reads `member` and judges
+ * the session again on every call.
  *
  * **Example** (A verdict made now, for a session that lasts for days)
  *
@@ -51,7 +56,7 @@ const trustedFor = Duration.minutes(1)
  * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -92,12 +97,12 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
 }
 
-/**
- * `SessionVerdict` on the wire.
- *
- * @category schemas
- */
 export declare namespace SessionVerdict {
+  /**
+   * A resolved member and expiry as they cross the session lookup boundary.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: Member.Encoded
     readonly until: DateTime.Utc
@@ -107,7 +112,7 @@ export declare namespace SessionVerdict {
 /**
  * What the session lookup does: who a session acts as, and whether a member is still in their organization.
  *
- * @category ports
+ * @category services
  */
 export interface SessionLookupShape {
   /**
@@ -132,6 +137,6 @@ export interface SessionLookupShape {
  * context's host implements it; a model's host is to turn its verdict into the model's own `CurrentActor` and, for a
  * live read, the verdict's expiry.
  *
- * @category ports
+ * @category services
  */
 export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I.id("SessionLookup")) {}

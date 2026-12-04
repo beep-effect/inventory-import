@@ -17,12 +17,15 @@ import { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * One member as the key a page and its reads are kept under, and the text a page names its member in: the member's id
- * and their organization's, joined by `/` (`mem_dana/org_prairie`). Each part is an id's text (1 to 64 letters, digits,
- * `_` or `-`), so every member's key reads, and an empty text or anything else does not. Made from a member with
- * `Member.key`; compared with `sameMemberKey`.
+ * One member as a key: the member's id and their organization's, joined by a slash.
  *
- * @category schemas
+ * **Details**
+ *
+ * The decoded key is branded, so unvalidated text cannot be used as a member key.
+ *
+ * Each component is an id of 1 to 64 letters, digits, underscores or hyphens. Use `Member.key` to make the key from a member and `sameMemberKey` to compare optional keys.
+ *
+ * @category models
  */
 export const MemberKey = S.String.check(
   S.isPattern(/^[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$/, { expected: "a member's id and organization id" })
@@ -33,47 +36,39 @@ export const MemberKey = S.String.check(
   })
 )
 
-/**
- * A `MemberKey` as code holds it: branded, so a text that was never a member's key cannot stand in for one.
- *
- * @category models
- */
 export type MemberKey = typeof MemberKey.Type
 
-/**
- * `MemberKey` as text: `id/organizationId`.
- *
- * @category models
- */
 export declare namespace MemberKey {
+  /**
+   * The plain-text key, formed as the member id followed by the organization id with a slash between them.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * The page's member as text where a format has no absence but an empty text (a value kept beside a press, a line of
- * the tab's storage): `""` for nobody, the member's key otherwise. In code it is an `Option` of the key, so a reader
- * decides nobody with `O.match`, never by testing the text.
+ * The member's key, or an empty text for nobody.
  *
- * @category schemas
+ * **Details**
+ *
+ * Use this shape in storage that represents absence with empty text. The decoder reads an `Option` so callers can handle absence with `O.match`.
+ *
+ * @category models
  */
 export const MemberKeyOrEmpty = MemberKey.pipe(
   emptyAsNone({ description: "The member's key; empty for nobody" }),
   $I.annotate("MemberKeyOrEmpty", { description: "The member's key, or an empty text for nobody." })
 )
 
-/**
- * `MemberKeyOrEmpty` in code: the member's key, or none for nobody.
- *
- * @category models
- */
 export type MemberKeyOrEmpty = typeof MemberKeyOrEmpty.Type
 
-/**
- * `MemberKeyOrEmpty` as text: `""` for nobody, `id/organizationId` for a member.
- *
- * @category models
- */
 export declare namespace MemberKeyOrEmpty {
+  /**
+   * The member key as plain text. An empty string means nobody is signed in.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -123,14 +118,11 @@ export const sameMemberKey: {
 } = dual(2, S.toEquivalence(S.Option(MemberKey)))
 
 /**
- * A person acting inside one organization: who they are, their role, and their tenant. Everything they read or write
- * is scoped to `organizationId`.
+ * A person acting inside one organization: who they are, their role, and their tenant.
  *
- * It points at `inv:Member` (report 14 section 3.3): `id` is the subject's id, `organizationId` fills `membershipIn`,
- * `role` is lifted to one `Grant` at the organization's scope, `name` is the person's `name` and `organizationName` the
- * tenant's (report 18 section 7). The lift writes the tenant's name on the node `organizationId` names (decision 161)
- * and nothing for the person's, which no record identifies (decisions 133 and 155). A mark is an annotation and
- * changes nothing a value decodes to.
+ * **Details**
+ *
+ * All reads and writes use the member's `organizationId`. The ontology mark identifies the membership and puts the name on the membership's person and the organization name on its tenant. The role maps to a grant scoped to the organization. These marks do not change decoding.
  *
  * **Example** (May this member write?)
  *
@@ -140,7 +132,7 @@ export const sameMemberKey: {
  * Member.allows({ role: "editor" }, "editor") // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -229,12 +221,12 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
   })
 }
 
-/**
- * `Member` on the wire.
- *
- * @category schemas
- */
 export declare namespace Member {
+  /**
+   * The person, role and organization information carried across the session boundary.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: MemberId.Encoded
     readonly name: DisplayName.Encoded

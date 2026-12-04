@@ -2,7 +2,6 @@
   "apps/taxonomy/src/Details.component.ts": 1,
   "apps/taxonomy/src/Explorer.component.ts": 1,
   "apps/taxonomy/src/Explorer.rules.ts": 3,
-  "apps/taxonomy/src/ExplorerRoute.schema.ts": 1,
   "apps/taxonomy/src/Graph.component.ts": 1,
   "apps/taxonomy/src/Graph.rules.ts": 4,
   "apps/taxonomy/src/Tree.component.ts": 4

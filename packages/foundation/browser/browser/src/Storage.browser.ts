@@ -5,9 +5,10 @@
  * refuses a write, and site data blocked by the person refuses everything. A refusal is none, and each caller decides
  * what it means for the person (usually: what was to be kept lasts as long as the page).
  *
- * Two readings of the shared storage stand side by side on purpose. `sharedStorage` looks the storage up again on
- * every call, inside the refusal; `localStore` looks it up once, for a caller that builds a store on the one it got
- * (the review region's kept row height and saved progress). Merging them would change when a refusal happens there.
+ * **Details**
+ *
+ * `sharedStorage` looks up storage inside every call's error handling. `localStore` looks it up once so a caller
+ * can build a store over the same instance. The review region uses that instance to keep row height and progress.
  *
  * @packageDocumentation
  */
@@ -27,7 +28,75 @@ export interface BrowserStorage {
   readonly read: (key: string) => O.Option<string>
   /** Keeps `text` under `key`: none when the browser refuses (full, private, blocked), and then nothing was kept. */
   readonly write: {
+    /**
+     * Data-last. Set the text once and then choose a storage key.
+     *
+     * **Example** (Reuse a preference for more than one key)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { type BrowserStorage, browserStorage } from "@beep/browser/Storage"
+     *
+     * const entries = new Map<string, string>()
+     * const store: BrowserStorage = browserStorage(() => ({
+     *   get length() {
+     *     return entries.size
+     *   },
+     *   clear: () => entries.clear(),
+     *   getItem: (key) => entries.get(key) ?? null,
+     *   key: (index) => Array.from(entries.keys())[index] ?? null,
+     *   removeItem: (key) => {
+     *     entries.delete(key)
+     *   },
+     *   setItem: (key, value) => {
+     *     entries.set(key, value)
+     *   }
+     * }))
+     *
+     * const chooseDark = store.write("dark")
+     * chooseDark("theme")
+     * chooseDark("previewTheme")
+     *
+     * O.getOrNull(store.read("previewTheme"))
+     * // => "dark"
+     * ```
+     */
     (text: string): (key: string) => O.Option<void>
+    /**
+     * Data-first. Supply the key and text in the same call.
+     *
+     * **Example** (Keep an empty value distinct from a missing key)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { type BrowserStorage, browserStorage } from "@beep/browser/Storage"
+     *
+     * const entries = new Map<string, string>()
+     * const store: BrowserStorage = browserStorage(() => ({
+     *   get length() {
+     *     return entries.size
+     *   },
+     *   clear: () => entries.clear(),
+     *   getItem: (key) => entries.get(key) ?? null,
+     *   key: (index) => Array.from(entries.keys())[index] ?? null,
+     *   removeItem: (key) => {
+     *     entries.delete(key)
+     *   },
+     *   setItem: (key, value) => {
+     *     entries.set(key, value)
+     *   }
+     * }))
+     *
+     * store.write("caption", "")
+     *
+     * O.getOrNull(store.read("caption"))
+     * // => ""
+     * O.getOrNull(store.read("unknown"))
+     * // => null
+     * ```
+     */
     (key: string, text: string): O.Option<void>
   }
   /** Forgets what is kept under `key`: none when the browser refuses, and then it may still be there. */
@@ -41,13 +110,21 @@ export interface BrowserStorage {
   readonly attempt: <A>(use: (storage: Storage) => A) => O.Option<A>
 }
 
-/** Reads an entry without catching a refusal: the owning storage transaction decides its error policy. */
+/**
+ * Reads an entry without catching a refusal: the owning storage transaction decides its error policy.
+ *
+ * @category getters
+ */
 export const storageText =
   (key: string) =>
   (storage: Storage): O.Option<string> =>
     O.fromNullOr(storage.getItem(key))
 
-/** Reads one key in the browser's own order without catching a refusal. */
+/**
+ * Reads one key in the browser's own order without catching a refusal.
+ *
+ * @category getters
+ */
 export const storageKey =
   (index: number) =>
   (storage: Storage): O.Option<string> =>
@@ -60,6 +137,8 @@ export const storageKey =
  * so what it reads is unchanged.
  *
  * @example browserStorage(() => window.localStorage).read("theme") // O.some("dark"), or none in a private window
+ *
+ * @category constructors
  */
 export const browserStorage = (lookup: () => Storage): BrowserStorage => {
   // Everything the browser may refuse goes through here: the lookup and the call, together.
@@ -74,18 +153,32 @@ export const browserStorage = (lookup: () => Storage): BrowserStorage => {
   }
 }
 
-/** The storage every tab of this browser shares (`window.localStorage`), which outlives the page and the tab. */
+/**
+ * The storage every tab of this browser shares (`window.localStorage`), which outlives the page and the tab.
+ *
+ * @category constants
+ */
 export const sharedStorage: BrowserStorage = browserStorage(() => window.localStorage)
 
-/** The tab's own storage (`window.sessionStorage`): a reload of the tab keeps it, a new tab starts without it. */
+/**
+ * The tab's own storage (`window.sessionStorage`): a reload of the tab keeps it, a new tab starts without it.
+ *
+ * @category constants
+ */
 export const tabStorage: BrowserStorage = browserStorage(() => window.sessionStorage)
 
 /**
  * The shared storage itself, looked up once: none where reading `window.localStorage` is itself refused (some private
  * windows). Every later call on it keeps its own error handling.
+ *
+ * @category getters
  */
 export const localStore = (): O.Option<Storage> =>
   O.flatMap(O.liftThrowable(() => window.localStorage)(), O.fromUndefinedOr)
 
-/** The browser's file database (IndexedDB): none in server rendering and on test platforms that have none. */
+/**
+ * The browser's file database (IndexedDB): none in server rendering and on test platforms that have none.
+ *
+ * @category getters
+ */
 export const fileDatabase = (): O.Option<IDBFactory> => O.fromUndefinedOr(globalThis.indexedDB)

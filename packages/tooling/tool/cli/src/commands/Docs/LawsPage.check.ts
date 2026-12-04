@@ -31,13 +31,9 @@ import { $I } from "../../internal/identity.ts"
 export const lawsPage = "docs/laws.md"
 
 /**
- * An item of a list of docs/laws.md out of name order, or that every list is in order
- *
- * **Details**
- *
  * What `docs check` finds in `docs/laws.md`'s lists.
  *
- * @category models
+ * @category schemas
  */
 export const LawsPageFinding = S.TaggedUnion({
   OutOfOrder: {

@@ -4,11 +4,11 @@
   "packages/infra/src/InfraStage.service.ts": 2,
   "packages/infra/src/InventoryLocal.stack.ts": 1,
   "packages/infra/src/InventoryPreview.stack.ts": 1,
-  "packages/infra/src/OpReferences.rules.ts": 8,
-  "packages/infra/src/OpReferences.stack.ts": 6,
-  "packages/infra/src/Stage.schema.ts": 34,
+  "packages/infra/src/OpReferences.rules.ts": 7,
+  "packages/infra/src/OpReferences.stack.ts": 5,
+  "packages/infra/src/Stage.schema.ts": 30,
   "packages/infra/src/StagePlan.rules.ts": 19,
   "packages/infra/src/TurboCache.rules.ts": 3,
-  "packages/infra/src/internal/deployment.ts": 13,
-  "packages/infra/src/internal/secret.ts": 2
+  "packages/infra/src/internal/deployment.ts": 12,
+  "packages/infra/src/internal/secret.ts": 1
 }

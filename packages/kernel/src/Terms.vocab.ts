@@ -4,6 +4,8 @@
  * `satisfies` against the encoded side of `Vocabulary`. Every registry type below is derived from this literal and
  * from nothing else; a gate decodes the same literal strictly and works on the decoded value.
  *
+ * **Details**
+ *
  * Do not break: every label, definition, tag, parent, identity criterion, basis, domain, range, datatype and notation
  * keeps the accepted wording. A change to a term requires a decision. The thread's terms are report 14
  * section 2's text as decision 111 accepted it, and they name 111: `Person` and `Organization` keep it with their
@@ -36,6 +38,8 @@ const partySlice = { decision: 176 } as const
 /**
  * The vocabulary as written: the literal every name type of the vocabulary is derived from. Decode it with
  * `Vocabulary` and `{ onExcessProperty: "error", errors: "all" }` before reading it as data.
+ *
+ * @category constants
  */
 export const vocabulary = {
   base,
@@ -1089,15 +1093,25 @@ type InvRegistry<K extends string> = {
 /**
  * The vocabulary's classes as a registry of `@beep/vocabulary/Vocab`: `Curie<InvClassVocab>` is `"inv:Organization" | ...`,
  * so a helper typed with it refuses a property's or a scheme's name.
+ *
+ * @category models
  */
 export type InvClassVocab = InvRegistry<keyof Terms["classes"] & string>
 
-/** The vocabulary's properties, object and datatype together, as a registry: a class's name is not one of them. */
+/**
+ * The vocabulary's properties, object and datatype together, as a registry: a class's name is not one of them.
+ *
+ * @category models
+ */
 export type InvPropertyVocab = InvRegistry<
   (keyof Terms["objectProperties"] | keyof Terms["datatypeProperties"]) & string
 >
 
-/** The vocabulary's concept schemes as a registry: the names a union of literals may point at. */
+/**
+ * The vocabulary's concept schemes as a registry: the names a union of literals may point at.
+ *
+ * @category models
+ */
 export type InvSchemeVocab = InvRegistry<keyof Terms["schemes"] & string>
 
 type Schemes = Terms["schemes"]

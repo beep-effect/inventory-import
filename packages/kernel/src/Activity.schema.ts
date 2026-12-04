@@ -2,6 +2,8 @@
  * One line of the audit trail: who did what, in words a person can read. `Activity` is the stored row;
  * `Activity.json` is what crosses the API.
  *
+ * **Details**
+ *
  * A `Model.Class` takes one type argument, so this class carries no brand (schema rule SF-9's one exception here);
  * its id is branded.
  *
@@ -62,7 +64,11 @@ const activityWords: Readonly<Record<string, string>> = {
   TakeBackFailed: "Take-back failed, nothing was changed"
 }
 
-/** Read an action for the audit trail, with the text of an older or custom action as written. */
+/**
+ * Read an action for the audit trail, with the text of an older or custom action as written.
+ *
+ * @category formatting
+ */
 export const activityActionWord = (action: string): string => {
   const word = R.get(activityWords, action)
   return O.isSome(word) ? word.value : action
@@ -148,7 +154,6 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   static override readonly json = super.json.annotate({ title: "Activity.json" })
 }
 
-/** The audit line as encoded by the Activity read model. */
 export declare namespace Activity {
   /**
    * The audit entry carried by Confirm and Take Back write commands.

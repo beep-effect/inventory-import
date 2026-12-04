@@ -1,6 +1,6 @@
 {
   "apps/model/src/Bindings.rules.ts": 4,
-  "apps/model/src/HostedModel.schema.ts": 4,
+  "apps/model/src/HostedModel.schema.ts": 2,
   "apps/model/src/Session.layer.ts": 4,
-  "apps/model/src/Telemetry.layer.ts": 2
+  "apps/model/src/Telemetry.layer.ts": 1
 }

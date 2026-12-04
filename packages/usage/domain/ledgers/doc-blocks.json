@@ -1,7 +1,5 @@
 {
   "packages/usage/domain/src/Actor/Actor.context.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.rejection.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.state.ts": 7,
-  "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 1,
-  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 1
+  "packages/usage/domain/src/Allowance/Allowance.state.ts": 4,
+  "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 1
 }

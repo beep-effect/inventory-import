@@ -34,6 +34,11 @@ export class Arrival extends S.Opaque<Arrival, { readonly brand: unique symbol }
 ) {}
 
 export declare namespace Arrival {
+  /**
+   * A receipt's source and the time the Worker accepted it, encoded as text.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string
@@ -60,6 +65,11 @@ export class QuietInput extends S.Opaque<QuietInput, { readonly brand: unique sy
 ) {}
 
 export declare namespace QuietInput {
+  /**
+   * The writer grants, receipt times and UTC instant supplied for one silence check.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly grants: ReadonlyArray<WriterGrant.Encoded>
     readonly receipts: ReadonlyArray<Arrival.Encoded>
@@ -85,6 +95,11 @@ export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique 
 ) {}
 
 export declare namespace QuietNotice {
+  /**
+   * The harness that went quiet, when it last checked in, and whether it ever sent a receipt.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string

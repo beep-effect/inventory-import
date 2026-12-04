@@ -3,6 +3,8 @@ type: Decision
 title: "A storage failure is one refusal in the kernel, StorageUnavailable, and the session check answers it too"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/kernel/src/Storage.errors.ts#StorageUnavailable
 ---
 
 Step 6 of [reference-grade](../../../goals/reference-grade/PLAN.md) makes a storage failure a typed failure the screen

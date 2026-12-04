@@ -1,11 +1,3 @@
 {
-  "packages/review/src/Draft/DraftWords.rules.ts": 1,
-  "packages/review/src/Draft/values/CellText.value.ts": 1,
-  "packages/review/src/Draft/values/ColumnKey.value.ts": 1,
-  "packages/review/src/Draft/values/DecisionFlags.value.ts": 1,
-  "packages/review/src/Draft/values/ReviewDecision.value.ts": 1,
-  "packages/review/src/Draft/values/ReviewDecisionFromFlags.value.ts": 1,
-  "packages/review/src/Draft/values/RowKey.value.ts": 1,
-  "packages/review/src/Draft/values/RowPlace.value.ts": 2,
-  "packages/review/src/Region/values/SaidText.value.ts": 1
+  "packages/review/src/Draft/DraftWords.rules.ts": 1
 }

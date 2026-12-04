@@ -1,6 +1,8 @@
 /**
  * Marks that connect schemas to the ontology's registered classes, properties and schemes.
  *
+ * **Details**
+ *
  * The vocabulary import is type-only. The registry checks the names without loading the vocabulary when a schema
  * uses a mark.
  *

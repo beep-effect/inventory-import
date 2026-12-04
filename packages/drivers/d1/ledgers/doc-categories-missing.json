@@ -6,6 +6,5 @@
   "packages/drivers/d1/src/D1Check.schema.ts": 2,
   "packages/drivers/d1/src/D1Instant.schema.ts": 1,
   "packages/drivers/d1/src/StoredTable.schema.ts": 15,
-  "packages/drivers/d1/src/internal/indexPart.ts": 1,
-  "packages/drivers/d1/src/internal/sqlText.ts": 2
+  "packages/drivers/d1/src/internal/sqlText.ts": 1
 }

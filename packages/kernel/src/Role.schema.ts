@@ -33,6 +33,11 @@ export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
 
 export type Role = typeof Role.Type
 export declare namespace Role {
+  /**
+   * The role literals accepted on the wire, in increasing order of access.
+   *
+   * @category models
+   */
   export type Encoded = "viewer" | "editor" | "admin"
 }
 

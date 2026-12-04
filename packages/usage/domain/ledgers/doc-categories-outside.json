@@ -1,8 +1,6 @@
 {
-  "packages/usage/domain/src/Allowance/Allowance.aggregate.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.rejection.ts": 1,
   "packages/usage/domain/src/Allowance/Allowance.state.ts": 1,
   "packages/usage/domain/src/Allowance/Allowance.transition.ts": 7,
-  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 4,
-  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 2
+  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 1,
+  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 1
 }
