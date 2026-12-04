@@ -43,6 +43,8 @@ export const LoadState = Data.taggedEnum<LoadState>()
 export type RegionMode = Data.TaggedEnum<{
   readonly Standalone: {
     readonly onImport: (result: ImportResult) => void
+    /** Handles an import press that must stop before confirmation. Returns true when it handled the press. */
+    readonly onImportBlocked?: () => boolean
     /** One sentence for the confirm step: what the import does to what is already there ("Each row becomes a new item."). */
     readonly importNote?: string
     /**

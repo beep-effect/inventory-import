@@ -19,7 +19,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -85,19 +85,21 @@ const encodingDefect = ({
 
 /** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
 const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void> {
-  const { rows, ...stagedHead } = stageTable({ table })
   const problem = stagingProblem({
-    fileName: stagedHead.fileName,
-    rowCount: rows.length,
-    columnCount: stagedHead.columns.length
+    fileName: table.fileName,
+    rowCount: table.rows.length,
+    columnCount: table.columns.length
   })
   if (O.isSome(problem)) return refuse(problem.value)
+  const tooLong = stagingTextProblem(table)
+  if (O.isSome(tooLong)) return refuse(tooLong.value)
+  const { rows, ...stagedHead } = stageTable({ table })
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* S.encodeEffect(StagedHead, { disableChecks: true })(
-    StagedHead.make(stagedHead, { disableChecks: true })
-  ).pipe(Effect.catch((error) => encodingDefect({ stage: "head", error })))
+  const head = yield* S.encodeEffect(StagedHead)(StagedHead.make(stagedHead)).pipe(
+    Effect.catch((error) => encodingDefect({ stage: "head", error }))
+  )
   const chunks = yield* Effect.forEach(
     uploadChunks({ rows }),
     (chunk, index) =>

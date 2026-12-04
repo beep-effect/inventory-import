@@ -138,7 +138,7 @@ export const editing: {
 } = dual(2, (draft: State, edit: (book: Book) => void): State => {
   const book: Book = { unsent: { ...draft.unsent }, lines: { ...draft.lines }, sentBefore: { ...draft.sentBefore } }
   edit(book)
-  return State.make({ ...draft, ...book }, { disableChecks: true })
+  return State.make({ ...draft, ...book })
 })
 
 /** The sides of a row's line: none where it has no line. */
@@ -164,10 +164,7 @@ export const putLine: {
   (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
 } = dual(3, (book: Book, rowId: string, sides: ReadonlyArray<Side>): void => {
   if (A.isReadonlyArrayNonEmpty(sides)) {
-    book.lines[rowId] = Line.make(
-      { sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) },
-      { disableChecks: true }
-    )
+    book.lines[rowId] = Line.make({ sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) })
   } else delete book.lines[rowId]
 })
 

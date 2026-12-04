@@ -2,7 +2,7 @@
 type: Goal
 title: "redacted-audit"
 description: Every secret and every email is an effect/Redacted from the schema that decodes it; a path is said from the repository root; a log line carries a Cause or a tagged error; each sensitive value the census found has a verdict, and laws keep it so.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 

@@ -1,7 +1,7 @@
 /**
  * `pr merge <n>`: the merge gate. It reads the pull request, `main`'s last finished run and the pull request's own run,
  * asks the gate (`mergeVerdict`), checks the head merged with the current `main` here when the run tested an older one,
- * and merges at once on the head it read, reading `main` again first.
+ * and submits the checked head, reading `main` again first. It reports the result GitHub confirms.
  *
  * The one thing not to break: nothing merges unless the gate said `Merge`, or a check of the head merged with the
  * `main` there is now passed and `main` has not moved since.
@@ -31,7 +31,7 @@ const WAITS = 6
 const refused = (sentence: string) => RepoError.make({ path: "pr merge", message: sentence })
 
 /**
- * Merges a pull request through the gate, or says why not and what to do.
+ * Submits a pull request through the gate and reports GitHub's result, or says why it stopped.
  *
  * @category programs
  */
@@ -89,8 +89,12 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
         continue
       }
     }
-    yield* github.merge({ number: target.number, head: target.head })
-    return `pr merge: #${target.number} merged at ${Str.slice(0, 8)(target.head)}.`
+    const commit = yield* github.merge({ number: target.number, head: target.head })
+    return O.match(commit, {
+      onNone: () =>
+        `pr merge: Submitted #${target.number} at head ${Str.slice(0, 8)(target.head)}. GitHub still shows it open. Check the merge queue for the result.`,
+      onSome: (sha) => `pr merge: #${target.number} merged at ${Str.slice(0, 8)(sha)}.`
+    })
   }
   return yield* refused(
     `main moved ${ROUNDS} times while #${target.number} was being checked; run this again when merges are quieter.`

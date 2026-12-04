@@ -61,7 +61,3 @@ export const skeletonColumns = A.map(
   ),
   (id) => ({ id, label: O.some(labels[id]), width: widths[id][0] })
 )
-
-// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
-// is not thrown here, and reaches the checks it reached before.
-export const unchecked = { disableChecks: true } as const
