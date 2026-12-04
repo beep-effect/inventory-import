@@ -121,13 +121,28 @@ export const valueOrder: {
 /**
  * Whether a value a row holds is blank: absent, empty text or an empty list.
  *
- * @category rules
+ * @category predicates
  */
 export const isBlank = (value: O.Option<unknown>): boolean =>
   O.match(value, {
     onNone: () => true,
     onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
   })
+
+// PROVISIONAL R30 (asked of Benjamin): a value that is not its column's own (it fails the data type's guard: 21.5 in a
+// whole-number column, a decimal held as text) is read as blank by the whole interpreter: no comparison matches it,
+// the sort puts it last both ways, and "is not set" keeps it, so it is never in no filter at all. Its cell says it as
+// a mismatch. The other answer, refusing the rows or marking them apart, changes this function only.
+/**
+ * Whether a value a row holds is blank for a column whose own values `is` admits: blank as {@link isBlank} says, or
+ * not one of the column's own values.
+ *
+ * @category predicates
+ */
+export const isBlankFor =
+  (is: P.Predicate<unknown>) =>
+  (value: O.Option<unknown>): boolean =>
+    isBlank(value) || O.exists(value, (present) => !is(present))
 
 // One sort key over rows: its value read and held to the data type (anything else reads as a blank), a blank after
 // every value in both directions (decision a-blank-sorts-last-both-ways), the value order flipped for `Desc` only.
@@ -174,8 +189,7 @@ export const orderFor: {
           O.match(sortable(reader.definition.dataType, locale), {
             onNone: A.empty<Order.Order<Row>>,
             onSome: (found) => {
-              const read = (row: Row) =>
-                O.filter(reader.get(row), (value) => !isBlank(O.some(value)) && found.is(value))
+              const read = (row: Row) => O.filter(reader.get(row), (value) => !isBlankFor(found.is)(O.some(value)))
               return A.of(keyOrder(read, found.order, O.getOrElse(key.direction, () => "Asc") === "Desc"))
             }
           })

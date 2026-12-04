@@ -16,13 +16,13 @@ import { foldFilter } from "../core/Filter/Filter.behavior.ts"
 import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { And, Not, Or, PropertyFilter } from "../core/Filter/Filter.model.ts"
 import { UnknownProperty, checkFilter } from "../core/Filter/Filter.policy.ts"
-import { operandCodec, operandType, selectedType } from "../core/Property/Property.behavior.ts"
+import { isValueOf, operandCodec, operandType, selectedType } from "../core/Property/Property.behavior.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import { PropertyByName, PropertySelector } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { Scalar } from "./Order.rules.ts"
-import { isBlank, sortable } from "./Order.rules.ts"
+import { isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { OperandUnreadable } from "./QueryRefused.ts"
 import { fold } from "./Search.rules.ts"
@@ -116,16 +116,23 @@ const operandsOf: (leaf: PropertyFilter) => ReadonlyArray<ScalarValue> = Propert
   EndsWith: ({ value }) => A.of(value)
 })
 
+// The three text leaves: an empty text (or only spaces) is in every text, so it would keep every row with a value.
+// It is refused as unreadable, as the filter popup refuses it.
+const isTextLeaf = PropertyFilter.isAnyOf(["ContainsText", "StartsWith", "EndsWith"])
+const emptyText = "An empty text matches every value; type the text to look for."
+
 // Each operand read as the property's data type, once; every operand that cannot be read is a refusal.
 const decodeOperands = (
   leaf: PropertyFilter,
   type: PropertyType
 ): Result.Result<ReadonlyArray<unknown>, A.NonEmptyReadonlyArray<Refusal>> => {
   const decode = S.decodeUnknownResult(operandCodec(type))
+  const unreadable = (operand: ScalarValue, message: string) =>
+    OperandUnreadable.make({ property: leaf.property, operator: leaf.type, operand, message })
   const results = A.map(operandsOf(leaf), (operand) =>
-    Result.mapError(decode(operand), (error) =>
-      OperandUnreadable.make({ property: leaf.property, operator: leaf.type, operand, message: error.message })
-    )
+    isTextLeaf(leaf) && P.isString(operand) && Str.isEmpty(Str.trim(operand))
+      ? Result.fail(unreadable(operand, emptyText))
+      : Result.mapError(decode(operand), (error) => unreadable(operand, error.message))
   )
   const refused = A.getFailures(results)
   return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
@@ -173,7 +180,8 @@ const leafPredicate = <Row>(
 ): P.Predicate<Row> => {
   if (PropertyFilter.guards.IsNull(leaf)) {
     const wanted = leaf.value
-    return (row) => isBlank(read(row)) === wanted
+    const blank = isBlankFor(isValueOf(type))
+    return (row) => blank(read(row)) === wanted
   }
   if (PropertyFilter.guards.In(leaf) && A.isReadonlyArrayEmpty(operands)) {
     return () => true
@@ -188,7 +196,7 @@ const leafPredicate = <Row>(
           onNone: () => false,
           onSome: (value) =>
             A.some(
-              A.filter(elementsOf(value), (element) => !isBlank(O.some(element)) && scalar.is(element)),
+              A.filter(elementsOf(value), (element) => !isBlankFor(scalar.is)(O.some(element))),
               (candidate) => A.some(operands, (operand) => compare(candidate, operand))
             )
         })

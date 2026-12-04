@@ -114,6 +114,42 @@ describe("the interpreter agrees with the port's policy", () => {
       })
       expect(results).toEqual(A.map(operators, (operator) => [operator, []]))
     })
+
+    // Each sample's operand equals its value (or an element of its list), so each leaf's verdict is known: equal is
+    // kept, strictly less or more is not, "is not set" is not; and its Not keeps the other side. A leaf that kept every
+    // row, or none, fails here.
+    it(`keeps the row each operator should on ${tag}, and its Not the others`, () => {
+      const operators = Filter.operatorsOf(sample.type)
+      const kept = (filter: Filter.ObjectFilter) =>
+        Result.map(interpret(where(filter), [everyRow], everyType, options), (found) => found.matching)
+      // On a list an element below the operand makes "is less than" hold for some element.
+      const below = tag === "Array" || tag === "Numbers" ? 1 : 0
+      const expected: { readonly [K in Filter.PropertyOperator]: number } = {
+        Lt: below,
+        Gt: 0,
+        Lte: 1,
+        Gte: 1,
+        Eq: 1,
+        In: 1,
+        IsNull: 0,
+        Contains: 1,
+        ContainsText: 1,
+        StartsWith: 1,
+        EndsWith: 1
+      }
+      expect(
+        A.map(operators, (operator) => {
+          const filter = leaf(operator, propertyName(tag), sample.operand)
+          return [operator, kept(filter), kept(Filter.not(filter))]
+        })
+      ).toEqual(
+        A.map(operators, (operator) => [
+          operator,
+          Result.succeed(expected[operator]),
+          Result.succeed(1 - expected[operator])
+        ])
+      )
+    })
   })
 
   it.each([
@@ -126,6 +162,39 @@ describe("the interpreter agrees with the port's policy", () => {
     const operand = operator === "Lt" ? true : operator === "Eq" ? 1 : operator === "ContainsText" ? "3" : "x"
     const result = interpret(where(leaf(operator, propertyName(tag), operand)), [everyRow], everyType, options)
     expect(reasonsOf(result)).toEqual(["OperatorNotAllowed"])
+  })
+
+  it("refuses an empty text to a text leaf, which would keep every row with a value", () => {
+    const run = (filter: Filter.ObjectFilter) => reasonsOf(interpret(where(filter), [everyRow], everyType, options))
+    expect([
+      run(Filter.containsText(propertyName("String"), "")),
+      run(Filter.startsWith(propertyName("String"), "   ")),
+      run(Filter.endsWith(propertyName("Array"), "")),
+      run(Filter.containsText(propertyName("String"), "a"))
+    ]).toEqual([["OperandUnreadable"], ["OperandUnreadable"], ["OperandUnreadable"], []])
+  })
+
+  it("reads a value that is not its column's own as blank everywhere: no comparison, no sort, and 'is not set'", () => {
+    const odd: DynamicRow = { ...everyRow, [propertyName("String")]: "odd", [propertyName("Integer")]: 21.5 }
+    const rows = [everyRow, odd]
+    const ids = (query: TableQuery) =>
+      Result.map(interpret(query, rows, everyType, options), (found) =>
+        A.map(found.rows, (row) => row[propertyName("String")])
+      )
+    const integerOf = propertyName("Integer")
+    expect([
+      ids(where(Filter.lt(integerOf, 1000))),
+      ids(where(Filter.not(Filter.lt(integerOf, 1000)))),
+      ids(where(Filter.isNull(integerOf))),
+      ids(where(Filter.isNotNull(integerOf))),
+      ids(TableQuery.make({ orderBy: [PropertyOrdering.make({ property: integerOf, direction: O.some("Desc") })] }))
+    ]).toEqual([
+      Result.succeed(["Washer"]),
+      Result.succeed(["odd"]),
+      Result.succeed(["odd"]),
+      Result.succeed(["Washer"]),
+      Result.succeed(["Washer", "odd"])
+    ])
   })
 
   it("refuses an operand of the wrong family, and one the data type cannot read", () => {
@@ -209,6 +278,7 @@ const items = Metadata.fromSpec({
     cost: { dataType: "Decimal", presence: "Required" },
     big: { dataType: "Long", presence: "Required" },
     day: { dataType: "Date", presence: "Optional" },
+    at: { dataType: "Timestamp", presence: "Optional" },
     lot: { dataType: "Boolean", presence: "Required" }
   }
 })
@@ -222,6 +292,7 @@ const item = (fields: Partial<Item>): Item => ({
   cost: BigDecimal.fromStringUnsafe("1"),
   big: BigInt(0),
   day: O.none(),
+  at: O.none(),
   lot: false,
   ...fields
 })
@@ -303,6 +374,32 @@ describe("numbers and days", () => {
     ]
     expect(names(run(sortedBy("big"), rows))).toEqual(["two to the 53", "plus one"])
     expect(names(run(where(Filter.eq("big", "9007199254740993")), rows))).toEqual(["plus one"])
+  })
+})
+
+describe("instants and yes or no", () => {
+  const at = (iso: string) => O.some(DateTime.makeUnsafe(iso))
+
+  it("orders instants by their time, not their text, a blank last both ways", () => {
+    // The same day written in two offsets: as text "09:00+02:00" comes after "08:00Z", as a time it is before.
+    const rows = [
+      item({ name: "eight utc", at: at("2024-06-19T08:00:00.000Z") }),
+      item({ name: "none" }),
+      item({ name: "seven utc", at: at("2024-06-19T09:00:00.000+02:00") }),
+      item({ name: "next day", at: at("2024-06-20T00:00:00.000Z") })
+    ]
+    expect([names(run(sortedBy("at", "Asc"), rows)), names(run(sortedBy("at", "Desc"), rows))]).toEqual([
+      ["seven utc", "eight utc", "next day", "none"],
+      ["next day", "eight utc", "seven utc", "none"]
+    ])
+  })
+
+  it("puts No before Yes, and Yes before No when reversed", () => {
+    const rows = [item({ name: "yes", lot: true }), item({ name: "no", lot: false })]
+    expect([names(run(sortedBy("lot", "Asc"), rows)), names(run(sortedBy("lot", "Desc"), rows))]).toEqual([
+      ["no", "yes"],
+      ["yes", "no"]
+    ])
   })
 })
 
