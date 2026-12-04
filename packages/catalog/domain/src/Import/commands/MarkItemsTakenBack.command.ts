@@ -19,6 +19,8 @@ import * as ItemsTakenBack from "../events/ItemsTakenBack.event.ts"
 import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
 
 /**
+ * Record what the walk of a take-back's items removed, put back and kept
+ *
  * **Details**
  *
  * `takeBack` is the change the take-back was recorded at; the rest is what its walk did (`TakeBackWalk`). Only the
@@ -26,7 +28,6 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  * `MarkItemsWritten` is: the confirm's items marked written, the take-back's items marked taken back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "MarkItemsTakenBack",
@@ -44,6 +45,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "MarkItemsTakenBack"
     readonly importId: ImportKey.Encoded
@@ -65,10 +71,37 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsTakenBack.Event>, ImportNotFoun
  * rows, which no walk of this import can.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(state, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportState.State, cmd: Command): Decision
 } = dual(
   2,

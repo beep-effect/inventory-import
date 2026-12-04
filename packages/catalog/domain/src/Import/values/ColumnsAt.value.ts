@@ -17,13 +17,14 @@ import { Change } from "../../values/Change.value.ts"
 import { FieldColumns, columnRead } from "./FieldColumns.value.ts"
 
 /**
+ * What filled each field from one matching of an import on
+ *
  * **Details**
  *
  * One matching of an import: its number (0 as staged, one more at each match), the change that recorded it (0 for the
  * staging, which is no change) and what filled each field from then on.
  *
  * @category models
- * @since 0.0.0
  */
 export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -35,6 +36,11 @@ export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand:
   }).annotate({ description: "What filled each field from one matching of an import on" })
 ) {}
 export declare namespace MatchingColumns {
+  /**
+   * The `MatchingColumns` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly matching: number
     readonly change: number
@@ -43,18 +49,24 @@ export declare namespace MatchingColumns {
 }
 
 /**
+ * What filled each field at every matching of one import, oldest first
+ *
  * **Details**
  *
  * Every matching of one import, oldest first: the staging's, then one a match.
  *
  * @category models
- * @since 0.0.0
  */
 export const ColumnsAt = S.Array(MatchingColumns).annotate({
   description: "What filled each field at every matching of one import, oldest first"
 })
 export type ColumnsAt = typeof ColumnsAt.Type
 export declare namespace ColumnsAt {
+  /**
+   * The `ColumnsAt` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<MatchingColumns.Encoded>
 }
 
@@ -63,15 +75,45 @@ export declare namespace ColumnsAt {
  * before it, since columns change only at a match. None when the list has no such matching, as for a field that reads
  * no column.
  *
+ * **Details**
+ *
+ * `readAt(columnsAt, { matching: 1, columnCount: 12 })("sku")` gives `O.some(2)`.
+ *
  * @category getters
- * @example readAt(columnsAt, { matching: 1, columnCount: 12 })("sku") // O.some(2)
- * @since 0.0.0
  */
 export const readAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   *
+   * const apply = (columnsAt: Parameters<typeof readAt>[0], at: Parameters<typeof readAt>[1]) => readAt(at)(columnsAt)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (at: {
     readonly matching: number
     readonly columnCount: number
   }): (columnsAt: ColumnsAt) => (field: Field) => O.Option<number>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+   *
+   * const apply = (columnsAt: Parameters<typeof readAt>[0], at: Parameters<typeof readAt>[1]) => readAt(columnsAt, at)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     columnsAt: ColumnsAt,
     at: { readonly matching: number; readonly columnCount: number }

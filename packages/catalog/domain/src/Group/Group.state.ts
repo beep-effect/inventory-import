@@ -26,7 +26,6 @@ import { Step } from "../values/Step.value.ts"
  * One record, so the state can never say less of an act than the event it is built from.
  *
  * @category models
- * @since 0.0.0
  */
 export const act = {
   importId: ImportKey.pipe(S.annotateKey({ description: "The import the act belongs to" })),
@@ -42,8 +41,9 @@ export const act = {
 }
 
 /**
+ * A group no act was decided for
+ *
  * @category models
- * @since 0.0.0
  */
 export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -51,12 +51,19 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
   }).annotate({ description: "A group no act was decided for" })
 ) {}
 export declare namespace Untouched {
+  /**
+   * The `Untouched` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Untouched"
   }
 }
 
 /**
+ * An act on a group of rows as it was decided, in force or taken back
+ *
  * **Details**
  *
  * `standing` says whether the act is in force or was undone, and by which change (`ActStanding`): an act is decided in
@@ -64,7 +71,7 @@ export declare namespace Untouched {
  *
  * **Example** (Decided in force, then taken back)
  *
- * ```ts broken
+ * ```ts
  * import { Undone } from "../values/ActStanding.value.ts"
  * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as GroupState from "./Group.state.ts"
@@ -83,12 +90,11 @@ export declare namespace Untouched {
  *   under: 0
  * })
  *
- * decided.standing // => { kind: "inForce" }
- * GroupState.Decided.make({ ...decided, standing: Undone.make({ at: 7 }) }).standing // => { kind: "undone", at: 7 }
+ * decided.standing.kind // => "InForce"
+ * GroupState.Decided.make({ ...decided, standing: Undone.make({ at: 7 }) }).standing.kind // => "Undone"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -104,6 +110,11 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
   }).annotate({ description: "An act on a group of rows as it was decided, in force or taken back" })
 ) {}
 export declare namespace Decided {
+  /**
+   * The `Decided` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Decided"
     readonly importId: ImportKey.Encoded
@@ -129,17 +140,17 @@ export declare namespace Decided {
  * The model's invariants ask it by this name: it is the standing's own guard.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(group.standing)
 
 /**
+ * What one act on a group of rows holds
+ *
  * **Details**
  *
  * A group holds nothing yet, or the act as it was decided, in force or taken back.
  *
  * @category models
- * @since 0.0.0
  */
 export const State = S.Union([Untouched, Decided]).pipe(
   S.annotate({ description: "What one act on a group of rows holds" }),
@@ -147,26 +158,28 @@ export const State = S.Union([Untouched, Decided]).pipe(
 )
 export type State = typeof State.Type
 export declare namespace State {
+  /**
+   * The `State` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Untouched.Encoded | Decided.Encoded
 }
 /**
  * The guards of `State`, one per case: the file read as a namespace reads as the state does.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const guards = State.guards
 /**
  * The schemas of `State`'s cases, by status.
  *
  * @category models
- * @since 0.0.0
  */
 export const cases = State.cases
 /**
  * Whether a state is any of the cases named.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const isAnyOf = State.isAnyOf

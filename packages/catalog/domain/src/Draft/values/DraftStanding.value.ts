@@ -8,10 +8,13 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * Where an import stands at its place: open, imported, taken back, or removed
+ *
+ * **Details**
+ *
  * Where an import stands, as its place says: open, imported, taken back, or removed.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftStanding = LiteralKit(["Open", "Imported", "TakenBack", "Removed"]).annotate({
   identifier: "DraftStanding",
@@ -19,5 +22,10 @@ export const DraftStanding = LiteralKit(["Open", "Imported", "TakenBack", "Remov
 })
 export type DraftStanding = typeof DraftStanding.Type
 export declare namespace DraftStanding {
+  /**
+   * The `DraftStanding` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Imported" | "TakenBack" | "Removed"
 }

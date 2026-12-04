@@ -19,13 +19,14 @@ import { Step } from "../../values/Step.value.ts"
 import * as RowState from "../Row.state.ts"
 
 /**
+ * A row's decision was recorded, over the one it replaces
+ *
  * **Details**
  *
  * It says by whom the row was decided, in which step, as which change of its import, with which flags and on which
  * matching.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "RowDecided",
@@ -78,10 +79,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Row/events/RowDecided.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: RowState.State) => RowState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Row/events/RowDecided.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: RowState.State, e: Event): RowState.State
 } = dual(2, (s: RowState.State, e: Event): RowState.State => {
   const below =

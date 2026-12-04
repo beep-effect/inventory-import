@@ -1,5 +1,5 @@
 /**
- * Exercises the source spelling of annotation leads and refuses an invalid plan before writing source.
+ * Exercises annotation-lead and refused-tag fixes through the package maintenance entry point.
  *
  * @packageDocumentation
  */
@@ -7,8 +7,10 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
@@ -60,6 +62,69 @@ it.effect(
         const repeatedSource = yield* repo.text(path)
         expect(repeated[0]?.text).toContain("0 places changed")
         expect(repeatedSource).toBe(repaired)
+      }).pipe(withExtractor),
+      pkgDir
+    )
+  },
+  60_000
+)
+
+it.effect(
+  "previews and removes refused tags in headers, exports and members while preserving adjacent content",
+  () => {
+    const original = A.join(
+      [
+        "/**",
+        " * Package prose.",
+        " *",
+        " * @packageDocumentation",
+        " * @since 0.0.0",
+        " */",
+        "/**",
+        " * Export prose.",
+        " *",
+        " * **Example** (An at sign in a fence)",
+        " *",
+        " * ```ts",
+        " * const text = `",
+        " * @returns template text",
+        " * `",
+        " * ```",
+        " *",
+        " * @author An author",
+        " * @category models",
+        " */",
+        "export interface Reading {",
+        "  /** Member prose. @param n Old argument prose. @deprecated Keep this. */",
+        "  readonly n: number",
+        "}",
+        ""
+      ],
+      "\r\n"
+    )
+    const expected = pipe(
+      original,
+      Str.replace(" * @since 0.0.0\r\n", ""),
+      Str.replace(" * @author An author\r\n", ""),
+      Str.replace("@param n Old argument prose. ", "")
+    )
+    const fix = (write: boolean) => fixDocRecords({ kind: "tags", asked: O.some("@fixture/sample"), write })
+    return inTree(
+      { ...config, [first]: original },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = repo.join(repo.root, first)
+        yield* repo.run("git", ["init", "-q"])
+        const preview = yield* fix(false)
+        expect(preview[0]?.text).toContain("3 places would change")
+        const previewSource = yield* repo.text(path)
+        expect(previewSource).toBe(original)
+        const applied = yield* fix(true)
+        expect(applied[0]?.text).toContain("3 places changed")
+        const appliedSource = yield* repo.text(path)
+        expect(appliedSource).toBe(expected)
+        const repeated = yield* fix(true)
+        expect(repeated[0]?.text).toContain("0 places changed")
       }).pipe(withExtractor),
       pkgDir
     )

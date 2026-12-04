@@ -55,9 +55,9 @@ the vendored kit's files.
       an entry in `docs/laws.md`.
 - [ ] Every `ts` fence in a doc block is type-checked and run in the test tier; a fence with a wrong `// =>` line
       fails `bun run test`, shown once in the pull request.
-- [ ] The fixers exist as commands and are idempotent (a second run changes nothing): the annotation lead, the
+- [x] The fixers exist as commands and are idempotent (a second run changes nothing): the annotation lead, the
       generated categories, removal of the refused tags.
-- [ ] `packages/catalog/domain` is at zero in every ledger.
+- [x] `packages/catalog/domain` is at zero in every documentation ledger.
 
 ## Decisions
 

@@ -11,10 +11,32 @@ import { dual } from "effect/Function"
  * A count with its noun, singular for one and plural for every other number, nought included.
  *
  * @category formatting
- * @example plural(1, "row", "rows") // "1 row"
- * @example plural(0, "row", "rows") // "0 rows"
  */
 export const plural: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { plural } from "@inventory/catalog-domain/Words.rules"
+   *
+   * plural("row", "rows")(0)
+   * // => "0 rows"
+   * ```
+   */
   (one: string, many: string): (n: number) => string
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { plural } from "@inventory/catalog-domain/Words.rules"
+   *
+   * plural(1, "row", "rows")
+   * // => "1 row"
+   * ```
+   */
   (n: number, one: string, many: string): string
 } = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)

@@ -7,6 +7,10 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * Whether the lossless rule fixes are proposed to the person or applied for them
+ *
+ * **Details**
+ *
  * propose: each lossless rule fix waits for the person. apply: each is in force until the person undoes it.
  *
  * @category models
@@ -17,5 +21,10 @@ export const RuleFixMode = LiteralKit(["Propose", "Apply"]).annotate({
 })
 export type RuleFixMode = typeof RuleFixMode.Type
 export declare namespace RuleFixMode {
+  /**
+   * The `RuleFixMode` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Propose" | "Apply"
 }

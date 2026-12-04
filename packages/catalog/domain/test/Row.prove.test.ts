@@ -5,9 +5,9 @@
  * rule of every aggregate a decision reads, and this test says those two decisions' events are the only ones it folds.
  *
  * Why the row is not proved here under the two decisions, as the group is: that report takes about three minutes,
- * against a tenth of a second for this one, and proves no rule the decisions' tests do not (measured 2026-11-26,
- * goals/alchemy-domain-uptake/INVENTORY.md, tests-03). The one thing not to break: an event added to the row is
- * recorded by a decision whose proof asserts the row's rules, and is added to the list below.
+ * against a tenth of a second for this one, and proves no rule the decisions' tests do not. The one thing not to break:
+ * an event added to the row is recorded by a decision whose proof asserts the row's rules, and is added to the list
+ * below.
  *
  * @packageDocumentation
  */

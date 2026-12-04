@@ -20,6 +20,10 @@ import * as ItemsWritten from "../events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
 /**
+ * Record completion of the item writes for the import's confirmed plan
+ *
+ * **Details**
+ *
  * Report completion for the plan staged under the confirm's command id.
  *
  * @category models
@@ -40,6 +44,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "MarkItemsWritten"
     readonly importId: ImportKey.Encoded
@@ -55,7 +64,35 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsWritten.Event>, ImportNotFound 
  * @category combinators
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(state, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportState.State, cmd: Command): Decision
 } = dual(
   2,

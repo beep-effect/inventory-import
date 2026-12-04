@@ -1,8 +1,8 @@
 /**
  * Which column fills each of an item's fifteen fields, as a value, and the one encoder that writes it as the text an
  * import holds (`Columns`). How a column was settled, by its heading or by hand, is not in the value: the same column
- * either way is the same text, so a pick by hand of the column a heading already gave is no match (Benjamin,
- * 2026-11-29, "Nothing recorded"). "None, on purpose" is a value of its own, apart from no column found.
+ * either way is the same text, so a pick by hand of the column a heading already gave is no match. "None, on purpose"
+ * is a value of its own, apart from no column found.
  *
  * @packageDocumentation
  */
@@ -21,22 +21,31 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
 
 /**
+ * column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found
+ *
+ * **Details**
+ *
  * The three things a field's column can be.
  *
  * @category models
- * @since 0.0.0
  */
 export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).annotate({
   description: "column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found"
 })
 export type FieldColumnKind = typeof FieldColumnKind.Type
 export declare namespace FieldColumnKind {
+  /**
+   * The `FieldColumnKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Column" | "NoneOnPurpose" | "NotMatched"
 }
 
 /**
+ * A file column fills the field, whether its heading or a person gave it
+ *
  * @category models
- * @since 0.0.0
  */
 export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -47,6 +56,11 @@ export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol
   }).annotate({ description: "A file column fills the field, whether its heading or a person gave it" })
 ) {}
 export declare namespace ColumnAt {
+  /**
+   * The `ColumnAt` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Column"
     readonly index: number
@@ -54,21 +68,28 @@ export declare namespace ColumnAt {
 }
 
 /**
+ * A person chose that no column fills the field
+ *
  * @category models
- * @since 0.0.0
  */
 export class NoneOnPurpose extends S.Opaque<NoneOnPurpose, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("NoneOnPurpose") }).annotate({ description: "A person chose that no column fills the field" })
 ) {}
 export declare namespace NoneOnPurpose {
+  /**
+   * The `NoneOnPurpose` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "NoneOnPurpose"
   }
 }
 
 /**
+ * No heading names the field and nobody chose a column for it
+ *
  * @category models
- * @since 0.0.0
  */
 export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("NotMatched") }).annotate({
@@ -76,19 +97,25 @@ export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique sy
   })
 ) {}
 export declare namespace NotMatched {
+  /**
+   * The `NotMatched` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "NotMatched"
   }
 }
 
 /**
+ * What fills one field: a file column, none on purpose, or none found
+ *
  * **Details**
  *
  * What fills one field: a file column by its position, none on purpose, or none found. Who settled a column is not
  * here.
  *
  * @category models
- * @since 0.0.0
  */
 export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt, NoneOnPurpose, NotMatched)).pipe(
   S.annotate({ description: "What fills one field: a file column, none on purpose, or none found" }),
@@ -96,34 +123,46 @@ export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt,
 )
 export type FieldColumn = typeof FieldColumn.Type
 export declare namespace FieldColumn {
+  /**
+   * The `FieldColumn` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = ColumnAt.Encoded | NoneOnPurpose.Encoded | NotMatched.Encoded
 }
 
 /**
+ * What fills each of an item's fields
+ *
  * **Details**
  *
  * Every one of the fifteen fields is there, and the text is written in the item's field order whatever order the
  * value was built in.
  *
  * @category models
- * @since 0.0.0
  */
 export const FieldColumns = S.Record(Field, FieldColumn).annotate({
   description: "What fills each of an item's fields"
 })
 export type FieldColumns = typeof FieldColumns.Type
 export declare namespace FieldColumns {
+  /**
+   * The `FieldColumns` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [K in Field.Encoded]: FieldColumn.Encoded }
 }
 
 /**
+ * What fills each of an item's fields, as the one text an import holds
+ *
  * **Details**
  *
  * The one encoder of an import's `Columns` text: what `StageImport` and `MatchColumn` carry and `ImportStaged` and
  * `ColumnMatched` record. The same value is always the same text, well under the 10,000 characters `Columns` takes.
  *
  * @category models
- * @since 0.0.0
  */
 export const ColumnsText = S.String.pipe(
   S.decodeTo(S.String, columnsVocabulary),
@@ -133,6 +172,11 @@ export const ColumnsText = S.String.pipe(
 })
 export type ColumnsText = typeof ColumnsText.Type
 export declare namespace ColumnsText {
+  /**
+   * The `ColumnsText` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -150,9 +194,11 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * What fills each field, from the matches of a file's columns. A field the list says twice reads as its last match,
  * and one it leaves out as not matched.
  *
+ * **Details**
+ *
+ * `fieldColumnsOf(matches).sku` gives `{ kind: "Column", index: 2 }`.
+ *
  * @category getters
- * @example fieldColumnsOf(matches).sku // { kind: "Column", index: 2 }
- * @since 0.0.0
  */
 export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumns => {
   const of = (field: Field): FieldColumn =>
@@ -182,14 +228,44 @@ export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumn
 
 /**
  * The position of the column a field reads in a file of `columnCount` columns. A position the file does not have is
- * read as no column (Benjamin, 2026-11-29, "Read as none"): the text is never refused for one.
+ * read as no column: the text is never refused for one.
+ *
+ * **Details**
+ *
+ * `columnRead(columns, { field: "sku", columnCount: 12 })` gives `O.some(2)`.
  *
  * @category getters
- * @example columnRead(columns, { field: "sku", columnCount: 12 }) // O.some(2)
- * @since 0.0.0
  */
 export const columnRead: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { columnRead } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   *
+   * const apply = (columns: Parameters<typeof columnRead>[0], from: Parameters<typeof columnRead>[1]) => columnRead(from)(columns)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (from: { readonly field: Field; readonly columnCount: number }): (columns: FieldColumns) => O.Option<number>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { columnRead } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+   *
+   * const apply = (columns: Parameters<typeof columnRead>[0], from: Parameters<typeof columnRead>[1]) => columnRead(columns, from)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (columns: FieldColumns, from: { readonly field: Field; readonly columnCount: number }): O.Option<number>
 } = dual(2, (columns: FieldColumns, from: { readonly field: Field; readonly columnCount: number }): O.Option<number> =>
   FieldColumn.match(columns[from.field], {

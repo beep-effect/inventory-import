@@ -1,9 +1,11 @@
 /**
  * The column choices a person made on one import, read back from what its events record: the columns at each matching
  * (`ColumnsAt`) against what the staged file's headings give. The events record which column fills each field, never
- * how it was settled (Benjamin, 2026-11-29, "Nothing recorded"), so a field reads as a person's choice exactly when its
- * column is not the one its heading would give it, and a pick of the heading's own column is no choice. What `review`
- * is asked with, on the screen and in `ImportReview`, without any second record of the choices.
+ * how it was settled, so a field reads as a person's choice exactly when its column is not the one its heading would
+ * give it, and a pick of the heading's own column is no choice. What `review` is asked with, on the screen and in
+ * `ImportReview`, without any second record of the choices.
+ *
+ * **Details**
  *
  * The one thing not to break: `review` given these choices reads every field from the column the last matching names,
  * so the columns the review reads are the columns the import's events say.
@@ -37,7 +39,12 @@ const readIn: {
 )
 
 /**
+ * Read the choices that were in force at the given matching.
+ *
  * **Details**
+ *
+ * `choicesAt({ head, columnsAt })`
+ * [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
  *
  * The choices of the last matching: each field its heading would not give its column is a person's choice of that
  * column, and a field set to none on purpose is a choice of none. A field's heading is read with every other choice
@@ -53,9 +60,6 @@ const readIn: {
  * the events say; a field unmatched with no heading to give it one is no choice.
  *
  * @category getters
- * @example choicesAt({ head, columnsAt })
- * // [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
- * @since 0.0.0
  */
 export const choicesAt = (input: {
   readonly head: StagedHead

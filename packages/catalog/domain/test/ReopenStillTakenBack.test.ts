@@ -1,7 +1,8 @@
 /**
  * Reopen pressed while the catalog's model is still taking the import's items back: the endpoint answers `DraftBusy`
- * with words that name what is still running and the one thing to do (decision
- * 2026-11-30-reopen-during-a-take-back-says-it-is-still-being-taken-back). Over the in-memory twins, with an
+ * with words that name what is still running and the one thing to do.
+ * decision: 2026-11-30-reopen-during-a-take-back-says-it-is-still-being-taken-back
+ * Over the in-memory twins, with an
  * `ImportCommands` whose reopen is refused `StillBeingTakenBack`, as the model refuses it until the walk is recorded.
  * The one thing not to break: the refusal writes nothing, and its words are those words, not "Try again in a moment.".
  *

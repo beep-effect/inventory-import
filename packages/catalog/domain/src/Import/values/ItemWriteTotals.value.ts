@@ -12,6 +12,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { RowKey } from "../../values/RowKey.id.ts"
 
 /**
+ * The stored item changed, or another import had already created the item
+ *
+ * **Details**
+ *
  * Why a planned item write did not change the catalog.
  *
  * @category models
@@ -21,10 +25,19 @@ export const ItemWriteSkipReason = LiteralKit(["ChangedSince", "AlreadyThere"]).
 })
 export type ItemWriteSkipReason = typeof ItemWriteSkipReason.Type
 export declare namespace ItemWriteSkipReason {
+  /**
+   * The `ItemWriteSkipReason` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "ChangedSince" | "AlreadyThere"
 }
 
 /**
+ * A row skipped when a confirmed plan wrote its items
+ *
+ * **Details**
+ *
  * A planned write whose outcome was different from the confirm's prediction.
  *
  * @category models
@@ -36,6 +49,11 @@ export class ItemWriteSkip extends S.Opaque<ItemWriteSkip, { readonly brand: uni
 ) {}
 
 export declare namespace ItemWriteSkip {
+  /**
+   * The `ItemWriteSkip` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly row: RowKey.Encoded
     readonly why: ItemWriteSkipReason.Encoded
@@ -43,6 +61,10 @@ export declare namespace ItemWriteSkip {
 }
 
 /**
+ * The actual writes and skipped rows of a confirmed plan
+ *
+ * **Details**
+ *
  * The results required to finish a confirm and account for its changed outcomes.
  *
  * @category models
@@ -56,6 +78,11 @@ export class ItemWriteTotals extends S.Opaque<ItemWriteTotals, { readonly brand:
 ) {}
 
 export declare namespace ItemWriteTotals {
+  /**
+   * The `ItemWriteTotals` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly created: number
     readonly updated: number

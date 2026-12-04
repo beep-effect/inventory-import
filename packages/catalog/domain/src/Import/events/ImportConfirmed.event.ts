@@ -20,10 +20,13 @@ import {
 } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
+ * The import was confirmed: how many rows were created, updated, already there and not imported
+ *
+ * **Details**
+ *
  * The import was confirmed: what became of its rows, as the four outcomes that add up to them.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportConfirmed",
@@ -75,10 +78,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

@@ -1,11 +1,10 @@
 /**
- * Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
- * undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
- * a Replace or a Keep-stored across a re-match of another column; 2026-11-29, "Out of force, named", for the parts of
- * a group in force). The model's reader is `outOfForce`: from the columns at each matching (`columnsAtOf`, folded from
- * the import's events) and every decision with the matching it was made on, the parts each match put out of force and
- * what each row then reads as. The screen and the projection that writes the decisions both call it; it asks `review`
- * whether a comparison changed, and judges no row itself.
+ * Which decisions a re-match of a column takes back. The model's reader is `outOfForce`: from the columns at each
+ * matching (`columnsAtOf`, folded from the import's events) and every decision with the matching it was made on, the
+ * parts each match put out of force and what each row then reads as. The screen and the projection that writes the
+ * decisions both call it; it asks `review` whether a comparison changed, and judges no row itself.
+ *
+ * **Details**
  *
  * The rest reads the draft's revisions and stored moves, for the D1 store's one optimistic write and the in-memory
  * twin's copy of it (the match, the save and the confirm judge every decision by these functions, so a decision a
@@ -69,8 +68,11 @@ import { TakenBack } from "./values/TakenBack.value.ts"
  * The column each field reads under these choices, by a person's choice or else by its heading; none for none. Only
  * the headings are read, so a file of 50,000 rows costs what a file of one does.
  *
+ * **Details**
+ *
+ * `columnsOf({ head, choices: [] })("unitCost")` gives `O.some(5), the column headed "unit_cost"`.
+ *
  * @category getters
- * @example columnsOf({ head, choices: [] })("unitCost") // O.some(5), the column headed "unit_cost"
  */
 export const columnsOf = (input: {
   readonly head: StagedHead
@@ -93,7 +95,33 @@ export const columnsOf = (input: {
  * @category predicates
  */
 export const sameColumn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Choose the later argument first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * sameColumn(O.none())(O.none())
+   * // => true
+   * ```
+   */
   (that: O.Option<number>): (self: O.Option<number>) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the result from both arguments)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * sameColumn(O.some(2), O.some(5))
+   * // => false
+   * ```
+   */
   (self: O.Option<number>, that: O.Option<number>): boolean
 } = dual(
   2,
@@ -119,15 +147,17 @@ const matchedUnkept =
 /**
  * What one match writes into the draft's moves: every field that reads another column after it than before, each
  * stamped with the revision the match moves the draft to. The field matched by hand is one of them only when its column
- * changed: a person picking the column it already reads moves nothing (Benjamin, 2026-11-21, "Only when it changes").
- * A field read by its heading moves when a person gives its column to another field. `kept` is the draft's moves before
- * this match: a field matched before moves were kept says from which revision its `was` is known.
+ * changed: a person picking the column it already reads moves nothing. A field read by its heading moves when a person
+ * gives its column to another field. `kept` is the draft's moves before this match: a field matched before moves were
+ * kept says from which revision its `was` is known.
+ *
+ * **Details**
+ *
+ * A person gives column 5 (headed "unit_cost") to Quantity: Quantity moves, and so does Unit cost, to no column.
+ * `movesOfMatch({ head, before: [], after: [{ field: "quantityOnHand", column: O.some(5), by: "person", at: 13 }], kept: [], at: 13 })`
+ * [{ field: "unitCost", at: 13, was: O.some(5), column: O.none(), knownFrom: O.none() }, { field: "quantityOnHand", at: 13, was: O.some(6), column: O.some(5), knownFrom: O.none() }]
  *
  * @category getters
- * @example
- * // A person gives column 5 (headed "unit_cost") to Quantity: Quantity moves, and so does Unit cost, to no column.
- * movesOfMatch({ head, before: [], after: [{ field: "quantityOnHand", column: O.some(5), by: "person", at: 13 }], kept: [], at: 13 })
- * // [{ field: "unitCost", at: 13, was: O.some(5), column: O.none(), knownFrom: O.none() }, { field: "quantityOnHand", at: 13, was: O.some(6), column: O.some(5), knownFrom: O.none() }]
  */
 export const movesOfMatch = (input: {
   readonly head: StagedHead
@@ -161,11 +191,33 @@ export const stagedRevision = 0
  * on revision 0, the import as staged: `SaveRequest.madeOn` says so to every client.
  *
  * @category getters
- * @example madeOnOf({ "row-12": 7 }, "row-12") // 7
- * madeOnOf({ "row-12": 7 }, "row-3") // 0
  */
 export const madeOnOf: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { madeOnOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * madeOnOf("row-12")({ "row-12": 7 })
+   * // => 7
+   * ```
+   */
   (rowId: string): (madeOn: Readonly<Record<string, number>>) => number
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { madeOnOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * madeOnOf({ "row-12": 7 }, "row-12")
+   * // => 7
+   * ```
+   */
   (madeOn: Readonly<Record<string, number>>, rowId: string): number
 } = dual(2, (madeOn: Readonly<Record<string, number>>, rowId: string): number =>
   O.match(R.get(madeOn, rowId), { onNone: () => stagedRevision, onSome: identity })
@@ -173,13 +225,37 @@ export const madeOnOf: {
 
 /**
  * The revision a stored decision was saved at, from what the store keeps (`savedAt`). A decision stored before that was
- * kept reads as saved at revision 0, the import as staged: before any save. No decision of Benjamin's backs this; it is
- * what the code did, and is listed in the goal's "Defaults nobody decided".
+ * kept reads as saved at revision 0, the import as staged: before any save. This is what the code did, and is listed in
+ * the goal's "Defaults nobody decided".
  *
  * @category getters
  */
 export const savedAtOf: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { savedAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * savedAtOf("row-12")({})
+   * // => 0
+   * ```
+   */
   (rowId: string): (savedAt: Readonly<Record<string, number>>) => number
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { savedAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * savedAtOf({}, "row-12")
+   * // => 0
+   * ```
+   */
   (savedAt: Readonly<Record<string, number>>, rowId: string): number
 } = dual(2, (savedAt: Readonly<Record<string, number>>, rowId: string): number =>
   O.match(R.get(savedAt, rowId), { onNone: () => stagedRevision, onSome: identity })
@@ -203,7 +279,6 @@ export const matchedAfter =
  * The column a field read at a revision: none when it is not known, as `columnAt` reads it.
  *
  * @category models
- * @since 0.0.0
  */
 export type ColumnThen = {
   (made: number): (field: Field) => O.Option<O.Option<number>>
@@ -211,15 +286,17 @@ export type ColumnThen = {
 }
 
 /**
- * The column a field read at revision `made`: the `was` of the field's first move after it, or the column it reads
- * now when it has not moved since. None when a match after `made` kept no move for it (a draft matched before moves
- * were kept: its choice stands alone, or the first move after it says its `was` is known only from a later revision):
- * that column is not known, and a decision resting on it is taken back (Benjamin, 2026-11-21, "Take it back, say so").
+ * The column a field read at revision `made`: the `was` of the field's first move after it, or the column it reads now
+ * when it has not moved since. None when a match after `made` kept no move for it (a draft matched before moves were
+ * kept: its choice stands alone, or the first move after it says its `was` is known only from a later revision): that
+ * column is not known, and a decision resting on it is taken back.
+ *
+ * **Details**
+ *
+ * Unit cost read 5, was matched to 7 at revision 12 and to 9 at 15: on revision 11 it read 5, on 13 it read 7.
+ * `columnAt({ choices, moves, now })("unitCost", 11)` gives `O.some(5)`.
  *
  * @category getters
- * @example
- * // Unit cost read 5, was matched to 7 at revision 12 and to 9 at 15: on revision 11 it read 5, on 13 it read 7.
- * columnAt({ choices, moves, now })("unitCost", 11) // O.some(5)
  */
 export const columnAt = (input: {
   readonly choices: ReadonlyArray<MappingChoice>
@@ -240,6 +317,10 @@ export const columnAt = (input: {
   })
 
 /**
+ * One question about a row comparison across a re-match.
+ *
+ * **Details**
+ *
  * A Replace or a Keep-stored on a row whose comparison with its stored item may have changed because other fields than
  * the SKU (`fields`, in the item's order) were matched again since it was made. Each names the revision its column is
  * looked up on: the one the decision was made on, or one before it when the column the field read is not known.
@@ -263,6 +344,11 @@ export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly 
   })
 ) {}
 export declare namespace ComparisonQuestion {
+  /**
+   * The `ComparisonQuestion` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly fields: ReadonlyArray<{ readonly field: Field.Encoded; readonly made: number }>
@@ -273,6 +359,10 @@ export declare namespace ComparisonQuestion {
 }
 
 /**
+ * A row whose comparison changed and the field that names it.
+ *
+ * **Details**
+ *
  * A row whose comparison with its stored item a re-match changed, and the field it is named by.
  *
  * @category models
@@ -287,6 +377,11 @@ export class ComparisonChanged extends S.Opaque<ComparisonChanged, { readonly br
   })
 ) {}
 export declare namespace ComparisonChanged {
+  /**
+   * The `ComparisonChanged` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly field: Field.Encoded
@@ -371,6 +466,8 @@ export const comparisonQuestions = (input: {
  * Decisions as they may be applied, each row judged on the revision it was made on (`madeOn`; 0 when the request
  * names none), and what was taken back, named with its kind and the field whose column was matched again:
  *
+ * **Details**
+ *
  * - an accept or an undone fix of a field matched again after the row's revision ("accept", "undo");
  * - a Replace or a Keep-stored made before the SKU was matched again ("stored", field "sku"): the row's stored choice
  *   is undecided again;
@@ -379,12 +476,12 @@ export const comparisonQuestions = (input: {
  * - a Replace or a Keep-stored made before another field was matched again, only on a row in `changed` for that field
  *   ("stored", that field); a Replace on a row whose comparison did not change stands.
  *
+ * Unit cost matched again at 12 (a move kept); row 55 accepted it and replaced its stored item on 11, and the cost
+ * it reads now differs from the stored item's where the old column did not.
+ * `withoutStaleDecisions({ choices, moves, madeOn: { "row-55": 11 }, set, changed: [{ rowId: "row-55", field: "unitCost" }] })`
+ * notApplied: [{ rowId: "row-55", field: "unitCost", kind: "accept" }, { rowId: "row-55", field: "unitCost", kind: "stored" }]
+ *
  * @category getters
- * @example
- * // Unit cost matched again at 12 (a move kept); row 55 accepted it and replaced its stored item on 11, and the cost
- * // it reads now differs from the stored item's where the old column did not.
- * withoutStaleDecisions({ choices, moves, madeOn: { "row-55": 11 }, set, changed: [{ rowId: "row-55", field: "unitCost" }] })
- * // notApplied: [{ rowId: "row-55", field: "unitCost", kind: "accept" }, { rowId: "row-55", field: "unitCost", kind: "stored" }]
  */
 export const withoutStaleDecisions = (input: {
   readonly choices: ReadonlyArray<MappingChoice>
@@ -625,9 +722,11 @@ const changedComparisons = (
  * with its matching and change. Each text is read by the one encoder of `Columns` (`ColumnsText`); a text it does not
  * read fails the read, so no column is guessed.
  *
+ * **Details**
+ *
+ * `columnsAtOf([staged, matched])` gives `[{ matching: 0, change: 0, columns }, { matching: 1, change: 4, columns }]`.
+ *
  * @category getters
- * @example columnsAtOf([staged, matched]) // [{ matching: 0, change: 0, columns }, { matching: 1, change: 4, columns }]
- * @since 0.0.0
  */
 export const columnsAtOf = Effect.fn("Rematch.columnsAtOf")(function* (
   events: ReadonlyArray<ImportEvent>
@@ -791,7 +890,7 @@ const atMatch = (
   })
 
   // Then a Replace or Keep-stored the SKU's move did not take: taken back where the row's comparison with its stored
-  // item changed because another field moved (Benjamin, 2026-11-20, "Refuse if it changes the row").
+  // item changed because another field moved.
   const storedJudged = (row: RowMade): boolean =>
     O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.Undecided(own.decision.stored))
     || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.Stored(part.patch))
@@ -865,15 +964,20 @@ const atMatch = (
 }
 
 /**
+ * Find the decisions a new column match would take out of force.
+ *
  * **Details**
+ *
+ * Unit cost matched again at matching 2; row 55 accepted its proposal on matching 1.
+ * `outOfForce({ columnsAt, made, table, storedItems, createdIds: [], suggestions: [], itemsOf: itemsOfRow }).takenBack`
+ * [{ rowId: "row-55", field: "unitCost", kind: "accept", matching: 2, group: O.none() }]
  *
  * What the matches of one import put out of force, read from the columns at each matching (`columnsAt`, as
  * `columnsAtOf` folds them from the import's events), every decision with the matching it was made on (`made`), and the
  * file with what its review compares against (the stored items, the import's created rows and its suggestions). Each
  * match is read in turn, against the decisions that stood when it landed and were made before it, so a part taken back
  * stays taken back whatever a later match does. A match takes back, from a row's own decision and from each part a
- * group in force laid on the row alike (Benjamin, 2026-11-20 for a row's own; 2026-11-29, "Out of force, named", for a
- * group's, whose other parts stand):
+ * group in force laid on the row alike:
  *
  * - an accept or an undone fix of a field whose column it moved ("accept", "undo");
  * - a Replace or a Keep-stored, and a keep of one of two, when it moved the SKU ("stored" and "twin", field "sku"); a
@@ -890,11 +994,6 @@ const atMatch = (
  * one match took back is read when it lands, of the decisions then.
  *
  * @category getters
- * @example
- * // Unit cost matched again at matching 2; row 55 accepted its proposal on matching 1.
- * outOfForce({ columnsAt, made, table, storedItems, createdIds: [], suggestions: [], itemsOf: itemsOfRow }).takenBack
- * // [{ rowId: "row-55", field: "unitCost", kind: "accept", matching: 2, group: O.none() }]
- * @since 0.0.0
  */
 export const outOfForce = (
   input: ComparedWith & { readonly columnsAt: ColumnsAt; readonly made: DecisionsMade }
@@ -916,11 +1015,12 @@ export const outOfForce = (
  * moves one and none takes anything back. It is what `outOfForce` finds for the same decisions over a file of no
  * columns, which no staged table can be.
  *
+ * **Details**
+ *
+ * `outOfForceWithoutFile(DecisionsMade.make({ own: {}, groups: [] }))`
+ * { reads: {}, takenBack: [] }
+ *
  * @category getters
- * @example
- * outOfForceWithoutFile(DecisionsMade.make({ own: {}, groups: [] }))
- * // { reads: {}, takenBack: [] }
- * @since 0.0.0
  */
 export const outOfForceWithoutFile = (made: DecisionsMade): OutOfForce =>
   OutOfForce.make({ reads: readsOf(rowsMade(made)), takenBack: [] })
@@ -941,12 +1041,44 @@ const readsOf = (rows: Readonly<Record<string, RowMade>>): SavedDecisions =>
  * What one match took back, as `takenBackOfMatch` names it: each part of that matching by row, field and kind, a part
  * that several of a row's decisions held named once.
  *
+ * **Details**
+ *
+ * `takenBackOfMatch({ revision, by, matched, reads, savedAt, notApplied: takenBackAt(found, 2) })`
+ *
  * @category getters
- * @example takenBackOfMatch({ revision, by, matched, reads, savedAt, notApplied: takenBackAt(found, 2) })
- * @since 0.0.0
  */
 export const takenBackAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Choose the later argument first)
+   *
+   * ```ts
+   * import { OutOfForce } from "@inventory/catalog-domain/Import/values/OutOfForce.value"
+   * import { takenBackAt } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * const found = OutOfForce.make({ reads: {}, takenBack: [] })
+   *
+   * takenBackAt(2)(found)
+   * // => []
+   * ```
+   */
   (matching: number): (found: OutOfForce) => ReadonlyArray<StaleAccept>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the result from both arguments)
+   *
+   * ```ts
+   * import { OutOfForce } from "@inventory/catalog-domain/Import/values/OutOfForce.value"
+   * import { takenBackAt } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * const found = OutOfForce.make({ reads: {}, takenBack: [] })
+   *
+   * takenBackAt(found, 2)
+   * // => []
+   * ```
+   */
   (found: OutOfForce, matching: number): ReadonlyArray<StaleAccept>
 } = dual(2, (found: OutOfForce, matching: number): ReadonlyArray<StaleAccept> =>
   A.dedupeWith(
@@ -964,8 +1096,11 @@ export const takenBackAt: {
  * found; and its suggestions (`suggestions`) are the ones it found. The in-memory store's form of the check the D1
  * store makes in its write; true when nothing was read.
  *
+ * **Details**
+ *
+ * `stillAsRead(read)({ items: itemsNow, created: createdNow, suggestions: suggestionIdsNow })` gives `false once an item is edited`.
+ *
  * @category predicates
- * @example stillAsRead(read)({ items: itemsNow, created: createdNow, suggestions: suggestionIdsNow }) // false once an item is edited
  */
 export const stillAsRead =
   (read: ItemsAsRead) =>
@@ -997,6 +1132,10 @@ export const stillAsRead =
     })
 
 /**
+ * The outcome of a comparison question on one try.
+ *
+ * **Details**
+ *
  * One question to the file's review, and whether one try of a request found the row's comparison changed.
  *
  * @category models
@@ -1008,6 +1147,11 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
   }).annotate({ identifier: "Answered", description: "The outcome of a comparison question on one try." })
 ) {}
 export declare namespace Answered {
+  /**
+   * The `Answered` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly question: ComparisonQuestion.Encoded
     readonly changed: boolean
@@ -1020,7 +1164,35 @@ export declare namespace Answered {
  * @category predicates
  */
 export const sameDecision: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { sameDecision } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * const apply = (self: Parameters<typeof sameDecision>[0], that: Parameters<typeof sameDecision>[1]) => sameDecision(that)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (that: RowDecision): (self: RowDecision) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { sameDecision } from "@inventory/catalog-domain/Import/Rematch.rules"
+   *
+   * const apply = (self: Parameters<typeof sameDecision>[0], that: Parameters<typeof sameDecision>[1]) => sameDecision(self, that)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: RowDecision, that: RowDecision): boolean
 } = dual(2, S.toEquivalence(RowDecision))
 
@@ -1050,12 +1222,14 @@ const sameQuestion: {
  * again in between, to another choice or to the same one) takes this try's answer. `answered` is what the next try is
  * held to.
  *
+ * **Details**
+ *
+ * The first try found row 2's Replace standing (nothing stored under its SKU); an item stocked since makes the
+ * second try find it changed: it still stands.
+ * `answeredAcrossTries({ earlier: [{ question, changed: false }], questions: [question], changed: [{ rowId: "row-2", field: "unitCost" }] })`
+ * { changed: [], answered: [{ question, changed: false }] }
+ *
  * @category getters
- * @example
- * // The first try found row 2's Replace standing (nothing stored under its SKU); an item stocked since makes the
- * // second try find it changed: it still stands.
- * answeredAcrossTries({ earlier: [{ question, changed: false }], questions: [question], changed: [{ rowId: "row-2", field: "unitCost" }] })
- * // { changed: [], answered: [{ question, changed: false }] }
  */
 export const answeredAcrossTries = (input: {
   readonly earlier: ReadonlyArray<Answered>
@@ -1109,6 +1283,10 @@ declare namespace ColumnsAsked {
 const sameColumns = S.toEquivalence(ColumnsAsked)
 
 /**
+ * Earlier tries and the columns their comparisons used.
+ *
+ * **Details**
+ *
  * A request's earlier tries, held: what they answered, and the columns they were asked with.
  *
  * @category models
@@ -1120,6 +1298,11 @@ export class HeldTries extends S.Opaque<HeldTries, { readonly brand: unique symb
   }).annotate({ identifier: "HeldTries", description: "Earlier tries and the columns their comparisons used." })
 ) {}
 export declare namespace HeldTries {
+  /**
+   * The `HeldTries` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly columns: ColumnsAsked.Encoded
     readonly answered: ReadonlyArray<Answered.Encoded>
@@ -1134,10 +1317,12 @@ export declare namespace HeldTries {
  * afresh. Otherwise as `answeredAcrossTries`: an item, a created row or a suggestion changed between two tries never
  * adds a take-back.
  *
+ * **Details**
+ *
+ * Try 1 found row 3's Replace standing; Marcus re-matched Unit cost before try 2, which finds it changed: taken back.
+ * `heldToTries({ earlier: O.some(firstTry.held), head, choices: after, moves: [marcusMove, ownMove], questions, changed })`
+ *
  * @category getters
- * @example
- * // Try 1 found row 3's Replace standing; Marcus re-matched Unit cost before try 2, which finds it changed: taken back.
- * heldToTries({ earlier: O.some(firstTry.held), head, choices: after, moves: [marcusMove, ownMove], questions, changed })
  */
 export const heldToTries = (input: {
   readonly earlier: O.Option<HeldTries>
@@ -1160,6 +1345,10 @@ export const heldToTries = (input: {
 }
 
 /**
+ * The changed comparisons and what the review read.
+ *
+ * **Details**
+ *
  * The review's answer to a match's question, and the stored items it was worked out from.
  *
  * @category models
@@ -1171,6 +1360,11 @@ export class Compared extends S.Opaque<Compared, { readonly brand: unique symbol
   }).annotate({ identifier: "Compared", description: "The changed comparisons and what the review read." })
 ) {}
 export declare namespace Compared {
+  /**
+   * The `Compared` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly changed: ReadonlyArray<ComparisonChanged.Encoded>
     readonly read: ItemsAsRead.Encoded
@@ -1214,10 +1408,12 @@ const kindOrder = TakenBackKind.literals
  * decision the part was taken from. A taken-back key that is not a row id is not counted, and a field and kind left
  * with no row has no entry.
  *
+ * **Details**
+ *
+ * `takenBackOfMatch({ revision: 13, by: "Dana Whitfield", matched: "sku", reads: plan.reads, savedAt: { "row-4": 6, "row-9": 11 }, notApplied: [{ rowId: "row-9", field: "sku", kind: "stored" }, { rowId: "row-4", field: "sku", kind: "stored" }] })`
+ * [{ revision: 13, by: "Dana Whitfield", field: "sku", matched: "sku", reads: true, kind: "stored", count: 2, rows: ["row-4", "row-9"], saved: { "row-4": 6, "row-9": 11 } }]
+ *
  * @category getters
- * @example
- * takenBackOfMatch({ revision: 13, by: "Dana Whitfield", matched: "sku", reads: plan.reads, savedAt: { "row-4": 6, "row-9": 11 }, notApplied: [{ rowId: "row-9", field: "sku", kind: "stored" }, { rowId: "row-4", field: "sku", kind: "stored" }] })
- * // [{ revision: 13, by: "Dana Whitfield", field: "sku", matched: "sku", reads: true, kind: "stored", count: 2, rows: ["row-4", "row-9"], saved: { "row-4": 6, "row-9": 11 } }]
  */
 export const takenBackOfMatch = (input: {
   readonly revision: number
@@ -1283,8 +1479,11 @@ const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
  * The words a match's audit line adds for what it took back: the rows counted by kind, over every field it moved;
  * empty when it took nothing back.
  *
+ * **Details**
+ *
+ * `takenBackWords(takeBacks)` gives `"; took back 2 Replaces or Keep-storeds, 1 keep of one of two"`.
+ *
  * @category formatting
- * @example takenBackWords(takeBacks) // "; took back 2 Replaces or Keep-storeds, 1 keep of one of two"
  */
 export const takenBackWords = (takeBacks: ReadonlyArray<Pick<MatchTakeBack, "kind" | "count">>): string => {
   const counted = A.getSomes(
@@ -1307,8 +1506,11 @@ export const takenBackWords = (takeBacks: ReadonlyArray<Pick<MatchTakeBack, "kin
  * by that entry, however many matches came after it (the confirm lets them all go). It stays small without a cap: one
  * entry per match, field and kind, each naming at most `takenBackRowsNamed` rows.
  *
+ * **Details**
+ *
+ * `withTakeBacks({ kept: draftsEntries, added: takenBackOfMatch({ revision: 13, by, matched, reads, notApplied }) })`
+ *
  * @category combinators
- * @example withTakeBacks({ kept: draftsEntries, added: takenBackOfMatch({ revision: 13, by, matched, reads, notApplied }) })
  */
 export const withTakeBacks = (input: {
   readonly kept: ReadonlyArray<MatchTakeBack>
@@ -1334,15 +1536,17 @@ type MatchPlan = {
  * decision was saved at, which tells one decided again between two tries from one that stood. Both stores write exactly
  * this, in one atomic write.
  *
+ * **Details**
+ *
  * The field's new choice is stamped `at`, the revision the match moves the draft to, when the field reads another
  * column by it. A person picking the column the field already reads (by its heading, or by an earlier pick) changes no
- * column: the choice keeps the stamp it had (0 when a heading read it), no move is added, and nothing is taken back, now
- * or at a later save or confirm of a decision made before (Benjamin, 2026-11-21, "Only when it changes").
+ * column: the choice keeps the stamp it had (0 when a heading read it), no move is added, and nothing is taken back,
+ * now or at a later save or confirm of a decision made before.
  *
  * A stored Replace or Keep-stored on a field matched before moves were kept (`matchedUnkept`) was never judged against
  * that match, and which column it was made on is not stored: the first match that moves the field again takes it back
- * as not known and names it, one made after the old match and unchanged by this one too (Benjamin, 2026-11-21, "Take it
- * back, say so"). From then on the field's moves are kept.
+ * as not known and names it, one made after the old match and unchanged by this one too. From then on the field's moves
+ * are kept.
  *
  * @category getters
  */

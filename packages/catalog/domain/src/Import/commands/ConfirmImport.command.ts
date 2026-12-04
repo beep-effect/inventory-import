@@ -30,12 +30,13 @@ import { containsPlanBoundary, planToken } from "../values/ConfirmPlanHistory.va
 import { Digest } from "../values/Digest.value.ts"
 
 /**
+ * The confirm's plan was built before the import's last change
+ *
  * **Details**
  *
  * `last` is the import's last change: the handler builds the plan again from rows written up to it.
  *
  * @category errors
- * @since 0.0.0
  */
 export class PlanBehind extends Domain.Rejection(
   "PlanBehind",
@@ -44,12 +45,13 @@ export class PlanBehind extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm would do something else than its button said
+ *
  * **Details**
  *
  * The plan's digest is not the screen's: the stored items changed, with no change of this import between.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotWhatWasShown extends Domain.Rejection(
   "NotWhatWasShown",
@@ -58,12 +60,13 @@ export class NotWhatWasShown extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm's outcomes do not add up to the rows in the file
+ *
  * **Details**
  *
  * A confirm also gets it when what it would create, with what is in force already, is more than the file has rows.
  *
  * @category errors
- * @since 0.0.0
  */
 export class CountsDoNotAddUp extends Domain.Rejection(
   "CountsDoNotAddUp",
@@ -72,6 +75,10 @@ export class CountsDoNotAddUp extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm plan expired. Confirm again with a fresh plan.
+ *
+ * **Details**
+ *
  * An unused plan's old command id is fenced. A fresh press stages under a new id.
  *
  * @category errors
@@ -83,6 +90,8 @@ export class ConfirmPlanExpired extends Domain.Rejection(
 ) {}
 
 /**
+ * Confirm the import, naming the last change the screen received and what its button said
+ *
  * **Details**
  *
  * `seen`: the screen has received every change up to this number, its own acts' included. `planAt`: the handler
@@ -91,7 +100,6 @@ export class ConfirmPlanExpired extends Domain.Rejection(
  * and add up to the rows in the file.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "ConfirmImport",
@@ -159,10 +167,37 @@ export type Refusal =
  * outcomes do not add up to the rows, or when what it creates would put more items in force than the file has rows.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

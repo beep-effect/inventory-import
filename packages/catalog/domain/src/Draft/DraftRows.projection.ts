@@ -4,6 +4,8 @@
  * gets one import's inputs at a time and writes them in one batch. Delivery is at
  * least once, so every write carries its event's place and the store writes each place once (decision 18).
  *
+ * **Details**
+ *
  * An act on a group is two events on two streams, the import's `GroupCounted` and the group's `GroupDecided`, and the
  * library orders a key's inputs only as they arrive, so either may come first, and other changes of the import between
  * them. So nothing here is written in the order it came: every input adds facts, each keyed by what it is of, and the
@@ -89,13 +91,14 @@ import { HistoryRow } from "./values/HistoryRow.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
+ * The draft's start, upload Activity and place, its row decisions and history, and what its matches took back
+ *
  * **Details**
  *
  * Every row's decision of an import, its history and what its matches took back, from the import's events and the
  * group acts' rows, one import at a time.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftRows extends Domain.Projection(
   "DraftRows",
@@ -130,7 +133,6 @@ const eventGuards = DraftRowsEvent.guards
  * One input of `DraftRows`: an import's event or a group's rows, the import it is of, and its place.
  *
  * @category models
- * @since 0.0.0
  */
 export type DraftRowsInput = Projection.InputOf<typeof DraftRows>
 
@@ -250,7 +252,35 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  * @category getters
  */
 export const reviewFoldAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { reviewFoldAt } from "./DraftRows.projection.ts"
+   *
+   * const apply = (facts: Parameters<typeof reviewFoldAt>[0], change: Parameters<typeof reviewFoldAt>[1]) => reviewFoldAt(change)(facts)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { reviewFoldAt } from "./DraftRows.projection.ts"
+   *
+   * const apply = (facts: Parameters<typeof reviewFoldAt>[0], change: Parameters<typeof reviewFoldAt>[1]) => reviewFoldAt(facts, change)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>
 } = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => foldAt(factsThrough(facts, change)))
 
@@ -486,9 +516,9 @@ const namedAt = (input: {
 
 /**
  * The "MatchedAColumn" line of a match whose place has passed, with what it took back and who made it: the name the
- * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
- * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
- * columns, or those before it, do not read: no field can be named.
+ * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or "A
+ * former member". None for a match recorded before its fact kept who made it, or whose columns, or those before it, do
+ * not read: no field can be named.
  */
 const matchedLineOf = (input: {
   readonly importId: string
@@ -545,7 +575,6 @@ const matchedLineOf = (input: {
  * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
  * @category getters
- * @since 0.0.0
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
@@ -673,7 +702,6 @@ export const writesOf = (input: {
  * retry the same batch indefinitely.
  *
  * @category layers
- * @since 0.0.0
  */
 export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {

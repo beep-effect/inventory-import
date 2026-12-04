@@ -60,10 +60,12 @@ const isSearch = ViewChange.isAnyOf(["Search"])
  * spelled as the table spells it. One unknown column, operator or value refuses the whole command with a sentence:
  * a view changed in part without saying so would be worse than one not changed.
  *
+ * **Details**
+ *
+ * `checkCommand({ changes: [{ kind: "hide", column: "vendor" }], columns, searchable: false })`
+ * Result.fail("The answer named a column this table does not have (“vendor”), so nothing was changed.")
+ *
  * @category getters
- * @example
- * checkCommand({ changes: [{ kind: "hide", column: "vendor" }], columns, searchable: false })
- * // Result.fail("The answer named a column this table does not have (“vendor”), so nothing was changed.")
  */
 export const checkCommand = (input: {
   readonly changes: ReadonlyArray<ViewChange>
@@ -174,8 +176,6 @@ const yesWords = ["yes", "true", "y"]
  * "only preferred", "only the preferred ones", "only not preferred", "non-preferred": a yes-or-no column named by its
  * heading (or its heading's first words), kept to its yes rows or, after "not" or "non", its no rows. A list column
  * whose values are Yes and No reads the same way. None when no such column has that name.
- *
- * @example flagNamed(columns, "preferred") // O.some({ kind: "filter", column: "preferred", operator: "eq", values: ["true"] })
  */
 const flagNamed: {
   (words: string): (columns: ColumnCatalog) => O.Option<ViewChange>
@@ -227,8 +227,6 @@ const ascending = /\s+(ascending|asc|low to high|smallest first|a to z|oldest fi
 
 /**
  * The text a pattern's first group found in a clause, or none when the clause does not match it.
- *
- * @example groupOf(/^hide (.+)$/)("hide the note") // O.some("the note")
  */
 const groupOf =
   (pattern: RegExp) =>
@@ -312,10 +310,12 @@ const readClause: {
  * Reads a request with the fixed rules: each part joined by "and", a comma or "then" must be one they read, or the
  * whole request is refused with the part they could not read. The answer goes through `checkCommand` like a model's.
  *
+ * **Details**
+ *
+ * `readByRules({ prompt: "Sort by name descending and hide note", columns })`
+ * Result.succeed([{ kind: "sort", column: "name", direction: "desc" }, { kind: "hide", column: "note" }])
+ *
  * @category converting
- * @example
- * readByRules({ prompt: "Sort by name descending and hide note", columns })
- * // Result.succeed([{ kind: "sort", column: "name", direction: "desc" }, { kind: "hide", column: "note" }])
  */
 export const readByRules = (input: {
   readonly prompt: string

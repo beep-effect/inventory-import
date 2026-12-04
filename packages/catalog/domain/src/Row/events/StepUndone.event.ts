@@ -17,13 +17,14 @@ import * as RowState from "../Row.state.ts"
 import { Undone } from "../values/Undone.value.ts"
 
 /**
+ * A row's decision was taken back, and the one under it put back
+ *
  * **Details**
  *
  * `next` goes under the decision put back, with `below` under it. `undo`, `step` and `by` say which change was taken
  * back, in which step and by whom: the row keeps them as its last undo.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "StepUndone",
@@ -84,10 +85,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: RowState.State) => RowState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Row/events/StepUndone.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: RowState.State, e: Event): RowState.State
 } = dual(2, (s: RowState.State, e: Event): RowState.State =>
   !RowState.guards.Decided(s)

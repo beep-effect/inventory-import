@@ -36,16 +36,29 @@ export type TwinParts = {
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
-/** @category models */
+/**
+ * Saved mapping choices, stored as JSON text.
+ *
+ * @category models
+ */
 export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "ChoicesJson",
   description: "Saved mapping choices, stored as JSON text."
 })
 export type ChoicesJson = typeof ChoicesJson.Type
 export declare namespace ChoicesJson {
+  /**
+   * The `ChoicesJson` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
-/** @category constructors */
+/**
+ * Write the confirm activity line from the file name and counts.
+ *
+ * @category constructors
+ */
 export const line = (input: {
   readonly id: string
   readonly organizationId: OrganizationId
@@ -66,12 +79,48 @@ export const line = (input: {
     createdAt: input.at
   })
 
-/** @category predicates */
+/**
+ * Check whether this in-memory confirm still stands.
+ *
+ * @category predicates
+ */
 export const inForce = (confirm: MemConfirm): boolean => O.isNone(confirm.takeBack)
 
-/** @category predicates */
+/**
+ * Check a draft against both its organization and import id.
+ *
+ * @category predicates
+ */
 export const sameDraft: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { sameDraft } from "./memoryState.ts"
+   *
+   * const apply = (organizationId: Parameters<typeof sameDraft>[0], id: Parameters<typeof sameDraft>[1]) => sameDraft(id)(organizationId)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (id: string): (organizationId: OrganizationId) => (entry: MemDraft) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { sameDraft } from "./memoryState.ts"
+   *
+   * const apply = (organizationId: Parameters<typeof sameDraft>[0], id: Parameters<typeof sameDraft>[1]) => sameDraft(organizationId, id)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (organizationId: OrganizationId, id: string): (entry: MemDraft) => boolean
 } = dual(
   2,
@@ -79,13 +128,45 @@ export const sameDraft: {
     entry.organizationId === organizationId && entry.draft.id === id
 )
 
-/** @category combinators */
+/**
+ * Update the draft with the matching organization and import id.
+ *
+ * @category combinators
+ */
 export const mapDraft: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { mapDraft } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof mapDraft>[0], organizationId: Parameters<typeof mapDraft>[1], id: Parameters<typeof mapDraft>[2], change: Parameters<typeof mapDraft>[3]) => mapDraft(organizationId, id, change)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     organizationId: OrganizationId,
     id: string,
     change: (entry: MemDraft) => MemDraft
   ): (state: CatalogState) => CatalogState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { mapDraft } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof mapDraft>[0], organizationId: Parameters<typeof mapDraft>[1], id: Parameters<typeof mapDraft>[2], change: Parameters<typeof mapDraft>[3]) => mapDraft(state, organizationId, id, change)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: CatalogState, organizationId: OrganizationId, id: string, change: (entry: MemDraft) => MemDraft): CatalogState
 } = dual(
   4,
@@ -100,9 +181,41 @@ export const mapDraft: {
   })
 )
 
-/** @category predicates */
+/**
+ * Check whether the organization's import is open for review.
+ *
+ * @category predicates
+ */
 export const isOpen: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { isOpen } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof isOpen>[0], organizationId: Parameters<typeof isOpen>[1], id: Parameters<typeof isOpen>[2]) => isOpen(organizationId, id)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (organizationId: OrganizationId, id: string): (state: CatalogState) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { isOpen } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof isOpen>[0], organizationId: Parameters<typeof isOpen>[1], id: Parameters<typeof isOpen>[2]) => isOpen(state, organizationId, id)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: CatalogState, organizationId: OrganizationId, id: string): boolean
 } = dual(3, (state: CatalogState, organizationId: OrganizationId, id: string): boolean =>
   A.some(state.drafts, (entry) => sameDraft(organizationId, id)(entry) && DraftStatus.is.Open(entry.draft.status))
@@ -117,9 +230,41 @@ type ReadNow = {
 
 // What a judgement's read is checked against now: the organization's items, and the import's created rows and its
 // suggestions, as `createdRows` and the suggestion store's `list` read them.
-/** @category getters */
+/**
+ * Read the current matching and revision of the organization's import.
+ *
+ * @category getters
+ */
 export const readNow: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { readNow } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof readNow>[0], organizationId: Parameters<typeof readNow>[1], importId: Parameters<typeof readNow>[2]) => readNow(organizationId, importId)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (organizationId: OrganizationId, importId: string): (state: CatalogState) => ReadNow
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { readNow } from "./memoryState.ts"
+   *
+   * const apply = (state: Parameters<typeof readNow>[0], organizationId: Parameters<typeof readNow>[1], importId: Parameters<typeof readNow>[2]) => readNow(state, organizationId, importId)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: CatalogState, organizationId: OrganizationId, importId: string): ReadNow
 } = dual(3, (state: CatalogState, organizationId: OrganizationId, importId: string) => ({
   items: A.map(

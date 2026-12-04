@@ -64,6 +64,10 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
 ) {}
 
 /**
+ * An answer or a model trouble supplied to the model twin.
+ *
+ * **Details**
+ *
  * What a twin answers one question with: a value (decoded through the question's schema), or a trouble.
  *
  * @category models
@@ -74,6 +78,11 @@ export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(Scr
 )
 export type ScriptedAnswer = typeof ScriptedAnswer.Type
 export declare namespace ScriptedAnswer {
+  /**
+   * The `ScriptedAnswer` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Answer"; readonly value: unknown }
     | { readonly kind: "Trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
@@ -89,9 +98,37 @@ export interface AnswererShape {
   readonly status: ModelAvailability
   /** One structured answer, decoded through `schema`; a model that cannot answer is an `AiUnavailable`. */
   readonly ask: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     *
+     * const request = (service: AnswererShape, self: Parameters<AnswererShape["ask"]>[0], schema: Parameters<AnswererShape["ask"]>[1]) => service.ask(schema)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     <Sc extends AnswerSchema>(
       schema: Sc
     ): (self: ModelQuestion) => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     *
+     * const request = (service: AnswererShape, self: Parameters<AnswererShape["ask"]>[0], schema: Parameters<AnswererShape["ask"]>[1]) => service.ask(self, schema)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
   }
 }

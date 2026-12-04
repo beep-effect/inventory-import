@@ -25,7 +25,6 @@ import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
  * `TakeBackPreviewStore` over the twins' shared state.
  *
  * @category layers
- * @since 0.0.0
  */
 export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never, CatalogMemoryRef> = Layer.effect(
   TakeBackPreviewStore,
@@ -55,7 +54,6 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
  * `TakeBackPreview.test.ts` does.
  *
  * @category layers
- * @since 0.0.0
  */
 export const takeBackPreviewMemory: Layer.Layer<TakeBackPreviewStore> = TakeBackPreviewStoreMemory.pipe(
   Layer.provide(CatalogMemoryRef.layer)

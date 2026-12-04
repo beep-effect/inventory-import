@@ -15,10 +15,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Level, letGo, noLevel } from "./Level.value.ts"
 
 /**
+ * What lies under a row's decision: nothing, a level let go, or a decision kept in full
+ *
+ * **Details**
+ *
  * What lies under a row's decision.
  *
  * @category models
- * @since 0.0.0
  */
 export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).annotate({
   identifier: "LevelKind",
@@ -26,14 +29,22 @@ export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).annotate({
 })
 export type LevelKind = typeof LevelKind.Type
 export declare namespace LevelKind {
+  /**
+   * The `LevelKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "LetGo" | "Kept"
 }
 
 /**
+ * Nothing under a row's decision
+ *
+ * **Details**
+ *
  * Nothing under a row's decision: it is the row's first.
  *
  * @category models
- * @since 0.0.0
  */
 export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("None") }).annotate({
@@ -42,16 +53,24 @@ export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }
   })
 ) {}
 export declare namespace NoLevel {
+  /**
+   * The `NoLevel` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "None"
   }
 }
 
 /**
+ * A level under a row's decision that was let go
+ *
+ * **Details**
+ *
  * A level that was let go: an undo stops here and says so.
  *
  * @category models
- * @since 0.0.0
  */
 export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("LetGo") }).annotate({
@@ -60,6 +79,11 @@ export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
   })
 ) {}
 export declare namespace LetGo {
+  /**
+   * The `LetGo` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "LetGo"
   }
@@ -69,11 +93,14 @@ export declare namespace LetGo {
 const ChangeFromOne = Level.fields.change.check(S.isGreaterThanOrEqualTo(1))
 
 /**
+ * A decision kept in full under the current one
+ *
+ * **Details**
+ *
  * A decision kept in full under the current one: the change that recorded it (from 1), who made it, in which step,
  * its flags, the matching it was made on, its label and the sizes of its texts.
  *
  * @category models
- * @since 0.0.0
  */
 export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -83,6 +110,11 @@ export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symb
   }).annotate({ identifier: "KeptLevel", description: "A decision kept in full under the current one" })
 ) {}
 export declare namespace KeptLevel {
+  /**
+   * The `KeptLevel` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Kept"
     readonly change: number
@@ -102,13 +134,17 @@ export declare namespace KeptLevel {
  * What lies under a row's decision, as a union read with its own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const LevelState = LevelKind.mapMembers(() => Tuple.make(NoLevel, LetGo, KeptLevel)).pipe(
   S.toTaggedUnion("kind")
 )
 export type LevelState = typeof LevelState.Type
 export declare namespace LevelState {
+  /**
+   * The `LevelState` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = NoLevel.Encoded | LetGo.Encoded | KeptLevel.Encoded
 }
 
@@ -198,17 +234,18 @@ declare namespace KeptFields {
 }
 
 /**
+ * A row's level read as nothing under, a level let go, or a decision kept in full
+ *
+ * **Details**
+ *
  * A level as a row keeps it, read as what lies under the decision, and written back as the same fields: `noLevel` is
  * nothing, `LetGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
  * change of 0 or -1 with texts, a change below -1) is refused.
  *
- * **Details**
- *
  * The stored and sent level keeps its fields. The model's lock reads `under.change` as 0, -1 or a change as written:
- * family B of step 9 of schema-and-unions moves those bodies to this union.
+ * family B moves those bodies to this union.
  *
  * @category models
- * @since 0.0.0
  */
 export const LevelStateFromLevel = S.Union([
   NoLevelFields.pipe(
@@ -235,5 +272,10 @@ export const LevelStateFromLevel = S.Union([
 })
 export type LevelStateFromLevel = typeof LevelStateFromLevel.Type
 export declare namespace LevelStateFromLevel {
+  /**
+   * The `LevelStateFromLevel` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Level.Encoded
 }

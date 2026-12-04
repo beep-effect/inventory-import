@@ -19,12 +19,13 @@ import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
 /**
+ * The import has items in force, so it is not removed
+ *
  * **Details**
  *
  * Items it created are in force, or a confirm of it was not taken back: it stays with them.
  *
  * @category errors
- * @since 0.0.0
  */
 export class HasItemsInForce extends Domain.Rejection(
   "HasItemsInForce",
@@ -33,6 +34,8 @@ export class HasItemsInForce extends Domain.Rejection(
 ) {}
 
 /**
+ * Remove an open import with nothing in force, naming its last change
+ *
  * **Details**
  *
  * `seen` is the last change the sender's screen received.
@@ -43,7 +46,6 @@ export class HasItemsInForce extends Domain.Rejection(
  * a confirmed import closes it, so it is opened again first.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RemoveImport",
@@ -81,10 +83,37 @@ export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
  * `HasItemsInForce` when an item it created is in force or a confirm of it stands.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

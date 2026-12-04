@@ -16,10 +16,13 @@ import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
+ * A file was staged for review
+ *
+ * **Details**
+ *
  * A file was staged for review, with its name, row count and columns matched by heading.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportStaged",
@@ -58,10 +61,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (_: ImportState.State, e: Event): ImportState.State => {
   const history = ConfirmPlanHistory.make({ accepted: "", fenced: "" })

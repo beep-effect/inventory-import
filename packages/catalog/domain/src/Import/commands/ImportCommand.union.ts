@@ -22,6 +22,8 @@ import * as StageImport from "./StageImport.command.ts"
 import * as TakeBackImport from "./TakeBackImport.command.ts"
 
 /**
+ * A command the import itself decides
+ *
  * **Details**
  *
  * The cases are told by `_tag`. A decision's commands are not in it: they act on the import, but a decision decides
@@ -41,7 +43,6 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const ImportCommand = S.Union([
   StageImport.Command,
@@ -59,6 +60,11 @@ export const ImportCommand = S.Union([
   .pipe(S.toTaggedUnion("_tag"))
 export type ImportCommand = typeof ImportCommand.Type
 export declare namespace ImportCommand {
+  /**
+   * The `ImportCommand` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "StageImport"

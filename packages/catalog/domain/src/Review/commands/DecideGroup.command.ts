@@ -41,12 +41,13 @@ import { GroupPatches } from "../values/GroupPatches.value.ts"
 import { GroupRows } from "../values/GroupRows.value.ts"
 
 /**
+ * A group was already decided under this step
+ *
  * **Details**
  *
  * A step decides one group, once.
  *
  * @category errors
- * @since 0.0.0
  */
 export class StepTaken extends Domain.Rejection(
   "StepTaken",
@@ -55,6 +56,8 @@ export class StepTaken extends Domain.Rejection(
 ) {}
 
 /**
+ * Decide a group of rows as one act, from a screen that has every change of the import
+ *
  * **Details**
  *
  * `seen`: the screen has received every change of the import up to this number. `opening`: how many times the import
@@ -62,7 +65,6 @@ export class StepTaken extends Domain.Rejection(
  * rows, and what the act does to each; `count`: how many rows that is.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "DecideGroup",
@@ -92,6 +94,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DecideGroup"
     readonly importId: string
@@ -141,10 +148,37 @@ export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
  * group in force as `under`.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -201,6 +235,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToGroup

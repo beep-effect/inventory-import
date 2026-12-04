@@ -15,19 +15,20 @@ import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
- * The import was taken back. Of the items its confirms created: how many were removed, and kept because someone
- * changed them. Of the replacements they made (a count of replacements, as the confirms said them, not of items):
- * how many were put back, and kept for the same reason. These are the counts read at the press: what the take-back's
- * walk of the items then did is `ItemsTakenBack` (Benjamin, 2026-11-30, "the take-back's numbers are what its walk did").
+ * The import was taken back: what was removed, put back and kept
  *
  * **Details**
+ *
+ * The import was taken back. Of the items its confirms created: how many were removed, and kept because someone changed
+ * them. Of the replacements they made (a count of replacements, as the confirms said them, not of items): how many were
+ * put back, and kept for the same reason. These are the counts read at the press: what the take-back's walk of the
+ * items then did is `ItemsTakenBack`.
  *
  * `since` is the change of the take-back before this one, 0 when there was none: the confirms this take-back reverses
  * are the ones made after it, and its walk reads only their replacements. It is an optional key on the wire (decision
  * 35), read as 0 on an event stored before it.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportTakenBack",
@@ -85,10 +86,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

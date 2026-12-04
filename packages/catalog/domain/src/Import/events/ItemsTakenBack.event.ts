@@ -14,17 +14,18 @@ import * as ImportState from "../Import.state.ts"
 import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
 
 /**
- * The walk of the take-back numbered `takeBack` went through every item its confirms created and replaced: what it
- * removed, put back and kept, and the row of each one it kept (Benjamin, 2026-11-30: the take-back's numbers are what
- * its walk did). It names no change of its own, so no screen that has every change is left behind by it.
+ * A take-back's items were walked: what was removed, put back and kept
  *
  * **Details**
+ *
+ * The walk of the take-back numbered `takeBack` went through every item its confirms created and replaced: what it
+ * removed, put back and kept, and the row of each one it kept. It names no change of its own, so no screen that has
+ * every change is left behind by it.
  *
  * `by` is the member who took the import back: the walk acts as them. Named `ItemsTakenBack` as `ItemsWritten` is
  * named: the confirm's items written, the take-back's items taken back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ItemsTakenBack",
@@ -37,6 +38,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends TakeBackWalk.Encoded {
     readonly _tag: "ItemsTakenBack"
     readonly takeBack: Change.Encoded
@@ -52,7 +58,7 @@ export declare namespace Event {
  * A taken-back import holds what the walk removed and kept, and what it kept stays in force. An import opened again
  * with no confirm since holds what the walk kept in force. An import confirmed again since only marks the walk
  * recorded: its count in force now holds that confirm's items too, and stays as it is (that case needs a confirm sent
- * while the walk runs, which is Benjamin's to allow or refuse). Any other state is left as it was.
+ * while the walk runs). Any other state is left as it was.
  *
  * **Example** (The walk kept one more item than the press counted)
  *
@@ -103,10 +109,37 @@ export declare namespace Event {
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.TakenBack(s)

@@ -22,6 +22,8 @@ import { Step } from "../../values/Step.value.ts"
 import { DraftStanding } from "./DraftStanding.value.ts"
 
 /**
+ * One thing an import's events said that its rows are read from
+ *
  * **Details**
  *
  * One thing an import's events said that `DraftRows` reads its rows from, told by `_tag`. Each is keyed by what it is
@@ -37,7 +39,6 @@ import { DraftStanding } from "./DraftStanding.value.ts"
  * - `Stood`: where the import stood from `change` on.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftFact = S.TaggedUnion({
   Matched: {
@@ -106,8 +107,23 @@ export const DraftFact = S.TaggedUnion({
 }).annotate({ description: "One thing an import's events said that its rows are read from" })
 export type DraftFact = typeof DraftFact.Type
 export declare namespace DraftFact {
+  /**
+   * A column match recorded on the import.
+   *
+   * @category models
+   */
   export type Matched = Extract<DraftFact, { readonly _tag: "Matched" }>
+  /**
+   * A column match recorded on the import.
+   *
+   * @category models
+   */
   export namespace Matched {
+    /**
+     * The `Matched` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Matched"
       readonly matching: number
@@ -117,8 +133,23 @@ export declare namespace DraftFact {
       readonly byName?: string
     }
   }
+  /**
+   * A decision made on one row.
+   *
+   * @category models
+   */
   export type Own = Extract<DraftFact, { readonly _tag: "Own" }>
+  /**
+   * A decision made on one row.
+   *
+   * @category models
+   */
   export namespace Own {
+    /**
+     * The `Own` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Own"
       readonly row: string
@@ -134,8 +165,23 @@ export declare namespace DraftFact {
       readonly flags: string
     }
   }
+  /**
+   * A decision made on a group of rows.
+   *
+   * @category models
+   */
   export type Group = Extract<DraftFact, { readonly _tag: "Group" }>
+  /**
+   * A decision made on a group of rows.
+   *
+   * @category models
+   */
   export namespace Group {
+    /**
+     * The `Group` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Group"
       readonly step: string
@@ -148,16 +194,46 @@ export declare namespace DraftFact {
       readonly rows: string
     }
   }
+  /**
+   * A decision that was taken back.
+   *
+   * @category models
+   */
   export type Undone = Extract<DraftFact, { readonly _tag: "Undone" }>
+  /**
+   * A decision that was taken back.
+   *
+   * @category models
+   */
   export namespace Undone {
+    /**
+     * The `Undone` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Undone"
       readonly step: string
       readonly change: number
     }
   }
+  /**
+   * A row or group act recorded on the import.
+   *
+   * @category models
+   */
   export type Counted = Extract<DraftFact, { readonly _tag: "Counted" }>
+  /**
+   * A row or group act recorded on the import.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly change: number
@@ -165,14 +241,34 @@ export declare namespace DraftFact {
       readonly redoes?: number
     }
   }
+  /**
+   * The standing of an act as recorded on the import.
+   *
+   * @category models
+   */
   export type Stood = Extract<DraftFact, { readonly _tag: "Stood" }>
+  /**
+   * The standing of an act as recorded on the import.
+   *
+   * @category models
+   */
   export namespace Stood {
+    /**
+     * The `Stood` shape as it is encoded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stood"
       readonly change: number
       readonly standing: DraftStanding.Encoded
     }
   }
+  /**
+   * The `DraftFact` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Matched.Encoded | Own.Encoded | Group.Encoded | Undone.Encoded | Counted.Encoded | Stood.Encoded
 }
 

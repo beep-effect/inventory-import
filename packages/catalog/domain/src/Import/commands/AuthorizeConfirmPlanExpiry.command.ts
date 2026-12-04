@@ -22,6 +22,10 @@ import * as ConfirmPlanFenced from "../events/ConfirmPlanFenced.event.ts"
 import { containsPlanBoundary, isUnrecordedPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
+ * Keep a plan with an accepted reference, or remove the unused plan fenced by the import
+ *
+ * **Details**
+ *
  * The only two affirmative answers the sweep accepts.
  *
  * @category models
@@ -31,10 +35,19 @@ export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).ann
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = { readonly _tag: "KeepAccepted" } | { readonly _tag: "FencedUnused" }
 }
 
 /**
+ * Authorize deletion only if this import never accepted the plan
+ *
+ * **Details**
+ *
  * Internal command to fence an unused confirm id or keep a referenced plan.
  *
  * @category models
@@ -52,6 +65,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AuthorizeConfirmPlanExpiry"
     readonly importId: ImportKey.Encoded
@@ -67,7 +85,35 @@ type Decision = Effect.Effect<ReadonlyArray<ConfirmPlanFenced.Event>, ImportNotF
  * @category combinators
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], command: Parameters<typeof decide>[1]) => decide(command)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (command: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   *
+   * const apply = (state: Parameters<typeof decide>[0], command: Parameters<typeof decide>[1]) => decide(state, command)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportState.State, command: Command): Decision
 } = dual(
   2,
@@ -92,7 +138,35 @@ export const decide: {
  * @category getters
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   *
+   * const apply = (state: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (events: ReadonlyArray<unknown>): (state: ImportState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   *
+   * const apply = (state: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(state, events)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }
 } = dual(2, (_state: ImportState.State, events: ReadonlyArray<unknown>) => ({
   outcome: A.some(events, S.is(ConfirmPlanFenced.Event))

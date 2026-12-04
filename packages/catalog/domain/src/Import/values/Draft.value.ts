@@ -23,11 +23,14 @@ import { TakenBackJson } from "./TakenBackJson.value.ts"
 const head = StagedHead.pipe(S.toType, S.Option)
 
 /**
+ * A draft's staged head, or none when it was staged with none
+ *
+ * **Details**
+ *
  * A draft's stored head, read as an Option: `''` is a draft whose upload was gone when it was staged, any other text
  * is the staged head's JSON. One member a case, as `optionalPart` reads a stored part.
  *
  * @category models
- * @since 0.0.0
  */
 export const DraftHead = S.Union([
   S.Literal("").pipe(
@@ -45,11 +48,16 @@ export const DraftHead = S.Union([
 ]).annotate({ identifier: "DraftHead", description: "A draft's staged head, or none when it was staged with none" })
 export type DraftHead = typeof DraftHead.Type
 export declare namespace DraftHead {
+  /**
+   * The `DraftHead` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * An import as stored, without its rows.
+ * An import as stored, without its rows
  *
  * @category models
  */
@@ -95,6 +103,11 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     })
 }
 export declare namespace Draft {
+  /**
+   * The `Draft` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string

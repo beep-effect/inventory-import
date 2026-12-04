@@ -14,10 +14,13 @@ import * as ItemState from "../Item.state.ts"
 import { Fields, Version } from "../ItemText.schema.ts"
 
 /**
+ * A take-back put back the record an import's replace had put aside
+ *
+ * **Details**
+ *
  * A take-back put back what the import's replace had put aside: the record and the version from before it.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ItemRestored",
@@ -34,10 +37,37 @@ export class Event extends Domain.Event(
  * left as it was.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ItemState.State) => ItemState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ItemState.State, e: Event): ItemState.State
 } = dual(2, (s: ItemState.State, e: Event): ItemState.State =>
   ItemState.guards.Stored(s)

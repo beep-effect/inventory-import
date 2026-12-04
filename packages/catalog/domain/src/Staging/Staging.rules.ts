@@ -28,7 +28,11 @@ import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 // Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
 // is not thrown here, and reaches the checks it reached before.
 const unchecked = { disableChecks: true } as const
-/** @category getters */
+/**
+ * Prepare the chosen sheet for matching and row review.
+ *
+ * @category getters
+ */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   // Staged before `stagingProblem` reads it, so its bounds are that check's to refuse, in words.
@@ -70,8 +74,6 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
  * were read), then the notes on a number format Excel shows another way, which a workbook can have thousands of. One more note says how many were not
  * kept. It is a warning when a warning was among them, so the person is shown it on the Review step; else it is
  * information, as the notes it counts were.
- *
- * @example keptNotes(notes).length // at most maxNotes
  */
 const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   const staged = A.map(notes, (note) =>
@@ -132,9 +134,12 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  * the reader asks before anything is sent, the server asks again when an upload begins (before any row arrives) and
  * once more when it finishes, and the words are the same wherever it is refused.
  *
+ * **Details**
+ *
+ * `stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })`
+ * O.some of the problem '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
+ *
  * @category getters
- * @example stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })
- * // O.some of the problem '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
  */
 export const stagingProblem = (input: {
   readonly fileName: string
@@ -151,13 +156,16 @@ export const stagingProblem = (input: {
 }
 
 /**
- * The reader's Notes the person is shown on the Review step before they import: the warnings. A warning says the
- * reader could not take the file at its word (a cell it could not read, a quote in an odd place, a hidden sheet
- * with data); an information Note says how the file was read and stays behind the Activity button. Benjamin's
- * decision "where a reader's warning shows": the rows' outcomes and counts are not changed by a warning.
+ * The reader's Notes the person is shown on the Review step before they import: the warnings. A warning says the reader
+ * could not take the file at its word (a cell it could not read, a quote in an odd place, a hidden sheet with data); an
+ * information Note says how the file was read and stays behind the Activity button. the rows' outcomes and counts are
+ * not changed by a warning.
+ *
+ * **Details**
+ *
+ * `readerWarnings({ notes: [{ kind: "Delimiter", level: "Info", message: "Columns are separated by tabs.", rows: [] }] })` gives `[]`.
  *
  * @category getters
- * @example readerWarnings({ notes: [{ kind: "Delimiter", level: "Info", message: "Columns are separated by tabs.", rows: [] }] }) // []
  */
 export const readerWarnings = (table: Pick<StagedTable, "notes">): ReadonlyArray<StagedTable["notes"][number]> =>
   A.filter(table.notes, isWarning)

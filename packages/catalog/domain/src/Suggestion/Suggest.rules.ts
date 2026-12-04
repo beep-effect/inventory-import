@@ -84,6 +84,10 @@ const open: {
 )
 
 /**
+ * Open questions about one import, sent to the model.
+ *
+ * **Details**
+ *
  * The questions and allowed categories sent to the suggestion model.
  *
  * @category models
@@ -101,6 +105,11 @@ export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: uni
 ) {}
 
 export declare namespace SuggestDigest {
+  /**
+   * The `SuggestDigest` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowsWithoutName: ReadonlyArray<{
       readonly rowNumber: number
@@ -206,6 +215,10 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
   )
 
 /**
+ * A model suggestion the guard turned down, and why.
+ *
+ * **Details**
+ *
  * One answer the guard turned down, and why, in a sentence.
  *
  * @category models
@@ -217,6 +230,11 @@ export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }
   })
 ) {}
 export declare namespace Refused {
+  /**
+   * The `Refused` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly what: string
     readonly why: string
@@ -245,6 +263,10 @@ class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique s
 ) {}
 
 /**
+ * A checked suggestion before storage.
+ *
+ * **Details**
+ *
  * A checked suggestion before it receives its storage identity.
  *
  * @category models
@@ -257,6 +279,11 @@ export const ProposedSuggestion = SuggestionKind.mapMembers(() =>
 )
 export type ProposedSuggestion = typeof ProposedSuggestion.Type
 export declare namespace ProposedSuggestion {
+  /**
+   * The `ProposedSuggestion` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | Omit<Suggestion.Name.Encoded, "id">
     | Omit<Suggestion.Category.Encoded, "id">
@@ -271,10 +298,12 @@ const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMa
  * nothing reads, for a field that has none. The confidence is set here from the file's rows and is never above
  * medium: a model's own rating is not asked for and would not be used. The basis is counted here too.
  *
+ * **Details**
+ *
+ * `guard({ source, answer: { names: [], categories: [{ rowNumber: 40, category: "widgets" }], columns: [] }, by: suggestedByModel("m") })`
+ * { suggestions: [], refused: [{ what: 'Category "widgets" for row 40', why: "It is not one of the 5 categories." }] }
+ *
  * @category getters
- * @example
- * guard({ source, answer: { names: [], categories: [{ rowNumber: 40, category: "widgets" }], columns: [] }, by: suggestedByModel("m") })
- * // { suggestions: [], refused: [{ what: 'Category "widgets" for row 40', why: "It is not one of the 5 categories." }] }
  */
 export const guard = (input: {
   readonly source: SuggestSource
@@ -464,9 +493,12 @@ export const suggestLines = (input: {
  * matched no field while a field still has no column (the one thing a suggestion can do about a heading). A file
  * whose every field has a column is not offered it for a column nobody reads: there would be nothing to suggest.
  *
+ * **Details**
+ *
+ * `offersSuggestions({ cannot: 0, mapping, unusedColumns: [{ index: 1, letter: "B", label: "Min level", filled: 16 }] })`
+ * true when `mapping` has a field with no column
+ *
  * @category predicates
- * @example offersSuggestions({ cannot: 0, mapping, unusedColumns: [{ index: 1, letter: "B", label: "Min level", filled: 16 }] })
- * // true when `mapping` has a field with no column
  */
 export const offersSuggestions = (
   review: Pick<Review, "mapping" | "unusedColumns"> & { readonly cannot: number }

@@ -20,7 +20,6 @@ import { Undone } from "./values/Undone.value.ts"
  * The flags of a row with nothing decided: an act that says it on such a row changes nothing.
  *
  * @category constants
- * @since 0.0.0
  */
 export const NO_DECISION = "{}"
 
@@ -31,12 +30,13 @@ const reached = {
 }
 
 /**
+ * A row no act has reached
+ *
  * **Details**
  *
  * It holds the last undo the row took, none, so a decision carries it on.
  *
  * @category models
- * @since 0.0.0
  */
 export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -45,6 +45,11 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
   }).annotate({ description: "A row no act has reached" })
 ) {}
 export declare namespace Untouched {
+  /**
+   * The `Untouched` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Untouched"
     readonly undone: Undone.Encoded
@@ -52,8 +57,9 @@ export declare namespace Untouched {
 }
 
 /**
+ * A row whose only decision was taken back
+ *
  * @category models
- * @since 0.0.0
  */
 export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -63,6 +69,11 @@ export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symb
   }).annotate({ description: "A row whose only decision was taken back" })
 ) {}
 export declare namespace Undecided {
+  /**
+   * The `Undecided` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Undecided"
     readonly importId: ImportKey.Encoded
@@ -83,6 +94,8 @@ const decidedFields = {
 }
 
 /**
+ * A row that holds a decision
+ *
  * **Details**
  *
  * It holds the decision under the current one in full, as `under`, and the ones below that sealed into one text, as
@@ -90,7 +103,6 @@ const decidedFields = {
  * The codec fills in the length when reading a snapshot written before the field existed.
  *
  * @category models
- * @since 0.0.0
  */
 export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
   S.Struct({ ...decidedFields, belowSize: S.OptionFromOptionalKey(decidedFields.belowSize) }).pipe(
@@ -105,6 +117,11 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
   )
 ) {}
 export declare namespace Decided {
+  /**
+   * The `Decided` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Decided"
     readonly importId: ImportKey.Encoded
@@ -123,6 +140,8 @@ export declare namespace Decided {
 }
 
 /**
+ * What one row of an import's review holds
+ *
  * **Details**
  *
  * A row holds nothing yet, nothing again after an undo, or a decision with the one under it in full and the ones below
@@ -130,7 +149,6 @@ export declare namespace Decided {
  * is there so a decision carries it on without asking which case it replaces).
  *
  * @category models
- * @since 0.0.0
  */
 export const State = S.Union([Untouched, Undecided, Decided]).pipe(
   S.annotate({ description: "What one row of an import's review holds" }),
@@ -138,27 +156,29 @@ export const State = S.Union([Untouched, Undecided, Decided]).pipe(
 )
 export type State = typeof State.Type
 export declare namespace State {
+  /**
+   * The `State` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Untouched.Encoded | Undecided.Encoded | Decided.Encoded
 }
 /**
  * The guards of `State`, one per case: the file read as a namespace reads as the state does.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const guards = State.guards
 /**
  * The schemas of `State`'s cases, by status.
  *
  * @category models
- * @since 0.0.0
  */
 export const cases = State.cases
 /**
  * Whether a state is any of the cases named.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const isAnyOf = State.isAnyOf
 
@@ -177,16 +197,14 @@ export const isAnyOf = State.isAnyOf
  * ```
  *
  * @category converting
- * @since 0.0.0
  */
 export const onItsMatching = (decision: { readonly flags: string; readonly madeOn: number }): string =>
   `${decision.madeOn}:${decision.flags}`
 
 /**
  * Taking these flags on this matching would leave the row as it is: it holds them already, made on the same matching,
- * or it holds nothing and they decide nothing. Such an act records nothing, whoever decided what is there (Benjamin,
- * 2026-11-19: "Answer says 'no change'"). The same text made again on a newer matching is a change: the row's
- * decision is then on the matching now.
+ * or it holds nothing and they decide nothing. Such an act records nothing, whoever decided what is there. The same
+ * text made again on a newer matching is a change: the row's decision is then on the matching now.
  *
  * **Example** (No change, and a change)
  *
@@ -218,7 +236,6 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const leavesAsItIs = (act: { readonly row: State; readonly flags: string; readonly madeOn: number }): boolean =>
   State.guards.Decided(act.row) ? onItsMatching(act.row) === onItsMatching(act) : act.flags === NO_DECISION
@@ -256,7 +273,6 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const sawIt = (act: { readonly row: State; readonly command: { readonly saw: number } }): boolean =>
   State.guards.Decided(act.row) ? act.command.saw === act.row.change : act.command.saw === 0
@@ -294,7 +310,6 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const holdsThisAct = (act: {
   readonly row: State
@@ -330,7 +345,6 @@ export const holdsThisAct = (act: {
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const tookThisUndo = (act: {
   readonly row: State
@@ -344,7 +358,6 @@ export const tookThisUndo = (act: {
  * On a decided row, the size of `by` that the decision under the current one keeps is that text's length.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s) || s.under.bySize === s.under.by.length
 
@@ -352,7 +365,6 @@ export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s)
  * On a decided row, the size of `step` that the decision under the current one keeps is that text's length.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheSizeOfStepIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.stepSize === s.under.step.length
@@ -361,7 +373,6 @@ export const TheSizeOfStepIsTrue = (s: State): boolean =>
  * On a decided row, the size of `flags` that the decision under the current one keeps is that text's length.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.flagsSize === s.under.flags.length
@@ -370,7 +381,6 @@ export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
  * On a decided row, the size of `label` that the decision under the current one keeps is that text's length.
  *
  * @category properties
- * @since 0.0.0
  */
 export const TheSizeOfLabelIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.labelSize === s.under.label.length

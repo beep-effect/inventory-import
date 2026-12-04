@@ -9,10 +9,13 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 /**
+ * Where an event is in its item's stream: what makes each write happen once
+ *
+ * **Details**
+ *
  * Where an event is in its item's stream: the stream and the event's number in it. A write is made once for each.
  *
  * @category models
- * @since 0.0.0
  */
 export class WritePlace extends S.Opaque<WritePlace, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -23,6 +26,11 @@ export class WritePlace extends S.Opaque<WritePlace, { readonly brand: unique sy
   }).annotate({ description: "Where an event is in its item's stream: what makes each write happen once" })
 ) {}
 export declare namespace WritePlace {
+  /**
+   * The `WritePlace` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stream: string
     readonly seq: number
@@ -30,11 +38,14 @@ export declare namespace WritePlace {
 }
 
 /**
+ * The mark a write leaves: its event's stream and number
+ *
+ * **Details**
+ *
  * The mark a write leaves, as the marker row is keyed: its event's stream, a `:` and the event's number. Read into the
  * place it names, and written back as the same text; a stream may hold a `:` of its own (a SKU's key can).
  *
  * @category models
- * @since 0.0.0
  */
 export const WriteMark = S.TemplateLiteralParser([
   S.String.check(S.isMinLength(1)),
@@ -52,5 +63,10 @@ export const WriteMark = S.TemplateLiteralParser([
 )
 export type WriteMark = typeof WriteMark.Type
 export declare namespace WriteMark {
+  /**
+   * The `WriteMark` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = `${string}:${string}`
 }

@@ -7,6 +7,8 @@
  * form-only rule with one reading (spaces, capitals, a "$", yes for true), which is listed as a change, counted in
  * `fixed` and undone by one decision.
  *
+ * **Details**
+ *
  * Each rule is one kind of problem (`problemKinds`), one check (`fault`) and at most one proposal (`proposeFor`).
  *
  * @packageDocumentation
@@ -79,10 +81,44 @@ import { RowItem } from "./values/RowItem.value.ts"
 import { RowPart } from "./values/RowPart.value.ts"
 import { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
-export { ProblemKindId, problemKinds } from "./values/ProblemKindId.value.ts"
-export { Proposal } from "./values/Proposal.value.ts"
-export { RowItem } from "./values/RowItem.value.ts"
-export { RowPart } from "./values/RowPart.value.ts"
+export {
+  /**
+   * The stable identifier of a kind of review problem.
+   *
+   * @category models
+   */
+  ProblemKindId,
+  /**
+   * The kinds of review problem in their declared order.
+   *
+   * @category constants
+   */
+  problemKinds
+} from "./values/ProblemKindId.value.ts"
+export {
+  /**
+   * A change the review can offer for a row.
+   *
+   * @category models
+   */
+  Proposal
+} from "./values/Proposal.value.ts"
+export {
+  /**
+   * The review's RowItem record.
+   *
+   * @category models
+   */
+  RowItem
+} from "./values/RowItem.value.ts"
+export {
+  /**
+   * The position and source label of an item within a multi-item row.
+   *
+   * @category models
+   */
+  RowPart
+} from "./values/RowPart.value.ts"
 
 /**
  * Whether the rules' form-only fixes (spaces round a SKU or a name, "bx" for BX, a "$" before a cost, yes for true,
@@ -97,10 +133,12 @@ export const ruleFixes: RuleFixMode = "Apply"
  * Where an item is, as a sentence names it after "row": the row's number, and the file's word for the item when
  * the row holds several. A row that is one item reads as it always did.
  *
+ * **Details**
+ *
+ * `rowPlace({ rowNumber: 8, label: O.none() })` gives `"8"`.
+ * `rowPlace({ rowNumber: 8, label: O.some("Feb") })` gives `"8 · Feb"`.
+ *
  * @category formatting
- * @example
- * rowPlace({ rowNumber: 8, label: O.none() }) // "8"
- * rowPlace({ rowNumber: 8, label: O.some("Feb") }) // "8 · Feb"
  */
 export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.Option<string> }): string =>
   O.match(O.filter(input.label, Str.isNonEmpty), {
@@ -138,8 +176,8 @@ export type ItemsOfRow = (input: {
 export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
 
 /**
- * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the
- * server both review with it (the server through `ItemsOfRow` in `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, which defaults to it).
+ * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the server
+ * both review with it (the server through `ItemsOfRow` in `ItemsOfRow`, which defaults to it).
  *
  * @category constants
  */
@@ -160,6 +198,10 @@ export const noHistory: {
 const isItemName = S.is(ItemFields.fields.name)
 
 /**
+ * The review's Problem record.
+ *
+ * **Details**
+ *
  * Why a row is not ready, in words for the person.
  *
  * @category models
@@ -178,6 +220,11 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
   }).annotate({ identifier: "Problem", description: "The review's Problem record." })
 ) {}
 export declare namespace Problem {
+  /**
+   * The `Problem` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: ProblemKindId.Encoded
     /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
@@ -206,10 +253,19 @@ export declare namespace Problem {
 export const RowOutcome = ReviewOutcome
 export type RowOutcome = ReviewOutcome
 export declare namespace RowOutcome {
+  /**
+   * The `RowOutcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = ReviewOutcome.Encoded
 }
 
 /**
+ * The review's StoredDifference record.
+ *
+ * **Details**
+ *
  * One field where the stored item and the file's row say different things, each as the text a cell would hold.
  *
  * @category models
@@ -222,6 +278,11 @@ export class StoredDifference extends S.Opaque<StoredDifference, { readonly bran
   }).annotate({ identifier: "StoredDifference", description: "The review's StoredDifference record." })
 ) {}
 export declare namespace StoredDifference {
+  /**
+   * The `StoredDifference` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     readonly stored: string
@@ -232,9 +293,12 @@ export declare namespace StoredDifference {
 /**
  * One field where Items and the file differ, in words: the value Items holds beside the file's.
  *
+ * **Details**
+ *
+ * `differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })`
+ * "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ *
  * @category formatting
- * @example differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })
- * // "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
  */
 export const differenceLine = (difference: {
   readonly field: Field
@@ -283,11 +347,38 @@ const shownSide = (input: { readonly field: Field; readonly text: string; readon
  * No. Dates, names and the rest read as they are. The review still compares the plain text (`differences`).
  *
  * @category combinators
- * @example shownDifferences([{ field: "unitCost", stored: "9.5", file: "8.03" }], "EA")
- * // [{ field: "unitCost", stored: "$9.50", file: "$8.03" }]
  */
 export const shownDifferences: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+   *
+   * shownDifferences("EA")([])
+   * // => []
+   * ```
+   */
   (fileUom: string): (differences: ReadonlyArray<StoredDifference>) => ReadonlyArray<StoredDifference>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Show the two costs as currency)
+   *
+   * ```ts
+   * import { StoredDifference, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+   *
+   * const costs = [StoredDifference.make({ field: "unitCost", stored: "9.5", file: "8.03" })]
+   * const [difference] = shownDifferences(costs, "EA")
+   *
+   * difference?.stored
+   * // => "$9.50"
+   * difference?.file
+   * // => "$8.03"
+   * ```
+   */
   (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference>
 } = dual(2, (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference> => {
   // Items' unit is the file's unless the unit of measure is one of the differences.
@@ -376,6 +467,10 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
 ) {}
 
 /**
+ * One item of the file as the review reads it.
+ *
+ * **Details**
+ *
  * One item of the file, with the fields allowed by its review outcome.
  *
  * @category models
@@ -451,10 +546,19 @@ export declare namespace ReviewedRow {
     readonly status: "Already"
     readonly update: false
   }
+  /**
+   * The `ReviewedRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Ready | Decision | Cannot | Out | Already
 }
 
 /**
+ * The review's UnitTotal record.
+ *
+ * **Details**
+ *
  * A quantity added up in one unit of measure: totals never add different units.
  *
  * @category models
@@ -466,6 +570,11 @@ export class UnitTotal extends S.Opaque<UnitTotal, { readonly brand: unique symb
   }).annotate({ identifier: "UnitTotal", description: "The review's UnitTotal record." })
 ) {}
 export declare namespace UnitTotal {
+  /**
+   * The `UnitTotal` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly unit: string
     readonly quantity: number
@@ -473,6 +582,10 @@ export declare namespace UnitTotal {
 }
 
 /**
+ * The review's Review record.
+ *
+ * **Details**
+ *
  * The whole review of one file.
  *
  * @category models
@@ -499,6 +612,11 @@ export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>(
   }).annotate({ identifier: "Review", description: "The review's Review record." })
 ) {}
 export declare namespace Review {
+  /**
+   * The `Review` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mapping: ReadonlyArray<ColumnMatch.Encoded>
     /** The file's columns no field reads ("Internal Notes"), each with how many rows hold a value. Never stored. */
@@ -584,6 +702,10 @@ const typedValue: {
 type Rival = { readonly id: string; readonly place: ReturnType<typeof placeOf>; readonly same: boolean }
 
 /**
+ * Where a row that shares its SKU with others stands, from its own decision alone
+ *
+ * **Details**
+ *
  * Where one of the rows that share a SKU stands, from its own decision alone: left out by the person; kept over the
  * others; decided on purpose some other way (a typed value, or an answer on a stored item); or undecided, which is
  * also a row whose only decisions are fixes accepted, by a person or with a group, whenever they were accepted.
@@ -596,14 +718,22 @@ export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecide
 })
 export type RivalStanding = typeof RivalStanding.Type
 export declare namespace RivalStanding {
+  /**
+   * The `RivalStanding` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "LeftOut" | "Kept" | "Decided" | "Undecided"
 }
 
 /**
  * A row's standing among the rows that share its SKU.
  *
+ * **Details**
+ *
+ * `standingOf(decisionFromFlags({ accepted: ["uom"] }))` gives `"Undecided": an accepted fix is no decision on the row`.
+ *
  * @category getters
- * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "Undecided": an accepted fix is no decision on the row
  */
 export const standingOf = (decision: RowDecision): RivalStanding =>
   RowPlace.guards.LeftOut(decision.place)
@@ -622,10 +752,15 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
  * keep at all every row still in the file waits. `contenders` are the rivals this row still has to be told from; a
  * row with none is settled. A row the person left out is not asked about: the caller counts it out.
  *
+ * **Details**
+ *
+ * `amongRivals({ own: "Undecided", rivals: [{ standing: "Kept", row: 4 }] }).leftOutFor` gives `some({ standing: "Kept", row: 4 })`.
+ *
+ * `amongRivals({ own: "Kept", rivals: [{ standing: "Undecided" }] }).contenders` gives `[]`.
+ *
+ * `amongRivals({ own: "Kept", rivals: [{ standing: "Kept" }] }).contenders.length` gives `1: two keeps clash`.
+ *
  * @category getters
- * @example amongRivals({ own: "Undecided", rivals: [{ standing: "Kept", row: 4 }] }).leftOutFor // some({ standing: "Kept", row: 4 })
- * @example amongRivals({ own: "Kept", rivals: [{ standing: "Undecided" }] }).contenders // []
- * @example amongRivals({ own: "Kept", rivals: [{ standing: "Kept" }] }).contenders.length // 1: two keeps clash
  */
 export const amongRivals = <Rival extends { readonly standing: RivalStanding }>(input: {
   readonly own: RivalStanding
@@ -755,8 +890,11 @@ const problemsOf: {
  * Whether a row's values make an item: only such a row is compared with a stored item with its SKU. A re-match that
  * makes the row stop reading (or start) changes how it compares, whatever its differences said.
  *
+ * **Details**
+ *
+ * `readsAsItem(reviewedRow.values)` gives `false when Unit cost reads "call for price"`.
+ *
  * @category predicates
- * @example readsAsItem(reviewedRow.values) // false when Unit cost reads "call for price"
  */
 export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean => O.isSome(toItem(values))
 
@@ -870,12 +1008,15 @@ type Standing = Data.TaggedEnum<{
 const Standing = Data.taggedEnum<Standing>()
 
 /**
- * Why a row is left out when another row with its SKU was kept: the sentence names the kept row, and the SKU where
- * the two rows say different things (Benjamin, 2026-11-29: "Reason names the kept row").
+ * Why a row is left out when another row with its SKU was kept: the sentence names the kept row, and the SKU where the
+ * two rows say different things.
+ *
+ * **Details**
+ *
+ * `leftOutForKept({ sku: "ABC-0001", kept: RowLocation.make({ rowNumber: 4, label: O.none() }), copy: true })`
+ * KeptCopy with row number 4
  *
  * @category formatting
- * @example leftOutForKept({ sku: "ABC-0001", kept: RowLocation.make({ rowNumber: 4, label: O.none() }), copy: true })
- * // KeptCopy with row number 4
  */
 export const leftOutForKept = (input: {
   readonly sku: string
@@ -1227,11 +1368,13 @@ export const recheckRow = (input: {
  * The draft a new import starts with. With `ruleFixes` "propose" every lossless rule fix is held back, so nothing
  * from the file is changed until the person takes it; with "apply" the draft is empty and the fixes are in force.
  *
+ * **Details**
+ *
+ * A file whose row 18 has a form-only rule fix for its unit ("bx"): the fix is held back for the person.
+ * `firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })` gives `{ "row-18": decisionOf({ reverted: ["uom"] }) }`.
+ * `firstDecisions({ table, choices: [], mode: "apply", itemsOf: itemsOfRow })` gives `{}`.
+ *
  * @category getters
- * @example
- * // A file whose row 18 has a form-only rule fix for its unit ("bx"): the fix is held back for the person.
- * firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow }) // { "row-18": decisionOf({ reverted: ["uom"] }) }
- * firstDecisions({ table, choices: [], mode: "apply", itemsOf: itemsOfRow }) // {}
  */
 export const firstDecisions = (input: {
   readonly table: StagedTable
@@ -1263,7 +1406,6 @@ export const firstDecisions = (input: {
  * Counts what needed a decision at staging, before any member's choices or comparisons to stored items.
  *
  * @category getters
- * @since 0.0.0
  */
 export const needsAtStart = ({
   table,

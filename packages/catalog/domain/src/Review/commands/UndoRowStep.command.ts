@@ -39,13 +39,14 @@ import {
 import { replyToRow } from "../ReviewReply.rules.ts"
 
 /**
+ * The level brought to go under the decision put back is not the one recorded
+ *
  * **Details**
  *
  * The level brought is taken only when its sizes are true and it seals, with the `below` brought under it, to exactly
  * the text the row holds.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotWhatWasUnder extends Domain.Rejection(
   "NotWhatWasUnder",
@@ -54,13 +55,14 @@ export class NotWhatWasUnder extends Domain.Rejection(
 ) {}
 
 /**
+ * The decisions below this one are no longer kept
+ *
  * **Details**
  *
  * The level under the row's decision is one that was let go (`letGo`): the history past `MOST_BELOW` characters was
  * cut, and an undo stops there.
  *
  * @category errors
- * @since 0.0.0
  */
 export class HistoryEnds extends Domain.Rejection(
   "HistoryEnds",
@@ -69,6 +71,8 @@ export class HistoryEnds extends Domain.Rejection(
 ) {}
 
 /**
+ * Take back the sender's own decision on one row, bringing the level it uncovers
+ *
  * **Details**
  *
  * `undo` is the change taken back; `step` is this act's own; `sawGroup` is the import's last act on a group as the
@@ -78,7 +82,6 @@ export class HistoryEnds extends Domain.Rejection(
  * `next`, with `below` under it, goes under the decision put back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "UndoRowStep",
@@ -122,6 +125,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UndoRowStep"
     readonly importId: ImportKey.Encoded
@@ -176,10 +184,37 @@ export type Refusal =
  * cut. The import's event says what the row holds afterwards and whose it is.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -187,14 +222,13 @@ export const decide: {
     { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    // The same undo sent again: the row took this very act already (this change, in this step, from this person),
-    // and it is written once. Its sender is answered as the first time, with nothing new, whatever was decided on
-    // the row since, and whatever landed on the import between the two sendings: a confirm and a reopening, or an
-    // act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a screen that is
-    // behind). It is asked inside each refusal, and worked out there (`openRowReview` asks it inside its two):
-    // worked out once before them, its three comparisons multiply every way through this `decide` for the prover
-    // (814 paths then, where this form had 362; 364 now). The row keeps its last undo only: a copy that arrives after
-    // another undo on the same row is not known, and is refused as not its sender's step.
+    // The same undo sent again: the row took this very act already (this change, in this step, from this person), and
+    // it is written once. Its sender is answered as the first time, with nothing new, whatever was decided on the row
+    // since, and whatever landed on the import between the two sendings: a confirm and a reopening, or an act on a
+    // group, which the copy cannot have seen. It is asked inside each refusal, and worked out there (`openRowReview`
+    // asks it inside its two): worked out once before them, its three comparisons multiply every way through this
+    // `decide` for the prover (814 paths then, where this form had 362; 364 now). The row keeps its last undo only: a
+    // copy that arrives after another undo on the same row is not known, and is refused as not its sender's step.
     const sentAgain = (by: string) => RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by })
     const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
     if (O.isNone(opened)) return []
@@ -205,10 +239,9 @@ export const decide: {
       return yield* NotYourStep.make({ otherAuthor: holdsStep })
     }
     // An undo landed on the row that the sender's screen has not received: another person decided over the sender's
-    // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows
-    // it. The press names what the row holds and would be applied from a screen that has neither act. It is refused
-    // with who took that undo and of which change, and held (2026-11-22, by the rule on a press from a screen that
-    // is behind), as a row's act is.
+    // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows it.
+    // The press names what the row holds and would be applied from a screen that has neither act. It is refused with
+    // who took that undo and of which change, and held, as a row's act is.
     if (cmd.sawUndone !== row.state.undone.change) {
       return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
     }
@@ -216,8 +249,8 @@ export const decide: {
     // was made on. Pressed on a screen that has not received a match, it is refused and held as a row's act is.
     if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
     // A group in force was decided after this decision and covers the row: it was drawn on a screen that had the
-    // decision, as a later group was on one that had an earlier group. Refused and shown; once the group is taken
-    // back, the decision can be (2026-11-22, by the rule on a press from a screen that is behind).
+    // decision, as a later group was on one that had an earlier group. Refused and shown; once the group is taken back,
+    // the decision can be.
     if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })
     // What a standing confirm wrote is taken back with the import, not here.
     if (row.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
@@ -269,6 +302,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToRow

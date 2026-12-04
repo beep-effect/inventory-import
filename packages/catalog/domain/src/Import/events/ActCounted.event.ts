@@ -19,13 +19,16 @@ import { Step } from "../../values/Step.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
+ * One act on one row was taken: what the row now holds, whose it is, and who acted
+ *
+ * **Details**
+ *
  * One act on one row, numbered by its import and recorded by the decision that also records the row. It says what the
  * row holds after it: the change that recorded the decision (none when the row has none; 0 on the wire), whose it is,
  * and its flags.
  * `actor` is who acted; after an undo the decision the row then holds can be another person's.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ActCounted",
@@ -49,6 +52,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ActCounted"
     readonly change: number
@@ -101,10 +109,37 @@ export declare namespace Event {
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ActCounted.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ActCounted.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s) ? ImportState.Open.make({ ...s, changes: e.change }) : s

@@ -1,22 +1,22 @@
 /**
- * Where one import is in its life and how far its review has come, kept per import and pushed live to every open
- * screen of its organization: its status, the number of its last change (its place), its matching and columns, and
- * the counts its events carry. It is the import's own state, folded by each event's own `evolve`, so the view and the
- * aggregate cannot come to read an event differently; an Api never serves an aggregate, and this is the one read of
- * it a browser has. It holds only what the import's events say: the four counts of a confirmed import are the numbers
- * its confirm stated, and the Result step's numbers stay read back from what is stored. A change number's 0 for
- * "none" stays as the state holds it (Benjamin, 2026-11-25), and a screen reads it by name through the view's two
- * `computed` readers, never by comparing a number with 0. They are not served: a client calls
- * `ImportStatus.computed.confirmStands(state)` on the state it read or watches. No count of rows is among them:
- * "Needs you N" stays what `review` gives.
+ * Where one import is in its life and how far its review has come, kept per import and pushed live to every open screen
+ * of its organization: its status, the number of its last change (its place), its matching and columns, and the counts
+ * its events carry. It is the import's own state, folded by each event's own `evolve`, so the view and the aggregate
+ * cannot come to read an event differently; an Api never serves an aggregate, and this is the one read of it a browser
+ * has. It holds only what the import's events say: the four counts of a confirmed import are the numbers its confirm
+ * stated, and the Result step's numbers stay read back from what is stored. A change number's 0 for "none" stays as the
+ * state holds it, and a screen reads it by name through the view's two `computed` readers, never by comparing a number
+ * with 0. They are not served: a client calls `ImportStatus.computed.confirmStands(state)` on the state it read or
+ * watches. No count of rows is among them: "Needs you N" stays what `review` gives.
+ *
+ * **Details**
  *
  * Who may read it: every member of the import's organization, whatever their role, as `GET /imports/:id` lets them
- * today, while the organization's record still holds them (decision 22). The organization is in the state, never in
- * the key, so `validate` compares the state's with the actor's. Anybody else is answered `ImportNotFound`, the same
- * for another organization's import, for one never staged and for a member removed since their session was read
- * (Benjamin, 2026-11-27: today's not-found sentence, and "Same 404"). The one thing not to break: a filter never
- * grants access, so every read of a key goes through `validate`, and it tells nothing of an import to whoever is not
- * in its organization.
+ * today, while the organization's record still holds them. The organization is in the state, never in the key, so
+ * `validate` compares the state's with the actor's. Anybody else is answered `ImportNotFound`, the same for another
+ * organization's import, for one never staged and for a member removed since their session was read. The one thing not
+ * to break: a filter never grants access, so every read of a key goes through `validate`, and it tells nothing of an
+ * import to whoever is not in its organization.
  *
  * @packageDocumentation
  */
@@ -48,26 +48,27 @@ import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
- * One import's status and place, as a member's screen follows it.
+ * Where one import is in its life: its status, the number of its last change, and its counts
  *
  * **Details**
+ *
+ * One import's status and place, as a member's screen follows it.
  *
  * Its state is the import's own (`ImportState.State`): one of five cases told by `status`, each with the counts that
  * case holds, and `changes`, the number of its last change. It declares no events of its own, so it emits each event
  * it applies unchanged, and a screen settles its own act by the `commandId` on the event's envelope.
  *
  * `ImportStatus.computed` holds its three readers of that state: `confirmStands`, whether a confirm was made and not
- * taken back since; `hasGroupInForce`, whether an act on a group of rows is still in force; and
- * `itemsBeingTakenBack`, whether the last take-back's walk of the items is still running, so the Result step says the
- * import is being taken back until its numbers are there (Benjamin, 2026-11-30).
+ * taken back since; `hasGroupInForce`, whether an act on a group of rows is still in force; and `itemsBeingTakenBack`,
+ * whether the last take-back's walk of the items is still running, so the Result step says the import is being taken
+ * back until its numbers are there.
  *
  * **Gotchas**
  *
- * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
- * on this read, if Benjamin makes one, changes no client's contract.
+ * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule on
+ * this read, if added, changes no client's contract.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportStatus extends Domain.View(
   "ImportStatus",
@@ -117,7 +118,6 @@ export class ImportStatus extends Domain.View(
  * since `validate` may read only what the middleware provides.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportStatusLive = ImportStatus.toLayer(
   Effect.gen(function* () {

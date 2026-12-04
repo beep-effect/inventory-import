@@ -29,7 +29,33 @@ import { filledAt, isTotalCell } from "./CellRules.rules.ts"
  * @category combinators
  */
 export const keepSome: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { keepSome } from "@inventory/catalog-domain/Review/Mapping.rules"
+   *
+   * keepSome((word: string) => word === "" ? O.none() : O.some(word))(["", "EA"])
+   * // => ["EA"]
+   * ```
+   */
   <A, B>(f: (a: A, index: number) => O.Option<B>): (list: ReadonlyArray<A>) => Array<B>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { keepSome } from "@inventory/catalog-domain/Review/Mapping.rules"
+   *
+   * keepSome(["", "EA"], (word) => word === "" ? O.none() : O.some(word))
+   * // => ["EA"]
+   * ```
+   */
   <A, B>(list: ReadonlyArray<A>, f: (a: A, index: number) => O.Option<B>): Array<B>
 } = dual(2, <A, B>(list: ReadonlyArray<A>, f: (a: A, index: number) => O.Option<B>): Array<B> =>
   A.getSomes(A.map(list, f))

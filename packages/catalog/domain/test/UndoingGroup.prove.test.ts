@@ -1,11 +1,11 @@
 /**
  * Proves `UndoingGroup`, the decision behind the undo of one act on a group, for every state of the import and the
- * group and every input: its own 14 rules, and every rule of the two aggregates it records on. A rule that is no
- * longer proved fails here by name. Its counterexamples need a group that was decided, under a key built from two
- * fields of the command (`importId/step`). The library as published does not tie an instance's id to such a key, and
- * a broken rule here then comes back "not proved", with the sentence "the real code rejects it". The repository
- * patches that (`packages/patches/alchemy-domain/01-computed-instance-id.patch`, docs/patches.md): with the patch a
- * broken rule comes back "violated", with the state and the command that break it.
+ * group and every input: its own 14 rules, and every rule of the two aggregates it records on. A rule that is no longer
+ * proved fails here by name. Its counterexamples need a group that was decided, under a key built from two fields of
+ * the command (`importId/step`). The library as published does not tie an instance's id to such a key, and a broken
+ * rule here then comes back "not proved", with the sentence "the real code rejects it". The repository patches that
+ * (the computed instance id patch, the dependency patch notes): with the patch a broken rule comes back "violated",
+ * with the state and the command that break it.
  *
  * @packageDocumentation
  */

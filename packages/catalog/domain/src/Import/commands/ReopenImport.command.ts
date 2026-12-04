@@ -25,6 +25,8 @@ import * as ImportReopened from "../events/ImportReopened.event.ts"
 import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
 
 /**
+ * The import is still open
+ *
  * **Details**
  *
  * Only a confirmed or taken-back import is opened again.
@@ -34,18 +36,18 @@ import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
  * An import that was never staged, or was removed, gets it too, though it is not open.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotClosed extends Domain.Rejection("NotClosed", {}, { description: "The import is still open" }) {}
 
 /**
+ * Open a confirmed or taken-back import again, naming its last change
+ *
  * **Details**
  *
  * `seen` is the last change the sender's screen received. The import opens again to fix rows its confirm did not
  * import; what is in force and what stands carry over.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "ReopenImport",
@@ -69,9 +71,22 @@ export class Command extends Domain.Command(
  * `ReviewMovedOn` when `seen` is not the last change; `ItemsStillBeingWritten` while the last confirm is writing its items.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (
@@ -81,6 +96,20 @@ export const decide: {
     ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn | StillBeingTakenBack,
     CurrentActor
   >
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

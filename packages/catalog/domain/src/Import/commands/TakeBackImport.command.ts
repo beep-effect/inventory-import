@@ -19,13 +19,14 @@ import * as ImportState from "../Import.state.ts"
 import * as ImportTakenBack from "../events/ImportTakenBack.event.ts"
 
 /**
+ * No confirm of this import stands
+ *
  * **Details**
  *
  * There is nothing to take back. An import that is neither confirmed nor open gets it, and so does one with no
  * confirm standing.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotImported extends Domain.Rejection(
   "NotImported",
@@ -34,10 +35,13 @@ export class NotImported extends Domain.Rejection(
 ) {}
 
 /**
+ * The import is still writing the items from its last confirm
+ *
+ * **Details**
+ *
  * The last standing confirm has yet to finish writing its items.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ItemsStillBeingWritten extends Domain.Rejection(
   "ItemsStillBeingWritten",
@@ -46,12 +50,13 @@ export class ItemsStillBeingWritten extends Domain.Rejection(
 ) {}
 
 /**
+ * A take-back keeps more items than the import has in force
+ *
  * **Details**
  *
  * A take-back also gets it when it says it keeps more replacements than its confirms made.
  *
  * @category errors
- * @since 0.0.0
  */
 export class MoreKeptThanInForce extends Domain.Rejection(
   "MoreKeptThanInForce",
@@ -60,13 +65,14 @@ export class MoreKeptThanInForce extends Domain.Rejection(
 ) {}
 
 /**
+ * Take back everything the import has in force, keeping the items someone changed
+ *
  * **Details**
  *
  * `kept` is how many of the items its confirms created are kept, because someone changed them; `keptReplaced` is
  * the same count of the replacements they made. `seen` is the last change the sender's screen received.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "TakeBackImport",
@@ -95,9 +101,22 @@ export class Command extends Domain.Command(
  * alone the replacements an earlier take-back already walked.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (
@@ -107,6 +126,20 @@ export const decide: {
     ImportNotFound | ItemsStillBeingWritten | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

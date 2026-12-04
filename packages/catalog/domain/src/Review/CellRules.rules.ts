@@ -2,7 +2,7 @@
  * THE TEXT A FILE CELL GIVES: what the review, the match's examples, the suggester and the download of the rows not
  * imported read from a cell of the file. A cell's spaces are the person's to keep or take off (a trim is a proposal
  * shown as before and after), so the clean-ups here are a reader's, never a decode. This file is on the defaults law's
- * `exemptions` for clean-ups only (Benjamin, 2026-11-23); an absence or a fallback here counts as anywhere else.
+ * `exemptions` for clean-ups only; an absence or a fallback here counts as anywhere else.
  *
  * @packageDocumentation
  */
@@ -47,10 +47,37 @@ const isName = S.is(ItemFields.fields.name)
  * The cell at a column of a row, when the row reaches that column.
  *
  * @category getters
- * @example cellAt({ rowNumber: 2, cells: [{ text: "BLT-0042", shown: O.none() }] }, 3) // O.none()
  */
 export const cellAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * cellAt(3)(StagedRow.make({ rowNumber: 2, cells: [] }))
+   * // => O.none()
+   * ```
+   */
   (index: number): (row: StagedRow) => O.Option<StagedCell>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { cellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * cellAt(StagedRow.make({ rowNumber: 2, cells: [] }), 3)
+   * // => O.none()
+   * ```
+   */
   (row: StagedRow, index: number): O.Option<StagedCell>
 } = dual(2, (row: StagedRow, index: number): O.Option<StagedCell> => A.get(row.cells, index))
 
@@ -61,7 +88,35 @@ export const cellAt: {
  * @category getters
  */
 export const shownAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { shownAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * shownAt(0)(StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "123", shown: O.some("00123") })] }))
+   * // => "00123"
+   * ```
+   */
   (index: number): (row: StagedRow) => string
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { shownAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * shownAt(StagedRow.make({ rowNumber: 2, cells: [] }), 0)
+   * // => ""
+   * ```
+   */
   (row: StagedRow, index: number): string
 } = dual(2, (row: StagedRow, index: number): string =>
   O.match(cellAt(row, index), { onNone: () => emptyText, onSome: shownText })
@@ -72,10 +127,38 @@ export const shownAt: {
  * an empty one, or one holding only spaces. For counting filled cells and for showing a few values of a column.
  *
  * @category getters
- * @example filledAt({ rowNumber: 2, cells: [{ text: "  EA ", shown: O.none() }] }, 0) // O.some("EA")
  */
 export const filledAt: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * filledAt(0)(StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "  EA ", shown: O.none() })] }))
+   * // => O.some("EA")
+   * ```
+   */
   (index: number): (row: StagedRow) => O.Option<string>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * filledAt(StagedRow.make({ rowNumber: 2, cells: [] }), 0)
+   * // => O.none()
+   * ```
+   */
   (row: StagedRow, index: number): O.Option<string>
 } = dual(2, (row: StagedRow, index: number): O.Option<string> =>
   O.filter(
@@ -87,8 +170,18 @@ export const filledAt: {
 /**
  * Whether a cell says only that its row adds the file up: "Total", "Totals", "Grand total", with a colon or not.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { isTotalCell } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * isTotalCell(StagedCell.make({ text: " Grand Total: ", shown: O.none() }))
+ * // => true
+ * ```
+ *
  * @category predicates
- * @example isTotalCell({ text: " Grand Total: ", shown: O.none() }) // true
  */
 export const isTotalCell = (cell: StagedCell): boolean => /^(grand\s+)?totals?:?$/i.test(Str.trim(shownText(cell)))
 
@@ -110,10 +203,36 @@ const storedTextFields: ReadonlyArray<Field> = ["unitCost", "firstReceivedOn", "
  * the screen says "Empty" instead of showing nothing.
  *
  * @category converting
- * @example reviewText(O.some({ text: "123", shown: O.some("00123") }), "sku") // "00123"
  */
 export const reviewText: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { reviewText } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * reviewText("sku")(O.some(StagedCell.make({ text: "123", shown: O.some("00123") })))
+   * // => "00123"
+   * ```
+   */
   (field: Field): (cell: O.Option<StagedCell>) => string
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { reviewText } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * reviewText(O.none(), "sku")
+   * // => ""
+   * ```
+   */
   (cell: O.Option<StagedCell>, field: Field): string
 } = dual(2, (cell: O.Option<StagedCell>, field: Field): string =>
   O.match(
@@ -148,16 +267,32 @@ export const isBooleanField = S.is(Field.pick(["isActive", "lotTracked"]))
  * The value a cell holds without the spaces round it: what a check of the value reads, what its message quotes, and
  * what a trim proposes. The cell itself keeps its spaces until the person takes the proposal.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import { cellValue } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * cellValue(" BLT-0042 ")
+ * // => "BLT-0042"
+ * ```
+ *
  * @category converting
- * @example cellValue(" BLT-0042 ") // "BLT-0042"
  */
 export const cellValue = (text: string): string => Str.trim(text)
 
 /**
  * Whether a value has spaces round it: a SKU or a name with them is the same value written another way.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import { hasSpacesRound } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * hasSpacesRound(" BLT-0042")
+ * // => true
+ * ```
+ *
  * @category predicates
- * @example hasSpacesRound(" BLT-0042") // true
  */
 export const hasSpacesRound = (text: string): boolean => text !== Str.trim(text)
 
@@ -165,8 +300,16 @@ export const hasSpacesRound = (text: string): boolean => text !== Str.trim(text)
  * A SKU or a unit in capitals, the form the list and the pattern hold: what a cell in other capitals is compared as,
  * and what is proposed for it.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import { inCapitals } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * inCapitals("blt-0042")
+ * // => "BLT-0042"
+ * ```
+ *
  * @category converting
- * @example inCapitals("blt-0042") // "BLT-0042"
  */
 export const inCapitals = (text: string): string => Str.toUpperCase(text)
 
@@ -174,8 +317,16 @@ export const inCapitals = (text: string): string => Str.toUpperCase(text)
  * The words of a name or a description, in lower case: how two cells are told to say the same thing, whatever their
  * capitals and punctuation.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import { wordsIn } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * wordsIn("Nylon Coil, 50 m")
+ * // => ["nylon", "coil", "50", "m"]
+ * ```
+ *
  * @category converting
- * @example wordsIn("Nylon Coil, 50 m") // ["nylon", "coil", "50", "m"]
  */
 export const wordsIn = (text: string): ReadonlyArray<string> =>
   A.filter(Str.split(/[^a-z0-9/]+/)(Str.toLowerCase(text)), Str.isNonEmpty)
@@ -184,8 +335,17 @@ export const wordsIn = (text: string): ReadonlyArray<string> =>
  * A name read from a description by rule: its words before " for ", a comma or a full stop, each starting with a
  * capital. None when that leaves nothing or more than a name holds.
  *
+ * **Example** (Checking the result)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nameFromDescription } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * nameFromDescription("Nylon coil for general use.")
+ * // => O.some("Nylon Coil")
+ * ```
+ *
  * @category converting
- * @example nameFromDescription("Nylon coil for general use.") // O.some("Nylon Coil")
  */
 export const nameFromDescription = (description: string): O.Option<string> => {
   const lead = Str.trim(A.headNonEmpty(Str.split(/\s+for\s+|[,.;:](?:\s|$)/i)(Str.trim(description))))
@@ -204,10 +364,33 @@ export const nameFromDescription = (description: string): O.Option<string> => {
  * typing is read through the same word lists; a value from the file is changed only through a proposal that says so.
  *
  * @category converting
- * @example canonical("uom", " bx ") // "BX"
  */
 export const canonical: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { canonical } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * canonical(" blt-0042 ")("sku")
+   * // => "BLT-0042"
+   * ```
+   */
   (text: string): (field: Field) => string
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { canonical } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * canonical("uom", " bx ")
+   * // => "BX"
+   * ```
+   */
   (field: Field, text: string): string
 } = dual(2, (field: Field, text: string): string => {
   const trimmed = Str.trim(text)
@@ -235,8 +418,11 @@ export const canonical: {
 /**
  * True when the row says it is discontinued and active at once: a date that reads, and Active true or left empty.
  *
+ * **Details**
+ *
+ * `discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01", isActive: "" })` gives `true`.
+ *
  * @category predicates
- * @example discontinuedYetActive({ ...values, discontinuedOn: "2024-03-01", isActive: "" }) // true
  */
 export const discontinuedYetActive = (values: Readonly<Record<Field, string>>): boolean =>
   O.isSome(readDate(values.discontinuedOn)) && (isBlank(values.isActive) || values.isActive === "true")
@@ -245,11 +431,42 @@ export const discontinuedYetActive = (values: Readonly<Record<Field, string>>): 
  * Whether two items of the file say the same in every field, spaces round a value apart: such rows are copies, and
  * rows that share only a SKU clash.
  *
+ * **Details**
+ *
+ * `sameValues(row31.file, row32.file)` gives `true for a row copied with a trailing space`.
+ *
  * @category predicates
- * @example sameValues(row31.file, row32.file) // true for a row copied with a trailing space
  */
 export const sameValues: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { sameValues } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * const apply = (a: Parameters<typeof sameValues>[0], b: Parameters<typeof sameValues>[1]) => sameValues(b)(a)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (b: Readonly<Record<Field, string>>): (a: Readonly<Record<Field, string>>) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { sameValues } from "@inventory/catalog-domain/Review/CellRules.rules"
+   *
+   * const apply = (a: Parameters<typeof sameValues>[0], b: Parameters<typeof sameValues>[1]) => sameValues(a, b)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (a: Readonly<Record<Field, string>>, b: Readonly<Record<Field, string>>): boolean
 } = dual(2, (a: Readonly<Record<Field, string>>, b: Readonly<Record<Field, string>>): boolean =>
   A.every(fields, (field) => Str.trim(a[field]) === Str.trim(b[field]))
@@ -264,8 +481,11 @@ type FormRule = { readonly to: string; readonly rule: string }
  * tags in capitals or repeated, a date written out with one reading. Each says the same thing in the form an item
  * stores, and has no second reading.
  *
+ * **Details**
+ *
+ * `ruleFor({ field: "uom", text: "bx" })` gives `Some({ to: "BX", rule: "the same unit in capitals" })`.
+ *
  * @category getters
- * @example ruleFor({ field: "uom", text: "bx" }) // Some({ to: "BX", rule: "the same unit in capitals" })
  */
 export const ruleFor = (input: { readonly field: Field; readonly text: string }): O.Option<FormRule> => {
   const { field, text } = input

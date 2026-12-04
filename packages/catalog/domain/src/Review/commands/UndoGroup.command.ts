@@ -36,6 +36,8 @@ import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep, openReview } from "
 import { replyToGroup } from "../ReviewReply.rules.ts"
 
 /**
+ * Take back the sender's own act on a group of rows, while it is the last group in force
+ *
  * **Details**
  *
  * `step` names the group; `undo` is the change that recorded it; `opening` is how many times the import had been
@@ -43,7 +45,6 @@ import { replyToGroup } from "../ReviewReply.rules.ts"
  * group's act says.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "UndoGroup",
@@ -71,6 +72,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UndoGroup"
     readonly importId: ImportKey.Encoded
@@ -117,10 +123,37 @@ export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | N
  * under this one as the last in force.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -176,6 +209,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToGroup

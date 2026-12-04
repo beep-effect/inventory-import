@@ -15,10 +15,13 @@ const organizationId = S.String.check(S.isMinLength(1)).pipe(
 )
 
 /**
+ * An import staged: its organization and file name, kept for its lines
+ *
+ * **Details**
+ *
  * `ImportStaged` as the store keeps it: the import's organization and its file's name, which a confirm's line names.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchStaged extends S.Opaque<BatchStaged, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -29,6 +32,11 @@ export class BatchStaged extends S.Opaque<BatchStaged, { readonly brand: unique 
   }).annotate({ description: "An import staged: its organization and file name, kept for its lines" })
 ) {}
 export declare namespace BatchStaged {
+  /**
+   * The `BatchStaged` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: InputPlace.Encoded
     readonly importId: string

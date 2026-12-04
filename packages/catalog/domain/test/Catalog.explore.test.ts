@@ -1,15 +1,15 @@
 /**
  * The model's rules over every import, row and group at once, searched again each night on more orderings than the
- * search in `verify` takes: every sequence of up to three commands, then 5,000 walks of commands picked at random, on
- * a seed taken from the day, so each night walks a different way. A rule a walk breaks fails here, with the sequence
+ * search in `verify` takes: every sequence of up to three commands, then 5,000 walks of commands picked at random, on a
+ * seed taken from the day, so each night walks a different way. A rule a walk breaks fails here, with the sequence
  * written as the steps of a `Story`, to paste into `Group.story.test.ts` as its regression (with each `new X(...)`
- * written `X.make(...)`), and the seed, to run the same walks again: `EXPLORE_SEED=<seed> bun run --cwd
- * packages/catalog/domain explore`. Only the nightly runs it (`.github/workflows/proofs-nightly.yml`).
+ * written `X.make(...)`), and the seed, to run the same walks again: `EXPLORE_SEED=<seed> bun run --cwd --filter
+ * @inventory/catalog-domain explore`. Only the nightly runs it (the nightly proofs workflow).
  *
- * What it is, and what it is not: still a search, never a proof. A walk stops after four refused tries at a command,
- * so it is five commands long on average and about a dozen at most, and in 1,000 walks measured none reached an undo:
- * it tries many more short orderings, not deeper ones (goals/alchemy-domain-uptake/INVENTORY.md, tests-04). The
- * one thing not to break: the depth stays three, or the undos are never reached and the search is not complete.
+ * What it is, and what it is not: still a search, never a proof. A walk stops after four refused tries at a command, so
+ * it is five commands long on average and about a dozen at most, and in 1,000 walks measured none reached an undo: it
+ * tries many more short orderings, not deeper ones (the proof census). The one thing not to break: the depth stays
+ * three, or the undos are never reached and the search is not complete.
  *
  * @packageDocumentation
  */

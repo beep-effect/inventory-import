@@ -127,8 +127,8 @@ const isHeadingLine = (line: O.Option<string>): boolean =>
     )
   })
 
-// A misplaced category can touch a Markdown block without a separating blank line.
-const isCategoryBoundary = (text: string): boolean =>
+// A misplaced tag can touch a Markdown block without a separating blank line.
+const isTagBoundary = (text: string): boolean =>
   isHeadingLine(O.some(text)) ||
   O.isSome(fenceMarker(text)) ||
   /^(?:[-+*]|\d{1,9}[.)])(?:\s|$)/.test(text) ||
@@ -207,12 +207,14 @@ const tagsOf = ({
   raw,
   lines,
   code,
-  doc
+  doc,
+  preserveMarkdown
 }: {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
   readonly doc: ts.JSDoc
+  readonly preserveMarkdown?: boolean
 }): ReadonlyArray<BlockTag> => {
   let tags = A.empty<BlockTag>()
   const visit = (node: ts.Node): void => {
@@ -238,7 +240,9 @@ const tagsOf = ({
             A.takeWhile(
               rest,
               ({ text }) =>
-                !isBlank(text) && !isFenceLine(text) && (node.tagName.text !== "category" || !isCategoryBoundary(text))
+                !isBlank(text) &&
+                !isFenceLine(text) &&
+                (!(preserveMarkdown === true || node.tagName.text === "category") || !isTagBoundary(text))
             ),
             first ?? { text: "", end }
           )
@@ -614,22 +618,24 @@ const blockTags = ({
   raw,
   lines,
   code,
-  doc
+  doc,
+  preserveMarkdown
 }: {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
   readonly doc?: ts.JSDoc
+  readonly preserveMarkdown?: boolean
 }): ReadonlyArray<BlockTag> =>
   O.match(
     O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
     {
       onNone: () => A.empty<BlockTag>(),
-      onSome: (doc) => tagsOf({ raw, lines, code, doc })
+      onSome: (doc) => tagsOf({ raw, lines, code, doc, ...(preserveMarkdown === true ? { preserveMarkdown } : {}) })
     }
   )
 
-const removeCategoryRange =
+const removeTagRange =
   (raw: string) =>
   (tag: BlockTag): BlockProblem["range"] => {
     const [start] = tag.range
@@ -668,7 +674,7 @@ export const rewriteCategories =
     for (const tag of A.reverse(tags)) {
       const replaced = role !== null && tag === first
       if (replaced && tag.value === role) continue
-      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeCategoryRange(text)(tag)
+      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeTagRange(text)(tag)
       let replacement = replaced ? `@category ${role}` : ""
       // A continuation on the closing line leaves that line's close on its own line.
       if (replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))) {
@@ -678,6 +684,33 @@ export const rewriteCategories =
     }
     return O.some(text)
   }
+
+const allowedTag = ({ name, moduleHeader }: { readonly name: string; readonly moduleHeader: boolean }): boolean =>
+  A.contains(["see", "category", "deprecated", "default"], name) || (moduleHeader && name === "packageDocumentation")
+
+/**
+ * Removes refused tag entries from a block, keeping allowed entries and fenced code in place.
+ *
+ * @category converting
+ */
+export const removeRefusedTags = (input: { readonly raw: string; readonly moduleHeader: boolean }): string => {
+  const { raw, moduleHeader } = input
+  const lines = rawLines(raw)
+  const code = A.map(fencesOf({ lines, end: raw.length }), (fence) => fence.range)
+  const tags = A.filter(
+    blockTags({ raw, lines, code, preserveMarkdown: true }),
+    ({ name }) => !allowedTag({ name, moduleHeader })
+  )
+  if (A.isReadonlyArrayEmpty(tags)) return raw
+  let text = raw
+  for (const tag of A.reverse(tags)) {
+    const [start, end] = removeTagRange(text)(tag)
+    text = Str.slice(0, start)(text) + Str.slice(end)(text)
+  }
+  return A.some(code, ([, end]) => end === raw.length)
+    ? text
+    : Str.replace(/(?:^[ \t]*\*[ \t]*(?:\r\n|\r|\n))+(?=[ \t]*\*\/$)/gm, "")(text)
+}
 
 // Match line-local diagnostics to their range in the written block.
 const problemsAt =
@@ -808,11 +841,7 @@ export const readScopedBlock = ({
             ? []
             : [{ code: "see-purpose", message: "@see must be written as {@link X} for <purpose>", range: tag.range }]
         }
-        if (
-          A.contains(["category", "deprecated", "default"], tag.name) ||
-          (moduleHeader && tag.name === "packageDocumentation")
-        )
-          return []
+        if (allowedTag({ name: tag.name, moduleHeader })) return []
         return [
           {
             code: `forbidden-tag:@${tag.name}`,

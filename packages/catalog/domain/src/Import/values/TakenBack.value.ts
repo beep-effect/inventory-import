@@ -14,6 +14,8 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { Change } from "../../values/Change.value.ts"
 
 /**
+ * One part of a decision a match put out of force
+ *
  * **Details**
  *
  * `field` is the field whose column the match moved; for an accept or an undone fix, the field accepted or undone; for
@@ -22,7 +24,6 @@ import { Change } from "../../values/Change.value.ts"
  * decision's.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -41,6 +42,11 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
   }).annotate({ description: "One part of a decision a match put out of force" })
 ) {}
 export declare namespace TakenBack {
+  /**
+   * The `TakenBack` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly field: Field.Encoded

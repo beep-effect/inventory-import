@@ -55,9 +55,41 @@ const withFields: {
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 
-/** @category combinators */
+/**
+ * Apply a confirm to in-memory storage and return its recorded result.
+ *
+ * @category combinators
+ */
 export const commitStep: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { commitStep } from "./memorySteps.ts"
+   *
+   * const apply = (state: Parameters<typeof commitStep>[0], write: Parameters<typeof commitStep>[1], unsaved: Parameters<typeof commitStep>[2]) => commitStep(write, unsaved)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): (state: CatalogState) => readonly [Confirmed, CatalogState]
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { commitStep } from "./memorySteps.ts"
+   *
+   * const apply = (state: Parameters<typeof commitStep>[0], write: Parameters<typeof commitStep>[1], unsaved: Parameters<typeof commitStep>[2]) => commitStep(state, write, unsaved)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: CatalogState, write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): readonly [Confirmed, CatalogState]
 } = dual(
   3,
@@ -315,6 +347,20 @@ export const commitStep: {
  * @category combinators
  */
 export const withSaved: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { withSaved } from "./memorySteps.ts"
+   *
+   * const apply = (stored: Parameters<typeof withSaved>[0], save: Parameters<typeof withSaved>[1]) => withSaved(save)(stored)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (save: {
     readonly sets: ReadonlyArray<MemSet>
     readonly clear: ReadonlyArray<string>
@@ -323,6 +369,20 @@ export const withSaved: {
     readonly savedAt: number
     readonly savedOn: number
   }): (stored: ReadonlyArray<MemDecision>) => ReadonlyArray<MemDecision>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { withSaved } from "./memorySteps.ts"
+   *
+   * const apply = (stored: Parameters<typeof withSaved>[0], save: Parameters<typeof withSaved>[1]) => withSaved(stored, save)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     stored: ReadonlyArray<MemDecision>,
     save: {
@@ -377,9 +437,45 @@ export const withSaved: {
 
 // -- The take-back, as one step -----------------------------------------------------------------------------------
 
-/** @category combinators */
+/**
+ * Apply a take-back to in-memory storage and return its recorded result.
+ *
+ * @category combinators
+ */
 export const takeBackStep: {
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { takeBackStep } from "./memorySteps.ts"
+   * import type { CatalogState } from "../Catalog.memory.ts"
+   * import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
+   *
+   * const apply = (state: CatalogState, write: TakeBackWrite) => takeBackStep(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: CatalogState, write: TakeBackWrite): readonly [TookBack, CatalogState]
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { takeBackStep } from "./memorySteps.ts"
+   * import type { CatalogState } from "../Catalog.memory.ts"
+   * import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
+   *
+   * const apply = (state: CatalogState, write: TakeBackWrite) => takeBackStep(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: TakeBackWrite): (state: CatalogState) => readonly [TookBack, CatalogState]
 } = dual(2, (state: CatalogState, write: TakeBackWrite): readonly [TookBack, CatalogState] => {
   const audit = write.audit

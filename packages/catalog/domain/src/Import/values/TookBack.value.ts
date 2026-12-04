@@ -10,6 +10,10 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * Confirms were taken back, or none of those named was in force any more
+ *
+ * **Details**
+ *
  * What a take-back's write did.
  *
  * @category models
@@ -20,6 +24,11 @@ export const TookBackKind = LiteralKit(["TookBack", "NothingInForce"]).annotate(
 })
 export type TookBackKind = typeof TookBackKind.Type
 export declare namespace TookBackKind {
+  /**
+   * The `TookBackKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "TookBack" | "NothingInForce"
 }
 
@@ -38,7 +47,7 @@ class NothingInForce extends S.Opaque<NothingInForce, { readonly brand: unique s
 ) {}
 
 /**
- * Whether a take-back's write reversed anything.
+ * Whether a take-back's write reversed anything
  *
  * @category models
  */
@@ -48,5 +57,10 @@ export const TookBack = TookBackKind.mapMembers(() => Tuple.make(TakenBack, Noth
 )
 export type TookBack = typeof TookBack.Type
 export declare namespace TookBack {
+  /**
+   * The `TookBack` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "TookBack" } | { readonly kind: "NothingInForce" }
 }

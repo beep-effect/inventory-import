@@ -23,7 +23,6 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
  * What `ItemRowStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ItemRowStoreShape {
   /**
@@ -31,7 +30,35 @@ export interface ItemRowStoreShape {
    * item another organization's instance names is never made.
    */
   readonly write: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     *
+     * const request = (service: ItemRowStoreShape, self: Parameters<ItemRowStoreShape["write"]>[0], organizationId: Parameters<ItemRowStoreShape["write"]>[1]) => service.write(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: string): (self: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     *
+     * const request = (service: ItemRowStoreShape, self: Parameters<ItemRowStoreShape["write"]>[0], organizationId: Parameters<ItemRowStoreShape["write"]>[1]) => service.write(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable>
   }
   /**
@@ -39,9 +66,37 @@ export interface ItemRowStoreShape {
    * there (never created, removed, or another organization's) is not in the answer.
    */
   readonly versions: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     *
+     * const request = (service: ItemRowStoreShape, self: Parameters<ItemRowStoreShape["versions"]>[0], organizationId: Parameters<ItemRowStoreShape["versions"]>[1]) => service.versions(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       organizationId: string
     ): (self: ReadonlyArray<ItemInstance>) => Effect.Effect<HashMap.HashMap<ItemInstance, Version>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     *
+     * const request = (service: ItemRowStoreShape, self: Parameters<ItemRowStoreShape["versions"]>[0], organizationId: Parameters<ItemRowStoreShape["versions"]>[1]) => service.versions(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: ReadonlyArray<ItemInstance>,
       organizationId: string
@@ -69,7 +124,6 @@ export interface ItemRowStoreShape {
  * nothing of it is written.
  *
  * @category services
- * @since 0.0.0
  */
 export class ItemRowStore extends Context.Service<ItemRowStore, ItemRowStoreShape>()(
   "@inventory/catalog-domain/Item/ItemRowStore.port/ItemRowStore"

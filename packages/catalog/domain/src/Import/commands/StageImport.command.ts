@@ -22,12 +22,13 @@ import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
+ * An import with this id was staged already
+ *
  * **Details**
  *
  * Every state but `Unstaged` gets it, a removed import included: an id is staged once.
  *
  * @category errors
- * @since 0.0.0
  */
 export class AlreadyStaged extends Domain.Rejection(
   "AlreadyStaged",
@@ -36,12 +37,13 @@ export class AlreadyStaged extends Domain.Rejection(
 ) {}
 
 /**
+ * Stage a file for review: its rows and the column each field reads by its heading
+ *
  * **Details**
  *
  * The command names no organization: the import takes the one the person staging it acts in.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "StageImport",
@@ -68,14 +70,41 @@ export class Command extends Domain.Command(
  * `ImportNotFound` for an id another organization has staged; `AlreadyStaged` for any state but `Unstaged`.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (
     self: ImportState.State
   ) => Effect.Effect<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

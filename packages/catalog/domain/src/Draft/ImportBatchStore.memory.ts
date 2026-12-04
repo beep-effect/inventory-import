@@ -4,6 +4,8 @@
  * to break: a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on
  * its marker row, and every write that is made leaves its mark.
  *
+ * **Details**
+ *
  * Like the D1 adapter, which reads the plan the confirm staged, it reads the plan store it is given
  * (`ConfirmPlanStore`): one database, as on D1. What the confirm's items came to is what the write reports.
  *
@@ -46,7 +48,6 @@ import type { InputPlace } from "./values/InputPlace.value.ts"
  * changed value, every line, and the place of every write already made.
  *
  * @category models
- * @since 0.0.0
  */
 export type ImportBatchesState = {
   readonly files: HashMap.HashMap<string, BatchStaged>
@@ -61,7 +62,6 @@ export type ImportBatchesState = {
  * Nothing written.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const emptyBatches: ImportBatchesState = {
   files: HashMap.empty(),
@@ -97,10 +97,37 @@ const once: {
  * An import staged, made once: its organization and file name, kept for its lines.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const stagedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof stagedOnce>[0], write: Parameters<typeof stagedOnce>[1]) => stagedOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: BatchStaged): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof stagedOnce>[0], write: Parameters<typeof stagedOnce>[1]) => stagedOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportBatchesState, write: BatchStaged): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchStaged): ImportBatchesState =>
   once(state, write.place, (now) => ({ ...now, files: HashMap.set(now.files, write.importId, write) }))
@@ -110,10 +137,37 @@ export const stagedOnce: {
  * A confirm recorded, made once: its batch, as writing.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const confirmedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { confirmedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof confirmedOnce>[0], write: Parameters<typeof confirmedOnce>[1]) => confirmedOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: BatchConfirmed): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { confirmedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof confirmedOnce>[0], write: Parameters<typeof confirmedOnce>[1]) => confirmedOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportBatchesState, write: BatchConfirmed): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchConfirmed): ImportBatchesState =>
   once(state, write.place, (now) =>
@@ -163,10 +217,37 @@ type WrittenFrom = { readonly write: BatchWritten; readonly plan: ConfirmPlan }
  * what the saga reports it did (`write.done`) against the confirm's plan (`plan`). A batch, or a staging, not recorded writes nothing.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const writtenOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { writtenOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writtenOnce>[0], from: Parameters<typeof writtenOnce>[1]) => writtenOnce(from)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (from: WrittenFrom): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { writtenOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writtenOnce>[0], from: Parameters<typeof writtenOnce>[1]) => writtenOnce(state, from)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState => {
   const { write, plan } = from
@@ -220,10 +301,37 @@ export const writtenOnce: {
  * A take-back recorded, made once: every confirm of the import in force marked taken back, with no count.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const tookBackOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof tookBackOnce>[0], write: Parameters<typeof tookBackOnce>[1]) => tookBackOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: BatchTookBack): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof tookBackOnce>[0], write: Parameters<typeof tookBackOnce>[1]) => tookBackOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportBatchesState, write: BatchTookBack): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchTookBack): ImportBatchesState =>
   once(state, write.place, (now) => ({
@@ -261,10 +369,37 @@ export const tookBackOnce: {
  * reason. A row created or updated with no reason is taken back. A row an earlier take-back kept keeps its reason.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const walkedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { walkedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof walkedOnce>[0], write: Parameters<typeof walkedOnce>[1]) => walkedOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: BatchWalked): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { walkedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const apply = (state: Parameters<typeof walkedOnce>[0], write: Parameters<typeof walkedOnce>[1]) => walkedOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportBatchesState, write: BatchWalked): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchWalked): ImportBatchesState =>
   once(state, write.place, (now) => {
@@ -324,7 +459,6 @@ export const walkedOnce: {
  * What `ImportBatchesMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ImportBatchesMemoryShape {
   /** The batches, outcomes, values, lines and marks, as the last write left them. */
@@ -335,7 +469,6 @@ export interface ImportBatchesMemoryShape {
  * The state the twin keeps. A test reads it to see what `ImportBatches` stored.
  *
  * @category services
- * @since 0.0.0
  */
 export class ImportBatchesMemory extends Context.Service<ImportBatchesMemory, ImportBatchesMemoryShape>()(
   "@inventory/catalog-domain/Draft/ImportBatchStore.memory/ImportBatchesMemory"
@@ -354,7 +487,6 @@ export class ImportBatchesMemory extends Context.Service<ImportBatchesMemory, Im
  * `ImportBatchStore` in memory, over a plan store.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, ImportBatchesMemory | ConfirmPlanStore> =
   Layer.effect(
@@ -413,7 +545,6 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
  * the plan store the same build gives it.
  *
  * @category layers
- * @since 0.0.0
  */
 export const importBatchesMemory: Layer.Layer<ImportBatchStore | ImportBatchesMemory, never, ConfirmPlanStore> =
   ImportBatchStoreMemory.pipe(Layer.provideMerge(ImportBatchesMemory.layer))

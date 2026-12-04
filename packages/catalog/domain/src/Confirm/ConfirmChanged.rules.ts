@@ -1,9 +1,8 @@
 /**
  * What a refused Confirm says when what the screen was shown no longer holds and the import itself did not change: a
- * stored item it compares with changed, on the Items page or by another import. The sentence never says an item
- * changed that the server does not know changed (goals/quality-shortlist-build/decisions/2026-12-01-a-confirm-refused-
- * for-a-changed-item-names-what-it-knows.md): the one item the confirm compares with is named as changed; with more,
- * the items it would replace are named for a look.
+ * stored item it compares with changed, on the Items page or by another import. The sentence never says an item changed
+ * that the server does not know changed: the one item the confirm compares with is named as changed; with more, the
+ * items it would replace are named for a look.
  *
  * @packageDocumentation
  */
@@ -25,10 +24,13 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * then). `rows` is the review the confirm would write, the press's own decisions laid over what is stored, and
  * `storedItems` the items it was worked out with.
  *
+ * **Details**
+ *
+ * `itemsChangedReason` renders the refusal for the importer. For a changed item the server can name, it says
+ * “SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm.”
+ * decision: 2026-12-01-a-confirm-refused-for-a-changed-item-names-what-it-knows
+ *
  * @category formatting
- * @example
- * itemsChangedReason({ rows, storedItems })
- * // O.some("SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm.")
  */
 export const itemsChangedFailure = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
@@ -75,6 +77,10 @@ export const itemsChangedFailure = (input: {
   })
 }
 
-/** The same refusal said for today's review screen. */
+/**
+ * The same refusal said for today's review screen.
+ *
+ * @category models
+ */
 export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>[0]): O.Option<string> =>
   O.map(itemsChangedFailure(input), englishFailure)

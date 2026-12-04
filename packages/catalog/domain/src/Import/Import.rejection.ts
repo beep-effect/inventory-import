@@ -22,6 +22,8 @@ import { Change } from "../values/Change.value.ts"
 import * as ImportState from "./Import.state.ts"
 
 /**
+ * The person's role is too low for this
+ *
  * **Details**
  *
  * `required` is the lowest role that may do it, so the screen can say which role they have, which one this needs and
@@ -29,7 +31,6 @@ import * as ImportState from "./Import.state.ts"
  * nothing of the import.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
@@ -37,8 +38,8 @@ export class NotPermitted extends Domain.Rejection(
   { description: "The person's role is too low for this", httpApiStatus: 403 }
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
-   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 }
@@ -47,11 +48,12 @@ export class NotPermitted extends Domain.Rejection(
  * What a person reads of an import their organization has none of: the words `/api/v1` says today.
  *
  * @category constants
- * @since 0.0.0
  */
 export const NoImportThere = ReviewFailure.cases.MissingImport.make({})
 
 /**
+ * No import with this id is in the person's organization
+ *
  * **Details**
  *
  * The import was never staged, or it is another organization's. Both are answered alike, and before any state is
@@ -59,7 +61,6 @@ export const NoImportThere = ReviewFailure.cases.MissingImport.make({})
  * import's name is answered the same.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ImportNotFound extends Domain.Rejection(
   "ImportNotFound",
@@ -71,27 +72,29 @@ export class ImportNotFound extends Domain.Rejection(
   { description: "No import with this id is in the person's organization", httpApiStatus: 404 }
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
-   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 }
 /**
+ * The import is not open for review
+ *
  * **Details**
  *
  * An import that was never staged, is confirmed, is taken back or was removed gets it.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotOpen extends Domain.Rejection("NotOpen", {}, { description: "The import is not open for review" }) {}
 /**
+ * The sender's screen has not received every change of the import
+ *
  * **Details**
  *
  * `last` is the import's last change, so the screen can catch up to it and send again.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ReviewMovedOn extends Domain.Rejection(
   "ReviewMovedOn",
@@ -99,12 +102,13 @@ export class ReviewMovedOn extends Domain.Rejection(
   { description: "The sender's screen has not received every change of the import" }
 ) {}
 /**
+ * The import was confirmed after this was made
+ *
  * **Details**
  *
  * The act names the opening it was made in, as the import's count of confirms; a confirm since then moved it.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ConfirmedSince extends Domain.Rejection(
   "ConfirmedSince",
@@ -112,12 +116,13 @@ export class ConfirmedSince extends Domain.Rejection(
   { description: "The import was confirmed after this was made" }
 ) {}
 /**
+ * A column was matched again after this was made
+ *
  * **Details**
  *
  * `matching` is the import's matching now, so the screen can read the columns again before it sends.
  *
  * @category errors
- * @since 0.0.0
  */
 export class MatchedSince extends Domain.Rejection(
   "MatchedSince",
@@ -126,13 +131,14 @@ export class MatchedSince extends Domain.Rejection(
 ) {}
 
 /**
+ * This import is still being taken back. Try again in a moment.
+ *
  * **Details**
  *
  * A take-back stands whose items are not all back yet (`tookBackAt` is not `walkedAt`); `ReopenImport` and
  * `ConfirmImport` wait for its `ItemsTakenBack`.
  *
  * @category errors
- * @since 0.0.0
  */
 export class StillBeingTakenBack extends Domain.Rejection(
   "StillBeingTakenBack",
@@ -204,9 +210,37 @@ export const openImport = Effect.fn("Import.openImport")(function* (
  * @category predicates
  */
 export const openSeenImport: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { openSeenImport } from "@inventory/catalog-domain/Import/Import.rejection"
+   *
+   * const apply = (self: Parameters<typeof openSeenImport>[0], cmd: Parameters<typeof openSeenImport>[1]) => openSeenImport(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: {
     readonly seen: number
   }): (self: ImportState.State) => Effect.Effect<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { openSeenImport } from "@inventory/catalog-domain/Import/Import.rejection"
+   *
+   * const apply = (self: Parameters<typeof openSeenImport>[0], cmd: Parameters<typeof openSeenImport>[1]) => openSeenImport(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: { readonly seen: number }

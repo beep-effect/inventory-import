@@ -13,6 +13,10 @@ import * as ImportState from "../Import.state.ts"
 import { ConfirmPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
+ * A confirm id can no longer be accepted for this import
+ *
+ * **Details**
+ *
  * The import authorized expiry for this unused confirm id.
  *
  * @category models
@@ -29,7 +33,35 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   *
+   * const apply = (state: Parameters<typeof evolve>[0], event: Parameters<typeof evolve>[1]) => evolve(event)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (event: Event): (state: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   *
+   * const apply = (state: Parameters<typeof evolve>[0], event: Parameters<typeof evolve>[1]) => evolve(state, event)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ImportState.State, event: Event): ImportState.State
 } = dual(2, (state: ImportState.State, event: Event) => {
   if (ImportState.guards.Unstaged(state)) return state

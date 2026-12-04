@@ -21,7 +21,6 @@ import type { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
  * What `TakeBackPreviewStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface TakeBackPreviewStoreShape {
   /**
@@ -31,7 +30,35 @@ export interface TakeBackPreviewStoreShape {
    * nothing confirmed: the query's handler decides who may ask before it reads.
    */
   readonly preview: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     *
+     * const request = (service: TakeBackPreviewStoreShape, self: Parameters<TakeBackPreviewStoreShape["preview"]>[0], organizationId: Parameters<TakeBackPreviewStoreShape["preview"]>[1]) => service.preview(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackPreviewRead, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+     *
+     * const request = (service: TakeBackPreviewStoreShape, self: Parameters<TakeBackPreviewStoreShape["preview"]>[0], organizationId: Parameters<TakeBackPreviewStoreShape["preview"]>[1]) => service.preview(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackPreviewRead, StorageUnavailable>
   }
 }
@@ -44,7 +71,6 @@ export interface TakeBackPreviewStoreShape {
  * It never fails: a store that cannot read dies, as `ImportStore`'s reads do.
  *
  * @category services
- * @since 0.0.0
  */
 export class TakeBackPreviewStore extends Context.Service<TakeBackPreviewStore, TakeBackPreviewStoreShape>()(
   "@inventory/catalog-domain/Import/TakeBackPreviewStore.port/TakeBackPreviewStore"

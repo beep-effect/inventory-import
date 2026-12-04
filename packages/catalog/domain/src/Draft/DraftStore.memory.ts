@@ -4,6 +4,8 @@
  * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
  * row, and every write that is made leaves its mark.
  *
+ * **Details**
+ *
  * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are today's tables, which
  * the screens read from the save's write until layer 2 moves that read. What a review is compared against is given
  * by the test (`compared`); an import it was not given is compared against a file with no columns, on which no match
@@ -49,11 +51,14 @@ import { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
+ * The draft projection's in-memory records and write marks.
+ *
+ * **Details**
+ *
  * What each draft holds in memory: its start and Activity, facts, row decisions, acts in the order written,
  * parts a match took back, its place, what its review is compared against, and the marks of completed writes.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -87,6 +92,11 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
   })
 ) {}
 export declare namespace DraftRowsState {
+  /**
+   * The `DraftRowsState` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly starts: HashMap.HashMap<string, DraftStart.Encoded>
     readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftActivityLine.Encoded>>
@@ -113,7 +123,6 @@ export declare namespace DraftRowsState {
  * Nothing written, nothing compared against.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
 
@@ -238,10 +247,37 @@ const matchedLines: {
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const writeOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
@@ -254,7 +290,6 @@ export const writeOnce: {
  * What `DraftRowsMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
- * @since 0.0.0
  */
 export interface DraftRowsMemoryShape {
   /** The drafts and Activity, as the last batch left them. */
@@ -266,7 +301,6 @@ export interface DraftRowsMemoryShape {
  * against.
  *
  * @category services
- * @since 0.0.0
  */
 export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsMemoryShape>()(
   "@inventory/catalog-domain/Draft/DraftStore.memory/DraftRowsMemory"
@@ -285,7 +319,6 @@ export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsM
  * `DraftStore` in memory: a batch is made in order, all at once.
  *
  * @category layers
- * @since 0.0.0
  */
 export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> = Layer.effect(
   DraftStore,
@@ -376,7 +409,6 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
  * `DraftStore` in memory with its own empty state, which a test reads through `DraftRowsMemory`.
  *
  * @category layers
- * @since 0.0.0
  */
 export const draftRowsMemory: Layer.Layer<DraftStore | DraftRowsMemory> = DraftStoreMemory.pipe(
   Layer.provideMerge(DraftRowsMemory.layer)

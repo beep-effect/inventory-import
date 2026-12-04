@@ -24,6 +24,10 @@ import { DecisionStep, latestChange } from "./values/DecisionStep.value.ts"
 const importId = ImportKey.annotateKey({ description: "The import whose review is being read" })
 
 /**
+ * The member's decisions on this import, with their Undo and Redo status
+ *
+ * **Details**
+ *
  * The signed-in member's decisions on an import, ordered by their latest decision or undo.
  *
  * @category models

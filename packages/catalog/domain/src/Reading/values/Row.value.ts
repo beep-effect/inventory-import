@@ -13,6 +13,10 @@ import { Cell } from "./Cell.value.ts"
 import { ExtraCell } from "./ExtraCell.value.ts"
 
 /**
+ * One data row, numbered as the person sees it in Excel, with one cell per column.
+ *
+ * **Details**
+ *
  * One data row. Blank rows are not rows; they are listed in a Note.
  *
  * @category models
@@ -37,6 +41,11 @@ export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
   }).annotate({ description: "One data row, numbered as the person sees it in Excel, with one cell per column." })
 ) {}
 export declare namespace Row {
+  /**
+   * The `Row` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly cells: ReadonlyArray<Cell.Encoded>

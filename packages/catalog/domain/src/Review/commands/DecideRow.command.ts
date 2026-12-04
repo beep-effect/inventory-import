@@ -33,37 +33,40 @@ import { GroupedSince, UndoneSince, openRowReview, whose } from "../Review.rejec
 import { replyToRow } from "../ReviewReply.rules.ts"
 
 /**
+ * Someone decided the row since the sender last saw it: whose decision is there
+ *
  * **Details**
  *
  * The row holds a decision its sender did not see: `by` is whose it is and `change` is the change that recorded it.
  *
  * @category errors
- * @since 0.0.0
  */
 export class DecidedSince extends Domain.Rejection("DecidedSince", whose, {
   description: "Someone decided the row since the sender last saw it: whose decision is there"
 }) {}
 
 /**
+ * The decision the sender saw was taken back, and an older one is there again: whose
+ *
  * **Details**
  *
  * `by` is whose the older decision is and `change` is the change that recorded it. Nobody decided the row since; the
  * one who made the decision the sender saw took it back.
  *
  * @category errors
- * @since 0.0.0
  */
 export class PutBackSince extends Domain.Rejection("PutBackSince", whose, {
   description: "The decision the sender saw was taken back, and an older one is there again: whose"
 }) {}
 
 /**
+ * The decision the sender saw on the row was taken back
+ *
  * **Details**
  *
  * The row has no decision now.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NoLongerThere extends Domain.Rejection(
   "NoLongerThere",
@@ -72,6 +75,8 @@ export class NoLongerThere extends Domain.Rejection(
 ) {}
 
 /**
+ * Decide one row of an import's review, naming the decision the sender saw there
+ *
  * **Details**
  *
  * `sawGroup`: the import's last act on a group as the sender's screen has it. `covered`: a group in force on this row
@@ -83,7 +88,6 @@ export class NoLongerThere extends Domain.Rejection(
  * the act was made on, whatever it decides.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "DecideRow",
@@ -127,6 +131,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DecideRow"
     readonly importId: string
@@ -183,7 +192,6 @@ export declare namespace Command {
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const changesNothing = (act: {
   readonly row: RowState.State
@@ -230,10 +238,37 @@ export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackS
  * change number.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -241,11 +276,10 @@ export const decide: {
     { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered
-    // as the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
-    // reopening, or an act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a
-    // screen that is behind; a row's undo sent twice is answered the same way). `openRowReview` asks it inside each
-    // refusal, so that its comparisons are not taken on every way through this `decide` by the prover.
+    // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered as
+    // the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
+    // reopening, or an act on a group, which the copy cannot have seen. `openRowReview` asks it inside each refusal, so
+    // that its comparisons are not taken on every way through this `decide` by the prover.
     const sentAgain = (by: string) =>
       RowState.holdsThisAct({ row: row.state, step: cmd.step, by, flags: cmd.flags, madeOn: cmd.madeOn })
     const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
@@ -255,9 +289,9 @@ export const decide: {
     // cannot settle, each time it is asked, and with `covered` asked again after the checks the relation of a row
     // to its import's organization is past 4,096 paths and no longer proved.
     if (cmd.covered) {
-      // A group in force covers the row: what it reads as is the sender's word, so the act is no change only from
-      // a screen that has seen the row's decision and the matching now. From one that is behind it is refused and
-      // held, not lost as "no change" (2026-11-22: "Same: hold, show both").
+      // A group in force covers the row: what it reads as is the sender's word, so the act is no change only from a
+      // screen that has seen the row's decision and the matching now. From one that is behind it is refused and held,
+      // not lost as "no change".
       if (RowState.guards.Decided(row.state)) {
         if (cmd.saw !== row.state.change) {
           // The same press sent again: the row holds this very act already, and it is written once.
@@ -278,11 +312,11 @@ export const decide: {
     } else {
       // No group covers the row, by its sender's word: what the row's own instance says already, made on the same
       // matching, is no change, whoever decided it. From a screen that has not seen what is there, that holds only
-      // while no group was made since: after one, the row may read through the group again (its later decision
-      // undone), and the press would put the row's own decision over the group. That one is refused and held
-      // (2026-11-22: "Hold it when behind"). Whatever it decides, an act made on an older matching is refused, and
-      // first, so the check is made once for the prover's paths; the same text made on a newer matching than the
-      // row's is a change. `saw` is asked once in each case of the row.
+      // while no group was made since: after one, the row may read through the group again (its later decision undone),
+      // and the press would put the row's own decision over the group. That one is refused and held. Whatever it
+      // decides, an act made on an older matching is refused, and first, so the check is made once for the prover's
+      // paths; the same text made on a newer matching than the row's is a change. `saw` is asked once in each case of
+      // the row.
       if (cmd.madeOn !== life.state.matching) {
         // The same press sent again after a match landed: the row holds this very act already (this step, from
         // this person, with this text on the matching it was made on). It is answered as the first time, with
@@ -368,6 +402,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToRow

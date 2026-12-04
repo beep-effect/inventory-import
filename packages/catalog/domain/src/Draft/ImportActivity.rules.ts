@@ -29,7 +29,6 @@ import { plural } from "../Words.rules.ts"
  * The words recorded when a closed import is reopened.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: string; readonly takenBack: boolean }) => ({
   fact: O.some(
@@ -47,7 +46,6 @@ export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: strin
  * The words recorded when an open import is removed.
  *
  * @category formatting
- * @since 0.0.0
  */
 export const removedLine = ({
   fileName,
@@ -76,10 +74,17 @@ const md5Of = (text: string): O.Option<Uint8Array> =>
  * a name-based UUID is made). The same name gives the same key on every store; two names give two keys. Activity reads
  * every line's id as a UUID, so a line keyed by what wrote it is keyed by this.
  *
- * @category converting
- * @example nameUuidOf("DraftRows:Import/x:matching:2") // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
+ * **Example** (Checking the result)
  *
- * @since 0.0.0
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nameUuidOf } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+ *
+ * nameUuidOf("DraftRows:Import/x:matching:2")
+ * // => O.some("5729396f-32e1-4bc1-b4ec-4e146c964155")
+ * ```
+ *
+ * @category converting
  */
 export const nameUuidOf = (name: string): O.Option<string> =>
   O.map(md5Of(name), (bytes) => {
@@ -102,10 +107,11 @@ export const nameUuidOf = (name: string): O.Option<string> =>
  * line on every store, however often its write is handed. Activity reads every line's id as a UUID, so the key is
  * written as one: `nameUuidOf` of `DraftRows:Import/<import>:matching:<n>`, never equal for two matches of any import.
  *
- * @category converting
- * @example matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
+ * **Details**
  *
- * @since 0.0.0
+ * `matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 })` gives `O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")`.
+ *
+ * @category converting
  */
 export const matchedLineId = ({
   importId,
@@ -151,7 +157,11 @@ const countsOf = (
     (part) => ({ kind: part.kind, count: 1 })
   )
 
-/** The column and decision counts as the write saw them. */
+/**
+ * The column and decision counts as the write saw them.
+ *
+ * @category models
+ */
 export const matchActivityFact = (input: {
   readonly fileName: string
   readonly fields: ReadonlyArray<{ readonly key: Field; readonly column: O.Option<StagedColumn> }>
@@ -176,14 +186,14 @@ export const matchActivityFact = (input: {
 /**
  * The words recorded when a column is matched to a field, as the legacy match batch writes them: the field and the
  * column it reads now, or that it reads none, in the file, then what the match took back counted by kind. The same
- * sentence whether or not the match recorded who made it: who did it is the line's name, apart from its words
- * (Benjamin, 2026-11-30).
+ * sentence whether or not the match recorded who made it: who did it is the line's name, apart from its words.
+ *
+ * **Details**
+ *
+ * `matchedLine({ fileName: "items.csv", columns, before, after, takenBack })`
+ * { action: "MatchedAColumn", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
  *
  * @category formatting
- * @example matchedLine({ fileName: "items.csv", columns, before, after, takenBack })
- * // { action: "MatchedAColumn", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
- *
- * @since 0.0.0
  */
 export const matchedLine = (input: {
   readonly fileName: string

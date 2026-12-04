@@ -23,7 +23,35 @@ import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 export interface SuggestionStoreShape {
   /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
   readonly list: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     *
+     * const request = (service: SuggestionStoreShape, self: Parameters<SuggestionStoreShape["list"]>[0], organizationId: Parameters<SuggestionStoreShape["list"]>[1]) => service.list(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+     *
+     * const request = (service: SuggestionStoreShape, self: Parameters<SuggestionStoreShape["list"]>[0], organizationId: Parameters<SuggestionStoreShape["list"]>[1]) => service.list(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
   }
   /**

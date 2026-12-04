@@ -49,6 +49,10 @@ import type { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /**
+ * The draft revision and save count a waited save was compared at.
+ *
+ * **Details**
+ *
  * What a save whose rows waited was compared at: the draft's revision and how many saves had named a row of it. Its
  * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
  * somebody's decision of a row that waited.
@@ -62,6 +66,11 @@ export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique sy
   })
 ) {}
 export declare namespace ComparedAt {
+  /**
+   * The `ComparedAt` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly saves: number
@@ -99,11 +108,39 @@ export interface ImportStoreShape {
    * as one (`tooLarge`), and nothing is stored.
    */
   readonly beginUpload: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["beginUpload"]>[0], actor: Parameters<ImportStoreShape["beginUpload"]>[1], key: Parameters<ImportStoreShape["beginUpload"]>[2], counts: Parameters<ImportStoreShape["beginUpload"]>[3]) => service.beginUpload(actor, key, counts)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       actor: Member,
       key: UploadKey,
       counts: { readonly rowCount: number; readonly chunkCount: number }
     ): (self: StagedHead) => Effect.Effect<Result.Result<ImportId, FileProblem>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["beginUpload"]>[0], actor: Parameters<ImportStoreShape["beginUpload"]>[1], key: Parameters<ImportStoreShape["beginUpload"]>[2], counts: Parameters<ImportStoreShape["beginUpload"]>[3]) => service.beginUpload(self, actor, key, counts)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: StagedHead,
       actor: Member,
@@ -113,7 +150,35 @@ export interface ImportStoreShape {
   }
   /** The caller's own unfinished upload with this id. Another member's, or one that finished, is none. */
   readonly findUpload: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["findUpload"]>[0], actor: Parameters<ImportStoreShape["findUpload"]>[1]) => service.findUpload(actor)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member): (self: string) => Effect.Effect<O.Option<Upload>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["findUpload"]>[0], actor: Parameters<ImportStoreShape["findUpload"]>[1]) => service.findUpload(self, actor)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, actor: Member): Effect.Effect<O.Option<Upload>, StorageUnavailable>
   }
   /**
@@ -122,11 +187,39 @@ export interface ImportStoreShape {
    * problem, answered as one (`tooLarge`), and nothing is stored.
    */
   readonly putChunk: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["putChunk"]>[0], actor: Parameters<ImportStoreShape["putChunk"]>[1], seq: Parameters<ImportStoreShape["putChunk"]>[2], rows: Parameters<ImportStoreShape["putChunk"]>[3]) => service.putChunk(actor, seq, rows)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       actor: Member,
       seq: number,
       rows: ReadonlyArray<StagedRow>
     ): (self: Upload) => Effect.Effect<Result.Result<void, FileProblem>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["putChunk"]>[0], actor: Parameters<ImportStoreShape["putChunk"]>[1], seq: Parameters<ImportStoreShape["putChunk"]>[2], rows: Parameters<ImportStoreShape["putChunk"]>[3]) => service.putChunk(self, actor, seq, rows)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: Upload,
       actor: Member,
@@ -136,6 +229,20 @@ export interface ImportStoreShape {
   }
   /** Every piece of an upload that has arrived, in order. */
   readonly uploadChunks: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["uploadChunks"]>[0], actor: Parameters<ImportStoreShape["uploadChunks"]>[1]) => service.uploadChunks(actor)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       actor: Member
     ): (
@@ -144,6 +251,20 @@ export interface ImportStoreShape {
       ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
       StorageUnavailable
     >
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["uploadChunks"]>[0], actor: Parameters<ImportStoreShape["uploadChunks"]>[1]) => service.uploadChunks(self, actor)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: Upload,
       actor: Member
@@ -157,17 +278,101 @@ export interface ImportStoreShape {
    * upload deleted. Writes no item. Returns false when the upload was gone, in which case nothing was written.
    */
   readonly finishUpload: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["finishUpload"]>[0], actor: Parameters<ImportStoreShape["finishUpload"]>[1], needsAtStart: Parameters<ImportStoreShape["finishUpload"]>[2]) => service.finishUpload(actor, needsAtStart)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member, needsAtStart: number): (self: Upload) => Effect.Effect<boolean, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["finishUpload"]>[0], actor: Parameters<ImportStoreShape["finishUpload"]>[1], needsAtStart: Parameters<ImportStoreShape["finishUpload"]>[2]) => service.finishUpload(self, actor, needsAtStart)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: Upload, actor: Member, needsAtStart: number): Effect.Effect<boolean, StorageUnavailable>
   }
   /** Deletes an unfinished upload and its pieces. Returns false when there was none (finished, or already gone). */
   readonly discardUpload: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["discardUpload"]>[0], actor: Parameters<ImportStoreShape["discardUpload"]>[1]) => service.discardUpload(actor)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member): (self: string) => Effect.Effect<boolean, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["discardUpload"]>[0], actor: Parameters<ImportStoreShape["discardUpload"]>[1]) => service.discardUpload(self, actor)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, actor: Member): Effect.Effect<boolean, StorageUnavailable>
   }
   /** One import of the organization, without its rows. */
   readonly find: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["find"]>[0], organizationId: Parameters<ImportStoreShape["find"]>[1]) => service.find(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<O.Option<Draft>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["find"]>[0], organizationId: Parameters<ImportStoreShape["find"]>[1]) => service.find(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<Draft>, StorageUnavailable>
   }
   /**
@@ -190,12 +395,68 @@ export interface ImportStoreShape {
    * written nothing, when the import is gone, is not open, or still has items: those must stay.
    */
   readonly remove: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["remove"]>[0], actor: Parameters<ImportStoreShape["remove"]>[1]) => service.remove(actor)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member): (self: Draft) => Effect.Effect<boolean, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["remove"]>[0], actor: Parameters<ImportStoreShape["remove"]>[1]) => service.remove(self, actor)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: Draft, actor: Member): Effect.Effect<boolean, StorageUnavailable>
   }
   /** The saved draft: each row's decision, who made it, and the revision it was saved at. */
   readonly decisions: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decisions"]>[0], organizationId: Parameters<ImportStoreShape["decisions"]>[1]) => service.decisions(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredDecisions, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decisions"]>[0], organizationId: Parameters<ImportStoreShape["decisions"]>[1]) => service.decisions(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions, StorageUnavailable>
   }
   /**
@@ -214,12 +475,40 @@ export interface ImportStoreShape {
    * `noItemsRead`, and one that holds to no revision passes `O.none()` as `expected`.
    */
   readonly decide: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decide"]>[0], actor: Parameters<ImportStoreShape["decide"]>[1], delta: Parameters<ImportStoreShape["decide"]>[2], read: Parameters<ImportStoreShape["decide"]>[3], expected: Parameters<ImportStoreShape["decide"]>[4]) => service.decide(actor, delta, read, expected)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       actor: Member,
       delta: DecisionDelta,
       read: ItemsAsRead,
       expected: O.Option<ComparedAt>
     ): (self: Draft) => Effect.Effect<Decided, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["decide"]>[0], actor: Parameters<ImportStoreShape["decide"]>[1], delta: Parameters<ImportStoreShape["decide"]>[2], read: Parameters<ImportStoreShape["decide"]>[3], expected: Parameters<ImportStoreShape["decide"]>[4]) => service.decide(self, actor, delta, read, expected)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: Draft,
       actor: Member,
@@ -248,12 +537,40 @@ export interface ImportStoreShape {
    * nothing (`closed`).
    */
   readonly matchColumn: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["matchColumn"]>[0], actor: Parameters<ImportStoreShape["matchColumn"]>[1], choice: Parameters<ImportStoreShape["matchColumn"]>[2], detail: Parameters<ImportStoreShape["matchColumn"]>[3], compare: Parameters<ImportStoreShape["matchColumn"]>[4]) => service.matchColumn(actor, choice, detail, compare)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       actor: Member,
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
     ): (self: Draft) => Effect.Effect<ChoicesSaved, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["matchColumn"]>[0], actor: Parameters<ImportStoreShape["matchColumn"]>[1], choice: Parameters<ImportStoreShape["matchColumn"]>[2], detail: Parameters<ImportStoreShape["matchColumn"]>[3], compare: Parameters<ImportStoreShape["matchColumn"]>[4]) => service.matchColumn(self, actor, choice, detail, compare)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: Draft,
       actor: Member,
@@ -267,11 +584,39 @@ export interface ImportStoreShape {
    * row is one item).
    */
   readonly createdRows: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["createdRows"]>[0], organizationId: Parameters<ImportStoreShape["createdRows"]>[1]) => service.createdRows(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       organizationId: OrganizationId
     ): (
       self: string
     ) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["createdRows"]>[0], organizationId: Parameters<ImportStoreShape["createdRows"]>[1]) => service.createdRows(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: string,
       organizationId: OrganizationId
@@ -284,21 +629,105 @@ export interface ImportStoreShape {
    * it here as well would say it twice.
    */
   readonly reopen: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["reopen"]>[0], actor: Parameters<ImportStoreShape["reopen"]>[1], options: Parameters<ImportStoreShape["reopen"]>[2]) => service.reopen(actor, options)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["reopen"]>[0], actor: Parameters<ImportStoreShape["reopen"]>[1], options: Parameters<ImportStoreShape["reopen"]>[2]) => service.reopen(self, actor, options)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void, StorageUnavailable>
   }
   /** Every changed value the organization's imports wrote, newest import first. */
   readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>, StorageUnavailable>
   /** The staged file, rows included, exactly as it was sent. */
   readonly table: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["table"]>[0], organizationId: Parameters<ImportStoreShape["table"]>[1]) => service.table(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: Draft) => Effect.Effect<StagedTable, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["table"]>[0], organizationId: Parameters<ImportStoreShape["table"]>[1]) => service.table(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: Draft, organizationId: OrganizationId): Effect.Effect<StagedTable, StorageUnavailable>
   }
   /** The organization's items under these SKU keys. Never another organization's items. */
   readonly storedAmong: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["storedAmong"]>[0], organizationId: Parameters<ImportStoreShape["storedAmong"]>[1]) => service.storedAmong(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       organizationId: OrganizationId
     ): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["storedAmong"]>[0], organizationId: Parameters<ImportStoreShape["storedAmong"]>[1]) => service.storedAmong(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: ReadonlyArray<string>,
       organizationId: OrganizationId
@@ -309,9 +738,37 @@ export interface ImportStoreShape {
    * stored: how many rows, and how many values.
    */
   readonly fixed: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["fixed"]>[0], organizationId: Parameters<ImportStoreShape["fixed"]>[1]) => service.fixed(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       organizationId: OrganizationId
     ): (self: string) => Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["fixed"]>[0], organizationId: Parameters<ImportStoreShape["fixed"]>[1]) => service.fixed(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: string,
       organizationId: OrganizationId
@@ -351,22 +808,134 @@ export interface ImportStoreShape {
   }) => Effect.Effect<boolean, StorageUnavailable>
   /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
   readonly history: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["history"]>[0], organizationId: Parameters<ImportStoreShape["history"]>[1]) => service.history(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["history"]>[0], organizationId: Parameters<ImportStoreShape["history"]>[1]) => service.history(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
   }
   /** What taking the import back would do now, read from the items and confirms as stored. */
   readonly takeBackState: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackState"]>[0], organizationId: Parameters<ImportStoreShape["takeBackState"]>[1]) => service.takeBackState(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackState"]>[0], organizationId: Parameters<ImportStoreShape["takeBackState"]>[1]) => service.takeBackState(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState, StorageUnavailable>
   }
   /** How many created and replaced items a take-back would keep because they changed since. */
   readonly takeBackCounts: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackCounts"]>[0], organizationId: Parameters<ImportStoreShape["takeBackCounts"]>[1]) => service.takeBackCounts(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["takeBackCounts"]>[0], organizationId: Parameters<ImportStoreShape["takeBackCounts"]>[1]) => service.takeBackCounts(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts, StorageUnavailable>
   }
   /** What the confirms did with each row of the file, by row. */
   readonly outcomes: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["outcomes"]>[0], organizationId: Parameters<ImportStoreShape["outcomes"]>[1]) => service.outcomes(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+     *
+     * const request = (service: ImportStoreShape, self: Parameters<ImportStoreShape["outcomes"]>[0], organizationId: Parameters<ImportStoreShape["outcomes"]>[1]) => service.outcomes(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
   }
   /** Every item of the organization, by SKU. */

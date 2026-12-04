@@ -25,21 +25,31 @@ import type { ItemEvent } from "../events/ItemEvent.union.ts"
 import * as ItemRemoved from "../events/ItemRemoved.event.ts"
 
 /**
+ * Whether the removal took the item out, or kept the item as it is
+ *
+ * **Details**
+ *
  * What a removal answers: the item was removed, or it changed since the create, or is not stored, and was kept as
  * it is.
  *
  * @category models
- * @since 0.0.0
  */
 export const Outcome = LiteralKit(["Removed", "Kept"]).annotate({
   description: "Whether the removal took the item out, or kept the item as it is"
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Removed" | "Kept"
 }
 
 /**
+ * Remove the item an import created, unless the item changed since
+ *
  * **Details**
  *
  * `after` is the version the create made: a take-back removes only an item nobody changed since. An item changed
@@ -47,7 +57,6 @@ export declare namespace Outcome {
  * the take-back names the item and still removes the others.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RemoveItem",
@@ -77,12 +86,39 @@ export class Command extends Domain.Command(
  * holds.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (s: ItemState.State) => Effect.Effect<ReadonlyArray<ItemRemoved.Event>, NotPermitted | ItemNotFound, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(s, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     s: ItemState.State,
     cmd: Command
@@ -108,10 +144,37 @@ export const decide: {
  * What the removal answers, from what it recorded: `Removed`, or `Kept` when it recorded nothing.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(s, events)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
 } = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
   outcome: A.isReadonlyArrayNonEmpty(events) ? "Removed" : "Kept"

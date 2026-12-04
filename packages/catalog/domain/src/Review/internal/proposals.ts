@@ -93,7 +93,35 @@ const ruleKind = (field: Field): ProblemKindId =>
  * @category getters
  */
 export const proposeFor: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { proposeFor } from "./proposals.ts"
+   *
+   * const apply = (ctx: Parameters<typeof proposeFor>[0], row: Parameters<typeof proposeFor>[1], field: Parameters<typeof proposeFor>[2]) => proposeFor(row, field)(ctx)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (row: FileRow, field: Field): (ctx: Context) => O.Option<Proposal>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { proposeFor } from "./proposals.ts"
+   *
+   * const apply = (ctx: Parameters<typeof proposeFor>[0], row: Parameters<typeof proposeFor>[1], field: Parameters<typeof proposeFor>[2]) => proposeFor(ctx, row, field)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (ctx: Context, row: FileRow, field: Field): O.Option<Proposal>
 } = dual(3, (ctx: Context, row: FileRow, field: Field): O.Option<Proposal> =>
   O.orElse(proposeByRule(row, ctx, field), () => proposeStored(row, ctx, field))

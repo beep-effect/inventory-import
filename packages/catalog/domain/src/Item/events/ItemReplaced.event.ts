@@ -14,16 +14,17 @@ import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
 
 /**
- * An import's confirm replaced the stored item with the file's row: the new record and version, and the record and
- * version it put aside.
+ * An import's confirm replaced the stored item with the file's row
  *
  * **Details**
+ *
+ * An import's confirm replaced the stored item with the file's row: the new record and version, and the record and
+ * version it put aside.
  *
  * `was` and `wasVersion` are what the item held before. The item keeps no history, so this event is where a take-back
  * of the replace finds what to put back. `by` is a member's id, never a name.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ItemReplaced",
@@ -44,10 +45,37 @@ export class Event extends Domain.Event(
  * left as it was.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ItemState.State) => ItemState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ItemState.State, e: Event): ItemState.State
 } = dual(2, (s: ItemState.State, e: Event): ItemState.State =>
   ItemState.guards.Stored(s)

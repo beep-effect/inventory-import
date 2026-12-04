@@ -32,10 +32,37 @@ type ImportOf = { readonly organizationId: string; readonly importId: ImportKey 
  * restore `Kept`.
  *
  * @category getters
- * @since 0.0.0
  */
 export const heldIn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
+   *
+   * const apply = (state: Parameters<typeof heldIn>[0], key: Parameters<typeof heldIn>[1]) => heldIn(key)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (key: ImportOf): (state: ItemRowsState) => HeldByImport
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
+   *
+   * const apply = (state: Parameters<typeof heldIn>[0], key: Parameters<typeof heldIn>[1]) => heldIn(state, key)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ItemRowsState, key: ImportOf): HeldByImport
 } = dual(2, (state: ItemRowsState, key: ImportOf): HeldByImport =>
   HeldByImport.make({
@@ -61,7 +88,6 @@ export const heldIn: {
  * `HeldItems` in memory, over the rows `ItemRows`' twin holds.
  *
  * @category layers
- * @since 0.0.0
  */
 export const HeldItemsMemory: Layer.Layer<HeldItems, never, ItemRowsMemory> = Layer.effect(
   HeldItems,

@@ -1,11 +1,10 @@
 /**
- * What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20): a Replace or Keep-stored and a
- * keep-one-of-two across a SKU re-match, a Replace or Keep-stored across another re-match only where the row's
- * comparison changed, an undone fix across its field's re-match, and a field moved off its column by another field's
- * match; and what a match by hand to the column the field already reads takes back: nothing (Benjamin, 2026-11-21, "Only
- * when it changes"). Each rule at a save (named in `notApplied`), at a confirm (refused whole with `AcceptsTakenBack`) and at the
- * match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
- * app's Rematch slow test.
+ * What a re-match of a column takes back besides accepts: a Replace or Keep-stored and a keep-one-of-two across a SKU
+ * re-match, a Replace or Keep-stored across another re-match only where the row's comparison changed, an undone fix
+ * across its field's re-match, and a field moved off its column by another field's match; and what a match by hand to
+ * the column the field already reads takes back: nothing. Each rule at a save (named in `notApplied`), at a confirm
+ * (refused whole with `AcceptsTakenBack`) and at the match itself (a stored decision dropped in its write), over the
+ * in-memory twins. The same scenarios run on D1 in the app's Rematch slow test.
  *
  * @packageDocumentation
  */

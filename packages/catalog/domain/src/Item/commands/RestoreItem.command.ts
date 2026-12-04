@@ -25,21 +25,31 @@ import type { ItemEvent } from "../events/ItemEvent.union.ts"
 import * as ItemRestored from "../events/ItemRestored.event.ts"
 
 /**
+ * Whether the restore put the record back, or kept the item as it is
+ *
+ * **Details**
+ *
  * What a restore answers: the record was put back, or the item changed since the replace, or is not stored, and was
  * kept as it is.
  *
  * @category models
- * @since 0.0.0
  */
 export const Outcome = LiteralKit(["Restored", "Kept"]).annotate({
   description: "Whether the restore put the record back, or kept the item as it is"
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Restored" | "Kept"
 }
 
 /**
+ * Put back what an import's replace put aside, unless the item changed since
+ *
  * **Details**
  *
  * `after` is the version the replace made; `fields` and `version` are what the replace found, as its event carries
@@ -48,7 +58,6 @@ export declare namespace Outcome {
  * on a resend.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RestoreItem",
@@ -80,12 +89,39 @@ export class Command extends Domain.Command(
  * holds.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (s: ItemState.State) => Effect.Effect<ReadonlyArray<ItemRestored.Event>, NotPermitted | ItemNotFound, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(s, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     s: ItemState.State,
     cmd: Command
@@ -111,10 +147,37 @@ export const decide: {
  * What the restore answers, from what it recorded: `Restored`, or `Kept` when it recorded nothing.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(s, events)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
 } = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
   outcome: A.isReadonlyArrayNonEmpty(events) ? "Restored" : "Kept"

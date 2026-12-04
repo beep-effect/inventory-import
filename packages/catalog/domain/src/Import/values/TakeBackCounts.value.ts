@@ -7,6 +7,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * What a take-back would keep
+ *
+ * **Details**
+ *
  * Changed items of the confirms still in force.
  *
  * @category models
@@ -18,6 +22,11 @@ export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: u
   }).annotate({ identifier: "TakeBackCounts", description: "What a take-back would keep" })
 ) {}
 export declare namespace TakeBackCounts {
+  /**
+   * The `TakeBackCounts` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kept: number
     readonly keptReplaced: number

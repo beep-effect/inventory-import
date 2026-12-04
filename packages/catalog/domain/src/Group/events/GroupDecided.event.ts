@@ -17,6 +17,8 @@ import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
 /**
+ * One act on a group of rows was recorded: its rows, what it does to each, and whose it is
+ *
  * **Details**
  *
  * It says which rows the act names and what it does to each, as which change of its import, by whom and on which
@@ -24,7 +26,6 @@ import * as GroupState from "../Group.state.ts"
  * this one back makes that one the last in force again.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "GroupDecided",
@@ -49,7 +50,7 @@ export class Event extends Domain.Event(
  *
  * **Example** (Decide an untouched group)
  *
- * ```ts broken
+ * ```ts
  * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as GroupState from "../Group.state.ts"
  * import * as GroupDecided from "./GroupDecided.event.ts"
@@ -71,14 +72,41 @@ export class Event extends Domain.Event(
  *   })
  * )
  *
- * GroupState.guards.Decided(decided) && decided.standing // => { kind: "inForce" }
+ * GroupState.guards.Decided(decided) && decided.standing.kind // => "InForce"
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: GroupState.State) => GroupState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: GroupState.State, e: Event): GroupState.State
 } = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
   GroupState.guards.Untouched(s)

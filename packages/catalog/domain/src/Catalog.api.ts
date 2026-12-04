@@ -12,6 +12,10 @@ import * as Domain from "@alchemy.run/domain"
 import { Catalog } from "./Catalog.model.ts"
 
 /**
+ * Every command of the catalog's model, for its search
+ *
+ * **Details**
+ *
  * Every command of the model, for Verify's search and the nightly walks: no story sends through it. What a browser and what the server may send
  * are separate Apis, declared when the model is hosted.
  *

@@ -4,6 +4,8 @@
  * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
  * row, and every write that is made leaves its mark.
  *
+ * **Details**
+ *
  * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
  * with its integer revision, and the Items page reads them from the confirm's write until move 4 moves that read.
  *
@@ -34,11 +36,14 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
+ * The item projection's in-memory records and write marks.
+ *
+ * **Details**
+ *
  * What the item rows in memory hold: each stored item's row by its instance, every copy a replace put aside in the
  * order they were written, and the place of every write already made.
  *
  * @category models
- * @since 0.0.0
  */
 export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -48,6 +53,11 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
   }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
 ) {}
 export declare namespace ItemRowsState {
+  /**
+   * The `ItemRowsState` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
     readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
@@ -115,10 +125,37 @@ const applied: {
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const writeOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(write)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const apply = (state: Parameters<typeof writeOnce>[0], write: Parameters<typeof writeOnce>[1]) => writeOnce(state, write)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState => {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
@@ -131,13 +168,40 @@ export const writeOnce: {
  * an item with no row of that organization is left out.
  *
  * @category getters
- * @since 0.0.0
  */
 export const versionsIn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const apply = (state: Parameters<typeof versionsIn>[0], organizationId: Parameters<typeof versionsIn>[1], items: Parameters<typeof versionsIn>[2]) => versionsIn(organizationId, items)(state)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     organizationId: string,
     items: ReadonlyArray<ItemInstance>
   ): (state: ItemRowsState) => HashMap.HashMap<ItemInstance, Version>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const apply = (state: Parameters<typeof versionsIn>[0], organizationId: Parameters<typeof versionsIn>[1], items: Parameters<typeof versionsIn>[2]) => versionsIn(state, organizationId, items)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     state: ItemRowsState,
     organizationId: string,
@@ -166,7 +230,6 @@ export const versionsIn: {
  * What `ItemRowsMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ItemRowsMemoryShape {
   /** The rows, copies and marks, as the last batch left them. */
@@ -177,7 +240,6 @@ export interface ItemRowsMemoryShape {
  * The state the twin keeps. A test reads it to see what `ItemRows` stored.
  *
  * @category services
- * @since 0.0.0
  */
 export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemoryShape>()(
   "@inventory/catalog-domain/Item/ItemRowStore.memory/ItemRowsMemory"
@@ -197,7 +259,6 @@ export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemo
  * item dies with nothing made.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory> = Layer.effect(
   ItemRowStore,
@@ -233,7 +294,6 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
  * `ItemRowStore` in memory with its own empty state, which a test reads through `ItemRowsMemory`.
  *
  * @category layers
- * @since 0.0.0
  */
 export const itemRowsMemory: Layer.Layer<ItemRowStore | ItemRowsMemory> = ItemRowStoreMemory.pipe(
   Layer.provideMerge(ItemRowsMemory.layer)

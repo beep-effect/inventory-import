@@ -29,7 +29,35 @@ export interface ItemStoreShape {
    * come first, then in their SKU, then by SKU.
    */
   readonly page: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     *
+     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["page"]>[0], organizationId: Parameters<ItemStoreShape["page"]>[1]) => service.page(organizationId)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     *
+     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["page"]>[0], organizationId: Parameters<ItemStoreShape["page"]>[1]) => service.page(self, organizationId)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage, StorageUnavailable>
   }
   /** Each category and unit in use with its count, and the lowest and highest quantity on hand and unit cost. */
@@ -40,7 +68,35 @@ export interface ItemStoreShape {
    * same edit again writes nothing.
    */
   readonly edit: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     *
+     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["edit"]>[0], actor: Parameters<ItemStoreShape["edit"]>[1], edit: Parameters<ItemStoreShape["edit"]>[2]) => service.edit(actor, edit)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+     *
+     * const request = (service: ItemStoreShape, self: Parameters<ItemStoreShape["edit"]>[0], actor: Parameters<ItemStoreShape["edit"]>[1], edit: Parameters<ItemStoreShape["edit"]>[2]) => service.edit(self, actor, edit)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome, StorageUnavailable>
   }
 }

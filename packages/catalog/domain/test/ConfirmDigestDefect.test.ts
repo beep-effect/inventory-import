@@ -1,7 +1,6 @@
 /**
  * Confirm's digest fails only when our own code is wrong, so each failure is a defect named at its stage, never an
- * error a caller is asked to handle: `digestOf` and `prepareConfirm` carry no `Invariant` in their error channel
- * (goals/package-quality-loop/held.md, `ConfirmDigest.rules.ts:150`; shortlist answer 24).
+ * error a caller is asked to handle: `digestOf` and `prepareConfirm` carry no `Invariant` in their error channel.
  *
  * @packageDocumentation
  */

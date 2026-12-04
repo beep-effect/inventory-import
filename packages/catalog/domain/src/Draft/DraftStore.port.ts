@@ -34,7 +34,6 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  * none for the import: a staged table has one column at least, so no file is not a table of none.
  *
  * @category models
- * @since 0.0.0
  */
 export type DraftCompared = {
   readonly table: O.Option<StagedTable>
@@ -47,18 +46,45 @@ export type DraftCompared = {
  * What `DraftStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface DraftStoreShape {
   /** The organization of the staged import, including before any act. */
   readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>, StorageUnavailable>
   /** One member's decisions, newest decision or undo first, strictly before the cursor when given. */
   readonly mySteps: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     *
+     * const request = (service: DraftStoreShape, self: Parameters<DraftStoreShape["mySteps"]>[0], by: Parameters<DraftStoreShape["mySteps"]>[1], before: Parameters<DraftStoreShape["mySteps"]>[2], take: Parameters<DraftStoreShape["mySteps"]>[3]) => service.mySteps(by, before, take)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       by: string,
       before: number,
       take: number
     ): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     *
+     * const request = (service: DraftStoreShape, self: Parameters<DraftStoreShape["mySteps"]>[0], by: Parameters<DraftStoreShape["mySteps"]>[1], before: Parameters<DraftStoreShape["mySteps"]>[2], take: Parameters<DraftStoreShape["mySteps"]>[3]) => service.mySteps(self, by, before, take)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (
       self: ImportKey,
       by: string,
@@ -68,7 +94,35 @@ export interface DraftStoreShape {
   }
   /** The undo input for an actor's current decision, identified by its change. */
   readonly undoLevel: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Set up a later call)
+     *
+     * ```ts
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     *
+     * const request = (service: DraftStoreShape, self: Parameters<DraftStoreShape["undoLevel"]>[0], by: Parameters<DraftStoreShape["undoLevel"]>[1], change: Parameters<DraftStoreShape["undoLevel"]>[2]) => service.undoLevel(by, change)(self)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Pass the input first)
+     *
+     * ```ts
+     * import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+     *
+     * const request = (service: DraftStoreShape, self: Parameters<DraftStoreShape["undoLevel"]>[0], by: Parameters<DraftStoreShape["undoLevel"]>[1], change: Parameters<DraftStoreShape["undoLevel"]>[2]) => service.undoLevel(self, by, change)
+     *
+     * typeof request
+     * // => "function"
+     * ```
+     */
     (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
   }
   /** The facts earlier inputs of the import wrote, in any order. */
@@ -104,7 +158,6 @@ export interface DraftStoreShape {
  * It never fails: a store that cannot read or write dies, and the host hands the batch again (decision 19).
  *
  * @category services
- * @since 0.0.0
  */
 export class DraftStore extends Context.Service<DraftStore, DraftStoreShape>()(
   "@inventory/catalog-domain/Draft/DraftStore.port/DraftStore"

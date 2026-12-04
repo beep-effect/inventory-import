@@ -23,13 +23,14 @@ import { Columns } from "../values/Columns.value.ts"
 import { ColumnsText } from "../values/FieldColumns.value.ts"
 
 /**
+ * Match a column to a field, naming the last match the sender saw
+ *
  * **Details**
  *
  * `columns` is every field's column after the match; `saw` is the matching the sender's screen has; `opening` is the
  * import's count of confirms as the screen had it, so a match made before a confirm is not taken after a reopen.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "MatchColumn",
@@ -71,10 +72,37 @@ export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
  * The same columns again are no match: it records nothing, so neither the change number nor the matching moves.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(self)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+   *
+   * const apply = (self: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(self, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

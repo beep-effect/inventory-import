@@ -11,6 +11,10 @@ import { StagedFileName } from "../../Import/values/StagedFileName.value.ts"
 import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
 
 /**
+ * The draft's starting details and upload Activity
+ *
+ * **Details**
+ *
  * What staging writes with the draft's initial place and its Activity line.
  *
  * **Gotchas**
@@ -18,7 +22,6 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  * `activity` carries no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
  * @category models
- * @since 0.0.0
  */
 export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -31,6 +34,11 @@ export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique sy
   }).annotate({ description: "The draft's starting details and upload Activity" })
 ) {}
 export declare namespace DraftStart {
+  /**
+   * The `DraftStart` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: string
     readonly fileName: StagedFileName.Encoded

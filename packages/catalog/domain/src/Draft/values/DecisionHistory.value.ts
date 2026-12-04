@@ -11,6 +11,10 @@ import { DecisionStep } from "./DecisionStep.value.ts"
 import { UndoLevel } from "./UndoLevel.value.ts"
 
 /**
+ * One decision in the stored review history
+ *
+ * **Details**
+ *
  * One stored decision, its author, and the undo input when it is the row's current decision.
  *
  * @category models
@@ -27,6 +31,11 @@ export class DecisionHistory extends S.Opaque<DecisionHistory, { readonly brand:
 ) {}
 
 export declare namespace DecisionHistory {
+  /**
+   * The `DecisionHistory` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly by: string
     readonly entry: DecisionStep.Encoded

@@ -101,9 +101,26 @@ const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximum
 /**
  * A stored number as plain decimal text at the 15 significant digits Excel keeps and shows: no exponent and no
  * floating-point noise, so money can be read as cents from the digits.
+ *
+ * **Example** (Checking result 1)
+ *
+ * ```ts
+ * import { numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * numberText(0.30000000000000004)
+ * // => "0.3"
+ * ```
+ *
+ * **Example** (Checking result 2)
+ *
+ * ```ts
+ * import { numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * numberText(123456789012345680)
+ * // => "123456789012346000"
+ * ```
+ *
  * @category converting
- * @example numberText(0.30000000000000004) // "0.3"
- * @example numberText(123456789012345680) // "123456789012346000"
  */
 export const numberText = (value: number): string => (value === 0 ? "0" : plainNumber.format(value))
 
@@ -112,9 +129,26 @@ const two = (n: number): string => Str.padStart(2, "0")(String(n))
 /**
  * A spreadsheet date as ISO 8601 text, from its stored parts, so day and month are never guessed from a display
  * format. A whole day is `2026-03-04`; with a time `2026-03-04T14:30:00`; a time alone (day 0) is `14:30:00`.
+ *
+ * **Example** (Checking result 1)
+ *
+ * ```ts
+ * import { dateText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * dateText({ day: 46085, y: 2026, m: 3, d: 4, H: 0, M: 0, S: 0 })
+ * // => "2026-03-04"
+ * ```
+ *
+ * **Example** (Checking result 2)
+ *
+ * ```ts
+ * import { dateText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * dateText({ day: 0, y: 1899, m: 12, d: 30, H: 14, M: 30, S: 0 })
+ * // => "14:30:00"
+ * ```
+ *
  * @category converting
- * @example dateText({ day: 46085, y: 2026, m: 3, d: 4, H: 0, M: 0, S: 0 }) // "2026-03-04"
- * @example dateText({ day: 0, y: 1899, m: 12, d: 30, H: 14, M: 30, S: 0 }) // "14:30:00"
  */
 export const dateText = (parts: {
   readonly day: number
@@ -133,9 +167,26 @@ export const dateText = (parts: {
 
 /**
  * The spreadsheet's column letter for a zero-based index.
+ *
+ * **Example** (Checking result 1)
+ *
+ * ```ts
+ * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * columnLetter(0)
+ * // => "A"
+ * ```
+ *
+ * **Example** (Checking result 2)
+ *
+ * ```ts
+ * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * columnLetter(27)
+ * // => "AB"
+ * ```
+ *
  * @category formatting
- * @example columnLetter(0) // "A"
- * @example columnLetter(27) // "AB"
  */
 export const columnLetter = columnLetters
 
@@ -151,10 +202,35 @@ const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 
 /**
  * Row numbers as words for a message, at most three of them named, so a long list stays one readable sentence.
+ *
+ * **Example** (Checking result 1)
+ *
+ * ```ts
+ * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * describeRows([9])
+ * // => "row 9"
+ * ```
+ *
+ * **Example** (Checking result 2)
+ *
+ * ```ts
+ * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * describeRows([9, 12])
+ * // => "rows 9 and 12"
+ * ```
+ *
+ * **Example** (Checking result 3)
+ *
+ * ```ts
+ * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+ *
+ * describeRows([9, 12, 15, 21, 30, 31, 40])
+ * // => "rows 9, 12, 15 and 4 more"
+ * ```
+ *
  * @category formatting
- * @example describeRows([9]) // "row 9"
- * @example describeRows([9, 12]) // "rows 9 and 12"
- * @example describeRows([9, 12, 15, 21, 30, 31, 40]) // "rows 9, 12, 15 and 4 more"
  */
 export const describeRows = (rows: ReadonlyArray<number>): string =>
   `${rows.length === 1 ? "row" : "rows"} ${listUpTo(A.map(rows, String), shownInList)}`
@@ -165,8 +241,6 @@ const Rows = (rows: ReadonlyArray<number>): string => Str.capitalize(describeRow
 /**
  * Items as words for a message, at most `limit` of them named and the rest counted: "a, b and c", "a, b, c and 4
  * more". A message names a list only when it has something in it; an empty one reads "none".
- *
- * @example listUpTo(["C5", "C9"], 3) // "C5 and C9"
  */
 const listUpTo: {
   (limit: number): (items: ReadonlyArray<string>) => string

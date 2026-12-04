@@ -17,11 +17,14 @@ import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
 
 /**
+ * A column was matched to a field: every field's column after it
+ *
+ * **Details**
+ *
  * Which column fills each field now, every field a match moved included, the number of the match, and who made it:
  * the mapping, and since which match each field reads its column, can be rebuilt from the import's events alone.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ColumnMatched",
@@ -59,10 +62,37 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

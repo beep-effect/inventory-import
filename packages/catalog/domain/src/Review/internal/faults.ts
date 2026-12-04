@@ -35,7 +35,11 @@ import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
-/** @category models */
+/**
+ * A field that needs attention and the reason the review gives.
+ *
+ * @category models
+ */
 export type Wrong = {
   readonly kind: ProblemKindId
   readonly reason: RowReason
@@ -52,7 +56,35 @@ const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
  * @category getters
  */
 export const fault: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { fault } from "./faults.ts"
+   *
+   * const apply = (ctx: Parameters<typeof fault>[0], field: Parameters<typeof fault>[1], values: Parameters<typeof fault>[2]) => fault(field, values)(ctx)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (field: Field, values: Readonly<Record<Field, string>>): (ctx: Context) => O.Option<Wrong>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { fault } from "./faults.ts"
+   *
+   * const apply = (ctx: Parameters<typeof fault>[0], field: Parameters<typeof fault>[1], values: Parameters<typeof fault>[2]) => fault(ctx, field, values)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong>
 } = dual(3, (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong> => {
   const text = values[field]

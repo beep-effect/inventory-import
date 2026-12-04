@@ -12,6 +12,10 @@ import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { Activity } from "@inventory/kernel/Activity"
 
 /**
+ * One take-back of an import, as it is written
+ *
+ * **Details**
+ *
  * One take-back, as it is written: the confirms it reverses and its audit line, in one atomic batch.
  *
  * @category models
@@ -30,6 +34,11 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
   }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
 ) {}
 export declare namespace TakeBackWrite {
+  /**
+   * The `TakeBackWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly draft: string
     readonly fileName: string

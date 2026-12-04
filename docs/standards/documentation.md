@@ -96,7 +96,9 @@ carries `@packageDocumentation`. Every other tag is refused, among them `@exampl
 
 The tags come in any order: the law checks that each is one of the four, never their order ([decision](../../explorations/documentation/decisions/2026-12-03-the-allowed-tags-have-no-fixed-order.md)).
 
-The fixer that removes refused tags is planned for step 10.
+Preview refused tag removals with `bun run beep docs fix tags --package @inventory/catalog-domain`.
+Move any useful descriptions into **Details** and working examples into titled fences before applying the removals
+with `--write`. The fixer keeps allowed tags and existing fenced code.
 
 Check: `bun run beep laws doc-tags`
 
@@ -325,9 +327,8 @@ A comment that rests on a decision names it as `decision: <slug>`, where `<slug>
 entries are not files. No other way of naming a decision in a comment is allowed ("decision of …", "his answer of
 …").
 
-Every decision file's name is unique across the repository, so a slug names one file. The law's check of that
-uniqueness is still to be added; the two names that are shared today (`2026-11-29-packet-home`, `2026-12-03-the-brief-matches`) are
-renamed by the step that adds that check ([decision](../../explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md)).
+`bun run beep docs check` checks that decision file names are unique across the repository. The pointer law also
+accepts the undated slugs in existing comments when they resolve to exactly one decision.
 
 Check: `bun run beep laws decision-pointers`
 

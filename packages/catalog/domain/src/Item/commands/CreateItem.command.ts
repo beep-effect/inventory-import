@@ -25,20 +25,30 @@ import * as ItemCreated from "../events/ItemCreated.event.ts"
 import type { ItemEvent } from "../events/ItemEvent.union.ts"
 
 /**
+ * Whether the create made the item, or one was stored already
+ *
+ * **Details**
+ *
  * What a create answers: the item was created, or one was stored under the SKU already and nothing changed.
  *
  * @category models
- * @since 0.0.0
  */
 export const Outcome = LiteralKit(["Created", "AlreadyThere"]).annotate({
   description: "Whether the create made the item, or one was stored already"
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Created" | "AlreadyThere"
 }
 
 /**
+ * Create the item of a confirmed import's row, unless its SKU is stored already
+ *
  * **Details**
  *
  * The organization and the SKU's key are inputs so the command finds its instance: `decide` refuses an organization
@@ -46,7 +56,6 @@ export declare namespace Outcome {
  * changes nothing, so a second import of the same file adds nothing; the reply says which happened.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "CreateItem",
@@ -80,12 +89,39 @@ export class Command extends Domain.Command(
  * A removed item is created again.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(cmd)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     cmd: Command
   ): (s: ItemState.State) => Effect.Effect<ReadonlyArray<ItemCreated.Event>, NotPermitted | ItemNotFound, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { decide } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const apply = (s: Parameters<typeof decide>[0], cmd: Parameters<typeof decide>[1]) => decide(s, cmd)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     s: ItemState.State,
     cmd: Command
@@ -121,10 +157,37 @@ export const decide: {
  * What the create answers, from what it recorded: `Created`, or `AlreadyThere` when it recorded nothing.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(events)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+   *
+   * const apply = (s: Parameters<typeof reply>[0], events: Parameters<typeof reply>[1]) => reply(s, events)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
 } = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
   outcome: A.isReadonlyArrayNonEmpty(events) ? "Created" : "AlreadyThere"

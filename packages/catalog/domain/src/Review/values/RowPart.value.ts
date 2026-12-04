@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
+ * The position and source label of an item within a multi-item row.
+ *
+ * **Details**
+ *
  * One item of a row that contains several items.
  *
  * @category models
@@ -20,6 +24,11 @@ export class RowPart extends S.Opaque<RowPart, { readonly brand: unique symbol }
   })
 ) {}
 export declare namespace RowPart {
+  /**
+   * The `RowPart` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly label: string

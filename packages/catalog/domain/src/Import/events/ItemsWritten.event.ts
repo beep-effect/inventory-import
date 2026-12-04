@@ -13,6 +13,10 @@ import * as ImportState from "../Import.state.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
 /**
+ * The items for the import's confirmed plan were written
+ *
+ * **Details**
+ *
  * The server finished writing every item in the staged plan.
  *
  * @category models
@@ -27,6 +31,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "ItemsWritten"
     readonly plan: string
@@ -39,7 +48,35 @@ export declare namespace Event {
  * @category combinators
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State => {
   if (ImportState.guards.Imported(s)) {

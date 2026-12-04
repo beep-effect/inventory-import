@@ -34,7 +34,11 @@ import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
 import { ownValue } from "./ownValue.ts"
 
-/** @category constructors */
+/**
+ * Build the in-memory operations for receiving and staging file pieces.
+ *
+ * @category constructors
+ */
 export const memoryUploads = ({
   ref,
   random

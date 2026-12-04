@@ -15,9 +15,16 @@ import { Node, createWrappedNode, ts } from "ts-morph"
 
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
-import { blockLines, docWords, fenceStretches, readBlock, rewriteCategories } from "./DocBlock.rules.ts"
+import {
+  blockLines,
+  docWords,
+  fenceStretches,
+  readBlock,
+  removeRefusedTags,
+  rewriteCategories
+} from "./DocBlock.rules.ts"
 import type { DocApi, DocRange } from "./DocModel.schema.ts"
-import { declarationDoc } from "./DocSource.rules.ts"
+import { declarationDoc, isModuleBlock } from "./DocSource.rules.ts"
 
 interface Edit {
   readonly start: number
@@ -133,14 +140,15 @@ const withLead =
   }
 
 // TypeScript's JSDoc lookup returns only the last block on a declaration.
-const twinDocs = (node: ts.Node): ReadonlyArray<ts.JSDoc> => {
+const attachedDocs = (node: ts.Node): ReadonlyArray<ts.JSDoc> => {
   const wrapped = createWrappedNode(node)
-  if (!Node.isJSDocable(wrapped)) return []
-  const docs = A.map(wrapped.getJsDocs(), ({ compilerNode }) => compilerNode)
-  return A.reverse(
-    A.filter(docs, (doc) => !A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation"))
-  )
+  return Node.isJSDocable(wrapped) ? A.map(wrapped.getJsDocs(), ({ compilerNode }) => compilerNode) : []
 }
+
+const twinDocs = (node: ts.Node): ReadonlyArray<ts.JSDoc> =>
+  A.reverse(
+    A.filter(attachedDocs(node), (doc) => !A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation"))
+  )
 
 const removeBlock =
   (parsed: ts.SourceFile) =>
@@ -156,22 +164,48 @@ const removeBlock =
     }
   }
 
+const refusedTagEdits = (parsed: ts.SourceFile): ReadonlyArray<Edit> => {
+  const edits = A.empty<Edit>()
+  const visit = (node: ts.Node): void => {
+    for (const doc of attachedDocs(node)) {
+      const raw = doc.getText()
+      const text = removeRefusedTags({ raw, moduleHeader: isModuleBlock(doc) })
+      if (text === raw) continue
+      edits.push(
+        A.every(blockLines(text), (line) => Str.isEmpty(Str.trim(line)))
+          ? removeBlock(parsed)(doc)
+          : { start: doc.pos, end: doc.end, text }
+      )
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parsed)
+  return edits
+}
+
+/**
+ * The source, records and selected repair for one file.
+ *
+ * @category models
+ */
+export interface DocFixInput {
+  readonly kind: "categories" | "leads" | "tags"
+  readonly file: string
+  readonly source: string
+  readonly records: ReadonlyArray<DocApi>
+}
+
 /**
  * Plans the edits to one file and counts twin blocks with prose absent from the retained value block.
  *
  * @category getters
  */
-export const fixSource = (input: {
-  readonly kind: "categories" | "leads"
-  readonly file: string
-  readonly source: string
-  readonly records: ReadonlyArray<DocApi>
-}) => {
+export const fixSource = (input: DocFixInput) => {
   const { kind, file, source, records } = input
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
   const host = hostsIn(parsed)
   const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
-  const edits: Array<Edit> = []
+  const edits = kind === "tags" ? [...refusedTagEdits(parsed)] : A.empty<Edit>()
   const leftTwins: Array<{ readonly offset: number; readonly message: string }> = []
   let removedTwins = 0
   const refused = (message: string) => ({
@@ -181,7 +215,7 @@ export const fixSource = (input: {
     removedTwins: 0,
     problem: O.some(message)
   })
-  for (const api of records) {
+  for (const api of kind === "tags" ? [] : records) {
     if (api.scope === "Member") continue
     const node = O.getOrUndefined(host(api.source.range))
     if (node === undefined) return refused(`Cannot locate the declaration of ${api.apiFqn}`)

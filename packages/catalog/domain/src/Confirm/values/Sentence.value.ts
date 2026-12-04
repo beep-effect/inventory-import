@@ -18,5 +18,10 @@ export const Sentence = S.String.check(
 )
 export type Sentence = typeof Sentence.Type
 export declare namespace Sentence {
+  /**
+   * The `Sentence` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

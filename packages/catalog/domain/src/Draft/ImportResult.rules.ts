@@ -1,8 +1,8 @@
 /**
  * How the Result step's numbers and rows are read from what is stored: the rules both stores of `ImportResultStore`
- * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over the tables `ImportBatches` writes there. The one thing not to
- * break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until written"), and each count is a
- * tally of the rows of its outcome, so the counts add up to the file's rows and to what the paged rows say.
+ * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over the tables `ImportBatches` writes
+ * there. The one thing not to break: nothing is counted before it is stored, and each count is a tally of the rows of
+ * its outcome, so the counts add up to the file's rows and to what the paged rows say.
  *
  * @packageDocumentation
  */
@@ -25,10 +25,11 @@ import { StoredResult } from "./values/StoredResult.value.ts"
  * The Result step's numbers from what is stored: no confirm, a confirm being written with no count, or each count the
  * rows of its outcome.
  *
- * @category getters
- * @example resultCountsOf(NotConfirmedResult.make({})) // notConfirmed
+ * **Details**
  *
- * @since 0.0.0
+ * `resultCountsOf(NotConfirmedResult.make({}))` gives `notConfirmed`.
+ *
+ * @category getters
  */
 export const resultCountsOf = (latest: StoredResult): ResultCounts =>
   StoredResult.match(latest, {
@@ -58,10 +59,11 @@ const cursorOf = S.decodeUnknownOption(Cursor)
  * next row; `null` on the last page. A cursor this query never handed out reads as past the end: an empty last page,
  * never the rows again from the start.
  *
- * @category getters
- * @example outcomesPageOf({ rows, after: undefined, take: 2 }) // the first two rows, cursor "2" when there are more
+ * **Details**
  *
- * @since 0.0.0
+ * `outcomesPageOf({ rows, after: undefined, take: 2 })` gives `the first two rows, cursor "2" when there are more`.
+ *
+ * @category getters
  */
 export const outcomesPageOf = (asked: {
   readonly rows: ReadonlyArray<RowOutcome>
@@ -86,7 +88,6 @@ export const outcomesPageOf = (asked: {
  * What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out.
  *
  * @category getters
- * @since 0.0.0
  */
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
   outcomeOf({

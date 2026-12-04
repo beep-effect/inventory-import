@@ -13,6 +13,10 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
+ * New suggestions for an import, with their audit line
+ *
+ * **Details**
+ *
  * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
  *
  * @category models
@@ -28,6 +32,11 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
 export declare namespace StoreSuggestions {
+  /**
+   * The `StoreSuggestions` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly draft: string
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>

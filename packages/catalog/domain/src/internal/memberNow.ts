@@ -26,10 +26,38 @@ const organizationIdOf = S.decodeOption(OrganizationId)
  * @category programs
  */
 export const memberNow: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { memberNow } from "./memberNow.ts"
+   *
+   * const apply = (sessions: Parameters<typeof memberNow>[0], member: Parameters<typeof memberNow>[1]) => memberNow(member)(sessions)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (member: {
     readonly id: string
     readonly organizationId: string
   }): (sessions: SessionLookupShape) => Effect.Effect<O.Option<Member>, StorageUnavailable>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { memberNow } from "./memberNow.ts"
+   *
+   * const apply = (sessions: Parameters<typeof memberNow>[0], member: Parameters<typeof memberNow>[1]) => memberNow(sessions, member)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }

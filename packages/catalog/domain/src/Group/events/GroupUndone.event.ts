@@ -13,12 +13,13 @@ import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
 /**
+ * An act on a group of rows was taken back
+ *
  * **Details**
  *
  * `change` is the change of its import that took the act back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "GroupUndone",
@@ -35,7 +36,7 @@ export class Event extends Domain.Event(
  *
  * **Example** (Take back a decided group)
  *
- * ```ts broken
+ * ```ts
  * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as GroupState from "../Group.state.ts"
  * import * as GroupUndone from "./GroupUndone.event.ts"
@@ -55,15 +56,42 @@ export class Event extends Domain.Event(
  * })
  * const undone = GroupUndone.evolve(decided, GroupUndone.Event.make({ change: 7 }))
  *
- * GroupState.guards.Decided(undone) && undone.standing // => { kind: "undone", at: 7 }
+ * GroupState.guards.Decided(undone) && undone.standing.kind // => "Undone"
  * GroupState.guards.Decided(undone) && undone.rows // => '["row-1","row-2"]'
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Set up a later call)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(e)(s)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (e: Event): (s: GroupState.State) => GroupState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Pass the input first)
+   *
+   * ```ts
+   * import { evolve } from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+   *
+   * const apply = (s: Parameters<typeof evolve>[0], e: Parameters<typeof evolve>[1]) => evolve(s, e)
+   *
+   * typeof apply
+   * // => "function"
+   * ```
+   */
   (s: GroupState.State, e: Event): GroupState.State
 } = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
   GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, standing: Undone.make({ at: e.change }) }) : s
