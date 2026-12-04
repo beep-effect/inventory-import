@@ -78,7 +78,7 @@ const isKind = S.is(PropertyTypeKind)
 export const mismatchSentence = (expected: string): string =>
   isKind(expected)
     ? `Not ${cellWords.kinds[expected]}`
-    : // A value type's identity may be a full path ("@beep/.../UnitCost"): its last part names it.
+    : // A value type's identity is "<package>/<Name>" ("@inventory/catalog-contract/UnitCost"): its last part names it.
       `Not a valid ${pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, Str.toLowerCase)}`
 
 /**

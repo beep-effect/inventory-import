@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -13,6 +14,9 @@ import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import { UntypedField, UntypedReason } from "../table/UntypedField.schema.ts"
 import { alignsRight, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
 import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
+
+// The identifier the table gives the unit cost's column: the one the catalog's schema declares.
+const unitCostIdentifier = O.fromNullishOr(SchemaAST.resolveIdentifier(UnitCost.ast))
 
 const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits), formatMoney)
 
@@ -46,13 +50,13 @@ describe("alignsRight", () => {
 describe("mismatchSentence", () => {
   it("says what the column expected, for a data type and for a value type", () => {
     expect(mismatchSentence("Integer")).toBe("Not a whole number")
-    expect(mismatchSentence("@beep/scratchpad/experiments/data-table/UnitCost")).toBe("Not a valid unit cost")
+    expect(O.map(unitCostIdentifier, mismatchSentence)).toEqual(O.some("Not a valid unit cost"))
   })
 })
 
 describe("untypedFieldSentence", () => {
   const reasons: ReadonlyArray<UntypedReason> = [
-    UntypedReason.cases.UnknownDeclaration.make({ identifier: O.some("UnitCost") }),
+    UntypedReason.cases.UnknownDeclaration.make({ identifier: unitCostIdentifier }),
     UntypedReason.cases.UnknownDeclaration.make({ identifier: O.none() }),
     UntypedReason.cases.MixedUnion.make({ members: 3 }),
     UntypedReason.cases.NonStringLiterals.make({}),
