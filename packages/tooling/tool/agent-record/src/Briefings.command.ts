@@ -86,6 +86,8 @@ export const briefingsCommand = Command.make(
     if ((yield* child.exitCode) !== 0) return yield* stop("The local Witness MCP host ended with an error.")
   }, Effect.scoped)
 ).pipe(
-  Command.withDescription("Serve read-only Witness SQL over local MCP for an enrolled repository."),
+  Command.withDescription(
+    "Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository."
+  ),
   example({ words: "--repository owner/name", does: "Starts the MCP host with the machine read token" })
 )

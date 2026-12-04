@@ -63,7 +63,7 @@ describe("the usage model's Apis in process, as one member", () => {
         { concurrency: 1 }
       )
       const refused = yield* Effect.result(takeAs(ana))
-      assertFailure(refused, DayUsedUp.make({ day: 20_783 }))
+      assertFailure(refused, DayUsedUp.make({ day: DateTime.makeUnsafe("2026-11-26") }))
       // The other organization: nothing taken from it, and its first call counts one.
       type AllowanceRead = Effect.Effect<Effect.Success<AllowanceReadEffect>, Effect.Error<AllowanceReadEffect>>
       const readAs: {
@@ -82,8 +82,8 @@ describe("the usage model's Apis in process, as one member", () => {
       const prairie = yield* readAs(ana, A.takeRight(taken, 1))
       expect([untouched, harbor, prairie]).toEqual([
         null,
-        AllowanceTodayState.make({ day: 20_783, taken: 1 }),
-        AllowanceTodayState.make({ day: 20_783, taken: 40 })
+        AllowanceTodayState.make({ day: DateTime.makeUnsafe("2026-11-26"), taken: 1 }),
+        AllowanceTodayState.make({ day: DateTime.makeUnsafe("2026-11-26"), taken: 40 })
       ])
     })
   )
@@ -130,12 +130,12 @@ layer(AsAna)("the usage model across midnight UTC", (it) => {
       const take = server.TakeCall({ organizationId: ana.organizationId, purpose: "View" })
       yield* Effect.replicateEffect(take, 40, { discard: true })
       const refused = yield* take.pipe(Effect.result)
-      expect(refused).toEqual(Result.fail(DayUsedUp.make({ day: 20_783 })))
+      expect(refused).toEqual(Result.fail(DayUsedUp.make({ day: DateTime.makeUnsafe("2026-11-26") })))
 
       yield* TestClock.adjust(1)
       const next = yield* take
       const allowance = yield* member.AllowanceToday.get(ana.organizationId, { atLeast: [next] })
-      expect(allowance).toEqual({ day: 20_784, taken: 1 })
+      expect(allowance).toEqual({ day: DateTime.makeUnsafe("2026-11-27"), taken: 1 })
     })
   )
 })

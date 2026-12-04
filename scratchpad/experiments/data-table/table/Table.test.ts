@@ -149,7 +149,7 @@ describe("resolution, most specific first", () => {
 
   it("offers each data type the inputs whose every leaf its policy row allows", () => {
     expect([filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("Struct")]).toEqual([
-      ["Facet", "Toggle", "Blank"],
+      ["Facet", "Toggle", "Blank", "Exact"],
       ["Blank", "Contains"],
       ["Blank"]
     ])

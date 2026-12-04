@@ -61,9 +61,9 @@ import {
   identifierOf,
   importsOf,
   isNode,
-  keepSome,
   linesOf,
   list,
+  localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
@@ -134,23 +134,7 @@ const exportedNames = (program: Node): HashSet.HashSet<string> =>
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<string> => {
       if (statement.type === "ExportDefaultDeclaration")
         return O.match(O.flatMap(bareAt(statement, "declaration"), identifierOf), { onNone: () => [], onSome: A.of })
-      if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
-      if (O.isSome(field(statement, "source"))) return []
-      const declared = O.match(field(statement, "declaration"), {
-        onNone: () => [],
-        onSome: (declaration): ReadonlyArray<string> =>
-          declaration.type === "VariableDeclaration"
-            ? A.flatMap(list(declaration, "declarations"), (declarator) =>
-                O.match(O.flatMap(field(declarator, "id"), identifierOf), { onNone: () => [], onSome: A.of })
-              )
-            : O.match(O.flatMap(field(declaration, "id"), identifierOf), { onNone: () => [], onSome: A.of })
-      })
-      const listed = A.flatMap(list(statement, "specifiers"), (specifier) =>
-        specifier["exportKind"] === "type"
-          ? []
-          : O.match(O.flatMap(field(specifier, "local"), identifierOf), { onNone: () => [], onSome: A.of })
-      )
-      return A.appendAll(declared, listed)
+      return localNamedExports({ statement, includeTypeSpecifiers: false })
     })
   )
 
@@ -740,12 +724,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         )
           sharedWireNames.push(arg.value.start)
       }
-    const named = keepSome(steps, (step) =>
-      step.name === "annotate" &&
-      step.node.type === "CallExpression" &&
-      O.exists(argumentAt(step.node, 0), (arg) => O.contains(composerVerb(arg, context), "named"))
-        ? O.some(step)
-        : O.none()
+    const named = A.filter(
+      steps,
+      (step) =>
+        step.name === "annotate" &&
+        step.node.type === "CallExpression" &&
+        O.exists(argumentAt(step.node, 0), (arg) => O.contains(composerVerb(arg, context), "named"))
     )
     const viaNamed = A.map(named, (step) =>
       finding({

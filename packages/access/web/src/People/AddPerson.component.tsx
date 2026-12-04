@@ -6,7 +6,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Role } from "@inventory/kernel/Role"

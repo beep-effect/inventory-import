@@ -8,6 +8,5 @@
   "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 1,
   "packages/usage/domain/src/Usage.api.ts": 1,
   "packages/usage/domain/src/Usage.model.ts": 1,
-  "packages/usage/domain/src/UsageMember.api.ts": 1,
-  "packages/usage/domain/src/values/IdText.value.ts": 1
+  "packages/usage/domain/src/UsageMember.api.ts": 1
 }

@@ -14,14 +14,21 @@ import type { OperatorOf, PropertyOperator } from "../core/Filter/Filter.policy.
 import { allowedOperators } from "../core/Filter/Filter.policy.ts"
 import { $I } from "../internal/identity.ts"
 
-// The text input (ContainsText, StartsWith, EndsWith) is not here: its three leaves come with the filter, in the
-// port's Filter model, in the slice that builds filtering.
 /**
  * A control that writes filter leaves for one column.
  *
  * @category models
  */
-export const FilterInput = LiteralKit(["Facet", "Range", "DateRange", "Toggle", "Blank", "Contains"]).pipe(
+export const FilterInput = LiteralKit([
+  "Facet",
+  "Range",
+  "DateRange",
+  "Toggle",
+  "Blank",
+  "Contains",
+  "Text",
+  "Exact"
+]).pipe(
   $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
 )
 
@@ -47,17 +54,21 @@ export declare namespace FilterInput {
 }
 
 /**
- * The leaves each filter input writes. An input is offered on a data type only when the type allows every one.
+ * The leaves each filter input writes: "is" and "is not" write `Eq` (`Exact`), today's day comparisons the four bounds
+ * (`DateRange`), the text comparisons the three text leaves (`Text`; "does not contain" is a `Not` of one). An input
+ * is offered on a data type only when the type allows every one.
  *
  * @category policies
  */
 export const inputOperators = {
   Facet: ["Eq", "In"],
   Range: ["Lt", "Gt", "Lte", "Gte"],
-  DateRange: ["Gte", "Lte"],
+  DateRange: ["Lt", "Gt", "Lte", "Gte"],
   Toggle: ["Eq"],
   Blank: ["IsNull"],
-  Contains: ["Contains"]
+  Contains: ["Contains"],
+  Text: ["ContainsText", "StartsWith", "EndsWith"],
+  Exact: ["Eq"]
 } as const satisfies { readonly [I in FilterInput]: A.NonEmptyReadonlyArray<PropertyOperator> }
 
 /**
@@ -77,8 +88,8 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * ```ts import.meta.vitest name="List the inputs of two data types"
  * import { filterInputsFor } from "./Offers.ts"
  *
- * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array")]
- * inputs // => [["Facet", "Toggle", "Blank"], ["Blank", "Contains"]]
+ * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("String")]
+ * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Blank", "Text", "Exact"]]
  * ```
  *
  * @category policies

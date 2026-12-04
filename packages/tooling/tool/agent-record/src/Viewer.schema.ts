@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { SpanKey } from "@beep/observability/Keys"
 
@@ -24,13 +25,22 @@ class Attribute extends S.Opaque<Attribute, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("Attribute", { description: "An attribute sent to the local viewer" }))
 ) {}
 
+// The viewer renders milliseconds. Dividing as bigint before converting bounds the number
+// without rounding the original nanoseconds to a floating-point value.
+const unixNanosForDisplay = S.BigIntFromString.pipe(
+  S.decodeTo(S.DateTimeUtcFromMillis, {
+    decode: SchemaGetter.transform((nanos) => Number(nanos / 1_000_000n)),
+    encode: SchemaGetter.transform((millis) => BigInt(millis) * 1_000_000n)
+  })
+)
+
 /** The fields the viewer reads from each span. */
 export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique symbol }>()(
   S.Struct({
     spanId: S.NonEmptyString.pipe(S.annotateKey({ description: "The span ID" })),
     parentSpanId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The parent span ID, if present" })),
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The operation name" })),
-    startTimeUnixNano: S.BigIntFromString.pipe(S.annotateKey({ description: "The recorded timestamp" })),
+    startTimeUnixNano: unixNanosForDisplay.pipe(S.annotateKey({ description: "The recorded timestamp" })),
     attributes: S.Array(Attribute).pipe(S.annotateKey({ description: "The displayed attributes" }))
   }).pipe($I.annotate("ViewerSpan", { description: "A span as the local viewer reads it" }))
 ) {}

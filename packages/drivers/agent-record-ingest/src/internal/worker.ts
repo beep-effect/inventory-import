@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -83,7 +83,8 @@ const handlerFor = memoize(app)
 /** Cloudflare calls `fetch` with each request and the isolate's bindings. */
 export default {
   scheduled: dual(2, (event: { readonly scheduledTime: number }, env: QuietBindings) =>
-    QuietWatch.use((watch) => watch.check(DateTime.makeUnsafe(event.scheduledTime))).pipe(
+    S.decodeEffect(S.DateTimeUtcFromMillis)(event.scheduledTime).pipe(
+      Effect.flatMap((scheduledAt) => QuietWatch.use((watch) => watch.check(scheduledAt))),
       Effect.provide(quietBucketLayer(env)),
       Effect.runPromise
     )

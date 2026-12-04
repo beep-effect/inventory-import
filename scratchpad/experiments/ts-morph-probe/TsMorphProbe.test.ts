@@ -14,7 +14,7 @@ const modelSchema = "packages/foundation/modeling/vocabulary/src/Model.schema.ts
 const rdfVocab = "packages/foundation/modeling/vocabulary/src/Rdf.vocab.ts"
 
 describe("ts-morph-probe", () => {
-  it.effect(
+  it.live(
     "reads every own source file of every package",
     () =>
       Effect.gen(function* () {
@@ -22,6 +22,8 @@ describe("ts-morph-probe", () => {
         const state = join(import.meta.dirname, ".state")
         mkdirSync(state, { recursive: true })
         writeFileSync(join(state, "result.json"), `${JSON.stringify(result, null, 2)}\n`)
+        // This measures the actual probe, so the live monotonic clock must move.
+        expect(result.millis).toBeGreaterThan(0)
         // Every file loads and is read.
         expect(result.files).toBeGreaterThan(0)
         expect(result.failures).toEqual([])

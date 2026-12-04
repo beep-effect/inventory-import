@@ -5,6 +5,7 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
@@ -118,16 +119,16 @@ function OverlayBody(props: OverlayProps) {
     )
   }
   const later: {
-    (wait: number): (next: boolean) => void
-    (next: boolean, wait: number): void
-  } = dual(2, (next: boolean, wait: number): void => {
+    (wait: Duration.Duration): (next: boolean) => void
+    (next: boolean, wait: Duration.Duration): void
+  } = dual(2, (next: boolean, wait: Duration.Duration): void => {
     stopTimer()
     MutableRef.set(
       timer,
       window.setTimeout(() => {
         setByHover(next)
         setOpen(next)
-      }, wait)
+      }, Duration.toMillis(wait))
     )
   })
   const mouse = (event: React.PointerEvent) => props.hover === true && event.pointerType === "mouse"
@@ -144,11 +145,11 @@ function OverlayBody(props: OverlayProps) {
         asChild
         ref={hoverTrigger}
         onPointerEnter={(event) => {
-          if (mouse(event) && !open) later(true, 450)
+          if (mouse(event) && !open) later(true, Duration.millis(450))
         }}
         onPointerLeave={(event) => {
           if (!mouse(event)) return
-          if (open && byHover) later(false, 200)
+          if (open && byHover) later(false, Duration.millis(200))
           else stopTimer()
         }}
         onClick={(event) => {
@@ -173,7 +174,7 @@ function OverlayBody(props: OverlayProps) {
           if (mouse(event) && byHover) stopTimer()
         }}
         onPointerLeave={(event) => {
-          if (mouse(event) && byHover) later(false, 200)
+          if (mouse(event) && byHover) later(false, Duration.millis(200))
         }}
         {...(props.className === undefined ? {} : { className: props.className })}
       >

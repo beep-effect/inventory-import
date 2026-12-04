@@ -14,6 +14,7 @@ import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
 import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
+import { codexBriefingReads } from "./CodexBriefingReads.task.ts"
 import { CodexPage, codexThreadOf } from "./CodexCapture.schema.ts"
 import { rebuildSessionPages } from "./WitnessPages.task.ts"
 import { countInvalidJsonLines, decodeEvidenceText } from "./WitnessText.task.ts"
@@ -23,7 +24,7 @@ import { countInvalidJsonLines, decodeEvidenceText } from "./WitnessText.task.ts
  *
  * @category constructors
  */
-export const codexParserVersion = ParserVersion.make("codex@1")
+export const codexParserVersion = ParserVersion.make("codex@2")
 
 const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
@@ -56,9 +57,9 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
     readPage: (part) => {
       const text = decodeEvidenceText(part.bytes)
       if (Str.endsWith(".codex-rollout.jsonl")(part.segment.file)) {
+        MutableList.append(raw, part)
         if (O.isNone(text)) addUnread(part)("missing or unreadable Codex rollout, or invalid UTF-8")
         else {
-          MutableList.append(raw, part)
           const bad = countInvalidJsonLines(text.value)
           if (bad > 0) addUnread(part)(`${bad} Codex rollout records could not be decoded as JSON`)
         }
@@ -76,23 +77,27 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         )
       return page
     },
-    sessionFields: ({ thread, evidence }) => ({
-      session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
-      file: `${thread.id}.codex-state.json`,
-      startedAt: thread.created_at_ms,
-      worktree: KnownText.make({ value: thread.cwd }),
-      branch: recorded(thread.git_branch),
-      evidence: [...evidence, ...A.map(MutableList.takeAll(raw), (part) => part.segment.sha256)],
-      parsedBy: codexParserVersion,
-      settings: RunSettings.make({
-        modelAsked: recorded(thread.model),
-        modelAnswered: unknown,
-        effort: recorded(thread.reasoning_effort),
-        ultracode: unknown,
-        fastMode: unknown,
-        harnessVersion: recorded(O.some(thread.cli_version)),
-        route: unknown
-      })
-    })
+    sessionFields: ({ thread, evidence }) => {
+      const rollout = MutableList.takeAll(raw)
+      return {
+        session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
+        file: `${thread.id}.codex-state.json`,
+        startedAt: thread.created_at_ms,
+        worktree: KnownText.make({ value: thread.cwd }),
+        branch: recorded(thread.git_branch),
+        evidence: [...evidence, ...A.map(rollout, (part) => part.segment.sha256)],
+        briefingReads: codexBriefingReads({ id: thread.id, rollout }),
+        parsedBy: codexParserVersion,
+        settings: RunSettings.make({
+          modelAsked: recorded(thread.model),
+          modelAnswered: unknown,
+          effort: recorded(thread.reasoning_effort),
+          ultracode: unknown,
+          fastMode: unknown,
+          harnessVersion: recorded(O.some(thread.cli_version)),
+          route: unknown
+        })
+      }
+    }
   })
 }

@@ -190,7 +190,10 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
   singleton: KindGuide.make({ laws: [...placed] }),
   cli: KindGuide.make({ laws: [...placed] }),
   toolkit: KindGuide.make({ laws: [...placed] }),
-  mcp: KindGuide.make({ laws: [...placed] }),
+  mcp: KindGuide.make({
+    copy: O.some("packages/agent-briefings/host/src/Witness.mcp.ts"),
+    laws: [...placed]
+  }),
   route: KindGuide.make({
     copy: O.some("apps/model/src/Model.route.ts"),
     laws: [...placed]
@@ -199,8 +202,14 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     copy: O.some("apps/inventory/src/server/Settings.config.ts"),
     laws: [...placed, "defaults"]
   }),
-  table: KindGuide.make({ laws: [...placed] }),
-  relations: KindGuide.make({ laws: [...placed] }),
+  table: KindGuide.make({
+    copy: O.some("packages/catalog/host/src/Item.table.ts"),
+    laws: [...placed]
+  }),
+  relations: KindGuide.make({
+    copy: O.some("packages/access/host/src/Auth.relations.ts"),
+    laws: [...placed]
+  }),
   screen: KindGuide.make({
     copy: O.some("packages/access/web/src/People/PeoplePage.screen.tsx"),
     laws: [...opened, "component-names", "fast-refresh", "ref-callbacks", "screens"]

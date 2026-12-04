@@ -176,7 +176,12 @@ describe("scratch", () => {
         "out:   scratchpad/experiments/stock-count/NOTE.md    say what it is trying to find out"
       ])
       expect(
-        O.map(readNote(result.text), (found) => [found.status, found.started, found.template, found.libraries])
+        O.map(readNote(result.text), (found) => [
+          found.status,
+          DateTime.formatIsoDateUtc(found.started),
+          found.template,
+          found.libraries
+        ])
       ).toEqual(O.some(["open", "2026-11-22", "service", []]))
       expect(result.code).toContain('>()("@inventory/scratchpad/experiments/stock-count/StockCount") {')
       expect(result.test).toBe(true)

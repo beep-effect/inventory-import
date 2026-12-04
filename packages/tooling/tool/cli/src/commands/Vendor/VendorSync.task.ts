@@ -21,6 +21,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -436,7 +437,10 @@ export const vendorSync: {
         })
         const found = A.flatMap(texts, (text) =>
           A.filter(
-            A.flatMap(importsOf(text), (specifier) => O.toArray(packageNameOf(specifier))),
+            A.filterMap(
+              importsOf(text),
+              Filter.fromPredicateOption((specifier) => packageNameOf(specifier))
+            ),
             (name) => (Str.startsWith("@beep/")(name) || name === "type-fest") && name !== pkg.name
           )
         )

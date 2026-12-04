@@ -10,6 +10,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -162,7 +163,7 @@ layer(TypedApp)("an import of items", (it) => {
       expect(crate).toMatchObject({
         name: "Fiberglass Crate",
         lotTracked: false,
-        stocking: { kind: "Discontinued", on: "2025-02-26" },
+        stocking: { kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") },
         tags: ["fragile"],
         dimensions: O.some({ length: 97.4, width: 6.9, height: 4.4, unit: "cm" })
       })

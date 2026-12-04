@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -96,8 +97,9 @@ export const documentRow = (input: { readonly file: string; readonly frontmatter
  */
 export const standardRow = (input: { readonly file: string; readonly text: string }): StandardRow => {
   const rules = numberedRules(input.text)
-  const closings = A.getSomes(
-    A.map(rules, (rule) => O.flatMap(A.last(rule.closings), (closing) => closingOf(closing.text)))
+  const closings = A.filterMap(
+    rules,
+    Filter.fromPredicateOption((rule) => O.flatMap(A.last(rule.closings), (closing) => closingOf(closing.text)))
   )
   const frontmatter = frontmatterOf(input.text)
   return StandardRow.make({

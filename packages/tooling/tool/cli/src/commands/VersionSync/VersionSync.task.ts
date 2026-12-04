@@ -31,6 +31,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as PathFilter from "effect/PathFilter"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -380,11 +381,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   const rootDocuments = yield* filesIn(repo.root, (name) => A.contains(["CLAUDE.md", "AGENTS.md", "README.md"], name))
   const docsDir = repo.join(repo.root, "docs")
   const underDocs = yield* repo.files(docsDir)
+  const standingDocs = PathFilter.select(["**/*.md", "!qa/**", "!session/**"], { dot: true })
   const docsDocuments = yield* Effect.forEach(
-    A.filter(underDocs, (file) => {
-      const within = repo.relative(file, docsDir)
-      return Str.endsWith(".md")(file) && !Str.startsWith("qa/")(within) && !Str.startsWith("session/")(within)
-    }),
+    A.filter(underDocs, (file) => !PathFilter.excludes(standingDocs, repo.relative(file, docsDir))),
     read,
     { concurrency: 1 }
   )

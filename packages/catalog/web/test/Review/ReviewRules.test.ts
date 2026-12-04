@@ -9,7 +9,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -81,7 +83,10 @@ describe("a second import", () => {
         [line({ ...lineStart, sku: "AWP-1853" }), line({ ...lineStart, sku: "TBD-0002" })],
         []
       )
-      const stored = A.getSomes(A.map(first.rows, (row) => row.item))
+      const stored = A.filterMap(
+        first.rows,
+        Filter.fromPredicateOption((row) => row.item)
+      )
       expect(stored.length).toBe(2)
       // The same two SKUs again: one in lower case (its own proposal is open), one with a cost nobody can read.
       const again = yield* reviewed(
@@ -218,19 +223,16 @@ describe("an edit of one item", () => {
       const badDiscontinued = yield* refusedOn({ ...edit, stocking: { kind: "Discontinued", on: "2024-13-45" } })
       // Discontinued and active at once has no way to be written: the old pair of fields is not read.
       const oldPair = yield* refusedOn({ ...edit, stocking: undefined, isActive: true, discontinuedOn: "2024-06-19" })
-      expect([plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair]).toEqual([
-        "accepted",
-        "accepted",
-        "name",
-        "firstReceivedOn",
-        "firstReceivedOn",
-        "stocking",
-        "stocking"
-      ])
+      expect(
+        [plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair],
+        "If an accepted case now names a new ItemEdit field, include that field in the wire edit fixture with its encoded value, such as null for an empty nullable field."
+      ).toEqual(["accepted", "accepted", "name", "firstReceivedOn", "firstReceivedOn", "stocking", "stocking"])
     })
   )
   it("the two values an item is stored with read as one: a date wins over the flag, so no item is both", () => {
-    expect(stockingOf({ isActive: true, discontinuedOn: O.some("2024-06-19") })).toEqual(discontinued("2024-06-19"))
+    expect(stockingOf({ isActive: true, discontinuedOn: O.some(DateTime.makeUnsafe("2024-06-19")) })).toEqual(
+      discontinued(DateTime.makeUnsafe("2024-06-19"))
+    )
     expect([stockingOf({ isActive: true, discontinuedOn: O.none() }).kind, inactive.kind]).toEqual([
       "Active",
       "Inactive"

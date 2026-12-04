@@ -158,10 +158,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
     const seal = yield* Drizzle.statement({
       Request: S.Struct({
         ...PlanHeader.fields,
-        stagedAt: S.Natural.pipe(
-          S.decodeTo(S.DateTimeUtcFromMillis),
-          S.annotateKey({ description: "Unix milliseconds when the first plan was staged" })
-        )
+        stagedAt: ExpiringConfirmPlan.fields.stagedAt
       }),
       Result: NoRows,
       build: ({ request: header, db }) =>

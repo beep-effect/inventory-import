@@ -25,7 +25,8 @@ import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
-const isIsoDate = S.is(IsoDate)
+const readIsoDate = S.decodeOption(IsoDate)
+const isIsoDate = (text: string): boolean => O.isSome(readIsoDate(text))
 const twoDigits = Str.padStart(2, "0")
 // Twelve whole digits at most: a cost is below 10^12 dollars.
 const trillion = BigDecimal.fromBigInt(1_000_000_000_000n)
@@ -76,7 +77,7 @@ const agrees = (parts: DayParts): void => {
   const landsOn = DateTime.getPartUtc(DateTime.makeUnsafe(parts), "day")
   expect(isIsoDate(text)).toBe(landsOn === parts.day)
   // The import reads a file's dates with `isoDate`: an edit may store a day exactly when a file may.
-  expect(isoDate(parts)).toEqual(landsOn === parts.day ? O.some(text) : O.none())
+  expect(isoDate(parts)).toEqual(landsOn === parts.day ? O.some(DateTime.makeUnsafe(text)) : O.none())
 }
 
 const schemas: Readonly<Record<string, S.Codec<unknown, unknown>>> = {
@@ -119,8 +120,8 @@ describe("an item's values", () => {
   )
 
   it("pads valid calendar dates and refuses out-of-range parts", () => {
-    expect(isoDate({ year: 2024, month: 3, day: 4 })).toEqual(O.some("2024-03-04"))
-    expect(isoDate({ year: 2000, month: 2, day: 29 })).toEqual(O.some("2000-02-29"))
+    expect(isoDate({ year: 2024, month: 3, day: 4 })).toEqual(O.some(DateTime.makeUnsafe("2024-03-04")))
+    expect(isoDate({ year: 2000, month: 2, day: 29 })).toEqual(O.some(DateTime.makeUnsafe("2000-02-29")))
     for (const invalid of [
       { year: 1900, month: 2, day: 29 },
       { year: 999, month: 1, day: 1 },
@@ -142,7 +143,14 @@ describe("an item's values", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       // Nearly half the calendar's own draws fall before year 1000; each moves 2000 years on, still a day.
       const days = yield* Arbitrary.sampleEffect(Arbitrary.schema(IsoDate), { count: 1000, maxDiscards: 0 })
-      expect(A.every(days, onTheCalendar)).toBe(true)
+      expect(
+        A.every(
+          days,
+          (day) =>
+            DateTime.Equivalence(day, DateTime.startOf(day, "day")) &&
+            day.pipe(DateTime.formatIsoDateUtc, onTheCalendar)
+        )
+      ).toBe(true)
       expect(isIsoDate("1000-01-01")).toBe(true)
       expect(isIsoDate("0999-12-31")).toBe(false)
       expect(isIsoDate("0400-02-29")).toBe(false)
@@ -163,12 +171,33 @@ describe("an item's values", () => {
   )
 
   it.effect(
+    "reads and writes only a valid UTC calendar day",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const leapDay = yield* S.decodeEffect(IsoDate)("2024-02-29")
+      expect(DateTime.toPartsUtc(leapDay)).toMatchObject({ year: 2024, month: 2, day: 29, hour: 0, minute: 0 })
+      const written = yield* S.encodeEffect(IsoDate)(leapDay)
+      expect(written).toBe("2024-02-29")
+      assertNone(readIsoDate("2023-02-29"))
+      assertNone(readIsoDate("2024-02-29T00:00:00.000Z"))
+      const afterMidnight = leapDay.pipe(DateTime.add({ hours: 1 }), S.encodeOption(IsoDate))
+      assertNone(afterMidnight)
+    })
+  )
+
+  it.effect(
     "a drawn item's dates are days on the calendar",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const items = yield* draw(ItemFields)
       for (const item of items) {
         const days = [...O.toArray(item.firstReceivedOn), ...O.toArray(discontinuedOn(item.stocking))]
-        expect(A.every(days, onTheCalendar)).toBe(true)
+        expect(
+          A.every(
+            days,
+            (day) =>
+              DateTime.Equivalence(day, DateTime.startOf(day, "day")) &&
+              day.pipe(DateTime.formatIsoDateUtc, onTheCalendar)
+          )
+        ).toBe(true)
       }
     })
   )

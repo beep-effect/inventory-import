@@ -17,6 +17,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -694,16 +695,18 @@ const changedComparisons = (
       ({ field, was }) => !O.exists(was, (column) => sameColumn(column, now(field)))
     )
   }))
-  const unknown = A.getSomes(
-    A.map(read, ({ question, moved }) =>
+  const unknown = A.filterMap(
+    read,
+    Filter.fromPredicateOption(({ question, moved }) =>
       O.map(
         A.findFirst(moved, ({ was }) => O.isNone(was)),
         ({ field }) => ComparisonChanged.make({ rowId: question.rowId, field })
       )
     )
   )
-  const known = A.getSomes(
-    A.map(read, ({ question, moved }) =>
+  const known = A.filterMap(
+    read,
+    Filter.fromPredicateOption(({ question, moved }) =>
       O.map(O.all(A.map(moved, ({ field, was }) => O.map(was, (column): Pin => ({ field, column })))), (pins) => ({
         question,
         pins
@@ -778,8 +781,9 @@ const changedComparisons = (
   )
   // The pins of each row that changes it alone, by row: looked up once a row, however many rows there are.
   const aloneOf = A.groupBy(alone, ({ question }) => question.rowId)
-  const named = A.getSomes(
-    A.map(changed, ({ question, pins }) => {
+  const named = A.filterMap(
+    changed,
+    Filter.fromPredicateOption(({ question, pins }) => {
       // The row judged alone, when it was: read as none or one list of judgements.
       const own = A.flatMap(
         O.match(R.get(aloneOf, question.rowId), { onNone: A.empty, onSome: identity }),
@@ -970,14 +974,16 @@ const atMatch = (
       },
       taken: [
         ...A.flatMap(A.fromOption(own), ([, judged]) =>
-          A.getSomes(
-            A.map(judged.taken, (one) =>
+          A.filterMap(
+            judged.taken,
+            Filter.fromPredicateOption((one) =>
               O.map(fieldNamed(one.field), (field) => taken(rowId, field, one.kind, O.none()))
             )
           )
         ),
-        ...A.getSomes(
-          A.map(parts, ({ part, taken: one }) =>
+        ...A.filterMap(
+          parts,
+          Filter.fromPredicateOption(({ part, taken: one }) =>
             O.map(one, ([field, kind]) => taken(rowId, field, kind, O.some(part.group.change)))
           )
         )
@@ -1681,8 +1687,11 @@ export const takenBackOfMatch = (input: {
                   rows: named,
                   saved: O.some(
                     R.fromEntries(
-                      A.getSomes(
-                        A.map(named, (rowId) => O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const))
+                      A.filterMap(
+                        named,
+                        Filter.fromPredicateOption((rowId) =>
+                          O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const)
+                        )
                       )
                     )
                   )
@@ -1717,8 +1726,9 @@ const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
  * @category formatting
  */
 export const takenBackWords = (takeBacks: ReadonlyArray<Pick<MatchTakeBack, "kind" | "count">>): string => {
-  const counted = A.getSomes(
-    A.map(kindOrder, (kind) => {
+  const counted = A.filterMap(
+    kindOrder,
+    Filter.fromPredicateOption((kind) => {
       const count = A.reduce(
         A.filter(takeBacks, (entry) => entry.kind === kind),
         0,

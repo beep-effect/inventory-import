@@ -10,6 +10,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -19,8 +20,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as React from "react"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom.browser"
-import { focusReturned } from "@beep/browser/Focus.browser"
+import { refCallback } from "@beep/browser/Dom"
+import { focusReturned } from "@beep/browser/Focus"
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -86,6 +87,7 @@ import {
   reviewLinesOf,
   reviewLocalOf,
   reviewReader,
+  reviewUntickedOf,
   rowsNotSavedOf,
   takeBackLinesOf
 } from "./ReviewDraft.atoms.ts"
@@ -277,13 +279,12 @@ export function ReviewBody(props: ReviewBodyProps) {
   const { current } = worked.value
   const { sums, counts, fixed } = current
   // What a confirm would write over stored items, as Items holds them now: said beside a refusal for a changed item.
-  const replacing = A.getSomes(
-    A.map(
-      A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
-      (row) =>
-        O.map(row.item, (item) =>
-          replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom), words: reader })
-        )
+  const replacing = A.filterMap(
+    A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
+    Filter.fromPredicateOption((row) =>
+      O.map(row.item, (item) =>
+        replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom), words: reader })
+      )
     )
   )
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
@@ -417,7 +418,8 @@ export function ReviewBody(props: ReviewBodyProps) {
           reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
           reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)
         ]}
-        key={`${view.id}:${epoch}`}
+        // A live review updates its rows in place. Only the legacy draft replaces the region at a new epoch.
+        key={modeled ? view.id : `${view.id}:${epoch}`}
         title={say(c.Title.make({ fileName: view.fileName }))}
         noun={[say(c.Item.make({})), say(c.Items.make({}))]}
         columns={modeled ? liveColumnsOf(view.id) : given.columns}
@@ -427,7 +429,7 @@ export function ReviewBody(props: ReviewBodyProps) {
         decisions={modeled ? liveReviewStateOf(view.id) : given.decisions}
         keepState={modeled ? liveReviewStateOf(view.id) : given.decisions}
         {...(modeled ? { keepAct: liveReviewPressOf(view.id), history: liveReviewHistoryOf(view.id) } : {})}
-        unticked={given.unticked}
+        unticked={modeled ? reviewUntickedOf(view.id)("live") : given.unticked}
         problemKinds={kinds}
         words={words}
         summary={summary}
@@ -448,7 +450,7 @@ export function ReviewBody(props: ReviewBodyProps) {
           importing: committing
         })}
         activity={activity}
-        recheck={given.recheck}
+        recheck={modeled ? recheckOf(view.id) : given.recheck}
         cellEditor={cellEditor(reader)}
         explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
         ruleFixes={ruleFixesShown}

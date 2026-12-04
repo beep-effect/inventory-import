@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -51,6 +52,28 @@ export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigi
  * @category formatting
  */
 export const formatWhole = (value: number | bigint): string => plain.format(value)
+
+/**
+ * The fewest digits that read back as the same single-precision number: 1.100000023841858 held in a float is the 1.1
+ * that was typed. A number that is not a float's own keeps its digits.
+ *
+ * @category formatting
+ */
+export const shortestFloat = (value: number): number =>
+  O.getOrElse(
+    A.findFirst(A.range(1, 17), (digits) => {
+      const candidate = Number(value.toPrecision(digits))
+      return Math.fround(candidate) === value ? O.some(candidate) : O.none()
+    }),
+    () => value
+  )
+
+/**
+ * A single-precision number with thousands separators, in its fewest digits: "1.1", not "1.100000023841858".
+ *
+ * @category formatting
+ */
+export const formatFloat = (value: number): string => plain.format(shortestFloat(value))
 
 /**
  * A decimal with thousands separators, read from its digits.

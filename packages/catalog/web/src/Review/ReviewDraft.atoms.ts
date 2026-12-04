@@ -23,7 +23,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -923,7 +923,8 @@ export const reviewUntickedOf = perKey((id: ImportId) => {
     Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
     apiNow
   )
-  return perKey((epoch: number) => {
+  return perKey((epoch: number | "live") => {
+    if (epoch === "live") return source
     const read = whileCurrent({ id, epoch, source })
     return Atom.writable(
       (get) => get(read),

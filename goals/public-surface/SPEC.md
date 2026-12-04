@@ -2,7 +2,7 @@
 type: Goal
 title: "Public surface and internals"
 description: "An exhaustive audit of every workspace package against Effect's pattern of a small public surface over a private internal/ folder, as our answered decisions adapt it: each rule written down with its check, every place that breaks one counted by a law, fixed one family of packages at a time, and held at zero by bun run check."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -100,37 +100,37 @@ the ledger empty and the law refusing any new break in `bun run check`. Nothing 
 
 ## Acceptance
 
-- [ ] The rules are written once, in `docs/standards/internals.md`, listed in `docs/index.md`. Each rule says
+- [x] The rules are written once, in `docs/standards/internals.md`, listed in `docs/index.md`. Each rule says
       Effect's form (with its path in the reference), whether we adopt, adapt or decline it (with the decision), and
       the command that checks it. The stale or contradictory sources the scout found are put right: by a new
       decision file where a frozen log is wrong, and by an edit where a document or a brief is wrong.
-- [ ] `bun run beep laws internals` (or the rule that replaces it) reads every workspace, vendored ones included,
+- [x] `bun run beep laws internals` (or the rule that replaces it) reads every workspace, vendored ones included,
       and reports each break by rule, package, file and line. A test in `packages/tooling/tool/cli/test` gives it one
       case of each rule and expects each refusal.
-- [ ] The census is a research report in `explorations/ideal-architecture/research/`, written from the law's
+- [x] The census is a research report in `explorations/ideal-architecture/research/`, written from the law's
       output at a named commit. It covers every file of every package, classified as public, internal, test,
       vendored or generated, with every break and the type-level leaks the law cannot see. A second reader who did not
       write it re-runs it.
-- [ ] Every question the census raises is answered by Benjamin and recorded, one file each, in
+- [x] Every question the census raises is answered by Benjamin and recorded, one file each, in
       `explorations/ideal-architecture/decisions/`.
-- [ ] No export key opens a file under `internal/` (`laws internals`, rule for exported internals, prints none).
-- [ ] No pattern key can reach a file under `internal/`, held by whichever check Benjamin chooses: a `null` entry
+- [x] No export key opens a file under `internal/` (`laws internals`, rule for exported internals, prints none).
+- [x] No pattern key can reach a file under `internal/`, held by whichever check Benjamin chooses: a `null` entry
       for each `internal/` folder, or a refusal of a kind ending inside `internal/`. A test adds such a file and
       expects the refusal.
-- [ ] Every workspace has an `exports` field. `@inventory/app/src/server/App.layer.ts` no longer resolves.
-- [ ] No public file re-exports from `internal/`, and no exported signature outside `internal/` names a type
+- [x] Every workspace has an `exports` field. `@inventory/app/src/server/App.layer.ts` no longer resolves.
+- [x] No public file re-exports from `internal/`, and no exported signature outside `internal/` names a type
       declared inside it. The leak check is the law's, or fallow's `private-type-leaks` turned on for internal types.
-- [ ] No other package imports a path its target does not export, and no package imports itself by its own name
+- [x] No other package imports a path its target does not export, and no package imports itself by its own name
       unless a decision allows it (the kit's 290 self-imports are counted and answered).
-- [ ] Every file under `internal/` is named by the rule Benjamin answers, and every nested `internal/` sits beside
+- [x] Every file under `internal/` is named by the rule Benjamin answers, and every nested `internal/` sits beside
       the module it belongs to, as Effect's `FindMyWay.ts` and `FindMyWay/internal/` do.
-- [ ] The vendored packages' breaks are in an upstream note in `docs/`, listed in `docs/index.md`, with what
+- [x] The vendored packages' breaks are in an upstream note in `docs/`, listed in `docs/index.md`, with what
       beep-effect would change. Sending it is Benjamin's.
-- [ ] ui-grammar's steps 12 and 13 are done (step 11 is), and every UI package's `internal/` holds `identity.ts` or nothing.
-- [ ] The law's ledgers are empty and deleted, and `bun run check` refuses a new break of each rule.
-- [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
+- [x] ui-grammar's steps 12 and 13 are done (step 11 is), and every UI package's `internal/` holds `identity.ts` or nothing.
+- [x] The law's ledgers are empty and deleted, and `bun run check` refuses a new break of each rule.
+- [x] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that moves a file of a slice, the client or an app.
-- [ ] `bun run check`, `bun run beep docs check` and CI pass after each step.
+- [x] `bun run check`, `bun run beep docs check` and CI pass after each step.
 
 ## Open, Benjamin's
 

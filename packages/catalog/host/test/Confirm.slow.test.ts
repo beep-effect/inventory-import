@@ -8,6 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -143,7 +144,7 @@ layer(stores)("D1 confirm", (it) => {
         ...existing,
         sku: "MIX-0002",
         name: "Mount",
-        stocking: discontinued("2025-02-26")
+        stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
       })
       const newItem = ItemId.make("40000000-0000-4000-8000-000000000002")
       const typed = Change.cases.Typed.make({ field: "name", from: "Old mount", to: item.name })

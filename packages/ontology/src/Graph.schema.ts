@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as Order from "effect/Order"
 import type * as Ordering from "effect/Ordering"
@@ -193,7 +194,8 @@ export const text: {
 )
 
 /** A text's code points, one for each character. */
-const pointsOf = (text: string): ReadonlyArray<number> => A.getSomes(A.map(A.fromIterable(text), Str.codePointAt(0)))
+const pointsOf = (text: string): ReadonlyArray<number> =>
+  A.filterMap(text, Filter.fromPredicateOption(Str.codePointAt(0)))
 
 /** Code points compared one by one, then by length: the shorter of two texts that agree so far comes first. */
 const byPoints = A.makeOrder(Order.Number)

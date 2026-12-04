@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Regex from "effect/RegExp"
@@ -178,7 +179,7 @@ export const planFinding = (printed: string): PlanFinding => {
   if (O.isNone(summary)) {
     return PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' })
   }
-  const resources = A.getSomes(A.map(lines, named))
+  const resources = A.filterMap(lines, Filter.fromPredicateOption(named))
   const empty = Str.includes("Plan: no resources")(summary.value)
   if (A.isReadonlyArrayEmpty(resources) && !empty) {
     return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })

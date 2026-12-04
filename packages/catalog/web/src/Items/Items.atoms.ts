@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
-import { parameter } from "@beep/browser/Dom.browser"
+import { parameter } from "@beep/browser/Dom"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"

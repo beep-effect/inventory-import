@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: slice 2 of the experiment, "Asked" (TableQuery, TableView and the interpreter's filter and ordering; sorting on several columns, a filter from a column's menu, chips joined by and/or, the search box), which first asks where blanks sort and how text is collated; the brief stays a draft until the five slices are done.
+next: the answers on the rules slice 2 built as provisional (how chips join, what "is not" does with a blank, what the search reads, how a code sorts), then slice 3, "Counted" (facet lists with the rows the other filters leave, and the coverage row); the brief stays a draft until the five slices are done.
 ---
 
 # Data table
@@ -48,10 +48,13 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 | [04 OSDK's table and filter list](research/04-osdk-table-and-filter-list.md) | `ObjectTable` derives TanStack columns from ontology metadata and `FilterList` builds a typed where clause, with facet counts from aggregations that leave out the facet's own filter. A cell's value is `unknown`, no dispatch is exhaustive, and value formats never reach a cell. No grouping, no totals. |
 | [05 Alchemy's read side](research/05-alchemys-read-side.md) | A paged query carries a row schema and a view a state schema; a projection carries neither. `Filter<T>` is matched in memory on keyed reads only, and nothing sorts, groups or totals across keys. The Items page reads `StoredItem` through a hand-written SQL port, not a block. |
 | [06 The live Signalt table, as seen](research/06-the-signalt-table-seen.md) | A column's menu sorts, filters, moves and hides; a filter is one column, one operator, one value; a totals row calculates count, filled, sum, average, min and max; it has no grouping and no facet counts. |
+| [07 Parity with today's table](research/07-parity-with-todays-table.md) | Today's table is 13 tablecn compositions in dt/ over shadcn parts that never touch TanStack. Each composition can be carried over with a narrow prop contract fed by tableQuery, the resolved columns and a view atom, smallest first: faceted filter, column header, frame, view options, toolbar, number and day filters, sort menu, filter menu, cards. The page footer and the engine files are dropped. |
+| [08 What each data type drives](research/08-what-each-data-type-drives.md) | The port's policy gives each of the 13 types its operators, order, metrics, groupings and decoded value, but has no table of which value formats a type admits. The experiment computes no metric, has no grouping, draws no ValueFormat rule (its formatters are fixed to en-US), and offers fewer filter conditions than the policy allows on every type but Boolean. |
+| [09 The parity checklist](research/09-parity-checklist.md) | After step C, of the plan's 70 rows and the critique's 12: 68 the same or the same with an addition, 8 missing (a Yes/No Boolean facet, the unit line, number and text quick boxes, date presets, a visible-columns search, keyboard movement, the held lists' cells), 2 removed by decision, 4 the Items goal's. |
 
 ## What is decided
 
-Twenty-six answers on 2026-12-04, in seven rounds, each a file in `decisions/` (four, which a person sees directly,
+Twenty-nine answers on 2026-12-04, in eight rounds, each a file in `decisions/` (six, which a person sees directly,
 in the root's `decisions/`):
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -78,6 +81,9 @@ in the root's `decisions/`):
   type's identity and its column is reported, not drawn.
 - A calendar day reads as written, year-month-day; a fixed set of codes reads in its owner's words, and as stored
   where the owner gives none.
+- A row with a blank value sorts last, whichever way the sort runs; text sorts in the person's language, case and
+  accents ignored and digits as numbers, in the lists held in the browser.
+- A derived object type's API name is the row schema's whole identifier, and its display name the last part.
 
 ## Open questions
 
@@ -86,7 +92,7 @@ and put to Benjamin again before a goal is seeded.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
-- Where blanks sort, and how text is collated.
+- How the Items page's SQL reaches the order of text in the person's language (its own goal).
 - Which calculation each column shows before a person chooses one.
 - Which packages and family the experiment graduates into, whether the port's concept names are kept, and whether
   the calendar day's brand moves into `@beep/schema`.
@@ -118,3 +124,11 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   query and refuses by name what it cannot type; a kit, a resolution at three levels and a table of named columns;
   primitives in the house style. The real `StoredItem` derives with stocking left out by name, and both samples
   draw on the scratch screen (155 and 25 rows). Three reviewers' findings fixed; a seventh round answered.
+- 2026-12-04: slice 1 published as pull request 1047, migrated to the redesigned identity composer after the
+  rebase. An eighth round answered for slice 2: blanks sort last, text in the person's language.
+- 2026-12-04: slice 2, "Asked", built: the port gained three text leaves and an ordering policy; a table query
+  (the port's tree, its orderings and a search text) is run over held rows by an interpreter of our own, held to
+  the port's policy and refused with every reason. A toolbar, a column's menu, a filter popup, chips and a sort
+  menu drive it. A hand-computed oracle of 22 queries on the messy sample agrees on screen. A table view is left
+  to slices 4 and 5, where each of its fields is first used. Thirteen rules are built as provisional and wait for
+  his answers.

@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -258,8 +259,12 @@ const Graph = Html.component({
                       )
                     )
                   ),
-                  A.map(A.getSomes(A.map(layout.connections, ({ endpoint }) => endpoint)), ({ term, position }) =>
-                    drawNode({ target: term, position, selected: false })
+                  A.map(
+                    A.filterMap(
+                      layout.connections,
+                      Filter.fromPredicateOption(({ endpoint }) => endpoint)
+                    ),
+                    ({ term, position }) => drawNode({ target: term, position, selected: false })
                   ),
                   drawNode({ target: term, position: layout.center, selected: true })
                 )

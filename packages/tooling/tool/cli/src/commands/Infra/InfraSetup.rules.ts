@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -389,17 +390,23 @@ export const envFilesFor = (mode: string): ReadonlyArray<string> => [
 
 /** The providers a profile line names, each as `<provider> (<how>)` with a comma between: their names. */
 const providersIn = (said: string): ReadonlyArray<string> =>
-  A.flatMap(Str.split(", ")(said), (part) => A.map(O.toArray(Str.match(/^(\S+) \(/)(part)), (found) => `${found[1]}`))
+  A.filterMap(
+    Str.split(", ")(said),
+    Filter.fromPredicateOption((part) => O.map(Str.match(/^(\S+) \(/)(part), (found) => `${found[1]}`))
+  )
 
 /** Each profile `alchemy profile list` names, with the providers it is connected to. */
 export const profilesOf = (
   listing: string
 ): ReadonlyArray<{ readonly name: string; readonly providers: ReadonlyArray<string> }> =>
-  A.flatMap(linesOf(listing), (line) =>
-    A.map(O.toArray(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line)), (match) => ({
-      name: `${match[1]}`,
-      providers: A.flatMap(O.toArray(O.fromUndefinedOr(match[2])), providersIn)
-    }))
+  A.filterMap(
+    linesOf(listing),
+    Filter.fromPredicateOption((line) =>
+      O.map(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line), (match) => ({
+        name: `${match[1]}`,
+        providers: A.flatMap(O.toArray(O.fromUndefinedOr(match[2])), providersIn)
+      }))
+    )
   )
 
 export const connected: {

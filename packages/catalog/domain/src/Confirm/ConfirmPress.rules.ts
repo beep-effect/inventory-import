@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -168,14 +169,15 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
       )
       const authors = R.fromEntries(A.getSomes(names))
       // The item a replacement names, keyed as the `Item` aggregate keys it (`itemKeyOf` of the SKU's key).
-      const replaced = A.flatMap(picture, (row) =>
-        row.update
-          ? A.fromOption(
-              O.map(row.compared, ([target, fields]) =>
+      const replaced = A.filterMap(
+        picture,
+        Filter.fromPredicateOption((row) =>
+          row.update
+            ? O.map(row.compared, ([target, fields]) =>
                 Tuple.make(target, itemKeyOf({ organizationId: input.organizationId, sku: skuKey(fields) }))
               )
-            )
-          : []
+            : O.none()
+        )
       )
       const versions = yield* itemRows.versions(A.dedupe(A.map(replaced, ([, item]) => item)), input.organizationId)
       return yield* plans.stage({

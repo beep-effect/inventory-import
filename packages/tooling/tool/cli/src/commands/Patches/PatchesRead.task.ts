@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -104,7 +105,10 @@ export const builtText = (set: PatchSet): string =>
  * @category rules
  */
 export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
-  const headers = A.getSomes(A.map(set.patches, (patch) => patchHeader(patch.read)))
+  const headers = A.filterMap(
+    set.patches,
+    Filter.fromPredicateOption((patch) => patchHeader(patch.read))
+  )
   const first = A.head(headers)
   return O.filter(
     first,
