@@ -126,6 +126,20 @@ export interface SignedIn {
 }
 
 /**
+ * The messy sample as it is, confirmed on the run's fresh database after the two reviewers are done: the review's
+ * button, the confirm's action and what the Items screen then counts: 155 items stored.
+ *
+ * @category constants
+ */
+export const sample = {
+  use: "Use items_messy.csv",
+  review: "Import 155, skip 45",
+  confirm: "Import 155 items",
+  result: "Imported items_messy.csv",
+  counted: /^155 items/
+} as const
+
+/**
  * Everything the journey saw, in the order it prints it.
  *
  * @category models
@@ -141,6 +155,8 @@ export interface Seen {
   /** What Dana's screen said once her undo landed, before the reload: the sentence naming the row that stays, or "". */
   readonly told: string
   readonly after: { readonly Dana: Reloaded; readonly Marcus: Reloaded }
+  /** The Items screen's count once Dana confirmed the messy sample itself: "155 items", then its order. */
+  readonly sampleItems: string
   /** What the pages threw. */
   readonly problems: ReadonlyArray<string>
 }
