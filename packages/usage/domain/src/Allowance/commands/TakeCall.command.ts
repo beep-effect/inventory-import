@@ -133,7 +133,7 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor> {
     const actor = yield* CurrentActor
     // The role first, then the organization, as the catalog asks them (DECISIONS.md, 2026-11-27).
-    if (actor.role === "viewer" && cmd.purpose !== "View") return yield* NotPermitted.make({ required: "editor" })
+    if (Role.is.viewer(actor.role) && !ModelCallPurpose.is.View(cmd.purpose)) return yield* NotPermitted.make({ required: "editor" })
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
     const today = AllowanceState.dayOf(now)
     // A later day starts its own count; a clock behind the stored day counts against the stored day.

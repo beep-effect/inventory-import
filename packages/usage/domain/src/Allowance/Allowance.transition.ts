@@ -16,6 +16,7 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import type * as TakeCall from "./commands/TakeCall.command.ts"
 import type * as CallTaken from "./events/CallTaken.event.ts"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 /** One step of an allowance: the states around a command, and the events it recorded. */
 type Transition = AggregateTransition<AllowanceState.State, TakeCall.Command, CallTaken.Event>
@@ -88,7 +89,7 @@ export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.Only
  */
 export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AViewerTakesOnlyTheAssistantsCall")(
   function* ({ command }) {
-    return (yield* CurrentActor).role !== "viewer" || command.purpose === "View"
+    return (yield* CurrentActor).role !== "viewer" || ModelCallPurpose.is.View(command.purpose)
   }
 )
 
