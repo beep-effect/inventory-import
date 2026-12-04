@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -45,9 +46,10 @@ const reviewed = (decisions: SavedDecisions) =>
 describe("a unit written as unit of stock", () => {
   it("proposes Each for the row and waits for the person", () => {
     const row = reviewed({}).rows[1]
-    expect(row?.outcome).toBe("Decision")
-    expect(row?.values.uom).toBe("unit of stock")
-    const unit = A.filter(row?.proposals ?? [], (proposal) => proposal.field === "uom")
+    assertDefined(row)
+    expect(row.outcome).toBe("Decision")
+    expect(row.values.uom).toBe("unit of stock")
+    const unit = A.filter(row.proposals, (proposal) => proposal.field === "uom")
     expect(A.map(unit, (proposal) => [proposal.to, proposal.by, proposal.reading._tag])).toEqual([
       ["EA", "Rule", "Likely"]
     ])
@@ -56,9 +58,10 @@ describe("a unit written as unit of stock", () => {
   it("imports the row as Each once the person accepts the proposal", () => {
     const after = reviewed({ "row-3": decisionFromFlags({ accepted: ["uom"] }) })
     const row = after.rows[1]
-    expect(row?.outcome).toBe("Ready")
-    expect(row?.values.uom).toBe("EA")
-    expect(A.map(row?.changes ?? [], (change) => [change.how, change.field, change.from, change.to])).toEqual([
+    assertDefined(row)
+    expect(row.outcome).toBe("Ready")
+    expect(row.values.uom).toBe("EA")
+    expect(A.map(row.changes, (change) => [change.how, change.field, change.from, change.to])).toEqual([
       ["AcceptedProposal", "uom", "unit of stock", "EA"]
     ])
     expect(after.counts).toMatchObject({ rows: 2, ready: 2, decision: 0 })
