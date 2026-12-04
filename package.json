@@ -54,27 +54,27 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-0346630.tgz",
-    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-0346630.tgz",
-    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-0346630.tgz",
-    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-0346630.tgz",
-    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-0346630.tgz",
-    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-0346630.tgz",
-    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-0346630.tgz",
-    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-0346630.tgz",
-    "@alchemy.run/neon": "file:vendor/alchemy/alchemy.run-neon-0346630.tgz",
-    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-0346630.tgz",
-    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-0346630.tgz",
-    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-0346630.tgz",
-    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-0346630.tgz",
-    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-0346630.tgz",
-    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-0346630.tgz",
-    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-0346630.tgz",
-    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-0346630.tgz",
-    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-0346630.tgz",
-    "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-0346630.tgz",
-    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-0346630.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-0346630.tgz"
+    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-480c28e.tgz",
+    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-480c28e.tgz",
+    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-480c28e.tgz",
+    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz",
+    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-480c28e.tgz",
+    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-480c28e.tgz",
+    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-480c28e.tgz",
+    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-480c28e.tgz",
+    "@alchemy.run/neon": "file:vendor/alchemy/alchemy.run-neon-480c28e.tgz",
+    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-480c28e.tgz",
+    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-480c28e.tgz",
+    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-480c28e.tgz",
+    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-480c28e.tgz",
+    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-480c28e.tgz",
+    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-480c28e.tgz",
+    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-480c28e.tgz",
+    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-480c28e.tgz",
+    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-480c28e.tgz",
+    "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-480c28e.tgz",
+    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-480c28e.tgz",
+    "alchemy": "file:vendor/alchemy/alchemy-480c28e.tgz"
   },
   "engines": {
     "node": ">=22"
@@ -144,7 +144,7 @@
     "wrangler": "^4.171.0"
   },
   "patchedDependencies": {
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-0346630.tgz": "packages/patches/alchemy-domain.patch",
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch"
   },
