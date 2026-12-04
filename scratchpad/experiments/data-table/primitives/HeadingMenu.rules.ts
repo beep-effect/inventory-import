@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -34,15 +35,36 @@ export type HeadingEntry = typeof HeadingEntry.Type
  *
  * @category models
  */
-export interface HeadingFacts {
-  /** Today's table shows the heading as its label alone: it sorts and hides nothing from there. */
-  readonly plain: boolean
-  readonly sortable: boolean
-  readonly hideable: boolean
-  /** The column has at least one format choice. */
-  readonly formats: boolean
-  /** The column's data type may group rows. */
-  readonly groups: boolean
+export class HeadingFacts extends S.Opaque<HeadingFacts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    plain: S.Boolean.annotateKey({
+      description: "Today's table shows the heading as its label alone: it sorts and hides nothing from there."
+    }),
+    sortable: S.Boolean.annotateKey({ description: "The column can be sorted." }),
+    hideable: S.Boolean.annotateKey({ description: "The column can be hidden." }),
+    formats: S.Boolean.annotateKey({ description: "The column has at least one format choice." }),
+    groups: S.Boolean.annotateKey({ description: "The column's data type may group rows." })
+  }).pipe($I.annotate("HeadingFacts", { description: "What a heading's menu is decided from." }))
+) {}
+
+/**
+ * Companion namespace for {@link HeadingFacts}.
+ *
+ * @category type-level
+ */
+export declare namespace HeadingFacts {
+  /**
+   * Encoded form of {@link HeadingFacts}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly plain: boolean
+    readonly sortable: boolean
+    readonly hideable: boolean
+    readonly formats: boolean
+    readonly groups: boolean
+  }
 }
 
 // A heading today's table shows as a plain label offers only Format and Group by where they apply, never Asc, Desc or

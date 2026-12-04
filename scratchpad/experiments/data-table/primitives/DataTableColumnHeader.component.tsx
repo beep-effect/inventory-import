@@ -30,7 +30,7 @@ import {
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
-import { headingEntries } from "./HeadingMenu.rules.ts"
+import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
 
 /**
  * One choice of the Format submenu: its id, its words, and the column's first value drawn in it (none when that value
@@ -139,13 +139,15 @@ const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingForm
  * @category components
  */
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
-  const entries = headingEntries({
-    plain: props.plain === true,
-    sortable: props.canSort,
-    hideable: props.canHide,
-    formats: hasFormats(props.formats),
-    groups: props.grouping !== undefined
-  })
+  const entries = headingEntries(
+    HeadingFacts.make({
+      plain: props.plain === true,
+      sortable: props.canSort,
+      hideable: props.canHide,
+      formats: hasFormats(props.formats),
+      groups: props.grouping !== undefined
+    })
+  )
   const sorts = A.contains(entries, "Sort")
   // A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by its
   // column, else both arrows.
