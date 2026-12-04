@@ -170,4 +170,19 @@ starting the new streak at one.
 [PR #1061](https://github.com/beep-effect/inventory-import/pull/1061) was removed for reason `merged` at
 10:39:43 UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47317140902)
 passed at `fae0883b41c10265067e93d41cba0850d7ed3b23`, the first-parent successor of #1055. Its
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47318016695) is pending.
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47318016695) passed, bringing the
+streak to two. The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47319653014)
+passed at the same commit.
+
+[PR #1058](https://github.com/beep-effect/inventory-import/pull/1058) was removed for reason `merged` at
+10:50:24 UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47318612235)
+passed at `bba832b668701c865f7e6365c2b95cdb8cdd90c9`, the first-parent successor of #1061.
+Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47319664080) is pending.
+
+[PR #1064](https://github.com/beep-effect/inventory-import/pull/1064) and
+[#1067](https://github.com/beep-effect/inventory-import/pull/1067) landed in one push at 10:53:59 UTC.
+Both timelines record reason `merged`. Their respective
+[merge-group runs](https://github.com/beep-effect/inventory-import/actions/runs/47318614059) and
+[map merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47318616472) passed at
+`c1d019d3bf527f91a52df284bc9c19644b651698` and `ad277c494c5c856b5d3190db1543c783dedf6efe`.
+The second is the tip of the [main push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47320214963).

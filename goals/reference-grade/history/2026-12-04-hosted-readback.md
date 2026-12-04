@@ -76,6 +76,16 @@ passed the unchecked-constructor and named-defect checks. The exact GitHub tree 
 named-defect ledger. The documentation check verified 66 map kinds and closing check or judge lines on
 97 numbered rules.
 
+[PR #1067](https://github.com/beep-effect/inventory-import/pull/1067) then supplied the three available map
+examples. At the landed commit `ad277c494c5c856b5d3190db1543c783dedf6efe` the generated map links
+[`Item.table.ts`](../../../packages/catalog/host/src/Item.table.ts),
+[`Auth.relations.ts`](../../../packages/access/host/src/Auth.relations.ts) and
+[`Witness.mcp.ts`](../../../packages/agent-briefings/host/src/Witness.mcp.ts).
+The eight unused kinds still say `none yet` under
+[Benjamin's decision](../decisions/2026-12-04-allow-none-yet-for-unused-module-kinds.md).
+The [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47318616472) passed the root
+laws, documentation laws and required build check.
+
 [Package quality](../../package-quality-loop/history/2026-12-03-close.md),
 [CI speed](../../ci-speed/SPEC.md) and [CI cache](../../ci-cache/SPEC.md) are done on `main`.
 [Alchemy domain uptake](../../alchemy-domain-uptake/SPEC.md) and

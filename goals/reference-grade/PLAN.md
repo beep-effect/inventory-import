@@ -488,8 +488,7 @@ active stays open with its owner named.
 ## Current blocker
 
 The remaining evidence includes the consecutive main and nightly runs, the fresh-agent trials and independent
-re-rating. The re-rating waits for Alchemy domain uptake and the repository acceptance receipts. The map also
-needs canonical examples for the kinds documented in the [unused-kinds decision](decisions/2026-12-04-allow-none-yet-for-unused-module-kinds.md).
+re-rating. The re-rating waits for Alchemy domain uptake and the repository acceptance receipts.
 
 ## Choices made along the way
 
