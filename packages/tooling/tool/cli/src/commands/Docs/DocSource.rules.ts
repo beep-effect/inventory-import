@@ -102,6 +102,7 @@ export interface FingerprintSource {
   readonly block: O.Option<{ readonly text: string; readonly range: DocRange.Encoded }>
   readonly range: DocRange.Encoded
   readonly line: number
+  readonly segments: ReadonlyArray<{ readonly file: string; readonly text: string }>
 }
 
 /**
@@ -815,6 +816,10 @@ export const readSource = (input: {
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,
       code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),
+      segments: A.map(site.code, (node) => ({
+        file: fromRoot(context.root)(node.getSourceFile().fileName),
+        text: node.getText()
+      })),
       block: O.map(site.block, ({ raw, range }) => ({ text: Str.replaceAll("\r\n", "\n")(raw), range })),
       range: site.api.source.range,
       line: sourceFile.getLineAndCharacterOfPosition(site.api.source.range[0]).line + 1

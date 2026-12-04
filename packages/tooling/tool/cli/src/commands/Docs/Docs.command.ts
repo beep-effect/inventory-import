@@ -39,6 +39,7 @@ import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
+import { docsLoopCommand } from "./DocLoop.command.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
@@ -598,6 +599,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsExamplesCommand,
       docsFixCommand,
+      docsLoopCommand,
       docsGraphCommand,
       glossaryCommand,
       migrateGlossaryCommand,

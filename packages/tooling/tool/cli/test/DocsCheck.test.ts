@@ -37,6 +37,7 @@ import { glossaryPage } from "../src/commands/Docs/Glossary.rules.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { githubFixtureLayer, sessionFixtureLayer } from "./support/pr.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
@@ -137,7 +138,9 @@ const runCommand =
               : repo.run(command, args, options)
           )
         )
-        const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
+        const prFixtures = yield* Layer.build(Layer.merge(githubFixtureLayer, sessionFixtureLayer))
+        const cli = (words: ReadonlyArray<string>) =>
+          beep(words).pipe(Effect.provideContext(runner), Effect.provideContext(prFixtures))
         yield* cli(["docs", "commands", "--write"])
         yield* cli(["docs", "map", "--write"])
         yield* Effect.forEach(

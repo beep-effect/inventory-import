@@ -76,6 +76,8 @@ export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyU
 export interface GitHubShape {
   /** The pull request open for `branch`, if there is one. */
   readonly openFor: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
+  /** The most recent pull request for this branch into main, including closed and merged requests. */
+  readonly latestForBranch: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
   /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
   readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
   /** One pull request by its number. */
@@ -117,20 +119,28 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
 
     const gh = ghOf(repo)
 
-    const openFor: GitHubShape["openFor"] = Effect.fn("GitHub.openFor")(function* (
-      branch: string
-    ): Effect.fn.Return<O.Option<PullRequest>, RepoError> {
-      const step = `Reading the pull request open for ${branch}`
-      const said = yield* gh({
-        step,
-        args: ["pr", "list", "--head", branch, "--state", "open", "--json", FIELDS],
-        stdin: ""
-      })
+    const firstPullRequest = Effect.fn("GitHub.firstPullRequest")(function* (request: {
+      readonly step: string
+      readonly args: ReadonlyArray<string>
+    }): Effect.fn.Return<O.Option<PullRequest>, RepoError> {
+      const said = yield* gh({ step: request.step, args: ["pr", "list", ...request.args, "--json", FIELDS], stdin: "" })
       const found = yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+        Effect.mapError(ghUndecoded(request.step))
       )
       return A.head(found)
     })
+
+    const openFor: GitHubShape["openFor"] = (branch) =>
+      firstPullRequest({
+        step: `Reading the pull request open for ${branch}`,
+        args: ["--head", branch, "--state", "open"]
+      })
+
+    const latestForBranch: GitHubShape["latestForBranch"] = (branch) =>
+      firstPullRequest({
+        step: `Reading the last pull request for ${branch} into main`,
+        args: ["--head", branch, "--base", "main", "--state", "all", "--limit", "1"]
+      })
 
     const openSweeps: GitHubShape["openSweeps"] = Effect.gen(function* () {
       const step = "Reading the sweeps open"
@@ -195,6 +205,6 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       })
     })
 
-    return GitHub.of({ openFor, openSweeps, view, create, setBody })
+    return GitHub.of({ openFor, latestForBranch, openSweeps, view, create, setBody })
   })
 )
