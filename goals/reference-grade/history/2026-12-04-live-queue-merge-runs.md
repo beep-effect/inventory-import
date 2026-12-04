@@ -323,7 +323,7 @@ Three more commits followed in first-parent order. Each PR timeline records remo
 | --- | --- | --- | --- | --- | --- |
 | [#1068](https://github.com/beep-effect/inventory-import/pull/1068) | 19:09:08 | `f2da8757e17cfd7627d5b165fdfabe4f6ac6ca48` | [47403830688](https://github.com/beep-effect/inventory-import/actions/runs/47403830688) | [5578858569](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5578858569) | [47405272863](https://github.com/beep-effect/inventory-import/actions/runs/47405272863) passed |
 | [#1085](https://github.com/beep-effect/inventory-import/pull/1085) | 19:14:27 | `8138ca4296d89722c2f9a8cf2ce55387b43500e4` | [47404786114](https://github.com/beep-effect/inventory-import/actions/runs/47404786114) | [5578980852](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5578980852) | [47406220062](https://github.com/beep-effect/inventory-import/actions/runs/47406220062) passed |
-| [#1084](https://github.com/beep-effect/inventory-import/pull/1084) | 19:18:31 | `d8c0328ae5bbea4ff67c24ddd1c903263720f97d` | [47405320250](https://github.com/beep-effect/inventory-import/actions/runs/47405320250) | [5579046249](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579046249) | [47406933319](https://github.com/beep-effect/inventory-import/actions/runs/47406933319) pending |
+| [#1084](https://github.com/beep-effect/inventory-import/pull/1084) | 19:18:31 | `d8c0328ae5bbea4ff67c24ddd1c903263720f97d` | [47405320250](https://github.com/beep-effect/inventory-import/actions/runs/47405320250) | [5579046249](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579046249) | [47406933319](https://github.com/beep-effect/inventory-import/actions/runs/47406933319) cancelled |
 
 The passing pushes for #1068 and #1085 extend the streak to twelve. [Rule suite 5579390059](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579390059)
 recorded the advance from `f2da8757` to `8138ca42`. The remote `reference` matched `8138ca42` before the
@@ -339,4 +339,7 @@ passed. Their first-parent order after #1084 is `d8c0328a`, `ad5d9130`, `4d47bf6
 [main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47407302034) for that batch. It
 passed on its first attempt. The remote `reference` advanced to `4d47bf6d` under
 [rule suite 5579505887](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579505887).
-The streak still stands at twelve while the earlier #1084 main push is in progress.
+The earlier #1084 push was cancelled on its first attempt. GitHub's
+[package shard annotation](https://github.com/beep-effect/inventory-import/actions/runs/47406933319/job/145299877199)
+reports that it exceeded the 15-minute execution limit. This ends the twelve-push streak in first-parent order.
+The passing batched push at `4d47bf6d` starts the next streak at one.
