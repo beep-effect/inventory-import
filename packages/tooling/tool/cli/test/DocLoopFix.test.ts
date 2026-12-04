@@ -5,9 +5,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { fixLoopComments, loopComments } from "../src/commands/Docs/DocLoopFix.rules.ts"
@@ -37,7 +39,10 @@ describe("fixLoopComments", () => {
         { ...edit, line: 2 }
       ]) {
         const result = yield* Effect.result(fixLoopComments({ file, source, edits: [replacement] }))
-        expect(result._tag).toBe("Failure")
+        assertFailure(
+          Result.mapError(result, (error) => error.path),
+          file
+        )
       }
     })
   )
@@ -48,7 +53,10 @@ describe("fixLoopComments", () => {
       const result = yield* Effect.result(
         fixLoopComments({ file, source, edits: [edit, { ...edit, evidence: "lead.", replacement: "second." }] })
       )
-      expect(result._tag).toBe("Failure")
+      assertFailure(
+        Result.mapError(result, (error) => error.path),
+        file
+      )
     })
   )
 
@@ -72,7 +80,10 @@ describe("fixLoopComments", () => {
             edits: [{ ...prose, text: refused, evidence: refused }]
           })
         )
-        expect(result._tag).toBe("Failure")
+        assertFailure(
+          Result.mapError(result, (error) => error.path),
+          file
+        )
       }
     })
   )

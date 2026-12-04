@@ -126,5 +126,5 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (
         return yield* refuse("Codex did not give exactly one replacement for each confirmed finding")
       return replacements
     })
-  ).pipe(Effect.mapError((error) => (error._tag === "RepoError" ? error : refuse(error.message))))
+  ).pipe(Effect.mapError((error) => (S.is(RepoError)(error) ? error : refuse(error.message))))
 })

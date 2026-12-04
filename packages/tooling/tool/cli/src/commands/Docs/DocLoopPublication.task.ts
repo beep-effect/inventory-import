@@ -66,9 +66,9 @@ export const docLoopBase = Effect.fn("Docs.loopBase")(function* (): Effect.fn.Re
   return current
 })
 
-const branchFor = (input: { readonly dir: string; readonly base: string; readonly token: string }) => {
+const branchFor = (input: { readonly dir: string; readonly base: string; readonly publicationId: string }) => {
   const part = Str.replace(/[^a-z0-9]+/gi, "-")(input.dir)
-  return `docs/loop-${part}-${Str.slice(0, 12)(input.base)}-${Str.slice(0, 12)(input.token)}`
+  return `docs/loop-${part}-${Str.slice(0, 12)(input.base)}-${Str.slice(0, 12)(input.publicationId)}`
 }
 
 const checkoutName = git(["rev-parse", "--symbolic-full-name", "HEAD"]).pipe(Effect.map(Str.trim))
@@ -116,7 +116,7 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
   S.Struct({
     dir: S.NonEmptyString.annotateKey({ description: "The reviewed package directory" }),
     base: S.String.check(S.isPattern(/^[a-f0-9]{40,64}$/)).annotateKey({ description: "The original parent commit" }),
-    token: S.String.check(S.isPattern(/^[a-f0-9]{32}$/)).annotateKey({
+    publicationId: S.String.check(S.isPattern(/^[a-f0-9]{32}$/)).annotateKey({
       description: "Random ownership of branch and temporary files"
     }),
     startedAt: S.NonEmptyString.annotateKey({ description: "The original branch ref or detached HEAD" }),
@@ -127,7 +127,10 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
     planned: S.Boolean.annotateKey({ description: "Whether the final fingerprint ledger has been calculated" }),
     title: S.NonEmptyString.annotateKey({ description: "The commit and pull request title" }),
     body: S.NonEmptyString.annotateKey({ description: "The original review and verdicts" })
-  }).pipe($I.annotate("ReviewReceipt", { description: "The local evidence needed to resume a package review" }))
+  }).pipe(
+    S.encodeKeys({ publicationId: "token" }),
+    $I.annotate("ReviewReceipt", { description: "The local evidence needed to resume a package review" })
+  )
 ) {}
 
 const receiptJson = S.fromJsonString(ReviewReceipt)
@@ -164,13 +167,9 @@ export const checkDocLoopWrites = Effect.fn("Docs.checkLoopWrites")(function* (i
     let expected: FileSystem.File.Type = "File"
     while (path !== repo.root) {
       const type = yield* fs.lstat(path).pipe(
-        Effect.matchEffect({
-          onSuccess: (info) => Effect.succeedSome(info.type),
-          onFailure: (error) =>
-            error.reason._tag === "NotFound"
-              ? Effect.succeedNone
-              : Effect.fail(RepoError.make({ path, message: error.message }))
-        })
+        Effect.map((info) => O.some(info.type)),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        Effect.mapError((error) => RepoError.make({ path, message: error.message }))
       )
       if (O.exists(type, (actual) => actual !== expected))
         return yield* RepoError.make({ path, message: "A documentation write must use a regular worktree path" })
@@ -270,7 +269,7 @@ const tempFor = Effect.fn("Docs.loopTemporaryFile")(function* (input: {
   const repo = yield* Repo
   const hash = yield* repo.sha256(new TextEncoder().encode(input.file))
   const directory = repo.dirname(input.file)
-  return repo.join(directory, `.beep-doc-review-${input.receipt.token}-${Str.slice(0, 16)(hash)}`)
+  return repo.join(directory, `.beep-doc-review-${input.receipt.publicationId}-${Str.slice(0, 16)(hash)}`)
 })
 
 const clearOwnTemp = Effect.fn("Docs.clearLoopTemporaryFile")(function* (input: {
@@ -323,7 +322,7 @@ const applyFile = Effect.fn("Docs.applyLoopFile")(function* (input: {
     yield* fs.chmod(temp, mode)
     yield* fs.rename(temp, path)
   }).pipe(
-    Effect.mapError((error) => (error._tag === "RepoError" ? error : RepoError.make({ path, message: error.message })))
+    Effect.mapError((error) => (S.is(RepoError)(error) ? error : RepoError.make({ path, message: error.message })))
   )
 })
 
@@ -491,7 +490,7 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
         })
       )
     })
-  ).pipe(Effect.mapError((error) => (error._tag === "RepoError" ? error : refuse(error.message))))
+  ).pipe(Effect.mapError((error) => (S.is(RepoError)(error) ? error : refuse(error.message))))
   yield* repo.remove(path)
   return outcomeLines(result)
 })
@@ -596,8 +595,8 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   const current = yield* docLoopBase()
   if (current !== base) return yield* refuse("The review base changed before its plan could be saved")
   const startedAt = yield* checkoutName
-  const token = Str.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())
-  const branch = branchFor({ dir, base, token })
+  const publicationId = Str.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())
+  const branch = branchFor({ dir, base, publicationId })
   yield* checkDocLoopWrites({ dir, files: A.map(edits, (edit) => edit.file) })
   const files = yield* Effect.forEach(
     edits,
@@ -613,7 +612,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
     dir,
     branch,
     base,
-    token,
+    publicationId,
     startedAt,
     files,
     reviewed,

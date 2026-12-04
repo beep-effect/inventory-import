@@ -5,6 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -153,9 +154,13 @@ fixtures("docs loop through public command", (spec) => {
 
           const prose = "// The next export is available."
           const source = yield* repo.text(repo.join(repo.root, first))
-          const inputReport = S.Struct({
-            targets: S.Array(S.Struct({ id: S.String, text: S.String, code: S.String }))
-          }).pipe(S.fromJsonString)
+          const decodeReport = S.decodeOption(
+            S.fromJsonString(
+              S.Struct({
+                targets: S.Array(S.Struct({ id: S.String, text: S.String, code: S.String }))
+              })
+            )
+          )
           const verdicts = [
             { findingId: "addition", decision: "Confirmed", reason: "The actual implementation adds two." },
             { findingId: "prose", decision: "Refuted", reason: "The note supplies context for the following export." }
@@ -183,13 +188,16 @@ fixtures("docs loop through public command", (spec) => {
                 const stdin = command.options.stdin
                 if (Stream.isStream(stdin)) {
                   const raw = yield* stdin.pipe(Stream.decodeText(), Stream.mkString)
-                  const report = S.decodeOption(inputReport)(raw)
+                  const report = decodeReport(raw)
                   const supplied = O.map(report, (input) => input.targets)
                   const proseTarget = O.flatMap(
                     supplied,
                     A.findFirst((target) => target.text === prose)
                   )
-                  expect(O.isSome(proseTarget)).toBe(true)
+                  assertSome(
+                    O.map(proseTarget, (target) => target.text),
+                    prose
+                  )
                   const code = (id: string) =>
                     O.getOrElse(
                       O.map(
@@ -282,8 +290,8 @@ fixtures("docs loop through public command", (spec) => {
             Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
             withEnv({})
           )
-          const declined = yield* Effect.result(run)
-          expect(declined._tag).toBe("Failure")
+          const declined = yield* Effect.flip(run)
+          expect(declined).toBeInstanceOf(Error)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -291,8 +299,8 @@ fixtures("docs loop through public command", (spec) => {
           const beforeDirty = yield* Ref.get(calls)
           const foreign = repo.join(repo.root, "other-agent.txt")
           yield* repo.write(foreign, "another agent's work\n")
-          const dirty = yield* Effect.result(run)
-          expect(dirty._tag).toBe("Failure")
+          const dirty = yield* Effect.flip(run)
+          expect(dirty).toBeInstanceOf(Error)
           const afterDirty = yield* Ref.get(calls)
           expect(afterDirty).toBe(beforeDirty)
           const foreignContents = yield* repo.text(foreign)
@@ -305,8 +313,8 @@ fixtures("docs loop through public command", (spec) => {
           yield* repo.write(outside, "foreign ledger contents\n")
           yield* repo.remove(ledger)
           yield* fs.symlink(outside, ledger)
-          const linked = yield* Effect.result(run)
-          expect(linked._tag).toBe("Failure")
+          const linked = yield* Effect.flip(run)
+          expect(linked).toBeInstanceOf(Error)
           const foreignLedger = yield* repo.text(outside)
           expect(foreignLedger).toBe("foreign ledger contents\n")
           const afterLink = yield* Ref.get(calls)
@@ -318,16 +326,16 @@ fixtures("docs loop through public command", (spec) => {
           const outsideDirectory = repo.join(repo.root, "other-ledgers")
           yield* fs.rename(ledgerDirectory, outsideDirectory)
           yield* fs.symlink(outsideDirectory, ledgerDirectory)
-          const redirected = yield* Effect.result(run)
-          expect(redirected._tag).toBe("Failure")
+          const redirected = yield* Effect.flip(run)
+          expect(redirected).toBeInstanceOf(Error)
           const preservedLedger = yield* repo.text(repo.join(outsideDirectory, "docs-reviewed.json"))
           expect(preservedLedger).toBe(initialLedger)
           yield* fs.remove(ledgerDirectory)
           yield* fs.rename(outsideDirectory, ledgerDirectory)
 
           yield* Ref.set(phase, "Switch")
-          const failedSwitch = yield* Effect.result(run)
-          expect(failedSwitch._tag).toBe("Failure")
+          const failedSwitch = yield* Effect.flip(run)
+          expect(failedSwitch).toBeInstanceOf(Error)
           const baseBranch = yield* git("branch", "--show-current")
           expect(baseBranch).toBe("main")
           const reviewedCalls = yield* Ref.get(calls)
@@ -340,16 +348,16 @@ fixtures("docs loop through public command", (spec) => {
           const decoy = repo.join(repo.root, "packages/first/src/.beep-doc-review-other")
           yield* repo.write(decoy, "other work\n")
           yield* Ref.set(phase, "Ready")
-          const refusedDecoy = yield* Effect.result(run)
-          expect(refusedDecoy._tag).toBe("Failure")
+          const refusedDecoy = yield* Effect.flip(run)
+          expect(refusedDecoy).toBeInstanceOf(Error)
           const preservedDecoy = yield* repo.text(decoy)
           expect(preservedDecoy).toBe("other work\n")
           const remaining = yield* git("ls-files", "--others", "--exclude-standard")
           expect(remaining).toBe("packages/first/src/.beep-doc-review-other")
           yield* repo.remove(decoy)
           yield* Ref.set(phase, "Check")
-          const failedCheck = yield* Effect.result(run)
-          expect(failedCheck._tag).toBe("Failure")
+          const failedCheck = yield* Effect.flip(run)
+          expect(failedCheck).toBeInstanceOf(Error)
           const reviewCalls = yield* Ref.get(calls)
           expect(reviewCalls).toBe(reviewedCalls)
           const plannedSource = yield* repo.text(repo.join(repo.root, first))
@@ -357,16 +365,16 @@ fixtures("docs loop through public command", (spec) => {
           const otherEdit = plannedSource + "// Another person's words.\n"
           yield* repo.write(repo.join(repo.root, first), otherEdit)
           yield* Ref.set(phase, "Ready")
-          const held = yield* Effect.result(run)
-          expect(held._tag).toBe("Failure")
+          const held = yield* Effect.flip(run)
+          expect(held).toBeInstanceOf(Error)
           const afterHeld = yield* repo.text(repo.join(repo.root, first))
           expect(afterHeld).toBe(otherEdit)
           yield* repo.write(repo.join(repo.root, first), plannedSource)
 
           for (const purpose of ["Commit", "Push", "View"]) {
             yield* Ref.set(phase, purpose)
-            const failed = yield* Effect.result(run)
-            expect(failed._tag, purpose).toBe("Failure")
+            const failed = yield* Effect.flip(run)
+            expect(failed, purpose).toBeInstanceOf(Error)
             const afterFailure = yield* Ref.get(calls)
             expect(afterFailure, purpose).toBe(reviewCalls)
           }
