@@ -7,19 +7,24 @@
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { tierTasks } from "../Check/CheckTier.schema.ts"
+import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
+import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
@@ -49,13 +54,17 @@ export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(funct
     return yield* RepoError.make({ path: dir, message: A.join(A.map(drifts, driftSentence), " ") })
 })
 
-const turbo = (args: ReadonlyArray<string>) => ["x", "--no-install", "turbo", "run", ...args]
 const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
-const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
+// Every turbo step goes through the check's runner, which counts it among the host's runs and gives it its widths.
+const checked = (args: ReadonlyArray<string>) => beep("check", "run", "--", "turbo", "run", ...args)
+const packageOptions = ["--summarize", "--continue"]
 // CI's halves start in separate checkouts. Reusing Vitest's timings here would reorder the second half.
 const slowOptions = [...packageOptions, "--", "--no-cache"]
-const oneWorker = { VITEST_MAX_WORKERS: "1" }
-const twoWorkers = { VITEST_MAX_WORKERS: "2" }
+// A step's widths are ceilings, which the host's budget and the runs beside the push may lower and never raise.
+const lawsWidth = Ceilings.make({ turbo: 10, vitest: O.some(1) })
+const oneWorker = Ceilings.make({ turbo: 2, vitest: O.some(1) })
+const twoWorkers = Ceilings.make({ turbo: 2, vitest: O.some(2) })
+const twoTasks = Ceilings.make({ turbo: 2, vitest: O.none() })
 
 /**
  * One local step selected for the candidate tree.
@@ -67,17 +76,111 @@ export interface PrePushStep {
   readonly args: ReadonlyArray<string>
   readonly env?: Readonly<Record<string, string>>
   readonly directory?: string
+  /** The most the step's turbo run may start, handed on as `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING`. */
+  readonly ceilings?: Ceilings
+  /**
+   * Whether a draft push may carry this step's failure when untouched main reproduces it. Only the laws and the
+   * packages steps may: the steps that reached the draft path through the check's runner before their widths became
+   * ceilings. The others now print the runner's failure summary too, but a draft still refuses them as it did.
+   */
+  readonly draftable?: boolean
 }
 
-const root = {
+const root: PrePushStep = {
   name: "CI root laws",
-  args: beep("check", "laws", "--shard", "root", "--", "--concurrency=10"),
-  env: oneWorker
+  args: beep("check", "laws", "--shard", "root"),
+  ceilings: lawsWidth,
+  draftable: true
 }
-const documentation = {
+const documentation: PrePushStep = {
   name: "CI documentation laws",
-  args: beep("check", "laws", "--shard", "documentation", "--", "--concurrency=2"),
-  env: oneWorker
+  args: beep("check", "laws", "--shard", "documentation"),
+  ceilings: oneWorker,
+  draftable: true
+}
+
+/**
+ * The push being checked, among the host's check runs, in this fiber; none outside a push. A reference, so a step
+ * reads it without asking for a service, and a step run on its own (a test) is counted by nobody.
+ *
+ * @category services
+ */
+export const CurrentPush = Context.Reference<O.Option<PushHost>>($I.id("CurrentPush"), { defaultValue: O.none })
+
+/**
+ * The push joins the host once, for its whole life: its run is counted among the host's until the scope closes, and
+ * its steps are told that run's file and the budget file it read, since they run with a home of their own.
+ *
+ * @category programs
+ */
+export const pushHost = Effect.fn("PrePush.host")(function* (): Effect.fn.Return<
+  PushHost,
+  never,
+  HostBudget | Scope.Scope
+> {
+  const budget = yield* HostBudget
+  const readings = yield* budget.readings
+  const run = yield* budget.joined
+  return PushHost.make({ run, env: hostRunEnv({ readings, run }) })
+})
+
+/**
+ * Runs `self` as a push among the host's check runs: it joins the host once for all of `self`, and every step run
+ * inside it is counted as that push.
+ *
+ * @category combinators
+ */
+export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | HostBudget | Scope.Scope> =>
+  Effect.flatMap(pushHost(), (push) => Effect.provideService(self, CurrentPush, O.some(push)))
+
+/**
+ * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
+ * and the clone's home last, so nothing replaces it.
+ *
+ * @category converting
+ */
+export const prePushStepEnv = (input: {
+  readonly step: PrePushStep
+  readonly home: string
+  readonly push: O.Option<PushHost>
+  readonly recordedBy: Readonly<Record<string, string>>
+}): Readonly<Record<string, string>> => ({
+  ...input.step.env,
+  ...O.match(O.fromNullishOr(input.step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv }),
+  ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
+  ...input.recordedBy,
+  HOME: input.home
+})
+
+/** Whether a step starts turbo, and so has widths to share: one with ceilings, or one that names turbo. */
+const startsTurbo = (step: PrePushStep): boolean => step.ceilings !== undefined || A.contains(step.args, "turbo")
+
+/**
+ * The first line of a step: what it runs, where it is counted among the host's check runs, and its ceilings.
+ *
+ * @category formatting
+ */
+export const prePushStepLine = (input: { readonly step: PrePushStep; readonly push: O.Option<PushHost> }): string => {
+  const { step } = input
+  const command = `LOCAL ${step.name}: bun ${A.join(step.args, " ")}.`
+  const ceilings = O.match(O.fromNullishOr(step.ceilings), {
+    onNone: () => "",
+    onSome: (each) => `, ${ceilingsWords(each)}`
+  })
+  const turbo = startsTurbo(step)
+  return O.match(
+    O.flatMap(input.push, (push) => push.run.file),
+    {
+      onNone: () =>
+        turbo
+          ? `${command} The push is not counted among the host's check runs, so the step counts itself under the clone's home, where no other run looks, and takes the widths of a run alone${ceilings}.`
+          : `${command} Not counted among the host's check runs; it starts no turbo, so it has no width to share.`,
+      onSome: (file) =>
+        `${command} Counted among the host's check runs as ${file} (this push); ${
+          turbo ? `takes its part of the host's widths${ceilings}.` : "it starts no turbo, so it has no width to share."
+        }`
+    }
+  )
 }
 
 /**
@@ -146,7 +249,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
             "--filter=@inventory/catalog-domain",
             ...packageOptions
           ),
-          env: oneWorker
+          ceilings: oneWorker,
+          draftable: true
         },
         {
           name: "CI packages (other workspaces)",
@@ -159,7 +263,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
             "--filter=!@inventory/catalog-domain",
             ...packageOptions
           ),
-          env: oneWorker
+          ceilings: oneWorker,
+          draftable: true
         }
       ]
     ],
@@ -168,8 +273,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: web ? "CI catalog web" : "Workstation check for catalog web",
-          args: turbo(["check", "lint", "test", "--filter=@inventory/catalog-web", ...packageOptions]),
-          env: oneWorker
+          args: checked(["check", "lint", "test", "--filter=@inventory/catalog-web", ...packageOptions]),
+          ceilings: oneWorker
         }
       ]
     ],
@@ -178,13 +283,15 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "CI slow tests (1/2)",
-          args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-          env: { ...twoWorkers, SLOW_SHARD: "1/2" }
+          args: checked(["test:slow", "--filter=@inventory/app", ...slowOptions]),
+          env: { SLOW_SHARD: "1/2" },
+          ceilings: twoWorkers
         },
         {
           name: "CI slow tests (2/2)",
-          args: turbo(["test:slow", ...slowOptions]),
-          env: { ...twoWorkers, SLOW_SHARD: "2/2" }
+          args: checked(["test:slow", ...slowOptions]),
+          env: { SLOW_SHARD: "2/2" },
+          ceilings: twoWorkers
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
       ]
@@ -198,27 +305,28 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         }
       ]
     ],
-    [selected.prove.run, [{ name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) }]],
+    [selected.prove.run, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],
     [
       selected.verify.run,
       [
         {
           name: "CI model search",
-          args: turbo(["verify", "--concurrency=2", "--summarize"]),
-          env: { PROPERTY_RUNS: "short" }
+          args: checked(["verify", "--summarize"]),
+          env: { PROPERTY_RUNS: "short" },
+          ceilings: twoTasks
         }
       ]
     ],
     [
       selected.fold.run,
       [
-        { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
-        { name: "CI model mutants", args: turbo(["mutants:sample", "--concurrency=2", "--summarize"]) }
+        { name: "CI model fold", args: checked(["fold", "--summarize"]), ceilings: twoTasks },
+        { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoTasks }
       ]
     ],
     [
       selected.reason.run,
-      [{ name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) }]
+      [{ name: "CI vocabulary reasoner", args: checked(["reason", "--filter=@inventory/ontology"]) }]
     ],
     [
       selected.fallow.run,
@@ -235,7 +343,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "Preview production bundle",
-          args: turbo(["build", "--filter=@inventory/app", "--concurrency=2", "--summarize"])
+          args: checked(["build", "--filter=@inventory/app", "--summarize"]),
+          ceilings: twoTasks
         },
         {
           name: "Preview Wrangler bundle dry run",
@@ -250,8 +359,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "Remaining workstation check tasks",
-          args: turbo([...remaining, ...packageOptions]),
-          env: oneWorker
+          args: checked([...remaining, ...packageOptions]),
+          ceilings: oneWorker
         }
       ]
     ]
@@ -295,12 +404,14 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   })
   const home = `${cwd}/.scratch/preflight-home`
   yield* fs.makeDirectory(home, { recursive: true })
-  yield* Console.log(`LOCAL ${step.name}: bun ${A.join(step.args, " ")}`)
+  // The step is counted as the push it is part of, and reads the host's budget file, both named to it by path.
+  const push = yield* CurrentPush
+  yield* Console.log(prePushStepLine({ step, push }))
   const answer = yield* prePushProcess({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: { ...step.env, ...recordedBy, HOME: home },
+    env: prePushStepEnv({ step, home, push, recordedBy }),
     live: !capture
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
