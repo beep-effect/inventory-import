@@ -212,3 +212,15 @@ at 1440x900 light on 2026-12-04.
 | M2 | Mixed units (changes B3) | Same, plus | Sum, Average, Min, Max and the median of a quantity read "Mixed units" when its rows holding a value hold more than one unit, whatever format draws it. Decided: `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`. Only its comment changed; not looked at again. |
 | M3 | Groups and Distinct of a quantity (changes R4) | Same, plus | A group is one quantity in one unit, and Distinct counts the same way: 130 and 130 groups. Decided: `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`. Only its comment changed; not looked at again. |
 | M4 | A column's Format choices (changes A4) | Same, plus | Every rule the column's type admits, with the parameters its table declares, and no editor. Decided: `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`. Only its comment changed; not looked at again. |
+
+## Rows Benjamin's second four answers change
+
+Four more were answered by dialog on 2026-12-04: the plain heading against what was built, the Group button, the quick
+ranges and the median as built. Seen at 1440x900 and 390x844, light and dark, on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| N1 | The plain heading's menu (changes A4, C14) | Same, plus | A heading today's Items shows as a plain label gains the others' arrow (the same trigger, icon, classes and size), opening only Format where its column has choices and Group by where it may group; never Asc, Desc or Hide. One rule, `headingEntries` (`primitives/HeadingMenu.rules.ts`). Active and Lot tracked: Group by alone (Items declares no yes-or-no words, so a Boolean has no choice yet); Discontinued: Format and Group by; Tags, Dimensions and Vendors: neither, still plain labels. Widths and label positions match the "Today's" tab to the pixel; the arrow cuts "Active" (37 of 39 px) and "Lot tracked" (61 of 70 px), which read whole there. Decided: `decisions/2026-12-04-a-plain-heading-gains-a-menu-for-format-and-group.md`. Seen. |
+| N2 | The Group button (C13) | Same, plus | Its icon alone until rows are grouped, then "Group 1". Decided as built: `decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md`. Seen ("Group 1" after grouping by Lot tracked). |
+| N3 | Relative date ranges (C19) | Same, plus | Today counts; This month and This year are the whole month and year. Decided as built: `decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`. Only its comment changed; not looked at again. |
+| N4 | The median of an even count (B2) | Same, plus | The mean of the middle two, of days the earlier; an instant still has no median (PT7). Decided as built: `decisions/2026-12-04-the-median-of-an-even-count.md`. Only its comment changed; not looked at again. |

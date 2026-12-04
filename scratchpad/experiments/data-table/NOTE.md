@@ -449,8 +449,9 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 
 ### Differences left, each explained
 
-- Lot tracked, Active, Tags, Discontinued, Dimensions and Vendors keep today's plain headings, so they have no Format
-  entry (PROVISIONAL PH1, asked).
+- Lot tracked, Active, Tags, Discontinued, Dimensions and Vendors kept today's plain headings, so they had no Format
+  entry. Since decided: such a heading gains a menu of Format and Group by alone where they apply (see "Decided, the
+  second round" at the end).
 - Millions and Billions of a quantity read "0M" and "0B" (one decimal, as Thousands): the rule's own rounding.
 - "Currency, short" rounds, by what it is; "Currency" never does.
 - A Date's "Date" preset writes the weekday ("Wed, Sep 11, 2024"), as the port's preset says.
@@ -471,7 +472,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
   held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3; for a column whose
   type states its decimals, PT8 below); the median of an even count the exact mean of the middle two, of days the
-  earlier (PT2); a list's distinct values by element (PT4); Mixed units for every calculation of a quantity when its
+  earlier (PT2, decided: `decisions/2026-12-04-the-median-of-an-even-count.md`); a list's distinct values by element (PT4); Mixed units for every calculation of a quantity when its
   rows holding a value hold more than one unit (PT1, decided:
   `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`).
 - A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
@@ -546,7 +547,7 @@ every calculation of every column in four slices with them.
   empty text). A column it does not know, one that may not group, or one named twice is refused with why.
 - On screen: a Group menu after Sort and Filter (View stays last), made from the sort menu's parts (a field list, the
   bin, the grip, "Add grouping", "Reset grouping"; no direction); "Group by" in a heading's menu after Format, ticked
-  while the rows are grouped by it (not on a plain heading, PH1). A group is a row tinted as a heading: in the first
+  while the rows are grouped by it (on a plain heading too, since PH1 was decided). A group is a row tinted as a heading: in the first
   column a button with `aria-expanded`, a chevron, the value drawn as its cell would with no row
   (`ResolvedColumn.drawValue`, `table/GroupHeading.rules.ts`: the chosen format, else the column's own, with the
   group's unit; a code in its owner's words), "· 29 items", a step in per level; under each column the calculation
@@ -558,7 +559,8 @@ every calculation of every column in four slices with them.
   the query as `within` (a column and its range), never as days. `TableSource.held` reads today from the clock when the
   query runs, in the reader's zone (the zone rule of `DayOnInstant.rules.ts`, PROVISIONAL), and writes each range into
   the filter as its days (`resolveWithin`): a day column on or after the first and on or before the last, an instant
-  column as the instants of those days. Which days a choice covers is PROVISIONAL PR1 (`rangeDays`).
+  column as the instants of those days. Which days a choice covers is PR1 (`rangeDays`), decided as built:
+  `decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`.
 - The address keeps `within=firstReceivedOn.Last30Days`; a column that holds no days or a range it does not know is
   refused by name.
 - Today's filter menu has no "is relative to today" (its date operators are Is, Is not, before, after, on or before,
@@ -599,7 +601,7 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 ### Differences left, each explained
 
 - Fixed after the review: until the rows are grouped Group is its icon alone, and the toolbar keeps its one row
-  (PROVISIONAL PC1, asked). Once grouped it widens to "Group 2" and the row wraps as it did before.
+  (PC1, decided as built: `decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md`). Once grouped it widens to "Group 2" and the row wraps as it did before.
 - A phone can open and close groups but shows no subtotals on the headings; the totals block after the cards reads the
   whole, each total at the end of its line.
 - A relative range is not listed in the Filter menu: it is the calendar's, and it is ANDed with the filter whatever the
@@ -638,7 +640,7 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 - A total's calculation name is read whole or not drawn ("S…" is gone); the trigger's name and hover say it.
 - A group row's first-column subtotal is never cut: the button's value gives way ("compon… · 29 items 29 of 29").
 - The phone's totals block puts each total at the end of its line, in figures that line up.
-- Group is its icon alone, named on hover and to a screen reader, until the rows are grouped (PROVISIONAL PC1,
+- Group is its icon alone, named on hover and to a screen reader, until the rows are grouped (PC1, decided,
   `primitives/DataTableGroupMenu.component.tsx`), so with nothing chosen the toolbar is one row again.
 
 ### The order of the work
@@ -745,7 +747,8 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   (`setInstantDays`, `instantDaysChosen`). Today's tab shows today's skeleton while its rows load, says why when they
   cannot be read, counts its rows in the header line, sorts Added by time, and passes today's blank rule to its cards.
 - PH1, PT5 and PC1 are each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
-  (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by), `formatCount`
+  (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by; since replaced by
+  `headingEntries`, see "Decided, the second round"), `formatCount`
   (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts) and `groupIconAlone`
   (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the menu loads).
   `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1 (since decided, and named by its decision's path).
@@ -901,3 +904,50 @@ path where it is built; none is provisional now.
   raw-materials $218.9271 (KG $190.4475, M $256.90), supplies $26.4157 (BX $25.4069, EA $27.0309, L $26.9038); the
   totals row "Average $132.7742". Each as the oracle says, in dollars with at least two decimals, as the cells above.
 - Not seen: the dark theme and 390 wide (no colour or layout changed), and a chosen format on Unit cost with Average.
+
+## Decided, the second round (2026-12-04)
+
+Benjamin answered four more by dialog. One went against what was built; three confirm it.
+
+- PH1, a plain heading: a heading today's Items shows as a plain label (it cannot be sorted and today's gives it no
+  Hide) gains the others' heading arrow, opening only what applies to its column: Format where it has format choices,
+  Group by where its type may group (`decisions/2026-12-04-a-plain-heading-gains-a-menu-for-format-and-group.md`). He
+  chose against what was built. One rule says which entries any heading's menu holds: `headingEntries` in
+  `primitives/HeadingMenu.rules.ts` (Sort and Hide only where today's heading offers them; Format and Group by where
+  they apply), read by `DataTableColumnHeader`, which is its label alone when the rule lists nothing. The screen says
+  only whether today's heading is plain (`HeadingMode.Label`); `headingHasMenu` is gone. `primitives/HeadingMenu.test.ts`
+  holds a sortable column, a plain column with both, with one, with none; `DataTable.component.test.tsx` that a plain
+  heading's trigger is the same markup as a sortable one's.
+- PC1, the Group button: an icon alone until rows are grouped
+  (`decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md`; `groupIconAlone`). Built as he chose.
+- PR1, the quick ranges: today counts; This month and This year are the whole month and year
+  (`decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`; `rangeDays`). Built as he chose.
+- PT2, the median of an even count: the mean of the middle two, of days the earlier
+  (`decisions/2026-12-04-the-median-of-an-even-count.md`; `medianOf`). Built as he chose. An instant still has no
+  median (PT7, read from the port's policy, still provisional).
+
+### What each plain heading lists, on Items
+
+- Active and Lot tracked: Group by alone. Items declares no yes-or-no words, and a Boolean's one format rule needs
+  them (decision a-column-lists-every-admitted-format-with-declared-parameters), so neither has a Format entry yet.
+- Discontinued: Format (Default, Date, Month and year, Relative to today, within a day) and Group by.
+- Tags, Dimensions and Vendors: neither (a list and two groups of fields have no formats and may not group), so each
+  stays today's plain label.
+- On "Every type" every heading already had today's menu; the display-only Blanks heading stays a plain label.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-ph1-*`)
+
+- 1440x900 light, Derived, every column shown from View: the six headings' menus as listed above. Discontinued >
+  Format > Date: Brass Pallet Wrap reads "Tue, Apr 14, 2026", Zinc-Plated Sheet 4x8 "Fri, Feb 14, 2025", Rubber Coil
+  "Sun, Apr 27, 2025" (`format=discontinuedOn.Date.DateFormatDate`). Lot tracked > Group by: two group rows, "Lot
+  tracked: No · 121 items" and "Lot tracked: Yes · 34 items" (155 in all), the toolbar's Group widened to "Group 1",
+  and the heading's Group by ticked.
+- Against "Today's", every column shown: the fifteen headings' widths are the same (200, 104, 136, 84, 104, 136, 116,
+  76, 100, 150, 124, 124, 176, 232, 180 px), each label starts at the same place (8 px into Name, 17.9 into Unit cost,
+  29.8 into Qty on hand, 8.5 into the rest), 14 px, weight 400, the same colour, 9 px from the top. The one
+  difference: on Derived the arrow (16 px and a 6 px gap) leaves Active 37 px for its 39 px label and Lot tracked
+  61 px for its 70 px, so both are cut ("Acti…", "Lot trac…"); on Today's they read whole. Reorder point is cut on both.
+- The "Today's" tab draws these six through `ListTable`, which gives each a menu with Hide and no arrow; the real Items
+  page (`ItemColumns.rules.ts`) heads them with a plain string, as the decision describes.
+- 1440x900 dark: Active's menu (Group by) and Discontinued's Format submenu, Date ticked. 390x844 light and dark: the
+  cards have no headings; the grouping chosen from the heading shows as the "No · 121 items" heading over its cards.
