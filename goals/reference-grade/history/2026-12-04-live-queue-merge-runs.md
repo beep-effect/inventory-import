@@ -187,4 +187,7 @@ Both timelines record reason `merged`. Their respective
 [merge-group runs](https://github.com/beep-effect/inventory-import/actions/runs/47318614059) and
 [map merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47318616472) passed at
 `c1d019d3bf527f91a52df284bc9c19644b651698` and `ad277c494c5c856b5d3190db1543c783dedf6efe`.
-The second is the tip of the [main push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47320214963).
+The [main push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47320214963) passed at the
+second commit. The two merges were one push, bringing the streak to four.
+The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47322376200) passed, and
+GitHub returned `ad277c494c5c856b5d3190db1543c783dedf6efe` for `refs/heads/reference`.
