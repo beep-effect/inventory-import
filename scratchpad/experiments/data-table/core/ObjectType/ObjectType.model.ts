@@ -84,15 +84,15 @@ const ObjectTypeKeyChecks = S.makeFilterGroup(
 )
 
 const primaryKeyType = PrimaryKeyKind.match({
-  string: () => StringType.make({}),
-  integer: () => IntegerType.make({}),
-  long: () => LongType.make({}),
-  short: () => ShortType.make({}),
-  byte: () => ByteType.make({}),
-  double: () => DoubleType.make({}),
-  boolean: () => BooleanType.make({}),
-  date: () => DateType.make({}),
-  timestamp: () => TimestampType.make({})
+  String: () => StringType.make({}),
+  Integer: () => IntegerType.make({}),
+  Long: () => LongType.make({}),
+  Short: () => ShortType.make({}),
+  Byte: () => ByteType.make({}),
+  Double: () => DoubleType.make({}),
+  Boolean: () => BooleanType.make({}),
+  Date: () => DateType.make({}),
+  Timestamp: () => TimestampType.make({})
 })
 
 // What a generator needs to build a valid object type: free fields, plus the two definitions the key checks ask for.
@@ -160,13 +160,9 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *   S.decodeUnknownEffect(ObjectType)({
    *     apiName: "Office",
    *     displayName: "Office",
-   *     pluralDisplayName: "Offices",
-   *     status: "ACTIVE",
-   *     icon: { type: "blueprint", color: "blue", name: "office" },
-   *     rid: "ri.ontology.main.object-type.office",
    *     primaryKey: "officeId",
    *     titleProperty: "officeId",
-   *     properties: { officeId: { dataType: { type: "string" }, rid: "ri.ontology.main.property.office-id" } },
+   *     properties: { officeId: { dataType: { type: "String" } } },
    *   })
    * )
    * const found = [
@@ -205,20 +201,16 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *   S.decodeUnknownEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
-   *     pluralDisplayName: "Employees",
-   *     status: "ACTIVE",
-   *     icon: { type: "blueprint", color: "blue", name: "person" },
-   *     rid: "ri.ontology.main.object-type.employee",
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "integer" }, rid: "ri.ontology.main.property.employee-id" },
-   *       fullName: { dataType: { type: "string" }, rid: "ri.ontology.main.property.full-name" },
+   *       employeeId: { dataType: { type: "Integer" } },
+   *       fullName: { dataType: { type: "String" } },
    *     },
    *   })
    * )
    * const keyType = O.getOrNull(O.map(ObjectType.primaryKeyDefinition(employee), (definition) => definition.dataType.type))
-   * keyType // => "integer"
+   * keyType // => "Integer"
    * ```
    *
    * @category getters
@@ -247,20 +239,16 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *   S.decodeUnknownEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
-   *     pluralDisplayName: "Employees",
-   *     status: "ACTIVE",
-   *     icon: { type: "blueprint", color: "blue", name: "person" },
-   *     rid: "ri.ontology.main.object-type.employee",
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "integer" }, rid: "ri.ontology.main.property.employee-id" },
-   *       fullName: { dataType: { type: "string" }, rid: "ri.ontology.main.property.full-name" },
+   *       employeeId: { dataType: { type: "Integer" } },
+   *       fullName: { dataType: { type: "String" } },
    *     },
    *   })
    * )
    * const titleType = O.getOrNull(O.map(ObjectType.titleDefinition(employee), (definition) => definition.dataType.type))
-   * titleType // => "string"
+   * titleType // => "String"
    * ```
    *
    * @category getters

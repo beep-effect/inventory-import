@@ -40,7 +40,7 @@ type PropertyNameOrSelector = string | PropertySelector
  * import { toSelector } from "./index.ts"
  *
  * const kinds = [toSelector("fullName").type, toSelector(TitleProperty.make({})).type]
- * kinds // => ["property", "titleProperty"]
+ * kinds // => ["Property", "TitleProperty"]
  * ```
  *
  * @throws When a bare name is the empty string.
@@ -72,7 +72,7 @@ const withOperand = <Operand, Filter>(
  *
  * const young = lt("age", 65)
  * const parts = [young.type, young.value]
- * parts // => ["lt", 65]
+ * parts // => ["Lt", 65]
  * ```
  *
  * @category constructors
@@ -91,7 +91,7 @@ export const lt = withOperand((property, value: ScalarValue) => LessThan.make({ 
  *
  * const adult = pipe("age", gt(21))
  * const parts = [adult.type, adult.property.type, adult.value]
- * parts // => ["gt", "property", 21]
+ * parts // => ["Gt", "Property", 21]
  * ```
  *
  * @category constructors
@@ -109,7 +109,7 @@ export const gt = withOperand((property, value: ScalarValue) => GreaterThan.make
  *
  * const affordable = lte("price", 9.99)
  * const parts = [affordable.type, affordable.value]
- * parts // => ["lte", 9.99]
+ * parts // => ["Lte", 9.99]
  * ```
  *
  * @category constructors
@@ -159,7 +159,7 @@ export const ne = withOperand((property, value: ScalarValue) => Not.make({ filte
  *
  * const coastal = oneOf("office", ["Seattle", "Boston"])
  * const parts = [coastal.type, coastal.value]
- * parts // => ["in", ["Seattle", "Boston"]]
+ * parts // => ["In", ["Seattle", "Boston"]]
  * ```
  *
  * @category constructors
@@ -177,7 +177,7 @@ export const oneOf = withOperand((property, value: ReadonlyArray<ScalarValue>) =
  *
  * const unmanaged = isNull("manager")
  * const parts = [unmanaged.type, unmanaged.value]
- * parts // => ["isNull", true]
+ * parts // => ["IsNull", true]
  * ```
  *
  * @category constructors
@@ -196,7 +196,7 @@ export const isNull = (property: PropertyNameOrSelector): IsNull =>
  *
  * const managed = isNotNull("manager")
  * const parts = [managed.type, managed.value]
- * parts // => ["isNull", false]
+ * parts // => ["IsNull", false]
  * ```
  *
  * @category constructors
@@ -215,7 +215,7 @@ export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
  *
  * const urgent = contains("tags", "urgent")
  * const parts = [urgent.type, urgent.value]
- * parts // => ["contains", "urgent"]
+ * parts // => ["Contains", "urgent"]
  * ```
  *
  * @category constructors
@@ -223,9 +223,9 @@ export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
  */
 export const contains = withOperand((property, value: ScalarValue) => Contains.make({ property, value }))
 
-const isAnd = ObjectFilter.isAnyOf(["and"])
-const isOr = ObjectFilter.isAnyOf(["or"])
-const isNot = ObjectFilter.isAnyOf(["not"])
+const isAnd = ObjectFilter.isAnyOf(["And"])
+const isOr = ObjectFilter.isAnyOf(["Or"])
+const isNot = ObjectFilter.isAnyOf(["Not"])
 
 /**
  * Filter for objects that satisfy every listed filter.
@@ -237,7 +237,7 @@ const isNot = ObjectFilter.isAnyOf(["not"])
  *
  * const filter = every([gt("age", 21), eq("office", "Seattle")])
  * const parts = [filter.type, filter.filters.length]
- * parts // => ["and", 2]
+ * parts // => ["And", 2]
  * ```
  *
  * @category constructors
@@ -255,7 +255,7 @@ export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ f
  *
  * const filter = some([eq("office", "Seattle"), eq("office", "Boston")])
  * const parts = [filter.type, filter.filters.length]
- * parts // => ["or", 2]
+ * parts // => ["Or", 2]
  * ```
  *
  * @category constructors
@@ -279,7 +279,7 @@ export const some = (filters: ReadonlyArray<ObjectFilter>): Or => Or.make({ filt
  *
  * const filter = pipe(gt("age", 21), and(eq("office", "Seattle")), and(isNotNull("manager")))
  * const parts = [filter.type, filter.filters.length]
- * parts // => ["and", 3]
+ * parts // => ["And", 3]
  * ```
  *
  * @category combinators
@@ -308,7 +308,7 @@ export const and: {
  *
  * const filter = pipe(eq("office", "Seattle"), or(eq("office", "Boston")), or(eq("office", "Austin")))
  * const parts = [filter.type, filter.filters.length]
- * parts // => ["or", 3]
+ * parts // => ["Or", 3]
  * ```
  *
  * @category combinators
@@ -331,7 +331,7 @@ export const or: {
  *
  * const filter = not(isNull("manager"))
  * const parts = [filter.type, filter.filter.type]
- * parts // => ["not", "isNull"]
+ * parts // => ["Not", "IsNull"]
  * ```
  *
  * @category combinators

@@ -26,8 +26,8 @@ import {
  * import * as S from "effect/Schema"
  * import { sharedCodec } from "./index.ts"
  *
- * const badge = await Effect.runPromise(S.decodeEffect(sharedCodec.long)("9007199254740993"))
- * const wire = await Effect.runPromise(S.encodeEffect(sharedCodec.long)(badge + BigInt(1)))
+ * const badge = await Effect.runPromise(S.decodeEffect(sharedCodec.Long)("9007199254740993"))
+ * const wire = await Effect.runPromise(S.encodeEffect(sharedCodec.Long)(badge + BigInt(1)))
  * wire // => "9007199254740994"
  * ```
  *
@@ -36,19 +36,19 @@ import {
  */
 export const sharedCodec = Struct.pick(
   {
-    boolean: BooleanValue,
-    byte: ByteValue,
-    short: ShortValue,
-    integer: IntegerValue,
-    long: LongValue,
-    float: FloatValue,
-    double: DoubleValue,
+    Boolean: BooleanValue,
+    Byte: ByteValue,
+    Short: ShortValue,
+    Integer: IntegerValue,
+    Long: LongValue,
+    Float: FloatValue,
+    Double: DoubleValue,
     // crispen: precision and scale are not yet enforced on values; BigDecimal carries its own scale,
     // so a scale check can be added here once the platform's rounding rule is pinned down.
-    decimal: DecimalValue,
-    string: StringValue,
-    date: DateValue,
-    timestamp: TimestampValue
+    Decimal: DecimalValue,
+    String: StringValue,
+    Date: DateValue,
+    Timestamp: TimestampValue
   },
   SharedValueKind.literals
 )

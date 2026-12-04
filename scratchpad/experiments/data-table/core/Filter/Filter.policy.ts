@@ -81,14 +81,14 @@ export declare namespace FilterOperator {
  * import { PropertyOperator } from "./index.ts"
  *
  * const isPropertyOperator = S.is(PropertyOperator)
- * const verdicts = [isPropertyOperator("eq"), isPropertyOperator("and"), PropertyOperator.literals.length]
- * verdicts // => [true, false, 25]
+ * const verdicts = [isPropertyOperator("Eq"), isPropertyOperator("And"), PropertyOperator.literals.length]
+ * verdicts // => [true, false, 8]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const PropertyOperator = FilterOperator.omit(["and", "or", "not"]).pipe(
+export const PropertyOperator = FilterOperator.omit(["And", "Or", "Not"]).pipe(
   $I.annoteSchema("PropertyOperator", {
     description: "Operators that test one property: every filter operator except the logical combinators."
   })
@@ -126,13 +126,13 @@ export declare namespace PropertyOperator {
  * ```ts import.meta.vitest name="List the comparison operators"
  * import { ComparisonOperator } from "./index.ts"
  *
- * ComparisonOperator.literals // => ["lt", "gt", "lte", "gte", "eq"]
+ * ComparisonOperator.literals // => ["Lt", "Gt", "Lte", "Gte", "Eq"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const ComparisonOperator = FilterOperator.pick(["lt", "gt", "lte", "gte", "eq"]).pipe(
+export const ComparisonOperator = FilterOperator.pick(["Lt", "Gt", "Lte", "Gte", "Eq"]).pipe(
   $I.annoteSchema("ComparisonOperator", {
     description: "Operators that compare a property with one value: the four orderings and equality."
   })
@@ -170,13 +170,13 @@ export declare namespace ComparisonOperator {
  * ```ts import.meta.vitest name="List the membership operators"
  * import { MembershipOperator } from "./index.ts"
  *
- * MembershipOperator.literals // => ["in", "isNull", "contains"]
+ * MembershipOperator.literals // => ["In", "IsNull", "Contains"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const MembershipOperator = FilterOperator.pick(["in", "isNull", "contains"]).pipe(
+export const MembershipOperator = FilterOperator.pick(["In", "IsNull", "Contains"]).pipe(
   $I.annoteSchema("MembershipOperator", {
     description: "Operators that test membership or presence: one of a list, null or not, array contains."
   })
@@ -214,13 +214,13 @@ export declare namespace MembershipOperator {
  * ```ts import.meta.vitest name="List the logical operators"
  * import { LogicalOperator } from "./index.ts"
  *
- * LogicalOperator.literals // => ["and", "or", "not"]
+ * LogicalOperator.literals // => ["And", "Or", "Not"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const LogicalOperator = FilterOperator.pick(["and", "or", "not"]).pipe(
+export const LogicalOperator = FilterOperator.pick(["And", "Or", "Not"]).pipe(
   $I.annoteSchema("LogicalOperator", {
     description: "Operators that combine filters rather than test a property."
   })
@@ -254,10 +254,10 @@ export declare namespace LogicalOperator {
 // Property type -> operators
 // -----------------------------------------------------------------------------
 
-const identityOperators: ReadonlyArray<PropertyOperator> = ["eq", "in", "isNull"]
-const orderedOperators: ReadonlyArray<PropertyOperator> = A.appendAll(identityOperators, ["lt", "gt", "lte", "gte"])
-const arrayOperators: ReadonlyArray<PropertyOperator> = ["contains", "isNull"]
-const structOperators: ReadonlyArray<PropertyOperator> = ["isNull"]
+const identityOperators: ReadonlyArray<PropertyOperator> = ["Eq", "In", "IsNull"]
+const orderedOperators: ReadonlyArray<PropertyOperator> = A.appendAll(identityOperators, ["Lt", "Gt", "Lte", "Gte"])
+const arrayOperators: ReadonlyArray<PropertyOperator> = ["Contains", "IsNull"]
+const structOperators: ReadonlyArray<PropertyOperator> = ["IsNull"]
 
 /**
  * The operators each property type admits, keyed by type tag.
@@ -269,32 +269,32 @@ const structOperators: ReadonlyArray<PropertyOperator> = ["isNull"]
  * import { allowedOperators } from "./index.ts"
  *
  * const verdicts = [
- *   A.contains(allowedOperators.short, "gte"),
- *   A.contains(allowedOperators.boolean, "gte"),
- *   A.contains(allowedOperators.string, "regex"),
- *   allowedOperators.struct,
+ *   A.contains(allowedOperators.Short, "Gte"),
+ *   A.contains(allowedOperators.Boolean, "Gte"),
+ *   A.contains(allowedOperators.String, "Regex"),
+ *   allowedOperators.Struct,
  * ]
- * verdicts // => [true, false, true, ["isNull"]]
+ * verdicts // => [true, false, true, ["IsNull"]]
  * ```
  *
  * @category policies
  * @since 0.0.0
  */
 export const allowedOperators: { readonly [K in PropertyTypeKind]: ReadonlyArray<PropertyOperator> } = {
-  boolean: identityOperators,
-  byte: orderedOperators,
-  short: orderedOperators,
-  integer: orderedOperators,
-  long: orderedOperators,
-  float: orderedOperators,
-  double: orderedOperators,
-  decimal: orderedOperators,
-  string: orderedOperators,
-  date: orderedOperators,
-  timestamp: orderedOperators,
+  Boolean: identityOperators,
+  Byte: orderedOperators,
+  Short: orderedOperators,
+  Integer: orderedOperators,
+  Long: orderedOperators,
+  Float: orderedOperators,
+  Double: orderedOperators,
+  Decimal: orderedOperators,
+  String: orderedOperators,
+  Date: orderedOperators,
+  Timestamp: orderedOperators,
 
-  array: arrayOperators,
-  struct: structOperators
+  Array: arrayOperators,
+  Struct: structOperators
 }
 
 /**
@@ -316,7 +316,7 @@ export const allowedOperators: { readonly [K in PropertyTypeKind]: ReadonlyArray
  * import { operatorsOf } from "./index.ts"
  *
  * const operators = operatorsOf(ArrayType.make({ elementType: IntegerType.make({}) }))
- * const verdicts = [A.contains(operators, "contains"), A.contains(operators, "lt"), A.contains(operators, "regex")]
+ * const verdicts = [A.contains(operators, "Contains"), A.contains(operators, "Lt"), A.contains(operators, "Regex")]
  * verdicts // => [true, true, false]
  * ```
  *
@@ -324,8 +324,8 @@ export const allowedOperators: { readonly [K in PropertyTypeKind]: ReadonlyArray
  * @since 0.0.0
  */
 export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator> =>
-  PropertyType.guards.array(type)
-    ? A.union(allowedOperators.array, operatorsOf(type.elementType))
+  PropertyType.guards.Array(type)
+    ? A.union(allowedOperators.Array, operatorsOf(type.elementType))
     : allowedOperators[type.type]
 
 // -----------------------------------------------------------------------------
@@ -340,13 +340,13 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
  * ```ts import.meta.vitest name="List the operand families"
  * import { OperandFamily } from "./index.ts"
  *
- * OperandFamily.literals // => ["text", "number", "boolean"]
+ * OperandFamily.literals // => ["Text", "Number", "Boolean"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const OperandFamily = LiteralKit(["text", "number", "boolean"]).pipe(
+export const OperandFamily = LiteralKit(["Text", "Number", "Boolean"]).pipe(
   $I.annoteSchema("OperandFamily", {
     description: "The forms a comparison operand takes on the wire, one per JSON scalar."
   })
@@ -385,21 +385,21 @@ export declare namespace OperandFamily {
  * import { operandFamily } from "./index.ts"
  *
  * const families = [operandFamily("Ishmael"), operandFamily("2021-01-04"), operandFamily(3.5), operandFamily(true)]
- * families // => ["text", "text", "number", "boolean"]
+ * families // => ["Text", "Text", "Number", "Boolean"]
  * ```
  *
  * @category getters
  * @since 0.0.0
  */
 export const operandFamily: (operand: ScalarValue) => OperandFamily = Match.type<ScalarValue>().pipe(
-  Match.when(P.isString, () => OperandFamily.Enum.text),
-  Match.when(P.isNumber, () => OperandFamily.Enum.number),
-  Match.when(P.isBoolean, () => OperandFamily.Enum.boolean),
+  Match.when(P.isString, () => OperandFamily.Enum.Text),
+  Match.when(P.isNumber, () => OperandFamily.Enum.Number),
+  Match.when(P.isBoolean, () => OperandFamily.Enum.Boolean),
   Match.exhaustive
 )
 
-const textOperand: ReadonlyArray<OperandFamily> = ["text"]
-const numberOperand: ReadonlyArray<OperandFamily> = ["number"]
+const textOperand: ReadonlyArray<OperandFamily> = ["Text"]
+const numberOperand: ReadonlyArray<OperandFamily> = ["Number"]
 const noOperand: ReadonlyArray<OperandFamily> = A.empty()
 
 /**
@@ -409,20 +409,20 @@ const noOperand: ReadonlyArray<OperandFamily> = A.empty()
  * @since 0.0.0
  */
 export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<OperandFamily> } = {
-  boolean: ["boolean"],
-  byte: numberOperand,
-  short: numberOperand,
-  integer: numberOperand,
-  long: ["text", "number"],
-  float: numberOperand,
-  double: numberOperand,
-  decimal: ["text", "number"],
-  string: textOperand,
-  date: textOperand,
-  timestamp: textOperand,
+  Boolean: ["Boolean"],
+  Byte: numberOperand,
+  Short: numberOperand,
+  Integer: numberOperand,
+  Long: ["Text", "Number"],
+  Float: numberOperand,
+  Double: numberOperand,
+  Decimal: ["Text", "Number"],
+  String: textOperand,
+  Date: textOperand,
+  Timestamp: textOperand,
 
-  array: noOperand,
-  struct: noOperand
+  Array: noOperand,
+  Struct: noOperand
 }
 
 /**
@@ -435,7 +435,7 @@ export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<
  * import { ArrayType } from "../Property/index.ts"
  * import { operandsOf } from "./index.ts"
  *
- * operandsOf(ArrayType.make({ elementType: LongType.make({}) })) // => ["text", "number"]
+ * operandsOf(ArrayType.make({ elementType: LongType.make({}) })) // => ["Text", "Number"]
  * ```
  *
  * @category policies
@@ -447,7 +447,7 @@ export const operandsOf = (type: PropertyType): ReadonlyArray<OperandFamily> => 
 // Violations
 // -----------------------------------------------------------------------------
 
-const FilterViolationKind = LiteralKit(["unknownProperty", "operatorNotAllowed", "operandMismatch", "emptyCombinator"])
+const FilterViolationKind = LiteralKit(["UnknownProperty", "OperatorNotAllowed", "OperandMismatch", "EmptyCombinator"])
 
 /**
  * A filter tests a property, or a struct field, that the object type does not declare.
@@ -457,7 +457,7 @@ const FilterViolationKind = LiteralKit(["unknownProperty", "operatorNotAllowed",
  */
 export class UnknownProperty extends S.Opaque<UnknownProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("unknownProperty"),
+    type: S.tag("UnknownProperty"),
     operator: PropertyOperator.annotateKey({ description: "Operator of the offending filter." }),
     property: PropertySelector.annotateKey({ description: "Selector that resolves to nothing." })
   }).pipe(
@@ -481,7 +481,7 @@ export declare namespace UnknownProperty {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "unknownProperty"
+    readonly type: "UnknownProperty"
     readonly operator: PropertyOperator.Encoded
     readonly property: PropertySelector.Encoded
   }
@@ -495,7 +495,7 @@ export declare namespace UnknownProperty {
  */
 export class OperatorNotAllowed extends S.Opaque<OperatorNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("operatorNotAllowed"),
+    type: S.tag("OperatorNotAllowed"),
     operator: PropertyOperator.annotateKey({ description: "Operator of the offending filter." }),
     property: PropertySelector.annotateKey({ description: "Selector of the tested property." }),
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of the tested property." }),
@@ -521,7 +521,7 @@ export declare namespace OperatorNotAllowed {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "operatorNotAllowed"
+    readonly type: "OperatorNotAllowed"
     readonly operator: PropertyOperator.Encoded
     readonly property: PropertySelector.Encoded
     readonly propertyType: PropertyTypeKind.Encoded
@@ -537,7 +537,7 @@ export declare namespace OperatorNotAllowed {
  */
 export class OperandMismatch extends S.Opaque<OperandMismatch, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("operandMismatch"),
+    type: S.tag("OperandMismatch"),
     operator: PropertyOperator.annotateKey({ description: "Operator of the offending filter." }),
     property: PropertySelector.annotateKey({ description: "Selector of the tested property." }),
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of the tested property." }),
@@ -564,7 +564,7 @@ export declare namespace OperandMismatch {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "operandMismatch"
+    readonly type: "OperandMismatch"
     readonly operator: PropertyOperator.Encoded
     readonly property: PropertySelector.Encoded
     readonly propertyType: PropertyTypeKind.Encoded
@@ -587,8 +587,8 @@ export declare namespace OperandMismatch {
  */
 export class EmptyCombinator extends S.Opaque<EmptyCombinator, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("emptyCombinator"),
-    operator: S.Literals(["and", "or"]).annotateKey({ description: "The combinator that has no operands." })
+    type: S.tag("EmptyCombinator"),
+    operator: S.Literals(["And", "Or"]).annotateKey({ description: "The combinator that has no operands." })
   }).pipe(
     $I.annoteSchema("EmptyCombinator", {
       description: "An and or an or combines no filters at all."
@@ -610,8 +610,8 @@ export declare namespace EmptyCombinator {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "emptyCombinator"
-    readonly operator: "and" | "or"
+    readonly type: "EmptyCombinator"
+    readonly operator: "And" | "Or"
   }
 }
 
@@ -629,7 +629,7 @@ export declare namespace EmptyCombinator {
  *   operandMismatch: ({ operand, propertyType }) => `${propertyType} does not compare with ${operand}`,
  *   emptyCombinator: ({ operator }) => `${operator} has no operands`,
  * })
- * explain(EmptyCombinator.make({ operator: "or" })) // => "or has no operands"
+ * explain(EmptyCombinator.make({ operator: "Or" })) // => "or has no operands"
  * ```
  *
  * @category models
@@ -682,14 +682,14 @@ const oneComparand = (filter: { readonly value: ScalarValue }): ReadonlyArray<Sc
 const noComparand = (): ReadonlyArray<ScalarValue> => A.empty()
 
 const comparandsOf: (filter: PropertyFilter) => ReadonlyArray<ScalarValue> = PropertyFilter.match({
-  lt: oneComparand,
-  gt: oneComparand,
-  lte: oneComparand,
-  gte: oneComparand,
-  eq: oneComparand,
-  in: ({ value }) => value,
-  isNull: noComparand,
-  contains: oneComparand
+  Lt: oneComparand,
+  Gt: oneComparand,
+  Lte: oneComparand,
+  Gte: oneComparand,
+  Eq: oneComparand,
+  In: ({ value }) => value,
+  IsNull: noComparand,
+  Contains: oneComparand
 })
 
 const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {
@@ -737,7 +737,7 @@ const checkProperty = (properties: PropertyTable) => {
 }
 
 const checkOperands =
-  (operator: "and" | "or") =>
+  (operator: "And" | "Or") =>
   (results: ReadonlyArray<ReadonlyArray<FilterViolation>>): ReadonlyArray<FilterViolation> =>
     A.isReadonlyArrayEmpty(results) ? A.of(EmptyCombinator.make({ operator })) : A.flatten(results)
 
@@ -753,8 +753,8 @@ export const checkFilter: {
 } = dual(2, (filter: ObjectFilter, properties: PropertyTable): ReadonlyArray<FilterViolation> =>
   foldFilter(filter, {
     property: checkProperty(properties),
-    and: checkOperands("and"),
-    or: checkOperands("or"),
+    and: checkOperands("And"),
+    or: checkOperands("Or"),
     not: identity
   })
 )

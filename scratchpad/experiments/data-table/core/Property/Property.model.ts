@@ -41,7 +41,7 @@ const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.E
  */
 export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("array"),
+    type: S.tag("Array"),
     elementType: suspendedPropertyType.annotateKey({ description: "Property type of every element." })
   }).pipe($I.annoteSchema("ArrayType", { description: "Property type of a homogeneous list." }))
 ) {}
@@ -60,7 +60,7 @@ export declare namespace ArrayType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "array"
+    readonly type: "Array"
     readonly elementType: PropertyType.Encoded
   }
 }
@@ -105,7 +105,7 @@ export declare namespace StructFieldType {
  */
 export class StructType extends S.Opaque<StructType, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("struct"),
+    type: S.tag("Struct"),
     fields: S.Array(StructFieldType)
       .check(
         RecursiveArraySizeHint,
@@ -139,7 +139,7 @@ export declare namespace StructType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "struct"
+    readonly type: "Struct"
     readonly fields: ReadonlyArray<StructFieldType.Encoded>
   }
 }
@@ -157,9 +157,9 @@ export declare namespace StructType {
  * import { StringType } from "../DataType/index.ts"
  * import { ArrayType, PropertyType } from "./index.ts"
  *
- * const isCollection = PropertyType.isAnyOf(["array", "struct"])
+ * const isCollection = PropertyType.isAnyOf(["Array", "Struct"])
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
- * const verdicts = [isCollection(tags), isCollection(StringType.make({})), PropertyType.guards.array(tags)]
+ * const verdicts = [isCollection(tags), isCollection(StringType.make({})), PropertyType.guards.Array(tags)]
  * verdicts // => [true, false, true]
  * ```
  *
@@ -249,7 +249,7 @@ export declare namespace PropertyType {
  * @category models
  * @since 0.0.0
  */
-export const Nullability = LiteralKit(["nullable", "notNullable"]).pipe(
+export const Nullability = LiteralKit(["Nullable", "NotNullable"]).pipe(
   $I.annoteSchema("Nullability", {
     description: "Whether values written through a datasource or an action may be null."
   })
@@ -341,7 +341,7 @@ export declare namespace PropertyDataConstraints {
  *   dataType: StringType.make({}),
  * })
  * const summary = [fullName.dataType.type, O.isNone(fullName.description), fullName.typeClasses.length]
- * summary // => ["string", true, 0]
+ * summary // => ["String", true, 0]
  * ```
  *
  * @category models
@@ -401,7 +401,7 @@ export declare namespace PropertyDefinition {
   }
 }
 
-const PropertySelectorKind = LiteralKit(["property", "structField", "titleProperty", "primaryKeyProperty"])
+const PropertySelectorKind = LiteralKit(["Property", "StructField", "TitleProperty", "PrimaryKeyProperty"])
 
 /**
  * Selects a property by its API name.
@@ -411,7 +411,7 @@ const PropertySelectorKind = LiteralKit(["property", "structField", "titleProper
  */
 export class PropertyByName extends S.Opaque<PropertyByName, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("property"),
+    type: S.tag("Property"),
     apiName: PropertyApiName.annotateKey({ description: "Name of the selected property." })
   }).pipe($I.annoteSchema("PropertyByName", { description: "Selects a property by its API name." }))
 ) {}
@@ -430,7 +430,7 @@ export declare namespace PropertyByName {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "property"
+    readonly type: "Property"
     readonly apiName: PropertyApiName.Encoded
   }
 }
@@ -443,7 +443,7 @@ export declare namespace PropertyByName {
  */
 export class StructFieldOfProperty extends S.Opaque<StructFieldOfProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("structField"),
+    type: S.tag("StructField"),
     propertyApiName: PropertyApiName.annotateKey({ description: "Name of the struct property." }),
     structFieldApiName: StructFieldApiName.annotateKey({ description: "Name of the field within the struct." })
   }).pipe($I.annoteSchema("StructFieldOfProperty", { description: "Selects one field of a struct property." }))
@@ -463,7 +463,7 @@ export declare namespace StructFieldOfProperty {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "structField"
+    readonly type: "StructField"
     readonly propertyApiName: PropertyApiName.Encoded
     readonly structFieldApiName: StructFieldApiName.Encoded
   }
@@ -476,7 +476,7 @@ export declare namespace StructFieldOfProperty {
  * @since 0.0.0
  */
 export class TitleProperty extends S.Opaque<TitleProperty, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("titleProperty") }).pipe(
+  S.Struct({ type: S.tag("TitleProperty") }).pipe(
     $I.annoteSchema("TitleProperty", { description: "Selects whichever property is the object type's title." })
   )
 ) {}
@@ -495,7 +495,7 @@ export declare namespace TitleProperty {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "titleProperty"
+    readonly type: "TitleProperty"
   }
 }
 
@@ -506,7 +506,7 @@ export declare namespace TitleProperty {
  * @since 0.0.0
  */
 export class PrimaryKeyProperty extends S.Opaque<PrimaryKeyProperty, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("primaryKeyProperty") }).pipe(
+  S.Struct({ type: S.tag("PrimaryKeyProperty") }).pipe(
     $I.annoteSchema("PrimaryKeyProperty", {
       description: "Selects whichever property is the object type's primary key."
     })
@@ -527,7 +527,7 @@ export declare namespace PrimaryKeyProperty {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "primaryKeyProperty"
+    readonly type: "PrimaryKeyProperty"
   }
 }
 
@@ -541,10 +541,10 @@ export declare namespace PrimaryKeyProperty {
  * import { PropertySelector, StructFieldOfProperty, TitleProperty } from "./index.ts"
  *
  * const path = PropertySelector.match({
- *   property: ({ apiName }) => apiName,
- *   structField: ({ propertyApiName, structFieldApiName }) => `${propertyApiName}.${structFieldApiName}`,
- *   titleProperty: () => "<title>",
- *   primaryKeyProperty: () => "<primaryKey>",
+ *   Property: ({ apiName }) => apiName,
+ *   StructField: ({ propertyApiName, structFieldApiName }) => `${propertyApiName}.${structFieldApiName}`,
+ *   TitleProperty: () => "<title>",
+ *   PrimaryKeyProperty: () => "<primaryKey>",
  * })
  * const city = StructFieldOfProperty.make({
  *   propertyApiName: PropertyApiName.make("address"),

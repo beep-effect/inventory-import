@@ -1,5 +1,5 @@
 import * as A from "effect/Array"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import { dual, flow, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -31,10 +31,10 @@ import { ValueTypeConstraint } from "./ValueType.model.ts"
 const $I = $ScratchpadId.create("experiments/data-table/core/ValueType/ValueType.behavior")
 
 // Base kinds whose domain value is a JSON number, so a numeric bound compares with it directly.
-const isNumberKind = S.is(ValueTypeKind.pick(["byte", "short", "integer", "float", "double"]))
+const isNumberKind = S.is(ValueTypeKind.pick(["Byte", "Short", "Integer", "Float", "Double"]))
 
 // Base kinds whose domain value is the JSON value itself, so an option equals a value without decoding either.
-const isJsonNativeKind = S.is(ValueTypeKind.pick(["boolean", "byte", "short", "integer", "float", "double", "string"]))
+const isJsonNativeKind = S.is(ValueTypeKind.pick(["Boolean", "Byte", "Short", "Integer", "Float", "Double", "String"]))
 
 // Widens a typed built-in check to `unknown` by confirming the value's runtime type first. The built-in's own
 // annotations travel with it, so derived arbitraries and JSON Schema still see the pattern or the bounds.
@@ -152,7 +152,7 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
 const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
   const allowed = A.getSomes(options)
   return S.makeFilter<unknown>(
-    (input) => A.some(allowed, Equal.equals(input)),
+    (input) => A.some(allowed, Eq.equals(input)),
     $I.annote("EnumConstraintCheck", {
       title: "Enum Constraint",
       description: `One of ${A.length(allowed)} allowed values.`,
@@ -199,12 +199,12 @@ export const constraintCheck: {
   (constraint: ValueTypeConstraint, baseKind: ValueTypeKind): O.Option<SchemaAST.Filter<unknown>>
 } = dual(2, (constraint: ValueTypeConstraint, baseKind: ValueTypeKind): O.Option<SchemaAST.Filter<unknown>> =>
   ValueTypeConstraint.match(constraint, {
-    struct: () => O.none(),
-    regex: (rule) => (baseKind === "string" ? O.map(regexFilter(rule), lift(P.isString)) : O.none()),
-    array: () => O.none(),
-    length: (rule) => (baseKind === "string" ? O.map(lengthFilter(rule), lift(P.isString)) : O.none()),
-    range: (rule) => (isNumberKind(baseKind) ? O.map(rangeFilter(rule), lift(P.isNumber)) : O.none()),
+    Struct: () => O.none(),
+    Regex: (rule) => (baseKind === "String" ? O.map(regexFilter(rule), lift(P.isString)) : O.none()),
+    Array: () => O.none(),
+    Length: (rule) => (baseKind === "String" ? O.map(lengthFilter(rule), lift(P.isString)) : O.none()),
+    Range: (rule) => (isNumberKind(baseKind) ? O.map(rangeFilter(rule), lift(P.isNumber)) : O.none()),
 
-    enum: (rule) => (isJsonNativeKind(baseKind) ? O.some(enumFilter(rule)) : O.none())
+    Enum: (rule) => (isJsonNativeKind(baseKind) ? O.some(enumFilter(rule)) : O.none())
   })
 )

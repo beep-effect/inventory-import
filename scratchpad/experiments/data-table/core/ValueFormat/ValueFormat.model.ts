@@ -34,7 +34,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/ValueFormat/ValueFo
 // Text that is fixed or read from the object
 // -----------------------------------------------------------------------------
 
-const PropertyOrConstantKind = LiteralKit(["constant", "propertyType"])
+const PropertyOrConstantKind = LiteralKit(["Constant", "PropertyType"])
 
 /**
  * Text that is the same for every object.
@@ -44,7 +44,7 @@ const PropertyOrConstantKind = LiteralKit(["constant", "propertyType"])
  */
 export class StringConstant extends S.Opaque<StringConstant, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("constant"),
+    type: S.tag("Constant"),
     value: S.String.annotateKey({ description: "The text to use, verbatim." })
   }).pipe($I.annoteSchema("StringConstant", { description: "Text that is the same for every object." }))
 ) {}
@@ -63,7 +63,7 @@ export declare namespace StringConstant {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "constant"
+    readonly type: "Constant"
     readonly value: string
   }
 }
@@ -82,7 +82,7 @@ export declare namespace StringConstant {
  */
 export class PropertyLookup extends S.Opaque<PropertyLookup, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("propertyType"),
+    type: S.tag("PropertyType"),
     propertyApiName: PropertyApiName.annotateKey({
       description: "Sibling property whose value supplies the text."
     })
@@ -107,7 +107,7 @@ export declare namespace PropertyLookup {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "propertyType"
+    readonly type: "PropertyType"
     readonly propertyApiName: PropertyApiName.Encoded
   }
 }
@@ -132,12 +132,12 @@ export declare namespace PropertyLookup {
  *
  * const row: Record<string, string> = { currency: "EUR" }
  * const resolve = PropertyOrConstant.match({
- *   constant: ({ value }) => value,
- *   propertyType: ({ propertyApiName }) => O.getOrElse(R.get(row, propertyApiName), () => "unknown"),
+ *   Constant: ({ value }) => value,
+ *   PropertyType: ({ propertyApiName }) => O.getOrElse(R.get(row, propertyApiName), () => "unknown"),
  * })
  * const sources = [
- *   PropertyOrConstant.cases.constant.make({ value: "USD" }),
- *   PropertyOrConstant.cases.propertyType.make({ propertyApiName: PropertyApiName.make("currency") }),
+ *   PropertyOrConstant.cases.Constant.make({ value: "USD" }),
+ *   PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("currency") }),
  * ]
  * const codes = A.map(sources, (source) => resolve(source))
  * codes // => ["USD", "EUR"]
@@ -194,7 +194,7 @@ export declare namespace PropertyOrConstant {
  * import * as S from "effect/Schema"
  * import { NumberFormatOptions } from "./index.ts"
  *
- * const options = NumberFormatOptions.make({ maximumFractionDigits: O.some(2), notation: O.some("compact") })
+ * const options = NumberFormatOptions.make({ maximumFractionDigits: O.some(2), notation: O.some("Compact") })
  * const wire = await Effect.runPromise(S.encodeEffect(NumberFormatOptions)(options))
  * wire // => { maximumFractionDigits: 2, notation: "COMPACT" }
  * ```
@@ -388,7 +388,7 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  * import * as O from "effect/Option"
  * import { Affix, PropertyOrConstant } from "./index.ts"
  *
- * const total = Affix.make({ postfix: O.some(PropertyOrConstant.cases.constant.make({ value: " total" })) })
+ * const total = Affix.make({ postfix: O.some(PropertyOrConstant.cases.Constant.make({ value: " total" })) })
  * const sides = [O.isSome(total.prefix), O.isSome(total.postfix)]
  * sides // => [false, true]
  * ```
@@ -436,7 +436,7 @@ export declare namespace Affix {
 // Durations
 // -----------------------------------------------------------------------------
 
-const DurationFormatStyleKind = LiteralKit(["humanReadable", "timecode"])
+const DurationFormatStyleKind = LiteralKit(["HumanReadable", "Timecode"])
 
 /**
  * Duration printed as unit-labelled parts, such as "1h 1m 1s".
@@ -446,7 +446,7 @@ const DurationFormatStyleKind = LiteralKit(["humanReadable", "timecode"])
  */
 export class HumanReadableDuration extends S.Opaque<HumanReadableDuration, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("humanReadable"),
+    type: S.tag("HumanReadable"),
     showFullUnits: S.OptionFromOptionalKey(S.Boolean).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Whether unit names are written in full rather than abbreviated." })
@@ -472,7 +472,7 @@ export declare namespace HumanReadableDuration {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "humanReadable"
+    readonly type: "HumanReadable"
     readonly showFullUnits?: boolean
   }
 }
@@ -484,7 +484,7 @@ export declare namespace HumanReadableDuration {
  * @since 0.0.0
  */
 export class TimecodeDuration extends S.Opaque<TimecodeDuration, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("timecode") }).pipe(
+  S.Struct({ type: S.tag("Timecode") }).pipe(
     $I.annoteSchema("TimecodeDuration", {
       description: "Duration printed as a clock-style timecode, such as 01:01:01."
     })
@@ -505,7 +505,7 @@ export declare namespace TimecodeDuration {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "timecode"
+    readonly type: "Timecode"
   }
 }
 
@@ -520,9 +520,9 @@ export declare namespace TimecodeDuration {
  * import * as S from "effect/Schema"
  * import { DurationFormatStyle } from "./index.ts"
  *
- * const style = DurationFormatStyle.cases.humanReadable.make({ showFullUnits: O.some(true) })
+ * const style = DurationFormatStyle.cases.HumanReadable.make({ showFullUnits: O.some(true) })
  * const wire = await Effect.runPromise(S.encodeEffect(DurationFormatStyle)(style))
- * wire // => { type: "humanReadable", showFullUnits: true }
+ * wire // => { type: "HumanReadable", showFullUnits: true }
  * ```
  *
  * @category models
@@ -573,7 +573,7 @@ export declare namespace DurationFormatStyle {
  */
 export class NumberFormatStandard extends S.Opaque<NumberFormatStandard, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("standard"),
+    type: S.tag("Standard"),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
     $I.annoteSchema("NumberFormatStandard", {
@@ -596,7 +596,7 @@ export declare namespace NumberFormatStandard {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "standard"
+    readonly type: "Standard"
     readonly baseFormatOptions: NumberFormatOptions.Encoded
   }
 }
@@ -641,7 +641,7 @@ const FixedValueLabels = S.Record(S.String, S.String)
  */
 export class NumberFormatFixedValues extends S.Opaque<NumberFormatFixedValues, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("fixedValues"),
+    type: S.tag("FixedValues"),
     values: FixedValueLabels.annotateKey({
       description: "Label for each stored integer, keyed by the integer written in base ten."
     })
@@ -667,7 +667,7 @@ export declare namespace NumberFormatFixedValues {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "fixedValues"
+    readonly type: "FixedValues"
     readonly values: R.ReadonlyRecord<string, string>
   }
 }
@@ -680,7 +680,7 @@ export declare namespace NumberFormatFixedValues {
  */
 export class NumberFormatCurrency extends S.Opaque<NumberFormatCurrency, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("currency"),
+    type: S.tag("Currency"),
     baseFormatOptions: BaseFormatOptions,
     style: CurrencyStyle.annotateKey({ description: "Whether the amount is written in full or compacted." }),
     currencyCode: PropertyOrConstant.annotateKey({
@@ -707,7 +707,7 @@ export declare namespace NumberFormatCurrency {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "currency"
+    readonly type: "Currency"
     readonly baseFormatOptions: NumberFormatOptions.Encoded
     readonly style: CurrencyStyle.Encoded
     readonly currencyCode: PropertyOrConstant.Encoded
@@ -722,7 +722,7 @@ export declare namespace NumberFormatCurrency {
  */
 export class NumberFormatStandardUnit extends S.Opaque<NumberFormatStandardUnit, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("standardUnit"),
+    type: S.tag("StandardUnit"),
     baseFormatOptions: BaseFormatOptions,
     unit: PropertyOrConstant.annotateKey({
       description: "Unit identifier understood by Intl.NumberFormat, fixed or read from a sibling property."
@@ -748,7 +748,7 @@ export declare namespace NumberFormatStandardUnit {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "standardUnit"
+    readonly type: "StandardUnit"
     readonly baseFormatOptions: NumberFormatOptions.Encoded
     readonly unit: PropertyOrConstant.Encoded
   }
@@ -762,7 +762,7 @@ export declare namespace NumberFormatStandardUnit {
  */
 export class NumberFormatCustomUnit extends S.Opaque<NumberFormatCustomUnit, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("customUnit"),
+    type: S.tag("CustomUnit"),
     baseFormatOptions: BaseFormatOptions,
     unit: PropertyOrConstant.annotateKey({
       description: "Free-text unit printed after the number, fixed or read from a sibling property."
@@ -788,7 +788,7 @@ export declare namespace NumberFormatCustomUnit {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "customUnit"
+    readonly type: "CustomUnit"
     readonly baseFormatOptions: NumberFormatOptions.Encoded
     readonly unit: PropertyOrConstant.Encoded
   }
@@ -807,7 +807,7 @@ export declare namespace NumberFormatCustomUnit {
  */
 export class NumberFormatAffix extends S.Opaque<NumberFormatAffix, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("affix"),
+    type: S.tag("Affix"),
     baseFormatOptions: BaseFormatOptions,
     // Text printed directly before and after the number.
     // (Bare: annotating the key of a class would type the field as its un-branded record.)
@@ -829,7 +829,7 @@ export declare namespace NumberFormatAffix {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "affix"
+    readonly type: "Affix"
     readonly baseFormatOptions: NumberFormatOptions.Encoded
     readonly decoration: Affix.Encoded
   }
@@ -849,7 +849,7 @@ export declare namespace NumberFormatAffix {
  */
 export class NumberFormatDuration extends S.Opaque<NumberFormatDuration, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("duration"),
+    type: S.tag("Duration"),
     formatStyle: DurationFormatStyle.annotateKey({ description: "How the parts of the duration are laid out." }),
     precision: S.OptionFromOptionalKey(DurationPrecision).pipe(
       S.withConstructorDefault(Effect.succeedNone),
@@ -877,7 +877,7 @@ export declare namespace NumberFormatDuration {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "duration"
+    readonly type: "Duration"
     readonly formatStyle: DurationFormatStyle.Encoded
     readonly precision?: DurationPrecision.Encoded
     readonly inputUnit: DurationInputUnit.Encoded
@@ -892,7 +892,7 @@ export declare namespace NumberFormatDuration {
  */
 export class NumberFormatScale extends S.Opaque<NumberFormatScale, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("scale"),
+    type: S.tag("Scale"),
     scaleType: NumberScale.annotateKey({ description: "Power of ten the number is divided by." }),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
@@ -916,7 +916,7 @@ export declare namespace NumberFormatScale {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "scale"
+    readonly type: "Scale"
     readonly scaleType: NumberScale.Encoded
     readonly baseFormatOptions: NumberFormatOptions.Encoded
   }
@@ -930,7 +930,7 @@ export declare namespace NumberFormatScale {
  */
 export class NumberFormatRatio extends S.Opaque<NumberFormatRatio, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("ratio"),
+    type: S.tag("Ratio"),
     ratioType: NumberRatio.annotateKey({ description: "Proportion the fraction is printed as." }),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
@@ -954,7 +954,7 @@ export declare namespace NumberFormatRatio {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "ratio"
+    readonly type: "Ratio"
     readonly ratioType: NumberRatio.Encoded
     readonly baseFormatOptions: NumberFormatOptions.Encoded
   }
@@ -967,7 +967,7 @@ export declare namespace NumberFormatRatio {
  *
  * Seven of the nine cases carry {@link NumberFormatOptions}; `fixedValues` and
  * `duration` replace the number entirely and do not. `baseFormatOptions`
- * defaults to no settings in `make`, so `NumberFormat.cases.standard.make({})`
+ * defaults to no settings in `make`, so `NumberFormat.cases.Standard.make({})`
  * is the plain format.
  *
  * **Example** (Tell which formats keep the number visible)
@@ -976,10 +976,10 @@ export declare namespace NumberFormatRatio {
  * import * as A from "effect/Array"
  * import { NumberFormat } from "./index.ts"
  *
- * const replacesNumber = NumberFormat.isAnyOf(["fixedValues", "duration"])
+ * const replacesNumber = NumberFormat.isAnyOf(["FixedValues", "Duration"])
  * const formats = [
- *   NumberFormat.cases.standard.make({}),
- *   NumberFormat.cases.fixedValues.make({ values: { "1": "First", "2": "Second" } }),
+ *   NumberFormat.cases.Standard.make({}),
+ *   NumberFormat.cases.FixedValues.make({ values: { "1": "First", "2": "Second" } }),
  * ]
  * const flags = A.map(formats, (format) => replacesNumber(format))
  * flags // => [false, true]
@@ -1045,7 +1045,7 @@ export declare namespace NumberFormat {
 // Dates and instants
 // -----------------------------------------------------------------------------
 
-const DatetimeFormatKind = LiteralKit(["stringFormat", "localizedFormat"])
+const DatetimeFormatKind = LiteralKit(["StringFormat", "LocalizedFormat"])
 
 /**
  * Date or instant printed with a custom pattern.
@@ -1055,7 +1055,7 @@ const DatetimeFormatKind = LiteralKit(["stringFormat", "localizedFormat"])
  */
 export class DatetimeStringFormat extends S.Opaque<DatetimeStringFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("stringFormat"),
+    type: S.tag("StringFormat"),
     pattern: S.String.annotateKey({ description: "Date format pattern the value is printed with." })
   }).pipe(
     $I.annoteSchema("DatetimeStringFormat", {
@@ -1078,7 +1078,7 @@ export declare namespace DatetimeStringFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "stringFormat"
+    readonly type: "StringFormat"
     readonly pattern: string
   }
 }
@@ -1096,7 +1096,7 @@ export declare namespace DatetimeStringFormat {
  */
 export class DatetimeLocalizedFormat extends S.Opaque<DatetimeLocalizedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("localizedFormat"),
+    type: S.tag("LocalizedFormat"),
     preset: DatetimePreset.annotateKey({ description: "Which predefined rendering to use." })
   }).pipe(
     $I.annoteSchema("DatetimeLocalizedFormat", {
@@ -1119,7 +1119,7 @@ export declare namespace DatetimeLocalizedFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "localizedFormat"
+    readonly type: "LocalizedFormat"
     readonly preset: DatetimePreset.Encoded
   }
 }
@@ -1163,7 +1163,7 @@ export declare namespace DatetimeFormat {
   export type Encoded = DatetimeStringFormat.Encoded | DatetimeLocalizedFormat.Encoded
 }
 
-const DatetimeTimezoneKind = LiteralKit(["static", "user"])
+const DatetimeTimezoneKind = LiteralKit(["Static", "User"])
 
 /**
  * One fixed time zone for every viewer, given as text or read from a sibling property.
@@ -1173,7 +1173,7 @@ const DatetimeTimezoneKind = LiteralKit(["static", "user"])
  */
 export class StaticTimezone extends S.Opaque<StaticTimezone, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("static"),
+    type: S.tag("Static"),
     zoneId: PropertyOrConstant.annotateKey({
       description: "IANA time zone identifier, fixed or read from a sibling property."
     })
@@ -1198,7 +1198,7 @@ export declare namespace StaticTimezone {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "static"
+    readonly type: "Static"
     readonly zoneId: PropertyOrConstant.Encoded
   }
 }
@@ -1210,7 +1210,7 @@ export declare namespace StaticTimezone {
  * @since 0.0.0
  */
 export class UserTimezone extends S.Opaque<UserTimezone, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("user") }).pipe(
+  S.Struct({ type: S.tag("User") }).pipe(
     $I.annoteSchema("UserTimezone", { description: "The time zone of whoever is looking at the value." })
   )
 ) {}
@@ -1229,7 +1229,7 @@ export declare namespace UserTimezone {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "user"
+    readonly type: "User"
   }
 }
 
@@ -1243,10 +1243,10 @@ export declare namespace UserTimezone {
  * import { DatetimeTimezone, PropertyOrConstant } from "./index.ts"
  *
  * const zones = [
- *   DatetimeTimezone.cases.user.make({}),
- *   DatetimeTimezone.cases.static.make({ zoneId: PropertyOrConstant.cases.constant.make({ value: "Europe/Rome" }) }),
+ *   DatetimeTimezone.cases.User.make({}),
+ *   DatetimeTimezone.cases.Static.make({ zoneId: PropertyOrConstant.cases.Constant.make({ value: "Europe/Rome" }) }),
  * ]
- * const fixed = A.map(zones, (zone) => DatetimeTimezone.guards.static(zone))
+ * const fixed = A.map(zones, (zone) => DatetimeTimezone.guards.Static(zone))
  * fixed // => [false, true]
  * ```
  *
@@ -1301,7 +1301,7 @@ export declare namespace DatetimeTimezone {
  */
 export class NumberValueFormat extends S.Opaque<NumberValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("number"),
+    type: S.tag("Number"),
     format: NumberFormat.annotateKey({ description: "How the number is printed." })
   }).pipe(
     $I.annoteSchema("NumberValueFormat", {
@@ -1324,7 +1324,7 @@ export declare namespace NumberValueFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "number"
+    readonly type: "Number"
     readonly format: NumberFormat.Encoded
   }
 }
@@ -1337,7 +1337,7 @@ export declare namespace NumberValueFormat {
  */
 export class TimestampValueFormat extends S.Opaque<TimestampValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("timestamp"),
+    type: S.tag("Timestamp"),
     format: DatetimeFormat.annotateKey({ description: "How the instant is printed." }),
     displayTimezone: DatetimeTimezone.annotateKey({ description: "Time zone the instant is printed in." })
   }).pipe(
@@ -1361,7 +1361,7 @@ export declare namespace TimestampValueFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "timestamp"
+    readonly type: "Timestamp"
     readonly format: DatetimeFormat.Encoded
     readonly displayTimezone: DatetimeTimezone.Encoded
   }
@@ -1375,7 +1375,7 @@ export declare namespace TimestampValueFormat {
  */
 export class DateValueFormat extends S.Opaque<DateValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("date"),
+    type: S.tag("Date"),
     format: DatetimeFormat.annotateKey({ description: "How the date is printed." })
   }).pipe(
     $I.annoteSchema("DateValueFormat", {
@@ -1398,7 +1398,7 @@ export declare namespace DateValueFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "date"
+    readonly type: "Date"
     readonly format: DatetimeFormat.Encoded
   }
 }
@@ -1411,7 +1411,7 @@ export declare namespace DateValueFormat {
  */
 export class BooleanValueFormat extends S.Opaque<BooleanValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("boolean"),
+    type: S.tag("Boolean"),
     valueIfTrue: S.String.annotateKey({ description: "Text printed for true." }),
     valueIfFalse: S.String.annotateKey({ description: "Text printed for false." })
   }).pipe(
@@ -1435,7 +1435,7 @@ export declare namespace BooleanValueFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "boolean"
+    readonly type: "Boolean"
     readonly valueIfTrue: string
     readonly valueIfFalse: string
   }
@@ -1449,7 +1449,7 @@ export declare namespace BooleanValueFormat {
  */
 export class KnownTypeValueFormat extends S.Opaque<KnownTypeValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("knownType"),
+    type: S.tag("KnownType"),
     knownType: KnownType.annotateKey({ description: "Kind of platform identifier the string holds." })
   }).pipe(
     $I.annoteSchema("KnownTypeValueFormat", {
@@ -1472,7 +1472,7 @@ export declare namespace KnownTypeValueFormat {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "knownType"
+    readonly type: "KnownType"
     readonly knownType: KnownType.Encoded
   }
 }
@@ -1485,27 +1485,27 @@ export declare namespace KnownTypeValueFormat {
  * A rule is pure display metadata: it never changes the stored value, and it
  * only says how a single value of the matching kind is printed.
  *
- * **Example** (Decode a formatting rule from the platform)
+ * **Example** (Decode a formatting rule)
  *
- * ```ts import.meta.vitest name="Decode a formatting rule from the platform"
+ * ```ts import.meta.vitest name="Decode a formatting rule"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { ValueFormat } from "./index.ts"
  *
  * const rule = await Effect.runPromise(
  *   S.decodeEffect(ValueFormat)({
- *     type: "number",
- *     numberType: { type: "ratio", ratioType: "PERCENTAGE", baseFormatOptions: { maximumFractionDigits: 1 } },
+ *     type: "Number",
+ *     format: { type: "Ratio", ratioType: "Percentage", baseFormatOptions: { maximumFractionDigits: 1 } },
  *   })
  * )
  * const summary = ValueFormat.match(rule, {
- *   number: ({ format }) => `number (${format.type})`,
- *   timestamp: () => "timestamp",
- *   date: () => "date",
- *   boolean: ({ valueIfTrue, valueIfFalse }) => `${valueIfTrue} or ${valueIfFalse}`,
- *   knownType: ({ knownType }) => `identifier of a ${knownType}`,
+ *   Number: ({ format }) => `number (${format.type})`,
+ *   Timestamp: () => "Timestamp",
+ *   Date: () => "Date",
+ *   Boolean: ({ valueIfTrue, valueIfFalse }) => `${valueIfTrue} or ${valueIfFalse}`,
+ *   KnownType: ({ knownType }) => `identifier of a ${knownType}`,
  * })
- * summary // => "number (ratio)"
+ * summary // => "number (Ratio)"
  * ```
  *
  * @category models

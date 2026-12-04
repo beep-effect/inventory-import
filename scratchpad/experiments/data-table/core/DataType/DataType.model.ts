@@ -21,14 +21,14 @@ const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.m
  * import { BooleanType } from "./index.ts"
  *
  * const tag = BooleanType.make({})
- * tag.type // => "boolean"
+ * tag.type // => "Boolean"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export class BooleanType extends S.Opaque<BooleanType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("boolean") }).pipe(
+  S.Struct({ type: S.tag("Boolean") }).pipe(
     $I.annoteSchema("BooleanType", { description: "Type tag of a true-or-false value." })
   )
 ) {}
@@ -47,7 +47,7 @@ export declare namespace BooleanType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "boolean"
+    readonly type: "Boolean"
   }
 }
 
@@ -58,7 +58,7 @@ export declare namespace BooleanType {
  * @since 0.0.0
  */
 export class ByteType extends S.Opaque<ByteType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("byte") }).pipe(
+  S.Struct({ type: S.tag("Byte") }).pipe(
     $I.annoteSchema("ByteType", { description: "Type tag of a signed 8-bit integer." })
   )
 ) {}
@@ -77,7 +77,7 @@ export declare namespace ByteType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "byte"
+    readonly type: "Byte"
   }
 }
 
@@ -88,7 +88,7 @@ export declare namespace ByteType {
  * @since 0.0.0
  */
 export class ShortType extends S.Opaque<ShortType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("short") }).pipe(
+  S.Struct({ type: S.tag("Short") }).pipe(
     $I.annoteSchema("ShortType", { description: "Type tag of a signed 16-bit integer." })
   )
 ) {}
@@ -107,7 +107,7 @@ export declare namespace ShortType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "short"
+    readonly type: "Short"
   }
 }
 
@@ -118,7 +118,7 @@ export declare namespace ShortType {
  * @since 0.0.0
  */
 export class IntegerType extends S.Opaque<IntegerType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("integer") }).pipe(
+  S.Struct({ type: S.tag("Integer") }).pipe(
     $I.annoteSchema("IntegerType", { description: "Type tag of a signed 32-bit integer." })
   )
 ) {}
@@ -137,7 +137,7 @@ export declare namespace IntegerType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "integer"
+    readonly type: "Integer"
   }
 }
 
@@ -148,7 +148,7 @@ export declare namespace IntegerType {
  * @since 0.0.0
  */
 export class LongType extends S.Opaque<LongType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("long") }).pipe(
+  S.Struct({ type: S.tag("Long") }).pipe(
     $I.annoteSchema("LongType", {
       description: "Type tag of a signed 64-bit integer, which travels as a string."
     })
@@ -169,7 +169,7 @@ export declare namespace LongType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "long"
+    readonly type: "Long"
   }
 }
 
@@ -180,7 +180,7 @@ export declare namespace LongType {
  * @since 0.0.0
  */
 export class FloatType extends S.Opaque<FloatType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("float") }).pipe(
+  S.Struct({ type: S.tag("Float") }).pipe(
     $I.annoteSchema("FloatType", { description: "Type tag of a 32-bit floating point number." })
   )
 ) {}
@@ -199,7 +199,7 @@ export declare namespace FloatType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "float"
+    readonly type: "Float"
   }
 }
 
@@ -210,7 +210,7 @@ export declare namespace FloatType {
  * @since 0.0.0
  */
 export class DoubleType extends S.Opaque<DoubleType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("double") }).pipe(
+  S.Struct({ type: S.tag("Double") }).pipe(
     $I.annoteSchema("DoubleType", { description: "Type tag of a 64-bit floating point number." })
   )
 ) {}
@@ -229,7 +229,7 @@ export declare namespace DoubleType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "double"
+    readonly type: "Double"
   }
 }
 
@@ -242,7 +242,7 @@ export declare namespace DoubleType {
  */
 export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("decimal"),
+    type: S.tag("Decimal"),
     precision: S.OptionFromOptionalKey(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Total number of significant digits, when bounded." })
@@ -286,7 +286,7 @@ export declare namespace DecimalType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "decimal"
+    readonly type: "Decimal"
     readonly precision?: number
     readonly scale?: number
   }
@@ -299,7 +299,7 @@ export declare namespace DecimalType {
  * @since 0.0.0
  */
 export class StringType extends S.Opaque<StringType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("string") }).pipe($I.annoteSchema("StringType", { description: "Type tag of Unicode text." }))
+  S.Struct({ type: S.tag("String") }).pipe($I.annoteSchema("StringType", { description: "Type tag of Unicode text." }))
 ) {}
 
 /**
@@ -316,7 +316,7 @@ export declare namespace StringType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "string"
+    readonly type: "String"
   }
 }
 
@@ -327,7 +327,7 @@ export declare namespace StringType {
  * @since 0.0.0
  */
 export class DateType extends S.Opaque<DateType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("date") }).pipe(
+  S.Struct({ type: S.tag("Date") }).pipe(
     $I.annoteSchema("DateType", { description: "Type tag of a calendar date with no time of day and no zone." })
   )
 ) {}
@@ -346,7 +346,7 @@ export declare namespace DateType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "date"
+    readonly type: "Date"
   }
 }
 
@@ -357,7 +357,7 @@ export declare namespace DateType {
  * @since 0.0.0
  */
 export class TimestampType extends S.Opaque<TimestampType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("timestamp") }).pipe(
+  S.Struct({ type: S.tag("Timestamp") }).pipe(
     $I.annoteSchema("TimestampType", { description: "Type tag of an instant on the UTC timeline." })
   )
 ) {}
@@ -376,6 +376,6 @@ export declare namespace TimestampType {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "timestamp"
+    readonly type: "Timestamp"
   }
 }

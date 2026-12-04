@@ -24,7 +24,7 @@ const comparandField = ScalarValue.annotateKey({ description: "Value the propert
  * @since 0.0.0
  */
 export class LessThan extends S.Opaque<LessThan, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("lt"), property: PropertySelector, value: comparandField }).pipe(
+  S.Struct({ type: S.tag("Lt"), property: PropertySelector, value: comparandField }).pipe(
     $I.annoteSchema("LessThan", { description: "Matches objects whose property is less than a value." })
   )
 ) {}
@@ -43,7 +43,7 @@ export declare namespace LessThan {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "lt"
+    readonly type: "Lt"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -56,7 +56,7 @@ export declare namespace LessThan {
  * @since 0.0.0
  */
 export class GreaterThan extends S.Opaque<GreaterThan, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("gt"), property: PropertySelector, value: comparandField }).pipe(
+  S.Struct({ type: S.tag("Gt"), property: PropertySelector, value: comparandField }).pipe(
     $I.annoteSchema("GreaterThan", { description: "Matches objects whose property is greater than a value." })
   )
 ) {}
@@ -75,7 +75,7 @@ export declare namespace GreaterThan {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "gt"
+    readonly type: "Gt"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -88,7 +88,7 @@ export declare namespace GreaterThan {
  * @since 0.0.0
  */
 export class LessThanOrEqual extends S.Opaque<LessThanOrEqual, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("lte"), property: PropertySelector, value: comparandField }).pipe(
+  S.Struct({ type: S.tag("Lte"), property: PropertySelector, value: comparandField }).pipe(
     $I.annoteSchema("LessThanOrEqual", {
       description: "Matches objects whose property is less than or equal to a value."
     })
@@ -109,7 +109,7 @@ export declare namespace LessThanOrEqual {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "lte"
+    readonly type: "Lte"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -122,7 +122,7 @@ export declare namespace LessThanOrEqual {
  * @since 0.0.0
  */
 export class GreaterThanOrEqual extends S.Opaque<GreaterThanOrEqual, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("gte"), property: PropertySelector, value: comparandField }).pipe(
+  S.Struct({ type: S.tag("Gte"), property: PropertySelector, value: comparandField }).pipe(
     $I.annoteSchema("GreaterThanOrEqual", {
       description: "Matches objects whose property is greater than or equal to a value."
     })
@@ -143,7 +143,7 @@ export declare namespace GreaterThanOrEqual {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "gte"
+    readonly type: "Gte"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -156,7 +156,7 @@ export declare namespace GreaterThanOrEqual {
  * @since 0.0.0
  */
 export class Equals extends S.Opaque<Equals, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("eq"), property: PropertySelector, value: comparandField }).pipe(
+  S.Struct({ type: S.tag("Eq"), property: PropertySelector, value: comparandField }).pipe(
     $I.annoteSchema("Equals", { description: "Matches objects whose property equals a value." })
   )
 ) {}
@@ -175,7 +175,7 @@ export declare namespace Equals {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "eq"
+    readonly type: "Eq"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -193,7 +193,7 @@ export declare namespace Equals {
  */
 export class OneOf extends S.Opaque<OneOf, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("in"),
+    type: S.tag("In"),
     property: PropertySelector,
     value: S.Array(ScalarValue).annotateKey({ description: "Values of which the property must equal one." })
   }).pipe($I.annoteSchema("OneOf", { description: "Matches objects whose property equals any of the listed values." }))
@@ -213,7 +213,7 @@ export declare namespace OneOf {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "in"
+    readonly type: "In"
     readonly property: PropertySelector.Encoded
     readonly value: ReadonlyArray<ScalarValue.Encoded>
   }
@@ -227,7 +227,7 @@ export declare namespace OneOf {
  */
 export class IsNull extends S.Opaque<IsNull, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("isNull"),
+    type: S.tag("IsNull"),
     property: PropertySelector,
     value: S.Boolean.annotateKey({
       description: "True to match objects without a value, false to match those with one."
@@ -249,7 +249,7 @@ export declare namespace IsNull {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "isNull"
+    readonly type: "IsNull"
     readonly property: PropertySelector.Encoded
     readonly value: boolean
   }
@@ -263,7 +263,7 @@ export declare namespace IsNull {
  */
 export class Contains extends S.Opaque<Contains, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("contains"),
+    type: S.tag("Contains"),
     property: PropertySelector,
     value: ScalarValue.annotateKey({ description: "Value the array must contain." })
   }).pipe($I.annoteSchema("Contains", { description: "Matches objects whose array property contains a value." }))
@@ -283,7 +283,7 @@ export declare namespace Contains {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "contains"
+    readonly type: "Contains"
     readonly property: PropertySelector.Encoded
     readonly value: ScalarValue.Encoded
   }
@@ -299,7 +299,7 @@ const suspendedObjectFilter = S.suspend((): S.Codec<ObjectFilter, ObjectFilter.E
  */
 export class And extends S.Opaque<And, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("and"),
+    type: S.tag("And"),
     filters: S.Array(suspendedObjectFilter)
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Filters that must all match." })
@@ -320,7 +320,7 @@ export declare namespace And {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "and"
+    readonly type: "And"
     readonly filters: ReadonlyArray<ObjectFilter.Encoded>
   }
 }
@@ -333,7 +333,7 @@ export declare namespace And {
  */
 export class Or extends S.Opaque<Or, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("or"),
+    type: S.tag("Or"),
     filters: S.Array(suspendedObjectFilter)
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Filters of which one must match." })
@@ -354,7 +354,7 @@ export declare namespace Or {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "or"
+    readonly type: "Or"
     readonly filters: ReadonlyArray<ObjectFilter.Encoded>
   }
 }
@@ -367,7 +367,7 @@ export declare namespace Or {
  */
 export class Not extends S.Opaque<Not, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("not"),
+    type: S.tag("Not"),
     filter: suspendedObjectFilter.annotateKey({ description: "Filter that must not match." })
   }).pipe($I.annoteSchema("Not", { description: "Matches objects that do not satisfy a filter." }))
 ) {}
@@ -386,7 +386,7 @@ export declare namespace Not {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "not"
+    readonly type: "Not"
     readonly filter: ObjectFilter.Encoded
   }
 }
@@ -395,9 +395,9 @@ export declare namespace Not {
 // The filter unions
 // -----------------------------------------------------------------------------
 
-const ObjectFilterKind = LiteralKit(["lt", "gt", "lte", "gte", "eq", "in", "isNull", "contains", "and", "or", "not"])
+const ObjectFilterKind = LiteralKit(["Lt", "Gt", "Lte", "Gte", "Eq", "In", "IsNull", "Contains", "And", "Or", "Not"])
 
-const PropertyFilterKind = ObjectFilterKind.omit(["and", "or", "not"])
+const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
 
 /**
  * A filter that tests exactly one property: every {@link ObjectFilter} case except the logical combinators.
@@ -413,7 +413,7 @@ const PropertyFilterKind = ObjectFilterKind.omit(["and", "or", "not"])
  * const older = GreaterThan.make({ property: PropertyByName.make({ apiName: PropertyApiName.make("age") }), value: 21 })
  * const isLeaf = S.is(PropertyFilter)
  * const facts = [isLeaf(older), isLeaf(And.make({ filters: [older] })), older.property.type, PropertyFilter.discriminants.length]
- * facts // => [true, false, "property", 8]
+ * facts // => [true, false, "Property", 8]
  * ```
  *
  * @category models

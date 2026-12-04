@@ -46,34 +46,34 @@ describe("table query policies", () => {
     expect(findings).toEqual([
       Filter.OperatorNotAllowed.make({
         property: Property.PropertyByName.make({ apiName: active }),
-        operator: "gt",
-        propertyType: "boolean",
-        allowed: ["eq", "in", "isNull"]
+        operator: "Gt",
+        propertyType: "Boolean",
+        allowed: ["Eq", "In", "IsNull"]
       }),
       Filter.UnknownProperty.make({
         property: Property.PropertyByName.make({ apiName: unknown }),
-        operator: "eq"
+        operator: "Eq"
       })
     ])
   })
 
-  const identityOperators = ["eq", "in", "isNull"]
-  const orderedOperators = ["eq", "in", "isNull", "lt", "gt", "lte", "gte"]
-  const distinct = ["exactDistinct"]
-  const numericMetrics = ["sum", "avg", "min", "max", "exactDistinct"]
+  const identityOperators = ["Eq", "In", "IsNull"]
+  const orderedOperators = ["Eq", "In", "IsNull", "Lt", "Gt", "Lte", "Gte"]
+  const distinct = ["ExactDistinct"]
+  const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"]
 
   it.each([
-    { property: name, operators: orderedOperators, metrics: distinct, operands: ["text"] },
-    { property: quantity, operators: orderedOperators, metrics: numericMetrics, operands: ["number"] },
-    { property: price, operators: orderedOperators, metrics: numericMetrics, operands: ["text", "number"] },
-    { property: receivedAt, operators: orderedOperators, metrics: ["min", "max", "exactDistinct"], operands: ["text"] },
-    { property: active, operators: identityOperators, metrics: distinct, operands: ["boolean"] }
+    { property: name, operators: orderedOperators, metrics: distinct, operands: ["Text"] },
+    { property: quantity, operators: orderedOperators, metrics: numericMetrics, operands: ["Number"] },
+    { property: price, operators: orderedOperators, metrics: numericMetrics, operands: ["Text", "Number"] },
+    { property: receivedAt, operators: orderedOperators, metrics: ["Min", "Max", "ExactDistinct"], operands: ["Text"] },
+    { property: active, operators: identityOperators, metrics: distinct, operands: ["Boolean"] }
   ])("reports capabilities for $property", ({ property, operators, metrics, operands }) => {
     const definition = O.getOrThrow(ObjectType.ObjectType.property(item, property))
     expect(Filter.operatorsOf(definition.dataType)).toEqual(operators)
     expect(Filter.operandsOf(definition.dataType)).toEqual(operands)
     expect(Aggregation.metricsFor(definition.dataType)).toEqual(metrics)
-    expect(Aggregation.groupingsFor(definition.dataType)).toEqual(["exact"])
+    expect(Aggregation.groupingsFor(definition.dataType)).toEqual(["Exact"])
   })
 
   it("accepts exact grouping and numeric metrics and reports a sum over a string", () => {
@@ -92,7 +92,7 @@ describe("table query policies", () => {
       Aggregation.AggregateRequest.make({ aggregations: [Aggregation.sum(name)] }),
       item.properties
     )
-    expect(A.map(findings, (finding) => finding.type)).toEqual(["metricNotAllowed"])
+    expect(A.map(findings, (finding) => finding.type)).toEqual(["MetricNotAllowed"])
   })
 })
 
@@ -102,17 +102,17 @@ it.effect(
     const filter = Filter.not(Filter.eq(name, "Washer"))
     const encoded = yield* S.encodeEffect(Filter.ObjectFilter)(filter)
     expect(encoded).toEqual({
-      type: "not",
-      filter: { type: "eq", property: { type: "property", apiName: name }, value: "Washer" }
+      type: "Not",
+      filter: { type: "Eq", property: { type: "Property", apiName: name }, value: "Washer" }
     })
     const decoded = yield* S.decodeEffect(Filter.ObjectFilter)(encoded)
     expect(decoded).toEqual(filter)
 
     const ordering = Ordering.OrderByFields.make({
-      fields: [Ordering.PropertyOrdering.make({ property: name, direction: O.some("asc") })]
+      fields: [Ordering.PropertyOrdering.make({ property: name, direction: O.some("Asc") })]
     })
     const order = yield* S.encodeEffect(Ordering.OrderByFields)(ordering)
-    expect(order).toEqual({ type: "fields", fields: [{ property: name, direction: "asc" }] })
+    expect(order).toEqual({ type: "Fields", fields: [{ property: name, direction: "Asc" }] })
   })
 )
 

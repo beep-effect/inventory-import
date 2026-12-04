@@ -27,11 +27,11 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggrega
 // Property type -> metrics
 // -----------------------------------------------------------------------------
 
-const distinctCounts: ReadonlyArray<PropertyMetricKind> = ["exactDistinct"]
+const distinctCounts: ReadonlyArray<PropertyMetricKind> = ["ExactDistinct"]
 
-const temporalMetrics: ReadonlyArray<PropertyMetricKind> = ["min", "max", "exactDistinct"]
+const temporalMetrics: ReadonlyArray<PropertyMetricKind> = ["Min", "Max", "ExactDistinct"]
 
-const numericMetrics: ReadonlyArray<PropertyMetricKind> = ["sum", "avg", "min", "max", "exactDistinct"]
+const numericMetrics: ReadonlyArray<PropertyMetricKind> = ["Sum", "Avg", "Min", "Max", "ExactDistinct"]
 
 /**
  * The metrics that can be computed from a property of each type.
@@ -41,27 +41,27 @@ const numericMetrics: ReadonlyArray<PropertyMetricKind> = ["sum", "avg", "min", 
  * ```ts import.meta.vitest name="Look up the metrics of a type tag"
  * import { allowedMetrics } from "./index.ts"
  *
- * const facts = [allowedMetrics.timestamp, allowedMetrics.string]
- * facts // => [["min", "max", "exactDistinct"], ["exactDistinct"]]
+ * const facts = [allowedMetrics.Timestamp, allowedMetrics.String]
+ * facts // => [["Min", "Max", "ExactDistinct"], ["ExactDistinct"]]
  * ```
  *
  * @category policies
  * @since 0.0.0
  */
 export const allowedMetrics: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<PropertyMetricKind> } = {
-  boolean: distinctCounts,
-  byte: numericMetrics,
-  short: numericMetrics,
-  integer: numericMetrics,
-  long: numericMetrics,
-  float: numericMetrics,
-  double: numericMetrics,
-  decimal: numericMetrics,
-  string: distinctCounts,
-  date: temporalMetrics,
-  timestamp: temporalMetrics,
-  array: distinctCounts,
-  struct: distinctCounts
+  Boolean: distinctCounts,
+  Byte: numericMetrics,
+  Short: numericMetrics,
+  Integer: numericMetrics,
+  Long: numericMetrics,
+  Float: numericMetrics,
+  Double: numericMetrics,
+  Decimal: numericMetrics,
+  String: distinctCounts,
+  Date: temporalMetrics,
+  Timestamp: temporalMetrics,
+  Array: distinctCounts,
+  Struct: distinctCounts
 }
 
 /**
@@ -76,7 +76,7 @@ export const allowedMetrics: { readonly [Kind in PropertyTypeKind]: ReadonlyArra
  * import { ArrayType } from "../Property/index.ts"
  *
  * const scores = ArrayType.make({ elementType: IntegerType.make({}) })
- * const facts = [A.contains(metricsFor(scores), "sum"), A.contains(metricsFor(StringType.make({})), "sum")]
+ * const facts = [A.contains(metricsFor(scores), "Sum"), A.contains(metricsFor(StringType.make({})), "Sum")]
  * facts // => [true, false]
  * ```
  *
@@ -86,7 +86,7 @@ export const allowedMetrics: { readonly [Kind in PropertyTypeKind]: ReadonlyArra
 export const metricsFor = (type: PropertyType): ReadonlyArray<PropertyMetricKind> =>
   PropertyType.matchOrElse(
     type,
-    { array: ({ elementType }) => metricsFor(elementType) },
+    { Array: ({ elementType }) => metricsFor(elementType) },
     (other) => allowedMetrics[other.type]
   )
 
@@ -96,7 +96,7 @@ export const metricsFor = (type: PropertyType): ReadonlyArray<PropertyMetricKind
 
 const noGroupings = A.empty<GroupByKind>()
 
-const exactOnly: ReadonlyArray<GroupByKind> = ["exact"]
+const exactOnly: ReadonlyArray<GroupByKind> = ["Exact"]
 
 /**
  * The ways objects can be grouped by a property of each type.
@@ -105,19 +105,19 @@ const exactOnly: ReadonlyArray<GroupByKind> = ["exact"]
  * @since 0.0.0
  */
 export const allowedGroupings: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<GroupByKind> } = {
-  boolean: exactOnly,
-  byte: exactOnly,
-  short: exactOnly,
-  integer: exactOnly,
-  long: exactOnly,
-  float: exactOnly,
-  double: exactOnly,
-  decimal: exactOnly,
-  string: exactOnly,
-  date: exactOnly,
-  timestamp: exactOnly,
-  array: noGroupings,
-  struct: noGroupings
+  Boolean: exactOnly,
+  Byte: exactOnly,
+  Short: exactOnly,
+  Integer: exactOnly,
+  Long: exactOnly,
+  Float: exactOnly,
+  Double: exactOnly,
+  Decimal: exactOnly,
+  String: exactOnly,
+  Date: exactOnly,
+  Timestamp: exactOnly,
+  Array: noGroupings,
+  Struct: noGroupings
 }
 
 /**
@@ -131,7 +131,7 @@ export const allowedGroupings: { readonly [Kind in PropertyTypeKind]: ReadonlyAr
  * import { ArrayType } from "../Property/index.ts"
  *
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
- * groupingsFor(tags) // => ["exact"]
+ * groupingsFor(tags) // => ["Exact"]
  * ```
  *
  * @category projections
@@ -140,7 +140,7 @@ export const allowedGroupings: { readonly [Kind in PropertyTypeKind]: ReadonlyAr
 export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
   PropertyType.matchOrElse(
     type,
-    { array: ({ elementType }) => groupingsFor(elementType) },
+    { Array: ({ elementType }) => groupingsFor(elementType) },
     (other) => allowedGroupings[other.type]
   )
 
@@ -163,13 +163,13 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  *   numeric: () => "a number",
  *   sameAsProperty: () => "a value of the property's own type",
  * })
- * describe("sameAsProperty") // => "a value of the property's own type"
+ * describe("SameAsProperty") // => "a value of the property's own type"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const MetricResultKind = LiteralKit(["integer", "numeric", "sameAsProperty"]).pipe(
+export const MetricResultKind = LiteralKit(["Integer", "Numeric", "SameAsProperty"]).pipe(
   $I.annoteSchema("MetricResultKind", {
     description: "What kind of value a metric produces, relative to the property it reads."
   })
@@ -208,26 +208,26 @@ export declare namespace MetricResultKind {
  * import { metricResultKind } from "./index.ts"
  *
  * const facts = [metricResultKind.count, metricResultKind.avg, metricResultKind.max]
- * facts // => ["integer", "numeric", "sameAsProperty"]
+ * facts // => ["Integer", "Numeric", "SameAsProperty"]
  * ```
  *
  * @category policies
  * @since 0.0.0
  */
 export const metricResultKind: { readonly [Metric in AggregationKind]: MetricResultKind } = {
-  count: "integer",
-  sum: "numeric",
-  avg: "numeric",
-  min: "sameAsProperty",
-  max: "sameAsProperty",
-  exactDistinct: "integer"
+  Count: "Integer",
+  Sum: "Numeric",
+  Avg: "Numeric",
+  Min: "SameAsProperty",
+  Max: "SameAsProperty",
+  ExactDistinct: "Integer"
 }
 
 // -----------------------------------------------------------------------------
 // Violations
 // -----------------------------------------------------------------------------
 
-const AggregationViolationKind = LiteralKit(["unknownProperty", "metricNotAllowed", "groupingNotAllowed"])
+const AggregationViolationKind = LiteralKit(["UnknownProperty", "MetricNotAllowed", "GroupingNotAllowed"])
 
 /**
  * A metric or a grouping reads a property, or a struct field, that the object type does not declare.
@@ -237,7 +237,7 @@ const AggregationViolationKind = LiteralKit(["unknownProperty", "metricNotAllowe
  */
 export class UnknownAggregatedProperty extends S.Opaque<UnknownAggregatedProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("unknownProperty"),
+    type: S.tag("UnknownProperty"),
     operation: S.Union([PropertyMetricKind, GroupByKind]).annotateKey({
       description: "The metric or the grouping that reads the property."
     }),
@@ -263,7 +263,7 @@ export declare namespace UnknownAggregatedProperty {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "unknownProperty"
+    readonly type: "UnknownProperty"
     readonly operation: PropertyMetricKind.Encoded | GroupByKind.Encoded
     readonly property: PropertySelector.Encoded
   }
@@ -277,7 +277,7 @@ export declare namespace UnknownAggregatedProperty {
  */
 export class MetricNotAllowed extends S.Opaque<MetricNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("metricNotAllowed"),
+    type: S.tag("MetricNotAllowed"),
     metric: PropertyMetricKind.annotateKey({ description: "The offending metric." }),
     property: PropertySelector.annotateKey({ description: "Selector of the property the metric reads." }),
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of that property." }),
@@ -303,7 +303,7 @@ export declare namespace MetricNotAllowed {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "metricNotAllowed"
+    readonly type: "MetricNotAllowed"
     readonly metric: PropertyMetricKind.Encoded
     readonly property: PropertySelector.Encoded
     readonly propertyType: PropertyTypeKind.Encoded
@@ -319,7 +319,7 @@ export declare namespace MetricNotAllowed {
  */
 export class GroupingNotAllowed extends S.Opaque<GroupingNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("groupingNotAllowed"),
+    type: S.tag("GroupingNotAllowed"),
     grouping: GroupByKind.annotateKey({ description: "The offending way of grouping." }),
     property: PropertySelector.annotateKey({ description: "Selector of the property the grouping reads." }),
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of that property." }),
@@ -345,7 +345,7 @@ export declare namespace GroupingNotAllowed {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "groupingNotAllowed"
+    readonly type: "GroupingNotAllowed"
     readonly grouping: GroupByKind.Encoded
     readonly property: PropertySelector.Encoded
     readonly propertyType: PropertyTypeKind.Encoded
@@ -370,10 +370,10 @@ export declare namespace GroupingNotAllowed {
  *   durationUnitNotAllowed: ({ unit, propertyType }) => `a ${propertyType} has no ${unit}`,
  * })
  * const violation = MetricNotAllowed.make({
- *   metric: "sum",
+ *   metric: "Sum",
  *   property: PropertyByName.make({ apiName: PropertyApiName.make("fullName") }),
- *   propertyType: "string",
- *   allowed: ["exactDistinct"],
+ *   propertyType: "String",
+ *   allowed: ["ExactDistinct"],
  * })
  * explain(violation) // => "sum does not apply to string"
  * ```
@@ -422,9 +422,9 @@ type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
 
 // An array is aggregated and grouped by its elements, so the tag that decides is the innermost element's.
 const decidingKind = (type: PropertyType): PropertyTypeKind =>
-  PropertyType.matchOrElse(type, { array: ({ elementType }) => decidingKind(elementType) }, (other) => other.type)
+  PropertyType.matchOrElse(type, { Array: ({ elementType }) => decidingKind(elementType) }, (other) => other.type)
 
-type PropertyMetric = Exclude<Aggregation, { readonly type: "count" }>
+type PropertyMetric = Exclude<Aggregation, { readonly type: "Count" }>
 
 const checkMetric =
   (properties: PropertyTable) =>
@@ -470,7 +470,7 @@ const checkGrouping =
       )
     })
 
-const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Aggregation.guards.count(metric)
+const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Aggregation.guards.Count(metric)
 
 /**
  * Checks the metrics and groupings of a request against the properties of an object type and returns every violation.

@@ -5,7 +5,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.values")
 
 /**
- * Every `type` tag used by any ontology type descriptor.
+ * Every `type` tag used by the table.
  *
  * **Example** (Derive a universe from the master vocabulary)
  *
@@ -13,26 +13,26 @@ const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.v
  * import { DataTypeKind, PropertyTypeKind } from "./index.ts"
  *
  * const sizes = [DataTypeKind.literals.length, PropertyTypeKind.literals.length]
- * sizes // => [44, 22]
+ * sizes // => [13, 13]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export const DataTypeKind = LiteralKit([
-  "boolean",
-  "byte",
-  "short",
-  "integer",
-  "long",
-  "float",
-  "double",
-  "decimal",
-  "string",
-  "date",
-  "timestamp",
-  "array",
-  "struct"
+  "Boolean",
+  "Byte",
+  "Short",
+  "Integer",
+  "Long",
+  "Float",
+  "Double",
+  "Decimal",
+  "String",
+  "Date",
+  "Timestamp",
+  "Array",
+  "Struct"
 ]).pipe(
   $I.annoteSchema("DataTypeKind", {
     description: "Every type tag used by any ontology type descriptor, across all five type universes."
@@ -70,38 +70,23 @@ export declare namespace DataTypeKind {
 /**
  * Tags a property of an object type may have.
  *
- * **Example** (Find the tags only a property can carry)
- *
- * ```ts import.meta.vitest name="Find the tags only a property can carry"
- * import * as A from "effect/Array"
- * import {
- *   ActionParameterTypeKind,
- *   PropertyTypeKind,
- *   QueryDataTypeKind,
- * } from "./index.ts"
- *
- * const passedToCode = A.union(ActionParameterTypeKind.literals, QueryDataTypeKind.literals)
- * const propertyOnly = A.difference(PropertyTypeKind.literals, passedToCode)
- * propertyOnly // => ["byte", "short", "cipherText", "geopoint", "geotimeSeriesReference", "timeseries"]
- * ```
- *
  * @category models
  * @since 0.0.0
  */
 export const PropertyTypeKind = DataTypeKind.pick([
-  "boolean",
-  "byte",
-  "short",
-  "integer",
-  "long",
-  "float",
-  "double",
-  "decimal",
-  "string",
-  "date",
-  "timestamp",
-  "array",
-  "struct"
+  "Boolean",
+  "Byte",
+  "Short",
+  "Integer",
+  "Long",
+  "Float",
+  "Double",
+  "Decimal",
+  "String",
+  "Date",
+  "Timestamp",
+  "Array",
+  "Struct"
 ]).pipe(
   $I.annoteSchema("PropertyTypeKind", {
     description: "Type tags a property of an object type may have."
@@ -139,19 +124,19 @@ export declare namespace PropertyTypeKind {
  * @since 0.0.0
  */
 export const ValueTypeKind = DataTypeKind.pick([
-  "boolean",
-  "byte",
-  "short",
-  "integer",
-  "long",
-  "float",
-  "double",
-  "decimal",
-  "string",
-  "date",
-  "timestamp",
-  "array",
-  "struct"
+  "Boolean",
+  "Byte",
+  "Short",
+  "Integer",
+  "Long",
+  "Float",
+  "Double",
+  "Decimal",
+  "String",
+  "Date",
+  "Timestamp",
+  "Array",
+  "Struct"
 ]).pipe(
   $I.annoteSchema("ValueTypeKind", {
     description: "Type tags a value type may be built from."
@@ -201,13 +186,13 @@ export declare namespace ValueTypeKind {
  *   decimal: () => true,
  * })
  * const beyondJsonNumbers = A.filter(NumericKind.literals, travelsAsText)
- * beyondJsonNumbers // => ["long", "decimal"]
+ * beyondJsonNumbers // => ["Long", "Decimal"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const NumericKind = DataTypeKind.pick(["byte", "short", "integer", "long", "float", "double", "decimal"]).pipe(
+export const NumericKind = DataTypeKind.pick(["Byte", "Short", "Integer", "Long", "Float", "Double", "Decimal"]).pipe(
   $I.annoteSchema("NumericKind", {
     description: "Type tags whose values are numbers for arithmetic, range comparison and numeric aggregation."
   })
@@ -247,14 +232,14 @@ export declare namespace NumericKind {
  * import { TemporalKind } from "./index.ts"
  *
  * const isTemporal = S.is(TemporalKind)
- * const verdicts = [isTemporal("date"), isTemporal("timestamp"), isTemporal("datetime")]
+ * const verdicts = [isTemporal("Date"), isTemporal("Timestamp"), isTemporal("datetime")]
  * verdicts // => [true, true, false]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const TemporalKind = DataTypeKind.pick(["date", "timestamp"]).pipe(
+export const TemporalKind = DataTypeKind.pick(["Date", "Timestamp"]).pipe(
   $I.annoteSchema("TemporalKind", {
     description: "Type tags whose values are points in time: a calendar date or an instant."
   })
@@ -301,22 +286,22 @@ export declare namespace TemporalKind {
  * import { NumericKind, PrimaryKeyKind } from "./index.ts"
  *
  * const neverKeys = A.difference(NumericKind.literals, PrimaryKeyKind.literals)
- * neverKeys // => ["float", "decimal"]
+ * neverKeys // => ["Float", "Decimal"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export const PrimaryKeyKind = DataTypeKind.pick([
-  "string",
-  "integer",
-  "long",
-  "short",
-  "byte",
-  "double",
-  "boolean",
-  "date",
-  "timestamp"
+  "String",
+  "Integer",
+  "Long",
+  "Short",
+  "Byte",
+  "Double",
+  "Boolean",
+  "Date",
+  "Timestamp"
 ]).pipe(
   $I.annoteSchema("PrimaryKeyKind", {
     description: "Type tags a primary key property may have."
@@ -368,24 +353,24 @@ export declare namespace PrimaryKeyKind {
  * import { PropertyTypeKind, SharedValueKind } from "./index.ts"
  *
  * const ownRows = A.difference(PropertyTypeKind.literals, SharedValueKind.literals)
- * ownRows // => ["attachment", "geopoint", "geotimeSeriesReference", "timeseries", "vector", "array", "struct"]
+ * ownRows // => ["Array", "Struct"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export const SharedValueKind = DataTypeKind.pick([
-  "boolean",
-  "byte",
-  "short",
-  "integer",
-  "long",
-  "float",
-  "double",
-  "decimal",
-  "string",
-  "date",
-  "timestamp"
+  "Boolean",
+  "Byte",
+  "Short",
+  "Integer",
+  "Long",
+  "Float",
+  "Double",
+  "Decimal",
+  "String",
+  "Date",
+  "Timestamp"
 ]).pipe(
   $I.annoteSchema("SharedValueKind", {
     description: "Type tags whose values every universe that has the tag reads with the same codec."

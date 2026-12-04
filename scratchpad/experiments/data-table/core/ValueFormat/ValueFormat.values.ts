@@ -37,13 +37,13 @@ const $I = $ScratchpadId.create("experiments/data-table/core/ValueFormat/ValueFo
  * import { ValueFormatKind } from "./index.ts"
  *
  * const kinds = ValueFormatKind.literals
- * kinds // => ["number", "timestamp", "date", "boolean", "knownType"]
+ * kinds // => ["Number", "Timestamp", "Date", "Boolean", "KnownType"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const ValueFormatKind = LiteralKit(["number", "timestamp", "date", "boolean", "knownType"]).pipe(
+export const ValueFormatKind = LiteralKit(["Number", "Timestamp", "Date", "Boolean", "KnownType"]).pipe(
   $I.annoteSchema("ValueFormatKind", {
     description: "The kinds of value a display-formatting rule can print."
   })
@@ -81,24 +81,24 @@ export declare namespace ValueFormatKind {
  * ```ts import.meta.vitest name="Pick the number formats that carry a unit"
  * import { NumberFormatKind } from "./index.ts"
  *
- * const UnitKind = NumberFormatKind.pick(["currency", "standardUnit", "customUnit"])
+ * const UnitKind = NumberFormatKind.pick(["Currency", "StandardUnit", "CustomUnit"])
  * const kinds = UnitKind.literals
- * kinds // => ["currency", "standardUnit", "customUnit"]
+ * kinds // => ["Currency", "StandardUnit", "CustomUnit"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export const NumberFormatKind = LiteralKit([
-  "standard",
-  "fixedValues",
-  "currency",
-  "standardUnit",
-  "customUnit",
-  "affix",
-  "duration",
-  "scale",
-  "ratio"
+  "Standard",
+  "FixedValues",
+  "Currency",
+  "StandardUnit",
+  "CustomUnit",
+  "Affix",
+  "Duration",
+  "Scale",
+  "Ratio"
 ]).pipe(
   $I.annoteSchema("NumberFormatKind", {
     description: "The ways a number can be printed: plain, labelled, with a unit, as a duration, scaled or as a ratio."
@@ -149,14 +149,14 @@ export declare namespace NumberFormatKind {
  * import * as S from "effect/Schema"
  * import { NumberNotation } from "./index.ts"
  *
- * const notation = await Effect.runPromise(S.decodeEffect(NumberNotation)("SCIENTIFIC"))
- * notation // => "scientific"
+ * const notation = await Effect.runPromise(S.decodeEffect(NumberNotation)("Scientific"))
+ * notation // => "Scientific"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const NumberNotation = LiteralKit(["standard", "scientific", "engineering", "compact"]).pipe(
+export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
   $I.annoteSchema("NumberNotation", {
     description: "How the magnitude of a number is written: in full, with an exponent or abbreviated."
   })
@@ -201,9 +201,9 @@ export declare namespace NumberNotation {
  * import { NumberRoundingMode } from "./index.ts"
  *
  * const round = NumberRoundingMode.match({
- *   ceil: () => Math.ceil,
- *   floor: () => Math.floor,
- *   roundClosest: () => Math.round,
+ *   Ceil: () => Math.ceil,
+ *   Floor: () => Math.floor,
+ *   RoundClosest: () => Math.round,
  * })
  * const rounded = A.map(NumberRoundingMode.Pairs, ([, mode]) => round(mode)(2.5))
  * rounded // => [3, 2, 3]
@@ -212,7 +212,7 @@ export declare namespace NumberNotation {
  * @category models
  * @since 0.0.0
  */
-export const NumberRoundingMode = LiteralKit(["ceil", "floor", "roundClosest"]).pipe(
+export const NumberRoundingMode = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
   $I.annoteSchema("NumberRoundingMode", {
     description: "Which way a number is rounded when it has more digits than the format shows."
   })
@@ -258,14 +258,14 @@ export declare namespace NumberRoundingMode {
  * import * as S from "effect/Schema"
  * import { CurrencyStyle } from "./index.ts"
  *
- * const style = await Effect.runPromise(S.decodeEffect(CurrencyStyle)("COMPACT"))
- * style // => "compact"
+ * const style = await Effect.runPromise(S.decodeEffect(CurrencyStyle)("Compact"))
+ * style // => "Compact"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const CurrencyStyle = LiteralKit(["standard", "compact"]).pipe(
+export const CurrencyStyle = LiteralKit(["Standard", "Compact"]).pipe(
   $I.annoteSchema("CurrencyStyle", {
     description: "How a currency amount is abbreviated: written in full or compacted."
   })
@@ -309,18 +309,18 @@ export declare namespace CurrencyStyle {
  * import { NumberScale } from "./index.ts"
  *
  * const divisorOf = NumberScale.match({
- *   thousands: () => 1e3,
- *   millions: () => 1e6,
- *   billions: () => 1e9,
+ *   Thousands: () => 1e3,
+ *   Millions: () => 1e6,
+ *   Billions: () => 1e9,
  * })
- * const scaled = 1500 / divisorOf("thousands")
+ * const scaled = 1500 / divisorOf("Thousands")
  * scaled // => 1.5
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const NumberScale = LiteralKit(["thousands", "millions", "billions"]).pipe(
+export const NumberScale = LiteralKit(["Thousands", "Millions", "Billions"]).pipe(
   $I.annoteSchema("NumberScale", {
     description: "Power of ten a number is divided by before it is printed with a magnitude suffix."
   })
@@ -365,9 +365,9 @@ export declare namespace NumberScale {
  * import { NumberRatio } from "./index.ts"
  *
  * const multiplierOf = NumberRatio.match({
- *   percentage: () => 100,
- *   perMille: () => 1000,
- *   basisPoints: () => 10000,
+ *   Percentage: () => 100,
+ *   PerMille: () => 1000,
+ *   BasisPoints: () => 10000,
  * })
  * const multipliers = A.map(NumberRatio.Pairs, ([, ratio]) => multiplierOf(ratio))
  * multipliers // => [100, 1000, 10000]
@@ -376,7 +376,7 @@ export declare namespace NumberScale {
  * @category models
  * @since 0.0.0
  */
-export const NumberRatio = LiteralKit(["percentage", "perMille", "basisPoints"]).pipe(
+export const NumberRatio = LiteralKit(["Percentage", "PerMille", "BasisPoints"]).pipe(
   $I.annoteSchema("NumberRatio", {
     description: "Proportion a fraction is printed as: per hundred, per thousand or per ten thousand."
   })
@@ -420,14 +420,14 @@ export declare namespace NumberRatio {
  * import * as S from "effect/Schema"
  * import { DurationPrecision } from "./index.ts"
  *
- * const precision = await Effect.runPromise(S.decodeEffect(DurationPrecision)("MINUTES"))
- * precision // => "minutes"
+ * const precision = await Effect.runPromise(S.decodeEffect(DurationPrecision)("Minutes"))
+ * precision // => "Minutes"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const DurationPrecision = LiteralKit(["days", "hours", "minutes", "seconds", "auto"]).pipe(
+export const DurationPrecision = LiteralKit(["Days", "Hours", "Minutes", "Seconds", "Auto"]).pipe(
   $I.annoteSchema("DurationPrecision", {
     description: "Finest unit a printed duration may show, or `auto` to leave the choice to the platform."
   })
@@ -465,15 +465,15 @@ export declare namespace DurationPrecision {
  * ```ts import.meta.vitest name="Convert a stored duration to milliseconds"
  * import { DurationInputUnit } from "./index.ts"
  *
- * const millisPer = DurationInputUnit.match({ seconds: () => 1000, milliseconds: () => 1 })
- * const millis = 90 * millisPer("seconds")
+ * const millisPer = DurationInputUnit.match({ Seconds: () => 1000, Milliseconds: () => 1 })
+ * const millis = 90 * millisPer("Seconds")
  * millis // => 90000
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const DurationInputUnit = LiteralKit(["seconds", "milliseconds"]).pipe(
+export const DurationInputUnit = LiteralKit(["Seconds", "Milliseconds"]).pipe(
   $I.annoteSchema("DurationInputUnit", {
     description: "Unit the stored number of a duration property is counted in."
   })
@@ -527,13 +527,13 @@ export declare namespace DurationInputUnit {
  * @since 0.0.0
  */
 export const DatetimePreset = LiteralKit([
-  "dateFormatRelativeToNow",
-  "dateFormatDate",
-  "dateFormatYearAndMonth",
-  "dateFormatDateTime",
-  "dateFormatDateTimeShort",
-  "dateFormatTime",
-  "dateFormatIsoInstant"
+  "DateFormatRelativeToNow",
+  "DateFormatDate",
+  "DateFormatYearAndMonth",
+  "DateFormatDateTime",
+  "DateFormatDateTimeShort",
+  "DateFormatTime",
+  "DateFormatIsoInstant"
 ]).pipe(
   $I.annoteSchema("DatetimePreset", {
     description: "Predefined, locale-aware ways to print a calendar date or an instant."
@@ -581,7 +581,7 @@ export declare namespace DatetimePreset {
  * @category models
  * @since 0.0.0
  */
-export const KnownType = LiteralKit(["userOrGroupId", "resourceRid", "artifactGid"]).pipe(
+export const KnownType = LiteralKit(["UserOrGroupId", "ResourceRid", "ArtifactGid"]).pipe(
   $I.annoteSchema("KnownType", {
     description: "Kind of platform identifier a string property holds: a user or group, a resource or an artifact."
   })

@@ -157,7 +157,7 @@ export declare namespace ValueTypeVersion {
  * @since 0.0.0
  */
 export class ValueTypeDecimal extends S.Opaque<ValueTypeDecimal, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("decimal") }).pipe(
+  S.Struct({ type: S.tag("Decimal") }).pipe(
     $I.annoteSchema("ValueTypeDecimal", {
       description: "Base type of an arbitrary-precision decimal, with no precision or scale of its own."
     })
@@ -178,7 +178,7 @@ export declare namespace ValueTypeDecimal {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "decimal"
+    readonly type: "Decimal"
   }
 }
 
@@ -190,7 +190,7 @@ export declare namespace ValueTypeDecimal {
  */
 export class ValueTypeArray extends S.Opaque<ValueTypeArray, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("array"),
+    type: S.tag("Array"),
     elementType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Base type of every element, when the platform states it." })
@@ -212,7 +212,7 @@ export declare namespace ValueTypeArray {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "array"
+    readonly type: "Array"
     readonly subType?: ValueTypeFieldType.Encoded
   }
 }
@@ -267,7 +267,7 @@ export declare namespace ValueTypeStructField {
  */
 export class ValueTypeStruct extends S.Opaque<ValueTypeStruct, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("struct"),
+    type: S.tag("Struct"),
     fields: S.Array(ValueTypeStructField)
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Fields of the struct, in declaration order." })
@@ -292,7 +292,7 @@ export declare namespace ValueTypeStruct {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "struct"
+    readonly type: "Struct"
     readonly fields: ReadonlyArray<ValueTypeStructField.Encoded>
   }
 }
@@ -314,9 +314,9 @@ export declare namespace ValueTypeStruct {
  * import { StringType } from "../DataType/index.ts"
  * import { ValueTypeArray, ValueTypeFieldType } from "./index.ts"
  *
- * const isComposite = ValueTypeFieldType.isAnyOf(["array", "map", "struct", "union", "optional"])
+ * const isComposite = ValueTypeFieldType.isAnyOf(["Array", "Struct"])
  * const tags = ValueTypeArray.make({ elementType: O.some(StringType.make({})) })
- * const verdicts = [isComposite(tags), isComposite(StringType.make({})), ValueTypeFieldType.guards.array(tags)]
+ * const verdicts = [isComposite(tags), isComposite(StringType.make({})), ValueTypeFieldType.guards.Array(tags)]
  * verdicts // => [true, false, true]
  * ```
  *
@@ -409,13 +409,13 @@ export declare namespace ValueTypeFieldType {
  * import { ValueTypeConstraintKind } from "./index.ts"
  *
  * const kinds = ValueTypeConstraintKind.literals
- * kinds // => ["struct", "regex", "array", "length", "range", "enum"]
+ * kinds // => ["Struct", "Regex", "Array", "Length", "Range", "Enum"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const ValueTypeConstraintKind = LiteralKit(["struct", "regex", "array", "length", "range", "enum"]).pipe(
+export const ValueTypeConstraintKind = LiteralKit(["Struct", "Regex", "Array", "Length", "Range", "Enum"]).pipe(
   $I.annoteSchema("ValueTypeConstraintKind", {
     description: "The kinds of rule a value type can place on its base type."
   })
@@ -458,7 +458,7 @@ export declare namespace ValueTypeConstraintKind {
  */
 export class StructConstraint extends S.Opaque<StructConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("struct"),
+    type: S.tag("Struct"),
     properties: S.Record(PropertyApiName, ValueTypeApiName).annotateKey({
       description: "Value type each named field must conform to."
     })
@@ -483,7 +483,7 @@ export declare namespace StructConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "struct"
+    readonly type: "Struct"
     readonly properties: R.ReadonlyRecord<PropertyApiName.Encoded, ValueTypeApiName.Encoded>
   }
 }
@@ -496,7 +496,7 @@ export declare namespace StructConstraint {
  */
 export class RegexConstraint extends S.Opaque<RegexConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("regex"),
+    type: S.tag("Regex"),
     pattern: S.String.annotateKey({ description: "Regular expression the text is tested against." }),
     partialMatch: S.Boolean.annotateKey({
       description: "Whether a match anywhere in the text is enough; otherwise the whole text must match."
@@ -522,7 +522,7 @@ export declare namespace RegexConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "regex"
+    readonly type: "Regex"
     readonly pattern: string
     readonly partialMatch: boolean
   }
@@ -536,7 +536,7 @@ export declare namespace RegexConstraint {
  */
 export class ArrayConstraint extends S.Opaque<ArrayConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("array"),
+    type: S.tag("Array"),
     minimumSize: S.OptionFromOptionalKey(S.Natural).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Fewest elements the list may hold, inclusive." })
@@ -574,7 +574,7 @@ export declare namespace ArrayConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "array"
+    readonly type: "Array"
     readonly minimumSize?: number
     readonly maximumSize?: number
     readonly uniqueValues: boolean
@@ -596,7 +596,7 @@ export declare namespace ArrayConstraint {
  * const wire = await Effect.runPromise(
  *   Effect.all([encode(LengthConstraint.atLeast(1)), encode(LengthConstraint.exactly(2))])
  * )
- * wire // => [{ type: "length", minimumLength: 1 }, { type: "length", minimumLength: 2, maximumLength: 2 }]
+ * wire // => [{ type: "Length", minimumLength: 1 }, { type: "Length", minimumLength: 2, maximumLength: 2 }]
  * ```
  *
  * @category models
@@ -604,7 +604,7 @@ export declare namespace ArrayConstraint {
  */
 export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("length"),
+    type: S.tag("Length"),
     minimumLength: S.OptionFromOptionalKey(S.Natural).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Shortest length a value may have, inclusive." })
@@ -674,7 +674,7 @@ export declare namespace LengthConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "length"
+    readonly type: "Length"
     readonly minimumLength?: number
     readonly maximumLength?: number
   }
@@ -702,7 +702,7 @@ export declare namespace LengthConstraint {
  * const wire = await Effect.runPromise(
  *   Effect.all([encode(ValueRangeConstraint.atLeast(0)), encode(ValueRangeConstraint.between("2020", "2029"))])
  * )
- * wire // => [{ type: "range", minimumValue: 0 }, { type: "range", minimumValue: "2020", maximumValue: "2029" }]
+ * wire // => [{ type: "Range", minimumValue: 0 }, { type: "Range", minimumValue: "2020", maximumValue: "2029" }]
  * ```
  *
  * @invariant At least one of the two bounds is present.
@@ -711,7 +711,7 @@ export declare namespace LengthConstraint {
  */
 export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("range"),
+    type: S.tag("Range"),
     minimumValue: S.OptionFromOptionalKey(ScalarValue).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Smallest value allowed, inclusive." })
@@ -783,7 +783,7 @@ export declare namespace ValueRangeConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "range"
+    readonly type: "Range"
     readonly minimumValue?: ScalarValue.Encoded
     readonly maximumValue?: ScalarValue.Encoded
   }
@@ -803,7 +803,7 @@ export declare namespace ValueRangeConstraint {
  */
 export class EnumConstraint extends S.Opaque<EnumConstraint, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("enum"),
+    type: S.tag("Enum"),
     options: ScalarValue.pipe(
       S.OptionFromNullOr,
       S.Array,
@@ -826,7 +826,7 @@ export declare namespace EnumConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "enum"
+    readonly type: "Enum"
     readonly options: ReadonlyArray<ScalarValue.Encoded | null>
   }
 }
@@ -915,7 +915,7 @@ export declare namespace ValueTypeConstraint {
  *   constraints: [LengthConstraint.atMost(254), RegexConstraint.make({ pattern: "^.+@.+$", partialMatch: false })],
  * })
  * const summary = [emailAddress.fieldType.type, emailAddress.constraints.length, O.isNone(emailAddress.status)]
- * summary // => ["string", 2, true]
+ * summary // => ["String", 2, true]
  * ```
  *
  * @category models

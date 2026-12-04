@@ -22,14 +22,14 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Ordering/Ordering.m
  * ```ts import.meta.vitest name="Flip a sort direction"
  * import { SortDirection } from "./index.ts"
  *
- * const flip = SortDirection.match({ asc: () => SortDirection.Enum.desc, desc: () => SortDirection.Enum.asc })
- * flip("asc") // => "desc"
+ * const flip = SortDirection.match({ Asc: () => SortDirection.Enum.Desc, Desc: () => SortDirection.Enum.Asc })
+ * flip("Asc") // => "Desc"
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const SortDirection = LiteralKit(["asc", "desc"]).pipe(
+export const SortDirection = LiteralKit(["Asc", "Desc"]).pipe(
   $I.annoteSchema("SortDirection", {
     description: "Direction of a sort over a property: smallest first or largest first."
   })
@@ -106,7 +106,7 @@ export declare namespace PropertyOrdering {
  */
 export class OrderByFields extends S.Opaque<OrderByFields, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("fields"),
+    type: S.tag("Fields"),
     fields: S.Array(PropertyOrdering).annotateKey({ description: "Sort keys, most significant first." })
   }).pipe(
     $I.annoteSchema("OrderByFields", {
@@ -129,7 +129,7 @@ export declare namespace OrderByFields {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "fields"
+    readonly type: "Fields"
     readonly fields: ReadonlyArray<PropertyOrdering.Encoded>
   }
 }

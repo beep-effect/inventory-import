@@ -35,7 +35,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggrega
  * @category models
  * @since 0.0.0
  */
-export const OrderDirection = LiteralKit(["asc", "desc"]).pipe(
+export const OrderDirection = LiteralKit(["Asc", "Desc"]).pipe(
   $I.annoteSchema("OrderDirection", {
     description: "Direction in which result groups are sorted by a metric: smallest first or largest first."
   })
@@ -74,13 +74,13 @@ export declare namespace OrderDirection {
  * import { AggregationKind, PropertyMetricKind } from "./index.ts"
  *
  * const sizes = [AggregationKind.literals.length, PropertyMetricKind.literals.length]
- * sizes // => [8, 7]
+ * sizes // => [6, 5]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const AggregationKind = LiteralKit(["count", "sum", "avg", "min", "max", "exactDistinct"]).pipe(
+export const AggregationKind = LiteralKit(["Count", "Sum", "Avg", "Min", "Max", "ExactDistinct"]).pipe(
   $I.annoteSchema("AggregationKind", {
     description: "Every metric an aggregation can compute over a set of objects."
   })
@@ -120,14 +120,14 @@ export declare namespace AggregationKind {
  * import { PropertyMetricKind } from "./index.ts"
  *
  * const isPropertyMetric = S.is(PropertyMetricKind)
- * const verdicts = [isPropertyMetric("avg"), isPropertyMetric("count")]
+ * const verdicts = [isPropertyMetric("Avg"), isPropertyMetric("Count")]
  * verdicts // => [true, false]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const PropertyMetricKind = AggregationKind.omit(["count"]).pipe(
+export const PropertyMetricKind = AggregationKind.omit(["Count"]).pipe(
   $I.annoteSchema("PropertyMetricKind", {
     description: "Metrics computed from the values of one property, as opposed to counting objects."
   })
@@ -163,7 +163,7 @@ export declare namespace PropertyMetricKind {
  * @category models
  * @since 0.0.0
  */
-export const GroupByKind = LiteralKit(["exact"]).pipe(
+export const GroupByKind = LiteralKit(["Exact"]).pipe(
   $I.annoteSchema("GroupByKind", {
     description: "Every way to divide objects into groups before aggregating them."
   })
@@ -305,7 +305,7 @@ const propertyMetric = <const Tag extends PropertyMetricKind>(tag: Tag) =>
  * @since 0.0.0
  */
 export class CountAggregation extends S.Opaque<CountAggregation, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("count"), ...metricFields }).pipe(
+  S.Struct({ type: S.tag("Count"), ...metricFields }).pipe(
     $I.annoteSchema("CountAggregation", { description: "Counts the objects in each group." })
   )
 ) {}
@@ -324,7 +324,7 @@ export declare namespace CountAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "count"
+    readonly type: "Count"
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
   }
@@ -337,7 +337,7 @@ export declare namespace CountAggregation {
  * @since 0.0.0
  */
 export class SumAggregation extends S.Opaque<SumAggregation, { readonly brand: unique symbol }>()(
-  propertyMetric("sum").pipe(
+  propertyMetric("Sum").pipe(
     $I.annoteSchema("SumAggregation", { description: "Adds up a numeric property over each group." })
   )
 ) {}
@@ -356,7 +356,7 @@ export declare namespace SumAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "sum"
+    readonly type: "Sum"
     readonly property: PropertySelector.Encoded
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
@@ -370,7 +370,7 @@ export declare namespace SumAggregation {
  * @since 0.0.0
  */
 export class AverageAggregation extends S.Opaque<AverageAggregation, { readonly brand: unique symbol }>()(
-  propertyMetric("avg").pipe(
+  propertyMetric("Avg").pipe(
     $I.annoteSchema("AverageAggregation", { description: "Averages a numeric property over each group." })
   )
 ) {}
@@ -389,7 +389,7 @@ export declare namespace AverageAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "avg"
+    readonly type: "Avg"
     readonly property: PropertySelector.Encoded
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
@@ -403,7 +403,7 @@ export declare namespace AverageAggregation {
  * @since 0.0.0
  */
 export class MinAggregation extends S.Opaque<MinAggregation, { readonly brand: unique symbol }>()(
-  propertyMetric("min").pipe(
+  propertyMetric("Min").pipe(
     $I.annoteSchema("MinAggregation", { description: "Takes the smallest value of a property in each group." })
   )
 ) {}
@@ -422,7 +422,7 @@ export declare namespace MinAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "min"
+    readonly type: "Min"
     readonly property: PropertySelector.Encoded
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
@@ -436,7 +436,7 @@ export declare namespace MinAggregation {
  * @since 0.0.0
  */
 export class MaxAggregation extends S.Opaque<MaxAggregation, { readonly brand: unique symbol }>()(
-  propertyMetric("max").pipe(
+  propertyMetric("Max").pipe(
     $I.annoteSchema("MaxAggregation", { description: "Takes the largest value of a property in each group." })
   )
 ) {}
@@ -455,7 +455,7 @@ export declare namespace MaxAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "max"
+    readonly type: "Max"
     readonly property: PropertySelector.Encoded
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
@@ -472,7 +472,7 @@ export declare namespace MaxAggregation {
  * @since 0.0.0
  */
 export class ExactDistinctAggregation extends S.Opaque<ExactDistinctAggregation, { readonly brand: unique symbol }>()(
-  propertyMetric("exactDistinct").pipe(
+  propertyMetric("ExactDistinct").pipe(
     $I.annoteSchema("ExactDistinctAggregation", {
       description: "Counts exactly how many distinct values a property takes in each group."
     })
@@ -493,7 +493,7 @@ export declare namespace ExactDistinctAggregation {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "exactDistinct"
+    readonly type: "ExactDistinct"
     readonly property: PropertySelector.Encoded
     readonly name?: MetricName.Encoded
     readonly direction?: OrderDirection.Encoded
@@ -637,7 +637,7 @@ const exactFields = {
  * @since 0.0.0
  */
 export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("exact"), property: propertyField, ...exactFields })
+  S.Struct({ type: S.tag("Exact"), property: propertyField, ...exactFields })
     .check(
       S.makeFilter(
         ({ defaultValue, includeNullValues }) => O.isNone(defaultValue) || !O.contains(includeNullValues, true),
@@ -665,7 +665,7 @@ export declare namespace ExactGrouping {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "exact"
+    readonly type: "Exact"
     readonly property: PropertySelector.Encoded
     readonly maxGroupCount?: number
     readonly defaultValue?: GroupDefaultValue.Encoded
@@ -716,7 +716,7 @@ const ordersTheResult = (aggregations: ReadonlyArray<Aggregation>): boolean =>
   A.some(aggregations, (aggregation) => O.isSome(aggregation.direction))
 
 const keepsNullGroup = GroupBy.match({
-  exact: ({ includeNullValues }) => O.contains(includeNullValues, true)
+  Exact: ({ includeNullValues }) => O.contains(includeNullValues, true)
 })
 
 /**
@@ -751,7 +751,7 @@ const keepsNullGroup = GroupBy.match({
  * }).check(AggregationOrderingChecks)
  * const byTeam = exact(PropertyApiName.make("team"), {})
  * const byOffice = exact(PropertyApiName.make("office"), {})
- * const largestFirst = ordered(count(), "desc")
+ * const largestFirst = ordered(count(), "Desc")
  * const isEnvelope = S.is(Envelope)
  * const verdicts = [
  *   isEnvelope({ aggregations: [largestFirst], groupBy: [byTeam], objectSet: null }),
@@ -961,7 +961,7 @@ export declare namespace AggregateResponse {
 // Metric keys and the regrouped view of a row
 // -----------------------------------------------------------------------------
 
-const MetricKeyKind = LiteralKit(["count", "property"])
+const MetricKeyKind = LiteralKit(["Count", "Property"])
 
 /**
  * Identifies the object count among a row's metrics.
@@ -970,7 +970,7 @@ const MetricKeyKind = LiteralKit(["count", "property"])
  * @since 0.0.0
  */
 export class CountKey extends S.Opaque<CountKey, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("count") }).pipe(
+  S.Struct({ type: S.tag("Count") }).pipe(
     $I.annoteSchema("CountKey", { description: "Identifies the object count among a row's metrics." })
   )
 ) {}
@@ -989,7 +989,7 @@ export declare namespace CountKey {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "count"
+    readonly type: "Count"
   }
 }
 
@@ -1001,7 +1001,7 @@ export declare namespace CountKey {
  */
 export class PropertyMetricKey extends S.Opaque<PropertyMetricKey, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.tag("property"),
+    type: S.tag("Property"),
     property: PropertyApiName.annotateKey({ description: "The property the metric was computed from." }),
     metric: PropertyMetricKind.annotateKey({ description: "Which metric of the property." })
   }).pipe(
@@ -1025,7 +1025,7 @@ export declare namespace PropertyMetricKey {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "property"
+    readonly type: "Property"
     readonly property: PropertyApiName.Encoded
     readonly metric: PropertyMetricKind.Encoded
   }
@@ -1041,10 +1041,10 @@ export declare namespace PropertyMetricKey {
  * import { PropertyApiName } from "../Identifier/index.ts"
  *
  * const describe = MetricKey.match({
- *   count: () => "number of objects",
- *   property: ({ property, metric }) => `${metric} of ${property}`,
+ *   Count: () => "number of objects",
+ *   Property: ({ property, metric }) => `${metric} of ${property}`,
  * })
- * const key = PropertyMetricKey.make({ property: PropertyApiName.make("salary"), metric: "avg" })
+ * const key = PropertyMetricKey.make({ property: PropertyApiName.make("salary"), metric: "Avg" })
  * describe(key) // => "avg of salary"
  * ```
  *
@@ -1117,11 +1117,11 @@ export declare namespace PropertyMetricValues {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly sum?: typeof S.Json.Encoded
-    readonly avg?: typeof S.Json.Encoded
-    readonly min?: typeof S.Json.Encoded
-    readonly max?: typeof S.Json.Encoded
-    readonly exactDistinct?: typeof S.Json.Encoded
+    readonly Sum?: typeof S.Json.Encoded
+    readonly Avg?: typeof S.Json.Encoded
+    readonly Min?: typeof S.Json.Encoded
+    readonly Max?: typeof S.Json.Encoded
+    readonly ExactDistinct?: typeof S.Json.Encoded
   }
 }
 

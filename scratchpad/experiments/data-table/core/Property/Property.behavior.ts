@@ -30,7 +30,7 @@ import { PropertySelector, PropertyType } from "./Property.model.ts"
  * import { sharedCodec } from "../Value/index.ts"
  *
  * const tags: ReadonlyArray<string> = R.keys(leafCodec)
- * const facts = [tags.length, A.contains(tags, "vector"), leafCodec.date === sharedCodec.date]
+ * const facts = [tags.length, A.contains(tags, "vector"), leafCodec.Date === sharedCodec.Date]
  * facts // => [11, false, true]
  * ```
  *
@@ -61,8 +61,8 @@ export const leafCodec = sharedCodec
  */
 export const valueCodec: (type: PropertyType) => S.Codec<unknown, unknown> = PropertyType.matchOrElse(
   {
-    array: ({ elementType }) => S.Array(valueCodec(elementType)),
-    struct: ({ fields }) => structCodec(A.map(fields, (field) => Tuple.make(field.apiName, fieldCodec(field.dataType))))
+    Array: ({ elementType }) => S.Array(valueCodec(elementType)),
+    Struct: ({ fields }) => structCodec(A.map(fields, (field) => Tuple.make(field.apiName, fieldCodec(field.dataType))))
   },
   (leaf) => leafCodec[leaf.type]
 )
@@ -109,7 +109,7 @@ export const fieldCodec = (type: PropertyType) => S.OptionFromOptionalNullOr(val
  *
  * const calendar = ArrayType.make({ elementType: ArrayType.make({ elementType: DateType.make({}) }) })
  * const tags = [operandType(calendar).type, operandType(StringType.make({})).type]
- * tags // => ["date", "string"]
+ * tags // => ["Date", "String"]
  * ```
  *
  * @param type - The type of the property an operator is applied to.
@@ -117,7 +117,7 @@ export const fieldCodec = (type: PropertyType) => S.OptionFromOptionalNullOr(val
  * @since 0.0.0
  */
 export const operandType = (type: PropertyType): PropertyType =>
-  PropertyType.guards.array(type) ? operandType(type.elementType) : type
+  PropertyType.guards.Array(type) ? operandType(type.elementType) : type
 
 /**
  * The codec of a comparison operand of the given property type: the wire scalar encoded, the property's value decoded.
@@ -154,29 +154,29 @@ const structFieldType = (type: PropertyType, field: StructFieldApiName): O.Optio
   PropertyType.matchOrElse(
     type,
     {
-      struct: ({ fields }) =>
+      Struct: ({ fields }) =>
         O.map(
           A.findFirst(fields, (candidate) => candidate.apiName === field),
           (found) => found.dataType
         ),
       // A field of an array of structs is addressed with the same selector as a field of a struct.
-      array: ({ elementType }) => structFieldType(elementType, field)
+      Array: ({ elementType }) => structFieldType(elementType, field)
     },
     O.none<PropertyType>
   )
 
 const selectIn = (properties: Readonly<Record<PropertyApiName, PropertyDefinition>>) => {
   const select: (selector: PropertySelector) => O.Option<O.Option<PropertyType>> = PropertySelector.match({
-    property: ({ apiName }) => O.map(R.get(properties, apiName), (definition) => O.some(definition.dataType)),
-    structField: ({ propertyApiName, structFieldApiName }) =>
+    Property: ({ apiName }) => O.map(R.get(properties, apiName), (definition) => O.some(definition.dataType)),
+    StructField: ({ propertyApiName, structFieldApiName }) =>
       pipe(
         R.get(properties, propertyApiName),
         O.flatMap((definition) => structFieldType(definition.dataType, structFieldApiName)),
         O.map(O.some)
       ),
     // Which property plays a role is a fact of the object type, not of its property table.
-    titleProperty: () => O.some(O.none<PropertyType>()),
-    primaryKeyProperty: () => O.some(O.none<PropertyType>())
+    TitleProperty: () => O.some(O.none<PropertyType>()),
+    PrimaryKeyProperty: () => O.some(O.none<PropertyType>())
   })
   return select
 }

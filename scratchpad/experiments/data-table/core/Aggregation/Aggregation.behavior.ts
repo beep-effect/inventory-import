@@ -45,7 +45,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggrega
 // The metric-name convention
 // -----------------------------------------------------------------------------
 
-const countName = "count"
+const countName = "Count"
 const nameSeparator = "."
 
 const isPropertyMetricKind = S.is(PropertyMetricKind)
@@ -56,22 +56,22 @@ const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded
   O.flatMap(Str.lastIndexOf(nameSeparator)(name), (dot) => {
     const metric = Str.slice(dot + 1)(name)
     return isPropertyMetricKind(metric)
-      ? O.some({ type: "property", property: Str.slice(0, dot)(name), metric })
+      ? O.some({ type: "Property", property: Str.slice(0, dot)(name), metric })
       : O.none()
   })
 
 const parseMetricName = (name: string): Effect.Effect<typeof MetricKey.Encoded, SchemaIssue.Issue> =>
   name === countName
-    ? Effect.succeed({ type: "count" })
+    ? Effect.succeed({ type: "Count" })
     : Effect.mapError(
         Effect.fromOption(splitAtLastDot(name)),
-        () => new SchemaIssue.InvalidValue({ message: 'Expected "count" or a "<property>.<metric>" metric name' }, name)
+        () => new SchemaIssue.InvalidValue({ message: 'Expected "Count" or a "<property>.<metric>" metric name' }, name)
       )
 
 const formatMetricKey = Match.type<typeof MetricKey.Encoded>().pipe(
   Match.discriminatorsExhaustive("type")({
-    count: () => countName,
-    property: ({ property, metric }) => `${property}${nameSeparator}${metric}`
+    Count: () => countName,
+    Property: ({ property, metric }) => `${property}${nameSeparator}${metric}`
   })
 )
 
@@ -85,14 +85,14 @@ const formatMetricKey = Match.type<typeof MetricKey.Encoded>().pipe(
  * import * as S from "effect/Schema"
  * import { MetricKey, MetricKeyFromName } from "./index.ts"
  *
- * const key = await Effect.runPromise(S.decodeEffect(MetricKeyFromName)("address.zip.max"))
+ * const key = await Effect.runPromise(S.decodeEffect(MetricKeyFromName)("address.zip.Max"))
  * const parts = MetricKey.match(key, {
- *   count: () => ["", "count"],
- *   property: ({ property, metric }) => [property, metric],
+ *   Count: () => ["", "Count"],
+ *   Property: ({ property, metric }) => [property, metric],
  * })
  * const name = await Effect.runPromise(S.encodeEffect(MetricKeyFromName)(key))
  * const facts = [parts, name]
- * facts // => [["address.zip", "max"], "address.zip.max"]
+ * facts // => [["address.zip", "Max"], "address.zip.Max"]
  * ```
  *
  * @category codecs
@@ -146,7 +146,7 @@ const keyOfPropertyMetric = ({
 }): O.Option<MetricKey> =>
   PropertySelector.matchOrElse(
     property,
-    { property: ({ apiName }) => O.some(PropertyMetricKey.make({ property: apiName, metric: type })) },
+    { Property: ({ apiName }) => O.some(PropertyMetricKey.make({ property: apiName, metric: type })) },
     () => O.none()
   )
 
@@ -171,12 +171,12 @@ const keyOfPropertyMetric = ({
  * @since 0.0.0
  */
 export const metricKeyOf: (aggregation: Aggregation) => O.Option<MetricKey> = Aggregation.match({
-  count: () => O.some(CountKey.make({})),
-  sum: keyOfPropertyMetric,
-  avg: keyOfPropertyMetric,
-  min: keyOfPropertyMetric,
-  max: keyOfPropertyMetric,
-  exactDistinct: keyOfPropertyMetric
+  Count: () => O.some(CountKey.make({})),
+  Sum: keyOfPropertyMetric,
+  Avg: keyOfPropertyMetric,
+  Min: keyOfPropertyMetric,
+  Max: keyOfPropertyMetric,
+  ExactDistinct: keyOfPropertyMetric
 })
 
 // -----------------------------------------------------------------------------
@@ -192,8 +192,8 @@ const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): Met
   O.match(decodeMetricKey(name), {
     onNone: () => MetricLookup.make({ ...lookup, aliased: R.set(lookup.aliased, name, value) }),
     onSome: MetricKey.match({
-      count: () => MetricLookup.make({ ...lookup, count: O.some(value) }),
-      property: ({ property, metric }) =>
+      Count: () => MetricLookup.make({ ...lookup, count: O.some(value) }),
+      Property: ({ property, metric }) =>
         MetricLookup.make({
           ...lookup,
           properties: R.set(
@@ -222,9 +222,9 @@ const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): Met
  *   S.decodeEffect(AggregationRow)({
  *     group: { team: "platform" },
  *     metrics: [
- *       { name: "count", value: 12 },
- *       { name: "salary.avg", value: 91000 },
- *       { name: "salary.max", value: 140000 },
+ *       { name: "Count", value: 12 },
+ *       { name: "salary.Avg", value: 91000 },
+ *       { name: "salary.Max", value: 140000 },
  *       { name: "headcount", value: 12 },
  *     ],
  *   })
@@ -266,10 +266,10 @@ export const regroupMetrics = (row: AggregationRow): MetricLookup =>
  * import { PropertyApiName } from "../Identifier/index.ts"
  *
  * const row = await Effect.runPromise(
- *   S.decodeEffect(AggregationRow)({ group: {}, metrics: [{ name: "count", value: 3 }, { name: "age.min" }] })
+ *   S.decodeEffect(AggregationRow)({ group: {}, metrics: [{ name: "Count", value: 3 }, { name: "age.Min" }] })
  * )
  * const lookup = regroupMetrics(row)
- * const youngest = PropertyMetricKey.make({ property: PropertyApiName.make("age"), metric: "min" })
+ * const youngest = PropertyMetricKey.make({ property: PropertyApiName.make("age"), metric: "Min" })
  * const total = O.getOrNull(metricValue(lookup, CountKey.make({})))
  * const facts = [total, O.isNone(pipe(lookup, metricValue(youngest)))]
  * facts // => [3, true]
@@ -283,8 +283,8 @@ export const metricValue: {
   (lookup: MetricLookup, key: MetricKey): O.Option<S.Json>
 } = dual(2, (lookup: MetricLookup, key: MetricKey): O.Option<S.Json> =>
   MetricKey.match(key, {
-    count: () => lookup.count,
-    property: ({ property, metric }) => O.flatMap(R.get(lookup.properties, property), (values) => values[metric])
+    Count: () => lookup.count,
+    Property: ({ property, metric }) => O.flatMap(R.get(lookup.properties, property), (values) => values[metric])
   })
 )
 
@@ -300,9 +300,9 @@ export const metricValue: {
  * import { AggregateResponse, ungroupedRow } from "./index.ts"
  *
  * const decode = S.decodeUnknownEffect(AggregateResponse)
- * const row = { group: {}, metrics: [{ name: "count", value: 3 }] }
- * const one = await Effect.runPromise(decode({ accuracy: "ACCURATE", data: [row] }))
- * const two = await Effect.runPromise(decode({ accuracy: "ACCURATE", data: [row, row] }))
+ * const row = { group: {}, metrics: [{ name: "Count", value: 3 }] }
+ * const one = await Effect.runPromise(decode({ data: [row] }))
+ * const two = await Effect.runPromise(decode({ data: [row, row] }))
  * const facts = [O.isSome(ungroupedRow(one)), O.isSome(ungroupedRow(two))]
  * facts // => [true, false]
  * ```
@@ -338,7 +338,7 @@ const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): M
  * import { Aggregation, count } from "./index.ts"
  *
  * const wire = await Effect.runPromise(S.encodeEffect(Aggregation)(count()))
- * wire // => { type: "count", name: "count" }
+ * wire // => { type: "Count", name: "Count" }
  * ```
  *
  * @category constructors
@@ -367,7 +367,7 @@ export const sum = (property: PropertySelector | PropertyApiName): SumAggregatio
  *
  * const metric = avg(PropertyApiName.make("salary"))
  * const facts = [metric.type, O.getOrNull(metric.name)]
- * facts // => ["avg", "salary.avg"]
+ * facts // => ["Avg", "salary.Avg"]
  * ```
  *
  * @category constructors
@@ -388,7 +388,7 @@ export const avg = (property: PropertySelector | PropertyApiName): AverageAggreg
  *
  * const metric = min(PropertyApiName.make("hiredOn"))
  * const facts = [metric.type, O.getOrNull(metric.name)]
- * facts // => ["min", "hiredOn.min"]
+ * facts // => ["Min", "hiredOn.Min"]
  * ```
  *
  * @category constructors
@@ -417,7 +417,7 @@ export const max = (property: PropertySelector | PropertyApiName): MaxAggregatio
  * import { PropertyApiName } from "../Identifier/index.ts"
  *
  * const metric = exactDistinct(PropertyApiName.make("office"))
- * O.getOrNull(metric.name) // => "office.exactDistinct"
+ * O.getOrNull(metric.name) // => "office.ExactDistinct"
  * ```
  *
  * @category constructors

@@ -1,7 +1,7 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { flow, pipe } from "effect/Function"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -58,6 +58,7 @@ const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric
  */
 export const BooleanValue = S.Union([
   S.Boolean,
+  // literal-case: JSON boolean spellings accepted as text
   S.Literals(["true", "false"]).pipe(
     S.decodeTo(
       S.Boolean,
@@ -663,7 +664,7 @@ export declare namespace DateValue {
 const hasRealCalendarDay: (text: string) => boolean = flow(
   Str.match(/^([+-]?\d{4,6})-(\d{2})-(\d{2})T/),
   O.flatMap((groups) => O.all([A.get(groups, 1), A.get(groups, 2), A.get(groups, 3)])),
-  O.flatMap(([year, month, day]) => O.all([N.parse(year), N.parse(month), N.parse(day)])),
+  O.flatMap(([year, month, day]) => O.all([Num.parse(year), Num.parse(month), Num.parse(day)])),
   O.exists(([year, month, day]) => month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month))
 )
 
