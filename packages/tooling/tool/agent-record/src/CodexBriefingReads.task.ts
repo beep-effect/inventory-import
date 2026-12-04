@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 
 import { Briefing, BriefingSubject, SessionBriefingReads } from "@beep/agent-record-model/Briefing"
 import { Cursor } from "@beep/agent-record-model/Evidence"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { TranscriptPart } from "./ClaudeWitness.task.ts"
 import { decodeEvidenceText } from "./WitnessText.task.ts"
@@ -62,6 +63,10 @@ const briefingJson = S.decodeOption(S.fromJsonString(Briefing))
 const briefingSubjectJson = S.decodeOption(S.fromJsonString(BriefingSubject))
 const decodeSubject = S.decodeUnknownOption(BriefingSubject)
 const sameSubject = S.toEquivalence(BriefingSubject)
+// literal-case: These status words follow the native Codex rollout record.
+const RolloutMcpStatus = LiteralKit(["completed", "failed"]).pipe(
+  $I.annotate("RolloutMcpStatus", { description: "The established terminal statuses of a Codex MCP call" })
+)
 const tool = "get_briefing"
 const name = "agent-briefings"
 const isBriefingCall = (input: RolloutResponse) =>
@@ -106,9 +111,10 @@ const completionSubject = (payload: unknown) => {
     item.type === "McpToolCall" &&
     item.server === name &&
     item.tool === tool &&
-    item.status !== "failed"
+    !RolloutMcpStatus.is.failed(item.status)
       ? O.some(
-          item.status === "completed" && O.exists(item.result, ({ isError }) => !O.contains(true)(isError))
+          RolloutMcpStatus.is.completed(item.status) &&
+            O.exists(item.result, ({ isError }) => !O.contains(true)(isError))
             ? decodeSubject(item.arguments)
             : O.none()
         )
