@@ -1,0 +1,41 @@
+---
+type: History
+title: "Sign-in by emailed code, locally"
+description: "The delivery port, its synthetic mailbox and Better Auth's email-code plugin confined to existing accounts, with their regression proof."
+---
+
+# Sign-in by emailed code, locally
+
+Run `bun run --cwd packages/access/host test:slow test/SignInCode.slow.test.ts`. It drives Better Auth 1.7.29's own `/api/auth` routes over the memory adapter, with the site's options and the code sign-in added. No mail leaves the machine. [Executable proof](../../../packages/access/host/test/SignInCode.slow.test.ts)
+
+## What was built
+
+| Piece | Where |
+| --- | --- |
+| The message: an existing account's address and a six-digit code, both `Redacted` once decoded | [SignInCode.value.ts](../../../packages/access/domain/src/Session/values/SignInCode.value.ts) |
+| The port `SignInCodeDelivery`, its refusal `SignInCodeUndelivered` and the synthetic layer, which keeps each message for `SyntheticMailbox` to read back | [SignInCodeDelivery.port.ts](../../../packages/access/domain/src/Session/SignInCodeDelivery.port.ts) |
+| `withSignInCodes`: Better Auth's `emailOTP` plugin with sign-up off, codes stored hashed, five minutes, three wrong tries, sign-in codes only | [AuthOptions.config.ts](../../../packages/access/host/src/AuthOptions.config.ts) |
+| `signIn` takes `signInCodes`; the deployed Worker passes none, so no deployed stage serves the code routes yet | [SignIn.route.ts](../../../packages/access/host/src/SignIn.route.ts), [worker.main.ts](../../../apps/inventory/src/server/worker.main.ts) |
+
+The model Worker is unchanged: it builds from `authRules`, never `withSignInCodes`, and answers no `/api/auth` route. The plugin's other routes (address verification, password reset and email change by code, and checking a code without signing in) are closed with `disabledPaths`. A code of another kind is never handed to the provider.
+
+## What the test observed
+
+| Case | Answer | State after |
+| --- | --- | --- |
+| Approved account (address verified, as seeded) asks with its address in mixed case | 200 | One message in the synthetic mailbox; the verification row holds a hash, not the digits |
+| It signs in with that code | 200 and a session cookie | One session, opened in its earliest of two organizations; its password account and user row unchanged |
+| The same code again | 400 `INVALID_OTP` | Still one session |
+| A code redeemed five minutes and a second later (Date moved for that one call) | 400 `OTP_EXPIRED` | No session |
+| An unknown address asks | 200, the same body as a known one | Nothing sent |
+| The unknown address redeems the known account's code, or a guess | 400 both | No user made, no session |
+| A `forget-password` or `email-verification` code is asked for | 200 | Nothing sent; `/email-otp/reset-password` answers 404 |
+| The provider refuses | 200, the same as any address | The log reads `SignInCodeUndelivered`, never the address |
+| Every console line during ask, wrong code and sign-in; every response body; the kept message printed and formatted | | No line, body or print holds the code; none holds the address |
+| An account whose address was never verified signs in by code | 200 | Better Auth deletes its password account and its earlier sessions and marks the address verified |
+
+## Open
+
+The last row is Better Auth's rule, not one made here: an account made by sign-up has `emailVerified` false, and its first code sign-in removes its password. Seeded approved accounts are verified and keep theirs. Whether that holds for every unverified account is Benjamin's question, handed up with this step.
+
+The integration stage's provider, its sender readiness, inbox delivery and the sign-in screen's code form are steps 6 and 7. Unknown provider availability and account entitlements stay unverified.

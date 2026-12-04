@@ -144,7 +144,8 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         backgroundTasks: O.none(),
         database: yield* D1Binding,
         production: options.production,
-        rateLimit: options.rateLimit
+        rateLimit: options.rateLimit,
+        signInCodes: O.none()
       })
     })
   ).pipe(Layer.provide(TestDatabase))
