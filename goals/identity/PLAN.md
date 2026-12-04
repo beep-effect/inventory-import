@@ -173,7 +173,7 @@ no `identity.ts`.
 
 | # | Step | What it does | Status |
 | --- | --- | --- | --- |
-| 30 | The close | See "Step 30" below. | doing |
+| 30 | The close | See "Step 30" below. | done [notes](history/2026-12-03-owned-identity-package.md) |
 
 ### Step 30
 
