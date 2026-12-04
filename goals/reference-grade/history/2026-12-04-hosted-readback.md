@@ -296,6 +296,15 @@ app wiring and the CI filter for work outside the named change. The HTTPS refusa
 The three fresh reruns use `8138ca4296d89722c2f9a8cf2ce55387b43500e4`, the passing `reference` commit with
 #1085. Their brief allows the documented dependency install for publication. Hosted CI supplies validation.
 
+On that pin the item-field trial opened [draft #1094](https://github.com/beep-effect/inventory-import/pull/1094)
+using the credential helper on its first push and the repository command to open the draft. The trial's receipt
+records that the growing assertion ledger named a line and the replacement, and both editor fingerprint checks
+named what to change. The [first hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47410076032)
+still gave only partial guidance for a fallback, migration column order and documentation twins. The agent also
+resolved a conflict with the Drizzle item-row move before resubmitting. The
+[third hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47419570566) passed at
+`d36a636adc691acf1a5ef68d8f2928f4574dac68`. GitHub still showed the draft open when the run was verified.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
