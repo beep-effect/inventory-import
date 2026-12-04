@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
 
-import { installPageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime } from "@beep/browser/PageRuntime"
 
 import { modelSentences, modelTroubles } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { installReviewActFailures } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"

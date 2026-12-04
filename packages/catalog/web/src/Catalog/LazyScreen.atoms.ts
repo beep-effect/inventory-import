@@ -15,8 +15,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 

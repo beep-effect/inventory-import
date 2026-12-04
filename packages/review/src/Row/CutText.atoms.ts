@@ -8,7 +8,7 @@ import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { refCallback } from "@beep/browser/Dom.browser"
+import { refCallback } from "@beep/browser/Dom"
 
 /**
  * One cut text's own: whether it is cut and its card open, and the ref callback for its span, the same for as long as

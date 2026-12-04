@@ -15,7 +15,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, vi } from "vitest"
 
-import { browserStorage } from "@beep/browser/Storage.browser"
+import { browserStorage } from "@beep/browser/Storage"
 
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import type { LockAsked } from "@inventory/client/Locks.browser"

@@ -50,7 +50,7 @@ import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"

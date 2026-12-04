@@ -35,7 +35,7 @@ import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
 // Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 // Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"

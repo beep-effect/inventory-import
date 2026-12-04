@@ -21,7 +21,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage.browser"
+import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage"
 
 import { apiNow } from "@inventory/client/Api.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"

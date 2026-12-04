@@ -547,6 +547,7 @@
       ],
       "outputs": []
     },
+    "internals:check": { "cache": false },
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "keys:check": {
