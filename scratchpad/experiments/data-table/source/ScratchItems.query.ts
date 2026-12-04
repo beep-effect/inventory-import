@@ -1,14 +1,14 @@
-import * as S from "effect/Schema"
-
 import * as Domain from "@alchemy.run/domain"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
+import { $I } from "../internal/identity.ts"
+
 /** The import samples whose Ready rows the query serves. */
 export const ItemSample = LiteralKit(["Messy", "Clean"]).pipe(
-  S.annotate({ identifier: "ItemSample", description: "The import sample whose Ready items are read" })
+  $I.annotate("ItemSample", { description: "The import sample whose Ready items are read" })
 )
 export type ItemSample = typeof ItemSample.Type
 export declare namespace ItemSample {

@@ -5,7 +5,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
 import { $I } from "./identity.ts"
@@ -33,6 +36,34 @@ const isLiteral = ({ argument }: { readonly argument: string }): boolean => Str.
 
 const named = A.map(A.filter(calls, isLiteral), ({ argument }) => Str.slice(1, -1)(argument))
 
+// Every module that declares the experiment's schemas, loaded: a name given through a factory such as Page, or written
+// into an identifier annotation by hand, shows only on the schema itself.
+const modules: Record<string, Record<string, unknown>> = import.meta.glob(
+  ["../core/**/*.ts", "../table/**/*.ts", "../kit/**/*.ts", "../source/**/*.ts", "!../**/*.test.ts", "!../**/*.types.ts"],
+  { eager: true }
+)
+
+// The identifier each exported schema declares itself, once per schema: `index.ts` re-exports its module's schemas.
+const declared = pipe(
+  R.toEntries(modules),
+  A.flatMap(([file, exports]) =>
+    pipe(
+      R.toEntries(exports),
+      A.flatMap(([name, value]) => (S.isSchema(value) ? [{ file, name, value }] : [])),
+      A.map(({ file, name, value }) =>
+        O.map(O.fromNullishOr(SchemaAST.resolveIdentifier(value.ast)), (identifier) => ({
+          file,
+          name,
+          value,
+          identifier
+        }))
+      ),
+      A.getSomes
+    )
+  ),
+  A.dedupeWith((a, b) => a.value === b.value)
+)
+
 describe("the experiment's composer", () => {
   it("is made with the scratchpad's package name", () => {
     expect($I.packageName).toBe("@inventory/scratchpad")
@@ -56,5 +87,21 @@ describe("the experiment's composer", () => {
       R.keys
     )
     expect(twice).toEqual([])
+  })
+
+  it("names every exported schema, and no two schemas share an identifier", () => {
+    expect(A.length(declared)).toBeGreaterThan(150)
+    expect(
+      pipe(
+        A.filter(declared, ({ identifier }) => !Str.startsWith(`${$I.packageName}/`)(identifier)),
+        A.map(({ file, name, identifier }) => `${file} ${name}: ${identifier}`)
+      )
+    ).toEqual([])
+    const twice = pipe(
+      A.groupBy(declared, ({ identifier }) => identifier),
+      R.filter((schemas) => A.length(schemas) > 1),
+      R.map(A.map(({ file, name }) => `${file} ${name}`))
+    )
+    expect(twice).toEqual({})
   })
 })
