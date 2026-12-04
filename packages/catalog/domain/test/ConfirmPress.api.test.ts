@@ -177,7 +177,9 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       sawUndone: 0,
       flags: '{"stored":"replace"}',
       madeOn: 0,
-      label: "Replace the stored bolt"
+      label: "Replace the stored bolt",
+      redoes: O.none(),
+      notice: ""
     })
     .pipe(Effect.orDie)
   yield* memory.control.drain
@@ -417,7 +419,9 @@ describe("preparing a confirm press on the memory host", () => {
         patch: '[{"kind":"leaveOut"}]',
         rows: '[["row-2","row-3"]]',
         count: 2,
-        label: "2 rows"
+        label: "2 rows",
+        redoes: O.none(),
+        notice: ""
       })
       yield* host.drain
       const committed = yield* host.readLastChange

@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -26,6 +27,7 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
+import { $I } from "../../internal/identity.ts"
 import { ActStanding } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -68,7 +70,9 @@ export class Command extends Domain.Command(
       )
     }
   },
-  { description: "Take back the sender's own act on a group of rows, while it is the last group in force" }
+  $I.named("UndoGroup", {
+    description: "Take back the sender's own act on a group of rows, while it is the last group in force"
+  })
 ) {}
 
 export declare namespace Command {
@@ -230,7 +234,8 @@ export const decide: {
           rows: group.state.count,
           label: UNDO_LABEL,
           by: actor.memberId,
-          top: group.state.under
+          top: group.state.under,
+          redoes: O.none()
         })
       )
     ]

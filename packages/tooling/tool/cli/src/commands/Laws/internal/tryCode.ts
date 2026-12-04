@@ -23,9 +23,9 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -52,9 +52,7 @@ export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["
 /** A node that holds a text `value`: a string literal, an import's source. */
 class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
   S.Struct({ value: S.String }).pipe(
-    $RepoCliId
-      .create("commands/Laws/internal/tryCode")
-      .annoteSchema("StringValued", { description: "A node of the syntax tree whose value is a text" })
+    $I.annotate("StringValued", { description: "A node of the syntax tree whose value is a text" })
   )
 ) {}
 
@@ -98,9 +96,7 @@ export const children = (node: Node): ReadonlyArray<Node> =>
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
-  $RepoCliId
-    .create("commands/Laws/internal/tryCode")
-    .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
+  $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
 )
 /** The decoded value of `TryForm`. */
 export type TryForm = typeof TryForm.Type
@@ -112,6 +108,7 @@ export declare namespace TryForm {
 /** The scanner's form field carried into rule findings. */
 export const formField = {
   form: TryForm.pipe(
+    $I.annotate("Form", { description: "What the statement has beside its block: a catch, a finally, or both" }),
     S.annotateKey({ description: "What the statement has beside its block: a catch, a finally, or both" })
   )
 }

@@ -11,6 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotOpen, NotPermitted } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -33,7 +34,7 @@ export class Command extends Domain.Command(
     events: [SuggestionRecorded.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen]
   },
-  { description: "Record that a suggestion was asked for; it changes no decision" }
+  $I.named("RecordSuggestion", { description: "Record that a suggestion was asked for; it changes no decision" })
 ) {}
 
 /**

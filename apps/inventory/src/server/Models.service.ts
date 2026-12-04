@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -125,6 +126,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { $I } from "../internal/identity.ts"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
@@ -167,10 +169,13 @@ export interface MemberCall {
 }
 
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
-export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>()(
+export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>(
+  $I.id("ModelsUnreachable")
+)(
   "ModelsUnreachable",
   // Server-side only: logged, never in a response, so its stack is kept.
-  { cause: S.Defect({ includeStack: true }) }
+  { cause: S.Defect({ includeStack: true }) },
+  { description: "The model's Worker did not answer over the binding: a fault of the platform, said as a 502." }
 ) {}
 
 /** The encoded form of `ModelsUnreachable`. */
@@ -202,7 +207,7 @@ export interface ModelsShape {
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
  * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
  */
-export class Models extends Context.Service<Models, ModelsShape>()("@inventory/app/server/Models.service/Models") {
+export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models")) {
   /**
    * Over the service binding to the model's Worker (`MODEL`, declared in `packages/infra/src/Inventory.stack.ts`):
    * every call is a request on the binding, the usage server Api's at `/usage/server` and a page's at its model's
@@ -256,9 +261,11 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           }).pipe(
             Effect.map((response) => HttpServerResponse.raw(response, { status: response.status })),
             // Said as the gateway's 502, with no word about the model.
-            Effect.catchTag("ModelsUnreachable", (unreachable) =>
+            Effect.catchTag("ModelsUnreachable", () =>
               Effect.as(
-                Effect.logError("The model's Worker did not answer over the binding", unreachable.cause),
+                Effect.logError("The model's Worker did not answer over the binding").pipe(
+                  Effect.annotateLogs("error.type", "ModelsUnreachable")
+                ),
                 HttpServerResponse.empty({ status: 502 })
               )
             )
@@ -337,9 +344,9 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           return yield* members[model].fetch.pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, named),
             Effect.scoped,
-            Effect.catch((failure) =>
+            Effect.catch(() =>
               Effect.as(
-                Effect.logWarning("The member Api could not answer the call in memory", failure),
+                Effect.logWarning("The member Api could not answer the call in memory"),
                 HttpServerResponse.empty({ status: 400 })
               )
             )
@@ -442,10 +449,12 @@ export const ModelAllowanceOverUsage = Layer.effect(
           // Not counted: the model is not asked, and the askers answer by their rules with the sentence that says so.
           Effect.catch((failure) =>
             Effect.as(
-              Effect.logWarning("The day's AI calls could not be counted", {
-                "app.ai.purpose": modelCallPurposeNotation[purpose],
-                failure
-              }),
+              Effect.logWarning("The day's AI calls could not be counted").pipe(
+                Effect.annotateLogs({
+                  "app.ai.purpose": modelCallPurposeNotation[purpose],
+                  "error.type": Span.errorType(failure)
+                })
+              ),
               uncounted(uncountedSentence)
             )
           )
@@ -476,7 +485,8 @@ const workerFailed =
   (failure: unknown): Effect.Effect<never, StorageUnavailable> =>
     S.is(StorageUnavailable)(failure)
       ? Effect.fail(failure)
-      : Effect.logWarning("The catalog model's Worker failed", { step, failure }).pipe(
+      : Effect.logWarning("The catalog model's Worker failed").pipe(
+          Effect.annotateLogs("app.step", step),
           Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
         )
 
@@ -663,7 +673,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const member = yield* models.catalogMember
       yield* member.ImportReview({ importId }, { atLeast: commits, headers }).pipe(
         Effect.asVoid,
-        Effect.catch((failure) => Effect.logWarning("The import's rows did not catch up with its command", failure))
+        Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command"))
       )
     })
     // The import's last change as the model holds it, for a reopen; an import it has no record of is not found.
@@ -698,8 +708,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const member = yield* models.catalogMember
       return yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
         Effect.map(O.fromNullOr),
-        Effect.catch((failure) =>
-          Effect.as(Effect.logWarning("The import's state could not be read from the model", failure), O.none())
+        Effect.catch(() =>
+          Effect.as(Effect.logWarning("The import's state could not be read from the model"), O.none())
         )
       )
     })
@@ -715,18 +725,24 @@ export const ImportCommandsOverCatalog = Layer.effect(
       readonly importId: ImportId
       readonly press: string
       readonly headers: Headers.Headers
-      /** The model's refusal, logged as it came. */
+      /** The model's refusal, identified in the log by its tag. */
       readonly refused: HasItemsInForce | ImportNotFound | MoreKeptThanInForce | NotImported | NotOpen | NotPermitted
-      readonly d1: Readonly<Record<string, number | string>>
+      readonly d1:
+        | { readonly status: "open"; readonly inForce?: number }
+        | { readonly kept: number; readonly keptReplaced: number }
     }): Effect.fn.Return<void, never, Scope.Scope> {
       const held = yield* heldNow({ importId, headers })
-      yield* Effect.logWarning("The catalog's model and D1 disagree: D1's write goes ahead", {
-        importId,
-        press,
-        refused,
+      const counts = Formatter.formatJson({
         d1,
         model: O.match(held, { onNone: () => ({ status: "no record" }), onSome: heldCounts })
       })
+      yield* Effect.logWarning(`The catalog's model and D1 disagree: D1's write goes ahead ${counts}`).pipe(
+        Effect.annotateLogs({
+          "import.id": importId,
+          "domain.correlation_id": press,
+          "error.type": Span.errorType(refused)
+        })
+      )
     })
 
     const press: ImportCommandsShape["press"] = Effect.fn("ImportCommands.press")(function* ({
@@ -899,11 +915,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(RecordSuggestionRefusal),
             (refused) => disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } }),
-            (failure) =>
-              Effect.logWarning("The catalog model's Worker failed", {
-                step: "ImportCommands.recordSuggestion",
-                failure
-              })
+            () =>
+              Effect.logWarning("The catalog model's Worker failed").pipe(
+                Effect.annotateLogs("app.step", "ImportCommands.recordSuggestion")
+              )
           )
         )
       },

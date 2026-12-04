@@ -25,6 +25,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -50,8 +51,9 @@ import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
-import { cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload/Upload.atoms"
+import { cancelUpload, startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
 import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+import { uploadState } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
 import { UploadEnd } from "@inventory/catalog-web/Upload/values/UploadEnd.value"
 import { UploadFailureStep } from "@inventory/catalog-web/Upload/values/UploadFailureStep.value"
 import { makeApi } from "@inventory/client/Call.runtime"
@@ -109,11 +111,12 @@ const browser = vi.hoisted(() => {
 
 /** The page's log, as lines of text: the runtime the upload runs on writes here instead of the console. */
 const recorded = Logger.layer([
-  Logger.make(({ cause, logLevel, message }) => {
+  Logger.make(({ cause, fiber, logLevel, message }) => {
     const words = A.map(A.isArray(message) ? message : [message], (part) =>
       P.isString(part) ? part : Formatter.format(part)
     )
-    browser.lines.push(A.join([logLevel, ...words, Cause.pretty(cause)], " "))
+    const annotations = fiber.getRef(References.CurrentLogAnnotations)
+    browser.lines.push(A.join([logLevel, ...words, Cause.pretty(cause), Formatter.formatJson(annotations)], " "))
   })
 ])
 vi.mock("sonner", () => ({
@@ -268,8 +271,8 @@ const world = worldWith(false)
 describe("an upload", () => {
   it("keeps the schema names for the end of an upload and the step that failed", () => {
     expect([S.resolveAnnotations(UploadEnd)?.identifier, S.resolveAnnotations(UploadFailureStep)?.identifier]).toEqual([
-      "UploadEnd",
-      "UploadFailureStep"
+      "@inventory/catalog-web/UploadEnd",
+      "@inventory/catalog-web/UploadFailureStep"
     ])
   })
 
@@ -535,7 +538,7 @@ const stops = (stop: { readonly reader: { readonly onerror: unknown }; readonly 
 
 describe("an upload whose reader failed", () => {
   it.effect(
-    "crashed: the page writes the crash's whole cause once, with its stack, and says the reader's sentence",
+    "crashed: the page logs the failure type once and says the reader's sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
       const crash = yield* S.encodeEffect(ReaderCause)(
@@ -548,8 +551,8 @@ describe("an upload whose reader failed", () => {
       )
       const records = A.filter(lines, Str.includes("The file reader stopped"))
       expect(records.length).toBe(1)
-      expect(records[0]).toContain("The reader broke on a cell")
-      expect(records[0]).toMatch(/\n\s+at /)
+      expect(records[0]).toContain('"error.type":"ReadFailed"')
+      expect(records[0]).not.toContain("The reader broke on a cell")
       expect(t.state()).toEqual(
         UploadState.State.cases.Failed.make({
           fileName: "items.csv",
@@ -561,7 +564,7 @@ describe("an upload whose reader failed", () => {
   )
 
   it.effect(
-    "stopped with an error: one record of it, with the line it names",
+    "stopped with an error: one diagnostic keeps the failure type",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       const stopped = Object.assign(new Event("error"), {
@@ -574,7 +577,9 @@ describe("an upload whose reader failed", () => {
       )
       const records = A.filter(lines, Str.includes("The file reader stopped"))
       expect(records.length).toBe(1)
-      expect(records[0]).toContain("a cell was not text (Reader.main.js:42)")
+      expect(records[0]).toContain('"error.type":"ReadFailed"')
+      expect(records[0]).not.toContain("a cell was not text")
+      expect(records[0]).not.toContain("Reader.main.js:42")
       expect(t.state()).toEqual(
         UploadState.State.cases.Failed.make({
           fileName: "items.csv",

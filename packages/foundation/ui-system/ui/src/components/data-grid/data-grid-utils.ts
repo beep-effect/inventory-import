@@ -62,8 +62,11 @@ import type {
   ColumnWindow,
   DataGridColumnMeta,
   FileCellData,
+  NavigationDirection,
   RowHeightValue
 } from "@inventory/ui/components/data-grid/data-grid-types"
+
+import { $I } from "../../internal/identity.ts"
 
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/
@@ -114,12 +117,14 @@ export function stringifyUnknown(value: unknown): string {
  * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
  * for the step, never the error's own text, which can hold a provider's message or a path.
  */
-export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>()(
+export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>(
+  $I.id("GridActionFailed")
+)(
   "GridActionFailed",
   {
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser or the callback threw" })
   },
-  { identifier: "GridActionFailed", description: "A step of the grid's that the browser or a screen callback refused" }
+  { description: "A step of the grid's that the browser or a screen callback refused" }
 ) {}
 
 /** `GridActionFailed` as it is encoded. */
@@ -131,19 +136,22 @@ export declare namespace GridActionFailed {
 }
 
 /**
- * Local change: what a refused step leaves: its cause logged at Warn, and the grid's `sentence` for the step as the
+ * Local change: what a refused step leaves: its tag logged at Warn, and the grid's `sentence` for the step as the
  * failure the notice shows.
  */
 export const saidInstead: {
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
 } = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
-  Effect.andThen(Effect.logWarning(sentence, failed), Effect.fail(sentence))
+  Effect.logWarning(sentence).pipe(
+    Effect.annotateLogs("error.type", failed.name),
+    Effect.andThen(Effect.fail(sentence))
+  )
 )
 
 /**
  * Local change: grid callbacks may finish inline or return an Effect. A synchronous throw is said with the grid's
- * `sentence` for the step, its cause logged; a typed failure, the screen's own words, reaches the notice as it is.
+ * `sentence` for the step with a log of the failure tag. A typed failure reaches the notice in the screen's own words.
  * Callbacks start inside the event that asked for them.
  */
 export const settle: {
@@ -173,7 +181,7 @@ class FileCellEntry extends S.Opaque<FileCellEntry, { readonly brand: unique sym
     url: S.String.pipe(S.UndefinedOr, S.optionalKey).annotateKey({
       description: "Where the file is, when it has a URL"
     })
-  }).annotate({ identifier: "FileCellEntry", description: "One file of a file cell, as the grid reads it" })
+  }).pipe($I.annotate("FileCellEntry", { description: "One file of a file cell, as the grid reads it" }))
 ) {}
 
 /** `FileCellEntry` as it is encoded. */
@@ -276,6 +284,11 @@ export const serializeCellValue: {
 // Local change: the column variants and the directions of a move as LiteralKits, and the column meta read with
 // `effect/Match`, so the grid branches on them without a `switch`. The meta is matched, not modelled as a schema: its
 // variants hold React components and number formats, and a column may leave `variant` out.
+/**
+ * The display and editing variants a grid column can use.
+ *
+ * @category models
+ */
 export const ColumnVariants = LiteralKit([
   "text",
   "long-text",
@@ -286,7 +299,23 @@ export const ColumnVariants = LiteralKit([
   "select",
   "multi-select",
   "file"
-])
+]).pipe($I.annotate("ColumnVariants", { description: "The display and editing variants a grid column can use." }))
+export type ColumnVariants = typeof ColumnVariants.Type
+
+export declare namespace ColumnVariants {
+  /**
+   * The variant names used in grid configuration.
+   *
+   * @category models
+   */
+  export type Encoded = ColumnVariant
+}
+
+/**
+ * The directions a keyboard action can move through a grid.
+ *
+ * @category models
+ */
 export const NavigationDirections = LiteralKit([
   "up",
   "down",
@@ -304,7 +333,20 @@ export const NavigationDirections = LiteralKit([
   "pageright",
   "tab",
   "shift+tab"
-])
+]).pipe(
+  $I.annotate("NavigationDirections", { description: "The directions a keyboard action can move through a grid." })
+)
+
+export type NavigationDirections = typeof NavigationDirections.Type
+
+export declare namespace NavigationDirections {
+  /**
+   * The direction names used in grid keyboard navigation.
+   *
+   * @category models
+   */
+  export type Encoded = NavigationDirection
+}
 
 type PastedValue = { value: unknown } | null
 

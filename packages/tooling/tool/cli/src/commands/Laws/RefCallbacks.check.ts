@@ -52,8 +52,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -61,11 +59,10 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
 import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 
 /**
  * Our own screens and the vendored kit: every .tsx git would commit, the agents' skills left out, and the scratchpad:
@@ -89,7 +86,7 @@ export const RefCallbacksFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "What the ref is given, in words" }))
   }
 }).pipe(
-  $I.annoteSchema("RefCallbacksFinding", {
+  $I.annotate("RefCallbacksFinding", {
     description: "Every ref is steady across draws, or a refusal and each place one is not"
   })
 )
@@ -154,7 +151,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
  * @category schemas
  */
 const HookTarget = S.String.check(S.isPattern(/\.hook\.tsx?$|^\.\/src\/hooks\//)).pipe(
-  $I.annoteSchema("HookTarget", { description: "A package export's target that is a hook module" })
+  $I.annotate("HookTarget", { description: "A package export's target that is a hook module" })
 )
 
 /** Whether an export's target, of any shape, is a hook module. */

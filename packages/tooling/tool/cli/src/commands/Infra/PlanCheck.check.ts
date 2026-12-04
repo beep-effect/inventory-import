@@ -22,15 +22,13 @@ import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Infra/PlanCheck.rules")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The stack's name for the app's one database (`Cloudflare.D1.Database("Database", ...)` in
@@ -57,7 +55,7 @@ export const modelWorkerResource = "ModelWorker"
  */
 // literal-case: Alchemy's plan writes these actions
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
-  $I.annoteSchema("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
+  $I.annotate("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
 )
 
 /**
@@ -99,7 +97,7 @@ export const PlanFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "What the text lacks that a printed plan has" }))
   }
 }).pipe(
-  $I.annoteSchema("PlanFinding", {
+  $I.annotate("PlanFinding", {
     description: "Whether a printed plan keeps the database's rows and the models' records"
   })
 )

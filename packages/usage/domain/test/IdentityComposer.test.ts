@@ -1,5 +1,5 @@
 /**
- * `@beep/identity-next`'s composer over what that package cannot reach: a `LiteralKit`'s statics through `annotate`,
+ * `@beep/identity`'s composer over what that package cannot reach: a `LiteralKit`'s statics through `annotate`,
  * the `@alchemy.run/domain` blocks that keep their literal names and take the record `named` makes, and the order of
  * the steps around `annotate` that the identity law's rule of places rests on (a check after it drops the name; a
  * brand, a default, a key's annotation and a tagged union keep it). Held here because this package already depends on

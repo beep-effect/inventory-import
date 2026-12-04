@@ -16,12 +16,29 @@ import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { EvidenceFile, RunName } from "./Ingest.schema.ts"
 import { CommitId, Merge } from "./Outcome.schema.ts"
 import { WitnessTable } from "./Witness.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AgentRecordModelId.create("RebuildApi")
-/** Physical partitions published under one rebuild generation. */
+/**
+ * A physical table published in a rebuild generation.
+ *
+ * @category models
+ */
 // literal-case: These are the physical Parquet table names used in generation paths.
-export const GenerationTable = LiteralKit([...WitnessTable.literals, "claim"])
+export const GenerationTable = LiteralKit([...WitnessTable.literals, "claim"]).pipe(
+  $I.annotate("GenerationTable", { description: "A physical table published in a rebuild generation." })
+)
+export type GenerationTable = typeof GenerationTable.Type
+
+export declare namespace GenerationTable {
+  /**
+   * The table name used in a rebuild partition path.
+   *
+   * @category models
+   */
+  // literal-case: The physical Parquet table name.
+  export type Encoded = WitnessTable.Encoded | "claim"
+}
+
 const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
 const binary = S.Uint8Array.pipe(HttpApiSchema.asUint8Array())
 const generation = S.String.check(S.isPattern(/^[0-9a-f-]{36}$/))
@@ -30,7 +47,7 @@ const partition = S.String.check(S.isPattern(/^date=\d{4}-\d{2}-\d{2}\/part-[a-f
 /** The continuation is absent after the final page. */
 export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: unique symbol }>()(
   S.Struct({ keys: S.Array(S.String), cursor: S.optionalKey(S.String) }).pipe(
-    $I.annoteSchema("EvidencePage", { description: "The evidence keys on one page of the private bucket" })
+    $I.annotate("EvidencePage", { description: "The evidence keys on one page of the private bucket" })
   )
 ) {}
 
@@ -44,7 +61,7 @@ export declare namespace EvidencePage {
 /** The current generation is absent before the first publication. */
 export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly brand: unique symbol }>()(
   S.Struct({ generation: S.optionalKey(generation) }).pipe(
-    $I.annoteSchema("WitnessGeneration", { description: "The complete Witness generation readers can open" })
+    $I.annotate("WitnessGeneration", { description: "The complete Witness generation readers can open" })
   )
 ) {}
 
@@ -79,7 +96,7 @@ export const rebuildGroup = HttpApiGroup.make("rebuild").add(
   }),
   HttpApiEndpoint.get("current", "/rebuild/current", { success: WitnessGeneration, error: errors }),
   HttpApiEndpoint.put("partition", "/rebuild/partition", {
-    query: { generation, table: GenerationTable, partition },
+    query: { generation, table: GenerationTable, partition, repository: S.optionalKey(RepositoryName) },
     payload: binary,
     error: [...errors, HttpApiError.Conflict]
   }),

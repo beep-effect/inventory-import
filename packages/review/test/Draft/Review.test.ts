@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -13,9 +14,13 @@ import * as Str from "effect/String"
 
 import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
 
-import type { Outcome } from "@inventory/review/Draft/Act.rules"
-import { act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
+import { Outcome, act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
 import { OtherAnswer, RowAnswer, answerOf, otherAnswers } from "@inventory/review/Draft/Answers.rules"
 import { Primary, confirmLine, heldLine, primary, result } from "@inventory/review/Draft/Confirm.rules"
 import { appliedGroups, count } from "@inventory/review/Draft/Counts.rules"
@@ -26,7 +31,9 @@ import {
   columnFor,
   groupUse,
   importSummary,
+  importSummaryFor,
   pickedChoice,
+  readerReasonOf,
   reasonOf,
   rowName,
   shownWith,
@@ -78,6 +85,8 @@ import {
   recheckLine,
   reviewJobs
 } from "@inventory/review/fixtures/jobs"
+
+import { RegionControl, regionControls } from "../../src/Region/RegionControls.catalog.ts"
 
 // The gallery's made-up stock file drives these tests: 178 rows, 136 ready, 42 that need the person.
 const rows = makeRows({ size: 178 })
@@ -142,13 +151,13 @@ describe("counts", () => {
       Action.cases.LeaveOut.make({ rowIds: [firstOf("cost").id] })
     )
     const counts = count(views(state))
-    expect(primary({ closing: O.none(), words: defaultReviewWords, columns, counts, noun })).toEqual(
-      Primary.Import({ label: `Import ${counts.ready} items` })
-    )
+    expect(
+      primary({ reader: English.words, closing: O.none(), words: defaultReviewWords, columns, counts, noun })
+    ).toEqual(Primary.Import({ label: `Import ${counts.ready} items` }))
     expect(counts.ready).toBe(145)
     // Each count under the word its tab says, so the line and the tabs never disagree.
     expect(heldLine(counts, defaultReviewWords)).toBe("33 won't be imported: Needs a decision 32, Left out 1")
-    expect(confirmLine({ words: defaultReviewWords, counts, noun })).toBe(
+    expect(confirmLine({ reader: English.words, words: defaultReviewWords, counts, noun })).toBe(
       "33 items won't be imported (Needs a decision 32, Left out 1). Your file is not changed."
     )
     expect(result({ words: defaultReviewWords, views: views(state), problemKinds }).ready).toHaveLength(145)
@@ -164,9 +173,16 @@ describe("counts", () => {
       state: emptyState
     })
     expect(heldLine(count(clean), defaultReviewWords)).toBe("All 178 ready")
-    expect(primary({ closing: O.none(), words: defaultReviewWords, columns, counts: count(clean), noun }).label).toBe(
-      "Import 178 items"
-    )
+    expect(
+      primary({
+        reader: English.words,
+        closing: O.none(),
+        words: defaultReviewWords,
+        columns,
+        counts: count(clean),
+        noun
+      }).label
+    ).toBe("Import 178 items")
   })
 })
 
@@ -233,6 +249,53 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(reasonOf({ view: viewOf(kept, twin), kinds: HashMap.empty(), words: defaultReviewWords })).toBe(reason)
     const leftOutFor = A.filter(views(kept), (view) => O.isSome(leftOutReasonOf(view)))
     expect(labelOf(pressed)).toBe("Row kept, 1 other row left out")
+    const spanish = wordsFor(
+      Formatters.make(Reader.make({ tag: readerTags.spanish, zone: DateTime.zoneMakeNamedUnsafe("Europe/Madrid") }))
+    )
+    assertTrue(Outcome.$is("Acted")(pressed))
+    expect(spanish.say(regionControls)(pressed.notice)).toBe("Fila conservada, se omitió 1 fila más")
+    const keptReason = {
+      view: viewOf(kept, twin),
+      kinds: HashMap.empty<string, ProblemKind>(),
+      words: defaultReviewWords
+    }
+    expect(readerReasonOf(English.words)(keptReason)).toBe(reason)
+    expect(readerReasonOf(spanish)(keptReason)).toBe(
+      `La fila ${copy.line} se conservó, por lo que esta fila queda excluida.`
+    )
+    const twinView = keptReason.view
+    assertTrue(RowView.guards.Out(twinView))
+    const recorded = '{"value":"A source sentence"}'
+    const historical = { ...twinView, keptBy: O.none<string>(), leftOut: O.some(recorded) }
+    expect(readerReasonOf(spanish)({ ...keptReason, view: historical })).toBe(recorded)
+
+    const original = '  STOCK,"002"  '
+    const manuallyHeld = ReviewRow.make({ id: "manual-omission", line: 999, cells: { name: original } })
+    const manualInput = {
+      columns,
+      rows: [manuallyHeld],
+      fixable: fixableBy([]),
+      rejects: false,
+      recheck: O.none()
+    }
+    const manual = act({
+      ...manualInput,
+      state: emptyState,
+      action: Action.cases.LeaveOut.make({ rowIds: [manuallyHeld.id] })
+    })
+    const [omitted] = viewRows({ ...manualInput, state: manual.state })
+    assertDefined(omitted)
+    const csv = heldCsv({
+      views: [twinView, historical, omitted],
+      columns: A.filter(columns, (column) => column.id === "name"),
+      problemKinds: [],
+      words: defaultReviewWords,
+      headings: ["Fila", "Motivo"],
+      reader: spanish
+    })
+    expect(csv).toContain(`"La fila ${copy.line} se conservó, por lo que esta fila queda excluida."`)
+    expect(csv).toContain('"{""value"":""A source sentence""}"')
+    expect(csv).toContain('999,Ha omitido esta fila.,"  STOCK,""002""  "\r\n')
     expect(leftOutFor.length).toBe(1)
     expect(count(views(kept)).out).toBe(1)
     // There is nothing to put back on a row nobody decided.
@@ -682,6 +745,7 @@ describe("a press as the act it hands on", () => {
         type: "Group",
         count: 1,
         label: labelOf(reverted),
+        notice: O.some(RegionControl.cases.ActionFixesUndone.make({ count: 1 })),
         step,
         parts: [{ patch: { kind: "Revert", column: "unit" }, rows: [row.id] }]
       }
@@ -782,9 +846,16 @@ describe("the import button and the queue", () => {
         state: emptyState
       })
     )
-    expect(primary({ closing: O.none(), words: defaultReviewWords, columns: columnsUnmatched, counts, noun })).toEqual(
-      Primary.Blocked({ label: "Match Unit to import", columnId: "unit" })
-    )
+    expect(
+      primary({
+        reader: English.words,
+        closing: O.none(),
+        words: defaultReviewWords,
+        columns: columnsUnmatched,
+        counts,
+        noun
+      })
+    ).toEqual(Primary.Blocked({ label: "Match Unit to import", columnId: "unit" }))
   })
 
   it("moves to the next undecided row and wraps round", () => {
@@ -1088,7 +1159,9 @@ describe("blocked rows", () => {
     for (const { row, closing, expected } of cases) {
       assertDefined(row)
       const counts = count(viewRows({ ...input, rows: [row], state: emptyState }))
-      expect(primary({ columns, counts, noun, words: defaultReviewWords, closing })).toEqual(expected)
+      expect(primary({ reader: English.words, columns, counts, noun, words: defaultReviewWords, closing })).toEqual(
+        expected
+      )
     }
   })
 })
@@ -1181,6 +1254,30 @@ it("assigns each ready row to its exact confirm-summary bucket and excludes held
     { label: "Fixed by a rule", count: 4 },
     { label: "Unchanged from the file", count: 5 }
   ])
+})
+
+it("words secondary controls and the confirm summary for the reader without rewriting imported text", () => {
+  const reader = wordsFor(
+    Formatters.make(Reader.make({ tag: readerTags.preview, zone: DateTime.zoneMakeNamedUnsafe("Europe/Madrid") }))
+  )
+  const say = reader.say(regionControls)
+  const english = English.words.say(regionControls)
+  const c = RegionControl.cases
+  const field = "Internal Notes"
+  const match = c.FileColumnFor.make({ field })
+  expect(english(match)).toBe("File column for Internal Notes")
+  expect(say(match)).not.toBe(english(match))
+  expect(say(match)).toContain(field)
+  for (const control of [c.ViewColumns.make({}), c.HeightCompact.make({}), c.DecisionKeys.make({})]) {
+    expect(say(control)).not.toBe(english(control))
+  }
+
+  const decided = views(emptyState)
+  const original = importSummary(decided)
+  const preview = importSummaryFor(reader)(decided)
+  expect(preview.length).toBeGreaterThan(0)
+  expect(A.map(preview, (line) => line.count)).toEqual(A.map(original, (line) => line.count))
+  expect(A.map(preview, (line) => line.label)).not.toEqual(A.map(original, (line) => line.label))
 })
 
 it("the import result marks the row kept over its twin, and no other", () => {
@@ -1314,7 +1411,13 @@ it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a
         step: "revert-one",
         row: scenario.row.id,
         decision: ReviewDecision.make({ reverted: ["unit"] }),
-        label: scenario.label
+        label: scenario.label,
+        notice: O.some(
+          (scenario.how === "Undo"
+            ? RegionControl.cases.ActionFixUndone
+            : RegionControl.cases.ActionProposalRejected
+          ).make({})
+        )
       })
     ])
     const typed = act({

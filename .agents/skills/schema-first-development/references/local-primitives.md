@@ -26,7 +26,7 @@ import * as S from "effect/Schema"
 In `src/internal/identity.ts`, use the npm name from the package's manifest:
 
 ```ts
-import * as Identity from "@beep/identity-next/Identity"
+import * as Identity from "@beep/identity/Identity"
 
 export const $I = Identity.make("@beep/schema")
 ```
@@ -35,7 +35,6 @@ Import that file at the relative path from each caller. Use `$I.id("Name")` for 
 `$I.annotate("Name", { description })` in a plain schema's pipe, and `$I.named("Name", { description })`
 for a domain block's record or the argument of `S.annotateEncoded`.
 
-A package not yet swept still uses the old composer.
 
 ## Prefer `LiteralKit` for Internal Literal Domains
 

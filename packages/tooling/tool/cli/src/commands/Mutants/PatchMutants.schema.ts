@@ -9,9 +9,7 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Mutants/PatchMutants.schema")
+import { $I } from "../../internal/identity.ts"
 
 const key = S.String.pipe(S.annotateKey({ description: "The mutant's key" }))
 const file = S.String.pipe(S.annotateKey({ description: "The file it changes, from the installed package's folder" }))
@@ -25,7 +23,7 @@ const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
  * @category schemas
  */
 export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand: unique symbol }>(
-  $I`PatchMutantEntry`
+  $I.id("PatchMutantEntry")
 )(
   {
     key,
@@ -34,7 +32,7 @@ export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand
     new: S.String.pipe(S.annotateKey({ description: "What replaces it" })),
     why
   },
-  $I.annote("PatchMutantEntry", { description: "One mutant of a patch, as its mutants.json lists it" })
+  { description: "One mutant of a patch, as its mutants.json lists it" }
 ) {}
 
 /** `PatchMutantEntry` as it is written. */
@@ -54,13 +52,13 @@ export declare namespace PatchMutantEntry {
  * @category schemas
  */
 export class PatchMutantsFile extends S.Class<PatchMutantsFile, { readonly brand: unique symbol }>(
-  $I`PatchMutantsFile`
+  $I.id("PatchMutantsFile")
 )(
   {
     package: S.String.pipe(S.annotateKey({ description: "The installed package, as node_modules names it" })),
     mutants: S.Array(PatchMutantEntry).pipe(S.annotateKey({ description: "Its mutants, in order" }))
   },
-  $I.annote("PatchMutantsFile", { description: "The mutants beside one patch's test" })
+  { description: "The mutants beside one patch's test" }
 ) {}
 
 /** `PatchMutantsFile` as it is written. */
@@ -76,13 +74,13 @@ export declare namespace PatchMutantsFile {
  *
  * @category schemas
  */
-export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique symbol }>($I`PatchMutant`)(
+export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique symbol }>($I.id("PatchMutant"))(
   {
     entry: PatchMutantEntry.pipe(S.annotateKey({ description: "The mutant as its file lists it" })),
     package: S.String.pipe(S.annotateKey({ description: "The installed package it changes" })),
     folder
   },
-  $I.annote("PatchMutant", { description: "A patch's mutant with its package and test folder" })
+  { description: "A patch's mutant with its package and test folder" }
 ) {}
 
 /** `PatchMutant` as it is written. */
@@ -100,12 +98,12 @@ export declare namespace PatchMutant {
  *
  * @category schemas
  */
-export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: unique symbol }>($I`PatchRunResult`)(
+export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: unique symbol }>($I.id("PatchRunResult"))(
   {
     failed: count,
     passed: count
   },
-  $I.annote("PatchRunResult", { description: "The failed and passed tests of one run of a copy" })
+  { description: "The failed and passed tests of one run of a copy" }
 ) {}
 
 /** `PatchRunResult` as it is written. */
@@ -136,7 +134,7 @@ export const PatchMutantsFinding = S.TaggedUnion({
   LetThrough: { key, why },
   Held: { key, failed: count, total: count },
   Summary: { held: count, total: count }
-}).pipe($I.annoteSchema("PatchMutantsFinding", { description: "One line of a run of the patches' mutants" }))
+}).pipe($I.annotate("PatchMutantsFinding", { description: "One line of a run of the patches' mutants" }))
 
 /** The decoded value of `PatchMutantsFinding`. */
 export type PatchMutantsFinding = typeof PatchMutantsFinding.Type

@@ -12,7 +12,9 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
-import { Change, HeldChange } from "../../values/Change.value.ts"
+import { ActionNoticeText, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
+import { $I } from "../../internal/identity.ts"
+import { Change, HeldChange, RedoneChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
@@ -37,6 +39,7 @@ export class Event extends Domain.Event(
     step: Step,
     row: RowKey,
     label: Label,
+    notice: actionNoticeField,
     holds: HeldChange,
     by: S.String,
     actor: S.String,
@@ -45,10 +48,12 @@ export class Event extends Domain.Event(
       S.withConstructorDefault(Effect.succeedNone)
     ),
     flags: S.String,
-    redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" }),
+    redoes: RedoneChange,
     madeOn: S.Int
   },
-  { description: "One act on one row was taken: what the row now holds, whose it is, and who acted" }
+  $I.named("ActCounted", {
+    description: "One act on one row was taken: what the row now holds, whose it is, and who acted"
+  })
 ) {}
 
 export declare namespace Event {
@@ -63,6 +68,7 @@ export declare namespace Event {
     readonly step: string
     readonly row: string
     readonly label: string
+    readonly notice?: ActionNoticeText.Encoded
     readonly holds: number
     readonly by: string
     readonly actor: string

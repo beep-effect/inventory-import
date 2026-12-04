@@ -10,9 +10,26 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
+
+/**
+ * A notice or action shown while reviewing an import.
+ *
+ * @category models
+ */
 export const ReviewNotice = S.TaggedUnion({
   DownloadRow: {},
   DownloadReason: {},
+  Row: { place: S.String },
+  FollowingRow: { place: S.String },
+  Refreshed: {},
+  OtherConfirm: {},
+  SignedOutConfirm: {},
+  ConfirmHeld: {},
+  NoneImported: {},
+  AnotherDraft: {},
+  ReviewDownloadRow: {},
+  ReviewDownloadReason: {},
   NotSaved: {},
   Wait: {},
   SaveAgain: {},
@@ -36,13 +53,23 @@ export const ReviewNotice = S.TaggedUnion({
   Stored: { field: S.String, row: S.String },
   Twin: { field: S.String, row: S.String },
   Undo: { field: S.String, row: S.String }
-})
+}).pipe($I.annotate("ReviewNotice", { description: "A notice or action shown while reviewing an import." }))
 
 export type ReviewNotice = typeof ReviewNotice.Type
 export declare namespace ReviewNotice {
   export type Encoded =
     | { readonly _tag: "DownloadRow" }
     | { readonly _tag: "DownloadReason" }
+    | { readonly _tag: "Row"; readonly place: string }
+    | { readonly _tag: "FollowingRow"; readonly place: string }
+    | { readonly _tag: "Refreshed" }
+    | { readonly _tag: "OtherConfirm" }
+    | { readonly _tag: "SignedOutConfirm" }
+    | { readonly _tag: "ConfirmHeld" }
+    | { readonly _tag: "NoneImported" }
+    | { readonly _tag: "AnotherDraft" }
+    | { readonly _tag: "ReviewDownloadRow" }
+    | { readonly _tag: "ReviewDownloadReason" }
     | { readonly _tag: "NotSaved" }
     | { readonly _tag: "Wait" }
     | { readonly _tag: "SaveAgain" }
@@ -73,6 +100,18 @@ export const reviewNotices = {
   en: {
     DownloadRow: "Row",
     DownloadReason: "Why it was not imported",
+    Row: "Row {$place}",
+    FollowingRow: "row {$place}",
+    Refreshed: "Updated with what changed on another screen",
+    OtherConfirm: "Not imported: someone else is signed in",
+    SignedOutConfirm: "Not imported: you are signed out",
+    ConfirmHeld:
+      "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself.",
+    NoneImported: "Nothing was imported",
+    AnotherDraft:
+      "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import.",
+    ReviewDownloadRow: "Row",
+    ReviewDownloadReason: "Reason",
     NotSaved: "Not saved yet",
     Wait: "Your last decision is kept in this browser, and the server did not take it. Save again sends it now; where someone decided that row meanwhile, the review asks you which stands.",
     SaveAgain: "Save again",
@@ -283,6 +322,76 @@ export const reviewNotices = {
       sourceHash: "3c9cc121c7c8f726404a3e402c5437616bc7cc997df2b42e9731fa6b20cfff77",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    Row: modelEntry({
+      text: "Fila {$place}",
+      sourceHash: "6304845002f4133d32371e9fd3868e13e55546457a9a5f5023de994dce4b7ce9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    FollowingRow: modelEntry({
+      text: "fila {$place}",
+      sourceHash: "a0f2abc1c554b13e9423fa8ef82f71942268afc03b58cf6ace9a7705212690da",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Refreshed: modelEntry({
+      text: "Actualizado con los cambios hechos en otra pantalla",
+      sourceHash: "ff2dcb0c5ca6cf16260db12bf01a4efc2bb762116b83f94c667705ac5f062928",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OtherConfirm: modelEntry({
+      text: "No importado: otra persona tiene la sesión iniciada",
+      sourceHash: "92c6678d88e66000ab1dc82d816a2fd81af087a945831ea689b2005019e66917",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    SignedOutConfirm: modelEntry({
+      text: "No importado: has cerrado la sesión",
+      sourceHash: "d52c814e63a01256f3d3cae2a77252300edfc66364392de7fee95e986598d263",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ConfirmHeld: modelEntry({
+      text: "No se confirmó nada. Tus decisiones se guardan en este navegador; confirma de nuevo cuando hayas iniciado sesión como tú mismo.",
+      sourceHash: "e7e5a8f44f83a31e7657e53f61dc8066c59ffa5322237c08849d42564b0507c3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NoneImported: modelEntry({
+      text: "No se importó nada",
+      sourceHash: "ff2b44469fb356999cfa01ba4f06fcecd365b04b89994ff7a76e167f2c0b06d2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AnotherDraft: modelEntry({
+      text: "Esta revisión mostraba decisiones que otra persona tomó en este navegador, todavía no guardadas. Ahora muestra la importación para ti: revísala y luego impórtala.",
+      sourceHash: "9a262a597135241d61ade9cd6935da13c631ba648f03b1ccf6a6838a6bcb52f7",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ReviewDownloadRow: modelEntry({
+      text: "Fila",
+      sourceHash: "95110d74c4c009126c967cac38ab0454d73e337c4fdafc280c04f67e66e5fe95",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
+      reviewed: false
+    }),
+    ReviewDownloadReason: modelEntry({
+      text: "Motivo",
+      sourceHash: "f81ab834de5f84918dc040b884267c2b61cb1a52d46442de10e97f35a94d0500",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
       reviewed: false
     })
   },

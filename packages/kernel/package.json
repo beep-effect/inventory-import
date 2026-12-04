@@ -21,7 +21,6 @@
     "./Actor": "./src/Actor.context.ts",
     "./Agent": "./src/Agent.context.ts",
     "./Identity": "./src/Identity.middleware.ts",
-    "./RequestValidation": "./src/RequestValidation.middleware.ts",
     "./SameOrigin": "./src/SameOrigin.middleware.ts",
     "./SessionLookup": "./src/SessionLookup.port.ts",
     "./Terms": "./src/Terms.vocab.ts",
@@ -45,7 +44,6 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",

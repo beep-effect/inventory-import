@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import { AiTrouble } from "../../Answer/values/AiTrouble.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { AnsweredBy } from "../../values/AnsweredBy.value.ts"
 
 /** Why the model did not provide suggestions. */
@@ -20,7 +21,7 @@ export const SuggestionFallback = S.TaggedUnion({
   ModelFailed: {
     kind: AiTrouble.annotateKey({ description: "The trouble the model reported" })
   }
-}).annotate({ identifier: "SuggestionFallback", description: "Why the rules provided suggestions" })
+}).pipe($I.annotate("SuggestionFallback", { description: "Why the rules provided suggestions" }))
 export type SuggestionFallback = typeof SuggestionFallback.Type
 
 export declare namespace SuggestionFallback {
@@ -71,7 +72,7 @@ export const SuggestionAnswer = S.Union([
     cause: SuggestionFallback.annotateKey({ description: "Why the rules answered instead of a model" })
   })
 ]).pipe(
-  S.annotate({ identifier: "SuggestionAnswer", description: "The model or rules that provided suggestions" }),
+  $I.annotate("SuggestionAnswer", { description: "The model or rules that provided suggestions" }),
   S.toTaggedUnion("_tag")
 )
 export type SuggestionAnswer = typeof SuggestionAnswer.Type

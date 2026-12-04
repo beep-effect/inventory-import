@@ -36,16 +36,15 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { OtherAnswer } from "../Draft/Answers.rules.ts"
 import { RowAnswer, answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
 import {
-  askFor,
   choiceText,
   choicesOf,
   columnFor,
+  inSentence,
+  readerReasonOf,
   reasonOf,
   rowName,
-  rowsWord,
   shownWith,
-  valueText,
-  whyShown
+  valueText
 } from "../Draft/DraftWords.rules.ts"
 import { decided } from "../Draft/Lines.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
@@ -54,13 +53,14 @@ import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
 import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
 import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
+import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
+import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
 import { TableScope } from "../Region/RegionTable.atoms.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
 import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
 import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import type { RowActionFor } from "../Region/ReviewRegion.runtime.ts"
-import { defaultReviewWords } from "../Region/ReviewWords.data.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { Problem } from "../Region/values/Problem.value.ts"
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
@@ -69,7 +69,7 @@ import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import { CellValue } from "../Row/CellValue.component.tsx"
 import { ColumnText } from "../Row/ColumnText.component.tsx"
 import { DecisionTag } from "../Row/DecisionTag.component.tsx"
-import { EditForm } from "../Row/EditForm.component.tsx"
+import { EditForm, EditFormPanel } from "../Row/EditForm.component.tsx"
 import { GroupChange } from "../Row/GroupChange.component.tsx"
 import { Overlay } from "../Row/Overlay.component.tsx"
 import { Reason } from "../Row/Reason.component.tsx"
@@ -85,10 +85,12 @@ const cellText: {
 } = dual(2, (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column))
 
 const nameOf: {
-  (first: O.Option<ReviewColumn>): (view: RowView) => string
-  (view: RowView, first: O.Option<ReviewColumn>): string
-} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string =>
-  O.match(firstCellName(view, first), { onNone: () => `Row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
+  (first: O.Option<ReviewColumn>, say: ReturnType<typeof useControls>): (view: RowView) => string
+  (view: RowView, first: O.Option<ReviewColumn>, say: ReturnType<typeof useControls>): string
+} = dual(3, (view: RowView, first: O.Option<ReviewColumn>, say: ReturnType<typeof useControls>): string =>
+  O.getOrElse(firstCellName(view, first), () =>
+    say(RegionControl.cases.RowName.make({ name: ReviewRow.nameOf(view.row) }))
+  )
 )
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
@@ -118,6 +120,7 @@ const first = { "data-first-action": "" }
 
 /** "Why?" on a card: who made the proposal, how sure it is and its evidence, in a sheet that rises from the bottom. */
 function WhySheet(props: { readonly title: string; readonly about: string; readonly children: React.ReactNode }) {
+  const say = useControls()
   return (
     <span>
       <Overlay
@@ -125,7 +128,7 @@ function WhySheet(props: { readonly title: string; readonly about: string; reado
         about={props.about}
         trigger={
           <Button variant="hint" size="touch">
-            Why?
+            {say(RegionControl.cases.WhyQuestion.make({}))}
           </Button>
         }
       >
@@ -160,6 +163,8 @@ function Decision(props: CardProps & { readonly entry: QueueEntry }) {
 }
 
 function GroupCard(props: CardProps & { readonly group: FixGroup }) {
+  const say = useControls()
+  const c = RegionControl.cases
   const { group, actions, groupActions } = props
   const column = O.match(
     A.findFirst(props.columns, (column) => column.id === group.column),
@@ -176,13 +181,13 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
     <Item variant="outline" className="w-full min-w-0">
       <ItemHeader>
         <ReasonTag kind={HashMap.get(props.kinds, group.kind)} tone={O.none()} fallback={group.kind} />
-        <span className="text-muted-foreground">{rowsWord(n)}</span>
+        <span className="text-muted-foreground">{say(c.Rows.make({ count: n }))}</span>
       </ItemHeader>
       <ItemContent className="min-w-0">
         <ItemTitle>
           <GroupChange group={group} display={column?.display} />
         </ItemTitle>
-        <WhySheet title="Why this change?" about="What the proposal is based on">
+        <WhySheet title={say(c.WhyChange.make({}))} about={say(c.ProposalBasis.make({}))}>
           <p>
             <Reason fix={group} />
           </p>
@@ -194,14 +199,14 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             onNone: () => (
               <Button size="touch" {...first} disabled={n === 0} onClick={() => groupActions.accept(group.id)}>
                 {GroupHeading.match(group.heading, {
-                  Mixed: () => `Accept for ${n}`,
-                  Labelled: ({ label }) => `Use ${label} for ${n}`,
-                  Value: () => `Use ${group.to} for ${n}`
+                  Mixed: () => say(c.GroupAccept.make({ count: n })),
+                  Labelled: ({ label }) => say(c.UseFor.make({ value: label, count: n })),
+                  Value: () => say(c.UseFor.make({ value: group.to, count: n }))
                 })}
               </Button>
             ),
             onSome: (present) => (
-              <ButtonGroup aria-label={`Choose for ${n === 1 ? "the row" : `all ${n} rows`}`} className="w-full">
+              <ButtonGroup aria-label={say(c.ChooseRows.make({ count: n }))} className="w-full">
                 {A.map(present, (choice, at) => (
                   <Button
                     key={choice}
@@ -220,10 +225,10 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
           })}
           <div className="flex flex-col gap-2">
             <Button variant="outline" size="touch" onClick={() => props.onSplit(group.id)}>
-              Review {n} one by one
+              {say(c.ReviewIndividually.make({ count: n }))}
             </Button>
             <Button variant="outline" size="touch" disabled={n === 0} onClick={() => groupActions.leaveOut(ticked)}>
-              Leave out {n}
+              {say(c.LeaveRowOut.make({}))} {n}
             </Button>
           </div>
           <ul className="flex min-w-0 flex-col border-t pt-1">
@@ -231,14 +236,14 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
               O.match(actions.peek(rowId), {
                 onNone: () => null,
                 onSome: (view) => {
-                  const name = nameOf(view, A.head(props.columns))
+                  const name = nameOf(view, A.head(props.columns), say)
                   return (
                     <li key={rowId} className="min-w-0 text-sm">
                       {/* The whole line is the tick box's label: a 20px box alone is too small to tap. */}
                       <Label className="min-h-11 min-w-0 overflow-hidden">
                         <Checkbox
                           checked={!HashSet.has(props.excluded, rowId)}
-                          aria-label={`In this fix: ${name}`}
+                          aria-label={say(c.InThisFix.make({ name }))}
                           className="size-5"
                           onCheckedChange={() => groupActions.toggle(rowId)}
                         />
@@ -274,9 +279,13 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
 }
 
 function RowCard(props: CardProps & { readonly view: RowView }) {
+  const say = useControls()
+  const c = RegionControl.cases
+  const region = useAtomValue(RegionScope.use())
+  const words = useAtomValue(region.words)
   const { view, actions, labels } = props
   const nameColumn = props.columns[0]
-  const name = nameOf(view, A.head(props.columns))
+  const name = nameOf(view, A.head(props.columns), say)
   const problem = openProblem(view)
   const subject = O.flatMap(problem, Problem.columnOf)
   const column = O.match(
@@ -316,67 +325,17 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
       editor({ row: view.row, column: column, value: cellText(view.cells, column) })
     )
     return O.some(
-      <Overlay
-        title={O.match(own, { onNone: () => `${label} for ${name}`, onSome: (own) => own.title })}
-        about={`Type the ${label} so ${name} can be imported`}
-        trigger={
-          <Button size="touch" {...first}>
-            {O.match(own, {
-              onNone: () =>
-                O.match(
-                  O.flatMap(problem, (problem) => problem.ask),
-                  { onNone: () => askFor(label), onSome: (ask) => ask }
-                ),
-              onSome: (own) => own.label
-            })}
-          </Button>
-        }
-      >
-        {(close) =>
-          O.match(own, {
-            onNone: () => (
-              <span className="flex flex-col gap-3">
-                {/* A weak guess is offered beside the box with its evidence, never as the row's own answer. */}
-                {O.match(guess, {
-                  onNone: () => null,
-                  onSome: (present) => (
-                    <span className="flex flex-col gap-1.5">
-                      <span className="text-sm text-muted-foreground">{whyShown(present.why).basis}</span>
-                      <Button
-                        variant="outline"
-                        size="touch"
-                        className="h-auto min-h-11"
-                        onClick={() => {
-                          close()
-                          actions.accept(view.row.id)
-                        }}
-                      >
-                        <span className="py-2.5 whitespace-normal">
-                          Use {valueText(present, present.to)} (suggested)
-                        </span>
-                      </Button>
-                    </span>
-                  )
-                })}
-                <EditForm
-                  label={label}
-                  size="touch"
-                  value={cellText(view.cells, column)}
-                  onSave={(next) => {
-                    close()
-                    actions.edit(view.row.id, column, next)
-                  }}
-                />
-              </span>
-            ),
-            onSome: (present) =>
-              present.render((next) => {
-                close()
-                actions.edit(view.row.id, column, next)
-              })
-          })
-        }
-      </Overlay>
+      <EditFormPanel
+        name={name}
+        label={label}
+        size="touch"
+        value={cellText(view.cells, column)}
+        own={own}
+        ask={O.flatMap(problem, (problem) => problem.ask)}
+        guess={guess}
+        onSave={(next) => actions.edit(view.row.id, column, next)}
+        onAccept={() => actions.accept(view.row.id)}
+      />
     )
   }
 
@@ -403,7 +362,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         Guess: ({ column, fix }) => typeIt({ column, guess: O.some(fix) }),
         Choose: ({ fix, choices }) =>
           O.some(
-            <ButtonGroup aria-label={`${label} for ${name}`} className="w-full">
+            <ButtonGroup aria-label={say(c.FieldForName.make({ field: label, name }))} className="w-full">
               {A.map(choices, (choice, at) => (
                 <Button
                   key={choice}
@@ -417,7 +376,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                       : actions.edit(view.row.id, columnFor(fix, choice), choice)
                   }
                 >
-                  Use {valueText(fix, choice)}
+                  {say(c.Use.make({ value: valueText(fix, choice) }))}
                 </Button>
               ))}
             </ButtonGroup>
@@ -425,7 +384,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         Accept: ({ fix }) =>
           O.some(
             <Button size="touch" {...first} onClick={() => actions.accept(view.row.id)}>
-              Use {valueText(fix, fix.to)}
+              {say(c.Use.make({ value: valueText(fix, fix.to) }))}
             </Button>
           ),
         Type: ({ column }) => typeIt({ column, guess: O.none() }),
@@ -441,13 +400,13 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
           tone={O.flatMap(problem, (problem) => problem.tone)}
           fallback={O.match(problem, { onNone: () => "", onSome: (problem) => problem.kind })}
         />
-        <span className="text-muted-foreground">row {rowName(view.row)}</span>
+        <span className="text-muted-foreground">{say(c.RowReference.make({ name: rowName(view.row) }))}</span>
       </ItemHeader>
       <ItemContent className="min-w-0">
         <ItemTitle>{name}</ItemTitle>
         {O.match(view.row.decidedBy, {
           onNone: () => null,
-          onSome: (name) => <span className="text-xs text-muted-foreground">Changed by {name}</span>
+          onSome: (name) => <span className="text-xs text-muted-foreground">{say(c.ChangedBy.make({ name }))}</span>
         })}
         <ItemDescription>
           {O.match(subject, {
@@ -463,25 +422,30 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                 value={cellText(view.cells, subject.value)}
                 display={column?.display}
                 mark={mark}
-                empty={<span className="text-destructive">Empty</span>}
+                empty={<span className="text-destructive">{say(c.EmptyCell.make({}))}</span>}
               />
             </ColumnText>
             {O.match(rival, {
               onNone: () => null,
               onSome: (present) => (
                 <span className="text-muted-foreground">
-                  also row {rowName(present.row)}, {nameOf(present, A.head(props.columns))}
+                  {say(
+                    c.AlsoRow.make({ row: rowName(present.row), name: nameOf(present, A.head(props.columns), say) })
+                  )}
                 </span>
               )
             })}
           </p>
         )}
         {/* Why the row needs the person, with a fix or none; then who proposes the fix and on what evidence. */}
-        <p className="text-sm">{reasonOf({ words: defaultReviewWords, view, kinds: props.kinds })}</p>
+        <p className="text-sm">{reasonOf({ words, view, kinds: props.kinds })}</p>
         {O.match(fix, {
           onNone: () => null,
           onSome: (present) => (
-            <WhySheet title={`Why ${valueText(present, present.to)}?`} about={`Why it is proposed for ${name}`}>
+            <WhySheet
+              title={say(c.WhyValue.make({ value: valueText(present, present.to) }))}
+              about={say(c.WhyProposedFor.make({ name }))}
+            >
               <p>
                 <Reason fix={present} />
               </p>
@@ -498,7 +462,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
               size="touch"
               onClick={() => O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))}
             >
-              Reject this proposal
+              {say(c.Reject.make({}))}
             </Button>
           )}
           {O.isNone(others) || O.isNone(extra) ? (
@@ -508,7 +472,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
               {...(O.isNone(main) ? first : {})}
               onClick={() => actions.leaveOut(view.row.id)}
             >
-              Leave out
+              {say(c.LeaveRowOut.make({}))}
             </Button>
           ) : (
             // The caller's own answer for the row: each answer in full words, as on a desk.
@@ -520,11 +484,11 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                     onSome: (present) => (
                       <Overlay
                         key="type"
-                        title={`${label} for ${name}`}
-                        about={`Type the ${label} for ${name}`}
+                        title={say(c.FieldForName.make({ field: label, name }))}
+                        about={say(c.TypeForName.make({ field: label, name }))}
                         trigger={
                           <Button variant="outline" size="touch">
-                            {askFor(label)}
+                            {say(c.SetField.make({ field: inSentence(label) }))}
                           </Button>
                         }
                       >
@@ -598,6 +562,9 @@ export function ReviewQueue(props: ReviewQueueProps) {
 }
 
 function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
   const { region } = props
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
@@ -647,10 +614,10 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
             {A.map(rows, (view) => (
               <Item key={view.row.id} size="sm" data-row-id={view.row.id}>
                 <ItemContent className="min-w-0">
-                  <ItemTitle>{nameOf(view, A.head(columns))}</ItemTitle>
+                  <ItemTitle>{nameOf(view, A.head(columns), say)}</ItemTitle>
                   <ItemDescription>
-                    {RowView.isAnyOf(["Needs", "Cannot"])(view) || O.isSome(leftOutReasonOf(view))
-                      ? reasonOf({ view, kinds: kinds, words: words })
+                    {RowView.isAnyOf(["Needs", "Cannot", "Out"])(view)
+                      ? readerReasonOf(reader.words)({ view, kinds, words })
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
                 </ItemContent>
@@ -671,8 +638,8 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                       RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
                     }
                   >
-                    {RowView.guards.Out(view) ? "Put back" : "Leave out"}
-                    <span className="sr-only"> {nameOf(view, A.head(columns))}</span>
+                    {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
+                    <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
                   </Button>
                 )}
               </Item>
@@ -681,7 +648,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
         )}
         {list.length > shown ? (
           <Button variant="outline" size="touch" className="my-3 w-full" onClick={() => setShown(shown + page)}>
-            Show {Math.min(page, list.length - shown)} more
+            {say(RegionControl.cases.ShowMore.make({ count: Math.min(page, list.length - shown) }))}
           </Button>
         ) : null}
       </div>
@@ -701,13 +668,18 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
           <>
             <div className="flex items-center gap-1">
               <p className="flex-1 text-sm font-medium tabular-nums">
-                Decision {decided(props.progress).done + index + 1} of {decided(props.progress).done + decisions.length}
+                {say(
+                  c.DecisionsProgress.make({
+                    at: decided(props.progress).done + index + 1,
+                    total: decided(props.progress).done + decisions.length
+                  })
+                )}
               </p>
               {props.undo}
               <Button
                 variant="ghost"
                 size="icon-touch"
-                aria-label="Previous decision"
+                aria-label={say(c.PreviousDecision.make({}))}
                 disabled={index === 0}
                 onClick={() => setAt(index - 1)}
               >
@@ -716,7 +688,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
               <Button
                 variant="ghost"
                 size="icon-touch"
-                aria-label="Skip to the next decision"
+                aria-label={say(c.SkipDecision.make({}))}
                 disabled={index >= decisions.length - 1}
                 onClick={() => setAt(index + 1)}
               >
@@ -724,7 +696,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
               </Button>
             </div>
             <Progress
-              aria-label="Decisions made"
+              aria-label={say(c.DecisionsMade.make({}))}
               value={
                 decided(props.progress).all === 0
                   ? 100

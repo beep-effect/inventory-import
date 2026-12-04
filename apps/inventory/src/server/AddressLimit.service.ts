@@ -27,16 +27,30 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "../internal/identity.ts"
+
 /** How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers. */
 export const addressLimit = 30
 /** The window the binding counts over (its `period`, in seconds). */
 export const addressWindow = Duration.seconds(60)
 
-/** The counter failed: the binding threw. Caught where the count is taken, and never reaches a caller of `take`. */
-export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>()("CounterFailed", {
-  // Server-side only: logged, never in a response, so its stack is kept.
-  cause: S.Defect({ includeStack: true })
-}) {}
+/**
+ * The counter failed: the binding threw.
+ *
+ * **Details**
+ *
+ * The failure is caught where the count is taken, before `take` returns.
+ */
+export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>(
+  $I.id("CounterFailed")
+)(
+  "CounterFailed",
+  {
+    // Server-side only: logged, never in a response, so its stack is kept.
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "The counter failed: the binding threw." }
+) {}
 
 /** The encoded form of `CounterFailed`. */
 export declare namespace CounterFailed {
@@ -53,9 +67,7 @@ export interface AddressLimitShape {
 }
 
 /** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
-export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()(
-  "@inventory/app/server/AddressLimit.service/AddressLimit"
-) {
+export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()($I.id("AddressLimit")) {
   /**
    * On a count that can fail (the Worker's rate-limit binding, which worker.main.ts hands in): a failure lets the request
    * on, and is logged.
@@ -64,8 +76,9 @@ export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShap
     Layer.sync(AddressLimit, () => {
       const take: AddressLimitShape["take"] = Effect.fn("AddressLimit.take")(
         count,
-        Effect.catch((failed) =>
-          Effect.logWarning("The address limit could not be counted; the request went on", failed.cause).pipe(
+        Effect.catch(() =>
+          Effect.logWarning("The address limit could not be counted; the request went on").pipe(
+            Effect.annotateLogs("error.type", "CounterFailed"),
             Effect.as(true)
           )
         )

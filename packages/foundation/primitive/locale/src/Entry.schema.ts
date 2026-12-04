@@ -15,9 +15,7 @@ import { parseMessage, validate } from "messageformat"
 
 import { CalendarDay } from "@beep/schema/LocalDate"
 
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("Entry")
+import { $I } from "./internal/identity.ts"
 
 /** Whether a text parses and validates as MessageFormat 2; the library throws on either failure. */
 const readable = (text: string): boolean =>
@@ -30,7 +28,7 @@ const readable = (text: string): boolean =>
  */
 export const MessageText = S.String.check(S.makeFilter(readable, { expected: "MessageFormat 2 text" })).pipe(
   S.brand("MessageText"),
-  $I.annoteSchema("MessageText", { description: "A message in Unicode MessageFormat 2 that parses and validates" })
+  $I.annotate("MessageText", { description: "A message in Unicode MessageFormat 2 that parses and validates" })
 )
 export type MessageText = typeof MessageText.Type
 export declare namespace MessageText {
@@ -44,7 +42,7 @@ export declare namespace MessageText {
  */
 export const SourceHash = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   S.brand("SourceHash"),
-  $I.annoteSchema("SourceHash", {
+  $I.annotate("SourceHash", {
     description: "The SHA-256, in lower-case hex, of the NFC English an entry was made from"
   })
 )
@@ -79,7 +77,7 @@ export const Made = S.TaggedUnion({
     ),
     on: CalendarDay.pipe(S.annotateKey({ description: "The day the model wrote it" }))
   }
-}).pipe($I.annoteSchema("Made", { description: "How an entry was made: written by a person, or by a model on a day" }))
+}).pipe($I.annotate("Made", { description: "How an entry was made: written by a person, or by a model on a day" }))
 export type Made = typeof Made.Type
 export declare namespace Made {
   export type Written = Extract<Made, { readonly _tag: "Written" }>
@@ -110,7 +108,7 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     sourceHash: SourceHash.pipe(S.annotateKey({ description: "The hash of the English it was made from" })),
     made: Made.pipe(S.annotateKey({ description: "How it was made" })),
     reviewed: S.Boolean.pipe(S.annotateKey({ description: "Whether a person has reviewed it" }))
-  }).pipe($I.annoteSchema("Entry", { description: "One translated entry of a catalog" }))
+  }).pipe($I.annotate("Entry", { description: "One translated entry of a catalog" }))
 ) {}
 export declare namespace Entry {
   export interface Encoded {

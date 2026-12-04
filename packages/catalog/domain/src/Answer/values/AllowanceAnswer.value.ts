@@ -1,16 +1,16 @@
 /**
- * Whether a model call was taken from the day's allowance, as the catalog reads it, with its makers. The one thing not
- * to break: a call is taken before a model is asked, so the model is asked only on `Taken`; on `usedUp` and
- * `uncounted` the rules answer.
+ * Whether a model call was taken from the day's allowance. The catalog asks the model on `Taken` and answers
+ * by rules on `UsedUp` and `Uncounted`.
  *
  * @packageDocumentation
  */
 
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A call was taken, the day's calls are used, or they could not be counted
@@ -21,10 +21,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).annotate({
-  identifier: "CatalogAllowanceAnswerKind",
-  description: "A call was taken, the day's calls are used, or they could not be counted"
-})
+export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
+  $I.annotate("AllowanceAnswerKind", {
+    description: "A call was taken, the day's calls are used, or they could not be counted"
+  })
+)
 export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
 export declare namespace AllowanceAnswerKind {
   /**
@@ -36,10 +37,11 @@ export declare namespace AllowanceAnswerKind {
 }
 
 class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Taken") }).annotate({
-    identifier: "CatalogAllowanceTaken",
-    description: "One call was taken from the day's allowance"
-  })
+  S.Struct({ kind: S.tag("Taken") }).pipe(
+    $I.annotate("Taken", {
+      description: "One call was taken from the day's allowance"
+    })
+  )
 ) {}
 
 class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
@@ -51,17 +53,18 @@ class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
     reason: S.String.pipe(
       S.annotateKey({ description: "That the day's calls are used, in the words an answer begins with" })
     )
-  }).annotate({ identifier: "CatalogAllowanceUsedUp", description: "The day's calls are used: the rules answer" })
+  }).pipe($I.annotate("UsedUp", { description: "The day's calls are used: the rules answer" }))
 ) {}
 
 class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Uncounted"),
     reason: S.String.pipe(S.annotateKey({ description: "That the calls could not be counted, as a whole sentence" }))
-  }).annotate({
-    identifier: "CatalogAllowanceUncounted",
-    description: "The day's calls could not be counted: the rules answer"
-  })
+  }).pipe(
+    $I.annotate("Uncounted", {
+      description: "The day's calls could not be counted: the rules answer"
+    })
+  )
 ) {}
 
 /**
@@ -74,7 +77,7 @@ class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()
  * @category models
  */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
-  S.annotate({ identifier: "CatalogAllowanceAnswer", description: "Whether a model call was taken" }),
+  $I.annotate("AllowanceAnswer", { description: "Whether a model call was taken" }),
   S.toTaggedUnion("kind")
 )
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
@@ -89,23 +92,3 @@ export declare namespace AllowanceAnswer {
     | { readonly kind: "UsedUp"; readonly reason: string; readonly dailyCalls?: number }
     | { readonly kind: "Uncounted"; readonly reason: string }
 }
-
-/**
- * A call was taken.
- *
- * @category constructors
- */
-export const taken: AllowanceAnswer = Taken.make({})
-/**
- * The day's calls are used; `reason` says so.
- *
- * @category constructors
- */
-export const usedUp = (input: { readonly reason: string; readonly dailyCalls: number }): AllowanceAnswer =>
-  UsedUp.make({ reason: input.reason, dailyCalls: O.some(input.dailyCalls) })
-/**
- * The day's calls could not be counted; `reason` says so, a whole sentence.
- *
- * @category constructors
- */
-export const uncounted = (reason: string): AllowanceAnswer => Uncounted.make({ reason })

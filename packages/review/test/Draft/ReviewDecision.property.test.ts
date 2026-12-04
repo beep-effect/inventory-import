@@ -195,7 +195,11 @@ const groupActInput: Act.Encoded = {
 }
 
 it.effect("decodes a group act whose count agrees with its rows", () =>
-  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput)
+  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput, {
+    ...groupActInput,
+    parts: A.map(groupActInput.parts, (part) => ActPart.make(part)),
+    notice: O.none()
+  })
 )
 
 it.effect("refuses a group act with the wrong row count", () =>
@@ -213,6 +217,12 @@ it.effect("refuses a group act with a part naming no rows", () =>
     count: 0
   }).pipe(Effect.flip)
 )
+
+it("generates valid review marks, row views and fix groups", () => {
+  new TestSchema.Asserts(CellMark).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(RowView).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(FixGroup).arbitrary().verifyGeneration()
+})
 
 it("documents optional review fields on the encoded keys", () => {
   const fields = [
@@ -242,7 +252,7 @@ it("documents optional review fields on the encoded keys", () => {
   ]
   for (const { schema, name, key, description } of fields) {
     const document = S.toJsonSchemaDocument(schema)
-    expect(document.definitions[`@beep/inventory/review/ReviewRegion/${name}`]).toMatchObject({
+    expect(document.definitions[`@inventory/review/${name}`]).toMatchObject({
       properties: { [key]: { allOf: expect.arrayContaining([{ description }]) } }
     })
   }

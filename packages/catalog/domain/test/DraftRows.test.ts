@@ -891,7 +891,9 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
           sawUndone: 0,
           flags: typed,
           madeOn: 0,
-          label: "Decide"
+          label: "Decide",
+          redoes: O.none(),
+          notice: ""
         })
       )
       expect(rowsOf(afterRow)).toEqual(O.some([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "ana")]))
@@ -905,7 +907,9 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
           patch: leaveOutPatch,
           rows: rowsThreeAndFour,
           count: 2,
-          label: "2 rows"
+          label: "2 rows",
+          redoes: O.none(),
+          notice: ""
         })
       )
       expect(rowsOf(afterGroup)).toEqual(

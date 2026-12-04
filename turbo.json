@@ -47,7 +47,6 @@
         "@beep/d1#doc-findings",
         "@beep/duckdb#doc-findings",
         "@beep/identity#doc-findings",
-        "@beep/identity-next#doc-findings",
         "@beep/infra#doc-findings",
         "@beep/locale#doc-findings",
         "@beep/observability#doc-findings",
@@ -64,6 +63,7 @@
         "@inventory/access-domain#doc-findings",
         "@inventory/access-host#doc-findings",
         "@inventory/access-web#doc-findings",
+        "@inventory/agent-briefings-host#doc-findings",
         "@inventory/app#doc-findings",
         "@inventory/catalog-contract#doc-findings",
         "@inventory/catalog-domain#doc-findings",
@@ -205,7 +205,6 @@
         "@beep/d1#docs:model",
         "@beep/duckdb#docs:model",
         "@beep/identity#docs:model",
-        "@beep/identity-next#docs:model",
         "@beep/infra#docs:model",
         "@beep/locale#docs:model",
         "@beep/observability#docs:model",
@@ -222,6 +221,7 @@
         "@inventory/access-domain#docs:model",
         "@inventory/access-host#docs:model",
         "@inventory/access-web#docs:model",
+        "@inventory/agent-briefings-host#docs:model",
         "@inventory/app#docs:model",
         "@inventory/catalog-contract#docs:model",
         "@inventory/catalog-domain#docs:model",
@@ -262,7 +262,7 @@
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
     // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
     // exports name the test's imports, the formatter's settings that order them, and the CLI files that write it (the
-    // ones `Encoded.check.ts` imports, and the two workspace packages they import, through their `transit`). Not the
+    // ones `Encoded.check.ts` imports, and the workspace packages they import, through their `transit`). Not the
     // whole CLI: its `transit` would give every package's check, tests and build a new hash on any change to the CLI
     // (runs 47092699397 and 47092671471). `TurboCache.test.ts` holds the list to the imports.
     "encoded:write": {
@@ -303,7 +303,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts"
       ],
       "outputs": ["test/Encoded.types.test.ts"]
     },
@@ -340,7 +341,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts"
       ],
       "outputs": ["test/doc-examples/**"]
     },

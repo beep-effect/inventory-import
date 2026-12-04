@@ -1,36 +1,20 @@
 {
   "name": "@beep/identity",
-  "version": "0.1.1",
-  "description": "Effect v4 identity package: the subset inventory-import uses, vendored from beep-effect (see vendor.json)",
-  "license": "MIT",
+  "version": "0.0.0",
   "private": true,
+  "description": "The names a package gives its declarations: one composer per package with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name",
+  "license": "MIT",
   "type": "module",
   "sideEffects": [],
-  "beep": {
-    "family": "foundation",
-    "kind": "modeling"
-  },
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
-    "./Authority": "./src/Authority.ts",
-    "./Defect": "./src/Defect.ts",
-    "./Fibered": "./src/Fibered.ts",
-    "./Id": "./src/Id.ts",
-    "./IdentityRegistry": "./src/IdentityRegistry.ts",
-    "./Iri": "./src/Iri.ts",
-    "./PnLocal": "./src/PnLocal.ts",
-    "./Root": "./src/Root.ts",
-    "./Term": "./src/Term.ts",
-    "./Vocab": "./src/Vocab.ts",
-    "./index": "./src/index.ts",
-    "./packages": "./src/packages.ts"
+    "./Identity": "./src/Identity.ts"
   },
   "scripts": {
-    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
-    "doc-categories:check": "beep-cli laws doc-categories --local",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
+    "doc-categories:check": "beep-cli laws doc-categories --local",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "doc-layout:check": "beep-cli laws doc-layout --local",
     "doc-links:check": "beep-cli laws doc-links --local",
@@ -39,16 +23,20 @@
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
     "test": "vitest run"
   },
   "dependencies": {
-    "@beep/types": "workspace:*",
-    "effect": "catalog:",
-    "type-fest": "catalog:"
+    "@beep/unsafe-assert": "workspace:*",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "modeling"
   }
 }

@@ -47,6 +47,7 @@ import { vi } from "vitest"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import * as English from "@beep/locale/English"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -59,6 +60,7 @@ import { withPageContext } from "@inventory/access-web/Access/PageContext.runtim
 import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
+import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -86,10 +88,8 @@ import {
   signUpForm
 } from "../../src/SignIn/SignIn.form.ts"
 import { refusalOf } from "../../src/SignIn/SignIn.rules.ts"
-import { $AccessWebId } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { makeRegistry, mount } from "../Fixtures.ts"
-
-const $I = $AccessWebId.create("SignInTest")
 
 const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
@@ -324,7 +324,7 @@ const Asked = S.Union([
   S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
   S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),
   S.Struct({ call: S.tag("CreateOrganization"), sent: NewOrganization })
-]).pipe(S.toTaggedUnion("call"), $I.annoteSchema("Asked", { description: "A recorded call to Better Auth." }))
+]).pipe(S.toTaggedUnion("call"), $I.annotate("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
@@ -392,6 +392,7 @@ const page = Effect.fn("SignInTest.page")(function* (
   }
   const signedIn = { times: 0 }
   const forms = makeSignInForms({
+    words: English.words,
     auth,
     signedIn: Effect.sync(() => {
       signedIn.times += 1
@@ -855,6 +856,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
     const button = vi.spyOn(Buttons, "Button")
+    const { signInForm, signUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
     const upForm = vi.spyOn(signUpForm, "useForm")
     yield* Effect.addFinalizer(() =>
@@ -940,6 +942,7 @@ it.effect(
   "fetches Better Auth's client once as the pointer comes, and leaves both forms clear",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
+    const { signInForm, signUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
     const upForm = vi.spyOn(signUpForm, "useForm")
     const preloaded = yield* Deferred.make<void>()
@@ -980,6 +983,7 @@ it.effect(
     const registry = yield* makeRegistry()
     const originalButton = Buttons.Button
     const button = vi.spyOn(Buttons, "Button")
+    const { signInForm, signUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
     const upForm = vi.spyOn(signUpForm, "useForm")
     yield* Effect.addFinalizer(() =>
@@ -1281,12 +1285,7 @@ describe("a sign-up refusal code", () => {
       yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "email")
       yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS", "email")
       yield* asserts.decoding().succeedEffect("PASSWORD_COMPROMISED", "password")
-      yield* asserts
-        .decoding()
-        .failEffect(
-          "INVALID_EMAIL_OR_PASSWORD",
-          'Expected "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"'
-        )
+      yield* asserts.decoding().failEffect("INVALID_EMAIL_OR_PASSWORD", "Expected @inventory/access-web/RefusedBox")
     })
   )
 })

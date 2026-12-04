@@ -11,7 +11,8 @@
     "packages/usage/*",
     "packages/drivers/*",
     "packages/foundation/*/*",
-    "packages/tooling/*/*"
+    "packages/tooling/*/*",
+    "packages/agent-briefings/*"
   ],
   "type": "module",
   "scripts": {
@@ -29,6 +30,7 @@
     "lint": "turbo run lint @beep/repo-cli#cycles:check",
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
+    "purge": "bun packages/tooling/tool/cli/src/bin.main.ts purge",
     "start": "bun run --cwd apps/inventory preview",
     "test": "turbo run test prove verify test:slow test:live",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync"

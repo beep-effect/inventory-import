@@ -1,6 +1,5 @@
 /**
- * `ReviewDraft`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ReviewDraft`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -8,11 +7,9 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { DraftStep } from "./DraftStep.value.ts"
 import { SavedDecisions } from "./SavedDecisions.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** The decisions and the undo history behind them, as JSON-safe data (`toDraft`, `fromDraft`). */
 export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique symbol }>()(
@@ -27,7 +24,7 @@ export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique 
       S.withConstructorDefault(Effect.succeed([]))
     )
   }).pipe(
-    $I.annoteSchema("ReviewDraft", { description: "The decisions and the undo history behind them, as JSON-safe data" })
+    $I.annotate("ReviewDraft", { description: "The decisions and the undo history behind them, as JSON-safe data" })
   )
 ) {}
 /** `ReviewDraft` as it is encoded. */

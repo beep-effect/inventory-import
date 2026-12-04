@@ -7,15 +7,24 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../../../src/internal/identity.ts"
+
 /**
  * A step of the journey threw or rejected: the browser could not be launched, a page did not do what was asked, the
  * system gave no port. `thrown` is what it threw, as it threw it; each journey words it on its last line.
  *
  * @category errors
  */
-export class StepThrew extends S.TaggedError<StepThrew, { readonly brand: unique symbol }>()("StepThrew", {
-  thrown: S.Unknown.pipe(S.annotateKey({ description: "What the step threw or rejected with" }))
-}) {}
+export class StepThrew extends S.TaggedError<StepThrew, { readonly brand: unique symbol }>($I.id("StepThrew"))(
+  "StepThrew",
+  {
+    thrown: S.Unknown.pipe(S.annotateKey({ description: "What the step threw or rejected with" }))
+  },
+  {
+    description:
+      "A step of the journey threw or rejected: the browser could not be launched, a page did not do what was asked, the system gave no port."
+  }
+) {}
 
 /**
  * `StepThrew` as it is written.
@@ -34,13 +43,16 @@ export declare namespace StepThrew {
  *
  * @category errors
  */
-export class BrowserMissing extends S.TaggedError<BrowserMissing, { readonly brand: unique symbol }>()(
+export class BrowserMissing extends S.TaggedError<BrowserMissing, { readonly brand: unique symbol }>(
+  $I.id("BrowserMissing")
+)(
   "BrowserMissing",
   {
     places: S.Array(S.String.pipe(S.annotateKey({ description: "A path looked at" }))).pipe(
       S.annotateKey({ description: "Where a browser was looked for, in order" })
     )
-  }
+  },
+  { description: "No browser is at any of the places looked at." }
 ) {}
 
 /**
@@ -61,10 +73,16 @@ export declare namespace BrowserMissing {
  *
  * @category errors
  */
-export class ServerStopped extends S.TaggedError<ServerStopped, { readonly brand: unique symbol }>()("ServerStopped", {
-  code: S.Int.pipe(S.annotateKey({ description: "The server's exit code" })),
-  said: S.String.pipe(S.annotateKey({ description: "What it printed before it stopped" }))
-}) {}
+export class ServerStopped extends S.TaggedError<ServerStopped, { readonly brand: unique symbol }>(
+  $I.id("ServerStopped")
+)(
+  "ServerStopped",
+  {
+    code: S.Int.pipe(S.annotateKey({ description: "The server's exit code" })),
+    said: S.String.pipe(S.annotateKey({ description: "What it printed before it stopped" }))
+  },
+  { description: "The development server ended before it said it serves its port." }
+) {}
 
 /**
  * `ServerStopped` as it is written.
@@ -85,10 +103,14 @@ export declare namespace ServerStopped {
  *
  * @category errors
  */
-export class ServerLate extends S.TaggedError<ServerLate, { readonly brand: unique symbol }>()("ServerLate", {
-  port: S.Port.pipe(S.annotateKey({ description: "The port it was started on" })),
-  said: S.String.pipe(S.annotateKey({ description: "What it printed while it was waited for" }))
-}) {}
+export class ServerLate extends S.TaggedError<ServerLate, { readonly brand: unique symbol }>($I.id("ServerLate"))(
+  "ServerLate",
+  {
+    port: S.Port.pipe(S.annotateKey({ description: "The port it was started on" })),
+    said: S.String.pipe(S.annotateKey({ description: "What it printed while it was waited for" }))
+  },
+  { description: "The development server did not say it serves its port within the limit." }
+) {}
 
 /**
  * `ServerLate` as it is written.
@@ -108,9 +130,15 @@ export declare namespace ServerLate {
  *
  * @category errors
  */
-export class JourneyFailed extends S.TaggedError<JourneyFailed, { readonly brand: unique symbol }>()("JourneyFailed", {
-  message: S.String.pipe(S.annotateKey({ description: "What stopped the journey, in a sentence for the person" }))
-}) {}
+export class JourneyFailed extends S.TaggedError<JourneyFailed, { readonly brand: unique symbol }>(
+  $I.id("JourneyFailed")
+)(
+  "JourneyFailed",
+  {
+    message: S.String.pipe(S.annotateKey({ description: "What stopped the journey, in a sentence for the person" }))
+  },
+  { description: "The journey stopped." }
+) {}
 
 /**
  * `JourneyFailed` as it is written.

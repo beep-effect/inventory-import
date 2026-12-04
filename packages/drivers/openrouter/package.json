@@ -33,7 +33,6 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@effect/ai-openrouter": "catalog:",

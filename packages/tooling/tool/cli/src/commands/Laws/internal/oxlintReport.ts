@@ -20,10 +20,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Laws/internal/oxlintReport")
-
 const addressStart = "file://"
 
 /** A `file://` address as the path it names, with its escapes read; anything else as it is. */
@@ -70,5 +66,5 @@ export const oxlintReport = (root: string) =>
         }).pipe(S.Array, S.annotateKey({ description: "The places it names: none for a finding on a whole file" }))
       }).pipe(S.Array, S.annotateKey({ description: "Every finding" })),
       number_of_files: S.Int.pipe(S.annotateKey({ description: "How many files were read" }))
-    }).pipe($I.annoteSchema("OxlintReport", { description: "oxlint's report in its JSON format" }))
+    }).annotate({ description: "oxlint's report in its JSON format" })
   )

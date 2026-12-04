@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The confirm, row and part a create wrote an item from
  *
@@ -26,7 +28,7 @@ export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique sy
     part: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The row's part; 0 for a row of one item" })
     )
-  }).annotate({ identifier: "CreatedRow", description: "The confirm, row and part a create wrote an item from" })
+  }).pipe($I.annotate("CreatedRow", { description: "The confirm, row and part a create wrote an item from" }))
 ) {}
 export declare namespace CreatedRow {
   /**
@@ -75,7 +77,7 @@ export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLeng
       Tuple.make(confirm, "/", row, "/", part)
     )
   }),
-  S.annotate({ identifier: "CreateVersion", description: "The version a create gives an item: confirm/row/part" })
+  $I.annotate("CreateVersion", { description: "The version a create gives an item: confirm/row/part" })
 )
 export type CreateVersion = typeof CreateVersion.Type
 export declare namespace CreateVersion {

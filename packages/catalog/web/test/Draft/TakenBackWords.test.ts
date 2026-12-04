@@ -24,6 +24,7 @@ import { vi } from "vitest"
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -214,7 +215,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
       const expectedSome2 = t.registry.get(confirmHeldBackOf(id))
       assertTrue(O.isSome(expectedSome2), "expected t.registry.get(confirmHeldBackOf(id))")
       const why = expectedSome2.value
-      expect(heldBackSentence({ why, accepts: acceptsSentence(why.accepts) })).toBe(
+      expect(heldBackSentence({ why, accepts: acceptsSentence(why.accepts), words: englishWords })).toBe(
         "Nothing was imported: the import changed while you were reviewing. A column was matched again after you decided, so those decisions were taken back: the keep-or-replace on row 7 (Unit cost matched again); the keep-or-replace on row 9 (Unit cost matched again). The review and its totals below show the import as it is now. Check them, then import again."
       )
       expect(t.shownHere()).toEqual({})
@@ -242,27 +243,33 @@ describe("the sentence a take-back ends with", () => {
 
   it("names ten rows and counts the rest", () => {
     expect(
-      takenPartsSentence({ lead: "L", kind: "Accept", count: 12, rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
+      takenPartsSentence({
+        lead: "L",
+        kind: "Accept",
+        count: 12,
+        rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12),
+        words: englishWords
+      })
     ).toBe("L: 12 accepted proposals were taken back, on rows 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more.")
   })
 
   it("says one row kept over its twin, and two undone fixes", () => {
-    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 1, rows: rows(4) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 1, rows: rows(4), words: englishWords })).toBe(
       "L: 1 row kept over its twin was taken back, on row 4."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 2, rows: rows(4, 9) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Twin", count: 2, rows: rows(4, 9), words: englishWords })).toBe(
       "L: 2 rows kept over their twins were taken back, on rows 4 and 9."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 1, rows: rows(4) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 1, rows: rows(4), words: englishWords })).toBe(
       "L: 1 undone fix was taken back, on row 4."
     )
-    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 2, rows: rows(4, 9) })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Undo", count: 2, rows: rows(4, 9), words: englishWords })).toBe(
       "L: 2 undone fixes were taken back, on rows 4 and 9."
     )
   })
 
   it("names no rows when it has none to name", () => {
-    expect(takenPartsSentence({ lead: "L", kind: "Stored", count: 3, rows: [] })).toBe(
+    expect(takenPartsSentence({ lead: "L", kind: "Stored", count: 3, rows: [], words: englishWords })).toBe(
       "L: 3 keep-or-replace answers were taken back."
     )
   })

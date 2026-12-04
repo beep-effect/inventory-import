@@ -57,6 +57,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 
+import { $I } from "../internal/identity.ts"
+
 const ROOT_NAME = "FileUpload"
 const DROPZONE_NAME = "FileUploadDropzone"
 const TRIGGER_NAME = "FileUploadTrigger"
@@ -256,10 +258,10 @@ const settle: {
  * error's own text, which can hold a provider's message or a path. A message the screen hands `onError` is its own
  * words and is shown as it is.
  */
-class UploadThrew extends S.TaggedError<UploadThrew, { readonly brand: unique symbol }>()(
+class UploadThrew extends S.TaggedError<UploadThrew, { readonly brand: unique symbol }>($I.id("UploadThrew"))(
   "UploadThrew",
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the screen's upload threw" }) },
-  { identifier: "UploadThrew", description: "The upload the screen gave threw before it reported each file" }
+  { description: "The upload the screen gave threw before it reported each file" }
 ) {}
 
 /** What each file reads when the screen's upload threw. */
@@ -541,8 +543,11 @@ const makeInstance: {
             }),
           catch: (cause) => UploadThrew.make({ cause })
         }).pipe(
-          Effect.catchTag("UploadThrew", (threw) =>
-            Effect.andThen(Effect.logWarning(notUploaded, threw), Effect.fail(notUploaded))
+          Effect.catchTag("UploadThrew", () =>
+            Effect.logWarning(notUploaded).pipe(
+              Effect.annotateLogs("error.type", "UploadThrew"),
+              Effect.andThen(Effect.fail(notUploaded))
+            )
           )
         )
         if (upload !== undefined) yield* upload

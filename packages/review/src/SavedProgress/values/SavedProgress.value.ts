@@ -16,13 +16,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ProgressStep } from "./ProgressStep.value.ts"
 import { StoredFile } from "./StoredFile.value.ts"
 import { StoredReview } from "./StoredReview.value.ts"
 import { UntickedRows } from "./UntickedRows.value.ts"
-
-const $I = $ReviewId.create("SavedProgress")
 
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_000_000))
 
@@ -63,7 +61,7 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
       S.withConstructorDefault(Effect.succeed(0))
     ),
     savedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was last saved" }))
-  }).pipe($I.annoteSchema("SavedProgress", { description: "What one person has done so far on one screen" }))
+  }).pipe($I.annotate("SavedProgress", { description: "What one person has done so far on one screen" }))
 ) {
   /** Progress at its first save: the upload step, nothing chosen or decided yet. */
   static readonly first = (savedAt: DateTime.Utc): SavedProgress => SavedProgress.make({ savedAt })

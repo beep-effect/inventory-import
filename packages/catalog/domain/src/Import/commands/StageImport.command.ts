@@ -13,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -33,7 +34,7 @@ import { StagedFileName } from "../values/StagedFileName.value.ts"
 export class AlreadyStaged extends Domain.Rejection(
   "AlreadyStaged",
   {},
-  { description: "An import with this id was staged already" }
+  $I.named("AlreadyStaged", { description: "An import with this id was staged already" })
 ) {}
 
 /**
@@ -58,7 +59,9 @@ export class Command extends Domain.Command(
     events: [ImportStaged.Event],
     rejects: [NotPermitted, ImportNotFound, AlreadyStaged]
   },
-  { description: "Stage a file for review: its rows and the column each field reads by its heading" }
+  $I.named("StageImport", {
+    description: "Stage a file for review: its rows and the column each field reads by its heading"
+  })
 ) {}
 
 /**

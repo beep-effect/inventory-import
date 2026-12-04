@@ -56,11 +56,9 @@ import { LiftContext, LiftRefused, lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
-import { $OntologyId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 import { memberWith, twoNodePath } from "./support/member.ts"
-
-const $I = $OntologyId.create("LiftTest")
 
 const type = `${RdfVocab.rdf.iri}type`
 const xsd = (local: string) => `${RdfVocab.xsd.iri}${local}`
@@ -1104,7 +1102,7 @@ describe("record links require an ID that fits one IRI segment", () => {
           ...actedEntry.fields,
           actorId: S.String.annotateKey(aboutProperty("inv:recordedActor"))
         }).pipe(
-          $I.annoteSchema("PlantedActor", {
+          $I.annotate("PlantedActor", {
             ...aboutClass("inv:AuditEntry"),
             description: "An audit entry whose actor ID codec admits any string"
           })

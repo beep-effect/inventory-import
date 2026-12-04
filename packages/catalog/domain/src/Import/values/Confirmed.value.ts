@@ -9,6 +9,8 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since
  *
@@ -18,11 +20,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsChanged"]).annotate({
-  identifier: "ConfirmedKind",
-  description:
-    "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
-})
+export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsChanged"]).pipe(
+  $I.annotate("ConfirmedKind", {
+    description:
+      "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
+  })
+)
 export type ConfirmedKind = typeof ConfirmedKind.Type
 export declare namespace ConfirmedKind {
   /**
@@ -34,35 +37,39 @@ export declare namespace ConfirmedKind {
 }
 
 class ConfirmWritten extends S.Opaque<ConfirmWritten, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Confirmed") }).annotate({
-    identifier: "ConfirmWritten",
-    description: "This write confirmed the import"
-  })
+  S.Struct({ kind: S.tag("Confirmed") }).pipe(
+    $I.annotate("ConfirmWritten", {
+      description: "This write confirmed the import"
+    })
+  )
 ) {}
 
 class ConfirmClosed extends S.Opaque<ConfirmClosed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Closed") }).annotate({
-    identifier: "ConfirmClosed",
-    description: "Another confirm won, or the import was not open: nothing was written"
-  })
+  S.Struct({ kind: S.tag("Closed") }).pipe(
+    $I.annotate("ConfirmClosed", {
+      description: "Another confirm won, or the import was not open: nothing was written"
+    })
+  )
 ) {}
 
 class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Moved"),
     revision: S.Int.pipe(S.annotateKey({ description: "The draft's revision now" }))
-  }).annotate({
-    identifier: "ConfirmMoved",
-    description: "The draft is open at another revision than the confirm was made on: nothing was written"
-  })
+  }).pipe(
+    $I.annotate("ConfirmMoved", {
+      description: "The draft is open at another revision than the confirm was made on: nothing was written"
+    })
+  )
 ) {}
 
 class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("ItemsChanged") }).annotate({
-    identifier: "ConfirmItemsChanged",
-    description:
-      "A stored item the confirm's judgement read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was written, and the confirm is judged again"
-  })
+  S.Struct({ kind: S.tag("ItemsChanged") }).pipe(
+    $I.annotate("ConfirmItemsChanged", {
+      description:
+        "A stored item the confirm's judgement read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was written, and the confirm is judged again"
+    })
+  )
 ) {}
 
 /**
@@ -78,7 +85,7 @@ class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand
 export const Confirmed = ConfirmedKind.mapMembers(() =>
   Tuple.make(ConfirmWritten, ConfirmClosed, ConfirmMoved, ConfirmItemsChanged)
 ).pipe(
-  S.annotate({ identifier: "Confirmed", description: "Whether a confirm's write confirmed the import" }),
+  $I.annotate("Confirmed", { description: "Whether a confirm's write confirmed the import" }),
   S.toTaggedUnion("kind")
 )
 export type Confirmed = typeof Confirmed.Type

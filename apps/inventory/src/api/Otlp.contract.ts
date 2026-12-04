@@ -1,6 +1,6 @@
 /**
  * What `GET /api/otlp/status` answers, written by the server (src/server/Telemetry.layer.ts) and read by the page
- * (src/web/lib/Telemetry.layer.ts) through this one schema. The browser's telemetry is not versioned with the API, so
+ * (src/web/Telemetry/Telemetry.layer.ts) through this one schema. The browser's telemetry is not versioned with the API, so
  * it lives beside `v1`, not in it.
  *
  * @packageDocumentation
@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal. */
 export const otlpPrefix = "/api/otlp"
 
@@ -18,9 +20,11 @@ export const otlpStatusPath = `${otlpPrefix}/status`
 
 /** The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
 // literal-case: OTLP signal path segments.
-export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).annotate({
-  description: "The OTLP signals the page posts"
-})
+export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
+  $I.annotate("OtlpSignal", {
+    description: "The OTLP signals the page posts"
+  })
+)
 
 /** The decoded value of `OtlpSignal`. */
 export type OtlpSignal = typeof OtlpSignal.Type
@@ -38,7 +42,7 @@ export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal
 export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     on: S.Boolean.pipe(S.annotateKey({ description: "True when a collector is configured and batches are forwarded" }))
-  }).annotate({ description: "Whether the server forwards the browser's telemetry" })
+  }).pipe($I.annotate("OtlpStatus", { description: "Whether the server forwards the browser's telemetry" }))
 ) {}
 
 /** The encoded form of `OtlpStatus`. */

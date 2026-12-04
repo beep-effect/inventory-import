@@ -33,12 +33,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/scriptsCode")
 
 /**
  * The kinds of place the law refuses: a file by its name, a file in a `scripts` folder, a `package.json` line, and
@@ -54,7 +52,7 @@ export const ScriptsKind = LiteralKit([
   "InlineEval",
   "LongRun",
   "RootScript"
-]).pipe($I.annoteSchema("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
+]).pipe($I.annotate("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
 /**
  * The decoded value of `ScriptsKind`.
@@ -87,7 +85,7 @@ export declare namespace ScriptsKind {
  */
 export const ScriptFile = S.String.check(
   S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
-).pipe($I.annoteSchema("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
+).pipe($I.annotate("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
 
 /** The decoded value of `ScriptFile`. */
 export type ScriptFile = typeof ScriptFile.Type
@@ -199,7 +197,7 @@ const Manifest = S.fromJsonString(
         description: "The package's scripts, name to command; a value that is not a command is left out"
       })
     )
-  }).pipe($I.annoteSchema("ScriptsManifest", { description: "The scripts of a package.json" }))
+  }).pipe($I.annotate("ScriptsManifest", { description: "The scripts of a package.json" }))
 )
 
 /** One refused line of a `package.json`: its line in the file, its name and what it runs. */

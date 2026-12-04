@@ -1,6 +1,5 @@
 /**
- * `Problem`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Problem`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -13,13 +12,11 @@ import * as S from "effect/Schema"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Choice } from "./Choice.value.ts"
 import { Fix } from "./Fix.value.ts"
 import { ProblemAnswer } from "./ProblemAnswer.value.ts"
 import { ProblemTone } from "./ProblemKind.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 const noAnswer: ProblemAnswer = { kind: "None" }
 
@@ -79,7 +76,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
         S.OptionFromOptionalKey,
         S.withConstructorDefault(Effect.succeedNone)
       )
-  }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
+  }).pipe($I.annotate("Problem", { description: "Why a row needs the person, and what would settle it" }))
 ) {
   /** The cell the problem is in, when it is in one. */
   static readonly columnOf = (problem: Problem): O.Option<ColumnKey> =>

@@ -1,0 +1,132 @@
+/**
+ * Counts work held in this browser and clears the departing person's progress after sign-out.
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { sharedStorage } from "@beep/browser/Storage.browser"
+
+import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import { pendingReviewActs, screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { storedFromText, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+import { uploadInProgress } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
+import { retireProgressWrites } from "@inventory/review/SavedProgress/ProgressWrites.browser"
+import { eraseSignedOutFile, savedFileKeys } from "@inventory/review/SavedProgress/SavedFile.browser"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+
+const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<ProgressScope> =>
+  A.dedupeWith(
+    [
+      ...A.map(A.fromOption(actor), ({ id, organizationId }) => ({ memberId: id, organizationId, screen: "" })),
+      ...A.getSomes(
+        A.map(organizations, ({ id, memberId }) =>
+          O.map(memberId, (member) => ({ memberId: member, organizationId: id, screen: "" }))
+        )
+      )
+    ],
+    (a, b) => a.memberId === b.memberId && a.organizationId === b.organizationId
+  )
+
+const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> => {
+  const prefixes = A.map(scopes, progressKey)
+  return O.match(sharedStorage.keys(), {
+    onNone: () => [],
+    onSome: (keys) => A.filter(keys, (key) => A.some(prefixes, (own) => Str.startsWith(own)(key)))
+  })
+}
+
+/**
+ * Counts of uploads and review decisions that may be lost when a member signs out.
+ *
+ * @category models
+ */
+export interface UnsentProgress {
+  readonly files: number
+  readonly decisions: number
+}
+
+/**
+ * Files still kept for upload and review commands still awaiting settlement in the browser.
+ *
+ * @category programs
+ */
+export const countUnsentProgress = Effect.fnUntraced(function* (input: {
+  readonly session: SessionView
+  readonly registry: AtomRegistry.AtomRegistry
+}): Effect.fn.Return<UnsentProgress> {
+  const { registry, session } = input
+  const scopes = scopesOf(session)
+  if (A.isReadonlyArrayEmpty(scopes)) return { files: 0, decisions: 0 }
+  const prefixes = A.map(scopes, progressKey)
+  const live = registry.get(entriesToSend)
+  const liveKeys = A.filter(live, (key) => A.some(prefixes, (own) => Str.startsWith(own)(key)))
+  const keys = A.dedupe(A.appendAll(keptFor(scopes), liveKeys))
+  const uploads = A.map(scopes, (scope) => progressKey({ ...scope, screen: "upload" }))
+  const heldFiles = yield* savedFileKeys.pipe(Effect.catchTag("FileNotKept", () => Effect.succeed(keys)))
+  const activeUpload = O.filter(session.actor, () => registry.get(uploadInProgress)).pipe(
+    O.map(({ id, organizationId }) => progressKey({ memberId: id, organizationId, screen: "upload" }))
+  )
+  const files = A.countBy(uploads, (key) => O.contains(activeUpload, key) || A.some(heldFiles, (held) => held === key))
+  const commands = A.flatMap(keys, (key) =>
+    O.exists(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "acts")
+      ? registry.get(tabQueueOf(key)).pipe(
+          O.orElse(() => sharedStorage.read(key).pipe(O.flatMap(pendingReviewActs))),
+          A.fromOption,
+          A.flatten
+        )
+      : []
+  )
+  const waiting = A.reduce(
+    keys,
+    0,
+    (total, key) =>
+      total +
+      O.match(
+        O.filter(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "waiting"),
+        {
+          onNone: () => 0,
+          onSome: () =>
+            O.match(
+              toWaiting(
+                HashSet.has(live, key) ? registry.get(waitingAtOf(key)) : storedFromText(sharedStorage.read(key))
+              ),
+              {
+                onNone: () => 0,
+                onSome: ({ rows }) => R.size(rows)
+              }
+            )
+        }
+      )
+  )
+  return { files, decisions: A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting }
+})
+
+/**
+ * Erases this member's own progress from local storage and IndexedDB.
+ *
+ * @category programs
+ */
+export const forgetSignOutProgress = Effect.fnUntraced(function* (session: SessionView): Effect.fn.Return<void> {
+  const retired = yield* Effect.sync(retireProgressWrites)
+  if (O.isNone(retired)) yield* Effect.logWarning("The browser could not retire saved progress in other tabs")
+  const scopes = scopesOf(session)
+  yield* Effect.forEach(
+    scopes,
+    (scope) =>
+      eraseSignedOutFile({ ...scope, screen: "upload" }).pipe(
+        Effect.catchTag("FileNotKept", () => Effect.logWarning("The browser could not erase a kept upload"))
+      ),
+    { concurrency: 1, discard: true }
+  )
+  const removed = yield* Effect.sync(() => A.map(keptFor(scopes), (key) => sharedStorage.remove(key)))
+  if (A.some(removed, O.isNone)) yield* Effect.logWarning("The browser could not erase all saved progress")
+})

@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { patchVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
@@ -18,9 +19,12 @@ import { patchVocabulary } from "../internal/pascalReviewText.ts"
  *
  * @category models
  */
-export const Patch = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(10_000)), patchVocabulary)).annotate({
-  description: "What one act on a group does to each of its rows, as one text"
-})
+export const Patch = S.String.pipe(
+  S.decodeTo(S.String.check(S.isMaxLength(10_000)), patchVocabulary),
+  $I.annotate("Patch", {
+    description: "What one act on a group does to each of its rows, as one text"
+  })
+)
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
   /**

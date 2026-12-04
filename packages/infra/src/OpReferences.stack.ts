@@ -28,19 +28,17 @@ import { Stage } from "alchemy/Stage"
 
 import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 import { inWorkflow } from "./internal/deployment.ts"
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("OpReferences")
+import { $I } from "./internal/identity.ts"
 
 /** A refusal from the vault provider, retained as the cause when stack construction stops. */
 export class SecretReferencesError extends S.TaggedError<SecretReferencesError, { readonly brand: unique symbol }>(
-  $I`SecretReferencesError`
+  $I.id("SecretReferencesError")
 )(
   "SecretReferencesError",
   { cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The vault provider's failure" })) },
-  $I.annoteError<SecretReferencesError>("SecretReferencesError", {
+  {
     description: "The vault provider could not load the requested secret references"
-  })
+  }
 ) {
   /** The step that failed and what to do, without a reference or a value: the vault's own refusal is the cause. */
   override get message(): string {
@@ -67,16 +65,16 @@ export declare namespace SecretReferencesError {
  * @category errors
  */
 export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadable, { readonly brand: unique symbol }>(
-  $I`ReferenceFileUnreadable`
+  $I.id("ReferenceFileUnreadable")
 )(
   "ReferenceFileUnreadable",
   {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the package's folder" })),
     cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The file system's failure" }))
   },
-  $I.annoteError<ReferenceFileUnreadable>("ReferenceFileUnreadable", {
+  {
     description: "A references file that is there but could not be read"
-  })
+  }
 ) {
   /** Which file, and what to do. */
   override get message(): string {

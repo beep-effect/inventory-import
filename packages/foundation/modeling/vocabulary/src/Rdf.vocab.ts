@@ -1,14 +1,10 @@
 /**
- * The W3C terms a projection of a vocabulary may write, as one registry. The base terms are this package's own copy of
- * what `@beep/identity/Vocab` held as `CoreVocab` until beep-effect moved its terms to a generated registry (#3439),
- * which is not vendored here; a prefix is replaced whole, so the `owl` entry spreads the base terms before adding its
- * own. Gist names are not here: which gist classes a vocabulary admits is that vocabulary's choice, held in its own
- * `gist` projection.
+ * The RDF vocabulary registry used by the pointer helpers.
  *
  * @packageDocumentation
  */
 
-import type { Curie, VocabShape } from "@beep/identity/Vocab"
+import type { Curie, VocabShape } from "./Vocab.ts"
 
 /** The W3C terms a projection may name, by prefix: each namespace IRI and its local names. */
 // literal-case: W3C local names (rdf, rdfs, skos, owl), written into the projected Turtle as written

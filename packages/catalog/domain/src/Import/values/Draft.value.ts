@@ -15,6 +15,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Instant } from "@inventory/kernel/Text"
 
+import { $I } from "../../internal/identity.ts"
 import { DraftStampJson } from "./DraftStamp.value.ts"
 import { DraftStatus } from "./DraftStatus.value.ts"
 import { MovesJson } from "./MovesJson.value.ts"
@@ -45,7 +46,7 @@ export const DraftHead = S.Union([
       encode: SchemaGetter.transformOptional(O.flatten)
     })
   )
-]).annotate({ identifier: "DraftHead", description: "A draft's staged head, or none when it was staged with none" })
+]).pipe($I.annotate("DraftHead", { description: "A draft's staged head, or none when it was staged with none" }))
 export type DraftHead = typeof DraftHead.Type
 export declare namespace DraftHead {
   /**
@@ -75,6 +76,11 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     ),
     revision: S.Int,
     needsAtStart: S.Int,
+    modelStaged: S.BooleanFromBit.pipe(
+      S.annotateKey({ description: "Whether the draft projection recorded the upload" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
+    ),
     choicesJson: S.String.annotateKey({
       description:
         "The chosen columns' JSON text, kept as stored: every save, decide and match compares it byte for byte to know the choices did not change"
@@ -90,7 +96,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
       description:
         "The revision from which `takenBack` holds what every match took back: 0 for an import created since it was kept, the confirm's revision after a confirm let them go. A match at or before it took back what no entry says"
     })
-  }).annotate({ description: "An import as stored, without its rows" })
+  }).pipe($I.annotate("Draft", { description: "An import as stored, without its rows" }))
 ) {
   /**
    * The staged head a draft's columns are read from. A draft staged with none (its upload gone) has no columns to
@@ -119,6 +125,7 @@ export declare namespace Draft {
     readonly confirmed: DraftStampJson.Encoded | null
     readonly revision: number
     readonly needsAtStart: number
+    readonly modelStaged?: 0 | 1
     readonly choicesJson: string
     readonly moves: MovesJson.Encoded
     readonly takenBack: TakenBackJson.Encoded

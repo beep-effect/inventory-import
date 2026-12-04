@@ -38,18 +38,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CalendarDay } from "@beep/schema/LocalDate"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Okf.check")
 
 /** The version of the format the bundles are held to, and the one a bundle's root `index.md` declares. */
 export const okfVersion = "0.3"
@@ -61,7 +59,7 @@ export const okfVersion = "0.3"
  */
 // literal-case: the file names OKF reserves
 export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
-  $I.annoteSchema("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
+  $I.annotate("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
 )
 
 /** The decoded value of `ReservedName`. */
@@ -95,7 +93,7 @@ export const ConceptKey = LiteralKit([
   "computation",
   "executor",
   "attester"
-]).pipe($I.annoteSchema("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }))
+]).pipe($I.annotate("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }))
 
 /** The decoded value of `ConceptKey`. */
 export type ConceptKey = typeof ConceptKey.Type
@@ -127,7 +125,7 @@ export declare namespace ConceptKey {
  */
 // literal-case: OKF's keys of a bundle's index
 export const BundleTextKey = LiteralKit(["title", "description", "license"]).pipe(
-  $I.annoteSchema("BundleTextKey", { description: "A key of a bundle's root index.md whose value is text" })
+  $I.annotate("BundleTextKey", { description: "A key of a bundle's root index.md whose value is text" })
 )
 
 /** The decoded value of `BundleTextKey`. */
@@ -145,7 +143,7 @@ export declare namespace BundleTextKey {
  * @category schemas
  */
 export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
-  $I.annoteSchema("TypeFault", { description: "Why a document's frontmatter names no type" })
+  $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" })
 )
 
 /** The decoded value of `TypeFault`. */
@@ -169,7 +167,7 @@ export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique 
   S.Struct({
     folder: CorpusFolder.pipe(S.annotateKey({ description: "The folder, a bundle" })),
     documents: countKey("How many of its documents were held")
-  }).pipe($I.annoteSchema("FolderCount", { description: "How many documents of one folder were held" }))
+  }).pipe($I.annotate("FolderCount", { description: "How many documents of one folder were held" }))
 ) {}
 
 /** The encoded value of `FolderCount`, written out. */
@@ -232,7 +230,7 @@ export const OkfFinding = S.TaggedUnion({
     reserved: countKey("How many of them are an index.md or a log.md")
   }
 }).pipe(
-  $I.annoteSchema("OkfFinding", {
+  $I.annotate("OkfFinding", {
     description:
       "A document refused against OKF 0.3 with its file and line, the bundles that declare no version, or all held"
   })

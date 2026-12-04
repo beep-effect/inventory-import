@@ -199,8 +199,8 @@ apps/inventory/src/api/      The HTTP contract, shared by server and browser (Ef
 apps/inventory/src/server/   Worker: composition, group Layers, settings, the model service's setup
 apps/inventory/src/web/      React 19, Tailwind 4, shadcn/ui, Effect atoms
 apps/inventory/migrations/   D1 (SQLite) schema
-packages/foundation/         @beep/csv and @beep/xlsx (the CSV and Excel readers and writers) and @beep/types,
-                             @beep/identity, @beep/schema, @beep/utils, vendored from beep-effect and hash-checked
+packages/foundation/         @beep/csv and @beep/xlsx (the CSV and Excel readers and writers) and @beep/identity (package names);
+                             @beep/types, @beep/schema and @beep/utils are vendored from beep-effect and hash-checked
 packages/infra/              What is deployed, per stage: the stage plan and the two Alchemy stacks
 turbo.json                   check, lint, test, test:slow, build and dev per package; format, docs and key checks at the root
 ```
@@ -212,7 +212,6 @@ A package names its schemas, services and domain blocks from `src/internal/ident
 `export const $I = Identity.make("<npm name>")`. Use `$I.id("Name")` where a constructor takes a string,
 `$I.annotate("Name", { description })` in a plain schema's pipe and `$I.named("Name", { description })`
 for a block's record or the wire side of a schema ([Identity](docs/standards/identity.md)).
-A package not yet swept still uses the old composer.
 
 ### New to Effect
 

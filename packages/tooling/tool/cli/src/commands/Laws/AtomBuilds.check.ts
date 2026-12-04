@@ -33,13 +33,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -56,8 +55,6 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/AtomBuilds.rules")
 
 /** The ledger's file, from the root. */
 export const atomBuildsLedger = ledgerShard("atom-builds")
@@ -113,7 +110,7 @@ export const AtomBuildsFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "Why the package that holds perKey could not be told" }))
   }
 }).pipe(
-  $I.annoteSchema("AtomBuildsFinding", {
+  $I.annotate("AtomBuildsFinding", {
     description:
       "Every atom is built in an atoms or a runtime file and keyed with perKey, or a refusal and each build that is not"
   })

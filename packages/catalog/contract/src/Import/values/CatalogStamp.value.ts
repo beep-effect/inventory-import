@@ -13,6 +13,7 @@ import { LocaleTag } from "@beep/locale/LocaleTag"
 import { activityBooks } from "@inventory/kernel/ActivityCatalog"
 
 import { modelTroubles } from "../../Answer/AiUnavailable.rejection.ts"
+import { $I } from "../../internal/identity.ts"
 import { proposalEvidenceBooks } from "../ProposalEvidence.catalog.ts"
 import { reviewFailureBooks } from "../ReviewFailure.catalog.ts"
 import { reviewNotices } from "../ReviewNotice.catalog.ts"
@@ -27,7 +28,7 @@ export class CatalogStamp extends S.Opaque<CatalogStamp, { readonly brand: uniqu
     catalogHash: SourceHash.pipe(
       S.annotateKey({ description: "SHA-256 of the named messages in the shipped import catalogs" })
     )
-  }).annotate({ identifier: "CatalogStamp", description: "The language and messages of a Confirm or a download" })
+  }).pipe($I.annotate("CatalogStamp", { description: "The language and messages of a Confirm or a download" }))
 ) {}
 export declare namespace CatalogStamp {
   /** The language tag and catalog hash written to an import receipt. */
@@ -37,13 +38,20 @@ export declare namespace CatalogStamp {
   }
 }
 
-const catalogHash = catalogEditionOf({
+/**
+ * The import catalog books shared by browser and server.
+ *
+ * @category constants
+ */
+export const importCatalogBooks = {
   activity: activityBooks,
   row: rowReasonBooks,
   proposal: proposalEvidenceBooks,
   failure: reviewFailureBooks,
   review: { reviewNotices, modelTroubles, suggestionFallback, suggestionAnswer, suggestionLine, changeHowBook }
-})
+}
+
+const catalogHash = catalogEditionOf(importCatalogBooks)
 
 /** Pair the requested language with the hash of the current import catalogs. */
 export const stampFor = (locale: LocaleTag): CatalogStamp => CatalogStamp.make({ locale, catalogHash })

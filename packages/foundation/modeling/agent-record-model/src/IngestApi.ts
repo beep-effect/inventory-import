@@ -16,6 +16,7 @@ import { eraseGroup } from "./EraseApi.ts"
 import { Enrollment } from "./Evidence.schema.ts"
 import { EvidenceFile, RunName, WriterToken } from "./Ingest.schema.ts"
 import { rebuildGroup } from "./RebuildApi.ts"
+import { witnessReadGroup } from "./WitnessReadApi.ts"
 
 const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
 const location = { params: { run: RunName }, query: { file: EvidenceFile } }
@@ -37,5 +38,6 @@ export class IngestApi extends HttpApi.make("agentRecord").add(
     HttpApiEndpoint.delete("denyErase", "/runs/:run", { ...location, error: [...errors, HttpApiError.Forbidden] })
   ),
   rebuildGroup,
-  eraseGroup
+  eraseGroup,
+  witnessReadGroup
 ) {}

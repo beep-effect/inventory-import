@@ -10,13 +10,16 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { QueuedActRefused } from "../SendQueuedReviewAct.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
 /** A queued act's progress through sending and settlement. */
-export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).annotate({
-  description: "The progress of a review act through its tab's queue"
-})
+export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).pipe(
+  $I.annotate("ReviewActState", {
+    description: "The progress of a review act through its tab's queue"
+  })
+)
 export type ReviewActState = typeof ReviewActState.Type
 export declare namespace ReviewActState {
   export type Encoded = "Waiting" | "Sent" | "Held" | "NotSaved"
@@ -30,9 +33,11 @@ const refusalKey = QueuedActRefused.pipe(
 
 /** An act waiting its turn to be sent. */
 export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Waiting) }).annotate({
-    description: "A review act waiting its turn to be sent"
-  })
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Waiting) }).pipe(
+    $I.annotate("ActWaiting", {
+      description: "A review act waiting its turn to be sent"
+    })
+  )
 ) {}
 export declare namespace ActWaiting {
   export interface Encoded {
@@ -43,9 +48,11 @@ export declare namespace ActWaiting {
 
 /** An act sent, its answer not yet back. */
 export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Sent) }).annotate({
-    description: "A review act sent to the model, its answer not yet back"
-  })
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Sent) }).pipe(
+    $I.annotate("ActSent", {
+      description: "A review act sent to the model, its answer not yet back"
+    })
+  )
 ) {}
 export declare namespace ActSent {
   export interface Encoded {
@@ -56,9 +63,11 @@ export declare namespace ActSent {
 
 /** An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal. */
 export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.Held) }).annotate({
-    description: "A review act the model holds for a choice"
-  })
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.Held) }).pipe(
+    $I.annotate("ActHeld", {
+      description: "A review act the model holds for a choice"
+    })
+  )
 ) {}
 export declare namespace ActHeld {
   export interface Encoded {
@@ -70,9 +79,11 @@ export declare namespace ActHeld {
 
 /** An act the model could not save. An entry kept before refusals were kept may lack its refusal. */
 export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.NotSaved) }).annotate({
-    description: "A review act the model could not save"
-  })
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.NotSaved) }).pipe(
+    $I.annotate("ActNotSaved", {
+      description: "A review act the model could not save"
+    })
+  )
 ) {}
 export declare namespace ActNotSaved {
   export interface Encoded {
@@ -85,7 +96,7 @@ export declare namespace ActNotSaved {
 /** An act and its place in the tab's sending and settlement. */
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
   Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
-).pipe(S.annotate({ description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
+).pipe($I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
 /** The decoded value of `ReviewActEntry`. */
 export type ReviewActEntry = typeof ReviewActEntry.Type
 export declare namespace ReviewActEntry {

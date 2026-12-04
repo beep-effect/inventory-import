@@ -1,11 +1,14 @@
 /**
- * The package's identity composer. The vendored `@beep/identity` makes every root under `@beep`, so the identifiers
- * read `@beep/inventory/review/...`.
+ * The identity composer for `@inventory/review`.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@inventory/review`. */
-export const $ReviewId = Id.make("inventory").$InventoryId.compose("review").$ReviewId
+/**
+ * Names the declarations in `@inventory/review`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@inventory/review")

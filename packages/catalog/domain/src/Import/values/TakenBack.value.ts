@@ -11,6 +11,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 
 /**
@@ -39,7 +40,7 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
       S.annotateKey({ description: "The act on a group whose part it was, by its change; null for the row's own" }),
       S.decodeTo(Change.pipe(S.toType, S.Option), SchemaTransformation.optionFromNullOr())
     )
-  }).annotate({ description: "One part of a decision a match put out of force" })
+  }).pipe($I.annotate("TakenBack", { description: "One part of a decision a match put out of force" }))
 ) {}
 export declare namespace TakenBack {
   /**

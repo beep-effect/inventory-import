@@ -14,9 +14,7 @@ import * as S from "effect/Schema"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { Cursor } from "@beep/agent-record-model/Evidence"
 
-import { $AgentRecordId } from "./internal/identity.ts"
-
-const $I = $AgentRecordId.create("CaptureLedger")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Where one file's last capture ended.
@@ -29,7 +27,7 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to the root" })),
     cursor: Cursor.pipe(S.annotateKey({ description: "The part of the file captured last" })),
     read: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes as read, before redaction" }))
-  }).pipe($I.annoteSchema("LedgerEntry", { description: "Where one file's last capture ended" }))
+  }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}
 
 /** `LedgerEntry` on the wire. */
@@ -50,7 +48,7 @@ export declare namespace LedgerEntry {
 export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: unique symbol }>()(
   S.Struct({
     entries: S.Array(LedgerEntry).pipe(S.annotateKey({ description: "One entry for each file captured" }))
-  }).pipe($I.annoteSchema("CaptureLedger", { description: "Where each file's last capture ended" }))
+  }).pipe($I.annotate("CaptureLedger", { description: "Where each file's last capture ended" }))
 ) {}
 
 /** `CaptureLedger` on the wire. */
@@ -66,7 +64,7 @@ export declare namespace CaptureLedger {
  * @category models
  */
 export const CaptureLedgerFromJson = S.fromJsonString(CaptureLedger).pipe(
-  $I.annoteSchema("CaptureLedgerFromJson", { description: "The ledger file's text" })
+  $I.annotate("CaptureLedgerFromJson", { description: "The ledger file's text" })
 )
 export type CaptureLedgerFromJson = typeof CaptureLedgerFromJson.Type
 export declare namespace CaptureLedgerFromJson {

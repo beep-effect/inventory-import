@@ -45,6 +45,12 @@ reach: kit
   `apps/inventory/test/server/RefusalLines.test.ts`, for a viewer's write (the actor's id, the refused method, path
   and error, and none of the request's cookie, token or body), and `apps/inventory/test/server/Security.test.ts`, for a
   write another site asked for, which is refused before identity is read, so who acted is the site the browser named.
+- **Log details are a Cause or a declared tagged error with bounded fields.** A tagged error can render every
+  field, and a Cause can render nested messages and stacks. For failures from storage, auth or a model transport,
+  log the error tag and the operation. These drivers can include input in their own errors. Use literal registry keys
+  with `Effect.annotateLogs` and `Span.logAnnotations` for a computed record. Keep `Redacted.value` out of templates,
+  `String()`, logs and spans. Decode options leave `reportInput` off. The checks are in
+  `bun run beep laws logging-privacy`, with synthetic D1 write and model binding failure tests that inspect JSON logs.
 - **An outcome a person could ask about is logged once, by ids and counts**: a Confirm ("Confirm wrote the
   import", or "Confirm wrote nothing" with why in `import.result`), a take-back, a write to sign-in ("Auth request
   answered", by the endpoint's template and the status), a model's answer ("Model answered" with the model, the
@@ -77,7 +83,9 @@ reach: kit
   what its spans say (`domain.correlation_id`), and `import.`, `upload.`, `items.`, `auth.` and `app.` otherwise. A
   key holds an id, a count, a size or a word from a fixed set, never row content, search text, a name or a secret.
   Row counts use the five outcome words (`import.rows.ready`, `.needs_a_decision`, `.cannot_import`, `.left_out`,
-  `.already_there`). Check: `SpanAttributes` makes another key a type error (a
+  `.already_there`). The Items model’s stable item key in `domain.id` and `domain.stream` is the one row value the domain library
+  sends. Treat that span as tenant data. [Decision](../../explorations/ideal-architecture/decisions/2026-12-03-an-items-key-in-domain-id-is-the-one-row-value-in-telemetry.md).
+  Check: `SpanAttributes` makes another key a type error (a
   `@ts-expect-error` in `test/Keys.test.ts` of the package holds it).
 - **A metric label comes from the subset** `MetricLabel`: bounded words only, never an id. Check: the same test
   holds that every label is a span key and none ends `.id`.
@@ -99,11 +107,12 @@ reach: kit
   (closed, moved, used up, gone) reads `refused`. Check: `apps/inventory/test/server/RichSpans.slow.test.ts`, on
   the messy sample and a fresh database.
 - **What a person typed never reaches a span.** Effect's HTTP span records the query string, so the parameters a
-  person types into (`typedItemQueryParams` of the catalog's contract: `search`, `filters`) are named in
-  `UrlParams.CurrentRedactedNames` (`RedactedParams`, `src/server/Observability.layer.ts`) and read `REDACTED`; our
-  own spans say how many words and filters, never which. The client's address and user agent stay. A new query
-  parameter a person types into is added to that list in the same change. Check: a test serves a search through
-  the Worker's own `fetch` and reads every attribute of every span (`apps/inventory/test/server/RequestTelemetry.test.ts`).
+  person types into (`typedItemQueryParams` of the catalog's contract: `search`, `filters`) read `REDACTED` through
+  the Items endpoint's `HttpApi.RedactedNames` annotation and the Worker's `RedactedParams` layer. The layer also
+  covers early failures and masks `row`. Our spans say how many words and filters, never which. The client's address
+  and user agent stay. Add new typed query fields to the contract's list. The browser test in
+  `apps/inventory/test/web/Telemetry/traceContext.test.ts` and the Worker test in
+  `apps/inventory/test/server/RequestTelemetry.test.ts` read every span attribute of a search.
 - **A span's name takes one of three forms, each marking a layer**: `Service.method` (adapters, drivers, services),
   `group.endpoint` (handlers), `Aggregate.Block` (domain commands). A name with no dot is not written. Two things
   never share a name; the implementations of one service method (its live layer and its in-memory, test or off
@@ -133,7 +142,7 @@ reach: kit
 
 - **Every instrument is declared once, in a `.metrics.ts` file**, and nothing else is in that file: a counter or a
   histogram with its name, its description and, for a histogram, its boundaries. The files today:
-  `apps/inventory/src/server/Telemetry.metrics.ts` (requests and their time), `apps/inventory/src/web/lib/Otlp.metrics.ts`
+  `apps/inventory/src/server/Telemetry.metrics.ts` (requests and their time), `apps/inventory/src/web/Telemetry/Otlp.metrics.ts`
   (pages opened), `packages/drivers/openrouter/src/OpenRouter.metrics.ts` (model calls, tokens, cost),
   `packages/catalog/domain/src/Import/Import.metrics.ts` (rows by outcome),
   `packages/catalog/host/src/Upload.metrics.ts` (a piece's size and time) and
@@ -154,7 +163,7 @@ reach: kit
 - **A scope opened by hand is closed on every exit, in the file that opens it.** `Effect.scoped`, a layer or
   `Effect.acquireRelease` owns a scope wherever one can. Two are opened by hand because they outlive the fiber that
   opens them: a request's exporters (`apps/inventory/src/server/RequestTelemetry.service.ts`, closed under
-  `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/lib/Otlp.layer.ts`, for the life of the
+  `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/Telemetry/Otlp.layer.ts`, for the life of the
   page). Each closes its scope if what is built into it fails, dies or is interrupted, and the Worker's entry hands
   a request's tracing on whatever the request's exit (`toTracedServe`, `Effect.acquireUseRelease`). Check:
   `bun run beep laws scopes` refuses a `Scope.make` of `effect/Scope` in a file with no `Effect.onError`, `onExit`,

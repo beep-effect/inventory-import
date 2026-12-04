@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * The library's `ConsistencyTimeout` (node_modules/@alchemy.run/domain/src/View.ts), by its shape, field for field:
  * this package holds no model, so it reads the failures of other packages by their shape, as `sayError` does. A read
@@ -20,7 +22,11 @@ export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly 
     key: S.String.annotateKey({ description: "The key of the view that was read or waited for" }),
     stream: S.String.annotateKey({ description: "The stream whose write the view had not handled yet" }),
     version: S.Finite.annotateKey({ description: "The stream's version the view had to reach" })
-  }).annotate({ description: "A read or a command that waited longer than its timeout for a view to catch up" })
+  }).pipe(
+    $I.annotate("ConsistencyTimeout", {
+      description: "A read or a command that waited longer than its timeout for a view to catch up"
+    })
+  )
 ) {}
 /** `ConsistencyTimeout` on the wire, as the library's class encodes it. */
 export declare namespace ConsistencyTimeout {

@@ -12,9 +12,17 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey.runtime"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import type { OpenedForm } from "@inventory/form/Form.rules"
 
-import { addPersonForm } from "./AddPerson.form.ts"
+import { addPersonFormFor } from "./AddPerson.form.ts"
+
+/**
+ * The add-person form with validation messages in the current reader’s language.
+ *
+ * @category constants
+ */
+export const readerAddPersonForm = Atom.map(readerWording, addPersonFormFor)
 
 /** The id of the Add person form the dialog draws now. None once the person closed it. */
 const drawnAddPerson = Atom.make<O.Option<OpenedForm["formId"]>>(O.none()).pipe(Atom.keepAlive)
@@ -36,7 +44,7 @@ export const drawnFormOf = perKey((formId: OpenedForm["formId"]) =>
  */
 export const letGoOfAdd = Atom.fn((_: void, get) =>
   Effect.sync(() => {
-    O.map(get(drawnAddPerson), (formId) => get.set(addPersonForm.submitOf({ formId }), Atom.Reset))
+    O.map(get(drawnAddPerson), (formId) => get.set(get(readerAddPersonForm).submitOf({ formId }), Atom.Reset))
     get.set(drawnAddPerson, O.none())
   })
 )

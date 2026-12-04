@@ -8,9 +8,12 @@ import { useAtomValue } from "@effect/atom-react"
 
 import { TriangleAlertIcon } from "lucide-react"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
+
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /**
  * Said above the review while decisions wait after a save that failed: they are on the screen and kept in this
@@ -20,20 +23,17 @@ export type NotSavedYetProps = { readonly rows: number; readonly onSaveAgain: ()
 
 export function NotSavedYet(props: NotSavedYetProps) {
   const narrow = useAtomValue(isNarrow)
+  const say = useAtomValue(readerWording).say(reviewScreen)
+  const c = ReviewScreen.cases
   if (props.rows === 0) return null
-  const one = props.rows === 1
   return (
     <Alert role="status" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
       <TriangleAlertIcon aria-hidden />
-      <AlertTitle>{one ? "1 decision is not saved yet" : `${props.rows} decisions are not saved yet`}</AlertTitle>
+      <AlertTitle>{say(c.UnsavedCount.make({ count: props.rows }))}</AlertTitle>
       <AlertDescription>
-        <p>
-          The server did not take {one ? "it" : "them"}. {one ? "It is" : "They are"} kept in this browser and sent with
-          your next decision, or now. Where someone decided {one ? "that row" : "one of those rows"} otherwise
-          meanwhile, you are asked which stands.
-        </p>
+        <p>{say(c.UnsavedNote.make({ count: props.rows }))}</p>
         <Button variant="outline" size="xs" onClick={props.onSaveAgain}>
-          Save again
+          {say(c.SaveAgain.make({}))}
         </Button>
       </AlertDescription>
     </Alert>

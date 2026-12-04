@@ -54,6 +54,7 @@ import type {
   DownloadRequest,
   PressPicture,
   RemoveRequest,
+  ReviewDownloadRequest,
   TakeBackRequest
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -65,6 +66,7 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -90,6 +92,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, activityActionWord } from "@inventory/kernel/Activity"
+import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
@@ -109,6 +112,7 @@ import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
@@ -139,6 +143,7 @@ import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
+import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -266,9 +271,12 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
 
 /** How many tries a save has left, what overtook the earlier ones, and what they answered. */
-class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>()(
+class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
+  $I.id("DraftContention")
+)(
   "DraftContention",
-  {}
+  {},
+  { description: "How many tries a save has left, what overtook the earlier ones, and what they answered." }
 ) {}
 
 const contentionRetry = {
@@ -414,14 +422,16 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.map((line) => Activity.make({ ...line, reference })),
         Effect.flatMap(failure.write),
         Effect.flatMap(imports.failed),
-        Effect.flatMap((written) =>
-          written
-            ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
-              Effect.logInfo(activityActionWord(failedAction[failure.kind])).pipe(
-                Effect.annotateLogs(R.getSomes({ reference }))
-              )
-            : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
-        ),
+        Effect.flatMap((written) => {
+          if (!written)
+            return Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
+          const message: string = activityActionWord(failedAction[failure.kind])
+          const line = Effect.logInfo(message)
+          return O.match(reference, {
+            onNone: () => line,
+            onSome: (id) => line.pipe(Effect.annotateLogs("reference", id))
+          })
+        }),
         Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
       )
     )
@@ -786,7 +796,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = confirmed ? [] : draft.takenBack
     const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
-    // What a press names, as the catalog's model holds the import; none where the server runs without it.
+    // What a press names when the server can read the model's picture of the import.
     const press = O.isSome(commands)
       ? yield* commands.value.press({ importId: draft.id, actor })
       : O.none<PressPicture>()
@@ -837,6 +847,7 @@ export const importsEndpoints = Effect.gen(function* () {
       history,
       takeBack,
       takenBack,
+      legacyReview: !draft.modelStaged && O.isNone(press),
       press
     })
   })
@@ -1358,6 +1369,25 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  const recordCsv = Effect.fn("imports.recordCsv")(function* (input: {
+    readonly actor: Member
+    readonly press: string
+    readonly fact: DownloadFact
+  }): Effect.fn.Return<boolean, StorageUnavailable, ReaderLocale> {
+    const { actor, press, fact } = input
+    const reader = yield* ReaderLocale
+    const audit = Activity.make({
+      id: ActivityId.make(press),
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
+      ...sayActivity(wordsFor(reader.formatters))(fact),
+      agent: O.none(),
+      createdAt: yield* DateTime.now
+    })
+    return yield* imports.recordDownload({ audit, fact })
+  })
+
   const download = Effect.fn("imports.download")(function* ({
     params,
     payload
@@ -1365,6 +1395,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
     readonly payload: DownloadRequest
   }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
     const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedDownload.make({}), revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
@@ -1390,18 +1421,34 @@ export const importsEndpoints = Effect.gen(function* () {
       rows: rows.length,
       csvHash: SourceHash.make(hex)
     })
-    const audit = Activity.make({
-      id: ActivityId.make(payload.commandId),
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      actorName: actor.name,
-      ...sayActivity(words)(fact),
-      agent: O.none(),
-      createdAt: yield* DateTime.now
-    })
-    if (yield* imports.recordDownload({ audit, fact })) return csv
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return csv
     return yield* changed((yield* find(actor, params.id)).revision)
-  })
+  }, Span.outcome())
+
+  const recordReviewDownload = Effect.fn("imports.recordReviewDownload")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: ReviewDownloadRequest
+  }): Effect.fn.Return<void, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
+    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), revision })
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    const fact = ActivityFact.cases.ReviewDownload.make({
+      importId: draft.id,
+      revision: draft.revision,
+      fileName: draft.fileName,
+      locale: payload.locale,
+      catalogHash: payload.catalogHash,
+      rows: payload.rows,
+      csvHash: payload.csvHash
+    })
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return
+    return yield* changed((yield* find(actor, params.id)).revision)
+  }, Span.outcome())
 
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
   // `openImportsShown` are sent and the rest are counted.
@@ -1420,12 +1467,24 @@ export const importsEndpoints = Effect.gen(function* () {
   const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const { imports: listed, total } = yield* imports.listPast(
-      ImportListQuery.make({
+      PastImportListQuery.make({
         organizationId: actor.organizationId,
-        limit: pastImportsShown
+        limit: O.some(pastImportsShown)
       })
     )
     return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
+  })
+
+  const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<
+    ReadonlyArray<PastImport>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    const list = yield* imports.listPast(
+      PastImportListQuery.make({ organizationId: actor.organizationId, limit: O.none() })
+    )
+    return list.imports
   })
 
   const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
@@ -1570,12 +1629,8 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.catchTags({
             ImportNotFound: () =>
               Effect.logWarning(
-                "The catalog's model has no record of the import, so its confirm is written as before",
-                {
-                  importId: draft.id,
-                  press: payload.commandId
-                }
-              ),
+                "The catalog's model has no record of the import, so its confirm is written as before"
+              ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed
             // at once): this press is answered as already imported, and D1 writes only the press the model took. A
@@ -1672,12 +1727,8 @@ export const importsEndpoints = Effect.gen(function* () {
               // An import the model has no record of is taken back as before, and logged.
               ImportNotFound: () =>
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its take-back is written as before",
-                  {
-                    importId: draft.id,
-                    press: payload.commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its take-back is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
               // A refusal in words the Result step shows. Nothing was written.
               NotPermitted: () => Effect.fail(notPermitted(actor)),
               ItemsStillBeingWritten: () =>
@@ -1734,12 +1785,8 @@ export const importsEndpoints = Effect.gen(function* () {
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its reopen is written as before",
-                  {
-                    importId: draft.id,
-                    press: commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its reopen is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })),
                 false
               ),
             ReviewMovedOn: () =>
@@ -1781,12 +1828,8 @@ export const importsEndpoints = Effect.gen(function* () {
             ImportNotFound: () =>
               Effect.as(
                 Effect.logWarning(
-                  "The catalog's model has no record of the import, so its removal is written as before",
-                  {
-                    importId: draft.id,
-                    press: payload.commandId
-                  }
-                ),
+                  "The catalog's model has no record of the import, so its removal is written as before"
+                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
                 false
               ),
             // Logged with both where it was sent; D1's removal goes ahead.
@@ -1820,11 +1863,13 @@ export const importsEndpoints = Effect.gen(function* () {
     finishUpload,
     discardUpload,
     download,
+    recordReviewDownload,
     match,
     get,
     table,
     open,
     past,
+    confirmed,
     changes,
     suggest,
     decide,

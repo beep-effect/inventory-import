@@ -8,6 +8,8 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { NewSuggestion, suggestionField } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
+import { $I } from "../src/internal/identity.ts"
+
 const said = {
   by: { kind: "Rule" },
   confidence: "Medium",
@@ -28,7 +30,7 @@ describe("a suggestion before it is stored", () => {
         ...said
       })
       yield* decoding.succeedEffect({ kind: "Column", field: "sku", column: 0, heading: "Part code", ...said })
-      yield* decoding.failEffect({ kind: "price", ...said }, "Expected NewSuggestion")
+      yield* decoding.failEffect({ kind: "price", ...said }, `Expected ${$I.id("NewSuggestion")}`)
     })
   )
 

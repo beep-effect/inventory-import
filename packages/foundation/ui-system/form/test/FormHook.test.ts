@@ -57,7 +57,7 @@ import {
   FormTextField
 } from "../src/Form.component.tsx"
 import { fieldContext, formContext } from "../src/Form.hook.ts"
-import { $FormId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
 
@@ -71,18 +71,16 @@ vi.mock("react-dom", () => ({
   }
 }))
 
-const $I = $FormId.create("test/FormHook")
-
-class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()(
+class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>($I.id("NameTaken"))(
   "NameTaken",
   { taken: S.String.annotateKey({ description: "The name another supplier uses" }) },
-  $I.annote("NameTaken", { description: "The supplier name was already in use" })
+  { description: "The supplier name was already in use" }
 ) {}
 
-class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()(
+class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>($I.id("Offline"))(
   "Offline",
   {},
-  $I.annote("Offline", { description: "The supplier could not be sent while offline" })
+  { description: "The supplier could not be sent while offline" }
 ) {}
 
 const forms = makeForms({

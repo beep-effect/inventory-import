@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -31,6 +32,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Change } from "../values/Change.value.ts"
@@ -94,7 +96,9 @@ export class TakeBackItems extends Domain.Saga(
     },
     result: TakeBackWalk.fields
   },
-  { description: "Take out and put back the items a take-back reaches, and record on the import what was done" }
+  $I.named("TakeBackItems", {
+    description: "Take out and put back the items a take-back reaches, and record on the import what was done"
+  })
 ) {}
 
 /**
@@ -350,12 +354,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           state.walkedAt !== change &&
           (state.kept !== done.kept || state.removed !== done.removed)
         ) {
-          yield* Effect.logWarning("The catalog's model and D1 disagree: D1's write goes ahead", {
-            importId,
-            takeBack: change,
+          const counts = Formatter.formatJson({
             d1: { removed: state.removed, kept: state.kept },
-            model: { removed: done.removed, kept: done.kept, keptRows: done.keptRows }
+            model: { removed: done.removed, kept: done.kept }
           })
+          yield* Effect.logWarning(`The catalog's model and D1 disagree: D1's write goes ahead ${counts}`).pipe(
+            Effect.annotateLogs({ "import.id": importId, "import.revision": change })
+          )
         }
       })
       yield* Activity.make({

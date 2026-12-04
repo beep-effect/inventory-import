@@ -15,6 +15,8 @@ import type * as Scope from "effect/Scope"
 
 import { fileDatabase } from "@beep/browser/Storage.browser"
 
+import { $I } from "../internal/identity.ts"
+import { canWriteProgress } from "./ProgressWrites.browser.ts"
 import type { ProgressScope } from "./SavedProgress.rules.ts"
 import { progressKey } from "./SavedProgress.rules.ts"
 
@@ -24,7 +26,14 @@ const database = "saved-progress"
 const files = "files"
 
 /** The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off. */
-export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>()("FileNotKept", {}) {}
+export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>($I.id("FileNotKept"))(
+  "FileNotKept",
+  {},
+  {
+    description:
+      "The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off."
+  }
+) {}
 /** `FileNotKept` as it is encoded. */
 export declare namespace FileNotKept {
   export interface Encoded {
@@ -125,7 +134,9 @@ export const saveFile: {
     scope: ProgressScope,
     file: File
   ): Effect.fn.Return<void, FileNotKept> {
-    yield* inFiles("readwrite", (store) => store.put(file, progressKey(scope)))
+    if (!canWriteProgress()) return yield* FileNotKept.make()
+    const key = progressKey(scope)
+    yield* inFiles("readwrite", (store) => (canWriteProgress() ? store.put(file, key) : store.get(key)))
   })
 )
 
@@ -156,5 +167,21 @@ export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((s
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<void, FileNotKept> {
-  yield* inFiles("readwrite", (store) => store.delete(progressKey(scope)))
+  if (!canWriteProgress()) return
+  const key = progressKey(scope)
+  yield* inFiles("readwrite", (store) => (canWriteProgress() ? store.delete(key) : store.get(key)))
 })
+
+/**
+ * The saved file keys, read without loading any file contents.
+ *
+ * @category programs
+ */
+export const savedFileKeys = inFiles("readonly", (store) => store.getAllKeys())
+
+/**
+ * Erases a departing account's file after the page has retired its normal progress writes.
+ * @category programs
+ */
+export const eraseSignedOutFile = (scope: ProgressScope): Effect.Effect<void, FileNotKept> =>
+  inFiles("readwrite", (store) => store.delete(progressKey(scope)))

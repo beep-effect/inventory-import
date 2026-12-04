@@ -22,6 +22,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { englishSuggestionAnswer, englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -31,11 +32,7 @@ import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import {
-  taken as callTaken,
-  uncounted as callsUncounted,
-  usedUp as callsUsedUp
-} from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
@@ -160,11 +157,8 @@ describe("a stored suggestion", () => {
       const proposalOption = O.flatMap(A.head(row.problems), (problem) => problem.proposal)
       assertTrue(O.isSome(proposalOption), "expected proposal to be present")
       const proposal = proposalOption.value
-      expect(proposal).toMatchObject({
-        to: "Nylon Coil",
-        by: "Model",
-        lossless: false
-      })
+      expect(proposal).toMatchObject({ to: "Nylon Coil", by: "Model" })
+      expect(ProposalReading.guards.Suggested(proposal.reading)).toBe(true)
       // The counts are the ones the file had before anything was suggested.
       expect(waiting.review.counts).toEqual(blank.review.counts)
       const accepted = yield* sourceOf(stored, { "row-7": { accepted: ["name"] } })
@@ -193,7 +187,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
           fileName: "items_messy.csv",
           take: Effect.as(
             Ref.update(taken, (n) => n + 1),
-            callTaken
+            AllowanceAnswer.cases.Taken.make({})
           )
         })
         expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
@@ -243,7 +237,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
         fileName: "items_messy.csv",
         take: Effect.as(
           Ref.update(taken, (n) => n + 1),
-          callTaken
+          AllowanceAnswer.cases.Taken.make({})
         )
       })
       expect([SuggestionAnswer.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])
@@ -261,7 +255,9 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       const usedUp = yield* propose({
         source,
         fileName: "items_messy.csv",
-        take: Effect.succeed(callsUsedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }))
+        take: Effect.succeed(
+          AllowanceAnswer.cases.UsedUp.make({ reason: usedUpWords, dailyCalls: O.some(dailyModelCalls) })
+        )
       })
       expect(usedUp.answeredBy).toEqual(
         SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.CountedAllowanceUsed.make({ count: 40 }) })
@@ -274,7 +270,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       const unreached = yield* propose({
         source,
         fileName: "items_messy.csv",
-        take: Effect.succeed(callsUncounted(uncountedSentence))
+        take: Effect.succeed(AllowanceAnswer.cases.Uncounted.make({ reason: uncountedSentence }))
       })
       expect(unreached.answeredBy).toEqual(
         SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUnavailable.make({}) })

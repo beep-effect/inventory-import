@@ -20,6 +20,7 @@ import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as StepUndone from "../../Row/events/StepUndone.event.ts"
+import { $I } from "../../internal/identity.ts"
 import { Below, CUT } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -37,6 +38,7 @@ import {
   openRowReview
 } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
+import { noActionNotice } from "../values/ActionNotice.value.ts"
 
 /**
  * The level brought to go under the decision put back is not the one recorded
@@ -51,7 +53,9 @@ import { replyToRow } from "../ReviewReply.rules.ts"
 export class NotWhatWasUnder extends Domain.Rejection(
   "NotWhatWasUnder",
   {},
-  { description: "The level brought to go under the decision put back is not the one recorded" }
+  $I.named("NotWhatWasUnder", {
+    description: "The level brought to go under the decision put back is not the one recorded"
+  })
 ) {}
 
 /**
@@ -67,7 +71,7 @@ export class NotWhatWasUnder extends Domain.Rejection(
 export class HistoryEnds extends Domain.Rejection(
   "HistoryEnds",
   {},
-  { description: "The decisions below this one are no longer kept" }
+  $I.named("HistoryEnds", { description: "The decisions below this one are no longer kept" })
 ) {}
 
 /**
@@ -121,7 +125,9 @@ export class Command extends Domain.Command(
       )
     }
   },
-  { description: "Take back the sender's own decision on one row, bringing the level it uncovers" }
+  $I.named("UndoRowStep", {
+    description: "Take back the sender's own decision on one row, bringing the level it uncovers"
+  })
 ) {}
 
 export declare namespace Command {
@@ -323,13 +329,15 @@ export const decide: {
           step: cmd.step,
           row: cmd.row,
           label: UNDO_LABEL,
+          notice: noActionNotice,
           // The decision put back, or none when nothing was under the one taken back.
           holds: under.change === 0 ? O.none() : O.some(under.change),
           by: under.by,
           actor: actor.memberId,
           actorName: O.some(actor.name),
           flags: under.flags,
-          madeOn: under.madeOn
+          madeOn: under.madeOn,
+          redoes: O.none()
         })
       )
     ]

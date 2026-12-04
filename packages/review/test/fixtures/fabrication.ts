@@ -23,7 +23,7 @@ import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { $ReviewId } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
 export const problemKinds: ReadonlyArray<ProblemKind> = [
@@ -472,10 +472,8 @@ const block = 178
 /** Rank 0..177 for each position, spread through the file so the rows that need the person are not in one clump. */
 const rankOf = (position: number): number => (position * 7) % block
 
-/** What a row of the block is: clean, or the one kind of mess it carries. */
-const $I = $ReviewId.create("fabricationFixture")
 const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "Name", "Kg", "Pcs", "Clean"]).pipe(
-  $I.annoteSchema("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
+  $I.annotate("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
 )
 type Role = typeof Role.Type
 

@@ -1,6 +1,5 @@
 /**
- * `ProblemAnswer`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ProblemAnswer`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -11,18 +10,16 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Choice } from "./Choice.value.ts"
 import { Fix } from "./Fix.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /**
  * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
  * screen (the person leaves the row out).
  */
 export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
-  $I.annoteSchema("AnswerKind", {
+  $I.annotate("AnswerKind", {
     description: "What settles a problem: a fix to accept, a pick between choices, a value to type, or none"
   })
 )
@@ -61,7 +58,7 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the person types a value into" }))
   },
   None: {}
-}).pipe($I.annoteSchema("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
+}).pipe($I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
 
 /** The decoded value of `ProblemAnswer`. */
 export type ProblemAnswer = typeof ProblemAnswer.Type

@@ -17,7 +17,7 @@ const pkg = { name: "@inventory/probe", root: "packages/probe" }
 
 const identityFile: SourceFile = {
   file: "packages/probe/src/internal/identity.ts",
-  source: `import * as Identity from "@beep/identity-next/Identity"\nexport const $I = Identity.make("@inventory/probe")\n`
+  source: `import * as Identity from "@beep/identity/Identity"\nexport const $I = Identity.make("@inventory/probe")\n`
 }
 
 const head = A.join(
@@ -86,7 +86,7 @@ describe("the law on purpose: the ten attempts the audit was asked for", () => {
       files: [
         {
           file: "packages/probe/src/testing/helper.ts",
-          source: `import * as Identity from "@beep/identity-next/Identity"\nexport const $T = Identity.make("@inventory/probe")\n`
+          source: `import * as Identity from "@beep/identity/Identity"\nexport const $T = Identity.make("@inventory/probe")\n`
         },
         fileIn("A.ts")(
           `import { $T } from "./testing/helper.ts"\nexport class X extends S.Class<X>($T.id("X"))(${record}) {}`
@@ -272,7 +272,7 @@ describe("what the law does hold (control cases)", () => {
     expect(
       rulesOf([
         fileIn("A.ts")(
-          `import * as Identity from "@beep/identity-next/Identity"\nconst $I = Identity.make("@inventory/probe")\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`
+          `import * as Identity from "@beep/identity/Identity"\nconst $I = Identity.make("@inventory/probe")\nexport class X extends S.Class<X>($I.id("X"))(${record}) {}`
         )
       ])
     ).toStrictEqual(["R1", "R5"])

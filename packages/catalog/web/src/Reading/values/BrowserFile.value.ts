@@ -8,22 +8,33 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { $I } from "../../internal/identity.ts"
+
 // What a generated file is drawn from: its name and its text. A browser file has no schema of its own to draw one.
 class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()(
-  S.Struct({ name: S.NonEmptyString, text: S.String }).annotate({
-    description: "A file a test generates: its name and its text"
-  })
+  S.Struct({ name: S.NonEmptyString, text: S.String }).pipe(
+    $I.annotate("DrawnFile", {
+      description: "A file a test generates: its name and its text"
+    })
+  )
 ) {}
 
-// A browser file, passed as it is: the structured clone copies it, and the worker reads it. Only what is generated
-// for it is said here, so it is refused in the same words as before.
+/**
+ * A file copied to the reader worker by the browser
+ *
+ * **Details**
+ *
+ * Structured clone copies the file itself so the worker can read it.
+ *
+ * @category models
+ */
 export const BrowserFile = S.instanceOf(File, {
   toCodecArbitrary: () =>
     S.link<File>()(DrawnFile, {
       decode: SchemaGetter.transform((drawn: DrawnFile) => new File([drawn.text], drawn.name)),
       encode: SchemaGetter.forbiddenEncoding
     })
-})
+}).pipe($I.annotate("BrowserFile", { description: "A file copied to the reader worker by the browser" }))
 
 export type BrowserFile = typeof BrowserFile.Type
 export declare namespace BrowserFile {

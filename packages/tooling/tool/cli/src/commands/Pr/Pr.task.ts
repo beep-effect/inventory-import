@@ -17,12 +17,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import { KeptRef, keptRef } from "./PrHook.schema.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
@@ -95,7 +94,6 @@ const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
   return { packets: O.some(packetsOf(files)), notes: A.empty<string>() }
 })
 
-const $I = $RepoCliId.create("commands/Pr/Pr.task")
 const outcomeEvidence = {
   number: PrNumber,
   url: S.URLFromString.pipe(S.annotateKey({ description: "The pull request URL" })),
@@ -114,7 +112,7 @@ const PrOutcome = S.TaggedUnion({
   Current: existing,
   Replaced: outcomeEvidence,
   BodyCurrent: outcomeEvidence
-}).pipe($I.annoteSchema("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
+}).pipe($I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
 type PrOutcome = typeof PrOutcome.Type
 export type { PrOutcome }
 
@@ -244,7 +242,7 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     revert: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the pull request undoes changes of its base on purpose" })
     )
-  }).pipe($I.annoteSchema("OpenRequest", { description: "A request to open or stamp a pull request" }))
+  }).pipe($I.annotate("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
 
 export type { OpenRequest }

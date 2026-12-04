@@ -1,6 +1,6 @@
 /**
  * The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
- * derived from this same definition (src/web/lib/Api.runtime.ts), so a renamed field is a compile error on both sides.
+ * derived from this same definition (src/web/Runtime/Api.runtime.ts), so a renamed field is a compile error on both sides.
  * Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
  *
  * @packageDocumentation
@@ -14,6 +14,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { RequestValidation } from "@beep/locale/RequestValidation"
+
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -22,11 +24,11 @@ import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
+import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
 
@@ -46,7 +48,7 @@ export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }
     fallbackModels: S.Array(S.String).annotateKey({
       description: "Models this provider tries, in order, when the first one fails (OpenRouter's models list)."
     })
-  }).annotate({ identifier: "AiRoute", description: "One provider in the order the server tries them." })
+  }).pipe($I.annotate("AiRoute", { description: "One provider in the order the server tries them." }))
 ) {}
 
 /** The encoded form of `AiRoute`. */
@@ -72,10 +74,11 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
     reason: S.String.annotateKey({
       description: "One sentence for the screen: why AI is off, or what will answer when it is on."
     })
-  }).annotate({
-    identifier: "AiStatus",
-    description: "What will answer a model call, so nobody waits on a missing key."
-  })
+  }).pipe(
+    $I.annotate("AiStatus", {
+      description: "What will answer a model call, so nobody waits on a missing key."
+    })
+  )
 ) {}
 
 /** The encoded form of `AiStatus`. */
@@ -100,10 +103,11 @@ export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: uniqu
       })
     }).annotateKey({ description: "Whether the database answers, and one count read from it" }),
     ai: AiStatus
-  }).annotate({
-    identifier: "SystemStatus",
-    description: "Whether the database answers and what will answer a model call."
-  })
+  }).pipe(
+    $I.annotate("SystemStatus", {
+      description: "Whether the database answers and what will answer a model call."
+    })
+  )
 ) {}
 
 /** The encoded form of `SystemStatus`. */
@@ -124,10 +128,11 @@ export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }
       examples: [840]
     }).pipe(S.decodeTo(S.Duration, SchemaTransformation.durationFromMillis)),
     answeredBy: AnsweredBy
-  }).annotate({
-    identifier: "AiCheck",
-    description: "The model's answer to a short test prompt, and how long it took."
-  })
+  }).pipe(
+    $I.annotate("AiCheck", {
+      description: "The model's answer to a short test prompt, and how long it took."
+    })
+  )
 ) {}
 
 /** The encoded form of `AiCheck`. */

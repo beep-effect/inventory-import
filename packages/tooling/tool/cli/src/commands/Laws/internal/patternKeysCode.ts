@@ -24,13 +24,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { KindKey, Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
 import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/patternKeysCode")
 
 /**
  * What a key written as a pattern is to the registry: the maker's key for a kind the layer opens, a kind the layer
@@ -45,7 +43,7 @@ export const PatternReading = S.TaggedUnion({
     wanted: S.String.pipe(S.annotateKey({ description: "The target the maker writes for it" }))
   },
   NotOpened: {}
-}).pipe($I.annoteSchema("PatternReading", { description: "What a pattern key is to the registry of kinds" }))
+}).pipe($I.annotate("PatternReading", { description: "What a pattern key is to the registry of kinds" }))
 
 /**
  * The decoded value of `PatternReading`.
@@ -129,7 +127,7 @@ export class PatternKeysException extends S.Opaque<PatternKeysException, { reado
     target: S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" })),
     why: S.String.pipe(S.annotateKey({ description: "Why it is kept, in a few words" }))
   }).pipe(
-    $I.annoteSchema("PatternKeysException", {
+    $I.annotate("PatternKeysException", {
       description: "An export key of a UI package that names one file and is kept by a decision"
     })
   )
@@ -204,7 +202,7 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
  * @category schemas
  */
 export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opened", "Denied"]).pipe(
-  $I.annoteSchema("KeptAs", {
+  $I.annotate("KeptAs", {
     description: "Why a UI package's export key is kept: package.json, a named exception, vendored, or an opened kind"
   })
 )
@@ -238,7 +236,7 @@ export const KeyReading = S.TaggedUnion({
   },
   NotOpened: {},
   NotAPath: {}
-}).pipe($I.annoteSchema("KeyReading", { description: "What one export key of a UI package is to the law" }))
+}).pipe($I.annotate("KeyReading", { description: "What one export key of a UI package is to the law" }))
 
 /**
  * The decoded value of `KeyReading`.

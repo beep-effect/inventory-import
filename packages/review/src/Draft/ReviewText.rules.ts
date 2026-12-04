@@ -10,21 +10,19 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../internal/identity.ts"
-const $I = $ReviewId.create("internal/ReviewText")
-
-const Comparison = S.Trim.pipe($I.annoteSchema("Comparison", { description: "A spelling without surrounding spaces" }))
+import { $I } from "../internal/identity.ts"
+const Comparison = S.Trim.pipe($I.annotate("Comparison", { description: "A spelling without surrounding spaces" }))
 const Word = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toLowerCase(), encode: SchemaGetter.passthrough() }),
-  $I.annoteSchema("Word", { description: "Lowercase presentation words" })
+  $I.annotate("Word", { description: "Lowercase presentation words" })
 )
 const Capital = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
-  $I.annoteSchema("Capital", { description: "Uppercase comparison words" })
+  $I.annotate("Capital", { description: "Uppercase comparison words" })
 )
 const Facet = S.Trim.pipe(
   S.decodeTo(Word),
-  $I.annoteSchema("Facet", { description: "A trimmed case-insensitive facet key" })
+  $I.annotate("Facet", { description: "A trimmed case-insensitive facet key" })
 )
 const comparison = S.decodeResult(Comparison)
 const word = S.decodeResult(Word)

@@ -25,9 +25,7 @@ import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { coverageLine, mergeLinkEvidence } from "./MergeLinks.task.ts"
 import { mainChecks, runOutcomeReader } from "./Outcomes.task.ts"
-import { $AgentRecordId } from "./internal/identity.ts"
-
-const $I = $AgentRecordId.create("OutcomeRates")
+import { $I } from "./internal/identity.ts"
 
 class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -37,7 +35,7 @@ class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique sym
     mark: S.Literals(["Reworked", "NoReworkObserved", "Unknown"]).pipe(
       S.annotateKey({ description: "The result of the thirty-day observation" })
     )
-  }).pipe($I.annoteSchema("ReworkReading", { description: "The summary fields of the rework command's JSON result" }))
+  }).pipe($I.annotate("ReworkReading", { description: "The summary fields of the rework command's JSON result" }))
 ) {}
 
 const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {

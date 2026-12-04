@@ -10,9 +10,7 @@ import * as Layer from "effect/Layer"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("FileLocale")
+import { $I } from "./internal/identity.ts"
 
 /**
  * How a file's cells are read: as today, whatever language its reader speaks
@@ -20,7 +18,7 @@ const $I = $LocaleId.create("FileLocale")
  * @category models
  */
 export const FileReading = LiteralKit(["AsToday"]).pipe(
-  $I.annoteSchema("FileReading", {
+  $I.annotate("FileReading", {
     description: "How a file's cells are read: as today, whatever language its reader speaks"
   })
 )
@@ -44,7 +42,7 @@ export interface FileLocaleShape {
  *
  * @category services
  */
-export class FileLocale extends Context.Service<FileLocale, FileLocaleShape>()($I`FileLocale`) {
+export class FileLocale extends Context.Service<FileLocale, FileLocaleShape>()($I.id("FileLocale")) {
   /** The file's locale that reads cells as the import reads them today. */
   static readonly asToday: Layer.Layer<FileLocale> = Layer.sync(FileLocale, () => {
     const reading: FileLocaleShape["reading"] = "AsToday"

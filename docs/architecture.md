@@ -277,13 +277,13 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
-  **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
+  title row (`src/web/Shell/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Shell/Workspace.component.tsx`).
+  **The sidebar lists only screens that exist**: each is one line in `appPages` (`Shell.data.ts`) and one branch in
   `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
 - **Sign-in** (Better Auth: accounts, organizations, roles, sessions; [docs/auth.md](auth.md)). In development
   the app opens already signed in as the first test account, Dana Whitfield, admin of Example Works (test),
-  through a real session (the `developmentSignIn` atom in `src/web/components/app/SignedIn.component.tsx`); the other test accounts are
+  through a real session (the `developmentSignIn` atom in `src/web/Shell/Shell.atoms.ts`). The other test accounts are
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
@@ -305,8 +305,8 @@ sign-in secret into `.dev.vars` the first time).
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
-- **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
-  it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
+- **Activity** (`src/web/Activity/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
+  it, and the audit trail of uploads, imports, take-backs and changes of role. Its Imports view lists every confirmed file in the organization, newest confirmation first. Upload shows the newest 50. A confirm or take-back that failed on our
   side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
@@ -394,6 +394,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
@@ -424,7 +425,7 @@ packages/patches/        @inventory/patches: the repository's patches to its dep
                         dropping one, read docs/patches.md. Nothing imports it.
 packages/foundation/     Product-neutral packages: this repository's own @beep/csv and @beep/xlsx (modeling/), which read
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
-                        @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
+                        @beep/types (primitive/), @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
@@ -440,15 +441,12 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         services and the en-XA pseudo-locale. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. And
-                        @beep/identity-next (modeling/identity-next): the names a package gives its declarations, one
-                        composer with three verbs (docs/standards/identity.md); built under that name until the vendored
-                        @beep/identity goes and it takes the name (goals/identity), and no package's `src` imports it
-                        yet (the tests of `@inventory/usage-domain` do). And
+                        @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
-                        import it, and it imports only `@beep/identity` and `effect`. Never edit
-                        the kit: each vendor.json
-                        records its beep-effect commit and file hashes, and `bun run beep vendor check` fails on a change.
+                        import it, and it imports only `@beep/identity` and `effect`. Each vendored package's vendor.json
+                        records its beep-effect commit, file hashes and local patches. Apply those patches through
+                        `bun run beep vendor sync` and check them with `bun run beep vendor check`.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
@@ -514,9 +512,10 @@ A technique that reads the same in another product fails the test. It goes to a 
 | Where | What it holds | Example |
 | --- | --- | --- |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
-| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
 
 The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
@@ -524,7 +523,11 @@ The agent record keeps shared capture evidence under `evidence/` in its private 
 `AGENT_RECORD_REBUILD` credential. The command stages files in a private temporary directory and publishes the
 generation identifier to `witness/current` after all Parquet partitions have been written. A reader uses
 `witness/<generation>/<table>/date=*/*.parquet` for that generation. Concurrent rebuilds compare the previous
-generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
+generation before publishing. The same rebuild publishes repository-scoped Witness partitions under
+`witness/<generation>/reader/<hex repository>/<table>/`. The read routes check that the separate machine read
+credential still refers to an active writer enrollment for the requested repository. The local
+`bun run beep agents mcp --repository <owner/name>` command opens that generation in a private DuckDB snapshot.
+Each tool call checks the enrollment and generation again. To rebuild a local capture directory, pass `--data <folder>` and read its
 `tables/<table>/date=*/*.parquet` files.
 
 `bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
@@ -575,7 +578,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `relations`, `singleton`, `table`, `toolkit` |
+| host | 3 | `adapter` 12, `host` 2, `http` 2, `test-layer` 2, `config` 1, `main` 1 (only `src/bin.main.ts`), `mcp` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `relations`, `singleton`, `table`, `toolkit` |
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
@@ -641,8 +644,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`laws module-folders` (`bun run beep laws module-folders`), whose ledger lists the files that sat out of place on
-2026-11-30; they move in their package's step of goals/ui-grammar.
+`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell and Telemetry as modules.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package
 reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under

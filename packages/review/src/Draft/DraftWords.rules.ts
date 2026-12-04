@@ -14,7 +14,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 
+import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { Choice } from "../Region/values/Choice.value.ts"
 import { Confidence } from "../Region/values/Confidence.value.ts"
 import { FilterId } from "../Region/values/FilterId.value.ts"
@@ -74,32 +77,41 @@ export const decidedWord: {
   })
 )
 
-/** What the import will carry, by how each row got ready: the lines of the confirm step. */
-export function importSummary(
-  views: ReadonlyArray<RowView>
-): ReadonlyArray<{ readonly label: string; readonly count: number }> {
-  const tally = { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }
-  for (const view of views)
-    if (RowView.guards.Ready(view))
-      O.match(view.decided, {
-        onNone: () => {
-          tally.Plain += 1
-        },
-        onSome: (decided) => {
-          tally[decided] += 1
-        }
-      })
-  return A.filter(
-    [
-      { label: "With a fix you accepted", count: tally.Accepted },
-      { label: "Kept over a row with the same key", count: tally.Kept },
-      { label: "With a value you typed or chose", count: tally.Edited },
-      { label: "Fixed by a rule", count: tally.Auto },
-      { label: "Unchanged from the file", count: tally.Plain }
-    ],
-    (line) => line.count > 0
-  )
-}
+/**
+ * What the import will carry, by how each row got ready: the lines of the confirm step.
+ *
+ * @category formatting
+ */
+export const importSummaryFor =
+  (reader: WordsShape) =>
+  (views: ReadonlyArray<RowView>): ReadonlyArray<{ readonly label: string; readonly count: number }> => {
+    const say = reader.say(regionControls)
+    const c = RegionControl.cases
+    const tally = { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }
+    for (const view of views)
+      if (RowView.guards.Ready(view))
+        O.match(view.decided, {
+          onNone: () => {
+            tally.Plain += 1
+          },
+          onSome: (decided) => {
+            tally[decided] += 1
+          }
+        })
+    return A.filter(
+      [
+        { label: say(c.AcceptedSummary.make({})), count: tally.Accepted },
+        { label: say(c.KeptSummary.make({})), count: tally.Kept },
+        { label: say(c.EditedSummary.make({})), count: tally.Edited },
+        { label: say(c.AutoSummary.make({})), count: tally.Auto },
+        { label: say(c.PlainSummary.make({})), count: tally.Plain }
+      ],
+      (line) => line.count > 0
+    )
+  }
+
+/** The import summary when no reader was supplied. */
+export const importSummary = importSummaryFor(English.words)
 
 /** The caller's kinds by id. */
 export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
@@ -141,6 +153,32 @@ export const reasonOf = (input: {
 }
 
 /**
+ * The review-region messages used to explain held rows on screen and in CSV.
+ *
+ * @category constants
+ */
+export const reviewReasonCatalogs = { regionControls }
+
+/**
+ * Word a fresh manual omission or the effect of a keep. Use the caller's reason when one is present.
+ *
+ * @category formatting
+ */
+export const readerReasonOf =
+  (reader: WordsShape) =>
+  (input: Parameters<typeof reasonOf>[0]): string => {
+    const { view } = input
+    const say = reader.say(regionControls)
+    const c = RegionControl.cases
+    if (!RowView.guards.Out(view)) return reasonOf(input)
+    if (O.isNone(view.leftOut)) return say(c.LeftOutByPerson.make({}))
+    return O.match(view.keptBy, {
+      onNone: () => reasonOf(input),
+      onSome: (name) => say(c.LeftOutForKept.make({ name }))
+    })
+  }
+
+/**
  * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
  * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
  */
@@ -149,9 +187,16 @@ export function heldLines(input: {
   readonly columns: ReadonlyArray<ReviewColumn>
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly words: ReviewWords
+  readonly headings?: readonly [row: string, reason: string] | undefined
+  readonly reader?: WordsShape | undefined
 }): ReadonlyArray<CsvRecord> {
   const kinds = kindsOf(input.problemKinds)
-  const header: CsvRecord = ["Row", "Reason", ...A.map(input.columns, (column) => column.label)]
+  const labels = A.map(input.columns, (column) => column.label)
+  const explain = O.match(O.fromUndefinedOr(input.reader), { onNone: () => reasonOf, onSome: readerReasonOf })
+  const header: CsvRecord = O.match(O.fromUndefinedOr(input.headings), {
+    onNone: () => ["Row", "Reason", ...labels],
+    onSome: (headings) => [...headings, ...labels]
+  })
   return A.prepend(
     A.flatMap(input.views, (view): ReadonlyArray<CsvRecord> =>
       RowView.guards.Ready(view)
@@ -159,7 +204,7 @@ export function heldLines(input: {
         : [
             [
               ReviewRow.nameOf(view.row),
-              reasonOf({ view, kinds, words: input.words }),
+              explain({ view, kinds, words: input.words }),
               ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
             ]
           ]
@@ -184,10 +229,10 @@ export const choicesOf = (fix: {
   readonly to: string
   readonly confidence: O.Option<string>
   readonly why: { readonly alternatives: ReadonlyArray<string> }
-}): O.Option<ReadonlyArray<string>> =>
+}): O.Option<A.NonEmptyReadonlyArray<string>> =>
   O.map(
     O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.Low })),
-    (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))]
+    (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))] as const
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */

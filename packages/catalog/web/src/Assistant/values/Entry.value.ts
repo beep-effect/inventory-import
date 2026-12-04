@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
+import { $I } from "../../internal/identity.ts"
 import { overtaken, takeBack } from "../ViewPatch.rules.ts"
 import { Applied } from "./Applied.value.ts"
 import type { ViewState } from "./ViewState.value.ts"
@@ -27,7 +28,7 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     reason: S.OptionFromNullOr(S.String),
     applied: S.Array(Applied).pipe(S.withConstructorDefault(Effect.succeed([]))),
     undone: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
-  }).annotate({ description: "A request and its recorded outcome" })
+  }).pipe($I.annotate("Entry", { description: "A request and its recorded outcome" }))
 ) {
   /** Take back a request's changes while keeping any later changes still in force. */
   static undo(input: {

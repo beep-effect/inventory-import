@@ -266,9 +266,7 @@ const collectorRefused = Effect.fnUntraced(function* (
   response: HttpClientResponse.HttpClientResponse
 ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
   const body = yield* response.arrayBuffer.pipe(
-    Effect.catch((failure) =>
-      Effect.as(Effect.logDebug("The collector's refusal body could not be read", failure), new ArrayBuffer(0))
-    )
+    Effect.catch(() => Effect.as(Effect.logDebug("The collector's refusal body could not be read"), new ArrayBuffer(0)))
   )
   const headers = R.getSomes({ "retry-after": O.fromUndefinedOr(response.headers["retry-after"]) })
   return body.byteLength === 0

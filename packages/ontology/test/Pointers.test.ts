@@ -4,7 +4,7 @@
  * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
  *
  * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, with
- * the failure reference of the observability packet: twenty-four rows over five records, each mark built with the
+ * the failure reference of the observability packet: twenty-five rows over five records, each mark built with the
  * kernel's helper that writes it and turned into a reading by the same reader, so no annotation key
  * is written here by hand.
  *
@@ -37,10 +37,10 @@ import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import type { Curie } from "@beep/identity/Vocab"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
 import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Pointer"
+import type { Curie } from "@beep/vocabulary/Vocab"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -131,6 +131,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [agentRun, "agent", aboutProperty("inv:agentName")],
   [agentRun, "maxRole", aboutProperty("inv:maxRole")],
   [organizationChoice, "id", aboutClass("inv:Tenant")],
+  [organizationChoice, "memberId", noTerm("Screen")],
   [organizationChoice, "name", aboutProperty("inv:name")]
 ]
 
@@ -246,9 +247,9 @@ describe("gate 5, record pointers", () => {
     })
   )
 
-  it("states twenty-four placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(24)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(24)
+  it("states twenty-five placements, every field of the five records once", () => {
+    expect(placements).toHaveLength(25)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(25)
   })
 })
 

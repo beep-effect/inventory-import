@@ -9,7 +9,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { Change } from "../../values/Change.value.ts"
+import { $I } from "../../internal/identity.ts"
+import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { Step } from "../../values/Step.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -34,12 +35,12 @@ export class Event extends Domain.Event(
     label: Label,
     by: S.String,
     top: Change,
-    redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
+    redoes: RedoneChange
   },
-  {
+  $I.named("GroupCounted", {
     description:
       "One act on a group of rows, or its undo, was taken: how many rows, who acted, which group is last in force"
-  }
+  })
 ) {}
 
 export declare namespace Event {

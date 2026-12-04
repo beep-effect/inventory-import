@@ -27,19 +27,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 
 /** The profile, from the root. */
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
@@ -69,7 +66,7 @@ const Profile = S.fromJsonString(
     rules: S.Struct({ "react/only-export-components": S.Literal("error") }).pipe(
       S.annotateKey({ description: "The one rule, an error" })
     )
-  }).pipe($I.annoteSchema("FastRefreshProfile", { description: "The fast-refresh ban's profile, as it must be" }))
+  }).pipe($I.annotate("FastRefreshProfile", { description: "The fast-refresh ban's profile, as it must be" }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling, or names none. */
@@ -111,7 +108,7 @@ export const FastRefreshFinding = S.TaggedUnion({
     directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
   }
 }).pipe(
-  $I.annoteSchema("FastRefreshFinding", {
+  $I.annotate("FastRefreshFinding", {
     description: "Every file of screens exports components only, or a refusal and each place one does not"
   })
 )

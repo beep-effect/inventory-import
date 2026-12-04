@@ -129,6 +129,7 @@ const ownPullRequest = "github.event.pull_request.head.repo.full_name == github.
 const greenMain =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository"
 const install = "bun install --frozen-lockfile"
+const maskEmails = "bun run --silent beep ci mask-deploy-emails"
 // Each deploy's plan, shown before it: the tool's answer is the step's, after what it printed is in the log.
 const showThePlan = (
   stage: string
@@ -273,6 +274,7 @@ layer(here)("the deploy workflow", (it) => {
       expect(each(jobs, commands)).toEqual({
         preview: [
           install,
+          maskEmails,
           "(What the change is)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
@@ -281,6 +283,7 @@ layer(here)("the deploy workflow", (it) => {
         cleanup: ["(Refuse any stage but a preview)", install, "(Destroy the preview)"],
         staging: [
           install,
+          maskEmails,
           "(Deploy unless a newer commit of main passed)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
@@ -289,6 +292,7 @@ layer(here)("the deploy workflow", (it) => {
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
         production: [
           install,
+          maskEmails,
           "(Deploy only a release that is still its branch's head)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
@@ -386,6 +390,7 @@ layer(here)("the deploy workflow", (it) => {
         "actions/setup-node@v4: always",
         "oven-sh/setup-bun@v2: always",
         `${install}: always`,
+        `${maskEmails}: always`,
         "Deploy unless a newer commit of main passed: always",
         "Show the plan: steps.head.outputs.deploy == 'true'",
         "Stop a plan that loses the database: steps.head.outputs.deploy == 'true'",
@@ -503,6 +508,7 @@ layer(here)("the deploy workflow", (it) => {
           node(),
           bun(),
           runs("", install, {}),
+          runs("", maskEmails, {}),
           // The job asks what the change is, and its three steps of work run unless the answer says `run=false`.
           runs("What the change is", askTheProfile, { when: "always", told: { BASE: "HEAD^1" } }),
           runs("Show the plan", showThePlan('"$STAGE"'), { when: reached }),
@@ -522,6 +528,7 @@ layer(here)("the deploy workflow", (it) => {
           node(),
           bun(),
           runs("", install, {}),
+          runs("", maskEmails, {}),
           runs("Deploy unless a newer commit of main passed", unlessANewerPassed, {
             when: "always",
             told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
@@ -546,6 +553,7 @@ layer(here)("the deploy workflow", (it) => {
           node(),
           bun(),
           runs("", install, {}),
+          runs("", maskEmails, {}),
           runs("Deploy only a release that is still its branch's head", onlyTheBranchsHead, {
             when: "always",
             told: {

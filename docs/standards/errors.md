@@ -61,14 +61,14 @@ can do about it.
   defect line in the log holds the same id as `reference`; a defect in the browser opens a trace of its own when it
   is reported, and that id is on the screen and in the console line. Where there is no trace there is no line, never
   a made-up id. Check: `apps/inventory/test/server/Reference.test.ts` (a dying handler's header and its log line agree;
-  a 403 has no header), `packages/client/test/Reference.test.ts` and `apps/inventory/test/web/failures.test.ts`; force
+  a 403 has no header), `packages/client/test/Reference.test.ts` and `apps/inventory/test/web/Telemetry/failures.test.ts`; force
   a defect, read the id on screen and find it in the log.
 - **The browser's console says Warn and Error in every stage, in words only** (Benjamin, 2026-11-29): a deployed
   page writes one line for a failure that was said (Warn, "A failure was said", with the failure's tag) and one for a
   defect (Error, "A defect in the browser", with its reference), never the failure object, a row's content or a
-  person's text (`quietConsole` and `browserReporter` in `apps/inventory/src/web/lib/Failures.layer.ts`). In
+  person's text (`quietConsole` and `browserReporter` in `apps/inventory/src/web/Telemetry/Failures.layer.ts`). In
   development the readable logger prints the whole cause as before. With telemetry on, the same lines and the
-  defect's span go to `/api/otlp`. Check: `apps/inventory/test/web/failures.test.ts`.
+  defect's span go to `/api/otlp`. Check: `apps/inventory/test/web/Telemetry/failures.test.ts`.
 - **Browser code runs on the page's runtime** (Benjamin, 2026-11-29): never `Effect.runFork`, `runPromise`,
   `runSync` or their kin on Effect's default runtime, where a log line meets no logger of ours and a defect no
   reporter. An atom's runtime, `appRuntime`, or `pageRuntime()` (`@beep/browser/PageRuntime.runtime`, the one holder
@@ -137,7 +137,7 @@ can do about it.
 - **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
   the write atoms' failures, said in its own words ("You opened another organization before it was saved, so nothing was changed…"), and is
   never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and
-  `apps/inventory/test/web/session.test.ts`, "a write she pressed for the organization she left".
+  `apps/inventory/test/web/Shell/session.test.ts`, "a write she pressed for the organization she left".
 - **Who is not signed in says why** (Benjamin, 2026-11-29): `NotSignedIn` keeps its tag and gains a `cause`, "no
   session" or "another member" (a page opened for somebody else than the browser's session now). Its log line carries
   `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
@@ -148,7 +148,7 @@ can do about it.
   until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session/Session.atoms`, drawn by
   `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
   sign-out, sign-in as another account and switch of organization still go at once. Check:
-  `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
+  `apps/inventory/test/web/Shell/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
   the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference

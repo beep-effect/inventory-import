@@ -24,12 +24,10 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
-import type { Curie, VocabShape } from "@beep/identity/Vocab"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $VocabularyId } from "./internal/identity.ts"
-
-const $I = $VocabularyId.create("Pointer")
+import type { Curie, VocabShape } from "./Vocab.ts"
+import { $I } from "./internal/identity.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // The closed list of reasons a position stands for no term
@@ -41,7 +39,7 @@ const $I = $VocabularyId.create("Pointer")
  * place later is `Deferred` instead, with the slice that places it (decision 98).
  */
 export const NoTermReason = LiteralKit(["Transport", "Request", "Screen", "Error", "Bookkeeping"]).pipe(
-  $I.annoteSchema("NoTermReason", { description: "Why a position stands for no term, from the closed list" })
+  $I.annotate("NoTermReason", { description: "Why a position stands for no term, from the closed list" })
 )
 /** Runtime type of {@link NoTermReason}. */
 export type NoTermReason = typeof NoTermReason.Type
@@ -52,7 +50,7 @@ export declare namespace NoTermReason {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The makers. Each returns an annotation object to spread into `annotate`, `annotateKey` or `annoteSchema`'s extras
+// The makers. Each returns an annotation object to spread into `S.annotate`, `S.annotateKey` or `$I.annotate`
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
@@ -181,6 +179,7 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
 declare module "effect/Schema" {
   namespace Annotations {
     interface Annotations {
+      readonly conceptNotations?: Readonly<Record<string, string>>
       readonly term?: string
       readonly path?: LiftPath<string, string, string>
       readonly noTerm?: NoTermRead.Encoded
@@ -200,7 +199,7 @@ declare module "effect/Schema" {
  */
 export const MarkedName = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,31}:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/)
-).pipe($I.annoteSchema("MarkedName", { description: "A CURIE a mark names, prefix:local" }))
+).pipe($I.annotate("MarkedName", { description: "A CURIE a mark names, prefix:local" }))
 /** Runtime type of {@link MarkedName}. */
 export type MarkedName = typeof MarkedName.Type
 
@@ -215,7 +214,7 @@ export declare namespace MarkedName {
  * @example "party"
  */
 export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
-  $I.annoteSchema("SliceName", { description: "The slice that will place a deferred position" })
+  $I.annotate("SliceName", { description: "The slice that will place a deferred position" })
 )
 /** Runtime type of {@link SliceName}. */
 export type SliceName = typeof SliceName.Type
@@ -230,7 +229,7 @@ export class FixedConceptRead extends S.Opaque<FixedConceptRead, { readonly bran
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property joining the node to the concept" })),
     concept: MarkedName.pipe(S.annotateKey({ description: "The concept the node always has" }))
-  }).pipe($I.annoteSchema("FixedConceptRead", { description: "A concept a lift fixes on its node" }))
+  }).pipe($I.annotate("FixedConceptRead", { description: "A concept a lift fixes on its node" }))
 ) {}
 
 /** `FixedConceptRead` on the wire. */
@@ -243,7 +242,7 @@ export declare namespace FixedConceptRead {
 
 /** Which end of a node step's triple the new node is: its object (`Forward`) or its subject (`Reverse`). */
 export const Direction = LiteralKit(["Forward", "Reverse"]).pipe(
-  $I.annoteSchema("Direction", { description: "Whether a node step's new node is the object or the subject" })
+  $I.annotate("Direction", { description: "Whether a node step's new node is the object or the subject" })
 )
 /** Runtime type of {@link Direction}. */
 export type Direction = typeof Direction.Type
@@ -286,7 +285,7 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
     )
   }).pipe(
     S.encodeKeys({ direction: "reverse" }),
-    $I.annoteSchema("NodeStepRead", { description: "A step of a lift that makes a node" })
+    $I.annotate("NodeStepRead", { description: "A step of a lift that makes a node" })
   )
 ) {}
 
@@ -304,7 +303,7 @@ export declare namespace NodeStepRead {
 export class ValueStepRead extends S.Opaque<ValueStepRead, { readonly brand: unique symbol }>()(
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property whose object is the field's value" }))
-  }).pipe($I.annoteSchema("ValueStepRead", { description: "The last step of a lift: the field's value" }))
+  }).pipe($I.annotate("ValueStepRead", { description: "The last step of a lift: the field's value" }))
 ) {}
 
 /** `ValueStepRead` on the wire. */
@@ -324,7 +323,7 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
   ValueStepRead.annotateKey({ description: "The last step, which gives the field's value" }).pipe(
     S.Opaque<ValueStepRead>()
   )
-]).pipe($I.annoteSchema("LiftPathRead", { description: "Node steps, then one value step" }))
+]).pipe($I.annotate("LiftPathRead", { description: "Node steps, then one value step" }))
 /** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
@@ -342,7 +341,7 @@ export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symb
     value: ValueStepRead.annotateKey({ description: "The last step, which gives the field's value" }).pipe(
       S.Opaque<ValueStepRead>()
     )
-  }).pipe($I.annoteSchema("LiftRoute", { description: "A lift's node steps and its value step" }))
+  }).pipe($I.annotate("LiftRoute", { description: "A lift's node steps and its value step" }))
 ) {}
 
 /** `LiftRoute` before the path is split. */
@@ -379,7 +378,7 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
       encode: (route: LiftRoute) => Effect.succeed<LiftPathRead>([...route.nodes, route.value])
     })
   ),
-  $I.annoteSchema("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" })
+  $I.annotate("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" })
 )
 /** Runtime type of {@link LiftRouteFromPath}. */
 export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
@@ -395,7 +394,7 @@ const NoTermKind = LiteralKit([...NoTermReason.literals, "Deferred"])
 /** A no-term mark, as read: the position only carries a value across the wire. */
 export class TransportNoTermRead extends S.Opaque<TransportNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Transport") }).pipe(
-    $I.annoteSchema("TransportNoTermRead", {
+    $I.annotate("TransportNoTermRead", {
       description: "No term: the position only carries a value across the wire"
     })
   )
@@ -411,7 +410,7 @@ export declare namespace TransportNoTermRead {
 /** A no-term mark, as read: the position holds a request's own data. */
 export class RequestNoTermRead extends S.Opaque<RequestNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Request") }).pipe(
-    $I.annoteSchema("RequestNoTermRead", { description: "No term: the position holds a request's own data" })
+    $I.annotate("RequestNoTermRead", { description: "No term: the position holds a request's own data" })
   )
 ) {}
 
@@ -425,7 +424,7 @@ export declare namespace RequestNoTermRead {
 /** A no-term mark, as read: the position exists for a screen. */
 export class ScreenNoTermRead extends S.Opaque<ScreenNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Screen") }).pipe(
-    $I.annoteSchema("ScreenNoTermRead", { description: "No term: the position exists for a screen" })
+    $I.annotate("ScreenNoTermRead", { description: "No term: the position exists for a screen" })
   )
 ) {}
 
@@ -439,7 +438,7 @@ export declare namespace ScreenNoTermRead {
 /** A no-term mark, as read: the position describes a failure. */
 export class ErrorNoTermRead extends S.Opaque<ErrorNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Error") }).pipe(
-    $I.annoteSchema("ErrorNoTermRead", { description: "No term: the position describes a failure" })
+    $I.annotate("ErrorNoTermRead", { description: "No term: the position describes a failure" })
   )
 ) {}
 
@@ -453,7 +452,7 @@ export declare namespace ErrorNoTermRead {
 /** A no-term mark, as read: the position is the store's bookkeeping. */
 export class BookkeepingNoTermRead extends S.Opaque<BookkeepingNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Bookkeeping") }).pipe(
-    $I.annoteSchema("BookkeepingNoTermRead", { description: "No term: the position is the store's bookkeeping" })
+    $I.annotate("BookkeepingNoTermRead", { description: "No term: the position is the store's bookkeeping" })
   )
 ) {}
 
@@ -469,7 +468,7 @@ export class DeferredNoTermRead extends S.Opaque<DeferredNoTermRead, { readonly 
   S.Struct({
     reason: S.tag("Deferred"),
     slice: SliceName.pipe(S.annotateKey({ description: "The slice that will place the position" }))
-  }).pipe($I.annoteSchema("DeferredNoTermRead", { description: "No term yet: a later slice places it" }))
+  }).pipe($I.annotate("DeferredNoTermRead", { description: "No term yet: a later slice places it" }))
 ) {}
 
 /** `DeferredNoTermRead` on the wire. */
@@ -494,7 +493,7 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
     BookkeepingNoTermRead,
     DeferredNoTermRead
   )
-).pipe(S.toTaggedUnion("reason"), $I.annoteSchema("NoTermRead", { description: "Why a position stands for no term" }))
+).pipe(S.toTaggedUnion("reason"), $I.annotate("NoTermRead", { description: "Why a position stands for no term" }))
 /** Runtime type of {@link NoTermRead}. */
 export type NoTermRead = typeof NoTermRead.Type
 
@@ -512,7 +511,7 @@ export declare namespace NoTermRead {
 /** The three annotation keys a mark is written under. */
 // literal-case: the annotation keys a mark is written under ({ term }, { path }, { noTerm }), which it must equal
 export const MarkKey = LiteralKit(["term", "path", "noTerm"]).pipe(
-  $I.annoteSchema("MarkKey", { description: "The annotation key a mark is written under" })
+  $I.annotate("MarkKey", { description: "The annotation key a mark is written under" })
 )
 /** Runtime type of {@link MarkKey}. */
 export type MarkKey = typeof MarkKey.Type
@@ -531,7 +530,7 @@ const ReadingKind = LiteralKit(["None", "Term", "Path", "NoTerm", "Several", "Ma
 
 /** The position carries none of the three keys. */
 export class Unmarked extends S.Opaque<Unmarked, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("None") }).pipe($I.annoteSchema("Unmarked", { description: "A position with no mark" }))
+  S.Struct({ kind: S.tag("None") }).pipe($I.annotate("Unmarked", { description: "A position with no mark" }))
 ) {}
 
 /** `Unmarked` on the wire. */
@@ -546,7 +545,7 @@ export class TermReading extends S.Opaque<TermReading, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Term"),
     term: MarkedName.pipe(S.annotateKey({ description: "The term the position points at" }))
-  }).pipe($I.annoteSchema("TermReading", { description: "A position that points at one term" }))
+  }).pipe($I.annotate("TermReading", { description: "A position that points at one term" }))
 ) {}
 
 /** `TermReading` on the wire. */
@@ -562,7 +561,7 @@ export class PathReading extends S.Opaque<PathReading, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Path"),
     path: LiftRouteFromPath.pipe(S.annotateKey({ description: "The lift, node steps then one value step" }))
-  }).pipe($I.annoteSchema("PathReading", { description: "A position reached by a lift" }))
+  }).pipe($I.annotate("PathReading", { description: "A position reached by a lift" }))
 ) {}
 
 /** `PathReading` on the wire. */
@@ -578,7 +577,7 @@ export class NoTermReading extends S.Opaque<NoTermReading, { readonly brand: uni
   S.Struct({
     kind: S.tag("NoTerm"),
     noTerm: NoTermRead.pipe(S.annotateKey({ description: "The reason, and the slice when deferred" }))
-  }).pipe($I.annoteSchema("NoTermReading", { description: "A position that stands for no term" }))
+  }).pipe($I.annotate("NoTermReading", { description: "A position that stands for no term" }))
 ) {}
 
 /** `NoTermReading` on the wire. */
@@ -607,7 +606,7 @@ export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: uniqu
       ),
       S.annotateKey({ description: "The keys found together, in the order term, path, noTerm" })
     )
-  }).pipe($I.annoteSchema("SeveralMarks", { description: "A position with more than one mark" }))
+  }).pipe($I.annotate("SeveralMarks", { description: "A position with more than one mark" }))
 ) {}
 
 /** `SeveralMarks` on the wire. */
@@ -624,7 +623,7 @@ export class MalformedMark extends S.Opaque<MalformedMark, { readonly brand: uni
     kind: S.tag("Malformed"),
     key: MarkKey.pipe(S.annotateKey({ description: "The key whose value is not a mark" })),
     message: S.String.pipe(S.annotateKey({ description: "What the value lacks, as the decoder says it" }))
-  }).pipe($I.annoteSchema("MalformedMark", { description: "A position whose one mark is not well formed" }))
+  }).pipe($I.annotate("MalformedMark", { description: "A position whose one mark is not well formed" }))
 ) {}
 
 /** `MalformedMark` on the wire. */
@@ -639,7 +638,7 @@ export declare namespace MalformedMark {
 /** What the reader found at one position. */
 export const MarkReading = ReadingKind.mapMembers(() =>
   Tuple.make(Unmarked, TermReading, PathReading, NoTermReading, SeveralMarks, MalformedMark)
-).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("MarkReading", { description: "What one position is marked with" }))
+).pipe(S.toTaggedUnion("kind"), $I.annotate("MarkReading", { description: "What one position is marked with" }))
 /** Runtime type of {@link MarkReading}. */
 export type MarkReading = typeof MarkReading.Type
 
@@ -659,7 +658,7 @@ export class FieldMark extends S.Opaque<FieldMark, { readonly brand: unique symb
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The field's name in the struct" })),
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark in the field's key annotations" }))
-  }).pipe($I.annoteSchema("FieldMark", { description: "A field and its mark" }))
+  }).pipe($I.annotate("FieldMark", { description: "A field and its mark" }))
 ) {}
 
 /** `FieldMark` on the wire. */
@@ -683,7 +682,7 @@ export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique 
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("SchemaMarks", { description: "A schema's mark and its fields' marks" }))
+  }).pipe($I.annotate("SchemaMarks", { description: "A schema's mark and its fields' marks" }))
 ) {}
 
 /** `SchemaMarks` on the wire. */
@@ -753,7 +752,7 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
 }
 
 /**
- * Reads the mark in a node's schema annotations, where `S.annotate` and `annoteSchema` write it: on the last check
+ * Reads the mark in a node's schema annotations, where `S.annotate` and `$I.annotate` write it: on the last check
  * when the node has checks, else on the node, as `S.resolveAnnotations` reads them.
  *
  * @example readSchemaMark(Book.ast) // TermReading { term: "lib:Book" }

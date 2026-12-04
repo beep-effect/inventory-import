@@ -11,6 +11,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The Activity line for reopening or removing an import
  *
@@ -29,7 +31,7 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
       S.annotateKey({ description: "The title shown in Activity" })
     ),
     detail: S.String.pipe(S.annotateKey({ description: "The file and what happened to it, as shown in Activity" }))
-  }).annotate({ description: "The Activity line for reopening or removing an import" })
+  }).pipe($I.annotate("DraftActivity", { description: "The Activity line for reopening or removing an import" }))
 ) {}
 
 export declare namespace DraftActivity {

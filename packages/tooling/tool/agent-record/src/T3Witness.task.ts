@@ -1,0 +1,89 @@
+/**
+ * Rebuild T3 Code session rows from captured SQLite event pages.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as MutableList from "effect/MutableList"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
+import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/agent-record-model/Witness"
+
+import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
+import { T3Page, t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
+import { rebuildSessionPages } from "./WitnessPages.task.ts"
+
+/**
+ * The parser version for captured T3 Code evidence.
+ *
+ * @category constructors
+ */
+export const t3ParserVersion = ParserVersion.make("t3-code@1")
+
+const unknown = UnknownSetting.make({})
+const recorded = (value: O.Option<string>) =>
+  O.match(value, { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
+const decodePage = S.decodeUnknownOption(T3Page)
+
+const readPage = (part: TranscriptPart) =>
+  O.flatMap(part.bytes, (bytes) =>
+    O.flatMap(O.getSuccess(Result.try(() => new TextDecoder("utf-8", { fatal: true }).decode(bytes))), decodePage)
+  )
+
+/**
+ * Read session identity and git context from captured T3 Code evidence.
+ *
+ * @category getters
+ */
+export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
+  const unread = MutableList.make<WitnessUnread>()
+  return rebuildSessionPages({
+    parts,
+    unread,
+    readPage: (part) => {
+      const page = O.filter(
+        readPage(part),
+        (value) =>
+          t3ThreadOf(part.segment.file) === value.thread.thread_id &&
+          A.every(value.events, (event) => (event.thread_id ?? event.stream_id) === value.thread.thread_id)
+      )
+      if (O.isNone(page)) {
+        MutableList.append(
+          unread,
+          WitnessUnread.make({
+            harness: "T3Code",
+            parsedBy: t3ParserVersion,
+            file: part.segment.file,
+            evidence: [part.segment.sha256],
+            reason: O.isNone(part.bytes)
+              ? "segment missing, unreadable or inconsistent with its digest"
+              : "invalid T3 Code event page"
+          })
+        )
+      }
+      return page
+    },
+    sessionFields: ({ thread, evidence }) => ({
+      session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
+      file: t3ThreadFile(thread.thread_id),
+      startedAt: thread.created_at,
+      worktree: recorded(thread.worktree_path),
+      branch: recorded(thread.branch),
+      evidence,
+      parsedBy: t3ParserVersion,
+      settings: RunSettings.make({
+        modelAsked: unknown,
+        modelAnswered: unknown,
+        effort: unknown,
+        ultracode: unknown,
+        fastMode: unknown,
+        harnessVersion: unknown,
+        route: unknown
+      })
+    })
+  })
+}

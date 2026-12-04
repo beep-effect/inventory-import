@@ -36,11 +36,9 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("SessionIdentity")
 
 /**
  * Resolves `CurrentActor` from the Better Auth session on the request, or fails with `NotSignedIn` (401).
@@ -69,7 +67,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
           Span.under(who),
-          Effect.annotateLogs(who)
+          Span.logAnnotations(who)
         )
       })
     )
@@ -93,7 +91,7 @@ export interface SessionsShape {
  *
  * @category services
  */
-export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sessions`) {
+export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("Sessions")) {
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
   static readonly layer = (build: { readonly production: boolean }) =>
     Layer.effect(

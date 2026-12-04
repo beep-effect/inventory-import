@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What a take-back would keep
  *
@@ -19,7 +21,7 @@ export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: u
   S.Struct({
     kept: S.Natural.annotateKey({ description: "Items those confirms created that changed since" }),
     keptReplaced: S.Natural.annotateKey({ description: "Stored items those confirms replaced that changed since" })
-  }).annotate({ identifier: "TakeBackCounts", description: "What a take-back would keep" })
+  }).pipe($I.annotate("TakeBackCounts", { description: "What a take-back would keep" }))
 ) {}
 export declare namespace TakeBackCounts {
   /**

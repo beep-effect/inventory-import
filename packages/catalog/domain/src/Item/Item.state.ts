@@ -9,6 +9,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Fields, Version } from "./ItemText.schema.ts"
 
 /**
@@ -17,7 +18,7 @@ import { Fields, Version } from "./ItemText.schema.ts"
  * @category models
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("Absent") }).annotate({ description: "An item no import created yet" })
+  S.Struct({ status: S.tag("Absent") }).pipe($I.annotate("Absent", { description: "An item no import created yet" }))
 ) {}
 export declare namespace Absent {
   /**
@@ -46,7 +47,7 @@ export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>(
     createdBy: S.String.pipe(S.annotateKey({ description: "The member whose confirm created it" })),
     fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
-  }).annotate({ description: "A stored item: its record and the version that made it" })
+  }).pipe($I.annotate("Stored", { description: "A stored item: its record and the version that made it" }))
 ) {}
 export declare namespace Stored {
   /**
@@ -76,7 +77,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
   S.Struct({
     status: S.tag("Removed"),
     organizationId: S.String.pipe(S.annotateKey({ description: "The organization the item was" }))
-  }).annotate({ description: "An item a take-back removed" })
+  }).pipe($I.annotate("Removed", { description: "An item a take-back removed" }))
 ) {}
 export declare namespace Removed {
   /**
@@ -100,7 +101,7 @@ export declare namespace Removed {
  * @category models
  */
 export const State = S.Union([Absent, Stored, Removed]).pipe(
-  S.annotate({ description: "What one item of one organization holds" }),
+  $I.annotate("ItemState", { description: "What one item of one organization holds" }),
   S.toTaggedUnion("status")
 )
 export type State = typeof State.Type

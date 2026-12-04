@@ -36,7 +36,6 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -55,8 +54,7 @@ import {
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc, readLine } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
+import { $I } from "../../internal/identity.ts"
 
 const versions = S.Record(S.String, S.String)
 
@@ -69,7 +67,7 @@ export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: u
   S.Struct({
     lead: S.String.pipe(S.annotateKey({ description: "What leads the version: ^, ~, a comparison or spaces" })),
     version: S.String.pipe(S.annotateKey({ description: "The version itself, its numbers first" }))
-  }).pipe($I.annoteSchema("WrittenVersion", { description: "A version as written, read into its lead and version" }))
+  }).pipe($I.annotate("WrittenVersion", { description: "A version as written, read into its lead and version" }))
 ) {}
 
 /** The encoded value of `WrittenVersion`, written out. */
@@ -97,7 +95,7 @@ export const VersionSpec = S.String.pipe(
     decode: SchemaGetter.transform(writtenVersionOf),
     encode: SchemaGetter.transform((written: WrittenVersion.Encoded) => `${written.lead}${written.version}`)
   }),
-  $I.annoteSchema("VersionSpec", { description: "A version as written, read into its lead and version" })
+  $I.annotate("WrittenVersionSpec", { description: "A version as written, read into its lead and version" })
 )
 
 /** The decoded value of `VersionSpec`. */
@@ -111,12 +109,12 @@ export declare namespace VersionSpec {
 /** What leads a version `bun add` writes: `^`, `~` or nothing. */
 // literal-case: the range marks of a semver version, as npm writes them
 const TypesLead = LiteralKit(["^", "~", ""]).pipe(
-  $I.annoteSchema("TypesLead", { description: "What leads a version bun add writes" })
+  $I.annotate("TypesLead", { description: "What leads a version bun add writes" })
 )
 
 /** A spec that names no registry version: a workspace's own package, or the catalog's. */
 const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pipe(
-  $I.annoteSchema("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" })
+  $I.annotate("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" })
 )
 
 /**
@@ -125,7 +123,7 @@ const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pip
  * @category schemas
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(
-  $I`VersionedPackage`
+  $I.id("VersionedPackage")
 )(
   {
     name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
@@ -155,7 +153,7 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
-  $I.annote("VersionedPackage", { description: "A package.json's own version, its Node and the versions it asks for" })
+  { description: "A package.json's own version, its Node and the versions it asks for" }
 ) {}
 /** `VersionedPackage` on the wire. */
 export declare namespace VersionedPackage {
@@ -177,7 +175,7 @@ export declare namespace VersionedPackage {
  *
  * @category schemas
  */
-export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I`KeptPackages`)(
+export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
   {
     commit: S.String.pipe(S.annotateKey({ description: "The commit of the library the files were built from" })),
     packages: S.Array(
@@ -188,7 +186,7 @@ export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique
       })
     ).pipe(S.annotateKey({ description: "The packages kept as files" }))
   },
-  $I.annote("KeptPackages", { description: "The commit and files the Alchemy packages are pinned to" })
+  { description: "The commit and files the Alchemy packages are pinned to" }
 ) {}
 /** `KeptPackages` on the wire. */
 export declare namespace KeptPackages {

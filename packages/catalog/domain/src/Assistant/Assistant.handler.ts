@@ -15,7 +15,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
@@ -35,6 +34,7 @@ import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
@@ -107,7 +107,7 @@ class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique sym
     table: ViewRequest.fields.table,
     searchable: ViewRequest.fields.searchable,
     columns: ViewRequest.fields.columns
-  }).annotate({ identifier: "PromptCatalog", description: "The table and columns supplied to the assistant" })
+  }).pipe($I.annotate("PromptCatalog", { description: "The table and columns supplied to the assistant" }))
 ) {}
 
 const toJson = S.encodeEffect(S.fromJsonString(PromptCatalog))
@@ -205,7 +205,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
     }),
     fact: ActivityFact.cases.AskedForView.make({ table: request.table, count: n, model })
   })
-  const cannot = Str.isEmpty(command.cannot) ? O.none() : O.some(command.cannot)
+  const { cannot } = command
   if (Result.isFailure(checked)) {
     return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
   }

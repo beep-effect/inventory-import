@@ -6,35 +6,46 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
-import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import type { WordsShape } from "@beep/locale/Words"
+
+import { proposalEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
+import { rowReasons } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
+import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
 import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Code } from "@inventory/ui/Code.component"
 
-import { proposalSentence } from "./WhyFlagged.rules.ts"
+import { ReviewScreen, reviewKindLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
+import { readerProposalSentence } from "./WhyFlagged.rules.ts"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */
 const listed = 100
 
-const kindLabel = (id: string): string =>
-  O.match(
-    A.findFirst(problemKinds, (kind) => kind.id === id),
-    { onNone: () => id, onSome: (kind) => kind.label }
-  )
+const kindLabel =
+  (words: WordsShape) =>
+  (id: string): string =>
+    O.match(
+      A.findFirst(problemKinds, (kind) => kind.id === id),
+      { onNone: () => id, onSome: (kind) => reviewKindLabel(words)(kind.id) }
+    )
 
 export type WhyFlaggedProps = { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }
 
 /** Every reason of each flagged row on screen, the rows named, counted by kind first. */
 export function WhyFlagged(props: WhyFlaggedProps) {
+  const words = useAtomValue(readerWording)
+  const formatters = useAtomValue(readerFormatters)
+  const say = words.say(reviewScreen)
+  const c = ReviewScreen.cases
   const found = A.getSomes(
     A.map(props.rows, (row) =>
       O.flatMap(
@@ -47,7 +58,8 @@ export function WhyFlagged(props: WhyFlaggedProps) {
               !O.exists(
                 problem.proposal,
                 (proposal) =>
-                  proposal.lossless && O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
+                  proposalTraits(proposal.reading).lossless &&
+                  O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
               )
           )
           return A.isReadonlyArrayEmpty(open) ? O.none() : O.some({ ...reviewed, problems: open })
@@ -65,14 +77,14 @@ export function WhyFlagged(props: WhyFlaggedProps) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p>
-        {countText(String(found.length))} {found.length === 1 ? "row" : "rows"}:{" "}
+        {say(c.FlaggedRows.make({ count: found.length }))}:{" "}
         {A.join(
           A.map(
             A.sort(
               R.toEntries(counts),
               Order.mapInput(Order.flip(Order.Number), ([, count]: [string, number]) => count)
             ),
-            ([kind, n]) => `${kindLabel(kind)} ${countText(String(n))}`
+            ([kind, n]) => `${kindLabel(words)(kind)} ${formatters.count(n)}`
           ),
           " · "
         )}
@@ -81,10 +93,14 @@ export function WhyFlagged(props: WhyFlaggedProps) {
         {A.map(A.take(found, listed), (row) => (
           <li key={row.id} className="flex flex-col gap-1 border-b pb-3 last:border-b-0">
             <span className="font-medium">
-              Row {rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })}
+              {say(
+                c.Row.make({
+                  place: rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })
+                })
+              )}
               {" · "}
               {Str.isEmpty(Str.trim(row.file.name)) ? (
-                <span className="text-muted-foreground">no name</span>
+                <span className="text-muted-foreground">{say(c.NoName.make({}))}</span>
               ) : (
                 row.file.name
               )}
@@ -104,13 +120,13 @@ export function WhyFlagged(props: WhyFlaggedProps) {
                   })}
                   className="list-disc"
                 >
-                  <span className="text-muted-foreground">{kindLabel(problem.kind)}: </span>
-                  {englishReason(problem.reason)}
+                  <span className="text-muted-foreground">{kindLabel(words)(problem.kind)}: </span>
+                  {words.say(problem.reason, rowReasons)}
                   {O.match(problem.proposal, {
                     onNone: () => null,
                     onSome: (proposal) => (
                       <span className="block text-muted-foreground">
-                        {proposalSentence(proposal)} {englishEvidence(proposal.basis)}
+                        {readerProposalSentence(words)(proposal)} {words.say(proposal.basis, proposalEvidence)}
                       </span>
                     )
                   })}
@@ -121,14 +137,9 @@ export function WhyFlagged(props: WhyFlaggedProps) {
         ))}
       </ol>
       {found.length <= listed ? null : (
-        <p className="text-muted-foreground">
-          {countText(String(found.length - listed))} more rows are not listed here. Choose a problem kind or search to
-          ask about fewer.
-        </p>
+        <p className="text-muted-foreground">{say(c.MoreRows.make({ count: found.length - listed }))}</p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Answered by the rules: the same checks the review and the confirm run.
-      </p>
+      <p className="text-xs text-muted-foreground">{say(c.RuleAnswer.make({}))}</p>
     </div>
   )
 }

@@ -29,12 +29,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoPath } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Kinds.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A layer: what a package is to the registry. The first four are a context's, as its package's `beep.layer` names
@@ -58,7 +56,7 @@ export const Layer = LiteralKit([
   "app",
   "library"
 ]).pipe(
-  $I.annoteSchema("Layer", {
+  $I.annotate("Layer", {
     description:
       "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
   })
@@ -117,7 +115,7 @@ export const layerWords: (layer: Layer) => string = Layer.match({
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
 export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
-  $I.annoteSchema("Importer", { description: "A layer of a context, or the app that composes the contexts" })
+  $I.annotate("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
 
 /**
@@ -140,7 +138,7 @@ export declare namespace Importer {
  */
 // literal-case: the file extension a path ends with (`.ts`, `.tsx`)
 export const Extension = LiteralKit(["ts", "tsx"]).pipe(
-  $I.annoteSchema("Extension", {
+  $I.annotate("Extension", {
     description: "The extension a kind's file takes: ts, or tsx for a kind whose file draws JSX"
   })
 )
@@ -179,7 +177,7 @@ export const UiHolds = LiteralKit([
   "Form",
   "Entry"
 ]).pipe(
-  $I.annoteSchema("UiHolds", {
+  $I.annotate("UiHolds", {
     description: "What a UI file of a kind holds, as the rule holds of laws block-files reads it from its exports"
   })
 )
@@ -284,7 +282,7 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
+  }).pipe($I.annotate("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
 
 /** The encoded value of `Kind`, written out. */
@@ -493,7 +491,7 @@ export const KindEnding = LiteralKit([
   "check",
   "task"
 ]).pipe(
-  $I.annoteSchema("KindEnding", {
+  $I.annotate("KindEnding", {
     description: "An ending the registry of kinds knows, one for each of its records"
   })
 )
@@ -620,7 +618,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   catalog: Kind.make({
     declares: "the words for the cases of a schema",
-    heldBy: ["contract", "client", "kernel"],
+    heldBy: ["contract", "client", "kernel", "web", "review"],
     importedBy: everyone,
     exportedBy: ["contract", "kernel"]
   }),
@@ -895,9 +893,12 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   // A web package's is an entry: the spreadsheet reader's worker (the UI layers' batch of kinds).
   main: Kind.make({
-    declares: "a process's entry: it wires the Layers and runs",
-    heldBy: ["web", "ontology", "tool", "app"],
-    elsewhere: { web: "an entry: the spreadsheet reader's worker" },
+    declares: "a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts",
+    heldBy: ["web", "ontology", "tool", "app", "host"],
+    elsewhere: {
+      web: "an entry: the spreadsheet reader's worker",
+      host: "the host's single src/bin.main.ts, launched as a separate process"
+    },
     importedBy: everyone,
     uiHolds: O.some(UiHolds.Enum.Entry)
   }),
@@ -994,7 +995,7 @@ export const KindKey = S.String.check(
     decode: SchemaGetter.transform(Str.slice(4)),
     encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
   }),
-  $I.annoteSchema("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
 )
 
 /** The decoded value of `KindKey`. */
@@ -1027,7 +1028,7 @@ export const SpecifierKind = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
   }),
-  $I.annoteSchema("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
 )
 
 /** The decoded value of `SpecifierKind`. */
@@ -1105,7 +1106,7 @@ export const Placement = S.TaggedUnion({
     heldBy: S.Array(Layer).pipe(S.annotateKey({ description: "The layers that hold the kind" }))
   },
   Internal: {}
-}).pipe($I.annoteSchema("Placement", { description: "Whether a layer holds a file, by the kind its ending names" }))
+}).pipe($I.annotate("Placement", { description: "Whether a layer holds a file, by the kind its ending names" }))
 
 /**
  * The decoded value of `Placement`.
@@ -1194,6 +1195,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * with no ending is named for its module and is held, but in UI (the kit and the form package): there it takes an
  * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
+ * A host holds only its canonical process entry.
  *
  * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
@@ -1207,7 +1209,7 @@ export const place = ({
   readonly layer: Layer
   readonly ui: boolean
 }): Placement =>
-  Str.includes("/internal/")(file)
+  Str.includes("/internal/")(file) && !(layer === "host" && O.contains(endingOf(file), "main"))
     ? ui && !isUiIdentity(file)
       ? Placement.cases.Internal.make({})
       : Placement.cases.Held.make({})
@@ -1220,7 +1222,10 @@ export const place = ({
               O.match(R.get(kinds, ending), {
                 onNone: () => Placement.cases.Unknown.make({ ending }),
                 onSome: (kind) =>
-                  A.contains(kind.heldBy, layer)
+                  A.contains(kind.heldBy, layer) &&
+                  (layer !== "host" ||
+                    ending !== "main" ||
+                    /^(?:packages\/[^/]+\/host\/)?src\/bin\.main\.ts$/.test(file))
                     ? Placement.cases.Held.make({})
                     : Placement.cases.WrongLayer.make({ ending, heldBy: kind.heldBy })
               })

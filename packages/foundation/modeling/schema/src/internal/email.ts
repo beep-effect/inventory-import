@@ -8,9 +8,8 @@
 
 import * as S from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { $SchemaId } from "./SchemaId.ts";
+import { $I } from "./identity.ts";
 
-const $I = $SchemaId.create("Email");
 
 // --- Regex ---
 
@@ -73,7 +72,7 @@ const EmailBranded = NormalizedString.check(emailChecks).pipe(S.brand("Email"));
  * @since 0.0.0
  */
 export const EmailString = EmailBranded.pipe(
-  $I.annoteSchema("EmailString", {
+  $I.annotate("EmailString", {
     description: "RFC 5322 compliant normalized email address string.",
   })
 );
@@ -118,7 +117,7 @@ type EmailString = typeof EmailString.Type;
  * @since 0.0.0
  */
 export const Email = S.RedactedFromValue(EmailString, { label: "Email" }).pipe(
-  $I.annoteSchema("Email", { description: "RFC 5322 compliant email address" })
+  $I.annotate("Email", { description: "RFC 5322 compliant email address" })
 );
 
 /**

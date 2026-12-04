@@ -45,12 +45,12 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import {
   envFilesFor,
   failedInOnePassword,
@@ -140,8 +140,6 @@ export {
 } from "./InfraSetup.rules.ts"
 export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from "./InfraSetupSteps.rules.ts"
 
-const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
-
 /** Whether cf is logged in, and the accounts it then sees. */
 const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })
 type CfLogin = typeof CfLogin.Type
@@ -153,7 +151,7 @@ class WhoAmIAnswer extends S.Opaque<WhoAmIAnswer, { readonly brand: unique symbo
     authenticated: S.Boolean,
     tokenValid: S.optionalKey(S.Boolean),
     accounts: S.Array(Account)
-  }).pipe($I.annoteSchema("WhoAmIAnswer", { description: "What `cf auth whoami` answers, as cf writes it" }))
+  }).pipe($I.annotate("WhoAmIAnswer", { description: "What `cf auth whoami` answers, as cf writes it" }))
 ) {}
 
 const WhoAmI = WhoAmIAnswer.pipe(
@@ -170,14 +168,14 @@ const WhoAmI = WhoAmIAnswer.pipe(
       })
     )
   }),
-  $I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" })
+  $I.annotate("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" })
 )
 
 // Cloudflare's published schema of a zone gives its account an id and a name, both optional; one with no id names
 // no account and is not read, one with no name is called by its id.
 class ZoneAccountAnswer extends S.Opaque<ZoneAccountAnswer, { readonly brand: unique symbol }>()(
   S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) }).pipe(
-    $I.annoteSchema("ZoneAccountAnswer", { description: "A zone's account as cf writes it: its id, maybe its name" })
+    $I.annotate("ZoneAccountAnswer", { description: "A zone's account as cf writes it: its id, maybe its name" })
   )
 ) {}
 
@@ -194,7 +192,7 @@ class Zone extends S.Opaque<Zone, { readonly brand: unique symbol }>()(
   S.Struct({
     account: ZoneAccount
   }).pipe(
-    $I.annoteSchema("Zone", {
+    $I.annotate("Zone", {
       description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
     })
   )
@@ -202,13 +200,13 @@ class Zone extends S.Opaque<Zone, { readonly brand: unique symbol }>()(
 
 class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   S.Struct({ id: OnePasswordId, name: S.String }).pipe(
-    $I.annoteSchema("Named", { description: "A 1Password vault: its id and name, nothing it holds" })
+    $I.annotate("Named", { description: "A 1Password vault: its id and name, nothing it holds" })
   )
 ) {}
 
 class Titled extends S.Opaque<Titled, { readonly brand: unique symbol }>()(
   S.Struct({ id: OnePasswordId, title: S.String }).pipe(
-    $I.annoteSchema("Titled", { description: "A 1Password item: its id and title, none of its fields" })
+    $I.annotate("Titled", { description: "A 1Password item: its id and title, none of its fields" })
   )
 ) {}
 
@@ -560,7 +558,7 @@ const cloudflare: {
 
 class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
   S.Struct({ id: CloudflareId, status: S.String }).pipe(
-    $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
+    $I.annotate("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
   )
 ) {}
 
@@ -581,7 +579,7 @@ const PolicyEffect = LiteralKit(["allow", "deny"])
 class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()(
   S.Struct({
     policies: S.Array(S.Struct({ effect: S.String, permission_groups: S.Array(S.Struct({ name: S.String })) }))
-  }).pipe($I.annoteSchema("Permitted", { description: "A token's policies: what each allows, by permission group" }))
+  }).pipe($I.annotate("Permitted", { description: "A token's policies: what each allows, by permission group" }))
 ) {}
 
 /**
@@ -595,7 +593,7 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
     errors: S.Array(S.Struct({ code: S.Int, message: S.String })),
     result: S.Struct({ subdomain: S.String }).pipe(S.NullOr, S.optionalKey)
   }).pipe(
-    $I.annoteSchema("Answered", {
+    $I.annotate("Answered", {
       description: "Cloudflare's answer to the workers.dev subdomain question: the subdomain, or its errors by code"
     })
   )
@@ -620,7 +618,7 @@ const Subdomain = S.TaggedUnion({
   Missing: {},
   Unauthorized: {},
   Failed: { errors: Answered.fields.errors }
-}).pipe($I.annoteSchema("Subdomain", { description: "The result of asking for the previews' workers.dev subdomain" }))
+}).pipe($I.annotate("Subdomain", { description: "The result of asking for the previews' workers.dev subdomain" }))
 
 const SubdomainAnswer = Answered.pipe(
   S.decodeTo(

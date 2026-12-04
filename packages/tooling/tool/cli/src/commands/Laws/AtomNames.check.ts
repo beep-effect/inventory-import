@@ -28,12 +28,11 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { AtomNameFault, isAtomsFile, readAtomNames } from "./internal/atomNamesCode.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -49,8 +48,6 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/AtomNames.rules")
 
 /** The ledger's file, from the root. */
 export const atomNamesLedger = ledgerShard("atom-names")
@@ -84,7 +81,7 @@ export const AtomNamesFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("AtomNamesFinding", {
+  $I.annotate("AtomNamesFinding", {
     description: "Every exported name of an atoms file is named for what it is, or a refusal and each one that is not"
   })
 )

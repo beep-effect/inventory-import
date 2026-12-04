@@ -15,6 +15,8 @@ import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AlreadyImported,
@@ -23,13 +25,13 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -89,7 +91,15 @@ layer(TypedApp)("suggestions for an import", (it) => {
       expect(view.suggestions).toEqual(first.suggestions)
       const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "Name" && one.rowId === "row-7"))
       expect(view.rowDetails).toMatchObject([
-        { id: "row-7", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
+        {
+          id: "row-7",
+          proposals: [
+            {
+              reading: ProposalReading.cases.Suggested.make({ suggestionId: forRow.id, confidence: forRow.confidence }),
+              basis: forRow.basis
+            }
+          ]
+        }
       ])
       // No row moved: the counts are the ones the file was staged with.
       expect(view.progress).toEqual(staged.progress)

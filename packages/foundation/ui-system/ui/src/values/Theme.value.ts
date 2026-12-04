@@ -7,11 +7,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /** What the person chose: light, dark, or whatever their device is set to. */
-export const Theme = LiteralKit(["Light", "Dark", "System"]).annotate({
-  identifier: "Theme",
-  description: "The bare-word theme choice shared with the pre-paint script."
-})
+export const Theme = LiteralKit(["Light", "Dark", "System"]).pipe(
+  $I.annotate("Theme", {
+    description: "The bare-word theme choice shared with the pre-paint script."
+  })
+)
 
 /** The decoded value of `Theme`. */
 export type Theme = typeof Theme.Type

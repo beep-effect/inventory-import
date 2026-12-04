@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
+import { $I } from "../internal/identity.ts"
 import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
 import { SeenChange, ShownDigest } from "./Press.payload.ts"
@@ -84,11 +85,12 @@ export class SaveRequest extends S.Opaque<SaveRequest, { readonly brand: unique 
     ...DecisionDelta.fields
   })
     .check(clearsNoRowItSets)
-    .annotate({
-      identifier: "SaveRequest",
-      description:
-        "A save of decisions: the revision of the draft they were made on, the rows whose decision is new or different, and the rows whose decision was taken back"
-    })
+    .pipe(
+      $I.annotate("SaveRequest", {
+        description:
+          "A save of decisions: the revision of the draft they were made on, the rows whose decision is new or different, and the rows whose decision was taken back"
+      })
+    )
 ) {}
 /** `SaveRequest` on the wire. */
 export declare namespace SaveRequest {
@@ -136,11 +138,12 @@ export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: u
     ...DecisionDelta.fields
   })
     .check(clearsNoRowItSets)
-    .annotate({
-      identifier: "ConfirmRequest",
-      description:
-        "A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
-    })
+    .pipe(
+      $I.annotate("ConfirmRequest", {
+        description:
+          "A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
+      })
+    )
 ) {}
 /** `ConfirmRequest` on the wire. */
 export declare namespace ConfirmRequest {

@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Identity from "@beep/identity-next/Identity"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/d1`. */
+/**
+ * Identity composer for `@beep/d1`.
+ *
+ * @category constants
+ */
 export const $I = Identity.make("@beep/d1")

@@ -19,3 +19,7 @@ reach: kit
   the record count has not changed.
 - **Nothing is lost to a mistake either**: a mis-click is undone, not repeated ([undo](undo.md)), and a refused save
   keeps what the person typed. Check: make a save fail (stop the dev server); the typed value is still there.
+- **Signing out clears the person's work from this browser.** It removes their chosen files, review history and queued
+  decisions, waiting rows, notices and take-back dismissals, and Items assistant conversations. If a file or decision
+  is still held on this side, “Sign out and discard unsaved work?” gives the exact counts and offers “Stay signed in.”
+  After signing in again, imports already on the server still offer Continue.

@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertFalse, assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -13,6 +14,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 
 import { ChangeInsert } from "../src/internal/changeInsert.ts"
 import { JournalEntry } from "../src/internal/draftJournal.ts"
@@ -28,6 +30,31 @@ it("generates valid fact, act and change writes", () => {
 })
 
 it.effect("round-trips a journal fact through kind and JSON", () => fact.verifyRoundTripEffect())
+
+it.effect(
+  "keeps a typed action notice in the journal and rejects model text as a fact's notice",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const notice = ActionNotice.cases.ActionSet.make({ count: 2, value: "Équerre" })
+    const payload = DraftFact.cases.Group.make({
+      step: "set-two",
+      change: 1,
+      by: "ana",
+      madeOn: 0,
+      label: "Set two values",
+      patch: '[{"kind":"Edit","column":"name","value":"Équerre"}]',
+      rows: '[["row-2","row-3"]]',
+      notice: O.some(notice)
+    })
+    const entry = JournalEntry.cases.Fact.make({ kind: "Fact", payload })
+    assertFalse(S.is(JournalEntry.cases.Fact)({ ...entry, payload: { ...payload, notice: "\u0000" } }))
+    const encoded = yield* S.encodeEffect(DraftFact)(payload)
+    expect(encoded).toHaveProperty("notice", notice)
+    assertNone(S.decodeUnknownOption(DraftFact)({ ...encoded, notice: "\u0000" }))
+    const stored = yield* S.encodeEffect(JournalEntry.cases.Fact)(entry)
+    const back = yield* S.decodeEffect(JournalEntry.cases.Fact)(stored)
+    expect(back).toStrictEqual(entry)
+  })
+)
 
 /** A fact with no recorded name, as the schema holds it: the name is none. */
 const unnamed = {

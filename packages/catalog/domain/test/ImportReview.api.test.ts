@@ -300,7 +300,9 @@ const typeRowThree = {
   sawUndone: 0,
   flags: typed,
   madeOn: 0,
-  label: "Decide"
+  label: "Decide",
+  redoes: O.none(),
+  notice: ""
 }
 
 /** The act that leaves rows 3 and 4 out, on an import whose last change is 1. */
@@ -313,7 +315,9 @@ const leaveOutThreeAndFour = {
   patch: leaveOutPatch,
   rows: rowsThreeAndFour,
   count: 2,
-  label: "2 rows"
+  label: "2 rows",
+  redoes: O.none(),
+  notice: ""
 }
 
 describe("StageImport through CatalogServerApi", () => {

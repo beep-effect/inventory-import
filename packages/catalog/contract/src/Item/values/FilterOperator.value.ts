@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The comparisons the data table kit can ask for. Which of them a column honours depends on its variant. */
 // literal-case: tablecn comparison names used in the Items URL
 export const FilterOperator = LiteralKit([
@@ -22,7 +24,7 @@ export const FilterOperator = LiteralKit([
   "gt",
   "gte",
   "isBetween"
-]).annotate({ description: "The comparisons the data table kit can ask for" })
+]).pipe($I.annotate("FilterOperator", { description: "The comparisons the data table kit can ask for" }))
 /** The decoded value of `FilterOperator`: the comparisons the data table kit can ask for. */
 export type FilterOperator = typeof FilterOperator.Type
 /** The encoded value of `FilterOperator`, written out. */

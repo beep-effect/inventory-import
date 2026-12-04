@@ -30,11 +30,9 @@ import { leaveApp } from "@inventory/ui/Route.browser"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { changedKey } from "./Session.data.ts"
 import { SessionRefused } from "./values/SessionRefused.value.ts"
-
-const $I = $AccessWebId.create("Session")
 
 const signedInKey = "signed-in"
 const signedOutKey = "signed-out-here"
@@ -48,7 +46,7 @@ const StoredFlag = S.Option(S.String).pipe(
       encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
     })
   ),
-  $I.annoteSchema("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
 )
 const readFlag = S.decodeOption(StoredFlag)
 const flagText = S.encodeOption(StoredFlag)
@@ -114,7 +112,7 @@ const EndedSession = S.String.pipe(
       encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
     })
   ),
-  $I.annoteSchema("EndedSession", { description: "The two lines kept when a session ends." })
+  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." })
 )
 const readEnded = S.decodeOption(EndedSession)
 const writeEnded = S.encodeOption(EndedSession)
@@ -190,27 +188,35 @@ const refusedAs =
  * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
-  account: Pick<Credentials, "email" | "password">
+  account: Pick<Credentials, "email" | "password"> & { readonly forgetProgress: Effect.Effect<void> }
 ): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
   const signedOut = yield* auth.signOut.pipe(
     Effect.as(true),
-    Effect.catchTag("BetterAuthRefused", (refused) =>
-      Effect.logWarning("Signing out before signing in as another account was refused", refused).pipe(Effect.as(false))
+    Effect.catchTag("BetterAuthRefused", () =>
+      Effect.logWarning("Signing out before signing in as another account was refused").pipe(
+        Effect.annotateLogs("error.type", "BetterAuthRefused"),
+        Effect.as(false)
+      )
     )
   )
-  yield* auth.signIn(Credentials.make(account)).pipe(
+  yield* auth.signIn(Credentials.make({ email: account.email, password: account.password })).pipe(
     Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignInAs"), Effect.fail)),
     Effect.matchEffect({
       onSuccess: () =>
-        Effect.sync(() => {
-          sharedStorage.remove("reader-language")
-          rememberSignedOut(false)
-          sayChanged()
-          leavePage()
-        }),
+        Effect.andThen(
+          account.forgetProgress,
+          Effect.sync(() => {
+            sharedStorage.remove("reader-language")
+            rememberSignedOut(false)
+            sayChanged()
+            leavePage()
+          })
+        ),
       onFailure: (failure) =>
         signedOut
-          ? Effect.logWarning("Signing in as another account was refused after signing out", failure).pipe(
+          ? Effect.logWarning("Signing in as another account was refused after signing out").pipe(
+              Effect.annotateLogs("error.type", failure.name),
+              Effect.andThen(account.forgetProgress),
               Effect.andThen(Effect.sync(leaveSignedOut))
             )
           : Effect.fail(failure)
@@ -221,11 +227,26 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
 /**
  * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. A refusal is said in
  * the app's sentence for its code.
+ *
+ * @category programs
  */
-export const signOut: Effect.Effect<void, SessionRefused | ChunkNotLoaded> = auth.signOut.pipe(
-  Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignOut"), Effect.fail)),
-  Effect.andThen(Effect.sync(leaveSignedOut))
-)
+export const signOutAfter = (
+  forgetProgress: Effect.Effect<void>
+): Effect.Effect<void, SessionRefused | ChunkNotLoaded> =>
+  Effect.uninterruptibleMask((restore) =>
+    restore(auth.signOut).pipe(
+      Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignOut"), Effect.fail)),
+      Effect.andThen(forgetProgress),
+      Effect.andThen(Effect.sync(leaveSignedOut))
+    )
+  )
+
+/**
+ * Signs out when the caller has no app progress to clear.
+ *
+ * @category programs
+ */
+export const signOut = signOutAfter(Effect.void)
 
 /**
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page

@@ -16,13 +16,10 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { checkoutOf } from "./Scripts.check.ts"
-
-const $I = $RepoCliId.create("commands/Laws/FormatHook.task")
 
 /**
  * What the hook reads of Claude Code's payload: the file an edit wrote.
@@ -34,7 +31,7 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
     tool_input: S.Struct({
       file_path: S.String.pipe(S.annotateKey({ description: "The file the edit wrote, absolute" }))
     }).pipe(S.annotateKey({ description: "The arguments of the Edit, Write or MultiEdit call" }))
-  }).pipe($I.annoteSchema("FormatHookInput", { description: "A PostToolUse payload for an edit: its file" }))
+  }).pipe($I.annotate("FormatHookInput", { description: "A PostToolUse payload for an edit: its file" }))
 ) {}
 
 /**

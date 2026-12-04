@@ -34,6 +34,7 @@ import type * as Statement from "effect/sql/Statement"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as English from "@beep/locale/English"
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -56,7 +57,6 @@ import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -183,7 +183,9 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
           sawUndone: 0,
           flags,
           madeOn: 0,
-          label: `Leave out row ${row}`
+          label: `Leave out row ${row}`,
+          redoes: O.none(),
+          notice: ""
         },
         { headers }
       )
@@ -273,7 +275,9 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
           sawUndone: 0,
           flags,
           madeOn,
-          label: `Decide row ${row}`
+          label: `Decide row ${row}`,
+          redoes: O.none(),
+          notice: ""
         },
         { headers }
       )

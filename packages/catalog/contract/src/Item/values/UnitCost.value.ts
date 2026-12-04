@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { $I } from "../../internal/identity.ts"
+
 /** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
 
@@ -22,25 +24,27 @@ class CostParts extends S.Opaque<CostParts, { readonly brand: unique symbol }>()
   S.Struct({
     dollars: S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999_999_999 })),
     tenThousandths: S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 }))
-  }).annotate({
-    identifier: "CostParts",
-    description: "A cost drawn for a test: its whole dollars and its ten-thousandths"
-  })
+  }).pipe(
+    $I.annotate("CostParts", {
+      description: "A cost drawn for a test: its whole dollars and its ten-thousandths"
+    })
+  )
 ) {}
 const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
   BigDecimal.isBigDecimal(input) && pipe(input, BigDecimal.format, isCostDigits)
-const Cost = S.declare(isCost, {
-  identifier: "Cost",
-  description: "A cost in US dollars, exact",
-  expected: "a cost of 0 or more with up to 4 decimals and 12 whole digits",
-  toCodecArbitrary: () =>
-    S.link<BigDecimal.BigDecimal>()(CostParts, {
-      decode: SchemaGetter.transform((parts: CostParts) =>
-        BigDecimal.normalize(BigDecimal.make(BigInt(parts.dollars) * 10_000n + BigInt(parts.tenThousandths), 4))
-      ),
-      encode: SchemaGetter.forbiddenEncoding
-    })
-})
+const Cost = S.declare(isCost).pipe(
+  $I.annotate("Cost", {
+    description: "A cost in US dollars, exact",
+    expected: "a cost of 0 or more with up to 4 decimals and 12 whole digits",
+    toCodecArbitrary: () =>
+      S.link<BigDecimal.BigDecimal>()(CostParts, {
+        decode: SchemaGetter.transform((parts: CostParts) =>
+          BigDecimal.normalize(BigDecimal.make(BigInt(parts.dollars) * 10_000n + BigInt(parts.tenThousandths), 4))
+        ),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
+)
 
 /**
  * A cost in US dollars: a decimal in code, exact, and its shortest digits on the wire and in the database ("12.5",
@@ -49,18 +53,19 @@ const Cost = S.declare(isCost, {
  *
  * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
  */
-export const UnitCost = CostDigits.pipe(S.decodeTo(S.BigDecimalFromString), S.decodeTo(Cost))
-  .annotate({
-    identifier: "UnitCost",
+export const UnitCost = CostDigits.pipe(
+  S.decodeTo(S.BigDecimalFromString),
+  S.decodeTo(Cost),
+  $I.annotate("UnitCost", {
     description: "A cost in US dollars, as a decimal string read from the digits"
-  })
-  .pipe(
-    // Name the wire side so the document reuses this schema wherever it describes a cost.
-    S.annotateEncoded({
-      identifier: "UnitCost",
+  }),
+  // Name the wire side so the document reuses this schema wherever it describes a cost.
+  S.annotateEncoded(
+    $I.named("UnitCost", {
       description: "A cost in US dollars, as a decimal string read from the digits"
     })
   )
+)
 /** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
 /** The encoded value of `UnitCost`, written out. */

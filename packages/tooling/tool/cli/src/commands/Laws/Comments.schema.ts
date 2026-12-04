@@ -13,9 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Laws/Comments.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * One entry of a decision's `governs:` list: the file it governs, from the root, and the declaration in it when the
@@ -30,7 +28,7 @@ export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: uniqu
       S.annotateKey({ description: "The declaration in the file it governs, when the entry names one" })
     )
   }).pipe(
-    $I.annoteSchema("GovernsEntry", { description: "One entry of a decision's governs list: a file and a declaration" })
+    $I.annotate("GovernsEntry", { description: "One entry of a decision's governs list: a file and a declaration" })
   )
 ) {}
 export declare namespace GovernsEntry {
@@ -66,7 +64,7 @@ export const GovernsLine = S.String.pipe(
     encode: SchemaGetter.transform(writtenOf)
   }),
   S.decodeTo(GovernsEntry),
-  $I.annoteSchema("GovernsLine", { description: "A governs entry as written: a file, maybe with #declaration" })
+  $I.annotate("GovernsLine", { description: "A governs entry as written: a file, maybe with #declaration" })
 )
 
 /** The decoded value of `GovernsLine`. */

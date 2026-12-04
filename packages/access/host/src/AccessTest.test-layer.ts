@@ -37,11 +37,10 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AccessHostId.create("AccessTest")
 const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
-  $I.annoteSchema("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
+  $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
 )
 const defaultMemberId = MemberId.make("mem_dana")
 
@@ -84,7 +83,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member),
           Span.under(who),
-          Effect.annotateLogs(who)
+          Span.logAnnotations(who)
         )
       })
     )

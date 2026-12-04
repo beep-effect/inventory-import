@@ -32,6 +32,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { $I } from "../internal/identity.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
@@ -86,10 +87,11 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
-  }).annotate({
-    identifier: "DraftRowsState",
-    description: "The draft projection's in-memory records and write marks."
-  })
+  }).pipe(
+    $I.annotate("DraftRowsState", {
+      description: "The draft projection's in-memory records and write marks."
+    })
+  )
 ) {}
 export declare namespace DraftRowsState {
   /**
@@ -347,7 +349,7 @@ export interface DraftRowsMemoryShape {
  * @category services
  */
 export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsMemoryShape>()(
-  "@inventory/catalog-domain/Draft/DraftStore.memory/DraftRowsMemory"
+  $I.id("DraftRowsMemory")
 ) {
   /** Nothing written. */
   static readonly layer: Layer.Layer<DraftRowsMemory> = Layer.effect(

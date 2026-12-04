@@ -1,4 +1,10 @@
 {
-  "apps/inventory/src/web/components/app/AppShell.component.tsx": 7,
-  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 4
+  "apps/inventory/src/web/Shell/AppShell.component.tsx": {
+    "places": 7,
+    "from": ["apps/inventory/src/web/components/app/AppShell.component.tsx"]
+  },
+  "apps/inventory/src/web/Shell/AppSidebar.component.tsx": {
+    "places": 4,
+    "from": ["apps/inventory/src/web/components/app/AppSidebar.component.tsx"]
+  }
 }

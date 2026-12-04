@@ -42,6 +42,7 @@ import {
   CsvReadOptions,
   CsvWriteOptions
 } from "./CsvOptions.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 type CodecOptions = CsvCodecOptions | { readonly read: ReadOptions; readonly write: WriteOptions }
 type ReadOptions = CsvCodecOptions["read"]
@@ -458,11 +459,28 @@ export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> 
   )
 
 /**
- * {@link fromString} with every default, pre-bound.
+ * A CSV table encoded as text with the default CSV options.
  *
- * @category schemas
+ * **Details**
+ *
+ * Uses the default options of {@link fromString}.
+ *
+ * @category models
  */
-export const CsvFromString: S.Codec<CsvTable, string> = fromString(CsvCodecOptions.default)
+export const CsvFromString: S.Codec<CsvTable, string> = fromString(CsvCodecOptions.default).pipe(
+  $I.annotate("CsvFromString", { description: "A CSV table encoded as text with the default CSV options." })
+)
+
+export type CsvFromString = typeof CsvFromString.Type
+
+export declare namespace CsvFromString {
+  /**
+   * The serialized CSV text.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
  * A `Codec<CsvTable, Uint8Array>`: bytes decode through the encoding rules, encode as UTF-8.

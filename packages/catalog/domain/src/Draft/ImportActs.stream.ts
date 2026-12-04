@@ -26,6 +26,7 @@ import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
 import * as ImportRemoved from "../Import/events/ImportRemoved.event.ts"
 import * as ImportReopened from "../Import/events/ImportReopened.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
+import { $I } from "../internal/identity.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 
 /**
@@ -54,7 +55,9 @@ export class ImportActs extends Domain.Stream(
     middleware: [Session],
     rejects: [NotPermitted, StorageUnavailable]
   },
-  { description: "The recorded acts of one import, in the order its draft projection received them" }
+  $I.named("ImportActs", {
+    description: "The recorded acts of one import, in the order its draft projection received them"
+  })
 ) {}
 
 /**

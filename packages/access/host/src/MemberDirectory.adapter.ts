@@ -27,10 +27,8 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { readRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("MemberDirectory")
 
 /** One membership row of a test account, as the database holds it. */
 class AccountRow extends S.Opaque<AccountRow, { readonly brand: unique symbol }>()(
@@ -41,7 +39,7 @@ class AccountRow extends S.Opaque<AccountRow, { readonly brand: unique symbol }>
     organizationName: DisplayName.pipe(S.annotateKey({ description: "The organization where the user is a member" })),
     role: Role.pipe(S.annotateKey({ description: "The user's role in this organization" }))
   }).pipe(
-    $I.annoteSchema("AccountRow", {
+    $I.annotate("AccountRow", {
       description: "A test account's membership, read from user, member and organization"
     })
   )
@@ -55,7 +53,7 @@ class Chosen extends S.Opaque<Chosen, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The active organization, or null for the earliest membership" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("Chosen", { description: "A user and the organization they chose to act in" }))
+  }).pipe($I.annotate("Chosen", { description: "A user and the organization they chose to act in" }))
 ) {}
 
 /** A member and the organization they are asked about. */
@@ -63,7 +61,7 @@ class MemberIn extends S.Opaque<MemberIn, { readonly brand: unique symbol }>()(
   S.Struct({
     id: MemberId.pipe(S.annotateKey({ description: "The member whose access is being checked" })),
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the read is scoped to" }))
-  }).pipe($I.annoteSchema("MemberIn", { description: "The membership a guarded read checks for continued access" }))
+  }).pipe($I.annotate("MemberIn", { description: "The membership a guarded read checks for continued access" }))
 ) {}
 
 /**
@@ -114,7 +112,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
       Request: UserId,
       Result: OrganizationChoice,
       execute: (userId) => sql`
-        SELECT o.id, o.name FROM member m JOIN organization o ON o.id = m.organizationId
+        SELECT o.id, o.name, m.id AS memberId FROM member m JOIN organization o ON o.id = m.organizationId
         WHERE m.userId = ${userId} ORDER BY m.createdAt, m.id`
     })
 

@@ -7,10 +7,17 @@
 
 import * as S from "effect/Schema"
 
+import { emptyAsNone } from "@beep/schema/Wire"
+
+import { $I } from "../../internal/identity.ts"
 import { Text, ViewChange } from "./ViewChange.value.ts"
 
 /** The most changes one request can make. */
 export const maxChanges = 12
+
+const cannotText = Text(300)
+const cannotDescription =
+  "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
 
 /**
  * What a model answers to a request: the changes, in order, and in one sentence anything asked that they cannot do.
@@ -19,11 +26,18 @@ export const maxChanges = 12
 export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique symbol }>()(
   S.Struct({
     changes: S.Array(ViewChange).check(S.isMaxLength(maxChanges)),
-    cannot: Text(300).annotateKey({
-      description:
-        "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
+    cannot: cannotText.pipe(
+      S.decodeTo(cannotText.check(S.isMinLength(1)).pipe(emptyAsNone({ description: cannotDescription }))),
+      S.flip,
+      S.annotateKey({ description: cannotDescription }),
+      S.flip,
+      S.annotateKey({ description: cannotDescription })
+    )
+  }).pipe(
+    $I.annotate("ViewCommand", {
+      description: "The changes to make to the table's view, and what was asked that they cannot do"
     })
-  }).annotate({ description: "The changes to make to the table's view, and what was asked that they cannot do" })
+  )
 ) {}
 /** `ViewCommand` on the wire. */
 export declare namespace ViewCommand {

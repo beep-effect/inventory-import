@@ -49,10 +49,9 @@ import {
 import type { Checker, Project, Type } from "typescript/unstable/async"
 import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 
 /** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
 export interface CheckedPlace {
@@ -79,16 +78,10 @@ type Asked<A> = Parameters<typeof Effect.promise<A>>[0]
 /** The words of TypeScript 7.0's failure on a tuple type, which is no Promise. */
 const tupleFailure = "not *checker.TupleType"
 
-const $I = $RepoCliId.create("commands/Laws/internal/promiseTypes")
-
 /** TypeScript 7.0's failure on a tuple type: the type it was asked about is no Promise. */
 class TupleTypeUnsupported extends S.TaggedError<TupleTypeUnsupported, { readonly brand: unique symbol }>(
-  $I`TupleTypeUnsupported`
-)(
-  "TupleTypeUnsupported",
-  {},
-  $I.annote("TupleTypeUnsupported", { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" })
-) {}
+  $I.id("TupleTypeUnsupported")
+)("TupleTypeUnsupported", {}, { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" }) {}
 
 /** The encoded value of `TupleTypeUnsupported`, written out. */
 declare namespace TupleTypeUnsupported {
@@ -361,15 +354,16 @@ const placesOf = Effect.fnUntraced(function* (input: {
   return A.dedupeWith(A.getSomes(found), (one, other) => one.line === other.line)
 })
 
-/**
- * Reads `files` (from `root`) with TypeScript's checker, each in its own project: every place a Promise is that no
- * slot asks for, and every file it could not read (no project holds it, or the checker failed on it).
- */
-export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (input: {
+/** Files to open from one repository root. */
+interface CheckerInput {
   readonly root: string
   readonly files: ReadonlyArray<string>
-}): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
-  if (A.isReadonlyArrayEmpty(input.files)) return { places: [], unread: [] }
+}
+
+/** Owns one compiler process and closes it as soon as this batch has been read. */
+const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
+  input: CheckerInput
+): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
   const path = (file: string) => `${input.root}/${file}`
   const api = yield* Effect.acquireRelease(
     Effect.try({
@@ -424,3 +418,21 @@ export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(functio
     unread: A.flatMap(read, (one): ReadonlyArray<CheckedUnread> => one.unread)
   }
 }, Effect.scoped)
+
+/** A compiler retains every project graph it opens until it closes. Bound that working set on small workers. */
+const filesPerCompiler = 128
+
+/** Reads every file in its own project, releasing the compiler's project graphs between batches. */
+export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
+  input: CheckerInput
+): Effect.fn.Return<CheckedRead, RepoError> {
+  const batches = yield* Effect.forEach(
+    A.chunksOf(input.files, filesPerCompiler),
+    (files) => readBatch({ root: input.root, files }),
+    { concurrency: 1 }
+  )
+  return {
+    places: A.flatMap(batches, (batch) => batch.places),
+    unread: A.flatMap(batches, (batch) => batch.unread)
+  }
+})

@@ -4,19 +4,20 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import { $AccessHostId } from "../../src/internal/identity.ts"
-
-const $I = $AccessHostId.create("AuthOptionsTest")
+import { $I } from "../../src/internal/identity.ts"
 
 /** Unexpected rejection of a Better Auth call from a test fixture. */
-export class AuthCallFailed extends S.TaggedError<AuthCallFailed, { readonly brand: unique symbol }>()(
+export class AuthCallFailed extends S.TaggedError<AuthCallFailed, { readonly brand: unique symbol }>(
+  $I.id("AuthCallFailed")
+)(
   "AuthCallFailed",
   { cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The Better Auth rejection" })) },
-  $I.annoteError<AuthCallFailed>("AuthCallFailed", { description: "A Better Auth call in a fixture failed" })
+  { description: "A Better Auth call in a fixture failed" }
 ) {}
 
 /** The test failure on the wire. */
@@ -37,6 +38,7 @@ export const choices = {
   rateLimit: true,
   mayCreateAccount: O.none(),
   passwordToVerify: O.none(),
-  backgroundTasks: O.none()
+  backgroundTasks: O.none(),
+  logContext: Context.empty()
 }
 export const secret = Redacted.make("a-test-secret-long-enough-for-better-auth")

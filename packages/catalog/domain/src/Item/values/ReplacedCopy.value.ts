@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
@@ -32,7 +33,11 @@ export class ReplacedCopy extends S.Opaque<ReplacedCopy, { readonly brand: uniqu
     version: Version.pipe(S.annotateKey({ description: "The version of the record the replace put aside" })),
     replacedBy: Version.pipe(S.annotateKey({ description: "The version the replace made" })),
     restored: S.Boolean.pipe(S.annotateKey({ description: "Whether a take-back has put this record back" }))
-  }).annotate({ description: "What one replace of an item put aside, kept so a take-back can put it back" })
+  }).pipe(
+    $I.annotate("ReplacedCopy", {
+      description: "What one replace of an item put aside, kept so a take-back can put it back"
+    })
+  )
 ) {}
 export declare namespace ReplacedCopy {
   /**

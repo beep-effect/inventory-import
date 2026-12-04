@@ -39,13 +39,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readFolderPath } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { Layer, layerOf } from "./Kinds.schema.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -72,8 +71,6 @@ import {
 } from "./internal/moduleFoldersCode.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/ModuleFolders.rules")
 
 /** The ledger's file, from each package's folder. */
 export const moduleFoldersLedger = ledgerShard("module-folders")
@@ -111,7 +108,7 @@ export const ModuleFoldersFinding = S.TaggedUnion({
     ...standingFindingFields()
   }
 }).pipe(
-  $I.annoteSchema("ModuleFoldersFinding", {
+  $I.annotate("ModuleFoldersFinding", {
     description:
       "Every file of a package with module folders sits in a listed module, or a refusal and each one that does not"
   })

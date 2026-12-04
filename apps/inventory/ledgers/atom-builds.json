@@ -1,8 +1,0 @@
-{
-  "apps/inventory/src/web/Workspace.component.tsx": 1,
-  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 3,
-  "apps/inventory/src/web/components/app/SignedIn.component.tsx": 3,
-  "apps/inventory/src/web/pages/GridGallery.screen.tsx": 1,
-  "apps/inventory/src/web/pages/ReviewGallery.screen.tsx": 15,
-  "apps/inventory/src/web/pages/gallery/JobsReview.screen.tsx": 12
-}

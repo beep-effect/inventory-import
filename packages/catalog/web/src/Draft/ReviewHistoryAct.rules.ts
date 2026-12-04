@@ -21,9 +21,10 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import type { RequestId } from "@inventory/kernel/Ids"
-import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep, decodeActionNotice } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
 import type { ReviewRead } from "./ReviewPressAct.rules.ts"
@@ -42,6 +43,14 @@ type Input = {
 }
 
 type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
+
+/**
+ * Read the action case carried by a Catalog history step, if one was recorded.
+ *
+ * @category converting
+ */
+export const reviewNoticeFromText = (text: string) =>
+  O.flatMap(S.encodeOption(ActionNoticeText)(text), decodeActionNotice)
 
 /** The rows a recorded group decision covers, read from the text it was stored as. */
 export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRows, S.SchemaError> =>
@@ -142,21 +151,23 @@ const undo = Effect.fnUntraced(function* ({
 /** Build a history command with the place the user saw at the press. */
 export const queueHistoryPress = Effect.fnUntraced(function* (
   input: Input
-): Effect.fn.Return<O.Option<QueuedReviewAct>, StepsError | RowUnderError | GroupReadError> {
+): Effect.fn.Return<O.Option<QueuedReviewAct>, StepsError | RowUnderError | GroupReadError | S.SchemaError> {
   const offered = yield* findStep(input)
   if (O.isNone(offered)) return O.none()
   const selected = offered.value
   if (input.direction === "Undo") return yield* undo({ ...input, selected })
   if (!selected.redo) return O.none()
   const { importId, commandId, read } = input
+  const notice = yield* Effect.transposeOption(O.map(selected.notice, S.decodeEffect(ActionNoticeText)))
   // Keep the place that backed the press. A decision received after the press must still be able to refuse it.
   const life = {
     importId,
     opening: read.opening,
     madeOn: matchingOf(read),
-    redoes: selected.change,
+    redoes: O.some(selected.change),
     step: commandId,
-    label: selected.label
+    label: selected.label,
+    ...R.getSomes({ notice })
   }
   if (DecisionStep.guards.Group(selected)) {
     const groups = yield* groupActs({ ...input, changes: [selected.change] })
@@ -201,13 +212,16 @@ export const readReviewHistory = (
           offered,
           Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<HistoryStep>, S.SchemaError> {
             const { step, change, label } = entry
+            const notice = O.flatMap(entry.notice, decodeActionNotice)
             if (DecisionStep.guards.Row(entry)) {
-              return O.some(HistoryStep.make({ step, change, label, kind: "Row", rows: [entry.row] }))
+              return O.some(HistoryStep.make({ step, change, label, notice, kind: "Row", rows: [entry.row] }))
             }
             const group = MutableHashMap.get(groupsByChange, change)
             if (O.isNone(group) || group.value.step !== step) return O.none()
             const rows = yield* decodeGroupRows(group.value.rows)
-            return O.some(HistoryStep.make({ step, change, label, kind: "Group", rows: A.dedupe(A.flatten(rows)) }))
+            return O.some(
+              HistoryStep.make({ step, change, label, notice, kind: "Group", rows: A.dedupe(A.flatten(rows)) })
+            )
           }),
           { concurrency: 1 }
         )

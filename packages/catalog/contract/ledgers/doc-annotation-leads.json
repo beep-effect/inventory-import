@@ -38,7 +38,6 @@
   "packages/catalog/contract/src/Import/values/OutcomeKind.value.ts": 1,
   "packages/catalog/contract/src/Import/values/PastImport.value.ts": 1,
   "packages/catalog/contract/src/Import/values/ProblemKindId.value.ts": 1,
-  "packages/catalog/contract/src/Import/values/Proposal.value.ts": 1,
   "packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts": 1,
   "packages/catalog/contract/src/Import/values/ReviewFailure.value.ts": 1,
   "packages/catalog/contract/src/Import/values/ReviewOutcome.value.ts": 1,

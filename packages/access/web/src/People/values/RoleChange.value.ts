@@ -9,16 +9,14 @@ import * as S from "effect/Schema"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Role } from "@inventory/kernel/Role"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("People")
+import { $I } from "../../internal/identity.ts"
 
 /** A role change the person made on one row. */
 export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
   S.Struct({
     person: Person,
     role: Role.pipe(S.annotateKey({ description: "The new role selected for the write." }))
-  }).pipe($I.annoteSchema("RoleChange", { description: "The role chosen for one person." }))
+  }).pipe($I.annotate("RoleChange", { description: "The role chosen for one person." }))
 ) {}
 
 /** The encoded selection of a new role. */

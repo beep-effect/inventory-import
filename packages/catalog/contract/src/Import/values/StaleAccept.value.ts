@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
 
 /**
@@ -26,10 +27,11 @@ export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique 
     kind: TakenBackKind.annotateKey({
       description: "What was taken back: an accept, a Replace or Keep-stored, a keep-one-of-two, or an undone fix"
     }).pipe(S.withDecodingDefaultKey(Effect.succeed("Accept" as const)))
-  }).annotate({
-    identifier: "StaleAccept",
-    description: "A decision made before a column it rests on was matched again: not applied"
-  })
+  }).pipe(
+    $I.annotate("StaleAccept", {
+      description: "A decision made before a column it rests on was matched again: not applied"
+    })
+  )
 ) {}
 /** `StaleAccept` on the wire. */
 export declare namespace StaleAccept {

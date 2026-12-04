@@ -32,9 +32,9 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -43,8 +43,6 @@ import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/propsTypesCode")
-
 /**
  * What is wrong with an exported component's props type: an inline type literal, another type written in place, a
  * type of another name, `<Component>Props` declared in another file, or a component with no name to give its type.
@@ -52,7 +50,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/propsTypesCode")
  * @category schemas
  */
 export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewhere", "Anonymous"]).pipe(
-  $I.annoteSchema("PropsFault", { description: "What is wrong with an exported component's props type" })
+  $I.annotate("PropsFault", { description: "What is wrong with an exported component's props type" })
 )
 
 /**

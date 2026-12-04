@@ -498,7 +498,9 @@ test(
               sawUndone: 0,
               flags,
               madeOn: 0,
-              label: act.step
+              label: act.step,
+              redoes: O.none(),
+              notice: ""
             },
             { headers }
           )

@@ -486,7 +486,9 @@ describe("ImportStatus, read in process through Session", () => {
           patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
           rows: '[["row-2","row-3"]]',
           count: 2,
-          label: "2 fixes accepted"
+          label: "2 fixes accepted",
+          redoes: O.none(),
+          notice: ""
         },
         { consistency: "strong" }
       )

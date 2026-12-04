@@ -319,10 +319,10 @@ copied tests included, with no override.
     and `ledgers/unrun-examples-broken.json`. Each file's count for each mark can only fall against main.
     Fixing a broken fence gives its file no additional service allowance. The doc-migration goal takes the broken
     count to zero. The empty ledger then refuses every new `ts broken` fence.
-- **Every runnable thing is a command, and the root keeps its seventeen names** (Benjamin, 2026-11-29 and 2026-12-03,
+- **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
-  in a `package.json`, no inline script in a workflow, and no 18th script in the root `package.json`: every other
+  in a `package.json`, no inline script in a workflow, and no unlisted script in the root `package.json`: every other
   command is `bun run beep <group> <command>`. Claude Code's Bash hook answers a removed root name with the command to
   run instead.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
@@ -353,6 +353,7 @@ copied tests included, with no override.
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/Reading/Reader.main.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
@@ -381,6 +382,12 @@ copied tests included, with no override.
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
 - **Indexing can miss**: `rows[0]` is `T | undefined`. Take it as an Option: `A.head(rows)`, `A.get(rows, i)`.
+- **Logging privacy** (`bun run beep laws logging-privacy`) checks four source forms. Log details after the message
+  come from a Cause parameter or a locally declared tagged error constructed with bounded fields. Inline annotations
+  use literal registry keys, and computed records go through `Span.logAnnotations`. Direct `Redacted.value` openings
+  are refused inside templates, `String()`, or calls that write logs and spans, with the named boundary openings
+  allowed for interpolation. Decode options leave `reportInput` off. The laws read expressions in source files.
+  Review still checks the content of a Cause and values passed through intermediate variables.
 - **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
   (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
   `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
@@ -525,7 +532,6 @@ copied tests included, with no override.
 `console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
@@ -641,7 +647,7 @@ ledger part, so a base from before the marker is still a base.
   number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
   `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
 
-- **`laws direction-classes`** (`direction-classes:check`) reads the words law's house UI sources. In class props,
+- **`laws direction-classes`** (`direction-classes:check`, [reader locale](standards/locale.md)) reads the words law's house UI sources. In class props,
   class builders and named style or variant maps, it finds physical utilities including float, clear, scroll spacing
   and arbitrary physical CSS properties. Use the logical start or end equivalent. Runtime-generated class names and
   indirect class strings need review. Its fixtures are in `packages/tooling/tool/cli/test/LocaleLaws.test.ts`.
@@ -663,7 +669,7 @@ ledger part, so a base from before the marker is still a base.
   goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
-- **`laws locale-format`** (`locale-format:check`) finds Intl constructor calls, direct local constructor or namespace
+- **`laws locale-format`** (`locale-format:check`, [reader locale](standards/locale.md)) finds Intl constructor calls, direct local constructor or namespace
   bindings, locale methods and literal tags outside the locale package. Bare languages beyond English and Spanish
   need a tag, locale or language binding. Catalogs and translations use `satisfies` where their keys are visible,
   including spread contributors. Books supply parameter formatters. Money parameters enter MF2 as formatted text.
@@ -689,7 +695,7 @@ ledger part, so a base from before the marker is still a base.
   falls: a file's line comes off in the commit that moves it into its module. Its tests are
   `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
 
-- **`laws plural-helpers`** (`plural-helpers:check`) finds two word forms chosen by comparing a count with one,
+- **`laws plural-helpers`** (`plural-helpers:check`, [reader locale](standards/locale.md)) finds two word forms chosen by comparing a count with one,
   including conditional returns and an indexed literal pair. Move the words into the catalog. Layout utilities
   and numeric filename suffixes have no plural forms. The syntax of two arbitrary string parameters alone cannot
   establish their meaning. Review those choices in context. Repository tooling (`packages/tooling/`), deployment
@@ -709,7 +715,7 @@ ledger part, so a base from before the marker is still a base.
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
   components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
 
-- **`laws schema-messages`** (`schema-messages:check`) finds a `message` in annotation or filter options
+- **`laws schema-messages`** (`schema-messages:check`, [reader locale](standards/locale.md)) finds a `message` in annotation or filter options
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
   the catalog. Wire fields and diagnostic objects may have a `message`. Imported receivers whose schema role is
   absent from their syntax, computed options and values assembled at runtime need review.
@@ -803,8 +809,7 @@ ledger part, so a base from before the marker is still a base.
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
 - **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
-  each workspace that uses the new maker in `src/internal/identity.ts`. A maker elsewhere in unswept source
-  gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
+  every owned workspace. A maker outside `src/internal/identity.ts` gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
   files. Before writing source, it checks all proposed names together. Declarations that would share a name
   stay for their author to distinguish. Both write modes check the resulting package source and report outstanding work. `--write --tests` converts
   old composer calls in the package's own `test/` and an app's `cli/test/`. Source comes from its `src/` and an app's `cli/src/` with the

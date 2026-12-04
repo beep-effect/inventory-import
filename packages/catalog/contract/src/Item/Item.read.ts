@@ -13,6 +13,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
@@ -68,10 +69,11 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
     })
-  }).annotate({
-    identifier: "ItemEdit",
-    description: "The plain values one item should have after an edit, and the revision it was made on"
-  })
+  }).pipe(
+    $I.annotate("ItemEdit", {
+      description: "The plain values one item should have after an edit, and the revision it was made on"
+    })
+  )
 ) {}
 /** `ItemEdit` on the wire. */
 export declare namespace ItemEdit {

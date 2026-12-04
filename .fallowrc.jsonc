@@ -31,28 +31,6 @@
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
-  // The dependency lands before the composer sweeps. Remove these settings when those sweeps finish.
-  "workspaces": {
-    "settings": {
-      "packages/drivers/agent-record-ingest": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/drivers/better-auth": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/drivers/d1": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/drivers/openrouter": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/browser/browser": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/modeling/agent-record-model": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/modeling/csv": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/modeling/vocabulary": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/modeling/xlsx": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/primitive/cli-help": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/primitive/locale": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/primitive/observability": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/ui-system/form": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/foundation/ui-system/ui": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/review": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/tooling/tool/agent-record": { "ignoreDependencies": ["@beep/identity-next"] },
-      "packages/tooling/tool/cli": { "ignoreDependencies": ["@beep/identity-next"] }
-    }
-  },
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.
   "ignoreBinaries": ["mkcert", "portless"],
@@ -61,7 +39,7 @@
   "ignoreExportsUsedInFile": true,
   "circularDependencies": {
     // Decision 3: Telemetry loads Otlp with import() into its own chunk, and Otlp imports `plugIn` back. Lazy, by design.
-    "allow": [["apps/inventory/src/web/lib/Otlp.layer.ts", "apps/inventory/src/web/lib/Telemetry.layer.ts"]]
+    "allow": [["apps/inventory/src/web/Telemetry/Otlp.layer.ts", "apps/inventory/src/web/Telemetry/Telemetry.layer.ts"]]
   },
   // The TypeScript projects `--type-aware` checks (decision 9): every tsconfig that compiles files, so a symbol is
   // looked for in every project that can use it. Named, because without a list fallow asks TypeScript for each file's
@@ -90,6 +68,8 @@
       "packages/access/domain/tsconfig.json",
       "packages/access/domain/tsconfig.test.json",
       "packages/access/web/tsconfig.json",
+      "packages/agent-briefings/host/tsconfig.json",
+      "packages/agent-briefings/host/tsconfig.test.json",
       "packages/catalog/contract/tsconfig.json",
       "packages/catalog/contract/tsconfig.test.json",
       "packages/catalog/host/tsconfig.json",
@@ -116,8 +96,6 @@
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
-      "packages/foundation/modeling/identity-next/tsconfig.json",
-      "packages/foundation/modeling/identity-next/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",
@@ -185,7 +163,6 @@
     {
       "files": [
         "packages/foundation/primitive/types/src/**",
-        "packages/foundation/modeling/identity/src/**",
         "packages/foundation/modeling/schema/src/**",
         "packages/foundation/modeling/utils/src/**"
       ],

@@ -16,6 +16,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { member } from "@inventory/client/Member.atoms"
+import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 import type { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
@@ -23,12 +24,18 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { linesAtOnce } from "../Draft/LeftOver.data.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { reviewStepWords } from "../Import/ImportWords.data.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { storedChoice } from "./ImportReview.data.ts"
-import { regionColumns, regionKinds, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import {
+  readerColumns,
+  readerRegionProblem,
+  readerRegionRows,
+  regionColumns,
+  regionKindsFor
+} from "./ImportReview.rules.ts"
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
 import { regionStateOf, reviewInputOf, reviewUntickedOf, shownDecisionsOf, whileCurrent } from "./ReviewDraft.atoms.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
@@ -48,7 +55,7 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
     const decisions = get(modeled ? liveReviewDecisionsOf(id) : shownDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
-    const rows = toRegionRows(current, decisions.value)
+    const rows = readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) })
     return O.some({
       current,
       rows: O.match(saved, {
@@ -64,7 +71,11 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
           return A.map(rows, (row) => ReviewRow.make({ ...row, decidedBy: R.get(names, row.id) }))
         }
       }),
-      columns: regionColumns(current.mapping, current.unusedColumns, input.value.table)
+      columns: readerColumns({
+        columns: regionColumns(current.mapping, current.unusedColumns, input.value.table),
+        words: get(readerWording),
+        formatters: get(readerFormatters)
+      })
     })
   })
 
@@ -72,8 +83,25 @@ export const currentReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled:
 export const currentLiveReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: true }))
 
 // What the region is given that never changes, each as the atom it takes.
-export const kinds = Atom.make(regionKinds)
-export const words = Atom.make(reviewStepWords)
+export const kinds = Atom.map(readerWording, regionKindsFor)
+export const words = Atom.make((get) => {
+  const say = get(readerWording).say(reviewScreen)
+  return {
+    needs: say(ReviewScreen.cases.Needs.make({})),
+    cannot: say(ReviewScreen.cases.Cannot.make({})),
+    ready: say(ReviewScreen.cases.Ready.make({})),
+    out: say(ReviewScreen.cases.Out.make({})),
+    all: say(ReviewScreen.cases.All.make({})),
+    stored: say(ReviewScreen.cases.Stored.make({})),
+    auto: say(ReviewScreen.cases.Auto.make({})),
+    accepted: say(ReviewScreen.cases.Accepted.make({})),
+    kept: say(ReviewScreen.cases.Kept.make({})),
+    edited: say(ReviewScreen.cases.Edited.make({})),
+    chosen: say(ReviewScreen.cases.Chosen.make({})),
+    nothingNew: say(ReviewScreen.cases.NothingNew.make({})),
+    nothingToImport: say(ReviewScreen.cases.NothingToImport.make({}))
+  }
+})
 export const ruleFixesShown = Atom.make(ruleFixes)
 /** True while the person signed in may look at an import but not decide on it: the page's own rule, as an atom. */
 export const lookingOnly = Atom.map(member, (signedIn) => !O.exists(signedIn, (actor) => hasRole(actor.role, "editor")))
@@ -100,7 +128,7 @@ export const liveColumnsOf = perKey((id: ImportId) =>
 export const modelBackedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const view = AsyncResult.value(get(importViewOf(id)))
-    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => O.isSome(read.press))
+    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => !read.legacyReview)
   })
 )
 
@@ -116,6 +144,7 @@ export const recheckOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.map(get(reviewInputOf(id)), (input) => {
       const check = recheckRow(input)
+      const words = get(readerWording)
       return (asked: {
         readonly row: ReviewRow
         readonly cells: Readonly<Record<string, string>>
@@ -127,7 +156,7 @@ export const recheckOf = perKey((id: ImportId) =>
         if (O.exists(problem, (open) => ProblemKindId.is.Changed(open.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
         // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
-        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
+        return O.map(problem, (problem) => readerRegionProblem({ problem, withoutRivals: false, stored: [], words }))
       }
     })
   )

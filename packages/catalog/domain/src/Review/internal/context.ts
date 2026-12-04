@@ -27,6 +27,7 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
+import { $I } from "../../internal/identity.ts"
 import { DateReadings, dateReadings } from "../CellReading.rules.ts"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
@@ -60,7 +61,7 @@ class FileRowSchema extends S.Opaque<FileRowSchema, { readonly brand: unique sym
     id: RowId,
     order: S.Finite.annotateKey({ description: "The item's position among the file's items." }),
     file: S.Record(Field, S.String)
-  }).annotate({ identifier: "FileRow", description: "One item read from the file before decisions." })
+  }).pipe($I.annotate("FileRowSchema", { description: "One item read from the file before decisions." }))
 ) {}
 /**
  * A staged file row with the cells the review reads.

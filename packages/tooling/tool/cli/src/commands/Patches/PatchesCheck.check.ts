@@ -25,14 +25,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { lawPackage, rootTaskOf } from "../../Turbo.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
@@ -47,8 +46,6 @@ import {
   resolutionsOf,
   unpack
 } from "./PatchesRead.task.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesCheck.rules")
 
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 
@@ -110,7 +107,7 @@ export const PatchesCheckFinding = S.TaggedUnion({
     task: S.String.pipe(S.annotateKey({ description: "The task that does not wait for the install to be read" }))
   },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe($I.annoteSchema("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }))
+}).pipe($I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }))
 
 /**
  * The decoded value of `PatchesCheckFinding`.
@@ -409,7 +406,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
 })
 
 /** The parts of a `turbo.json` that say which task waits for which. */
-class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>($I`TurboTasks`)(
+class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>($I.id("TurboTasks"))(
   {
     tasks: S.Record(
       S.String,
@@ -424,7 +421,7 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
-  $I.annote("TurboTasks", { description: "Which task of a turbo.json waits for which" })
+  { description: "Which task of a turbo.json waits for which" }
 ) {}
 
 /**

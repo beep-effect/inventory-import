@@ -11,16 +11,17 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { RequestValidation } from "@beep/locale/RequestValidation"
 import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
@@ -39,9 +40,10 @@ import {
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
-import { DownloadRequest, RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { PastImport } from "./Import/values/PastImport.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
@@ -50,6 +52,7 @@ import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
+import { $I } from "./internal/identity.ts"
 import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
@@ -83,8 +86,14 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "The imports that were confirmed")
       .annotate(
         OpenApi.Description,
-        "Every import confirmed at least once, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
+        "The newest confirmed imports and a count of older imports, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
       ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("confirmed", "/confirmed", {
+      success: PastImport.annotateKey({ description: "One import confirmed at least once" })
+        .pipe(S.Opaque<PastImport>(), S.Array)
+        .annotate({ description: "Every confirmed import of this organization, last confirmed first" })
+    }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("changes", "/changes", {
       success: S.Array(ChangeRecord).annotate({
@@ -176,6 +185,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         OpenApi.Description,
         "Any member may download the left-out CSV from the displayed result. Each press records its revision, reader language, catalog edition and CSV digest."
       ),
+    HttpApiEndpoint.post("recordReviewDownload", "/:id/review-download", {
+      params: importId,
+      payload: ReviewDownloadRequest,
+      success: S.Void,
+      error: [DraftMoved, ImportNotFound]
+    })
+      .annotate(OpenApi.Summary, "Record a browser-generated Review CSV")
+      .annotate(
+        OpenApi.Description,
+        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same draft revision writes one receipt."
+      ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,
@@ -357,10 +378,12 @@ export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand:
     joinOperator: ItemQuery.fields.joinOperator,
     // Optional in the address, so a client written before the search box keeps working: left out, nothing is searched.
     search: ItemQuery.fields.search.pipe(S.withDecodingDefaultKey(Effect.succeed("")))
-  }).annotate({
-    description:
-      '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
-  })
+  }).pipe(
+    $I.annotate("ItemQueryParams", {
+      description:
+        '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
+    })
+  )
 ) {}
 /** `ItemQueryParams` on the wire. */
 export declare namespace ItemQueryParams {
@@ -383,7 +406,7 @@ export declare namespace ItemQueryParams {
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
 
 /** The item id in the address matches no item of the caller's organization: never there, or taken back. */
-export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
+export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>($I.id("ItemNotFound"))(
   "ItemNotFound",
   { reason: ReasonForPerson },
   {
@@ -409,7 +432,7 @@ export declare namespace ItemNotFound {
  * The edit was made on an older revision of the item and says something else than what is stored now: someone
  * changed it in between. Nothing was written; `item` is the item as it is now, for the screen to show.
  */
-export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>()(
+export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>($I.id("ItemChanged"))(
   "ItemChanged",
   { reason: ReasonForPerson, item: StoredItem },
   {
@@ -434,7 +457,7 @@ export declare namespace ItemChanged {
 
 /** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
 export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
-  S.annotate({ identifier: "EditRejection", description: "Why an edit of an item is refused" }),
+  $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
   S.toTaggedUnion("_tag")
 )
 /** The decoded value of `EditRejection`. */
@@ -462,6 +485,7 @@ export class ItemsApi extends HttpApiGroup.make("items")
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("page", "/page", { query: ItemQueryParams, success: ItemPage })
+      .annotate(HttpApi.RedactedNames, { query: typedItemQueryParams })
       .annotate(OpenApi.Summary, "One page of items, sorted and filtered")
       .annotate(
         OpenApi.Description,

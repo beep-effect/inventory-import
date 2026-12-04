@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /** A column of a skeleton table: its heading when the page knows it, and its width as the real table has it. */
 export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -23,7 +25,7 @@ export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: u
       S.annotateKey({ description: "Right alignment for numeric cells" }),
       S.OptionFromOptionalKey
     )
-  }).annotate({ description: "The heading, width and alignment of a loading table column." })
+  }).pipe($I.annotate("SkeletonColumn", { description: "The heading, width and alignment of a loading table column." }))
 ) {
   /** The least room the column takes: its width, or 240 pixels for the column that takes what is left. */
   static minimumWidth(column: SkeletonColumn): number {

@@ -68,6 +68,7 @@ export type NowIn = (registry: AtomRegistry.AtomRegistry) => DateTime.Utc
 const toStoredStep = (step: DraftStep): StoredStep =>
   StoredStep.make({
     label: step.label,
+    notice: step.notice,
     before: step.before,
     focus: step.focus
   })
@@ -75,6 +76,7 @@ const toStoredStep = (step: DraftStep): StoredStep =>
 const fromStoredStep = (step: StoredStep): DraftStep =>
   DraftStep.make({
     label: step.label,
+    notice: step.notice,
     before: step.before,
     focus: step.focus
   })

@@ -59,6 +59,7 @@ import {
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -85,10 +86,9 @@ const secretFrom = settingFrom(secretOf)
  *
  * @category references
  */
-export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<string>>>(
-  "@beep/infra/Inventory.stack/GivenSignInSecret",
-  { defaultValue: O.none }
-)
+export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("GivenSignInSecret"), {
+  defaultValue: O.none
+})
 
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
@@ -99,7 +99,7 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
  * @category references
  */
 export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Redacted.Redacted<string>>>(
-  "@beep/infra/Inventory.stack/GivenLocalSettings",
+  $I.id("GivenLocalSettings"),
   { defaultValue: () => ({}) }
 )
 
@@ -112,7 +112,7 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  *
  * @category references
  */
-export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Inventory.stack/KeptAcrossRestarts", {
+export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRestarts"), {
   defaultValue: () => false
 })
 
@@ -121,7 +121,7 @@ export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Invent
  *
  * @category references
  */
-export const ServeProductionBuild = Context.Reference<boolean>("@beep/infra/Inventory.stack/ServeProductionBuild", {
+export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProductionBuild"), {
   defaultValue: () => false
 })
 
@@ -132,7 +132,7 @@ export const ServeProductionBuild = Context.Reference<boolean>("@beep/infra/Inve
  *
  * @category references
  */
-export const LinkedWorktree = Context.Reference<O.Option<string>>("@beep/infra/Inventory.stack/LinkedWorktree", {
+export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedWorktree"), {
   defaultValue: () => O.none()
 })
 
@@ -296,10 +296,11 @@ export const inventory = Effect.gen(function* () {
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
-      onNone: () => ({ enabled: true, headSamplingRate }),
+      onNone: () => ({ enabled: true, headSamplingRate, redactQueryString: true }),
       onSome: (to) => ({
         enabled: true,
         headSamplingRate,
+        redactQueryString: true,
         traces: { enabled: true, headSamplingRate, destinations: [to.traces] },
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })

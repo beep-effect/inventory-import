@@ -72,7 +72,9 @@ const pressOn = (madeOn: number) => ({
   sawUndone: 0,
   flags: '{"out":true}',
   madeOn,
-  label: "Decide"
+  label: "Decide",
+  redoes: O.none(),
+  notice: ""
 })
 
 /**

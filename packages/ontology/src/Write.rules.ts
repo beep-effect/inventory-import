@@ -30,19 +30,17 @@ import type { Iri } from "./Graph.schema.ts"
 import { ObjectNode, byCodePoint, quoted } from "./Graph.schema.ts"
 import type { Projection } from "./Project.rules.ts"
 import { term } from "./Project.rules.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Write")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A projection the writer will not turn into a file, and why.
  *
  * @category errors
  */
-export class WriteRefused extends S.TaggedError<WriteRefused, { readonly brand: unique symbol }>($I`WriteRefused`)(
+export class WriteRefused extends S.TaggedError<WriteRefused, { readonly brand: unique symbol }>($I.id("WriteRefused"))(
   "WriteRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "What the projection holds that is not written" })) },
-  $I.annoteError<WriteRefused>("WriteRefused", { description: "A projection the writer will not turn into a file." })
+  { description: "A projection the writer will not turn into a file." }
 ) {}
 /** `WriteRefused` on the wire. */
 export declare namespace WriteRefused {
@@ -54,21 +52,20 @@ export declare namespace WriteRefused {
 
 /** A local name written after a prefix without escaping: a letter or `_`, then letters, digits, `_` and `-`. */
 const LocalName = S.String.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)).pipe(
-  $I.annoteSchema("LocalName", { description: "A local name that can be written without escaping" })
+  $I.annotate("LocalName", { description: "A local name that can be written without escaping" })
 )
 
 /** A prefix Turtle reads before the colon. `_` is not one: `_:x` is a blank node. */
 const PrefixName = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/)).pipe(
-  $I.annoteSchema("PrefixName", { description: "A letter followed by letters and digits" })
+  $I.annotate("PrefixName", { description: "A letter followed by letters and digits" })
 )
 
 const HeaderLine = S.String.check(
   S.makeFilter((line) => !/[\n\r]/.test(line), {
-    identifier: "HeaderLine",
     title: "Single comment line",
     description: "The comment must hold neither a line feed nor a carriage return."
   })
-).pipe($I.annoteSchema("HeaderLine", { description: "One line of a Turtle file header" }))
+).pipe($I.annotate("HeaderLine", { description: "One line of a Turtle file header" }))
 
 type Rendering = { readonly text: string; readonly prefix: O.Option<string> }
 
@@ -95,12 +92,11 @@ const renderIri: {
 /** Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling. */
 export const NfcText = S.String.check(
   S.makeFilter((value: string) => Str.normalize("NFC")(value) === value, {
-    identifier: "NfcText",
     expected: "words in Unicode's composed form, NFC",
     title: "Composed words",
     description: "The words must be in Unicode's composed form, NFC."
   })
-).pipe($I.annoteSchema("NfcText", { description: "Words in Unicode normalization form C" }))
+).pipe($I.annotate("NfcText", { description: "Words in Unicode normalization form C" }))
 /** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
 /** `NfcText` on the wire. */
@@ -112,7 +108,7 @@ const isNfc = S.is(NfcText)
 /** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
 // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
-  $I.annoteSchema("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
+  $I.annotate("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
 )
 /** Runtime type of {@link BooleanLexical}. */
 export type BooleanLexical = typeof BooleanLexical.Type
@@ -125,7 +121,7 @@ export declare namespace BooleanLexical {
 /** A boolean value as the word the files write for it: `true` is `true`, `false` is `false`. */
 export const BooleanText = S.Literals([true, false])
   .transform(["true", "false"])
-  .pipe($I.annoteSchema("BooleanText", { description: "A boolean read as its Turtle keyword" }))
+  .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
 /** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
 /** `BooleanText` on the wire. */
@@ -173,11 +169,10 @@ const dayFits = (value: string): boolean =>
 export const DateTimeLexical = S.String.check(
   S.isPattern(dateTimeForm),
   S.makeFilter(dayFits, {
-    identifier: "CalendarDay",
     title: "Calendar day",
     description: "The day must fit the month, including February 29 in leap years."
   })
-).pipe($I.annoteSchema("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
+).pipe($I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
 /** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
 /** `DateTimeLexical` on the wire. */

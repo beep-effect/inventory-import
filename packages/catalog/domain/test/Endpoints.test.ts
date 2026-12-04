@@ -44,6 +44,7 @@ import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Sugges
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -60,7 +61,7 @@ import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/cata
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { ModelAllowance, memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { uncounted } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
@@ -71,6 +72,7 @@ import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/Import
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -123,6 +125,56 @@ const lines = Effect.gen(function* () {
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
+
+layer(App)("confirmed import history", (it) => {
+  it.effect(
+    "lists every confirmed import in Activity and only the newest 50 on Upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof importsEndpoints>> {
+      const imports = yield* importsEndpoints
+      const staged = yield* Effect.forEach(
+        A.range(1, 52),
+        (index) =>
+          stage(
+            tableOf({
+              fileName: `confirmed-${index}.csv`,
+              lines: [
+                {
+                  sku: `AAA-${Str.padStart(4, "0")(String(index))}`,
+                  name: "Bolt",
+                  category: "components",
+                  uom: "BX",
+                  unit_cost: "3",
+                  quantity_on_hand: "2"
+                }
+              ]
+            })
+          ).pipe(as(marcus), Effect.orDie),
+        { concurrency: 1 }
+      )
+      // Confirm in the opposite order from staging. The test clock gives the confirmations the same instant.
+      const confirmed = A.reverse(staged)
+      yield* Effect.forEach(
+        confirmed,
+        (entry) =>
+          imports
+            .commit({
+              params: { id: entry.id },
+              payload: ConfirmRequest.make({ ...confirmPress(), ...none, revision: entry.revision, madeOn: {} })
+            })
+            .pipe(as(marcus), Effect.orDie),
+        { concurrency: 1, discard: true }
+      )
+      const newest = A.map(staged, (entry) => entry.id)
+      const all = yield* imports.confirmed().pipe(as(marcus), Effect.orDie)
+      const short = yield* imports.past().pipe(as(marcus), Effect.orDie)
+      const other = yield* imports.confirmed().pipe(as(elena), Effect.orDie)
+      expect(A.map(all, (entry) => entry.id)).toEqual(newest)
+      expect(A.map(short.imports, (entry) => entry.id)).toEqual(A.take(newest, 50))
+      expect(short.older).toBe(2)
+      expect(other).toEqual([])
+    })
+  )
+})
 
 describe("an import, over the twins", () => {
   layer(App)("staged, confirmed, confirmed again, taken back twice", (it) => {
@@ -385,6 +437,38 @@ describe("an import, over the twins", () => {
   })
 
   layer(App)("decisions and removal", (it) => {
+    it.effect(
+      "offers the legacy save only to an unmodeled draft when both press pictures are absent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportNotFound
+        | DraftBusy
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const staged = yield* stage(tableOf({ fileName: "first-read.csv", lines: fiveLines })).pipe(as(marcus))
+        expect(staged.press).toEqual(O.none())
+        expect(staged.legacyReview).toBe(true)
+        const memory = yield* CatalogMemoryRef
+        yield* Ref.update(memory, (state) => ({
+          ...state,
+          drafts: A.map(state.drafts, (entry) =>
+            entry.draft.id === staged.id
+              ? { ...entry, draft: Draft.make({ ...entry.draft, modelStaged: true }) }
+              : entry
+          )
+        }))
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(read.press).toEqual(O.none())
+        expect(read.legacyReview).toBe(false)
+      })
+    )
+
     it.effect(
       "a decision is saved under a new revision, the same one again is not, and leaving a row out counts it",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -710,7 +794,18 @@ describe("suggestions, over the twins", () => {
         assertTrue(ProposalEvidence.guards.NameOtherWords(forRow.basis))
         expect(forRow.basis.row).toBe(5)
         expect(after.rowDetails).toMatchObject([
-          { id: "row-5", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
+          {
+            id: "row-5",
+            proposals: [
+              {
+                reading: ProposalReading.cases.Suggested.make({
+                  suggestionId: forRow.id,
+                  confidence: forRow.confidence
+                }),
+                basis: forRow.basis
+              }
+            ]
+          }
         ])
         expect(after.progress.ready).toBe(view.progress.ready)
         const activity = yield* said("Asked for suggestions")
@@ -1171,7 +1266,7 @@ describe("the table assistant, over the twins", () => {
         catalogMemoryWith({ answerer: Answerer.scripted({ model: "twin/model", answers: [] }), calls: 40 }),
         Layer.sync(ModelAllowance, () => {
           const take: ModelAllowanceShape["take"] = Effect.fn("ModelAllowance.take")(() =>
-            Effect.succeed(uncounted(uncountedWords))
+            Effect.succeed(AllowanceAnswer.cases.Uncounted.make({ reason: uncountedWords }))
           )
           return ModelAllowance.of({ take })
         })

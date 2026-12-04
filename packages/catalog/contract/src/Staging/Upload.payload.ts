@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
 import { UploadKey } from "../values/UploadKey.id.ts"
 import { maxStagedRows } from "./Staged.read.ts"
 import { StagedRow } from "./values/StagedRow.value.ts"
@@ -20,10 +21,11 @@ import { UploadHead } from "./values/UploadHead.value.ts"
 export const chunkRows = 500
 
 /** The two things cancelling an upload can come to. */
-export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).annotate({
-  identifier: "UploadDiscardKind",
-  description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
-})
+export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).pipe(
+  $I.annotate("UploadDiscardKind", {
+    description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
+  })
+)
 /** The decoded value of `UploadDiscardKind`. */
 export type UploadDiscardKind = typeof UploadDiscardKind.Type
 /** `UploadDiscardKind` on the wire. */
@@ -32,22 +34,24 @@ export declare namespace UploadDiscardKind {
 }
 
 class UploadDiscarded extends S.Opaque<UploadDiscarded, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Discarded") }).annotate({
-    identifier: "UploadDiscarded",
-    description: "The unfinished upload and every piece that arrived were deleted"
-  })
+  S.Struct({ kind: S.tag("Discarded") }).pipe(
+    $I.annotate("UploadDiscarded", {
+      description: "The unfinished upload and every piece that arrived were deleted"
+    })
+  )
 ) {}
 
 class NothingToDiscard extends S.Opaque<NothingToDiscard, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NothingToDiscard") }).annotate({
-    identifier: "NothingToDiscard",
-    description: "There was no unfinished upload: it had finished, or was already gone"
-  })
+  S.Struct({ kind: S.tag("NothingToDiscard") }).pipe(
+    $I.annotate("NothingToDiscard", {
+      description: "There was no unfinished upload: it had finished, or was already gone"
+    })
+  )
 ) {}
 
 /** What cancelling an upload came to. */
 export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(UploadDiscarded, NothingToDiscard)).pipe(
-  S.annotate({ identifier: "UploadDiscard", description: "Whether an unfinished upload was deleted" }),
+  $I.annotate("UploadDiscard", { description: "Whether an unfinished upload was deleted" }),
   S.toTaggedUnion("kind")
 )
 /** The decoded value of `UploadDiscard`. */
@@ -77,19 +81,25 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
       description: `Pieces that will follow, numbered from 0: each carries one row at least and ${chunkRows} at most, so never more pieces than rows, nor fewer than the rows need`,
       examples: [1]
     })
-  }).check(
-    // Named on `chunkCount`, so the 400 says which field: the pieces are what cannot carry the rows.
-    S.makeFilter(
-      (start) =>
-        piecesCarry(start)
-          ? true
-          : {
-              path: ["chunkCount"],
-              issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
-            },
-      { representation: { id: "inventory/upload/piecesCarry", payload: { rowsPerPiece: chunkRows } } }
+  })
+    .check(
+      // Named on `chunkCount`, so the 400 says which field: the pieces are what cannot carry the rows.
+      S.makeFilter(
+        (start) =>
+          piecesCarry(start)
+            ? true
+            : {
+                path: ["chunkCount"],
+                issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
+              },
+        { representation: { id: "inventory/upload/piecesCarry", payload: { rowsPerPiece: chunkRows } } }
+      )
     )
-  )
+    .pipe(
+      $I.annotate("UploadStartWire", {
+        description: "The upload description and piece counts sent to start staging a file."
+      })
+    )
 ) {}
 // A start as plain values, not the wire class: what `UploadStart` decodes to, so a screen builds one as it is.
 type UploadStartShape = S.Struct.Type<typeof UploadStartWire.fields>
@@ -113,34 +123,41 @@ class UploadStartSource extends S.Opaque<UploadStartSource, { readonly brand: un
     head: UploadHead,
     rowCount: UploadStartWire.fields.rowCount,
     perPiece: S.Int.check(S.isBetween({ minimum: 1, maximum: chunkRows }))
-  })
+  }).pipe(
+    $I.annotate("UploadStartSource", {
+      description: "The upload description and row count used to generate a start with consistent piece counts."
+    })
+  )
 ) {}
 
 // The wire's own check already holds that the pieces carry the rows: the declaration is here for what it generates.
-const PiecedStart = S.declare(isStartWire, {
-  identifier: "PiecedStart",
-  description: "A start whose pieces can carry its rows",
-  expected: `a start whose pieces each carry one row at least and ${chunkRows} at most`,
-  toCodecArbitrary: () =>
-    S.link<UploadStartShape>()(UploadStartSource, {
-      decode: SchemaGetter.transform((source: UploadStartSource) => ({
-        key: source.key,
-        head: source.head,
-        rowCount: source.rowCount,
-        chunkCount: Math.ceil(source.rowCount / source.perPiece)
-      })),
-      encode: SchemaGetter.forbiddenEncoding
-    })
-})
+const PiecedStart = S.declare(isStartWire).pipe(
+  $I.annotate("PiecedStart", {
+    description: "A start whose pieces can carry its rows",
+    expected: `a start whose pieces each carry one row at least and ${chunkRows} at most`,
+    toCodecArbitrary: () =>
+      S.link<UploadStartShape>()(UploadStartSource, {
+        decode: SchemaGetter.transform((source: UploadStartSource) => ({
+          key: source.key,
+          head: source.head,
+          rowCount: source.rowCount,
+          chunkCount: Math.ceil(source.rowCount / source.perPiece)
+        })),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
+)
 
 /**
  * The start of an upload: the file without its rows, and how many rows will follow in how many pieces. A start whose
  * pieces cannot carry its rows (an empty piece, or one over `chunkRows`) is refused before anything is stored.
  */
-export const UploadStart = UploadStartWire.pipe(S.decodeTo(PiecedStart)).annotate({
-  identifier: "UploadStart",
-  description: "The start of an upload: the file without its rows, and how many rows will follow in how many pieces"
-})
+export const UploadStart = UploadStartWire.pipe(
+  S.decodeTo(PiecedStart),
+  $I.annotate("UploadStart", {
+    description: "The start of an upload: the file without its rows, and how many rows will follow in how many pieces"
+  })
+)
 /** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
 /** `UploadStart` on the wire. */
@@ -166,7 +183,7 @@ export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique 
     rows: S.Array(StagedRow)
       .check(S.isMinLength(1), S.isMaxLength(chunkRows))
       .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
-  }).annotate({ identifier: "UploadChunk", description: "One piece of an upload's rows, in file order" })
+  }).pipe($I.annotate("UploadChunk", { description: "One piece of an upload's rows, in file order" }))
 ) {}
 /** `UploadChunk` on the wire. */
 export declare namespace UploadChunk {

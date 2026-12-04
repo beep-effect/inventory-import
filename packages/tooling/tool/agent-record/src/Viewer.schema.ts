@@ -8,22 +8,20 @@ import * as S from "effect/Schema"
 
 import { SpanKey } from "@beep/observability/Keys"
 
-import { $AgentRecordId } from "./internal/identity.ts"
-
-const $I = $AgentRecordId.create("Viewer")
+import { $I } from "./internal/identity.ts"
 
 class AttributeValue extends S.Opaque<AttributeValue, { readonly brand: unique symbol }>()(
   S.Struct({
     stringValue: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A string attribute" })),
     intValue: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A decimal integer attribute" }))
-  }).pipe($I.annoteSchema("AttributeValue", { description: "A text or integer attribute in OTLP JSON" }))
+  }).pipe($I.annotate("AttributeValue", { description: "A text or integer attribute in OTLP JSON" }))
 ) {}
 
 class Attribute extends S.Opaque<Attribute, { readonly brand: unique symbol }>()(
   S.Struct({
     key: SpanKey.pipe(S.annotateKey({ description: "The span attribute's key" })),
     value: AttributeValue.pipe(S.annotateKey({ description: "The span attribute's value" }))
-  }).pipe($I.annoteSchema("Attribute", { description: "An attribute sent to the local viewer" }))
+  }).pipe($I.annotate("Attribute", { description: "An attribute sent to the local viewer" }))
 ) {}
 
 /** The fields the viewer reads from each span. */
@@ -34,7 +32,7 @@ export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique sy
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The operation name" })),
     startTimeUnixNano: S.BigIntFromString.pipe(S.annotateKey({ description: "The recorded timestamp" })),
     attributes: S.Array(Attribute).pipe(S.annotateKey({ description: "The displayed attributes" }))
-  }).pipe($I.annoteSchema("ViewerSpan", { description: "A span as the local viewer reads it" }))
+  }).pipe($I.annotate("ViewerSpan", { description: "A span as the local viewer reads it" }))
 ) {}
 
 /** A span as written in the OTLP payload. */
@@ -54,20 +52,20 @@ export declare namespace ViewerSpan {
 class ScopeSpans extends S.Opaque<ScopeSpans, { readonly brand: unique symbol }>()(
   S.Struct({
     spans: S.Array(ViewerSpan).pipe(S.annotateKey({ description: "The spans in this instrumentation scope" }))
-  }).pipe($I.annoteSchema("ScopeSpans", { description: "Spans under an OTLP instrumentation scope" }))
+  }).pipe($I.annotate("ScopeSpans", { description: "Spans under an OTLP instrumentation scope" }))
 ) {}
 
 class ResourceSpans extends S.Opaque<ResourceSpans, { readonly brand: unique symbol }>()(
   S.Struct({
     scopeSpans: S.Array(ScopeSpans).pipe(S.annotateKey({ description: "Instrumentation scopes of this resource" }))
-  }).pipe($I.annoteSchema("ResourceSpans", { description: "Spans under an OTLP resource" }))
+  }).pipe($I.annotate("ResourceSpans", { description: "Spans under an OTLP resource" }))
 ) {}
 
 /** The local viewer's projection of an OTLP traces request. */
 export class ViewerTrace extends S.Opaque<ViewerTrace, { readonly brand: unique symbol }>()(
   S.Struct({
     resourceSpans: S.Array(ResourceSpans).pipe(S.annotateKey({ description: "Resources in the traces request" }))
-  }).pipe($I.annoteSchema("ViewerTrace", { description: "The local viewer's OTLP trace projection" }))
+  }).pipe($I.annotate("ViewerTrace", { description: "The local viewer's OTLP trace projection" }))
 ) {}
 
 /** Spans grouped by resource and instrumentation scope on the wire. */

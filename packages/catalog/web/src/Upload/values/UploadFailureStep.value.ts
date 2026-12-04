@@ -6,15 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Reading the file or saving its rows
  *
  * @category models
  */
-export const UploadFailureStep = LiteralKit(["Read", "Save"]).annotate({
-  identifier: "UploadFailureStep",
-  description: "Reading the file or saving its rows"
-})
+export const UploadFailureStep = LiteralKit(["Read", "Save"]).pipe(
+  $I.annotate("UploadFailureStep", {
+    description: "Reading the file or saving its rows"
+  })
+)
 export type UploadFailureStep = typeof UploadFailureStep.Type
 export declare namespace UploadFailureStep {
   /**

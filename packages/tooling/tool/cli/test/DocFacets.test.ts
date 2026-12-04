@@ -128,18 +128,7 @@ import * as Model from "effect/schema/Model"
 
 import { aboutClass } from "./Terms.ts"
 
-const $I = {
-  annotate: <A>(schema: A, name: string, annotations: S.Annotations): A => schema,
-  id: (name: string) => name,
-  named: (name: string, annotations: S.Annotations) => ({ identifier: name, ...annotations }),
-  annoteSchema:
-    (name: string, annotations: S.Annotations) =>
-    <A>(self: A): A =>
-      self,
-  annote: (name: string, annotations: S.Annotations): S.Annotations => ({ identifier: name, ...annotations }),
-  annoteError: (name: string, annotations: S.Annotations): S.Annotations => ({ identifier: name, ...annotations })
-}
-
+import { $I } from "../internal/identity.ts"
 const tool =
   <A>() =>
   (name: string, options: object): A | string =>
@@ -152,7 +141,7 @@ type Asked = typeof S.String
  */
 export const Item = S.Struct({ name: S.String.pipe(S.annotateKey({ description: "A field's own" })) }).pipe(
   S.annotate({ identifier: "Old", description: "Said first" }),
-  $I.annoteSchema("Item", {
+  $I.annotate("Item", {
     title: "Item",
     description: "An item of the catalogue",
     examples: [{ name: "a" }],
@@ -200,12 +189,12 @@ export class Unsaid extends Domain.Rejection("Unsaid", { description: S.String }
 /**
  * An item was lost.
  */
-export class Lost extends S.TaggedError<Lost>()("Lost", { id: S.String }, $I.annoteError("Lost", { description: "An item was lost" })) {}
+export class Lost extends S.TaggedError<Lost>($I.id("Lost"))("Lost", { id: S.String }, { description: "An item was lost" }) {}
 
 /**
  * A shelf, its fields named as annotations are.
  */
-export class Shelf extends S.Class<Shelf>("Shelf")({ default: S.String }, $I.annote("Shelf", { title: "A shelf" })) {}
+export class Shelf extends S.Class<Shelf>($I.id("Shelf"))({ default: S.String }, { title: "A shelf" }) {}
 
 /**
  * A stored row, its annotation in the record a model class takes after its fields.

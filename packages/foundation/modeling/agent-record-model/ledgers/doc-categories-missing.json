@@ -9,11 +9,10 @@
   "packages/foundation/modeling/agent-record-model/src/IngestApi.ts": 1,
   "packages/foundation/modeling/agent-record-model/src/Link.schema.ts": 7,
   "packages/foundation/modeling/agent-record-model/src/Outcome.schema.ts": 8,
-  "packages/foundation/modeling/agent-record-model/src/RebuildApi.ts": 6,
+  "packages/foundation/modeling/agent-record-model/src/RebuildApi.ts": 5,
   "packages/foundation/modeling/agent-record-model/src/Redactor.ts": 1,
   "packages/foundation/modeling/agent-record-model/src/SourceReader.ts": 3,
   "packages/foundation/modeling/agent-record-model/src/TableReader.ts": 1,
   "packages/foundation/modeling/agent-record-model/src/Witness.schema.ts": 15,
-  "packages/foundation/modeling/agent-record-model/src/internal/identity.ts": 1,
   "packages/foundation/modeling/agent-record-model/src/internal/storedTag.ts": 1
 }

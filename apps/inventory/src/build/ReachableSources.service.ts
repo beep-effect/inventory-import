@@ -27,15 +27,29 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * An import the walk could not follow: a local file that is not there, or a package specifier its package does not
- * export. The build stops with `message`.
+ * export.
+ *
+ * **Details**
+ *
+ * The build stops with `message`.
  *
  * @category errors
  */
-export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { readonly brand: unique symbol }>()(
+export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { readonly brand: unique symbol }>(
+  $I.id("SourcesUnreachable")
+)(
   "SourcesUnreachable",
-  { message: S.String.pipe(S.annotateKey({ description: "The import that leads nowhere, and from which file" })) }
+  {
+    message: S.String.pipe(S.annotateKey({ description: "The import that leads nowhere, and from which file" }))
+  },
+  {
+    description:
+      "An import the walk could not follow: a local file that is not there, or a package specifier its package does not export."
+  }
 ) {}
 
 /**
@@ -66,7 +80,7 @@ export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
     except: S.Array(S.String).pipe(
       S.annotateKey({ description: "Files that are not followed: pages only a development build shows" })
     )
-  }).annotate({ description: "Where the walk starts and what it may follow" })
+  }).pipe($I.annotate("Walk", { description: "Where the walk starts and what it may follow" }))
 ) {}
 
 /**
@@ -128,7 +142,7 @@ class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }>()(
     pattern: S.String.pipe(S.annotateKey({ description: "The key as written" })),
     before: S.String.pipe(S.annotateKey({ description: "What comes before its `*`" })),
     after: S.String.pipe(S.annotateKey({ description: "What comes after its `*`" }))
-  }).annotate({ description: "A pattern key of a package's exports" })
+  }).pipe($I.annotate("Pattern", { description: "A pattern key of a package's exports" }))
 ) {}
 
 /** `Pattern` as written: the same three strings. */
@@ -294,7 +308,7 @@ const make = Effect.gen(function* () {
  * @category services
  */
 export class ReachableSources extends Context.Service<ReachableSources, ReachableSourcesShape>()(
-  "@inventory/app/build/ReachableSources.service/ReachableSources"
+  $I.id("ReachableSources")
 ) {
   /** The walk, reading files through the platform's file system. */
   static readonly layer = Layer.effect(ReachableSources, make)

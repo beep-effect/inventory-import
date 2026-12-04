@@ -14,6 +14,7 @@ import * as Ref from "effect/Ref"
 
 import { CurrentActor } from "@inventory/kernel/Actor"
 
+import { $I } from "../internal/identity.ts"
 import { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
 import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
 
@@ -40,9 +41,7 @@ export interface ModelAllowanceShape {
  *
  * @category services
  */
-export class ModelAllowance extends Context.Service<ModelAllowance, ModelAllowanceShape>()(
-  "@inventory/catalog-domain/Answer/ModelAllowance.port/ModelAllowance"
-) {
+export class ModelAllowance extends Context.Service<ModelAllowance, ModelAllowanceShape>()($I.id("ModelAllowance")) {
   /** A twin holding `left` calls for everyone: each take uses one, and after the last every take is `usedUp`. */
   static readonly memory = (left: number): Layer.Layer<ModelAllowance> =>
     Layer.effect(

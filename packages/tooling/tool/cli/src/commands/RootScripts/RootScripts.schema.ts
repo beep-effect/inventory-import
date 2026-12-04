@@ -8,10 +8,9 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/RootScripts/RootScripts.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
@@ -35,10 +34,11 @@ export const KeptScript = LiteralKit([
   "lint",
   "lint:fix",
   "prepare",
+  "purge",
   "start",
   "test",
   "version-sync"
-]).pipe($I.annoteSchema("KeptScript", { description: "A name the root package.json keeps" }))
+]).pipe($I.annotate("KeptScript", { description: "A name the root package.json keeps" }))
 
 /**
  * The decoded value of `KeptScript`.
@@ -68,6 +68,7 @@ export declare namespace KeptScript {
     | "lint"
     | "lint:fix"
     | "prepare"
+    | "purge"
     | "start"
     | "test"
     | "version-sync"
@@ -86,7 +87,7 @@ export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: uni
           "Whether words after a `--` still go after a `--`: true where the command hands them on to another tool (turbo's flags after `check run --tier ci --`)"
       })
     )
-  }).pipe($I.annoteSchema("RemovedScript", { description: "A root script that goes, with its command" }))
+  }).pipe($I.annotate("RemovedScript", { description: "A root script that goes, with its command" }))
 ) {}
 /** `RemovedScript` as it is written. */
 export declare namespace RemovedScript {
@@ -102,7 +103,7 @@ export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symb
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The text, each mention naming its command" })),
     mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions were rewritten" }))
-  }).pipe($I.annoteSchema("Rewritten", { description: "A text with its mentions of removed scripts rewritten" }))
+  }).pipe($I.annotate("Rewritten", { description: "A text with its mentions of removed scripts rewritten" }))
 ) {}
 /** `Rewritten` as it is written. */
 export declare namespace Rewritten {
@@ -130,7 +131,7 @@ export const RewriteFinding = S.TaggedUnion({
   Clean: {
     files: S.Int.pipe(S.annotateKey({ description: "How many files it read" }))
   }
-}).pipe($I.annoteSchema("RewriteFinding", { description: "What a rewrite of mentions of removed scripts finds" }))
+}).pipe($I.annotate("RewriteFinding", { description: "What a rewrite of mentions of removed scripts finds" }))
 export type RewriteFinding = typeof RewriteFinding.Type
 /** Each case of `RewriteFinding`, and the encoded values written out. */
 export declare namespace RewriteFinding {
