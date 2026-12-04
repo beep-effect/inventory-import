@@ -7,7 +7,7 @@
   "exports": {},
   "scripts": {
     "auth:schema": "bun cli/src/bin.main.ts auth schema",
-    "build": "tsc -b && vite build && bun cli/src/bin.main.ts build identity",
+    "build": "tsc -b --builders 2 --checkers 1 && vite build && bun cli/src/bin.main.ts build identity",
     "build:report": "BUNDLE_REPORT=1 vite build && bun cli/src/bin.main.ts build report",
     "check": "tsrs -b --fast",
     "db:check": "bun cli/src/bin.main.ts db make-migrations --check",
