@@ -10,6 +10,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { API } from "typescript/unstable/async"
@@ -219,9 +220,9 @@ export const d = go
   it.effect(
     "closes each compiler before opening the next batch and reports a violation in the final file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const files = Object.fromEntries(
+      const files = R.fromEntries(
         A.makeBy(129, (i) => [
-          `src/file${String(i).padStart(3, "0")}.ts`,
+          `src/file${Str.padStart(3, "0")(String(i))}.ts`,
           i === 128 ? "export const kept = fetch('/')" : "export const n = 1"
         ])
       )
