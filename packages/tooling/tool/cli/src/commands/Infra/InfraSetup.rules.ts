@@ -304,8 +304,8 @@ export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
 /** Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes. */
 export const referencesRefused = `the references in ${localEnvFile} it fills (each names a vault, an item and a field that exist, with no template line left)`
 
-/** What to do about an app op did not reach or that did not let a call through. */
-export const theApp = `open the 1Password app and unlock it, approve its prompt when it asks, check that Settings, Developer, "Integrate with 1Password CLI" is on, and run this again from your own terminal`
+/** How to diagnose a failure of the workstation’s 1Password shim. */
+export const diagnoseOp = "Run `op-doctor` and address the failing line before retrying."
 
 /**
  * The stop for a call 1Password failed: what op said (its error lines carry no value) and where to look, as
@@ -320,22 +320,22 @@ export const onePasswordFailed: {
   return stop(
     OnePasswordFailure.match(onePasswordFailure(stderr), {
       Unreachable: () =>
-        `1Password did not answer, so ${what} was never asked: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      Held: () => `1Password did not let ${what} through: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      Refused: () => `1Password refused ${what}: ${words}. Check ${refused}, then run this again. Nothing was changed.`,
+        `1Password did not answer, so ${what} was never asked: ${words}. ${diagnoseOp} Nothing was changed.`,
+      Held: () => `1Password did not let ${what} through: ${words}. ${diagnoseOp} Nothing was changed.`,
+      Refused: () => `1Password refused ${what}: ${words}. ${diagnoseOp} Check ${refused}. Nothing was changed.`,
       Unclear: () =>
-        `1Password stopped ${what}: ${words}. Either the app was locked or its prompt went unanswered (${theApp}), or it refused (check ${refused}). Nothing was changed.`
+        `1Password stopped ${what}: ${words}. ${diagnoseOp} If 1Password refused the request, check ${refused}. Nothing was changed.`
     })
   )
 })
 
-/** Whether a failed call under `op-human` failed in 1Password: any failure of op itself, or op's lines from `op run`. */
+/** Whether a failed call under `op` failed in 1Password: any failure of op itself, or op's lines from `op run`. */
 export const failedInOnePassword: {
   (stderr: string): (call: Call) => boolean
   (call: Call, stderr: string): boolean
 } = dual(
   2,
-  (call: Call, stderr: string) => call.command === "op-human" && (call.args[0] !== "run" || onePasswordSaid(stderr))
+  (call: Call, stderr: string) => call.command === "op" && (call.args[0] !== "run" || onePasswordSaid(stderr))
 )
 
 /**
