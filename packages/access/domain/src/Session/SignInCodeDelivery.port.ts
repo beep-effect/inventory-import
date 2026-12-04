@@ -1,11 +1,5 @@
 /**
- * How a sign-in code reaches the mailbox of the existing account it opens. Better Auth makes and checks the code
- * (`withSignInCodes` in `@inventory/access-host/AuthOptions`); this port only carries it. The synthetic layer keeps
- * every message in memory for a test or a local run to read back, so no mail leaves the machine. A provider that
- * really sends (Cloudflare Email on the integration stage) is a later layer of this same port.
- *
- * The one thing not to break: the message's address and code stay `Redacted` all the way to the provider, so no log,
- * span or error on the way can print either.
+ * Delivery of an existing account's sign-in code. The message keeps the address and code redacted until delivery.
  *
  * @packageDocumentation
  */
@@ -21,7 +15,7 @@ import { $I } from "../internal/identity.ts"
 import type { SignInCodeMessage } from "./values/SignInCode.value.ts"
 
 /**
- * The provider did not accept a sign-in code for sending. Names the provider only, never the address or the code.
+ * A sign-in code was not accepted for sending.
  *
  * @category errors
  */
@@ -33,8 +27,17 @@ export class SignInCodeUndelivered extends S.TaggedError<SignInCodeUndelivered, 
   { description: "A sign-in code was not accepted for sending" }
 ) {}
 
-/** The undelivered-code error at the schema boundary. */
+/**
+ * A sign-in code was not accepted for sending.
+ *
+ * @category errors
+ */
 export declare namespace SignInCodeUndelivered {
+  /**
+   * The provider that refused delivery and its error tag.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SignInCodeUndelivered"
     readonly provider: string
@@ -44,7 +47,7 @@ export declare namespace SignInCodeUndelivered {
 /**
  * What delivering sign-in codes does.
  *
- * @category ports
+ * @category services
  */
 export interface SignInCodeDeliveryShape {
   /** Hands one code to the provider for the account's mailbox. Succeeds once the provider accepted it. */
@@ -54,7 +57,7 @@ export interface SignInCodeDeliveryShape {
 /**
  * What the synthetic provider was handed, oldest first: the stand-in for a controlled mailbox.
  *
- * @category ports
+ * @category services
  */
 export interface SyntheticMailboxShape {
   /** Every message handed over so far, oldest first. */
@@ -64,7 +67,7 @@ export interface SyntheticMailboxShape {
 /**
  * The synthetic provider's kept messages.
  *
- * @category ports
+ * @category services
  */
 export class SyntheticMailbox extends Context.Service<SyntheticMailbox, SyntheticMailboxShape>()(
   $I.id("SyntheticMailbox")
@@ -73,7 +76,7 @@ export class SyntheticMailbox extends Context.Service<SyntheticMailbox, Syntheti
 /**
  * Carries sign-in codes to existing accounts' mailboxes.
  *
- * @category ports
+ * @category services
  */
 export class SignInCodeDelivery extends Context.Service<SignInCodeDelivery, SignInCodeDeliveryShape>()(
   $I.id("SignInCodeDelivery")

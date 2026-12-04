@@ -1,9 +1,7 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Scope from "effect/Scope"
-import * as HttpClient from "effect/http/HttpClient"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
@@ -14,6 +12,7 @@ import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { workerOn } from "@inventory/model-app/Models"
 import type { authDatabaseOver } from "@inventory/model-app/SignIn"
 import { sessionsOver } from "@inventory/model-app/SignIn"
+import { throughBinding } from "@inventory/model-app/TestBinding"
 
 import type { settingsLayer } from "../app.ts"
 
@@ -32,13 +31,5 @@ export const modelTransport = Effect.fn("test.modelTransport")(function* (stores
     sessions: sessionsOver({ auth: stores.auth, directory: stores.directory, secureCookies: false })
   }).pipe(Effect.provideContext(modelEnv), Effect.orDie)
   const scope = yield* Effect.scope
-  return HttpClient.make((request) =>
-    model.fetch.pipe(
-      Effect.provideContext(modelEnv),
-      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request)),
-      Effect.provideServiceEffect(Scope.Scope, Scope.fork(scope)),
-      Effect.map((response) => HttpServerResponse.toClientResponse(response, { request })),
-      Effect.orDie
-    )
-  )
+  return throughBinding({ fetch: Effect.provideContext(model.fetch, modelEnv), scope })
 })

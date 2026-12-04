@@ -368,13 +368,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         }
       })
       expect(directoryResponse.status).toBe(200)
-      expect(yield* Effect.promise(() => directoryResponse.json())).toMatchObject({ id: linked.id, active: false })
+      const deactivated = yield* Effect.promise(() => directoryResponse.json())
+      expect(deactivated).toMatchObject({ id: linked.id, active: false })
       expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
       const afterDeactivation = yield* modelRead
       expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
       const remaining = yield* Effect.promise(() =>
-        pool.query<{ count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', ["usr_dana"])
+        pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', ["usr_dana"])
       )
       expect(remaining.rows).toEqual([{ count: 0 }])
       const membership = yield* Effect.promise(() =>

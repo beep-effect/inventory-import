@@ -10,6 +10,7 @@
     "./Worker": "./src/ModelWorker.main.ts",
     "./HostedModel": "./src/HostedModel.schema.ts",
     "./SignIn": "./src/SignIn.layer.ts",
+    "./TestBinding": "./test/support/throughBinding.ts",
     "./Models": "./src/Models.host.ts",
     "./TraceSampling": "./src/TraceSampling.config.ts",
     "./CatalogHost": "./src/Catalog.host.ts"

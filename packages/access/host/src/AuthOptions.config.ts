@@ -443,6 +443,8 @@ const signInCodeAttempts = 3
  * The email-code plugin's routes this app does not serve: verifying an address, resetting a password and changing
  * an email by code, and checking a code without signing in (which would spend attempts outside the sign-in). Only
  * asking for a sign-in code and signing in with it are left.
+ *
+ * @category constants
  */
 export const signInCodeClosedPaths = [
   "/email-otp/check-verification-otp",
@@ -615,9 +617,13 @@ type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdd
  * already exists and whose address is verified can receive a code or sign in with one; an unknown address makes no
  * account, and neither it nor an unverified account is told anything different from a verified one. A code is six digits, stored hashed, lasts five minutes, opens one session and allows three wrong tries.
  * The session opens in the person's earliest organization, as a password sign-in does (`authRules`'s session hook).
+ *
+ * @category constructors
  */
 export const withSignInCodes: {
+  /** Data-last, with the sign-in rules supplied in a pipe. */
   (delivery: SignInCodeDeliveryShape): <Rules extends AuthRules>(rules: Rules) => WithSignInCodes<Rules>
+  /** Data-first, supplying both the sign-in rules and the delivery service. */
   <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules>
 } = dual(2, <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules> =>
   signInCodesAdded({ rules, delivery })

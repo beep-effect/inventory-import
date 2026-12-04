@@ -18,4 +18,4 @@ The upgrade fixture now sends a normal Prairie SCIM user PATCH setting `active` 
 
 The proposed revision keeps the existing user and member IDs. It gives organization-scoped directory connections a session policy that can revoke their organization's access without ending another organization's browser session. An explicit account-wide sign-out must still revoke all sessions. The trial would have to prove both operations and refusal on an already-open Prairie subscription before proceeding to the hosted stage.
 
-Accepting a fresh Northline sign-in instead would change the signed continuity requirement. Stopping the trial would leave the existing D1-backed sign-in in service. Benjamin's decision is pending. The hosted stage, delivery, cost and teardown have no results to record.
+Accepting a fresh Northline sign-in instead would change the signed continuity requirement. Stopping the trial would leave the existing D1-backed sign-in in service. Benjamin chose to [preserve Northline's session](../decisions/2026-12-04-preserve-other-organization-sessions.md). The hosted stage, delivery, cost and teardown have no results to record.

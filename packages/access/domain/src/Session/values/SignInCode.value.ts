@@ -12,49 +12,67 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The digits Better Auth's email-code plugin issues: six, nothing else.
+ * A sign-in code of exactly six digits.
  *
- * @category schemas
+ * @category models
  */
 export const SignInCodeDigits = S.String.check(
   S.isPattern(/^\d{6}$/, { title: "Six digits", description: "A sign-in code of exactly six digits" })
 ).pipe($I.annotate("SignInCodeDigits", { description: "A sign-in code of exactly six digits" }))
 
 /**
- * The decoded value of `SignInCodeDigits`.
+ * A sign-in code of exactly six digits.
  *
  * @category models
  */
 export type SignInCodeDigits = typeof SignInCodeDigits.Type
-/** The encoded value of `SignInCodeDigits`, written out. */
+/**
+ * A sign-in code of exactly six digits.
+ *
+ * @category models
+ */
 export declare namespace SignInCodeDigits {
+  /**
+   * The sign-in code or message as carried on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * A sign-in code, held `Redacted` once decoded.
+ * A sign-in code, redacted once decoded.
  *
- * @category schemas
+ * @category models
  */
 export const SignInCode = S.RedactedFromValue(SignInCodeDigits, { label: "SignInCode" }).pipe(
   $I.annotate("SignInCode", { description: "A sign-in code, redacted once decoded" })
 )
 
 /**
- * The decoded value of `SignInCode`.
+ * A sign-in code, redacted once decoded.
  *
  * @category models
  */
 export type SignInCode = typeof SignInCode.Type
-/** The encoded value of `SignInCode`, written out: the digits as Better Auth hands them over. */
+/**
+ * A sign-in code, redacted once decoded.
+ *
+ * @category models
+ */
 export declare namespace SignInCode {
+  /**
+   * The sign-in code or message as carried on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * One sign-in code on its way to the mailbox of the account it opens.
+ * One sign-in code on its way to an account's mailbox.
  *
- * @category schemas
+ * @category models
  */
 export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -63,8 +81,17 @@ export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly br
   }).pipe($I.annotate("SignInCodeMessage", { description: "One sign-in code on its way to an account's mailbox" }))
 ) {}
 
-/** The encoded value of `SignInCodeMessage`, written out. */
+/**
+ * One sign-in code on its way to an account's mailbox.
+ *
+ * @category models
+ */
 export declare namespace SignInCodeMessage {
+  /**
+   * The sign-in code or message as carried on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly to: AccountEmail.Encoded
     readonly code: SignInCode.Encoded
