@@ -106,7 +106,27 @@ The orchestrator closes each draft unmerged after collecting its receipt. The ou
 reference commit as its reading copy and runs the kit's laws in the new local app. No external repository
 publication was authorized. Each trial records commands, results and any refusals it meets.
 
-The aisle-label trial published to [draft #1069](https://github.com/beep-effect/inventory-import/pull/1069).
-The trial commit `3a2b851cdc234d316d755682a74206f43345d2aa` has the pinned reference as its parent. The
-[hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47316040692) passed both required
-checks and the root laws. The delegate's record and the draft's closure are still pending.
+The aisle-label trial published to [draft #1069](https://github.com/beep-effect/inventory-import/pull/1069),
+which the orchestrator closed unmerged after collecting the receipt. The trial commit
+`3a2b851cdc234d316d755682a74206f43345d2aa` has the pinned reference as its parent. The agent reported 507 successful
+tasks in its worker `check:changed`. The [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47316040692)
+passed both required checks and the root laws under the approved draft route. A loopback browser verified that
+the label was saved, trimmed, validated and cleared across reloads. The agent left mobile layout, comparative
+column visibility and a database constraint unverified or unfinished. The label length was the trial's choice.
+
+The trial requires a fresh rerun after the refusals below are fixed. The agent found a way past each of them in
+this attempt, but the diagnostics left it to infer what to write.
+
+| Refusal | What the agent had to infer |
+| --- | --- |
+| `CatalogTables.slow.test.ts` column order diff | `ALTER TABLE ADD` appends the stored column, so a newly declared column belongs at the end of the declaration for this migration. |
+| `ItemEdit.form.test.ts` fingerprint mismatches | Preserve the fingerprints for existing verdicts and add focused coverage for the new input. The two assertions only printed hashes. |
+| `ReviewRules.test.ts` wire-key diff | Update the expected wire shape for an intentional new field, including its empty-value encoding. |
+| `Security.test.ts` OpenAPI key diff | Reuse the field's checks without exporting its named encoded copy as a schema component. The failure only printed the extra key. |
+| `check:changed` could not find `origin/main` | The suggested `git fetch origin main` did not update the remote-tracking ref in the single-branch clone. An explicit destination ref did. |
+| HTTPS push could not read a username | In the fresh clone, use the authenticated GitHub CLI as a one-shot Git credential helper. |
+
+The chained-pipe, defaults, documentation ledger and PR-provenance refusals gave a concrete next step. The
+assertion law identified the intended handling of an Option. Its wording still led the agent to try yielding
+the Option directly before using `Effect.fromOption`. The PR-provenance hook also refused a receipt append
+that quoted the original command. That second refusal was triggered by the text of the write itself.

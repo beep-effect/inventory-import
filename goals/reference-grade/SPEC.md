@@ -113,10 +113,11 @@ most of it is research.
       the pair's run.
 - [ ] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and
       each flake is fixed or its test rewritten: the plan's table, one line a job.
-- [ ] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
+- [x] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
-      The plan records the command's test, the runs and the ruleset evidence.
+      The plan records the command's test, the runs and the ruleset evidence. The two denials were exercised
+      against a [matched isolated fixture](history/2026-12-04-reference-ruleset-refusals.md), as Benjamin chose.
 - [x] **A typed value is valid.** `docs/standards/schema-first.md` has the rule Benjamin chose (decode or prove),
       `bun run check` runs a law that refuses an unchecked constructor anywhere but on a value just decoded or read
       from storage through a schema, and its ledger is empty. Each place where a refusal now comes earlier than the

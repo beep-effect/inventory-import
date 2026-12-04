@@ -19,7 +19,7 @@ own pull request.
 | 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | done [hosted refusal](history/2026-12-03-queue-fixture-pair.md) |
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
-| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses deletion and rewrites, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [evidence](history/2026-12-03-queue-and-forward-only-readback.md) |
+| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses deletion and rewrites, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | done [ruleset refusals](history/2026-12-04-reference-ruleset-refusals.md) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | done [evidence](history/2026-12-04-step-5-catalog-web.md) |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
@@ -203,8 +203,7 @@ skipped the move. The remote branch still pointed to `a4014770`.
 GitHub lists [ruleset 28639534](https://github.com/beep-effect/inventory-import/rules/28639534) as active on
 `refs/heads/reference`, with both rules and no bypass. GitHub's rule suite 5549311098 recorded
 `github-actions[bot]` advancing the branch from `3f4415b6` to `a4014770`. Both rules passed. The rule-suite
-query for failures on this ref returned none. A refused rewrite still needs evidence. A forward push by a writer is
-permitted by the decision above.
+query for failures on this ref returned none. A forward push by a writer is permitted by the decision above.
 
 On December 4, [the cancelled #1051 push](https://github.com/beep-effect/inventory-import/actions/runs/47310150153)
 was followed by [a skipped reference job](https://github.com/beep-effect/inventory-import/actions/runs/47313311353/job/144973913314).
@@ -213,7 +212,9 @@ The [next passing push](https://github.com/beep-effect/inventory-import/actions/
 GitHub recorded the Actions bot moving the ref from `630f6a44bd6e5899ecb16eecb70fe0a510a54460` to
 `99621e87e8f2c550b74a5c85481934d175c4a105`. The cancelled push's commit is between them on main's first-parent
 history, and the ref moved directly over it. Both rules passed on the forward update. The failed-suites readback
-still returned no denied change.
+still returned no denied change on the live ref. Benjamin chose a matched isolated fixture to exercise each
+denial. GitHub [recorded both refusals](history/2026-12-04-reference-ruleset-refusals.md) and the fixture ref
+remained at its expected tip after each attempt.
 
 ## Step 5, unchecked values
 
