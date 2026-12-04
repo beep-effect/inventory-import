@@ -102,9 +102,10 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  * **Example** (Recovering measurements from a truncated cell)
  *
  * ```ts
+ * import { DimensionsDraft } from "@inventory/catalog-web/Review/values/DimensionsDraft.value"
  * import { dimensionsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
  *
- * dimensionsDraft('{"length":31.2,"width":41.4,"un') // => { length: "31.2", width: "41.4", height: "", unit: "cm" }
+ * dimensionsDraft('{"length":31.2,"width":41.4,"un') // => DimensionsDraft.make({ length: "31.2", width: "41.4", height: "", unit: "cm" })
  * ```
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>

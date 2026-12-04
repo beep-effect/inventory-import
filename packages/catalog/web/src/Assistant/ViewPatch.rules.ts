@@ -274,9 +274,12 @@ const touches: {
  * **Example** (Recognizing a superseded sort)
  *
  * ```ts
+ * import { SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
  * import { overtaken } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
  *
- * overtaken({ kind: "Sort", column: "name", direction: "Asc" }, [{ kind: "Sort", column: "sku", direction: "Asc" }]) // => true
+ * const byName = SortChange.make({ column: "name", direction: "Asc" })
+ * const bySku = SortChange.make({ column: "sku", direction: "Asc" })
+ * overtaken(byName, [bySku]) // => true
  * ```
  */
 export const overtaken: {

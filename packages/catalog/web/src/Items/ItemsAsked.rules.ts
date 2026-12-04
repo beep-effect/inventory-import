@@ -20,9 +20,11 @@ import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchTex
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
  * import { searchTooLongSentence } from "@inventory/catalog-web/Items/ItemsAsked.rules"
  *
- * searchTooLongSentence("x".repeat(201)) // => O.some("A search can be at most 200 characters; this one has 201.")
+ * searchTooLongSentence(Str.repeat(201)("x")) // => O.some("A search can be at most 200 characters; this one has 201.")
  * ```
  */
 export const searchTooLongSentence = (search: string): O.Option<string> =>
@@ -37,9 +39,11 @@ export const searchTooLongSentence = (search: string): O.Option<string> =>
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
  * import { filterTooLongSentence } from "@inventory/catalog-web/Items/ItemsAsked.rules"
  *
- * filterTooLongSentence([{ value: "x".repeat(201) }]) // => O.some("A filter can compare at most 200 characters; one here has 201.")
+ * filterTooLongSentence([{ value: Str.repeat(201)("x") }]) // => O.some("A filter can compare at most 200 characters; one here has 201.")
  * ```
  */
 export const filterTooLongSentence = (filters: ReadonlyArray<Pick<ItemFilter.Encoded, "value">>): O.Option<string> => {
