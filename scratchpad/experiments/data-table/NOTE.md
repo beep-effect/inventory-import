@@ -190,8 +190,47 @@ Each sits in one named place.
 - R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
 - R20, R21 "is any of" only where the property lists its values, "is not set" only where a blank can occur:
   `offered` in `table/QueryEdit.rules.ts`.
-- The popup's first condition is the kit's first (Category opens on "contains", not "is any of"): `draftStart` in
-  `primitives/FilterDraft.rules.ts`.
+- R29 the text conditions are not offered on a property that lists its values (Category and Unit open on "is any
+  of"): `offersText` in `table/QueryEdit.rules.ts`.
+- R30 a value that is not its column's own is blank to the whole interpreter (comparisons, the sort and "is not
+  set"): `isBlankFor` in `table/Order.rules.ts`.
 - `aria-sort` sits on the first sort key's heading only (one per table, as ARIA asks); the others say their place in
   words: `MenuHead` in `primitives/HeaderMenu.component.tsx`.
 - A range needs both ends ("Type both ends of the range."): `conditionOfDraft` in `table/QueryEdit.rules.ts`.
+
+### After review
+
+Three reviewers read slice 2; what they showed was fixed at its cause, each with a test:
+
+- A condition is a tagged union by how many values its operator takes (`table/Condition.ts`): "is between" with one
+  end cannot be made. A range whose start is after its end is refused ("From must not be after To.").
+- A code's words are given only for one of its codes: a chip on Category never reads "undefined".
+- The text conditions are no longer offered on Category or Unit (R29): their leaves compared the stored code while
+  everything else says the owner's words, so "contains raw-materials" found 0 rows where the search found 35.
+- One blank (R30), and an empty text to a text leaf is refused.
+- The unions branch by their own `match`; the popup's state and the operator cases are LiteralKits; both services
+  are keyed through `$I.id` (the census now refuses a key written by hand); every new schema has a property test.
+- The search adapter (`primitives/Search.runtime.ts`) still shapes the query's search like a TanStack table's for the
+  design system's box, as recorded above; its cast is gone. Whether the box gets a contract free of TanStack is
+  asked of Benjamin.
+
+Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it says so:
+
+- Category heading, Filter…: a dialog named "Filter Category" offering only "is any of" and "is none of", the five
+  categories in the owner's words. Apply with none ticked: "Choose at least one value." (role alert). Ticked
+  supplies, Enter on Apply filter: "37 of 155 rows", the focus on the chip "Category is any of supplies".
+- Name heading, Filter…: "contains", "starts with", "ends with"; Escape: the focus back on the Name heading.
+- Quantity on hand, Filter…, "is at most" 499: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522 (Q7),
+  the focus on the new chip. The heading's Filter… again opened that chip ("is at most", 499), not an empty popup.
+  "is between" From 500 To 10: "From must not be after To.", From marked invalid, the popup open. From 10 To 500: the
+  chip "Quantity on hand is between 10 and 500" in place, "4 of 155 rows" under all, "45 of 155 rows" under any.
+- Enter on the second chip's x: "37 of 155 rows", the focus on "Remove filter Category is any of supplies"; Enter
+  again: "155 rows", the focus in the search box.
+- Sorted Category, Unit cost, Name: the Unit cost heading's name reads "Unit cost (sorted ascending, 2 of 3)". The
+  Sort popover is a dialog named "Sort"; Enter on the second key's Remove left the focus on "Remove Name", then on
+  "Remove Category"; Escape gave it to "Sort · 1".
+- 390x844: no "/" hint in the search box, the page scroll width 390, the Sort popover from x 32 and the Unit cost
+  filter popup from x 16 (both measured while opening).
+- Console: no error and no warning.
+- Not seen on screen: the Sort popover closed once after two "Then sort by" choices in a row in the scripted browser;
+  not looked into.
