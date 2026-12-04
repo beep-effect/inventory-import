@@ -7,7 +7,11 @@
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 
-/** Loads the package check for each documentation law. */
+/**
+ * Loads the check for each law that reads documentation blocks.
+ *
+ * @category constants
+ */
 export const docChecks = {
   "doc-blocks": Effect.map(
     Effect.promise(() => import("./DocBlocks.check.ts")),
@@ -31,8 +35,16 @@ export const docChecks = {
   )
 }
 
-/** A documentation law that contributes to the workspace ledger gate. */
-export type DocLaw = keyof typeof docChecks
+/**
+ * A documentation law that contributes to the workspace ledger gate.
+ *
+ * @category models
+ */
+export type DocLaw = keyof typeof docChecks | "doc-categories" | "doc-annotation-leads"
 
-/** The documentation laws that have package findings and a workspace ledger. */
-export const docLawNames: ReadonlyArray<DocLaw> = R.keys(docChecks)
+/**
+ * The documentation laws that have package findings and a workspace ledger.
+ *
+ * @category constants
+ */
+export const docLawNames: ReadonlyArray<DocLaw> = [...R.keys(docChecks), "doc-categories", "doc-annotation-leads"]

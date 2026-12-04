@@ -38,6 +38,7 @@ import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
+import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
@@ -559,6 +560,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCheckCommand(root),
       docsCommandsCommand(root),
       docsExamplesCommand,
+      docsFixCommand,
       docsGraphCommand,
       glossaryCommand,
       migrateGlossaryCommand,

@@ -1,7 +1,7 @@
 ---
 type: Capture
 title: "Better Auth request"
-description: "Benjamin's request for the provider-first Better Auth exploration, with the local checkout path abbreviated."
+description: "Benjamin's request for the provider-first Better Auth exploration, preserved verbatim."
 ---
 
 # Capture
@@ -11,7 +11,7 @@ description: "Benjamin's request for the provider-first Better Auth exploration,
 ```markdown
 # BetterAuth Plugins & features I want to enable.
 
-Bellow are the various [better-auth](https://better-auth.com/llms.txt) (cloned locally in `<references>/better-auth`) plugins & additions I want to make to our better-auth configuration. Many of these will require use to likely migrated current implementations of similar things or integrate more closely with.
+Bellow are the various [better-auth](https://better-auth.com/llms.txt) (cloned locally in `~/YeeBois/references/better-auth`) plugins & additions I want to make to our better-auth configuration. Many of these will require use to likely migrated current implementations of similar things or integrate more closely with.
 
 - [Two Factor](https://better-auth.com/docs/plugins/2fa)
 - [Username](https://better-auth.com/docs/plugins/username)
