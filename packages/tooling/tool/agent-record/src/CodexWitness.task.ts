@@ -58,10 +58,10 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         reason
       })
     )
-  return rebuildSessionPages(
+  return rebuildSessionPages({
     parts,
     unread,
-    (part) => {
+    readPage: (part) => {
       const text = readText(part)
       if (Str.endsWith(".codex-rollout.jsonl")(part.segment.file)) {
         if (O.isNone(text)) addUnread(part)("missing or unreadable Codex rollout, or invalid UTF-8")
@@ -84,7 +84,7 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         )
       return page
     },
-    (thread, evidence) => ({
+    sessionFields: (thread, evidence) => ({
       session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
       file: `${thread.id}.codex-state.json`,
       startedAt: thread.created_at_ms,
@@ -102,5 +102,5 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         route: unknown
       })
     })
-  )
+  })
 }

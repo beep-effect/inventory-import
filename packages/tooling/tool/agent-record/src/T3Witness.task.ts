@@ -41,10 +41,10 @@ const readPage = (part: TranscriptPart) =>
  */
 export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const unread = MutableList.make<WitnessUnread>()
-  return rebuildSessionPages(
+  return rebuildSessionPages({
     parts,
     unread,
-    (part) => {
+    readPage: (part) => {
       const page = O.filter(
         readPage(part),
         (value) =>
@@ -67,7 +67,7 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
       }
       return page
     },
-    (thread, evidence) => ({
+    sessionFields: (thread, evidence) => ({
       session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
       file: t3ThreadFile(thread.thread_id),
       startedAt: thread.created_at,
@@ -85,5 +85,5 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
         route: unknown
       })
     })
-  )
+  })
 }

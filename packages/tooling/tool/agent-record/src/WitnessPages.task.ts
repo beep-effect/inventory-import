@@ -34,12 +34,17 @@ type PageSession = Pick<
  *
  * @category getters
  */
-export const rebuildSessionPages = <Thread>(
-  parts: A.NonEmptyReadonlyArray<TranscriptPart>,
-  unread: MutableList.MutableList<WitnessUnread>,
-  readPage: (part: TranscriptPart) => O.Option<{ readonly thread: Thread }>,
-  sessionFields: (thread: Thread, evidence: A.NonEmptyReadonlyArray<Sha256>) => PageSession
-): DatedRows => {
+export const rebuildSessionPages = <Thread>({
+  parts,
+  unread,
+  readPage,
+  sessionFields
+}: {
+  readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
+  readonly unread: MutableList.MutableList<WitnessUnread>
+  readonly readPage: (part: TranscriptPart) => O.Option<{ readonly thread: Thread }>
+  readonly sessionFields: (thread: Thread, evidence: A.NonEmptyReadonlyArray<Sha256>) => PageSession
+}): DatedRows => {
   const first = A.headNonEmpty(parts).segment
   const pages = A.getSomes(
     A.map(parts, (part) => O.map(readPage(part), ({ thread }) => ({ thread, segment: part.segment })))
