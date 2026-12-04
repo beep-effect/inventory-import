@@ -10,11 +10,14 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { expect, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { Store, namedNode } from "oxigraph"
@@ -30,7 +33,11 @@ const modelFile = fileURLToPath(new URL("../../../.data/docs/model.json", import
 layer(NodeFileSystem.layer)("Built reference", (it) => {
   it.effect(
     "loads the JSON-LD of every generated page as a connected graph with no blank nodes",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      FileSystem.FileSystem
+    > {
       const fs = yield* FileSystem.FileSystem
       const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(S.decodeEffect(DocModelJson)))
       const publicModules = A.filter(model.modules, ({ public: published }) => published === true)
@@ -69,7 +76,11 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
 
   it.effect(
     "reads the Role module with JavaScript disabled in light, dark, and at 390 pixels",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Scope.Scope
+    > {
       const fs = yield* FileSystem.FileSystem
       const server = yield* Effect.acquireRelease(
         Effect.promise(() =>
@@ -100,7 +111,11 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
       ] as const
       const backgrounds = yield* Effect.forEach(
         variants,
-        Effect.fnUntraced(function* ({ name, colorScheme, viewport }: (typeof variants)[number]) {
+        Effect.fnUntraced(function* ({
+          name,
+          colorScheme,
+          viewport
+        }: (typeof variants)[number]): Effect.fn.Return<string, Cause.NoSuchElementError> {
           const page = yield* Effect.promise(() => browser.newPage({ javaScriptEnabled: false, viewport, colorScheme }))
           const response = yield* Effect.promise(() => page.goto(origin + path))
           expect(response?.status()).toBe(200)

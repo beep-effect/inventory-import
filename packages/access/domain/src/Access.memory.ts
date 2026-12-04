@@ -26,21 +26,30 @@ export {
    *
    * @category models
    */
-  AccessMemoryState /**
+  AccessMemoryState
+} from "./AccessState.memory.ts"
+export {
+  /**
    * How a membership row stands to a sign-in account
    *
    * @category models
-   */,
-  MembershipLink /**
+   */
+  MembershipLink
+} from "./AccessState.memory.ts"
+export {
+  /**
    * A sign-in account and its normalized lookup key
    *
    * @category models
-   */,
-  MemoryAccount /**
+   */
+  MemoryAccount
+} from "./AccessState.memory.ts"
+export {
+  /**
    * A membership row in the access twin
    *
    * @category models
-   */,
+   */
   MemoryMembership
 } from "./AccessState.memory.ts"
 export {

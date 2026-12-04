@@ -113,16 +113,22 @@ export type {
    *
    * @category models
    */
-  Opened /**
+  Opened
+}
+export type {
+  /**
    * A worksheet listed in the workbook XML
    *
    * @category models
-   */,
-  SheetEntry /**
+   */
+  SheetEntry
+}
+export type {
+  /**
    * Cached rendering information for a worksheet style
    *
    * @category models
-   */,
+   */
   StyleFormat
 }
 

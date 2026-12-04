@@ -252,9 +252,9 @@ const sourceChunksForTargets = ({
   sources,
   docsById
 }: {
-  fingerprints: ReadonlyArray<FingerprintSource>
-  sources: Readonly<Record<string, SourceReview>>
-  docsById: MutableHashMap.MutableHashMap<string, DocReviewTarget>
+  readonly fingerprints: ReadonlyArray<FingerprintSource>
+  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly docsById: MutableHashMap.MutableHashMap<string, DocReviewTarget>
 }) => {
   const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
   for (const record of fingerprints) {

@@ -388,27 +388,27 @@ export const inventory = Effect.gen(function* () {
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* Effect.transposeOption(
-    O.map(
-      docsHost,
-      Effect.fnUntraced(function* (hostname: string) {
-        const domain = yield* S.decodeEffect(
-          Hostname.check(
-            S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-              expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-            })
-          )
-        )(hostname)
-        return yield* Cloudflare.Website.StaticSite("Documentation", {
-          cwd: path.resolve(import.meta.dirname, "../../.."),
-          command: "bun run --cwd apps/docs build",
-          outdir: "apps/docs/dist",
-          compatibility: { date: "2026-11-01" },
-          assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
-          workersDev: false,
-          domain: { name: domain, zoneName: "beep-effect.com" },
-          env: { DOCS_PUBLIC_HOSTNAME: domain }
-        })
-      })
+    O.map(docsHost, (hostname) =>
+      S.decodeEffect(
+        Hostname.check(
+          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+          })
+        )
+      )(hostname).pipe(
+        Effect.flatMap((domain) =>
+          Cloudflare.Website.StaticSite("Documentation", {
+            cwd: path.resolve(import.meta.dirname, "../../.."),
+            command: "bun run --cwd apps/docs build",
+            outdir: "apps/docs/dist",
+            compatibility: { date: "2026-11-01" },
+            assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
+            workersDev: false,
+            domain: { name: domain, zoneName: "beep-effect.com" },
+            env: { DOCS_PUBLIC_HOSTNAME: domain }
+          })
+        )
+      )
     )
   )
 
