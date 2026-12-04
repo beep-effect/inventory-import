@@ -133,6 +133,8 @@
       "packages/tooling/tool/cli/tsconfig.json",
       "packages/tooling/tool/cli/tsconfig.test.json",
       "packages/foundation/ui-system/ui/tsconfig.json",
+      "packages/tooling/tool/doc-model/tsconfig.json",
+      "packages/tooling/tool/doc-model/tsconfig.test.json",
       "packages/usage/contract/tsconfig.json",
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",

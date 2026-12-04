@@ -15,7 +15,7 @@ import {
   DocModule,
   DocRange,
   DocSections
-} from "../src/commands/Docs/DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
 
 describe("DocModel generates only valid values", () => {
   it("DocRange generates only valid values", () => {

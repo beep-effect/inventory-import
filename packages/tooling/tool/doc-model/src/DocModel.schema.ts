@@ -36,8 +36,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $I } from "../../internal/identity.ts"
-import { KindEnding } from "../Laws/Kinds.schema.ts"
+import { $I } from "./internal/identity.ts"
+import { KindEnding } from "./KindEnding.schema.ts"
 
 /**
  * The role of an export in its module: the closed list of thirteen values.

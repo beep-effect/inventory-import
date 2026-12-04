@@ -17,8 +17,8 @@ import * as S from "effect/Schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import type { DocApi, DocModule } from "../src/commands/Docs/DocModel.schema.ts"
-import { DocLinkResolution, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
+import type { DocApi, DocModule } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const fakeSchema = `

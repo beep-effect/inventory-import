@@ -19,7 +19,7 @@
 import * as O from "effect/Option"
 
 import { KindGuide } from "./KindGuides.schema.ts"
-import type { KindEnding } from "./Kinds.schema.ts"
+import type { KindEnding } from "@beep/doc-model/KindEnding.schema"
 
 // The laws that hold every kind's file: its ending and layer (block-files) and who may import it (boundaries).
 const placed = ["block-files", "boundaries"] as const

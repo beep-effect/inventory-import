@@ -60,8 +60,8 @@ import type {
   DocSeeTag,
   DocTwin,
   DocTwinForm
-} from "./DocModel.schema.ts"
-import { DocCategory, DocLinkResolution } from "./DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
+import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 /**
  * What a file is read against: the repository's root, the file from it, its module's import path, whether its

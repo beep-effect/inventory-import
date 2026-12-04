@@ -16,7 +16,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import { DocLinkResolution, DocModel, DocModelJson, DocModuleKind } from "../src/commands/Docs/DocModel.schema.ts"
+import { DocLinkResolution, DocModel, DocModelJson, DocModuleKind } from "@beep/doc-model/DocModel.schema"
 import { kinds } from "../src/commands/Laws/Kinds.schema.ts"
 import fixture from "./fixtures/DocModel.fixture.json" with { type: "json" }
 

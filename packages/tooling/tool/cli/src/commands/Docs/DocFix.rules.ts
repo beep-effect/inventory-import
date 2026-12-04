@@ -24,7 +24,7 @@ import {
   removeRefusedTags,
   rewriteCategories
 } from "./DocBlock.rules.ts"
-import type { DocApi, DocRange } from "./DocModel.schema.ts"
+import type { DocApi, DocRange } from "@beep/doc-model/DocModel.schema"
 import { declarationDoc, isModuleBlock } from "./DocSource.rules.ts"
 
 interface Edit {

@@ -20,8 +20,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "./DocModel.schema.ts"
-import { DocLinkResolution } from "./DocModel.schema.ts"
+import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 /**
  * A link as its text writes it: the whole, the name it points at, and the display text after a bar or a space.

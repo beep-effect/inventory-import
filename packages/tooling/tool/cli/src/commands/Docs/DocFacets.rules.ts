@@ -44,7 +44,8 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
-import { KindEnding, endingOf } from "../Laws/Kinds.schema.ts"
+import { KindEnding } from "@beep/doc-model/KindEnding.schema"
+import { endingOf } from "../Laws/Kinds.schema.ts"
 import { readScopedBlock } from "./DocBlock.rules.ts"
 import type {
   DocAbout,
@@ -54,7 +55,7 @@ import type {
   DocModuleKind,
   DocOverload,
   DocOverloadForm
-} from "./DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
 
 /**
  * The kind of a file from its name: its ending when the registry of kinds knows it, `module` when it has no ending,

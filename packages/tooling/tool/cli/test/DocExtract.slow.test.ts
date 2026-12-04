@@ -19,7 +19,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import { DocModelJson } from "../src/commands/Docs/DocModel.schema.ts"
+import { DocModelJson } from "@beep/doc-model/DocModel.schema"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 

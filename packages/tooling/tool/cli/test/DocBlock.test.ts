@@ -15,7 +15,7 @@ import { Project } from "ts-morph"
 
 import { blockLines, fenceStretches, readBlock } from "../src/commands/Docs/DocBlock.rules.ts"
 import { isUrlTarget, linkResolver, writtenLink, writtenLinks } from "../src/commands/Docs/DocLinks.rules.ts"
-import { DocLinkResolution } from "../src/commands/Docs/DocModel.schema.ts"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 import { readSource, unresolvedLink } from "../src/commands/Docs/DocSource.rules.ts"
 
 const block = (lines: ReadonlyArray<string>): string =>

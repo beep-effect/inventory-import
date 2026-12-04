@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 import { Project } from "ts-morph"
 
 import { linkResolver } from "../src/commands/Docs/DocLinks.rules.ts"
-import type { DocLink, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
+import type { DocLink, DocModel } from "@beep/doc-model/DocModel.schema"
 import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
 import { docBlocks } from "../src/commands/Laws/DocBlocks.check.ts"
 import { docLayout } from "../src/commands/Laws/DocLayout.check.ts"

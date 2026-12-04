@@ -7,7 +7,7 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import { DocSource, DocTwin } from "../Docs/DocModel.schema.ts"
+import { DocSource, DocTwin } from "@beep/doc-model/DocModel.schema"
 
 /** A finding names its file, its character offset and the repair its reader can make. */
 export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol }>()(

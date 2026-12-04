@@ -11,8 +11,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { blockLines, docWords, rewriteCategories } from "../Docs/DocBlock.rules.ts"
-import type { DocApi } from "../Docs/DocModel.schema.ts"
-import { DocCategory } from "../Docs/DocModel.schema.ts"
+import type { DocApi } from "@beep/doc-model/DocModel.schema"
+import { DocCategory } from "@beep/doc-model/DocModel.schema"
 
 /**
  * The separately held counts for the category of an export.

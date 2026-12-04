@@ -29,8 +29,8 @@ import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
-import type { DocApi, DocLink } from "./DocModel.schema.ts"
-import { DocLinkResolution, DocModel, DocModelJson } from "./DocModel.schema.ts"
+import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel, DocModelJson } from "@beep/doc-model/DocModel.schema"
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
