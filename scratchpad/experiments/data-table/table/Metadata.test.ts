@@ -274,10 +274,19 @@ describe("the catalog's StoredItem", () => {
   it("is refused in four places with no value types and nothing left out", () => {
     const result = Metadata.fromSchema(StoredItem, ValueTypes.empty, { primaryKey: "id", titleProperty: "name" })
     expect(refusals(result)).toEqual([
-      { path: ["unitCost"], reason: { _tag: "UnknownDeclaration", identifier: O.some("UnitCost") } },
+      {
+        path: ["unitCost"],
+        reason: { _tag: "UnknownDeclaration", identifier: O.some("@inventory/catalog-contract/UnitCost") }
+      },
       { path: ["stocking"], reason: { _tag: "MixedUnion", members: 3 } },
-      { path: ["firstReceivedOn"], reason: { _tag: "UnknownDeclaration", identifier: O.some("DayFromYear1000") } },
-      { path: ["vendors", "[]", "unitCost"], reason: { _tag: "UnknownDeclaration", identifier: O.some("UnitCost") } }
+      {
+        path: ["firstReceivedOn"],
+        reason: { _tag: "UnknownDeclaration", identifier: O.some("@inventory/catalog-contract/IsoDate") }
+      },
+      {
+        path: ["vendors", "[]", "unitCost"],
+        reason: { _tag: "UnknownDeclaration", identifier: O.some("@inventory/catalog-contract/UnitCost") }
+      }
     ])
   })
 
@@ -287,7 +296,7 @@ describe("the catalog's StoredItem", () => {
 
   it("derives seventeen properties with the catalog's value types and stocking left out", () => {
     expect(R.size(metadata.objectType.properties)).toBe(17)
-    expect(metadata.objectType.apiName).toBe("StoredItem")
+    expect(metadata.objectType.apiName).toBe("@inventory/catalog-contract/StoredItem")
     expect(metadata.objectType.displayName).toBe("Stored item")
   })
 
@@ -317,7 +326,7 @@ describe("the catalog's StoredItem", () => {
   it("names the cost and the day by their value types", () => {
     expect([property("unitCost").dataType.type, property("unitCost").valueTypeApiName]).toEqual([
       "Decimal",
-      O.some("UnitCost")
+      O.some("@inventory/catalog-contract/UnitCost")
     ])
     expect([
       property("firstReceivedOn").dataType.type,

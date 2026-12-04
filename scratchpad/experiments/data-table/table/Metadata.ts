@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
 
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
@@ -346,7 +347,8 @@ export class Metadata<Row> {
       O.flatMap(({ primaryKey, titleProperty }) =>
         ObjectType.makeOption({
           apiName,
-          displayName: defaultLabel(apiName),
+          // An identifier is `<package>/<Name>`: its last part names the row.
+          displayName: defaultLabel(pipe(apiName, Str.split("/"), A.lastNonEmpty)),
           primaryKey,
           titleProperty,
           properties

@@ -12,7 +12,7 @@ import { Day } from "../core/Value/Value.model.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
 
 /**
- * The catalog's cost: an exact decimal, matched by its identifier `UnitCost`.
+ * The catalog's cost: an exact decimal, matched by its identifier `@inventory/catalog-contract/UnitCost`.
  *
  * @category data
  */
