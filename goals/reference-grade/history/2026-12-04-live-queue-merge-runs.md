@@ -17,5 +17,19 @@ GitHub's pull request timelines show both entries added to queue `MQ_kwDOVzcdFM4
 GitHub advanced `main` to the second commit in one push. The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47279099966)
 passed. This is one of the twenty consecutive green pushes required by the spec. The
 [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47280446883) then advanced `reference`
-to the same commit, which the remote ref readback confirmed. The two temporary fixtures still need independent green
-checks before their queue refusal can be measured.
+to the same commit, which the remote ref readback confirmed.
+
+## Second main push in the streak
+
+The next push advanced `main` to `a01d2375cfc603c48c71d26d17bfc9ba55af11fc` in one update. The
+comparison with `63467f26d5b78d612fc5a41a309ff8fc7c27078a` shows three PR merge commits. The timeline for each
+shows a queue removal with reason `merged` and a merge at the commit the group checked.
+
+| Pull request | Merge commit | Merge-group CI |
+| --- | --- | --- |
+| [#1026](https://github.com/beep-effect/inventory-import/pull/1026) | `c2015369925dc197917cd5e18bf5f75b25a1fea4` | [47282835302](https://github.com/beep-effect/inventory-import/actions/runs/47282835302) passed |
+| [#1027](https://github.com/beep-effect/inventory-import/pull/1027) | `d932fa7c1ea592c97fc40ce233bd93bc48150883` | [47282910135](https://github.com/beep-effect/inventory-import/actions/runs/47282910135) passed |
+| [#1030](https://github.com/beep-effect/inventory-import/pull/1030) | `a01d2375cfc603c48c71d26d17bfc9ba55af11fc` | [47282911515](https://github.com/beep-effect/inventory-import/actions/runs/47282911515) passed |
+
+The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286855232) was still in progress
+when these entries were verified. The verified streak still contains one push.
