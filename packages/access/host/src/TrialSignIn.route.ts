@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -151,12 +152,18 @@ export const trialSignIn = (input: {
               ["prairie-directory", "org_prairie"]
             )
           )
-          yield* Effect.forEach(pending.rows, ({ id }) => applyDirectoryIntent({ pool, bindingId: id }), {
-            discard: true,
-            concurrency: 1
-          })
+          const receipts = yield* Effect.forEach(
+            pending.rows,
+            ({ id }) => Effect.exit(applyDirectoryIntent({ pool, bindingId: id })),
+            {
+              concurrency: 1
+            }
+          )
+          return A.every(receipts, Exit.isSuccess)
         }).pipe(Effect.provideContext(services), Effect.exit)
-        return Exit.isSuccess(applied) ? response : new Response(null, { status: 503, headers: { "retry-after": "1" } })
+        return Exit.isSuccess(applied) && applied.value
+          ? response
+          : new Response(null, { status: 503, headers: { "retry-after": "1" } })
       }, Effect.scoped)
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
       return BetterAuth.of({ publicOrigin, handle, session })

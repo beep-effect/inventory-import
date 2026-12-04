@@ -53,7 +53,13 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
     Effect.result,
     Effect.forkScoped
   )
-  const initial = yield* Queue.take(frames)
+  const initial = yield* Effect.raceFirst(
+    Queue.take(frames),
+    Fiber.join(watching).pipe(
+      Effect.flatMap(Effect.fromResult),
+      Effect.andThen(Effect.die(new Error("The review subscription ended before its first frame.")))
+    )
+  )
   expect(initial).toMatchObject({ state: { status: "Open", organizationId: "org_prairie" } })
   return {
     assertClosed: Effect.gen(function* () {

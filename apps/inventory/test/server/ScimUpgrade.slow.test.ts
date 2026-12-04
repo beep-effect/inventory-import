@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url"
+
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -94,10 +96,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const fs = yield* FileSystem.FileSystem
       const migration = yield* fs
         .readFileString(
-          new URL(
-            "../../../../packages/infra/auth-integration/postgres/20261204000000_trial/migration.sql",
-            import.meta.url
-          ).pathname
+          fileURLToPath(
+            new URL(
+              "../../../../packages/infra/auth-integration/postgres/20261204000000_trial/migration.sql",
+              import.meta.url
+            )
+          )
         )
         .pipe(Effect.orDie)
       // Drizzle follows its loader's table order. Compare every statement including duplicates, then run

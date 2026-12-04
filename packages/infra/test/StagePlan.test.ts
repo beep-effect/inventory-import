@@ -391,7 +391,7 @@ describe("the plan of a stage", () => {
     const refused = kindOf("live_ben")
     assertFailure(refused, UnknownStage.make({ stage: "live_ben" }))
     expect(refused.failure.message).toBe(
-      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, auth-integration, pr-<number>, test_<user> or dev_<user>.'
+      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, auth-access, auth-integration, pr-<number>, test_<user> or dev_<user>.'
     )
   })
 

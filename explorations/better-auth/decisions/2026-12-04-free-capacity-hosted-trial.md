@@ -12,6 +12,8 @@ options:
 recommended: "Existing free capacity"
 answer: "Existing free capacity"
 decides: goals/auth-provider-foundations#6
+superseded_by:
+  - "explorations/better-auth/decisions/2026-12-04-allow-metered-access-trial#zero incremental spend for the access trial"
 ---
 
 # Use existing free capacity for the hosted trial

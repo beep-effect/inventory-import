@@ -11,6 +11,8 @@ options:
 recommended: "Test access first"
 answer: "Test access first"
 decides: goals/auth-provider-foundations#6
+superseded_by:
+  - "explorations/better-auth/decisions/2026-12-04-allow-metered-access-trial#zero incremental spend for the access trial"
 ---
 
 # Test access on a dedicated Worker address before email delivery

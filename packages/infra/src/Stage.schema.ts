@@ -877,7 +877,7 @@ export declare namespace AuthIntegrationPlan {
 }
 
 /**
- * The isolated access trial uses a Worker address and the same empty roster as the email trial.
+ * The isolated access trial on workers.dev.
  *
  * @category models
  */
@@ -892,7 +892,7 @@ export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: u
 ) {}
 
 /**
- * The access trial's serialized plan.
+ * The isolated access trial on workers.dev.
  *
  * @category models
  */
