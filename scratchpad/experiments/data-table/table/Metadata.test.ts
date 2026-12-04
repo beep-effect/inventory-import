@@ -17,6 +17,7 @@ import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { Day } from "../core/Value/Value.model.ts"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../source/ScratchItems.query.ts"
+import type { DeriveOptions } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
 import { ValueType, ValueTypes } from "./ValueType.ts"
@@ -221,19 +222,17 @@ describe("the adapter's refusals", () => {
   })
 
   it("refuses a title the schema has no field of at the title, not as the key's type", () => {
-    // The row's type has a getter the schema has no field of, so the title compiles and only the run time refuses it.
-    class Thing extends S.Opaque<Thing, { readonly brand: unique symbol }>()(S.Struct({ k: S.String, n: S.Int })) {
-      // @effect-diagnostics-next-line schemaOpaqueInstanceMember:off
-      get loud(): string {
-        return this.k
-      }
-    }
-    expect(
-      refusals(Metadata.fromSchema(Thing, ValueTypes.empty, { primaryKey: "k", titleProperty: "loud" }))
-    ).toEqual([{ path: ["loud"], reason: { _tag: "NotAField" } }])
-    expect(refusals(Metadata.fromSchema(Thing, ValueTypes.empty, { primaryKey: "loud", titleProperty: "k" }))).toEqual(
-      [{ path: ["loud"], reason: { _tag: "NotAField" } }]
-    )
+    // A row's type can hold a name its schema has no field of (an Opaque class's getter, which the checker's Effect
+    // diagnostic refuses): the cast stands in for such a name, which compiles and only the run time can refuse.
+    const Thing = S.Struct({ k: S.String, n: S.Int })
+    const named = (primaryKey: string, titleProperty: string) =>
+      ({ primaryKey, titleProperty }) as unknown as DeriveOptions<typeof Thing.Type, never>
+    expect(refusals(Metadata.fromSchema(Thing, ValueTypes.empty, named("k", "loud")))).toEqual([
+      { path: ["loud"], reason: { _tag: "NotAField" } }
+    ])
+    expect(refusals(Metadata.fromSchema(Thing, ValueTypes.empty, named("loud", "k")))).toEqual([
+      { path: ["loud"], reason: { _tag: "NotAField" } }
+    ])
   })
 
   it.each([
