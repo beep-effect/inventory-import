@@ -84,9 +84,12 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
  * **Example** (Locating a thrown exception in source)
  *
  * ```ts
+ * import { LawRead } from "./budget.ts"
  * import { readThrow } from "./throwCode.ts"
  *
- * readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // => [{ line: 1, form: "Throw", inExample: false }]
+ * const report = readThrow({ file: "Root.ts", source: 'throw new Error("no root")' })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, form: "Throw", inExample: false }]
  * ```
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>

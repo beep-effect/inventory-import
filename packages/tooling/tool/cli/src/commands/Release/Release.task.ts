@@ -140,9 +140,11 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  * **Example** (Starting a new minor version at patch zero)
  *
  * ```ts
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
  * import { next } from "./Release.task.ts"
  *
- * next({ kind: "minor", from: { major: 0, minor: 6, patch: 1 } }) // => { major: 0, minor: 7, patch: 0 }
+ * const from = computedVersion({ major: 0, minor: 6, patch: 1 })
+ * next({ kind: "minor", from }) // => computedVersion({ major: 0, minor: 7, patch: 0 })
  * ```
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>

@@ -33,9 +33,10 @@ export const patchRunLimit = Duration.minutes(5)
  * ```ts
  * import * as O from "effect/Option"
  * import { PatchRunResult } from "./PatchMutants.schema.ts"
+ * import { VitestReport } from "./Mutants.schema.ts"
  * import { resultOf } from "./PatchMutants.rules.ts"
  *
- * resultOf({ testResults: [] }) // => O.some(PatchRunResult.make({ failed: 0, passed: 0 }))
+ * resultOf(VitestReport.make({ testResults: [] })) // => O.some(PatchRunResult.make({ failed: 0, passed: 0 }))
  * ```
  */
 export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
@@ -122,9 +123,10 @@ export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchM
  * **Example** (Recognizing a passing mutation baseline)
  *
  * ```ts
+ * import { PatchRunResult } from "./PatchMutants.schema.ts"
  * import { baselinePasses } from "./PatchMutants.rules.ts"
  *
- * baselinePasses({ failed: 0, passed: 4 }) // => true
+ * baselinePasses(PatchRunResult.make({ failed: 0, passed: 4 })) // => true
  * ```
  */
 export const baselinePasses = ({ failed, passed }: PatchRunResult): boolean => failed === 0 && passed > 0

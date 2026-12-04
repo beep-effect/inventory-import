@@ -683,9 +683,12 @@ export const readStatements = <Form>(input: {
  * **Example** (Locating a catch clause in an atoms module)
  *
  * ```ts
+ * import { LawRead } from "./budget.ts"
  * import { readTry } from "./tryCode.ts"
  *
- * readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // => [{ line: 1, form: "Catch", inExample: false }]
+ * const report = readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, form: "Catch", inExample: false }]
  * ```
  */
 export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>

@@ -297,7 +297,8 @@ fixtures("docs loop through public command", (spec) => {
           const run = loop()
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
-          expect(yield* Ref.get(calls)).toBe(4)
+          const callsAfterDecline = yield* Ref.get(calls)
+          expect(callsAfterDecline).toBe(4)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -419,15 +420,21 @@ fixtures("docs loop through public command", (spec) => {
           yield* Ref.set(phase, "ApplyOnly")
           const applyOnly = loop("--apply-only")
           yield* applyOnly
-          expect(yield* git("rev-parse", "HEAD")).toBe(localBase)
-          expect(yield* git("branch", "--show-current")).toBe("")
-          expect(yield* git("diff", "--cached", "--name-only")).toBe("")
-          expect(yield* repo.text(repo.join(repo.root, first))).toBe(now)
-          expect(yield* Ref.get(github.created)).toHaveLength(1)
+          const headAfterApply = yield* git("rev-parse", "HEAD")
+          expect(headAfterApply).toBe(localBase)
+          const branchAfterApply = yield* git("branch", "--show-current")
+          expect(branchAfterApply).toBe("")
+          const stagedAfterApply = yield* git("diff", "--cached", "--name-only")
+          expect(stagedAfterApply).toBe("")
+          const textAfterApply = yield* repo.text(repo.join(repo.root, first))
+          expect(textAfterApply).toBe(now)
+          const createdAfterApply = yield* Ref.get(github.created)
+          expect(createdAfterApply).toHaveLength(1)
           const reviewedLocally = yield* Ref.get(calls)
           expect(reviewedLocally).toBeGreaterThan(afterRepeat)
           yield* applyOnly
-          expect(yield* Ref.get(calls)).toBe(reviewedLocally)
+          const callsAfterSecondApply = yield* Ref.get(calls)
+          expect(callsAfterSecondApply).toBe(reviewedLocally)
         })
       ),
     30_000

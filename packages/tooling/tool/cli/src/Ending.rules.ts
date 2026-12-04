@@ -50,7 +50,8 @@ const alreadySaid = (error: unknown): boolean =>
  * import { RepoError } from "./Cli.errors.ts"
  * import { endingText } from "./Ending.rules.ts"
  *
- * endingText(Cause.fail(RepoError.make({ path: "a.json", message: "a.json could not be read" }))) // => O.some("a.json could not be read")
+ * const failure = RepoError.make({ path: "a.json", message: "a.json could not be read" })
+ * failure.pipe(Cause.fail, endingText) // => O.some("a.json could not be read")
  * ```
  */
 export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {

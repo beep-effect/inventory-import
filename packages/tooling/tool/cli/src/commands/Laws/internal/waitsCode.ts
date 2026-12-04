@@ -153,9 +153,12 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * **Example** (Locating an elapsed-time wait in a test)
  *
  * ```ts
+ * import { LawRead } from "./budget.ts"
  * import { readWaits } from "./waitsCode.ts"
  *
- * readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // => [{ line: 1, kind: "Sleep" }]
+ * const report = readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, kind: "Sleep" }]
  * ```
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {

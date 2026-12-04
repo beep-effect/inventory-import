@@ -463,9 +463,12 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
  * **Example** (Finding an event prop whose value is not a function)
  *
  * ```ts
+ * import { LawRead } from "./budget.ts"
  * import { readEventProps } from "./eventPropsCode.ts"
  *
- * readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // => [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
+ * const report = readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
  * ```
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {

@@ -390,9 +390,12 @@ export const namesFaultsOf = (input: {
  * **Example** (Locating a component declaration in source)
  *
  * ```ts
+ * import { LawRead } from "./budget.ts"
  * import { readComponentNames } from "./componentNamesCode.ts"
  *
- * readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // => [{ _tag: "Named", line: 1, component: "Row", fault: "Prefix" }]
+ * const report = readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ _tag: "Named", line: 1, component: "Row", fault: "Prefix" }]
  * ```
  */
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {

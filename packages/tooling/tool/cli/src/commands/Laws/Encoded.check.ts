@@ -219,9 +219,11 @@ interface Written {
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
  * import { driftTest } from "./Encoded.check.ts"
  *
- * O.exists(driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]), (text) => text.includes("M0.Sku.Encoded")) // => true
+ * O.exists(driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]), Str.includes("M0.Sku.Encoded")) // => true
  * ```
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {

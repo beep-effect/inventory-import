@@ -70,7 +70,8 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  * import * as S from "effect/Schema"
  * import { GovernsLine } from "./Comments.schema.ts"
  *
- * S.decodeUnknownSync(GovernsLine)("src/a.ts#make").declaration // => O.some("make")
+ * const entry = S.decodeOption(GovernsLine)("src/a.ts#make")
+ * O.flatMap(entry, (line) => line.declaration) // => O.some("make")
  * ```
  *
  * @category models
