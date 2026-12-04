@@ -18,7 +18,7 @@ import * as Str from "effect/String"
 import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
+import { ProposalReading, proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -228,10 +228,8 @@ describe("items_messy.csv", () => {
       ])
       const expectedSome7 = O.flatMap(A.head(rowOf(undone, 18).problems), (p) => p.proposal)
       assertTrue(O.isSome(expectedSome7), "expected O.flatMap(A.head(rowOf(undone, 18).problems), (p) => p.proposal)")
-      expect(expectedSome7.value).toMatchObject({
-        to: "BX",
-        reading: { _tag: "Form" }
-      })
+      expect(expectedSome7.value.to).toBe("BX")
+      expect(ProposalReading.guards.Form(expectedSome7.value.reading)).toBe(true)
     })
   )
 

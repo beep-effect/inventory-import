@@ -44,6 +44,7 @@ import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Sugges
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -760,7 +761,18 @@ describe("suggestions, over the twins", () => {
         assertTrue(ProposalEvidence.guards.NameOtherWords(forRow.basis))
         expect(forRow.basis.row).toBe(5)
         expect(after.rowDetails).toMatchObject([
-          { id: "row-5", proposals: [{ reading: { _tag: "Suggested", suggestionId: forRow.id }, basis: forRow.basis }] }
+          {
+            id: "row-5",
+            proposals: [
+              {
+                reading: ProposalReading.cases.Suggested.make({
+                  suggestionId: forRow.id,
+                  confidence: forRow.confidence
+                }),
+                basis: forRow.basis
+              }
+            ]
+          }
         ])
         expect(after.progress.ready).toBe(view.progress.ready)
         const activity = yield* said("Asked for suggestions")

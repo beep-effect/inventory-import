@@ -127,8 +127,9 @@ it.effect(
       flags: "",
       madeOn: 0
     }
-    const wire: ActCounted.Event.Encoded = { ...fields, _tag: "ActCounted", row: "row-2", holds: 0 }
-    const ordinary = ActCounted.Event.make({ ...fields, row: RowKey.make(wire.row), holds: O.none() })
+    const row = "row-2"
+    const ordinary = ActCounted.Event.make({ ...fields, row: RowKey.make(row), holds: O.none() })
+    const wire: ActCounted.Event.Encoded = { ...Struct.pick(ordinary, ["_tag"]), ...fields, row, holds: 0 }
     const redo = ActCounted.Event.make({ ...ordinary, redoes: O.some(1) })
     yield* codec.decoding().succeedEffect(wire, ordinary)
     yield* codec.decoding().succeedEffect({ ...wire, redoes: undefined }, ordinary)
@@ -144,7 +145,7 @@ it.effect(
     const asserts = new TestSchema.Asserts(GroupCounted.Event)
     const ordinary = GroupCounted.Event.make({ change: 2, step: "press", rows: 2, label: "Group", by: "ana", top: 2 })
     const wire: GroupCounted.Event.Encoded = {
-      _tag: "GroupCounted",
+      ...Struct.pick(ordinary, ["_tag"]),
       change: 2,
       step: "press",
       rows: 2,

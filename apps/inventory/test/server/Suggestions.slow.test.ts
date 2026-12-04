@@ -25,6 +25,7 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -90,7 +91,15 @@ layer(TypedApp)("suggestions for an import", (it) => {
       expect(view.suggestions).toEqual(first.suggestions)
       const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "Name" && one.rowId === "row-7"))
       expect(view.rowDetails).toMatchObject([
-        { id: "row-7", proposals: [{ reading: { _tag: "Suggested", suggestionId: forRow.id }, basis: forRow.basis }] }
+        {
+          id: "row-7",
+          proposals: [
+            {
+              reading: ProposalReading.cases.Suggested.make({ suggestionId: forRow.id, confidence: forRow.confidence }),
+              basis: forRow.basis
+            }
+          ]
+        }
       ])
       // No row moved: the counts are the ones the file was staged with.
       expect(view.progress).toEqual(staged.progress)

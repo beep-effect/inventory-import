@@ -323,17 +323,19 @@ describe("a table assistant command", () => {
       yield* asserts.decoding().succeedEffect(note, present)
       yield* asserts.encoding().succeedEffect(absent, noNote)
       yield* asserts.encoding().succeedEffect(present, note)
-      const modelSchema = S.Struct({
-        changes: S.Array(ViewChange).check(S.isMaxLength(12)),
-        cannot: Text(300).annotateKey({
-          description:
-            "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
+      const modelDocument = S.toJsonSchemaDocument(
+        S.Struct({
+          changes: S.Array(ViewChange).check(S.isMaxLength(12)),
+          cannot: Text(300).annotateKey({
+            description:
+              "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
+          })
+        }).annotate({
+          identifier: "@inventory/catalog-contract/ViewCommand",
+          description: "The changes to make to the table's view, and what was asked that they cannot do"
         })
-      }).annotate({
-        identifier: "@inventory/catalog-contract/ViewCommand",
-        description: "The changes to make to the table's view, and what was asked that they cannot do"
-      })
-      expect(S.toJsonSchemaDocument(ViewCommand)).toEqual(S.toJsonSchemaDocument(modelSchema))
+      )
+      expect(S.toJsonSchemaDocument(ViewCommand)).toEqual(modelDocument)
     })
   )
 

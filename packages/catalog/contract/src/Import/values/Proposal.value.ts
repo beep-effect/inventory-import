@@ -19,7 +19,7 @@ import { ProblemKindId } from "./ProblemKindId.value.ts"
 import { ProposalEvidence } from "./ProposalEvidence.value.ts"
 import { ProposalGroupKey } from "./ProposalGroup.value.ts"
 
-const ProposalWire = S.Struct({
+const proposalWireFields = {
   field: Field.annotateKey({ description: "The field the suggestion would change" }),
   kind: ProblemKindId.annotateKey({ description: "The kind of problem the change would settle" }),
   to: S.String.annotateKey({ description: "The value proposed for the field" }),
@@ -43,13 +43,9 @@ const ProposalWire = S.Struct({
     S.annotateKey({ description: "Choice targets in order, when the choices affect different fields" })
   ),
   group: ProposalGroupKey.annotateKey({ description: "Which changes a single acceptance can settle" })
-})
-
-const picks = {
-  alternatives: ProposalWire.fields.alternatives,
-  labels: ProposalWire.fields.labels,
-  targets: ProposalWire.fields.targets
 }
+
+const picks = Struct.pick(proposalWireFields, ["alternatives", "labels", "targets"])
 
 /**
  * How a proposed change should be read.
@@ -159,11 +155,6 @@ const chooseReading = (fields: ReadingFields): ProposalReading => {
   return single && Confidence.is.Medium(fields.confidence) ? reading.Likely.make({}) : reading.Legacy.make(fields)
 }
 
-const ProposalData = S.Struct({
-  ...Struct.pick(ProposalWire.fields, ["field", "kind", "to", "by", "basis", "group"]),
-  reading: ProposalReading
-})
-
 /**
  * The review's Proposal record.
  *
@@ -174,9 +165,14 @@ const ProposalData = S.Struct({
  * @category models
  */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
-  ProposalWire.pipe(
+  S.Struct(proposalWireFields).pipe(
     S.decodeTo(
-      S.toType(ProposalData),
+      S.toType(
+        S.Struct({
+          ...Struct.pick(proposalWireFields, ["field", "kind", "to", "by", "basis", "group"]),
+          reading: ProposalReading
+        })
+      ),
       SchemaTransformation.transform({
         decode: ({ suggestionId, confidence, lossless, alternatives, labels, targets, ...data }) => ({
           ...data,

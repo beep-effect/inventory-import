@@ -22,6 +22,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { englishSuggestionAnswer, englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -156,11 +157,8 @@ describe("a stored suggestion", () => {
       const proposalOption = O.flatMap(A.head(row.problems), (problem) => problem.proposal)
       assertTrue(O.isSome(proposalOption), "expected proposal to be present")
       const proposal = proposalOption.value
-      expect(proposal).toMatchObject({
-        to: "Nylon Coil",
-        by: "Model",
-        reading: { _tag: "Suggested" }
-      })
+      expect(proposal).toMatchObject({ to: "Nylon Coil", by: "Model" })
+      expect(ProposalReading.guards.Suggested(proposal.reading)).toBe(true)
       // The counts are the ones the file had before anything was suggested.
       expect(waiting.review.counts).toEqual(blank.review.counts)
       const accepted = yield* sourceOf(stored, { "row-7": { accepted: ["name"] } })
