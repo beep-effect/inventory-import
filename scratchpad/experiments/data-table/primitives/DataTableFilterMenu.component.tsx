@@ -619,7 +619,10 @@ function FilterValueInput(props: FilterValueInputProps) {
       )
     }
 
-    return <TypedFilterValue {...props} />
+    // Made again for each field and each comparison: a value still waiting out the pause is dropped with its timer
+    // (its row would otherwise be written back with the field or comparison it was typed under), and another field
+    // starts with an empty box, as today's.
+    return <TypedFilterValue key={`${column.id}:${draft.operator}`} {...props} />
   }
 
   const kinds: { readonly [K in ConditionKind]: () => React.ReactNode } = {
@@ -635,14 +638,12 @@ function FilterValueInput(props: FilterValueInputProps) {
   return kinds[column.kind]()
 }
 
-// One typed value, filtering after today's pause; keyed by the column, so choosing another field starts with an
-// empty box, as today's.
+// One typed value, filtering after today's pause; keyed by its field and comparison where it is drawn.
 function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }: FilterValueInputProps) {
   const pause = useAtomValue(oneTimer(React.useId()))
   const isText = column.kind === "Text"
   return (
     <Input
-      key={column.id}
       id={inputId}
       type={isText ? "text" : "number"}
       aria-label={`${column.label} filter value`}
