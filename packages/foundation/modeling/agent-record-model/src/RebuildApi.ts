@@ -12,6 +12,7 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { Briefing } from "./Briefing.schema.ts"
 import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { EvidenceFile, RunName } from "./Ingest.schema.ts"
 import { CommitId, Merge } from "./Outcome.schema.ts"
@@ -95,13 +96,22 @@ export const rebuildGroup = HttpApiGroup.make("rebuild").add(
     error: [...errors, HttpApiError.NotFound]
   }),
   HttpApiEndpoint.get("current", "/rebuild/current", { success: WitnessGeneration, error: errors }),
+  HttpApiEndpoint.put("briefing", "/rebuild/briefing", {
+    query: { generation },
+    payload: Briefing,
+    error: [...errors, HttpApiError.Conflict]
+  }),
   HttpApiEndpoint.put("partition", "/rebuild/partition", {
     query: { generation, table: GenerationTable, partition, repository: S.optionalKey(RepositoryName) },
     payload: binary,
     error: [...errors, HttpApiError.Conflict]
   }),
   HttpApiEndpoint.put("publish", "/rebuild/current", {
-    query: { generation, previous: S.optionalKey(generation) },
+    query: {
+      generation,
+      previous: S.optionalKey(generation),
+      briefings: S.optionalKey(S.Literals(["Replace", "Retain"]))
+    },
     error: [...errors, HttpApiError.Conflict]
   })
 )

@@ -596,7 +596,7 @@ const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
 /** Whether a key opens a module: the manifest's own key opens no code anything imports. */
 const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
-  key !== "./package.json" && A.isReadonlyArrayNonEmpty(targetsOf(value))
+  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
 
 /**
  * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program

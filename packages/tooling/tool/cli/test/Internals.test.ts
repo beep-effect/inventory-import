@@ -149,6 +149,28 @@ describe("laws internals", () => {
   )
 
   it.effect(
+    "treats a manifest key that targets source code as a module export",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/runner/package.json": json({
+            name: "@t/runner",
+            bin: { runner: "./src/bin.main.ts" },
+            exports: { "./package.json": "./src/Serve.ts" }
+          }),
+          "packages/runner/src/bin.main.ts": 'import { serve } from "./Serve.ts"\nexport const main = serve\n',
+          "packages/runner/src/Serve.ts": "export const serve = 1\n"
+        },
+        report(only("unexported-public"))
+      )
+      expect(said.failed).toBe(true)
+      expect(printed(said)).toContain(
+        "err: unexported-public  packages/runner  packages/runner/src/bin.main.ts:1  outside internal/, and no key opens it"
+      )
+    })
+  )
+
+  it.effect(
     "each rule fails the check when selected on its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* Effect.forEach(
