@@ -176,16 +176,32 @@ export const everyTypeMetadata = Metadata.fromSchema(EveryTypeRow, everyTypeKit.
 
 const constant = (value: string) => O.some(PropertyOrConstant.cases.Constant.make({ value }))
 
-// Each parametric rule declared on one column, so every rule the port has for a type is reachable from some column:
-// a yes or no's words, labels, an affix, a custom and a standard unit, a currency, a duration, a pattern and a zone.
+// Every parametric rule each column's policy row admits, declared on it, so each type reaches all its formats (decision
+// thirteen-types-every-format-and-metric): a yes or no's words; on every number a currency, a custom and a standard
+// unit, an affix and a duration, and on the four whole types labels too (labels key whole numbers only); on days and
+// instants a pattern, and on instants a zone.
+const numberParameters = {
+  currency: constant("EUR"),
+  unit: constant("pcs"),
+  standardUnit: constant("kilogram"),
+  affix: O.some(Affix.make({ prefix: constant("#") })),
+  duration: O.some("Milliseconds" as const)
+}
+const wholeParameters = FormatParameters.make({
+  ...numberParameters,
+  labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" })
+})
+const fractionalParameters = FormatParameters.make(numberParameters)
+
 const everyTypeFormats = {
   flag: FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue: "On", valueIfFalse: "Off" })) }),
-  byte: FormatParameters.make({ labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" }) }),
-  short: FormatParameters.make({ affix: O.some(Affix.make({ prefix: constant("#") })) }),
-  integer: FormatParameters.make({ unit: constant("pcs") }),
-  long: FormatParameters.make({ duration: O.some("Milliseconds") }),
-  double: FormatParameters.make({ standardUnit: constant("kilogram") }),
-  decimal: FormatParameters.make({ currency: constant("EUR") }),
+  byte: wholeParameters,
+  short: wholeParameters,
+  integer: wholeParameters,
+  long: wholeParameters,
+  float: fractionalParameters,
+  double: fractionalParameters,
+  decimal: fractionalParameters,
   day: FormatParameters.make({ patterns: ["dd/MM/yyyy"] }),
   instant: FormatParameters.make({ patterns: ["yyyy-MM-dd HH:mm"], zone: constant("Asia/Tokyo") })
 }
@@ -218,7 +234,7 @@ export const everyTypeTable = Result.map(everyTypeMetadata, (metadata) =>
     .column("short", { label: "Short", formats: everyTypeFormats.short })
     .column("integer", { label: "Integer", formats: everyTypeFormats.integer })
     .column("long", { label: "Long", formats: everyTypeFormats.long })
-    .column("float", { label: "Float" })
+    .column("float", { label: "Float", formats: everyTypeFormats.float })
     .column("double", { label: "Double", formats: everyTypeFormats.double })
     .column("decimal", { label: "Decimal", formats: everyTypeFormats.decimal })
     .column("day", { label: "Date", formats: everyTypeFormats.day })

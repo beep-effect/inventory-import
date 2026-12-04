@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import { everyTypeTable } from "../EveryType.data.tsx"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
@@ -47,57 +48,31 @@ const numbers = [
   "Number.Ratio.PerMille",
   "Number.Ratio.BasisPoints"
 ]
-const instantIds = A.flatMap(
-  [
-    "DateFormatRelativeToNow",
-    "DateFormatDate",
-    "DateFormatYearAndMonth",
-    "DateFormatDateTime",
-    "DateFormatDateTimeShort",
-    "DateFormatTime",
-    "DateFormatIsoInstant",
-    "Pattern.yyyy-MM-dd HH:mm"
-  ],
-  (id) => [`Timestamp.${id}`, `Timestamp.${id}.Zone`]
-)
 
-// One row a data type: the "Every type" column of it and the ids its Format menu lists, with the parameters its
-// table declares (EveryType.data.tsx); a type that lists none says why.
-const matrix: ReadonlyArray<readonly [PropertyTypeKind, ReadonlyArray<string>]> = [
-  ["Boolean", ["Boolean.Words"]],
-  ["Byte", [...numbers, "Number.FixedValues"]],
-  ["Short", [...numbers, "Number.Affix"]],
-  ["Integer", [...numbers, "Number.CustomUnit"]],
-  ["Long", [...numbers, "Number.Duration.HumanReadable", "Number.Duration.Timecode"]],
-  ["Float", numbers],
-  ["Double", [...numbers, "Number.StandardUnit"]],
-  ["Decimal", [...numbers, "Number.Currency", "Number.Currency.Compact"]],
-  ["String", []],
-  [
-    "Date",
-    ["Date.DateFormatDate", "Date.DateFormatYearAndMonth", "Date.DateFormatRelativeToNow", "Date.Pattern.dd/MM/yyyy"]
-  ],
-  ["Timestamp", instantIds],
-  ["Array", []],
-  ["Struct", []]
-]
+const sameMembers = (listed: ReadonlyArray<string>, expected: ReadonlyArray<string>) =>
+  expect(A.sort(A.dedupe(listed), Str.Order)).toEqual(A.sort(A.dedupe(expected), Str.Order))
 
+const withheld: Readonly<Record<string, Readonly<Record<string, string>>>> = withheldKinds
+const withheldOf = (type: PropertyTypeKind): ReadonlyArray<string> => O.match(R.get(withheld, type), { onNone: () => [], onSome: R.keys })
+
+// One row a data type, read from the policy: the kinds of rule its row admits less those withheld (each named with
+// why in `withheldKinds`), every number format and every preset it admits. Nothing here restates the policy.
+const matrix: ReadonlyArray<PropertyTypeKind> = R.keys(allowedFormats)
 describe("each data type's format choices on the Every type table", () => {
   it("has one row for each of the thirteen data types, and a column of each", () => {
-    expect(A.map(matrix, ([type]) => type)).toEqual(R.keys(allowedFormats))
+    expect(matrix.length).toBe(13)
     expect(A.dedupe(A.map(columns, (column) => column.property.definition.dataType.type)).length).toBe(13)
   })
 
-  it.each(matrix)("%s lists its choices, each of a kind, number format and preset its policy row admits", (type, ids) => {
+  it.each(matrix)("%s lists every kind, number format and preset its policy row admits, and nothing else", (type) => {
     const listed = choicesOf(type)
-    expect(A.map(listed, (found) => found.id)).toEqual(ids)
-    expect(A.every(listed, (found) => A.contains(allowedFormats[type], found.rule.type))).toBe(true)
-    expect(
-      A.every(A.getSomes(A.map(listed, numberKind)), (kind) => A.some(allowedNumberFormats[type], (allowed) => allowed === kind))
-    ).toBe(true)
-    expect(
-      A.every(A.getSomes(A.map(listed, presetOf)), (preset) => A.some(allowedDatetimePresets[type], (allowed) => allowed === preset))
-    ).toBe(true)
+    const kinds: ReadonlyArray<string> = allowedFormats[type]
+    sameMembers(
+      A.map(listed, (found) => found.rule.type),
+      A.filter(kinds, (kind) => !A.contains(withheldOf(type), kind))
+    )
+    sameMembers(A.getSomes(A.map(listed, numberKind)), allowedNumberFormats[type])
+    sameMembers(A.getSomes(A.map(listed, presetOf)), allowedDatetimePresets[type])
   })
 
   it("reaches every number format, every preset and every rule kind but the one withheld, with why", () => {
