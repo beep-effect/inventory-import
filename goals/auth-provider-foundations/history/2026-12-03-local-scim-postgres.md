@@ -12,7 +12,7 @@ Better Auth and its SCIM plugin are pinned to 1.7.29. The trial uses the site's 
 
 ## Schema and database observations
 
-The checked-in PostgreSQL declarations come from the pinned Drizzle adapter's `createSchema` for these options, including the seven SCIM tables used by static connections. Drizzle Kit generates the SQL from those declarations. The trial applies it to an empty cluster, compares every resulting table and column to Better Auth's requested schema and runs Better Auth's migration planner against the live database. All 15 tables match, with zero missing columns or requested indexes and zero reported schema problems. The separate D1 migration check matches its snapshot and migrated database. Its auth-schema check reports the existing nullable member user ID used for historical attribution. [PostgreSQL declarations](../../../packages/access/host/src/TrialAuth.table.ts)
+The checked-in PostgreSQL declarations come from the pinned Drizzle adapter's `createSchema` for these options, including the seven SCIM tables used by static connections. Drizzle Kit generates the SQL from those declarations. The trial applies it to an empty cluster, compares every resulting table and column to Better Auth's requested schema and runs Better Auth's migration planner against the live database. All 15 tables match, with zero missing columns or requested indexes and zero reported schema problems. The separate D1 migration check matches its snapshot and migrated database. Its auth-schema check reports the existing nullable member user ID used for historical attribution. [PostgreSQL declarations](../../../packages/access/host/src/TrialSchema.config.ts)
 
 | Operation | HTTP result | Committed state |
 | --- | --- | --- |

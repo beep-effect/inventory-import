@@ -5,9 +5,7 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
-
-import { defineRelationsPart } from "drizzle-orm"
+import { defineRelationsPart, sql } from "drizzle-orm"
 import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
 
 import { Shipped } from "@beep/locale/LocaleTag"
@@ -25,7 +23,7 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: timestamp("createdAt").notNull(),
   updatedAt: timestamp("updatedAt")
-    .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+    .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull(),
   language: text("language", { enum: Shipped.literals }),
   timeZone: text("timeZone")
@@ -42,7 +40,7 @@ export const sessionColumns = () => ({
   token: text("token").notNull().unique(),
   createdAt: timestamp("createdAt").notNull(),
   updatedAt: timestamp("updatedAt")
-    .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+    .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull(),
   ipAddress: text("ipAddress"),
   userAgent: text("userAgent"),
@@ -82,7 +80,7 @@ export const account = pgTable(
     password: text("password"),
     createdAt: timestamp("createdAt").notNull(),
     updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
       .notNull()
   },
   (table) => [index("account_userId_idx").on(table.userId)]
@@ -102,7 +100,7 @@ export const verification = pgTable(
     expiresAt: timestamp("expiresAt").notNull(),
     createdAt: timestamp("createdAt").notNull(),
     updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
       .notNull()
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]

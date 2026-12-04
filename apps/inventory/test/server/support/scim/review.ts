@@ -5,6 +5,7 @@ import * as Fiber from "effect/Fiber"
 import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -23,7 +24,7 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   readonly http: HttpClient.HttpClient
   readonly cookie: string
   readonly editor: string
-}) {
+}): Effect.fn.Return<{ readonly assertClosed: Effect.Effect<void> }, unknown, Scope.Scope> {
   const server = yield* CatalogServerApi.clientHttp("http://model" + serverPathOf("catalog")).pipe(
     Effect.provideService(HttpClient.HttpClient, input.http)
   )

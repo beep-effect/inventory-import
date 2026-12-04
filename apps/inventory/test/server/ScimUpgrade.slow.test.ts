@@ -3,7 +3,8 @@ import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import type * as FileSystem from "effect/FileSystem"
+import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -18,6 +19,7 @@ import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
@@ -87,7 +89,17 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         { concurrency: 2 }
       )
       const ddl = yield* Effect.promise(() => generateMigration(empty, declared))
-      yield* Effect.promise(() => pool.query(A.join(ddl, "\n")))
+      const fs = yield* FileSystem.FileSystem
+      const migration = yield* fs
+        .readFileString(
+          new URL(
+            "../../../../packages/infra/auth-integration/postgres/20261204000000_trial/migration.sql",
+            import.meta.url
+          ).pathname
+        )
+        .pipe(Effect.orDie)
+      expect(migration).toBe(A.join([...ddl, directorySessionView + ";"], "\n--> statement-breakpoint\n") + "\n")
+      yield* Effect.promise(() => pool.query(migration))
       const shared = {
         access: AccessLive,
         database: D1.layer({ db: source }),
@@ -117,7 +129,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         ),
         (site) => site.dispose
       )
-      const signInAs = Effect.fnUntraced(function* (email: string) {
+      const signInAs = Effect.fnUntraced(function* (email: string): Effect.fn.Return<string, S.SchemaError> {
         const signed = yield* oldSite.serve(
           new Request(testOrigin + "/api/auth/sign-in/email", {
             method: "POST",
@@ -199,7 +211,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
 
       const db = trialDatabase(pool)
       const adapterOptions = trialAdapterOptions
-      const adapter = trialBrowserDatabase(pool, source)
+      const adapter = trialBrowserDatabase({ pool, binding: source })
       const guarded = trialDirectory(Effect.succeed(pool))
       const credential = SecureRandom.uuidV4Unsafe()
       yield* Effect.promise(() =>
@@ -219,7 +231,6 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const secret = Redacted.make(testSettings.BETTER_AUTH_SECRET)
       // The SCIM instance sees only sessions attached to a disabled directory link. The browser and
       // model use the full session table, including for an explicit account-wide sign-out.
-      yield* Effect.promise(() => pool.query(directorySessionView))
       const directoryDatabase = drizzleAdapter(db, directoryAdapterOptions)
       const authSettings = BetterAuthSettings.make({
         secret: O.some(secret),
@@ -252,14 +263,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         Effect.gen(function* () {
           const browser = Context.get(yield* Layer.build(browserAuth), BetterAuth)
           const directory = Context.get(yield* Layer.build(directoryAuth), BetterAuth)
-          return BetterAuth.of({
-            ...browser,
-            handle: Effect.fn("BetterAuth.handle")((request: Request) =>
-              Str.startsWith("/api/auth/scim/v2/")(new URL(request.url).pathname)
-                ? directory.handle(request)
-                : browser.handle(request)
-            )
-          })
+          const publicOrigin: BetterAuthShape["publicOrigin"] = browser.publicOrigin
+          const session: BetterAuthShape["session"] = browser.session
+          const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")((request: Request) =>
+            Str.startsWith("/api/auth/scim/v2/")(new URL(request.url).pathname)
+              ? directory.handle(request)
+              : browser.handle(request)
+          )
+          return BetterAuth.of({ publicOrigin, session, handle })
         })
       )
       const newSite = yield* Effect.acquireRelease(
@@ -447,7 +458,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
       )
       const interrupted = yield* Effect.exit(reconcile)
-      expect(interrupted._tag).toBe("Failure")
+      expect(Exit.isFailure(interrupted)).toBe(true)
       const removed = () =>
         Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()
@@ -514,7 +525,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         ),
         (site) => site.dispose
       )
-      const post = Effect.fnUntraced(function* (path: string, data: unknown) {
+      const post = Effect.fnUntraced(function* ({
+        path,
+        data
+      }: {
+        readonly path: string
+        readonly data: unknown
+      }): Effect.fn.Return<Response, S.SchemaError> {
         const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(data)
         return yield* trial.serve(
           new Request(testOrigin + "/api/auth/" + path, {
@@ -525,13 +542,16 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         )
       })
       const address = "dana@example-works.test"
-      const asked = yield* post("email-otp/send-verification-otp", { email: address, type: "sign-in" })
+      const asked = yield* post({ path: "email-otp/send-verification-otp", data: { email: address, type: "sign-in" } })
       expect(asked.status).toBe(200)
       const messages = yield* Context.get(mail, SyntheticMailbox).received
       expect(messages).toHaveLength(1)
       const [message] = messages
       assert.isDefined(message)
-      const redeemed = yield* post("sign-in/email-otp", { email: address, otp: Redacted.value(message.code) })
+      const redeemed = yield* post({
+        path: "sign-in/email-otp",
+        data: { email: address, otp: Redacted.value(message.code) }
+      })
       expect(redeemed.status).toBe(200)
       const signedInCookie = A.join(
         A.map(redeemed.headers.getSetCookie(), (line) => A.headNonEmpty(Str.split(line, ";"))),

@@ -18,8 +18,14 @@ import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCo
  *
  * @category constructors
  */
-export const emailSignInDelivery = (binding: SendEmail, from: string): SignInCodeDeliveryShape => ({
-  deliver: (message) =>
+export const emailSignInDelivery = ({
+  binding,
+  from
+}: {
+  readonly binding: SendEmail
+  readonly from: string
+}): SignInCodeDeliveryShape => {
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("CloudflareEmail.deliver")((message) =>
     Effect.tryPromise({
       try: () =>
         binding.send({
@@ -30,4 +36,6 @@ export const emailSignInDelivery = (binding: SendEmail, from: string): SignInCod
         }),
       catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
     }).pipe(Effect.asVoid)
-})
+  )
+  return { deliver }
+}

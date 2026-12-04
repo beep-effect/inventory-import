@@ -25,6 +25,7 @@ import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { D1 } from "@beep/d1/D1"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -74,12 +75,12 @@ export const trialSignIn = (input: {
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
-      const make = (pool: Pool, directory: boolean) =>
+      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) =>
         BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
           const rules = authOptions({
             database: directory
               ? drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)
-              : trialBrowserDatabase(pool, input.d1),
+              : trialBrowserDatabase({ pool, binding: input.d1 }),
             secret: resolved.secret,
             baseURL: resolved.baseURL,
             secureCookies: resolved.secureCookies,
@@ -107,8 +108,8 @@ export const trialSignIn = (input: {
           ])
           return { ...rules, plugins: [...rules.plugins, { ...plugin, schema }, directoryRecords] }
         })
-      const authFor = (pool: Pool, directory: boolean) =>
-        Layer.build(make(pool, directory)).pipe(
+      const authFor = (target: Parameters<typeof make>[0]) =>
+        Layer.build(make(target)).pipe(
           Effect.map((context) => Context.get(context, BetterAuth)),
           Effect.mapError(() =>
             BetterAuthError.make({
@@ -117,17 +118,21 @@ export const trialSignIn = (input: {
             })
           )
         )
-      const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (headers: Headers) {
+      const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
+        headers: Headers
+      ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
         const pool = yield* input.connection
-        const browser = yield* authFor(pool, false)
+        const browser = yield* authFor({ pool, directory: false })
         return yield* browser.session(headers)
       }, Effect.scoped)
-      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (request: Request) {
+      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
+        request: Request
+      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
         const path = new URL(request.url).pathname
         const directory = Str.startsWith("/api/auth/scim/v2/")(path)
         if (!directory && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
         const pool = yield* input.connection
-        const auth = yield* authFor(pool, directory)
+        const auth = yield* authFor({ pool, directory })
         const response = yield* auth.handle(request)
         if (!directory || !response.ok || request.method === "GET" || request.method === "HEAD") return response
         const applied = yield* Effect.gen(function* () {
@@ -144,6 +149,7 @@ export const trialSignIn = (input: {
         }).pipe(Effect.provideContext(services), Effect.exit)
         return Exit.isSuccess(applied) ? response : new Response(null, { status: 503, headers: { "retry-after": "1" } })
       }, Effect.scoped)
-      return BetterAuth.of({ publicOrigin: O.map(settings.publicUrl, (url) => url.origin), handle, session })
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+      return BetterAuth.of({ publicOrigin, handle, session })
     })
   )

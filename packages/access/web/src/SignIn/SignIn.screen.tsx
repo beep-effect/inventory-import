@@ -225,7 +225,7 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
-          {current === "SignIn" && O.exists(props.features, (features) => features.emailCode === true) ? (
+          {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
             <EmailCodeSignIn />
           ) : null}
         </CardContent>

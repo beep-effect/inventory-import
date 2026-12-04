@@ -466,6 +466,7 @@ layer(
     stage: "auth-integration",
     env: {
       AUTH_INTEGRATION_ZONE: "example.test",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
       AUTH_INTEGRATION_MAILBOX: "recipient@example.test",
       AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential"
     }
@@ -481,7 +482,10 @@ layer(
       const outputs = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
-      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({ defaultBranchName: "synthetic-parent" })
+      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({
+        orgId: "org-synthetic",
+        defaultBranchName: "synthetic-parent"
+      })
       const upstream = {
         AuthTrialProject: { defaultBranchId: "br-synthetic-parent" },
         AuthTrialBranch: { origin: "synthetic-postgres-origin" }
@@ -492,6 +496,7 @@ layer(
       assertDefined(connection)
       expect(branch.Props.project.LogicalId).toBe("AuthTrialProject")
       expect(branch.Props.initSource).toBe("parent-data")
+      expect(branch.Props.migrations).toEqual(expect.stringContaining("auth-integration/postgres"))
       const parent = yield* Output.evaluate(branch.Props.parentBranch, upstream)
       expect(parent).toEqual({ branchId: "br-synthetic-parent" })
       const origin = yield* Output.evaluate(connection.Props.origin, upstream)

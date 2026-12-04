@@ -382,7 +382,17 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
-    ...O.match(trial, { onNone: () => ({}), onSome: ({ subdomain }) => ({ authSenderReady: subdomain.enabled }) }),
+    ...O.match(trial, {
+      onNone: () => ({}),
+      onSome: ({ branch, project, connection, subdomain }) => ({
+        authSenderReady: subdomain.enabled,
+        authProjectId: project.projectId,
+        authBranchId: branch.branchId,
+        authParentBranchId: project.defaultBranchId,
+        authHyperdriveId: connection.hyperdriveId,
+        authRosterId: database.databaseId
+      })
+    }),
     model: O.isSome(modelKey) ? "a model answers" : "the rules answer",
     signUp: O.isSome(signUp) ? "the named emails" : "closed",
     telemetry: O.isSome(sendsTo) ? "traces and logs go to the collector its environment names" : "kept in Cloudflare",

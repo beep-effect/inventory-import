@@ -521,9 +521,9 @@ const signInCodeSent = ({
 
 /** The address a sign-in by code names, as the request carries it. */
 class CodeSignInBody extends S.Opaque<CodeSignInBody, { readonly brand: unique symbol }>()(
-  S.Struct({ email: S.String.pipe(S.annotateKey({ description: "The address the code is for" })) }).pipe(
-    $I.annotate("CodeSignInBody", { description: "The address a sign-in by code names" })
-  )
+  S.Struct({
+    email: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The address the code is for" }))
+  }).pipe($I.annotate("CodeSignInBody", { description: "The address a sign-in by code names" }))
 ) {}
 
 /** The sign-in body at the schema boundary. */
@@ -548,7 +548,7 @@ const signInByCodeAllowed = ({
   O.match(S.decodeUnknownOption(CodeSignInBody)(body), {
     onNone: () => Effect.void,
     onSome: ({ email }) =>
-      authCall({ call: "BetterAuth.findUserByEmail", run: () => accounts.findUserByEmail(email) }).pipe(
+      authCall({ call: "BetterAuth.findUserByEmail", run: () => accounts.findUserByEmail(Redacted.value(email)) }).pipe(
         Effect.flatMap((found) =>
           O.exists(O.fromNullOr(found), ({ user }) => !user.emailVerified)
             ? Effect.fail(APIError.from("BAD_REQUEST", { code: "INVALID_OTP", message: "Invalid OTP" }))
@@ -624,15 +624,21 @@ export const withSignInCodes: {
   /**
    * Data-last, with the sign-in rules supplied in a pipe.
    *
-   * @example
+   * **Example** (Add email sign-in)
+   *
+   * ```ts broken
    * withSignInCodes(delivery)(rules)
+   * ```
    */
   (delivery: SignInCodeDeliveryShape): <Rules extends AuthRules>(rules: Rules) => WithSignInCodes<Rules>
   /**
    * Data-first, supplying both the sign-in rules and the delivery service.
    *
-   * @example
+   * **Example** (Add email sign-in)
+   *
+   * ```ts broken
    * withSignInCodes(rules, delivery)
+   * ```
    */
   <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules>
 } = dual(2, <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules> =>

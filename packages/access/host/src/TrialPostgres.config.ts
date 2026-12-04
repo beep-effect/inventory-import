@@ -15,7 +15,7 @@ import { Pool } from "pg"
 
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { directoryLink } from "./DirectoryHandoff.adapter.ts"
-import * as schema from "./TrialAuth.table.ts"
+import * as schema from "./TrialSchema.config.ts"
 
 /**
  * Opens a pool inside the current invocation. Hyperdrive owns the origin connections. The Effect scope returns
@@ -76,7 +76,7 @@ export const directorySessionView = `CREATE OR REPLACE VIEW "directorySession" A
  * @category constructors
  */
 export const trialBrowserDatabase =
-  (pool: Pool, binding: D1Database): DBAdapterInstance =>
+  ({ pool, binding }: { readonly pool: Pool; readonly binding: D1Database }): DBAdapterInstance =>
   (options) => {
     const primary = drizzleAdapter(trialDatabase(pool), trialAdapterOptions)(options)
     const roster = drizzleAdapter(authDatabase(binding), authAdapterOptions)(options)

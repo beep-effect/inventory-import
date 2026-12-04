@@ -81,10 +81,10 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   /** Asks for a sign-in code at the verified address. */
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Exchanges the code for a browser session. */
-  readonly redeemCode: (
-    email: Redacted.Redacted<string>,
-    code: Redacted.Redacted<string>
-  ) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  readonly redeemCode: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Makes an account and signs it in. */
   readonly signUp: (account: NewAccount) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Ends the session of this browser. */
@@ -126,7 +126,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     )
   ),
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(
-    (email: Redacted.Redacted<string>, code: Redacted.Redacted<string>) =>
+    ({ email, code }: { readonly email: Redacted.Redacted<string>; readonly code: Redacted.Redacted<string> }) =>
       Effect.flatMap(load, (client) =>
         asked(() => client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code) }))
       )

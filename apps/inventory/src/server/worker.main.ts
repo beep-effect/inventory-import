@@ -34,7 +34,7 @@ import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
-import { emailSignInDelivery } from "./SignInCodeDelivery.adapter.ts"
+import { emailSignInDelivery } from "./SignInCodeDelivery.layer.ts"
 import { collector } from "./Telemetry.layer.ts"
 
 const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
@@ -78,7 +78,7 @@ const auth = O.match(trial, {
           d1: env.DB,
           production: import.meta.env.PROD,
           credential: Redacted.make(env.AUTH_SCIM_TOKEN),
-          delivery: emailSignInDelivery(env.AUTH_EMAIL, env.AUTH_EMAIL_FROM)
+          delivery: emailSignInDelivery({ binding: env.AUTH_EMAIL, from: env.AUTH_EMAIL_FROM })
         })
       : Layer.effect(
           BetterAuth,

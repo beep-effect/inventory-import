@@ -29,9 +29,11 @@ export const trialSite = ({ database, secret, baseURL }: TrialAuth) =>
     backgroundTasks: O.none()
   })
 
-export const trialOptions = (options: TrialAuth & {
-  readonly directory: Pick<SCIMOptions, "connections" | "projection" | "identity">
-}) => {
+export const trialOptions = (
+  options: TrialAuth & {
+    readonly directory: Pick<SCIMOptions, "connections" | "projection" | "identity">
+  }
+) => {
   const site = trialSite(options)
   const plugin = scim(options.directory)
   // The pin types the three optional managed-connection tables as possibly undefined.

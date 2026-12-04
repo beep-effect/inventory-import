@@ -42,3 +42,5 @@ Better Auth's own rule for an unverified account (every account made by sign-up)
 The integration stage's provider, its sender readiness, inbox delivery and the sign-in screen's code form are steps 6 and 7. Unknown provider availability and account entitlements stay unverified.
 
 On the integrated PR at `149fadaea`, hosted CI ran all eight cases in `SignInCode.slow.test.ts`, including the correct-code refusal and checks on the unverified account’s password and earlier session. The suite took 1.27 seconds. [Hosted test output](https://github.com/beep-effect/inventory-import/actions/runs/47282762928/job/144872510843)
+
+With the integration Worker wiring on `d7ed0320a`, the same hosted suite ran all eight cases in 953 ms and `ScimUpgrade.slow.test.ts` passed in 4.30 seconds. The latter redeemed a synthetic code through the stage handler and read the surviving Northline member. The job separately flagged SQLite migration discovery reading the trial’s PostgreSQL declarations. [Hosted test output](https://github.com/beep-effect/inventory-import/actions/runs/47286135922/job/144883285574)

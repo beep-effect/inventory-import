@@ -48,6 +48,7 @@
     "typecheck:tsc": "effect-tsgo tsc -b"
   },
   "dependencies": {
+    "@cloudflare/workers-types": "catalog:",
     "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
@@ -118,7 +119,8 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/vite-plugin": "^1.70.2",
-    "@cloudflare/workers-types": "catalog:",
+    "@distilled.cloud/cloudflare": "catalog:",
+    "@distilled.cloud/neon": "catalog:",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",

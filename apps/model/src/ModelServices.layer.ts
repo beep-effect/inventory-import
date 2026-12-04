@@ -18,6 +18,7 @@ import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { trialAdapterOptions, trialConnection, trialDatabase } from "@inventory/access-host/TrialPostgres"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { boundDatabase } from "./Bindings.rules.ts"
@@ -70,10 +71,13 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
             SessionLookup
           )
           const current = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? integrated : primary)
-          return SessionLookup.of({
-            verdictOf: (headers) => Effect.suspend(() => current().verdictOf(headers)),
-            memberNow: (member) => Effect.suspend(() => current().memberNow(member))
-          })
+          const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")((headers) =>
+            current().verdictOf(headers)
+          )
+          const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")((member) =>
+            current().memberNow(member)
+          )
+          return SessionLookup.of({ verdictOf, memberNow })
         })
       )
       const models = modelsOn({ platform, sessions, catalogStores: CatalogStoresD1 })

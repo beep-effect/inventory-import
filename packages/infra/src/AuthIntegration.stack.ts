@@ -7,6 +7,7 @@
 
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Path from "effect/Path"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
@@ -33,15 +34,18 @@ export const authIntegration = Effect.gen(function* () {
   const zoneName = yield* Config.schema(TrialZone, "AUTH_INTEGRATION_ZONE")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
+  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
+  const path = yield* Path.Path
   const hostname = `auth-integration.${zoneName}`
   const sendingDomain = `mail.${hostname}`
   const sender = `noreply@${sendingDomain}`
   const zone = Cloudflare.Zone.Zone.lookup({ name: zoneName })
-  const project = yield* Neon.Project("AuthTrialProject", { defaultBranchName: "synthetic-parent" })
+  const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })
   const branch = yield* Neon.Branch("AuthTrialBranch", {
     project,
     parentBranch: { branchId: project.defaultBranchId },
-    initSource: "parent-data"
+    initSource: "parent-data",
+    migrations: path.resolve(import.meta.dirname, "../auth-integration/postgres")
   })
   const connection = yield* Cloudflare.Hyperdrive.Connection("AuthDatabase", {
     origin: branch.origin,
@@ -59,6 +63,8 @@ export const authIntegration = Effect.gen(function* () {
   return {
     domain: { name: hostname, zoneName },
     origin: `https://${hostname}`,
+    project,
+    branch,
     connection,
     credential,
     mail,

@@ -34,10 +34,10 @@
     "./User.table": "./src/User.table.ts",
     "./Verification.table": "./src/Verification.table.ts",
     "./Auth.relations": "./src/Auth.relations.ts",
-    "./TrialSchema": "./src/TrialAuth.table.ts",
+    "./TrialSchema": "./src/TrialSchema.config.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
-    "./TrialSignIn": "./src/TrialSignIn.layer.ts"
+    "./TrialSignIn": "./src/TrialSignIn.route.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -62,6 +62,7 @@
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
+    "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/workers-types": "catalog:",
@@ -74,7 +75,6 @@
     "pg": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",

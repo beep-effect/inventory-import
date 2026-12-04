@@ -5,37 +5,15 @@
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as Atom from "effect/reactivity/Atom"
 
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { auth } from "../Access/Auth.browser.ts"
-import { refreshSession } from "../Session/Session.atoms.ts"
-
-const destination = Atom.make(O.none<Redacted.Redacted<string>>())
-const ask = Atom.fn((email: Redacted.Redacted<string>, get) =>
-  auth.requestCode(email).pipe(Effect.tap(() => Effect.sync(() => get.set(destination, O.some(email)))))
-)
-const redeem = Atom.fn((code: Redacted.Redacted<string>, get) =>
-  O.match(get(destination), {
-    onNone: () => Effect.void,
-    onSome: (email) =>
-      auth.redeemCode(email, code).pipe(
-        Effect.tap(() =>
-          Effect.sync(() => {
-            get.set(destination, O.none())
-            get.set(refreshSession, undefined)
-          })
-        )
-      )
-  })
-)
+import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
 
 /**
  * The signed-out form for the controlled email trial. The browser discards the entered code on submission.
@@ -62,7 +40,7 @@ export function EmailCodeSignIn() {
           form.reset()
           submit(Redacted.make(value))
         } else {
-          send(Redacted.make(value.trim()))
+          send(Redacted.make(value))
         }
       }}
     >
