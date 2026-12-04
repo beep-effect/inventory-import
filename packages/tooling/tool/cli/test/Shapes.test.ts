@@ -298,6 +298,9 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
       expect(got2).toContain(
         `err: ${listed}  breaks the rule in 3 places, more than the 2 packages/x/ledger.json holds it to: a listed file may only lose places. Fix the new ones`
       )
+      expect(got2).toContain(`err: ${listed}:1  ${readonlySpec.instead}`)
+      expect(got2).toContain(`err: ${listed}:2  ${readonlySpec.instead}`)
+      expect(got2).toContain(`err: ${listed}:3  ${readonlySpec.instead}`)
       const got3 = yield* inTree(
         { "packages/x/ledger.json": json({ [listed]: 2 }), [listed]: mutable(1) },
         inRepository(law, sentence)
