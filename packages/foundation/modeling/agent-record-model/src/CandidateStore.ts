@@ -21,7 +21,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CandidateStoreFailed } from "./AgentRecord.errors.ts"
 import type { RepositoryName } from "./Common.schema.ts"
 import type { ObjectKey } from "./Evidence.schema.ts"
-import { candidateKey, candidatePrefix, ReplayCandidate } from "./ReplayCandidate.schema.ts"
+import { ReplayCandidate, candidateKey, candidatePrefix } from "./ReplayCandidate.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

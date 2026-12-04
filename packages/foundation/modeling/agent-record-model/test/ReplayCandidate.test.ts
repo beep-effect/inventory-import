@@ -9,14 +9,13 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
-import { CandidateStore, layerMemory, PutResult } from "@beep/agent-record-model/CandidateStore"
+import { CandidateStore, PutResult, layerMemory } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
-import { candidateKey, loopPrefix, ReplayCandidate, uncutWords } from "@beep/agent-record-model/ReplayCandidate"
+import { ReplayCandidate, candidateKey, loopPrefix, uncutWords } from "@beep/agent-record-model/ReplayCandidate"
 
 const marker = "PLANTED-MARKER-7f3a"
 const merge = Str.repeat("c", 40)
@@ -30,16 +29,16 @@ const sample: ReplayCandidate.Encoded = {
   transcript: `{"text":"${marker}"}`,
   cutBy: "replay-cut@1"
 }
-const decodeResult = S.decodeUnknownResult(ReplayCandidate)
+const accepts = S.is(ReplayCandidate)
 
 describe("ReplayCandidate", () => {
   it("refuses a failure no outcome states, and an empty cut", () => {
-    expect(Result.isSuccess(decodeResult(sample))).toBe(true)
-    expect(Result.isFailure(decodeResult({ ...sample, failure: { kind: "Reworked", by: [by], lines: 0 } }))).toBe(true)
-    expect(Result.isFailure(decodeResult({ ...sample, failure: { kind: "Reworked", by: [], lines: 1 } }))).toBe(true)
-    expect(Result.isFailure(decodeResult({ ...sample, failure: { kind: "Unknown" } }))).toBe(true)
-    expect(Result.isFailure(decodeResult({ ...sample, transcript: "" }))).toBe(true)
-    expect(Result.isFailure(decodeResult({ ...sample, segments: [] }))).toBe(true)
+    expect(accepts(sample)).toBe(true)
+    expect(accepts({ ...sample, failure: { kind: "Reworked", by: [by], lines: 0 } })).toBe(false)
+    expect(accepts({ ...sample, failure: { kind: "Reworked", by: [], lines: 1 } })).toBe(false)
+    expect(accepts({ ...sample, failure: { kind: "Unknown" } })).toBe(false)
+    expect(accepts({ ...sample, transcript: "" })).toBe(false)
+    expect(accepts({ ...sample, segments: [] })).toBe(false)
   })
 
   it.effect(

@@ -14,7 +14,7 @@ import * as Base64Url from "effect/encoding/Base64Url"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { harnessNames, RepositoryName, Sha256 } from "./Common.schema.ts"
+import { RepositoryName, Sha256, harnessNames } from "./Common.schema.ts"
 import { ObjectKey } from "./Evidence.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
 import { ParserVersion, SessionKey } from "./Witness.schema.ts"
