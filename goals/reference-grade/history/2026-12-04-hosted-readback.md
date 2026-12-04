@@ -285,6 +285,17 @@ tried the repository's `beep pr body` command, Bun could not load `@effect/platf
 fresh brief needs to permit the repository's normal install for publication while keeping validation hosted.
 The orchestrator resumed the same session after a T3 restart without giving implementation advice.
 
+The context-package rerun at `cc269e81` opened [draft #1090](https://github.com/beep-effect/inventory-import/pull/1090)
+at `8c3ad789b8b04d6c8c5cb081da47f6d9ead4ff71`, one commit from the pin. Its first
+[hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47406972768) passed, and GitHub shows
+the draft closed unmerged. The first HTTPS push still gave the generic credential error. The publication hook
+named the correct draft command. The agent then wrote the body file because the refused shell call had never
+created it. The trial added the context's contract package and architecture layout entry. It left importer and
+app wiring and the CI filter for work outside the named change. The HTTPS refusal requires a fresh rerun.
+
+The three fresh reruns use `8138ca4296d89722c2f9a8cf2ce55387b43500e4`, the passing `reference` commit with
+#1085. Their brief allows the documented dependency install for publication. Hosted CI supplies validation.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
