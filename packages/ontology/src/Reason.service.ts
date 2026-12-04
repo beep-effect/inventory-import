@@ -1049,7 +1049,9 @@ const causeSentence = (cause: unknown): string => {
  * import { JavaNotPinned } from "./Reason.service.ts"
  * import { refusalSentence } from "./Reason.service.ts"
  *
- * Str.includes("Install Java 17")(refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] }))) // => true
+ * const refusal = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
+ * const message = refusalSentence(refusal)
+ * Str.includes("Install Java 17")(message) // => true
  * ```
  *
  * @category formatting
