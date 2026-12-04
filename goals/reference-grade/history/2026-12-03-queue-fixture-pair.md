@@ -16,10 +16,14 @@ run executed both tests and both assertions failed as intended. Hosted CI passed
 filesystem import in the type checker. Each fixture now uses the domain package's Effect filesystem layer. Both branches
 start from `f9e53c7b7457c9b03d09f13bea157d71a4de0b76`.
 
+Fallow then treated the peer's literal file URL as an unresolved import. The fixtures now read their shared test
+directory and check for the other fixture's filename among its entries. The first fixture's Preview also reported a
+Worker startup CPU limit. The revised heads each start a new Preview and CI run.
+
 | Fixture | Pull request | Published head |
 | --- | --- | --- |
-| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `5cce2f8ab0ccbf2661378e01d0f120fda04c80b8` |
-| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `6afe41afbe1162a0a7ee4b6d682b79b3c61fcbec` |
+| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `e9cebee28616dabf7cda089135fcea0fdba098a1` |
+| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `fb11669b7886506a4645ae2ffb19cd6c899cd9f4` |
 
 The local publication hook was skipped at Benjamin's instruction to conserve workstation compute. GitHub's checks
 run on both pull requests. Once those checks pass individually, the pair can enter the queue. A fixture that lands
