@@ -12,10 +12,14 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What an add wrote: the person, or that they were already there
+ *
+ * **Details**
+ *
  * What an add wrote: the person added, or nothing because the account is already a member (`existing` is them, none
  * if they left between the write and the read).
  *
- * @category schemas
+ * @category models
  */
 export const AddWrite = S.TaggedUnion({
   Added: { person: Person },

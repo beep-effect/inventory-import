@@ -148,7 +148,15 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
-/** The item editor's eleven boxes, each read on its own. */
+/**
+ * The item editor's boxes, each read as the import reads a cell
+ *
+ * **Details**
+ *
+ * The item editor's eleven boxes, each read on its own.
+ *
+ * @category models
+ */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     name: NameField.annotateKey({ description: "The name, as typed" }),
@@ -188,7 +196,15 @@ export declare namespace ItemBoxes {
   }
 }
 
-/** The values an item has after an edit, without the revision it is made on: what the editor's boxes read into. */
+/**
+ * The plain values one item should have after an edit, read from the editor's boxes
+ *
+ * **Details**
+ *
+ * The values an item has after an edit, without the revision it is made on: what the editor's boxes read into.
+ *
+ * @category models
+ */
 export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique symbol }>()(
   ItemEdit.mapFields(Struct.omit(["revision"])).pipe(
     $I.annotate("EditedItem", {
@@ -310,7 +326,15 @@ export const keepChangedBoxes: {
 /** What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent. */
 export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere
 
-/** What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused. */
+/**
+ * An edit read from the form and the exact boxes submitted
+ *
+ * **Details**
+ *
+ * What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused.
+ *
+ * @category models
+ */
 export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique symbol }>()(
   S.Struct({ edited: EditedItem, typed: S.toEncoded(ItemBoxes) }).pipe(
     $I.annotate("ItemSaving", {

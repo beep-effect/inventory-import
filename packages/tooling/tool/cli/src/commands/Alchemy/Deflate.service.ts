@@ -22,7 +22,11 @@ import * as Pako from "pako"
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** What the compression does. */
+/**
+ * What the compression does.
+ *
+ * @category services
+ */
 export interface DeflateShape {
   /** Bytes as one raw deflate stream (no zlib or gzip frame), as zlib writes it at level 6. */
   readonly deflateRaw: (raw: Uint8Array) => Effect.Effect<Uint8Array, RepoError>

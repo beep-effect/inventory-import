@@ -12,7 +12,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** What to do with a row whose SKU is stored with other values. */
+/**
+ * undecided: the person has not said. Keep: the stored item stays and the row is skipped. Replace: the file's row replaces it
+ *
+ * **Details**
+ *
+ * What to do with a row whose SKU is stored with other values.
+ *
+ * @category models
+ */
 export const StoredChoiceKind = LiteralKit(["Undecided", "Keep", "Replace"]).pipe(
   $I.annotate("StoredChoiceKind", {
     description:
@@ -50,7 +58,15 @@ class StoredReplace extends S.Opaque<StoredReplace, { readonly brand: unique sym
   )
 ) {}
 
-/** For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet. */
+/**
+ * What to do with a row whose SKU is stored with other values
+ *
+ * **Details**
+ *
+ * For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet.
+ *
+ * @category models
+ */
 export const StoredChoice = StoredChoiceKind.mapMembers(() =>
   Tuple.make(StoredUndecided, StoredKeep, StoredReplace)
 ).pipe(

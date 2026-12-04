@@ -39,14 +39,15 @@ const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
 )
 
 /**
- * One call counted, against the day it counts for: a later day's first call names its own day.
+ * One model call was taken from an organization's allowance for the day
  *
  * **Details**
  *
+ * One call counted, against the day it counts for: a later day's first call names its own day.
+ *
  * It keeps the organization, the day, who asked and for what (Benjamin, 2026-11-26: "Org, day, who, purpose").
  *
- * @category events
- * @since 0.0.0
+ * @category models
  */
 export class Event extends Domain.Event(
   "CallTaken",
@@ -72,7 +73,6 @@ export class Event extends Domain.Event(
  * another organization changing it from a state no real run reaches when the event's was taken.
  *
  * @category behavior
- * @since 0.0.0
  */
 export const evolve: {
   (e: Event): (s: AllowanceState.State) => AllowanceState.State

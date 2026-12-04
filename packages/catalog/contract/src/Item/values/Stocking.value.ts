@@ -15,7 +15,15 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $I } from "../../internal/identity.ts"
 import { IsoDate } from "./IsoDate.value.ts"
 
-/** The three ways an item stands in the stock list. */
+/**
+ * In use, not in use, or no longer stocked since a day
+ *
+ * **Details**
+ *
+ * The three ways an item stands in the stock list.
+ *
+ * @category models
+ */
 export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).pipe(
   $I.annotate("StockingKind", {
     description: "In use, not in use, or no longer stocked since a day"
@@ -53,9 +61,15 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
 ) {}
 
 /**
+ * Whether the item is in use, and since when it is not stocked
+ *
+ * **Details**
+ *
  * Whether an item is in use: active, not active, or discontinued on a day. One value where there were two (an
  * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
  * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
+ *
+ * @category models
  */
 export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
   $I.annotate("Stocking", { description: "Whether the item is in use, and since when it is not stocked" }),

@@ -40,6 +40,8 @@ export type ListedRead = LawRead<number>
 /**
  * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
  * the rule without changing what it does. Adding one is Benjamin's decision ("shape rules, round four").
+ *
+ * @category models
  */
 export interface ListedException {
   /** The file, from the root. */
@@ -50,14 +52,22 @@ export interface ListedException {
   readonly reason: string
 }
 
-/** The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave. */
+/**
+ * The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave.
+ *
+ * @category models
+ */
 export interface ListedSource {
   readonly file: string
   readonly source: string
   readonly comments: ReadonlyArray<unknown>
 }
 
-/** One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree. */
+/**
+ * One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree.
+ *
+ * @category models
+ */
 export interface ListedSpec {
   /** The root script's name, as the output starts: `dual:check`. */
   readonly check: string
@@ -135,9 +145,13 @@ export const unreadFindingCase = () => ({
 })
 
 /**
+ * What a law with a list of today's files finds
+ *
+ * **Details**
+ *
  * What a law of this shape finds.
  *
- * @category schemas
+ * @category models
  */
 export const ListedFinding = S.TaggedUnion({
   Clean: {},

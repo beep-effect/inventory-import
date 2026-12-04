@@ -75,7 +75,11 @@ export const statementFindings = {
   }
 }
 
-/** One law of this shape: its span's name, what it leaves out, how it reads a file, and how it says each finding. */
+/**
+ * One law of this shape: its span's name, what it leaves out, how it reads a file, and how it says each finding.
+ *
+ * @category models
+ */
 export interface StatementLaw<Finding, Form> {
   readonly name: string
   /** What is not read, each from the root: a folder with its closing slash, a file by its whole path. */

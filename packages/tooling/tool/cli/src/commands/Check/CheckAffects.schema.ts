@@ -14,7 +14,15 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
-/** Everything the selection needs, read from git and the manifests. */
+/**
+ * A change and the job it may select
+ *
+ * **Details**
+ *
+ * Everything the selection needs, read from git and the manifests.
+ *
+ * @category models
+ */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
@@ -36,7 +44,15 @@ export declare namespace AffectsInput {
   }
 }
 
-/** One changed file that selects the job, and why. */
+/**
+ * A changed file that reaches the job
+ *
+ * **Details**
+ *
+ * One changed file that selects the job, and why.
+ *
+ * @category models
+ */
 export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The changed path" })),
@@ -59,10 +75,14 @@ const changedKey = S.Int.pipe(S.annotateKey({ description: "How many files chang
 const sinceKey = S.String.pipe(S.annotateKey({ description: "The base commit, shortened to eight characters" }))
 
 /**
+ * Whether a change selects a job
+ *
+ * **Details**
+ *
  * The answer: the job runs because a subject names no workspace, runs because a changed file reaches it, or skips.
  * Whether it runs and the sentence it prints are read from the case (`affectsRun`, `affectsSentence`).
  *
- * @category schemas
+ * @category models
  */
 export const AffectsVerdict = S.TaggedUnion({
   UnknownSubjects: {

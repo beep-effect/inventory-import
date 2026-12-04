@@ -42,9 +42,13 @@ const endedBy =
     )
 
 /**
+ * One line a tool printed, without the white space around it
+ *
+ * **Details**
+ *
  * One line a tool printed, trimmed at both ends: a commit, a path, the reason it gave.
  *
- * @category schemas
+ * @category models
  */
 export const ToolLine = S.Trim.pipe(
   $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" })
@@ -59,10 +63,14 @@ export declare namespace ToolLine {
 }
 
 /**
+ * The entries of a tool's answer, each ended by a NUL
+ *
+ * **Details**
+ *
  * The entries of a tool's answer written with `-z`: each ended by a NUL, the empty ones dropped (`git ls-files -z`,
  * `git diff -z`, `git grep -l -z`). Encoded, each entry is ended by a NUL again.
  *
- * @category schemas
+ * @category models
  */
 export const NulEntries = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {
@@ -81,10 +89,14 @@ export declare namespace NulEntries {
 }
 
 /**
+ * The lines of a tool's answer that hold something
+ *
+ * **Details**
+ *
  * The lines of a tool's answer, the empty ones dropped (`git log`, `git ls-files` without `-z`, `git grep -n`).
  * Encoded, each line is ended by a line break again.
  *
- * @category schemas
+ * @category models
  */
 export const ToolLines = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {
@@ -157,10 +169,14 @@ export const readLine = Effect.fn("Text.readLine")(function* (text: string): Eff
 export const collapsedLine = (text: string): string => Str.trim(Str.replace(/\s+/g, " ")(text))
 
 /**
+ * A text on one line, each run of white space one space
+ *
+ * **Details**
+ *
  * A text quoted on one line, through `collapsedLine`: every run of white space, line breaks too, one space, and none
  * at either end. A law quotes a place of source this way; a cut to a length is the sentence's, not the schema's.
  *
- * @category schemas
+ * @category models
  */
 export const CollapsedLine = S.String.pipe(
   S.decodeTo(S.Trimmed, {
@@ -179,9 +195,13 @@ export declare namespace CollapsedLine {
 }
 
 /**
+ * The extension of a TypeScript or JavaScript file
+ *
+ * **Details**
+ *
  * The extensions of a code file the laws read.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: file endings, as file names write them
 export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]).pipe(
@@ -197,11 +217,15 @@ export declare namespace CodeExtension {
 }
 
 /**
+ * A repository path taken apart
+ *
+ * **Details**
+ *
  * A path from the repository's root, taken apart: its folder, its name, the stem before its ending and extension,
  * its ending (`view` of `Thing.view.ts`, read before a TypeScript extension only, as `Kinds.endingOf` reads it), its
  * code extension, and whether it is a test.
  *
- * @category schemas
+ * @category models
  */
 export class RepoPathParts extends S.Opaque<RepoPathParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -265,9 +289,13 @@ const partsOf = (path: string): RepoPathParts.Encoded => {
 }
 
 /**
+ * A path from the repository's root, taken apart
+ *
+ * **Details**
+ *
  * A repository path decoded into its parts; encoded, the path as written.
  *
- * @category schemas
+ * @category models
  */
 export const RepoPath = S.String.pipe(
   S.decodeTo(RepoPathParts, {
@@ -293,10 +321,14 @@ export declare namespace RepoPath {
 export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
 
 /**
+ * A folder from the repository's root, with its closing slash
+ *
+ * **Details**
+ *
  * A folder from the repository's root, written with its closing slash, so it is used as a prefix of the paths in it:
  * `packages/review` reads as `packages/review/`, and `packages/review/` as itself.
  *
- * @category schemas
+ * @category models
  */
 export const FolderPath = S.String.pipe(
   S.decodeTo(S.String, {
@@ -322,10 +354,14 @@ export declare namespace FolderPath {
 export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" })
 
 /**
+ * A TypeScript or JavaScript file, by its name
+ *
+ * **Details**
+ *
  * A TypeScript or JavaScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`), wherever
  * it is: the files the laws that read code read. Asked with `S.is(CodeFile)`.
  *
- * @category schemas
+ * @category models
  */
 export const CodeFile = S.String.check(
   S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
@@ -340,9 +376,13 @@ export declare namespace CodeFile {
 }
 
 /**
+ * A TypeScript file, by its name
+ *
+ * **Details**
+ *
  * A TypeScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`). Asked with `S.is(TypeScriptFile)`.
  *
- * @category schemas
+ * @category models
  */
 export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expected: "a TypeScript file" })).pipe(
   $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" })
@@ -357,11 +397,15 @@ export declare namespace TypeScriptFile {
 }
 
 /**
+ * A test's file: in a test folder, or a .test or .spec code file
+ *
+ * **Details**
+ *
  * A test's file, as `RepoPath` reads `test`: in a `test`, `tests` or `__tests__` folder at any depth, or a `.test` or
  * `.spec` code file. Two laws read a test their own way and keep it
  * (explorations/ideal-architecture/decisions/2026-12-01-each-cli-law-keeps-its-own-reading-of-a-test-file.md).
  *
- * @category schemas
+ * @category models
  */
 export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test's file" })).pipe(
   $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
@@ -376,9 +420,13 @@ export declare namespace TestFile {
 }
 
 /**
+ * A tool's configuration file, by its name
+ *
+ * **Details**
+ *
  * A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like.
  *
- * @category schemas
+ * @category models
  */
 export const ConfigFile = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
@@ -393,11 +441,15 @@ export declare namespace ConfigFile {
 }
 
 /**
+ * A path relative to a checkout that stays inside it
+ *
+ * **Details**
+ *
  * A path relative to a checkout that stays inside it: one that neither climbs out (`..`) nor is absolute (`/`).
  *
  * @example S.is(InsideCheckout)("src/a.ts") // true
  * @example S.is(InsideCheckout)("../other/a.ts") // false
- * @category schemas
+ * @category models
  */
 export const InsideCheckout = S.String.check(
   S.makeFilter((path: string) => !Str.startsWith("..")(path) && !Str.startsWith("/")(path), {
@@ -414,10 +466,14 @@ export declare namespace InsideCheckout {
 }
 
 /**
+ * A folder with every file under it, or one file
+ *
+ * **Details**
+ *
  * What one written path of a list covers (the paths a law leaves out, the paths that keep a pattern on purpose): a
  * folder, with every file under it, or one file.
  *
- * @category schemas
+ * @category models
  */
 export const PathCover = S.TaggedUnion({
   Folder: {
@@ -451,10 +507,14 @@ export declare namespace PathCover {
 }
 
 /**
+ * A written path, read for the folder or file it covers
+ *
+ * **Details**
+ *
  * A path as a list writes it, read for what it covers: a folder by its closing slash, a file by its whole path.
  *
  * @example S.decodeOption(CoverPath)(".agents/") // Some(Folder { prefix: ".agents/" })
- * @category schemas
+ * @category models
  */
 export const CoverPath = S.String.pipe(
   S.decodeTo(PathCover, {
@@ -508,9 +568,13 @@ export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
   )
 
 /**
+ * JSON that may hold comments and trailing commas
+ *
+ * **Details**
+ *
  * JSON with comments and trailing commas, read as JSON (`jsoncOf` of any value).
  *
- * @category schemas
+ * @category models
  */
 export const JsoncText = jsoncOf(S.Unknown).pipe(
   $I.annotate("JsoncText", { description: "JSON that may hold comments and trailing commas" })
@@ -571,11 +635,15 @@ const fieldsOf = (text: string): Readonly<Record<string, string>> => {
 }
 
 /**
+ * The fields of a Markdown file's frontmatter
+ *
+ * **Details**
+ *
  * The frontmatter of a Markdown file, as the decisions and the documents write it: a block between two `---` lines
  * at the top, one `name: value` a line, a value maybe in quotes. A text with no block, or one never closed, has no
  * fields. Encoded, the block alone, each value in quotes: the body is not the schema's.
  *
- * @category schemas
+ * @category models
  */
 export const Frontmatter = S.String.pipe(
   S.decodeTo(S.Record(S.String, S.String), {
@@ -607,10 +675,14 @@ const cellsOf = (line: string): ReadonlyArray<string> => {
 }
 
 /**
+ * The cells of one row of a Markdown table
+ *
+ * **Details**
+ *
  * A row of a Markdown table: a line that starts with `|`, decoded into its cells, each trimmed, a `\|` kept in its
  * cell (`PlanStatus.check.ts`). A line that is no row is refused. Encoded, `| a | b |`.
  *
- * @category schemas
+ * @category models
  */
 export const MarkdownTableRow = S.String.check(
   S.isPattern(/^\s*\|/, { expected: "a row of a Markdown table, which starts with |" })

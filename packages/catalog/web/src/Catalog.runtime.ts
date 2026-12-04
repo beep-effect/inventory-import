@@ -47,7 +47,11 @@ export type CatalogApiClient = HttpApiClient.Client<
 /** The name the screens that moved here call the client by. */
 export type Client = CatalogApiClient
 
-/** The groups available to the catalog screens. */
+/**
+ * The groups available to the catalog screens.
+ *
+ * @category services
+ */
 export interface CatalogClientShape {
   /** The import history, staging and review endpoints. */
   readonly imports: CatalogApiClient["imports"]
@@ -57,7 +61,11 @@ export interface CatalogClientShape {
   readonly assistant: CatalogApiClient["assistant"]
 }
 
-/** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
+/**
+ * The catalog client, as the app's runtime provides it (from its one client for the whole API).
+ *
+ * @category services
+ */
 export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()($I.id("CatalogClient")) {}
 
 /** What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is. */

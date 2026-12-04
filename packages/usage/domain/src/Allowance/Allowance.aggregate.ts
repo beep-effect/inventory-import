@@ -33,10 +33,13 @@ import * as TakeCall from "./commands/TakeCall.command.ts"
 import * as CallTaken from "./events/CallTaken.event.ts"
 
 /**
+ * One organization's model calls: forty a UTC day, back together at midnight UTC
+ *
+ * **Details**
+ *
  * One organization's model calls, forty a UTC day, back together at midnight UTC.
  *
- * @category aggregates
- * @since 0.0.0
+ * @category models
  */
 export class Allowance extends Domain.Aggregate(
   "Allowance",

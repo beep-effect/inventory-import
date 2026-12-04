@@ -9,6 +9,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * An ending the registry of kinds knows, one for each of its records
+ *
+ * **Details**
+ *
  * The endings the registry knows, one for each record of `kinds`: the type-check refuses an ending listed here with no
  * record, and a record whose ending is not listed.
  *

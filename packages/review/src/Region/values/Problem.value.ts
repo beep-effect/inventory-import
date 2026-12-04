@@ -20,7 +20,15 @@ import { ProblemTone } from "./ProblemKind.value.ts"
 
 const noAnswer: ProblemAnswer = { kind: "None" }
 
-/** Why a row needs the person: its kind, its reason in a sentence, and what would settle it. */
+/**
+ * Why a row needs the person, and what would settle it
+ *
+ * **Details**
+ *
+ * Why a row needs the person: its kind, its reason in a sentence, and what would settle it.
+ *
+ * @category models
+ */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.String.pipe(S.annotateKey({ description: "The id of its problem kind" })),

@@ -33,11 +33,15 @@ const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
 )
 
 /**
+ * A deployed stage's own password for its test accounts
+ *
+ * **Details**
+ *
  * A deployed stage's own password for its test accounts: any text but the password written in the repository. That
  * one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who has read
  * the README. Blank stays allowed here: blank is no password at all.
  *
- * @category settings
+ * @category models
  */
 export const StagePassword = S.String.check(
   S.makeFilter((password: string) => password !== testAccountPassword, {

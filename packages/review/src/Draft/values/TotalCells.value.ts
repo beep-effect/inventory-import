@@ -31,7 +31,11 @@ const text: {
   (cells: Completed, column: string): O.Option<string>
 } = dual(2, (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column))
 
-/** A region row's text, already completed for its columns; its raw constructor is private. */
+/**
+ * A region row's text, already completed for its columns; its raw constructor is private.
+ *
+ * @category models
+ */
 export const TotalCells = Object.assign(
   S.declare<Completed>((value): value is Completed => P.isObject(value) && completed.has(value), {
     toCodecArbitrary: () =>

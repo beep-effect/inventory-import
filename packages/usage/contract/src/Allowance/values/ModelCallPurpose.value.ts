@@ -24,11 +24,15 @@ export const modelCallPurposeNotation = {
 } satisfies Record<(typeof purposeLiterals)[number], string>
 
 /**
+ * What a model call is for: the table assistant reading a request, the check that the key works, or suggestions for an import
+ *
+ * **Details**
+ *
  * What a model call is for: the table assistant reading a request (`view`), the check that the key works (`check`),
  * or suggestions for an import's rows the rules cannot fix (`suggest`). Each maps to a concept in
  * `inv:ModelCallPurposeScheme` (report 18 section 5).
  *
- * @category schemas
+ * @category models
  */
 export const ModelCallPurpose = LiteralKit(purposeLiterals).pipe(
   $I.annotate("ModelCallPurpose", {

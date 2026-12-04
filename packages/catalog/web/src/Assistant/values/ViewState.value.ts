@@ -10,7 +10,15 @@ import { $I } from "../../internal/identity.ts"
 import { Sort } from "./Sort.value.ts"
 import { ViewFilter } from "./ViewFilter.value.ts"
 
-/** The parts of a table's state the assistant may change. A column missing from `visibility` is shown. */
+/**
+ * The sorting, filters, visibility and search of the table
+ *
+ * **Details**
+ *
+ * The parts of a table's state the assistant may change. A column missing from `visibility` is shown.
+ *
+ * @category models
+ */
 export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symbol }>()(
   S.Struct({
     sorting: S.Array(Sort),

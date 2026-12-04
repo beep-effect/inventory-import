@@ -86,9 +86,15 @@ export const modelTroubles = {
 export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))
 
 /**
+ * No model could answer. Features fall back to their non-AI path.
+ *
+ * **Details**
+ *
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that
  * did not fit. `reason` is `modelSentences[kind]`, a sentence for the person (`aiUnavailable` makes it); the
  * provider's own text goes to the log, never to the screen.
+ *
+ * @category errors
  */
 export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>(
   $I.id("AiUnavailable")

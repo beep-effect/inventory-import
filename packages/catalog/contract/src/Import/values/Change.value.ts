@@ -23,7 +23,15 @@ import { ChangeSource } from "./ChangeSource.value.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "./ProposalEvidence.value.ts"
 
-/** The three ways a value that differs from the file came to stand. */
+/**
+ * appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it
+ *
+ * **Details**
+ *
+ * The three ways a value that differs from the file came to stand.
+ *
+ * @category models
+ */
 export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).pipe(
   $I.annotate("ChangeHow", {
     description:
@@ -84,9 +92,15 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * One value that differs from the file, and how it came to stand
+ *
+ * **Details**
+ *
  * One value that differs from the file, by how it came to stand: a rule applied it, the person accepted a proposal,
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
+ *
+ * @category models
  */
 export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
   $I.annotate("Change", {
@@ -154,7 +168,11 @@ export const changeHowWords = {
   Typed: "typed or chose a value"
 } as const satisfies Catalog<typeof ChangeHow>
 
-/** The English action labels persisted before PascalCase storage. */
+/**
+ * The English action labels persisted before PascalCase storage.
+ *
+ * @category models
+ */
 export const ChangeHowWords = S.Literals([
   changeHowWords.AppliedByRule,
   changeHowWords.AcceptedProposal,

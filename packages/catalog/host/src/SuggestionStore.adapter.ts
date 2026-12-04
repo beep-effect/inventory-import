@@ -62,7 +62,11 @@ const SuggestionColumns = suggestionRows.selected.pipe(
   })
 )
 
-/** `SuggestionStore` on D1. */
+/**
+ * `SuggestionStore` on D1.
+ *
+ * @category layers
+ */
 export const SuggestionStoreD1 = Layer.effect(
   SuggestionStore,
   Effect.gen(function* () {

@@ -55,9 +55,13 @@ const typeKey = DocumentTypeName.pipe(S.annotateKey({ description: "The document
 const frontmatterKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The frontmatter key" }))
 
 /**
+ * A folder whose README names the words a key takes
+ *
+ * **Details**
+ *
  * A folder whose README names, for a person, the words a key of its packets' frontmatter takes.
  *
- * @category schemas
+ * @category models
  */
 export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
   $I.annotate("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
@@ -72,9 +76,13 @@ export declare namespace ReadmeFolder {
 }
 
 /**
+ * A key whose words a folder's README names
+ *
+ * **Details**
+ *
  * A key whose words a README names: a packet's `status`, an exploration's `stage`.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: names of Markdown frontmatter fields
 export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
@@ -90,9 +98,9 @@ export declare namespace ReadmeKey {
 }
 
 /**
- * How many documents of one type were held.
+ * How many documents of one type were held
  *
- * @category schemas
+ * @category models
  */
 export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -112,11 +120,15 @@ export declare namespace TypeHeld {
 }
 
 /**
+ * A document refused against the schema of its type, a README that disagrees with one, or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds against the schemas of the document types: a type no schema declares, a key the type does
  * not declare, a key it requires missing, a value of the wrong shape, a README whose words for a key differ from the
  * schema's, or that every document holds.
  *
- * @category schemas
+ * @category models
  */
 export const TypeFinding = S.TaggedUnion({
   UnknownType: {

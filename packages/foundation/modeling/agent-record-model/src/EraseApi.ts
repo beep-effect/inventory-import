@@ -20,7 +20,15 @@ const evidencePath = S.String.check(
   )
 )
 
-/** A replacement exists only for a manifest that still describes surviving files. */
+/**
+ * A checked deletion or a retained manifest
+ *
+ * **Details**
+ *
+ * A replacement exists only for a manifest that still describes surviving files.
+ *
+ * @category models
+ */
 export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symbol }>()(
   S.Struct({
     key: evidencePath,
@@ -41,7 +49,15 @@ export declare namespace EraseEdit {
   }
 }
 
-/** The operator identity is attached by the Worker using its credential binding. */
+/**
+ * The evidence changes for one recoverable erase
+ *
+ * **Details**
+ *
+ * The operator identity is attached by the Worker using its credential binding.
+ *
+ * @category models
+ */
 export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique symbol }>()(
   S.Struct({
     operation: Sha256,
@@ -68,7 +84,15 @@ export declare namespace EraseBatch {
   }
 }
 
-/** An active operation can be resumed by the same command after an interrupted write or rebuild. */
+/**
+ * The active erase operation and its request fingerprint
+ *
+ * **Details**
+ *
+ * An active operation can be resumed by the same command after an interrupted write or rebuild.
+ *
+ * @category models
+ */
 export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique symbol }>()(
   S.Struct({ operation: S.optionalKey(Sha256), request: S.optionalKey(Sha256), revision: S.optionalKey(Sha256) }).pipe(
     $I.annotate("EraseStatus", { description: "The active erase operation and its request fingerprint" })

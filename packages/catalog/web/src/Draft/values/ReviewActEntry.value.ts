@@ -14,7 +14,15 @@ import { $I } from "../../internal/identity.ts"
 import { QueuedActRefused } from "../SendQueuedReviewAct.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
-/** A queued act's progress through sending and settlement. */
+/**
+ * The progress of a review act through its tab's queue
+ *
+ * **Details**
+ *
+ * A queued act's progress through sending and settlement.
+ *
+ * @category models
+ */
 export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).pipe(
   $I.annotate("ReviewActState", {
     description: "The progress of a review act through its tab's queue"
@@ -31,7 +39,15 @@ const refusalKey = QueuedActRefused.pipe(
   S.withConstructorDefault(Effect.succeedNone)
 )
 
-/** An act waiting its turn to be sent. */
+/**
+ * A review act waiting its turn to be sent
+ *
+ * **Details**
+ *
+ * An act waiting its turn to be sent.
+ *
+ * @category models
+ */
 export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
   S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Waiting) }).pipe(
     $I.annotate("ActWaiting", {
@@ -46,7 +62,15 @@ export declare namespace ActWaiting {
   }
 }
 
-/** An act sent, its answer not yet back. */
+/**
+ * A review act sent to the model, its answer not yet back
+ *
+ * **Details**
+ *
+ * An act sent, its answer not yet back.
+ *
+ * @category models
+ */
 export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }>()(
   S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Sent) }).pipe(
     $I.annotate("ActSent", {
@@ -61,7 +85,15 @@ export declare namespace ActSent {
   }
 }
 
-/** An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal. */
+/**
+ * A review act the model holds for a choice
+ *
+ * **Details**
+ *
+ * An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal.
+ *
+ * @category models
+ */
 export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }>()(
   S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.Held) }).pipe(
     $I.annotate("ActHeld", {
@@ -77,7 +109,15 @@ export declare namespace ActHeld {
   }
 }
 
-/** An act the model could not save. An entry kept before refusals were kept may lack its refusal. */
+/**
+ * A review act the model could not save
+ *
+ * **Details**
+ *
+ * An act the model could not save. An entry kept before refusals were kept may lack its refusal.
+ *
+ * @category models
+ */
 export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique symbol }>()(
   S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.NotSaved) }).pipe(
     $I.annotate("ActNotSaved", {
@@ -93,7 +133,15 @@ export declare namespace ActNotSaved {
   }
 }
 
-/** An act and its place in the tab's sending and settlement. */
+/**
+ * One entry of the tab's review queue
+ *
+ * **Details**
+ *
+ * An act and its place in the tab's sending and settlement.
+ *
+ * @category models
+ */
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
   Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
 ).pipe($I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))

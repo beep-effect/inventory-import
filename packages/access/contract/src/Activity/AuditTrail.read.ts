@@ -13,9 +13,13 @@ import type { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The organization's audit trail, newest first
+ *
+ * **Details**
+ *
  * The organization's audit trail: at most its newest 500 lines, newest first.
  *
- * @category schemas
+ * @category models
  */
 export const AuditTrail = S.Array(Activity.json)
   .check(S.isMaxLength(500))

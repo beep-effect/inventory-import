@@ -25,7 +25,11 @@ import { progressKey } from "./SavedProgress.rules.ts"
 const database = "saved-progress"
 const files = "files"
 
-/** The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off. */
+/**
+ * The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off.
+ *
+ * @category errors
+ */
 export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>($I.id("FileNotKept"))(
   "FileNotKept",
   {},

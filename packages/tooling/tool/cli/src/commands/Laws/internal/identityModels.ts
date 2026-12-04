@@ -11,9 +11,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 
 /**
+ * A rule of the identity law
+ *
+ * **Details**
+ *
  * The rules of the identity law.
  *
- * @category schemas
+ * @category models
  */
 export const IdentityRule = LiteralKit(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]).pipe(
   $I.annotate("IdentityRule", { description: "A rule of the identity law" })
@@ -28,9 +32,13 @@ export declare namespace IdentityRule {
 }
 
 /**
+ * What declares a name: a class, a schema, a key, a block
+ *
+ * **Details**
+ *
  * What a declaration is, by what declares it.
  *
- * @category schemas
+ * @category models
  */
 export const DeclarationKind = LiteralKit([
   "Class",
@@ -87,10 +95,14 @@ export declare namespace DeclarationKind {
 }
 
 /**
+ * Where a declaration's name comes from
+ *
+ * **Details**
+ *
  * How a declaration is named: by the composer's verbs, by the composer this package replaces (`annoteSchema`,
  * `annote`, `annoteError`, `make`, the template tag), by a literal written by hand, or not at all.
  *
- * @category schemas
+ * @category models
  */
 export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"]).pipe(
   $I.annotate("Naming", { description: "Where a declaration's name comes from" })
@@ -105,9 +117,13 @@ export declare namespace Naming {
 }
 
 /**
+ * Whether a declaration carries a description, and how it is written
+ *
+ * **Details**
+ *
  * Whether a declaration's record says what it is: a string literal, an expression, or nothing.
  *
- * @category schemas
+ * @category models
  */
 export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
   $I.annotate("Described", { description: "Whether a declaration carries a description, and how it is written" })
@@ -121,7 +137,11 @@ export declare namespace Described {
   export type Encoded = "Literal" | "Computed" | "Missing"
 }
 
-/** One declaration the file makes, as the census counts it. */
+/**
+ * One declaration the file makes, as the census counts it.
+ *
+ * @category models
+ */
 export interface Declaration {
   readonly kind: DeclarationKind
   readonly persistedKey?: boolean
@@ -140,7 +160,11 @@ export interface Declaration {
   readonly covered: boolean
 }
 
-/** A place that breaks a rule: its rule, line, text, the line to write instead and whether `identity:fix` may write it. */
+/**
+ * A place that breaks a rule: its rule, line, text, the line to write instead and whether `identity:fix` may write it.
+ *
+ * @category models
+ */
 export interface IdentityFinding {
   readonly rule: IdentityRule
   readonly proposedName?: string
@@ -156,13 +180,21 @@ export interface IdentityFinding {
   readonly mechanical: boolean
 }
 
-/** A name a file gives through the composer, with its line. */
+/**
+ * A name a file gives through the composer, with its line.
+ *
+ * @category models
+ */
 export interface Given {
   readonly name: string
   readonly line: number
 }
 
-/** What one file gives the law. */
+/**
+ * What one file gives the law.
+ *
+ * @category models
+ */
 export interface IdentityRead {
   readonly declarations: ReadonlyArray<Declaration>
   readonly findings: ReadonlyArray<IdentityFinding>
@@ -172,7 +204,11 @@ export interface IdentityRead {
   readonly unread: O.Option<string>
 }
 
-/** The package a file belongs to: its `package.json` name and its folder from the root, with no closing slash. */
+/**
+ * The package a file belongs to: its `package.json` name and its folder from the root, with no closing slash.
+ *
+ * @category models
+ */
 export interface PackageOf {
   readonly imports?: Readonly<Record<string, unknown>>
   readonly isMakerSource?: (path: string) => boolean

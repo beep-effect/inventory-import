@@ -71,9 +71,13 @@ export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<num
 }
 
 /**
+ * No line of a merge conflict in any file git would commit, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws conflict-markers` finds: nothing, or a refusal and each place one is.
  *
- * @category schemas
+ * @category models
  */
 export const ConflictMarkersFinding = S.TaggedUnion({
   Clean: {},

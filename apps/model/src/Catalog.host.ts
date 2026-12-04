@@ -65,6 +65,8 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
  * the context holds: the site's under plain Vite (`bun run --cwd apps/inventory dev`), where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
+ *
+ * @category layers
  */
 export const CatalogStoresD1 = Layer.mergeAll(
   DraftStoreD1,

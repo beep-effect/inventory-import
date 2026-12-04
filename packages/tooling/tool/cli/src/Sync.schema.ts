@@ -25,10 +25,14 @@ import { err, out } from "./Report.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Name the places that differ, rewrite them, or say what would be written
+ *
+ * **Details**
+ *
  * What a sync command does with a place that differs: `Check` names it and fails, `Write` rewrites it, `DryRun`
  * says what `Write` would do and changes nothing.
  *
- * @category schemas
+ * @category models
  */
 export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
   $I.annotate("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
@@ -59,10 +63,14 @@ export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolea
 const segment = String.raw`(?:[^/\0.][^/\0]*|\.[^/\0.][^/\0]*|\.\.[^/\0]+)`
 
 /**
+ * A file from the repository's root: relative, with no . or .. segment, so it stays inside it
+ *
+ * **Details**
+ *
  * A file named from the repository's root: relative, and with no `.` or `..` segment, so joined to the root it
  * stays inside the repository. `settle` writes to it.
  *
- * @category schemas
+ * @category models
  */
 export const RepoFile = S.String.check(
   S.isMaxLength(1024),
@@ -85,11 +93,15 @@ export declare namespace RepoFile {
 const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 /**
+ * A place whose text differs from its source, and the text that repairs it
+ *
+ * **Details**
+ *
  * One place whose text is not what it is derived from: where it is, what is there, what belongs there, and the
  * stretch of the file to replace. The stretch starts at or before it ends, so a repair never writes a part of the
  * file twice.
  *
- * @category schemas
+ * @category models
  */
 export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.id("Drift"))(
   S.Struct({
@@ -141,10 +153,14 @@ const clash: {
 )
 
 /**
+ * Something the command cannot repair, as a sentence a person can act on
+ *
+ * **Details**
+ *
  * Something a sync command found that it cannot repair itself: two sources that disagree, a path that names
  * nothing, a package no list covers.
  *
- * @category schemas
+ * @category models
  */
 export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>($I.id("Problem"))(
   {
@@ -163,9 +179,13 @@ export declare namespace Problem {
 }
 
 /**
+ * The places a sync command compared, those that differ, and what it cannot repair
+ *
+ * **Details**
+ *
  * What a command planned: the places it looked at, the ones that differ, and what it cannot repair.
  *
- * @category schemas
+ * @category models
  */
 export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id("Plan"))(
   {
@@ -217,10 +237,14 @@ const place = {
 const command = S.String.pipe(S.annotateKey({ description: "The command's name, as its root script is called" }))
 
 /**
+ * What a sync command found, wrote or would write
+ *
+ * **Details**
+ *
  * What a sync command says: everything agrees, or each place that differs (named, written, or to be written) and
  * each problem it cannot repair.
  *
- * @category schemas
+ * @category models
  */
 export const SyncFinding = S.TaggedUnion({
   Agrees: {

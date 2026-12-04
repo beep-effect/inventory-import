@@ -1,10 +1,9 @@
 /**
- * The one session lookup and the one member check every model's `Session` middleware is to rest on (Benjamin,
- * 2026-11-26: "A port in the kernel", implemented once in the access context's host). A model's middleware is to ask
- * who a request's session acts as and get a verdict it may trust for at most one minute (his answer of the same day,
- * "One minute at most"); a guarded read is to ask whether a member is still in their organization. The `/api/v1`
- * `Identity` middleware asks it, and so do the usage model's `Session` Layer on the model's Worker
- * (`apps/model/src/Session.layer.ts`) and its one guarded read (`AllowanceToday`'s `validate`). The one thing not to break: nothing a request sends chooses who acts. The headers can only refuse, never name the member.
+ * The shared session lookup and member check used by the API and each model's session middleware. The access host
+ * implements both. The session determines who acts, and a request's headers can only narrow who may act.
+ *
+ * A verdict is trusted for at most one minute. A guarded live read also checks that the member remains in their
+ * organization before sending an update.
  *
  * @packageDocumentation
  */
@@ -22,7 +21,7 @@ import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
 import { $I } from "./internal/identity.ts"
 
-/** How long a verdict about a member may be trusted before the session is read again (Benjamin, 2026-11-26). */
+/** The most time a session verdict may be trusted. */
 const trustedFor = Duration.minutes(1)
 
 /**
@@ -32,11 +31,24 @@ const trustedFor = Duration.minutes(1)
  *
  * **Example** (A verdict made now, for a session that lasts for days)
  *
- * ```ts broken
- * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
  * import * as O from "effect/Option"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import { Member } from "@inventory/kernel/Member"
+ * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
  *
- * SessionVerdict.judged({ member, at: now, sessionEnds: O.none() }).until // one minute after now
+ * const dana = Member.make({
+ *   id: MemberId.make("mem_dana"),
+ *   name: "Dana Whitfield",
+ *   role: "editor",
+ *   organizationId: OrganizationId.make("org_prairie"),
+ *   organizationName: "Prairie Supply"
+ * })
+ * const at = DateTime.makeUnsafe("2026-11-27T09:00:00.000Z")
+ *
+ * const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+ * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
  * @category schemas
@@ -107,7 +119,8 @@ export interface SessionLookupShape {
   /**
    * The member as their organization's record holds them now: none once they were removed, or when they were never
    * in that organization. A guarded read asks it on every push, so that a removed member receives nothing
-   * more (access-04): the usage model's `AllowanceToday` does. `StorageUnavailable` when the record could not be read.
+   * more. The usage model's `AllowanceToday` makes that check. `StorageUnavailable` means the lookup could not
+   * read the member's record.
    */
   readonly memberNow: (
     member: Pick<Member, "id" | "organizationId">

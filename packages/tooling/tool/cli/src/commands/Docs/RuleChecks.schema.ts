@@ -17,9 +17,13 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
 const ruleKey = S.String.pipe(S.annotateKey({ description: "The rule's id, as its heading writes it: SF-1" }))
 
 /**
+ * One line of a standard, with its number
+ *
+ * **Details**
+ *
  * One line of a standard: its number and its text.
  *
- * @category schemas
+ * @category models
  */
 export class StandardLine extends S.Opaque<StandardLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -37,10 +41,14 @@ export declare namespace StandardLine {
 }
 
 /**
+ * One numbered rule of a standard, with its closing lines
+ *
+ * **Details**
+ *
  * One numbered rule of a standard, as `docs check` reads it: its id and heading line, every line of it that starts
  * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
  *
- * @category schemas
+ * @category models
  */
 export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -68,9 +76,13 @@ export declare namespace NumberedRule {
 }
 
 /**
+ * A Check: naming its commands, or a Judged: naming who
+ *
+ * **Details**
+ *
  * A rule's closing line, read: the commands that hold the rule, or who judges it.
  *
- * @category schemas
+ * @category models
  */
 export const RuleClosing = S.TaggedUnion({
   Check: {
@@ -106,10 +118,14 @@ export declare namespace RuleClosing {
 }
 
 /**
+ * The commands a Check: line may name
+ *
+ * **Details**
+ *
  * The commands a `Check:` may name: the scripts of the root's `package.json`, each run as `bun run <script>`, and the
  * path of every command of `beep`'s help after its root, `laws dual` for `bun run beep laws dual`.
  *
- * @category schemas
+ * @category models
  */
 export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -129,10 +145,14 @@ export declare namespace KnownCommands {
 }
 
 /**
+ * A numbered rule of a standard without its one closing line, or every rule with it
+ *
+ * **Details**
+ *
  * What `docs check` finds of the numbered rules: a rule with no closing line, with more than one, with one that is not
  * its last line, with one of neither form, with a `Check:` that names no command there is, or every rule held.
  *
- * @category schemas
+ * @category models
  */
 export const RuleChecksFinding = S.TaggedUnion({
   Missing: { file: fileKey, line: lineKey, rule: ruleKey },

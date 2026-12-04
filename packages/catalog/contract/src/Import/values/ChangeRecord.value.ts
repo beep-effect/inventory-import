@@ -18,7 +18,15 @@ import { ImportId } from "../../values/ImportId.id.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { Change, ChangeHowWords } from "./Change.value.ts"
 
-/** One changed value of an imported row as the activity view shows it: the file it came from, when, and who. */
+/**
+ * One value an import wrote that differs from its file
+ *
+ * **Details**
+ *
+ * One changed value of an imported row as the activity view shows it: the file it came from, when, and who.
+ *
+ * @category models
+ */
 export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportId.annotateKey({ description: "The import that wrote the value" }),

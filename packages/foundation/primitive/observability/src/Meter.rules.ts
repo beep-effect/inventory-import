@@ -18,8 +18,17 @@ import type { MetricLabels } from "./Keys.vocab.ts"
  *
  * **Example** (Rows a Confirm found ready)
  *
- * ```ts broken
- * yield* Meter.put(importRows, { "import.row.outcome": "ready" }, 155)
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Metric from "effect/Metric"
+ * import * as Meter from "@beep/observability/Meter"
+ *
+ * const rows = Metric.counter("docs_meter_ready", { incremental: true })
+ * const labels = { "import.row.outcome": "ready" } as const
+ * const before = Effect.runSync(Meter.read(rows, labels))
+ * Effect.runSync(Meter.put(rows, labels, 155))
+ * const after = Effect.runSync(Meter.read(rows, labels))
+ * after.count - before.count // => 155
  * ```
  *
  * @category rules
@@ -39,8 +48,17 @@ export const put: {
  *
  * **Example** (The count before and after)
  *
- * ```ts broken
- * const before = yield* Meter.read(importRows, { "import.row.outcome": "ready" })
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Metric from "effect/Metric"
+ * import * as Meter from "@beep/observability/Meter"
+ *
+ * const rows = Metric.counter("docs_meter_change", { incremental: true })
+ * const labels = { "import.row.outcome": "ready" } as const
+ * const before = Effect.runSync(Meter.read(rows, labels))
+ * Effect.runSync(Meter.put(rows, labels, 155))
+ * const after = Effect.runSync(Meter.read(rows, labels))
+ * after.count - before.count // => 155
  * ```
  *
  * @category rules

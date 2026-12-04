@@ -79,12 +79,16 @@ export const oldAfter = Duration.days(30)
 export const largeAfterFiles = 200
 
 /**
+ * Where an experiment may graduate to, from the root
+ *
+ * **Details**
+ *
  * Where an experiment may graduate to, as a path from the root: outside the scratchpad, inside the repository, and
  * with no space in it. Whether it is there is asked of the disk, not of the path.
  *
  * @example S.is(GraduationPath)("packages/x/src/Y.ts") // true
  * @example S.is(GraduationPath)("scratchpad/y") // false
- * @category schemas
+ * @category models
  */
 export const GraduationPath = S.String.check(
   S.isPattern(/^\S*$/, { expected: "a path with no space in it" }),
@@ -103,10 +107,14 @@ export declare namespace GraduationPath {
 }
 
 /**
+ * Open, graduated into a package, or dropped
+ *
+ * **Details**
+ *
  * Where an experiment stands. Only `open` is ever in a note: an experiment that graduated or was dropped has no
  * folder, and its line in the log says which.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the status words people write in an experiment note
 export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
@@ -121,9 +129,13 @@ export declare namespace Status {
 const day = CivilDay.pipe(S.annotateKey({ description: "A day, as 2026-11-22" }))
 
 /**
+ * What an experiment is, when it started and the libraries only it needs
+ *
+ * **Details**
+ *
  * The head of an experiment's `NOTE.md`: what it is, since when, and what it needs that nothing else does.
  *
- * @category schemas
+ * @category models
  */
 export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id("Note"))(
   {
@@ -174,9 +186,13 @@ class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique
 const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 
 /**
+ * Graduated to a place in the repository, or dropped
+ *
+ * **Details**
+ *
  * How an experiment ended.
  *
- * @category schemas
+ * @category models
  */
 export const Ending = S.TaggedUnion({
   Graduated: { to: S.String.pipe(S.annotateKey({ description: "Where its code went, from the root" })) },
@@ -208,9 +224,13 @@ export declare namespace Ending {
 }
 
 /**
+ * An experiment that ended, how, and what was learned
+ *
+ * **Details**
+ *
  * One line of the log: an experiment that ended, and what was learned.
  *
- * @category schemas
+ * @category models
  */
 export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.id("Ended"))(
   {
@@ -232,9 +252,13 @@ export declare namespace Ended {
 }
 
 /**
+ * The scratchpad's name and what it depends on
+ *
+ * **Details**
+ *
  * The parts of the scratchpad's `package.json` its rules read.
  *
- * @category schemas
+ * @category models
  */
 export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: unique symbol }>($I.id("ScratchPackage"))(
   {
@@ -267,9 +291,13 @@ export declare namespace ScratchPackage {
 const name = S.String.pipe(S.annotateKey({ description: "The experiment's name" }))
 
 /**
+ * What a scratch command made, found, listed or ended
+ *
+ * **Details**
+ *
  * What the scratch commands say.
  *
- * @category schemas
+ * @category models
  */
 export const ScratchFinding = S.TaggedUnion({
   Created: {
@@ -493,10 +521,14 @@ export const logLine = (ended: Ended): string =>
 const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/
 
 /**
+ * An ended experiment as its line of the log
+ *
+ * **Details**
+ *
  * An ended experiment as its line of the log (`logLine`), read back: a line that is not one (the heading, the
  * paragraph under it) does not decode.
  *
- * @category schemas
+ * @category models
  */
 export const EndedLogLine = S.String.pipe(
   S.decodeTo(S.toType(Ended), {

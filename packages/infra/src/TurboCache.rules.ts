@@ -65,9 +65,13 @@ export const cacheWriteTokenVariable = "TURBO_CACHE_WRITE_TOKEN"
 export const cacheWriteEnvironment = "turbo-cache-write"
 
 /**
+ * A required setting of the shared turbo cache
+ *
+ * **Details**
+ *
  * The three settings that must be supplied together.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: names of GitHub Actions variables for the Turborepo cache
 export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
@@ -97,6 +101,10 @@ const MissingCacheVariables = S.Union([
 ]).pipe($I.annotate("MissingCacheVariables", { description: "One or two distinct missing cache settings" }))
 
 /**
+ * The repository's stack was given the shared cache's settings in part
+ *
+ * **Details**
+ *
  * The repository's stack was given some of the cache's settings and not all of them.
  *
  * @category errors

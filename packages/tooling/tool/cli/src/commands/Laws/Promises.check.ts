@@ -148,9 +148,13 @@ const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => S
 const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
 
 /**
+ * No Promise is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},

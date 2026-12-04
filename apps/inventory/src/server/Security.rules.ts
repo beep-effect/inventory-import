@@ -89,7 +89,11 @@ const sha256Base64 = Effect.fnUntraced(function* (text: string): Effect.fn.Retur
 
 const inlineScripts = /<script>([\s\S]*?)<\/script>/g
 
-/** The API reference page could not be read to hash its scripts: its body failed as it was read. */
+/**
+ * The API reference page could not be read to hash its scripts: its body failed as it was read.
+ *
+ * @category errors
+ */
 export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>(
   $I.id("UnreadablePage")
 )(
@@ -166,6 +170,8 @@ const redirectBase = "https://this.invalid"
  *
  * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
  * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
+ *
+ * @category models
  */
 export const SafeRedirectPath = S.String.check(
   S.makeFilter(

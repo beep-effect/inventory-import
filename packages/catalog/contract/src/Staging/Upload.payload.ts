@@ -20,7 +20,15 @@ import { UploadHead } from "./values/UploadHead.value.ts"
 /** Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks. */
 export const chunkRows = 500
 
-/** The two things cancelling an upload can come to. */
+/**
+ * An unfinished upload was deleted, or there was none (it had finished, or was already gone)
+ *
+ * **Details**
+ *
+ * The two things cancelling an upload can come to.
+ *
+ * @category models
+ */
 export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).pipe(
   $I.annotate("UploadDiscardKind", {
     description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
@@ -49,7 +57,15 @@ class NothingToDiscard extends S.Opaque<NothingToDiscard, { readonly brand: uniq
   )
 ) {}
 
-/** What cancelling an upload came to. */
+/**
+ * Whether an unfinished upload was deleted
+ *
+ * **Details**
+ *
+ * What cancelling an upload came to.
+ *
+ * @category models
+ */
 export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(UploadDiscarded, NothingToDiscard)).pipe(
   $I.annotate("UploadDiscard", { description: "Whether an unfinished upload was deleted" }),
   S.toTaggedUnion("kind")
@@ -149,8 +165,14 @@ const PiecedStart = S.declare(isStartWire).pipe(
 )
 
 /**
+ * The start of an upload: the file without its rows, and how many rows will follow in how many pieces
+ *
+ * **Details**
+ *
  * The start of an upload: the file without its rows, and how many rows will follow in how many pieces. A start whose
  * pieces cannot carry its rows (an empty piece, or one over `chunkRows`) is refused before anything is stored.
+ *
+ * @category models
  */
 export const UploadStart = UploadStartWire.pipe(
   S.decodeTo(PiecedStart),
@@ -171,8 +193,14 @@ export declare namespace UploadStart {
 }
 
 /**
+ * One piece of an upload's rows, in file order
+ *
+ * **Details**
+ *
  * One piece of an upload's rows, in file order. `seq` is its place; sending the same piece again stores nothing new,
  * so a piece whose answer was lost on the network can simply be sent again.
+ *
+ * @category models
  */
 export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique symbol }>()(
   S.Struct({

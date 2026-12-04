@@ -19,10 +19,14 @@ import { Sentence } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A call was taken, the day's calls are used up, or they could not be counted
+ *
+ * **Details**
+ *
  * The three answers to "may I make a model call": one was taken, the day's are used up, or they could not be
  * counted.
  *
- * @category schemas
+ * @category models
  */
 export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
   $I.annotate("AllowanceAnswerKind", {
@@ -45,7 +49,15 @@ export declare namespace AllowanceAnswerKind {
   export type Encoded = "Taken" | "UsedUp" | "Uncounted"
 }
 
-/** One call was taken. */
+/**
+ * One call was taken from the day's allowance: make the call
+ *
+ * **Details**
+ *
+ * One call was taken.
+ *
+ * @category models
+ */
 export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(AllowanceAnswerKind.Enum.Taken).pipe(S.annotateKey({ description: "A call taken from the allowance" }))
@@ -62,7 +74,15 @@ export declare namespace Taken {
   }
 }
 
-/** The day's calls are used. */
+/**
+ * The day's calls are used: the model must not be asked
+ *
+ * **Details**
+ *
+ * The day's calls are used.
+ *
+ * @category models
+ */
 export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(AllowanceAnswerKind.Enum.UsedUp).pipe(
@@ -85,7 +105,15 @@ export declare namespace UsedUp {
   }
 }
 
-/** The day's calls could not be counted. */
+/**
+ * The day's calls could not be counted: the model must not be asked
+ *
+ * **Details**
+ *
+ * The day's calls could not be counted.
+ *
+ * @category models
+ */
 export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(AllowanceAnswerKind.Enum.Uncounted).pipe(
@@ -107,9 +135,13 @@ export declare namespace Uncounted {
 }
 
 /**
+ * A call was taken, the day's calls are used up, or they could not be counted
+ *
+ * **Details**
+ *
  * What asking for a model call comes to. Branch with `AllowanceAnswer.match`.
  *
- * @category schemas
+ * @category models
  */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
   S.toTaggedUnion("kind"),

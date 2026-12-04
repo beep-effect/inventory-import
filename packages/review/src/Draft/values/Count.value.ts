@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A count of rows: a whole number, never negative. */
+/**
+ * A count of rows: a whole number, never negative.
+ *
+ * @category models
+ */
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("Count", { description: "A count of rows: a whole number, never negative." })
 )

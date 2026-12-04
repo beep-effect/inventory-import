@@ -15,6 +15,10 @@ import { $I } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
 
 /**
+ * A SHA-256 digest as 64 lower-case hex digits
+ *
+ * **Details**
+ *
  * A SHA-256 digest as 64 lower-case hex digits: the name of a segment's bytes, and the fingerprint of an erased
  * secret.
  *
@@ -29,6 +33,10 @@ export declare namespace Sha256 {
 }
 
 /**
+ * A coding-agent harness whose own files the record holds
+ *
+ * **Details**
+ *
  * The coding-agent harnesses whose own files the record can hold. Only Claude Code is read at first; the others are
  * named so a source of theirs can be declared before its reader exists.
  *
@@ -82,7 +90,11 @@ const EarlierHarness = S.Literals(earlierHarnessWords).transform([
   "Antigravity",
   "OpenCode"
 ])
-/** A harness name from a current or earlier record. */
+/**
+ * A harness name from a current or earlier record.
+ *
+ * @category models
+ */
 export const StoredHarness = S.Union([Harness, EarlierHarness]).pipe(
   $I.annotate("StoredHarness", { description: "A harness name from a current or earlier record." })
 )
@@ -92,6 +104,10 @@ export declare namespace StoredHarness {
 }
 
 /**
+ * A repository as owner/name
+ *
+ * **Details**
+ *
  * A repository as `owner/name` on its forge, the field that scopes every record: a machine sends only the sessions
  * of the repositories it enrolled.
  *
@@ -106,6 +122,10 @@ export declare namespace RepositoryName {
 }
 
 /**
+ * A person, as their GitHub login
+ *
+ * **Details**
+ *
  * A person, as their GitHub login: bound to the ingest token the Worker issued, and stamped by the Worker.
  *
  * @category models
@@ -119,6 +139,10 @@ export declare namespace GitHubLogin {
 }
 
 /**
+ * A machine, as it enrolled
+ *
+ * **Details**
+ *
  * A machine, as the name it enrolled under.
  *
  * @category models
@@ -136,6 +160,10 @@ const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
 )
 
 /**
+ * A setting the harness did not record
+ *
+ * **Details**
+ *
  * A setting the harness did not record. It is never filled with a default.
  *
  * @category models
@@ -154,6 +182,10 @@ export declare namespace UnknownSetting {
 }
 
 /**
+ * A text setting the harness recorded
+ *
+ * **Details**
+ *
  * A text setting the harness recorded, as it recorded it: a model name, an effort, a version, a route.
  *
  * @category models
@@ -174,6 +206,10 @@ export declare namespace KnownText {
 }
 
 /**
+ * A text setting, recorded or unknown
+ *
+ * **Details**
+ *
  * A text setting, recorded or unknown. Decoding refuses a missing one: "Unknown" is written, never assumed.
  *
  * @category models
@@ -188,6 +224,10 @@ export declare namespace TextSetting {
 }
 
 /**
+ * An on-or-off setting the harness recorded
+ *
+ * **Details**
+ *
  * An on-or-off setting the harness recorded: ultracode, fast mode.
  *
  * @category models
@@ -208,6 +248,10 @@ export declare namespace KnownFlag {
 }
 
 /**
+ * An on-or-off setting, recorded or unknown
+ *
+ * **Details**
+ *
  * An on-or-off setting, recorded or unknown. An unrecorded flag is unknown, never off.
  *
  * @category models
@@ -222,6 +266,10 @@ export declare namespace FlagSetting {
 }
 
 /**
+ * The person, machine and account behind a record
+ *
+ * **Details**
+ *
  * Who wrote a record: the person (stamped by the Worker from the token), the machine and the harness account. An
  * account the harness did not record is unknown.
  *

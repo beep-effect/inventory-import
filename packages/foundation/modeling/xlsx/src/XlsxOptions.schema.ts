@@ -19,7 +19,11 @@ import { MAX_CELL_CHARS } from "./XlsxCell.schema.ts"
 import { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** Read every sheet. */
+/**
+ * Read every sheet
+ *
+ * @category models
+ */
 export class XlsxAllSheets extends S.Opaque<XlsxAllSheets, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("All") }).pipe($I.annotate("XlsxAllSheets", { description: "Read every sheet" }))
 ) {}
@@ -31,7 +35,15 @@ export declare namespace XlsxAllSheets {
   }
 }
 
-/** Read the sheets of these names, whatever the case; a name the workbook lacks is passed over. */
+/**
+ * Read the sheets of these names
+ *
+ * **Details**
+ *
+ * Read the sheets of these names, whatever the case; a name the workbook lacks is passed over.
+ *
+ * @category models
+ */
 export class XlsxNamedSheets extends S.Opaque<XlsxNamedSheets, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Named"),
@@ -49,7 +61,15 @@ export declare namespace XlsxNamedSheets {
   }
 }
 
-/** Read the first sheet only. */
+/**
+ * Read the first sheet
+ *
+ * **Details**
+ *
+ * Read the first sheet only.
+ *
+ * @category models
+ */
 export class XlsxFirstSheet extends S.Opaque<XlsxFirstSheet, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("First") }).pipe($I.annotate("XlsxFirstSheet", { description: "Read the first sheet" }))
 ) {}
@@ -62,9 +82,13 @@ export declare namespace XlsxFirstSheet {
 }
 
 /**
+ * Which sheets a read keeps
+ *
+ * **Details**
+ *
  * Which sheets a read keeps. The others are still named, with no rows.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxSheetChoice = LiteralKit(["All", "Named", "First"])
   .mapMembers(() => Tuple.make(XlsxAllSheets, XlsxNamedSheets, XlsxFirstSheet))
@@ -128,6 +152,10 @@ const size: {
 )
 
 /**
+ * The caps a read holds a file to
+ *
+ * **Details**
+ *
  * The caps a read holds a file to. They are counted as bytes are inflated, never taken from the sizes a file
  * declares, so a small file built to inflate without end stops at `maxInflatedBytes`.
  *
@@ -166,7 +194,7 @@ export declare namespace XlsxLimits {
 }
 
 /**
- * How a workbook is read.
+ * How a workbook is read
  *
  * @category models
  */
@@ -197,9 +225,13 @@ export declare namespace XlsxReadOptions {
 }
 
 /**
+ * Whether the written parts are deflated or stored
+ *
+ * **Details**
+ *
  * Whether the written archive's parts are deflated or stored as they are.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
   $I.annotate("XlsxCompression", { description: "Whether the written parts are deflated or stored" })
@@ -218,7 +250,7 @@ export declare namespace XlsxCompression {
 }
 
 /**
- * How a workbook is written.
+ * How a workbook is written
  *
  * @category models
  */
@@ -243,6 +275,10 @@ export declare namespace XlsxWriteOptions {
 }
 
 /**
+ * How a codec reads and writes
+ *
+ * **Details**
+ *
  * The options of a codec: how it reads and how it writes.
  *
  * @category models

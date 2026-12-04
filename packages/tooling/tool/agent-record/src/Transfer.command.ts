@@ -94,7 +94,11 @@ const resolveAdmin = Effect.fn("agents.resolveAdmin")(function* (
   return secret
 })
 
-/** Enroll one machine and the clones whose sessions it captures. */
+/**
+ * Enroll one machine and the clones whose sessions it captures.
+ *
+ * @category programs
+ */
 export const enrollCommand = Command.make(
   "enroll",
   {
@@ -168,7 +172,11 @@ const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonl
 
 const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
 
-/** Send queued capture runs. */
+/**
+ * Send queued capture runs.
+ *
+ * @category programs
+ */
 export const sendCommand = Command.make(
   "send",
   {

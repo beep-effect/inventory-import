@@ -83,7 +83,11 @@ export type GroupActions = {
   readonly revert: (groupId: string) => void
 }
 
-/** The region's table: what follows from the order it shows the rows in, and what the person can do there. */
+/**
+ * The region's table: what follows from the order it shows the rows in, and what the person can do there.
+ *
+ * @category models
+ */
 export interface RegionTable {
   /** The rows in the order the table shows them: sorted, searched and filtered by the table itself. */
   readonly ordered: Atom.Atom<ReadonlyArray<RowView>>

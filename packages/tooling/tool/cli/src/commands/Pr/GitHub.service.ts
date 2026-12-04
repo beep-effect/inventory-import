@@ -50,6 +50,11 @@ const PrNumberFromAddress = S.String.pipe(
   }),
   S.decodeTo(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))
 )
+/**
+ * A pull request creation request
+ *
+ * @category models
+ */
 export type { NewPullRequest }
 
 /** Builds a pull request creation request. */
@@ -63,6 +68,11 @@ class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>
   }).pipe($I.annotate("BodyUpdate", { description: "A request to replace a pull request body" }))
 ) {}
 
+/**
+ * A request to replace a pull request body
+ *
+ * @category models
+ */
 export type { BodyUpdate }
 
 /** Builds a request to replace a pull request body. */

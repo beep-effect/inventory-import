@@ -16,9 +16,13 @@ import { $I } from "../../internal/identity.ts"
 export const cellTextMax = 32767
 
 /**
+ * A value the person typed, as text
+ *
+ * **Details**
+ *
  * A value the person typed, as text: at most a spreadsheet cell's 32,767 characters.
  *
- * @category schemas
+ * @category models
  */
 export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
   $I.annotate("CellText", { description: "A value the person typed, as text" })

@@ -11,7 +11,15 @@ import { $I } from "../../internal/identity.ts"
 const positive = S.Natural.check(S.isGreaterThan(0))
 const names = positive.annotateKey({ description: "How many names were suggested" })
 
-/** One fact to report after a suggestion request. */
+/**
+ * One result of a suggestion request
+ *
+ * **Details**
+ *
+ * One fact to report after a suggestion request.
+ *
+ * @category models
+ */
 export const SuggestionLine = S.TaggedUnion({
   NoQuestions: {},
   NoSuggestions: {},

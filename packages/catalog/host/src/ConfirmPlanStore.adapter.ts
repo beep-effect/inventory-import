@@ -57,7 +57,11 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
   )
 ) {}
 
-/** First-write-wins confirm plans over the D1 binding. */
+/**
+ * First-write-wins confirm plans over the D1 binding.
+ *
+ * @category layers
+ */
 export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlClient.SqlClient> = Layer.effect(
   ConfirmPlanStore,
   Effect.gen(function* () {

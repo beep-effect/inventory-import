@@ -12,8 +12,14 @@ import { AiProvider } from "../Answer/values/AiProvider.value.ts"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * Which one answered: a model, or the rules when no model could.
+ *
+ * **Details**
+ *
  * Who produced a result that a model may have helped with: a model (which provider and model, and whether it was a
  * fallback) or the rules (the non-AI path, with the reason the model was not used). The screen says which.
+ *
+ * @category models
  */
 export const AnsweredBy = S.TaggedUnion({
   Model: {

@@ -10,7 +10,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { failureOf } from "@inventory/client/SayError.rules"
 
-/** What a screen draws from one read. */
+/**
+ * What a screen draws from one read.
+ *
+ * @category models
+ */
 export interface Drawn<A> {
   /** The answer, also while it is being asked again; none before the first one came. */
   readonly data: O.Option<A>
@@ -30,7 +34,11 @@ export const resultOf = <A, E>(result: AsyncResult.AsyncResult<A, E>): Drawn<A> 
   }
 }
 
-/** What a screen draws from one read of something its address names (an import, its staged rows). */
+/**
+ * What a screen draws from one read of something its address names (an import, its staged rows).
+ *
+ * @category models
+ */
 export interface Opened<A> {
   /** The answer, also from before a read that failed; never of something found gone. */
   readonly data: O.Option<A>

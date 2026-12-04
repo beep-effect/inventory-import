@@ -65,10 +65,14 @@ const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 const Comparison = LiteralKit(["===", "!==", "==", "!="])
 
 /**
+ * How a _tag is told apart or built by hand
+ *
+ * **Details**
+ *
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
  *
- * @category schemas
+ * @category models
  */
 export const HowKind = LiteralKit([
   ...Comparison.literals,
@@ -871,7 +875,15 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
-/** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
+/**
+ * A file’s tag findings and budget evidence
+ *
+ * **Details**
+ *
+ * What reading one file gives: the places, or where and why the law stopped; and what it spent, either way.
+ *
+ * @category models
+ */
 export const TagsRead = S.TaggedUnion({
   Read: {
     found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found" })),
@@ -909,6 +921,11 @@ export declare namespace TagsRead {
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * One tag told apart or built by hand
+ *
+ * @category models
+ */
 export type { ByHand }
 
 /**

@@ -37,9 +37,15 @@ export type Several = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision
 export type MadeOn = Readonly<Record<string, number>>
 
 /**
+ * The catalog review draft on one screen
+ *
+ * **Details**
+ *
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the
  * order they were made: `landed` (saved, but not yet in a picture the screen has read), `flight` and `unsent`; and this
  * tab's side of a line, where it stands over what the server holds.
+ *
+ * @category models
  */
 export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
   S.Struct({

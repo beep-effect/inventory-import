@@ -48,6 +48,10 @@ import { State } from "./values/State.value.ts"
 import { Stepped } from "./values/Stepped.value.ts"
 
 /**
+ * The catalog review draft on one screen
+ *
+ * **Details**
+ *
  * The draft held by one screen for an import.
  *
  * @category models
@@ -55,6 +59,10 @@ import { Stepped } from "./values/Stepped.value.ts"
 export { State }
 
 /**
+ * An event received by the review draft
+ *
+ * **Details**
+ *
  * The page and server events that can advance a draft.
  *
  * @category models
@@ -62,6 +70,10 @@ export { State }
 export { Message }
 
 /**
+ * Work a draft transition asks its caller to perform
+ *
+ * **Details**
+ *
  * The actions a draft transition asks its caller to perform.
  *
  * @category models

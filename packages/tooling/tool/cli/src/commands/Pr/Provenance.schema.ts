@@ -52,10 +52,14 @@ const sanitised = (raw: string): string => {
 }
 
 /**
+ * A session's title as a pull request may show it
+ *
+ * **Details**
+ *
  * A title as it may be published: one line, printable, trimmed, its words parted by one plain space, 1 to 80
  * characters.
  *
- * @category schemas
+ * @category models
  */
 export const TitleText = S.String.check(
   S.isTrimmed(),
@@ -84,9 +88,13 @@ export declare namespace TitleText {
 }
 
 /**
+ * A session's title, made one printable line of at most 80 characters
+ *
+ * **Details**
+ *
  * A session's title from any source, sanitised as it is decoded: a title that is empty once cleaned does not decode.
  *
- * @category schemas
+ * @category models
  */
 export const Title = S.String.pipe(
   S.decodeTo(TitleText, SchemaTransformation.transform({ decode: sanitised, encode: (title: string) => title })),
@@ -110,9 +118,13 @@ export declare namespace Title {
 }
 
 /**
+ * A T3 thread's or a harness session's id
+ *
+ * **Details**
+ *
  * A session's or a thread's id: letters, digits, `-` and `_`, as T3, Claude Code and Codex write them.
  *
- * @category schemas
+ * @category models
  */
 export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)).pipe(
   $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" })
@@ -160,9 +172,13 @@ const named = S.makeFilter((text: string) => !Str.Equivalence(text, UNKNOWN), {
 })
 
 /**
+ * A model's or an entrypoint's name, as a harness reports it
+ *
+ * **Details**
+ *
  * A model's or an entrypoint's name: a short slug, or `unknown`.
  *
- * @category schemas
+ * @category models
  */
 export const Slug = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._:()[\]/-]{0,63}$/)).pipe(
   $I.annotate("Slug", { description: "A model's or an entrypoint's name, as a harness reports it" })
@@ -185,9 +201,13 @@ export declare namespace Slug {
 }
 
 /**
+ * A model's or an entrypoint's name other than unknown
+ *
+ * **Details**
+ *
  * A model or an entrypoint the footer knows: a `Slug` other than `unknown`.
  *
- * @category schemas
+ * @category models
  */
 export const NamedSlug = Slug.check(named).pipe(
   $I.annotate("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
@@ -210,9 +230,13 @@ export declare namespace NamedSlug {
 }
 
 /**
+ * A model's or an entrypoint's name, or unknown read as none
+ *
+ * **Details**
+ *
  * A model or an entrypoint as the footer writes it: its name, or `unknown`, read as none.
  *
- * @category schemas
+ * @category models
  */
 export const KnownSlug = S.String.pipe(
   S.decodeTo(S.Option(NamedSlug), unknownAsNone),
@@ -236,9 +260,13 @@ export declare namespace KnownSlug {
 }
 
 /**
+ * A branch or a workspace name, one printable line
+ *
+ * **Details**
+ *
  * A branch or a workspace as the footer names it: one printable line.
  *
- * @category schemas
+ * @category models
  */
 export const Place = S.String.check(
   S.isBetweenCodePoints(1, 200),
@@ -262,9 +290,13 @@ export declare namespace Place {
 }
 
 /**
+ * A branch or a workspace name other than unknown
+ *
+ * **Details**
+ *
  * A branch or a workspace the footer knows: a `Place` other than `unknown`.
  *
- * @category schemas
+ * @category models
  */
 export const NamedPlace = Place.check(named).pipe(
   $I.annotate("NamedPlace", { description: "A branch or a workspace name other than unknown" })
@@ -287,9 +319,13 @@ export declare namespace NamedPlace {
 }
 
 /**
+ * A branch or a workspace name, or unknown read as none
+ *
+ * **Details**
+ *
  * A branch or a workspace as the footer writes it: its name, or `unknown`, read as none.
  *
- * @category schemas
+ * @category models
  */
 export const KnownPlace = S.String.pipe(
   S.decodeTo(S.Option(NamedPlace), unknownAsNone),
@@ -313,9 +349,9 @@ export declare namespace KnownPlace {
 }
 
 /**
- * A pull request's number.
+ * A pull request's number
  *
- * @category schemas
+ * @category models
  */
 export const PrNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_000_000 })).pipe(
   $I.annotate("PrNumber", { description: "A pull request's number" })
@@ -338,9 +374,13 @@ export declare namespace PrNumber {
 }
 
 /**
+ * The tool that ran a session
+ *
+ * **Details**
+ *
  * Which tool ran the session: Claude Code, Codex, or one this version does not read.
  *
- * @category schemas
+ * @category models
  */
 export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
   $I.annotate("Harness", { description: "The tool that ran a session" })
@@ -413,9 +453,13 @@ export const harnessOwnName: (harness: Harness) => string = Harness.match({
 })
 
 /**
+ * Whether a session opened the pull request or pushed to it after
+ *
+ * **Details**
+ *
  * A session's part in the pull request: it opened it, or it pushed to it (or replaced its body) after.
  *
- * @category schemas
+ * @category models
  */
 export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
   $I.annotate("SessionRole", { description: "Whether a session opened the pull request or pushed to it after" })
@@ -466,9 +510,13 @@ const RoleRead = S.Union([
 ])
 
 /**
+ * goals or explorations
+ *
+ * **Details**
+ *
  * The folder a packet lives in.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the names of the goals and explorations folders
 export const PacketRoot = LiteralKit(["goals", "explorations"]).pipe(
@@ -492,9 +540,13 @@ export declare namespace PacketRoot {
 }
 
 /**
+ * A goal or an exploration the branch's diff touches
+ *
+ * **Details**
+ *
  * A packet the branch's diff touches: `goals/<slug>` or `explorations/<slug>`.
  *
- * @category schemas
+ * @category models
  */
 export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -534,11 +586,15 @@ declare namespace PathHead {
 }
 
 /**
+ * A changed path, read for the goal or exploration it is in
+ *
+ * **Details**
+ *
  * A changed path read for the packet it is in: `goals/<slug>/…` or `explorations/<slug>/…`, with something under the
  * packet's folder. Read one way: a packet is not written back as a path.
  *
  * @example S.decodeOption(PacketFromPath)("goals/x/PLAN.md") // Some(Packet { root: "goals", slug: "x" })
- * @category schemas
+ * @category models
  */
 export const PacketFromPath = S.String.check(
   S.isPattern(/^[^/]+\/[^/]+\/./, { expected: "a path inside a folder's folder" })
@@ -585,9 +641,13 @@ const sessionFacts = {
 }
 
 /**
+ * The owning session's ids, titles, harness and model
+ *
+ * **Details**
+ *
  * What detection finds about the session running the command: the owning session, never a sub-agent.
  *
- * @category schemas
+ * @category models
  */
 export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: unique symbol }>()(
   S.Struct(sessionFacts).pipe(
@@ -613,9 +673,13 @@ export declare namespace SessionFacts {
 }
 
 /**
+ * One session that opened or pushed the pull request
+ *
+ * **Details**
+ *
  * One session's line: the owning session that opened or pushed the pull request, never a sub-agent.
  *
- * @category schemas
+ * @category models
  */
 export class Session extends S.Opaque<Session, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -645,9 +709,13 @@ export declare namespace Session {
 }
 
 /**
+ * A pull request's provenance footer, version 1
+ *
+ * **Details**
+ *
  * The footer's value: what its visible list says, and what its hidden JSON twin holds whole.
  *
- * @category schemas
+ * @category models
  */
 export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>()(
   S.Struct({

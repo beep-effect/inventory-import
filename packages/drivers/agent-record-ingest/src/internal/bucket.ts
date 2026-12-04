@@ -50,7 +50,11 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
 
-/** Bindings passed to the fetch entry point. */
+/**
+ * Bindings passed to the fetch entry point.
+ *
+ * @category models
+ */
 export interface IngestBindings {
   readonly EVIDENCE: R2Bucket
   readonly AGENT_RECORD_ERASE?: string

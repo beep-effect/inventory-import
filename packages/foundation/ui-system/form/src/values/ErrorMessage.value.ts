@@ -24,7 +24,15 @@ const MessageError = S.declare(
   }
 ).pipe($I.annotate("MessageError", { description: "An error with a string message, including inherited messages" }))
 
-/** An error TanStack can show as a sentence: text given as it is, or the text of its `message`. */
+/**
+ * An error TanStack can show as a sentence
+ *
+ * **Details**
+ *
+ * An error TanStack can show as a sentence: text given as it is, or the text of its `message`.
+ *
+ * @category models
+ */
 export const ErrorMessage = S.Union([
   S.String.annotateKey({ description: "An error given directly as text" }),
   MessageError.annotateKey({ description: "An error that carries its text in a message property" })

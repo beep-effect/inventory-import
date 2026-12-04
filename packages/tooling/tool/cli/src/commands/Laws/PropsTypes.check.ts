@@ -66,10 +66,14 @@ export const isPropsTypesFile =
     !isVendoredUi(file)
 
 /**
+ * Every exported component takes <Component>Props declared in its file, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws props-types` finds: nothing; a refusal and each place, with its component and fault; a listed file whose
  * number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const PropsTypesFinding = S.TaggedUnion({
   Clean: {

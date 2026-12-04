@@ -88,6 +88,8 @@ const named = (missing: string) =>
  * **Details**
  *
  * Sign-up and the first-organization page both say "Give the organization a name." if the field is blank.
+ *
+ * @category models
  */
 export const OrganizationNameField = named(organizationMissing).pipe(
   $I.annotate("OrganizationNameField", {
@@ -119,7 +121,15 @@ const NewPasswordField = S.RedactedFromValue(
   )
 )
 
-/** The sign-in form's typed text decodes to an email and a redacted password. */
+/**
+ * The sign-in form's validated email and password
+ *
+ * **Details**
+ *
+ * The sign-in form's typed text decodes to an email and a redacted password.
+ *
+ * @category models
+ */
 export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
   S.Struct({
     email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
@@ -140,7 +150,15 @@ export declare namespace SignInForm {
   }
 }
 
-/** What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run. */
+/**
+ * The sign-up form's four boxes, each read
+ *
+ * **Details**
+ *
+ * What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run.
+ *
+ * @category models
+ */
 export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique symbol }>()(
   S.Struct({
     name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
@@ -166,8 +184,14 @@ export declare namespace SignUpForm {
 }
 
 /**
+ * Better Auth refused a sign-in or a sign-up, in the person's sentence.
+ *
+ * **Details**
+ *
  * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
  * person reads, the app's for the refusal's code (`authSentence`), said of the form.
+ *
+ * @category errors
  */
 export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand: unique symbol }>(
   $I.id("SignInRefused")
@@ -193,7 +217,15 @@ const FieldSentence = S.String.check(
   })
 ).pipe($I.annotate("FieldSentence", { description: "A provider sentence with its original spacing." }))
 
-/** Better Auth refused one box when making an account, in the app's sentence for its code. */
+/**
+ * Better Auth refused a sign-up email or password.
+ *
+ * **Details**
+ *
+ * Better Auth refused one box when making an account, in the app's sentence for its code.
+ *
+ * @category errors
+ */
 export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>(
   $I.id("SignUpFieldRefused")
 )(
@@ -230,6 +262,8 @@ export const refusedOf =
  * **Details**
  *
  * A duplicate account's two codes refuse the email. The Have I Been Pwned plugin refuses the password.
+ *
+ * @category models
  */
 // literal-case: Better Auth error codes and field names.
 export const RefusedBox = S.Literals([

@@ -103,7 +103,11 @@ type Drawn = { readonly items: ReadonlyArray<VirtualItem>; readonly total: numbe
 
 const nothingDrawn: Drawn = { items: [], total: 0 }
 
-/** What one grid works out for the room it has, and the rows the person opened in it. */
+/**
+ * What one grid works out for the room it has, and the rows the person opened in it.
+ *
+ * @category models
+ */
 export interface Grid {
   /** False while every row on screen has the same status and a group heading says it. */
   readonly showStatus: Atom.Atom<boolean>

@@ -44,9 +44,13 @@ const file = S.String.pipe(S.annotateKey({ description: "The plan, from the repo
 const line = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the plan as it is now" }))
 
 /**
+ * A plan that differs from main beyond its status cells and new rows, or that every plan holds
+ *
+ * **Details**
+ *
  * What `docs check` finds when it holds the plans against `main`.
  *
- * @category schemas
+ * @category models
  */
 export const PlanChangesFinding = S.TaggedUnion({
   RowChanged: {

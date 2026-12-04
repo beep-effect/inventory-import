@@ -58,10 +58,14 @@ const standard = "docs/standards/schema-first.md"
 export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No constructor's checks are turned off outside a schema's decode, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const UncheckedFinding = S.TaggedUnion({
   Clean: {

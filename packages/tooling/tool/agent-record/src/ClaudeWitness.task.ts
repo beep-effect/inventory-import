@@ -51,13 +51,21 @@ const unknown = UnknownSetting.make({})
 const text = (value: string | undefined) => (value === undefined ? unknown : KnownText.make({ value }))
 const flag = (value: boolean | undefined) => (value === undefined ? unknown : KnownFlag.make({ value }))
 
-/** A segment whose bytes have been read or whose read failed. */
+/**
+ * A segment whose bytes have been read or whose read failed.
+ *
+ * @category models
+ */
 export interface TranscriptPart {
   readonly segment: Segment
   readonly bytes: O.Option<Uint8Array>
 }
 
-/** A partition and the rows that belong to its UTC day. */
+/**
+ * A partition and the rows that belong to its UTC day.
+ *
+ * @category models
+ */
 export interface DatedRows {
   readonly day: string
   readonly rows: ReadonlyArray<WitnessRow>

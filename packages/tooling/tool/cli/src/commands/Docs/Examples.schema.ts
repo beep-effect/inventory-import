@@ -20,6 +20,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)
+ *
+ * **Details**
+ *
  * How a fence runs: `Run` is type-checked and run, `Check` (```` ```ts check ````) type-checked only, `Broken`
  * (```` ```ts broken ````) neither, since it fails today.
  *
@@ -48,6 +52,10 @@ export declare namespace FenceMode {
 }
 
 /**
+ * One ts fence of a doc block: its line, its title, how it runs and its code
+ *
+ * **Details**
+ *
  * One `ts` fence of a doc block: where it is, the example's title when it has one, how it runs, and its code.
  *
  * @category models
@@ -82,6 +90,10 @@ export declare namespace DocFence {
 }
 
 /**
+ * A fence's code as a module, with the place of each // => line its test requires to have run
+ *
+ * **Details**
+ *
  * A fence's code made a module of its own: its text, and the place of each `// =>` line it holds, as
  * `<file>:<line>` from the root, which the fence's test requires to have run.
  *
@@ -115,6 +127,10 @@ export declare namespace FenceModule {
 }
 
 /**
+ * What one run of docs examples is asked
+ *
+ * **Details**
+ *
  * What one run of `docs examples` is asked: whether to write, and the one package to look at, or every package.
  *
  * @category models
@@ -145,6 +161,10 @@ export declare namespace ExamplesRun {
 }
 
 /**
+ * Whether each package's generated examples are current
+ *
+ * **Details**
+ *
  * What `docs examples` finds: every package's generated examples are current, one was written, one is missing,
  * stale or not needed, a fence cannot be made a test as written, a package holds fences its own type-check or tests
  * would not reach, git could not list the files, or the folder asked for holds no package.

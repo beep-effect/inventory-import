@@ -130,11 +130,15 @@ const cellsOf = (row: string): ReadonlyArray<string> => {
  * log has no such row under a heading and its rule, when the row has more or fewer cells than the heading, or when
  * its first cell is empty: such a row is not one decision.
  *
- * @example
- * ```ts broken
+ * **Example** (Reading a decision and its owner from a table row)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { rowEntry } from "./Decisions.rules.ts"
+ *
  * const log = "| Decision | Who decided |\n| --- | --- |\n| Sure fixes | same |\n"
- * rowEntry(log)("| Sure fixes | same |")
- * // some({ title: "Sure fixes", date: none, body: ["**Decision:** Sure fixes", "", "**Who decided:** same"] })
+ * const entry = rowEntry(log)("| Sure fixes | same |")
+ * O.map(entry, (value) => value.body) // => O.some(["**Decision:** Sure fixes", "", "**Who decided:** same"])
  * ```
  *
  * @category rules

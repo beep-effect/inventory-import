@@ -28,9 +28,13 @@ import { $I } from "./internal/identity.ts"
 const written = S.String.pipe(S.annotateKey({ description: "The text as it is written" }))
 
 /**
+ * What a module specifier names
+ *
+ * **Details**
+ *
  * The kinds of module specifier.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleSpecifierKind = LiteralKit(["Relative", "Builtin", "Alias", "Package", "Absolute"]).pipe(
   $I.annotate("ModuleSpecifierKind", { description: "What a module specifier names" })
@@ -45,9 +49,13 @@ export declare namespace ModuleSpecifierKind {
 }
 
 /**
+ * The scheme of a runtime's built-in module
+ *
+ * **Details**
+ *
  * The runtimes whose built-in modules a specifier names by a scheme.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the scheme of an import specifier as Node, Bun, Vite and Cloudflare write it (`node:fs`, `bun:test`)
 export const BuiltinScheme = LiteralKit(["node", "bun", "virtual", "cloudflare"]).pipe(
@@ -63,9 +71,13 @@ export declare namespace BuiltinScheme {
 }
 
 /**
+ * A path from the importing file
+ *
+ * **Details**
+ *
  * A path from the importing file: `./a`, `../b`.
  *
- * @category schemas
+ * @category models
  */
 export class RelativeSpecifier extends S.Opaque<RelativeSpecifier, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -85,9 +97,13 @@ export declare namespace RelativeSpecifier {
 }
 
 /**
+ * A runtime's built-in module
+ *
+ * **Details**
+ *
  * A runtime's built-in module: `node:fs`, `cloudflare:workers`.
  *
- * @category schemas
+ * @category models
  */
 export class BuiltinSpecifier extends S.Opaque<BuiltinSpecifier, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -109,9 +125,13 @@ export declare namespace BuiltinSpecifier {
 }
 
 /**
+ * A name the build maps to a path
+ *
+ * **Details**
+ *
  * A name the build maps to a path: a package's `#imports` (`#src/a`), the app's `@/`, `~/`.
  *
- * @category schemas
+ * @category models
  */
 export class AliasSpecifier extends S.Opaque<AliasSpecifier, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -133,9 +153,13 @@ export declare namespace AliasSpecifier {
 }
 
 /**
+ * A package and a path inside it
+ *
+ * **Details**
+ *
  * A package to install, with or without a scope and a path inside it: `effect/Schema`, `@beep/schema/LiteralKit`.
  *
- * @category schemas
+ * @category models
  */
 export class PackageSpecifier extends S.Opaque<PackageSpecifier, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -159,9 +183,13 @@ export declare namespace PackageSpecifier {
 }
 
 /**
+ * A specifier that is no path, built-in, alias or package
+ *
+ * **Details**
+ *
  * Anything else a specifier may name: an absolute path, an address.
  *
- * @category schemas
+ * @category models
  */
 export class AbsoluteSpecifier extends S.Opaque<AbsoluteSpecifier, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -181,9 +209,13 @@ export declare namespace AbsoluteSpecifier {
 }
 
 /**
+ * What a module specifier names, with its parts
+ *
+ * **Details**
+ *
  * A module specifier's kinds, each with its parts.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
   Tuple.make(RelativeSpecifier, BuiltinSpecifier, AliasSpecifier, PackageSpecifier, AbsoluteSpecifier)
@@ -238,10 +270,14 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
 }
 
 /**
+ * A module specifier, read into what it names
+ *
+ * **Details**
+ *
  * A module specifier read into what it names: a path, a runtime's built-in, an alias, a package and its subpath, or
  * anything else. Encoded, the text as written.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleSpecifier = S.String.pipe(
   S.decodeTo(ModuleSpecifierParts, {
@@ -288,9 +324,13 @@ export const relativePathOf = (text: string): O.Option<string> =>
   )
 
 /**
+ * What a package.json dependency is written as
+ *
+ * **Details**
+ *
  * The kinds of dependency spec.
  *
- * @category schemas
+ * @category models
  */
 export const DependencySpecKind = LiteralKit(["Workspace", "Catalog", "Version", "Local", "Address", "Other"]).pipe(
   $I.annotate("DependencySpecKind", { description: "What a package.json dependency is written as" })
@@ -305,9 +345,13 @@ export declare namespace DependencySpecKind {
 }
 
 /**
+ * The range mark before a version
+ *
+ * **Details**
+ *
  * What leads a version: `^` or `~`.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the range marks of a semver version, as npm writes them
 export const VersionLead = LiteralKit(["^", "~"]).pipe(
@@ -323,9 +367,13 @@ export declare namespace VersionLead {
 }
 
 /**
+ * A reference to a workspace package
+ *
+ * **Details**
+ *
  * A reference to a workspace package: `workspace:*`, `workspace:^`.
  *
- * @category schemas
+ * @category models
  */
 export class WorkspaceSpec extends S.Opaque<WorkspaceSpec, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -345,9 +393,13 @@ export declare namespace WorkspaceSpec {
 }
 
 /**
+ * A reference to the catalog
+ *
+ * **Details**
+ *
  * A reference to the catalog: `catalog:`, `catalog:effect`.
  *
- * @category schemas
+ * @category models
  */
 export class CatalogSpec extends S.Opaque<CatalogSpec, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -367,9 +419,13 @@ export declare namespace CatalogSpec {
 }
 
 /**
+ * One version, exact or led by ^ or ~
+ *
+ * **Details**
+ *
  * One version, exact or led by `^` or `~`: `4.1.7`, `^22.1.0`, `~1.2.3-beta.1`.
  *
- * @category schemas
+ * @category models
  */
 export class VersionSpec extends S.Opaque<VersionSpec, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -391,9 +447,13 @@ export declare namespace VersionSpec {
 }
 
 /**
+ * A package on disk
+ *
+ * **Details**
+ *
  * A package on disk: `file:../x.tgz`, `link:../y`, `./vendor/z`.
  *
- * @category schemas
+ * @category models
  */
 export class LocalSpec extends S.Opaque<LocalSpec, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -413,9 +473,13 @@ export declare namespace LocalSpec {
 }
 
 /**
+ * A package fetched from an address
+ *
+ * **Details**
+ *
  * A package fetched from an address: `https://…/x.tgz`, `git+ssh://…`, `github:owner/repo`.
  *
- * @category schemas
+ * @category models
  */
 export class AddressSpec extends S.Opaque<AddressSpec, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Address"), written }).pipe(
@@ -432,9 +496,13 @@ export declare namespace AddressSpec {
 }
 
 /**
+ * A tag, a range of several parts, or anything else
+ *
+ * **Details**
+ *
  * Anything else: a tag (`latest`), a range of several parts (`>=1 <2`), `*`.
  *
- * @category schemas
+ * @category models
  */
 export class OtherSpec extends S.Opaque<OtherSpec, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Other"), written }).pipe(
@@ -451,9 +519,13 @@ export declare namespace OtherSpec {
 }
 
 /**
+ * What a dependency spec is, with its parts
+ *
+ * **Details**
+ *
  * A dependency spec's kinds, each with its parts.
  *
- * @category schemas
+ * @category models
  */
 export const DependencySpecParts = DependencySpecKind.mapMembers(() =>
   Tuple.make(WorkspaceSpec, CatalogSpec, VersionSpec, LocalSpec, AddressSpec, OtherSpec)
@@ -504,10 +576,14 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
 }
 
 /**
+ * A package.json dependency spec, read into what it is
+ *
+ * **Details**
+ *
  * A `package.json` dependency spec read into what it is: a workspace or catalog reference, one version, a package on
  * disk, an address, or anything else. Encoded, the text as written.
  *
- * @category schemas
+ * @category models
  */
 export const DependencySpec = S.String.pipe(
   S.decodeTo(DependencySpecParts, {

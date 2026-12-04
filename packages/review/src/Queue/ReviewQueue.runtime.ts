@@ -18,7 +18,11 @@ import { FilterId } from "../Region/values/FilterId.value.ts"
 import { Card } from "./values/Card.value.ts"
 import { Place } from "./values/Place.value.ts"
 
-/** What one queue holds and works out from the region it is in. */
+/**
+ * What one queue holds and works out from the region it is in.
+ *
+ * @category models
+ */
 export interface Queue {
   readonly place: Atom.Writable<Place>
   /** The decisions the queue goes through: every one, or the rows that cannot be imported as written. */

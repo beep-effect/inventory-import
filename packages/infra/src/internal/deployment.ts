@@ -125,7 +125,11 @@ const HttpAddressOrBlank = S.String.check(
 export const httpAddressOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.schema(HttpAddressOrBlank, variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
-/** A refusal a person fixes by a setting or by the command they ran: each says what to do. */
+/**
+ * A refusal a person fixes by a setting or by the command they ran: each says what to do.
+ *
+ * @category models
+ */
 export interface Refusal {
   readonly _tag: string
   readonly message: string

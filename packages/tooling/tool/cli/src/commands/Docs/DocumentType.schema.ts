@@ -50,9 +50,13 @@ import {
 } from "./FrontmatterValue.schema.ts"
 
 /**
+ * A document type: the value of a document's `type`
+ *
+ * **Details**
+ *
  * The document types whose schemas the repository checks.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentTypeName = LiteralKit([
   "Decision",
@@ -123,7 +127,15 @@ const identifiers = S.TaggedUnion({
 /** Constructors for the decoded address forms. */
 export const identifierCases = identifiers.cases
 
-/** The written identifier decoded to its kind and address. */
+/**
+ * A goal, exploration, numbered step, term or decision
+ *
+ * **Details**
+ *
+ * The written identifier decoded to its kind and address.
+ *
+ * @category models
+ */
 export const DocumentIdentifier = S.Union([
   S.TemplateLiteralParser(["terms/", slug]).pipe(
     S.decodeTo(
@@ -259,7 +271,15 @@ export const linkFields = [
   }
 ] as const
 
-/** The frontmatter fields the graph reads. */
+/**
+ * A declared document link field
+ *
+ * **Details**
+ *
+ * The frontmatter fields the graph reads.
+ *
+ * @category models
+ */
 // literal-case: the Markdown frontmatter field names.
 export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
   $I.annotate("LinkField", { description: "A declared document link field" })
@@ -300,9 +320,13 @@ const reach = Reach.pipe(
 )
 
 /**
+ * The frontmatter of a goal's history file
+ *
+ * **Details**
+ *
  * A lane's record of a goal's step: what it measured, what it left, what waits on whom.
  *
- * @category schemas
+ * @category models
  */
 export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -330,9 +354,13 @@ export declare namespace HistoryFrontmatter {
 }
 
 /**
+ * The frontmatter of a reference page
+ *
+ * **Details**
+ *
  * A page to look things up in: a list, a table, an inventory, a scope.
  *
- * @category schemas
+ * @category models
  */
 export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -358,9 +386,13 @@ export declare namespace ReferenceFrontmatter {
 }
 
 /**
+ * The frontmatter of a research report
+ *
+ * **Details**
+ *
  * A numbered research report of an exploration.
  *
- * @category schemas
+ * @category models
  */
 export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -384,9 +416,13 @@ export declare namespace ResearchFrontmatter {
 }
 
 /**
+ * The frontmatter of a goal's plan
+ *
+ * **Details**
+ *
  * A goal's plan: its steps and their status.
  *
- * @category schemas
+ * @category models
  */
 export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -408,9 +444,13 @@ export declare namespace PlanFrontmatter {
 }
 
 /**
+ * The frontmatter of a goal's SPEC
+ *
+ * **Details**
+ *
  * A goal's specification: work with a definition of done, where it stands and where it comes from.
  *
- * @category schemas
+ * @category models
  */
 export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -442,9 +482,13 @@ export declare namespace GoalFrontmatter {
 }
 
 /**
+ * The frontmatter of a standard
+ *
+ * **Details**
+ *
  * A standard: the rules of one subject, each with its check.
  *
- * @category schemas
+ * @category models
  */
 export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -474,9 +518,13 @@ export declare namespace StandardFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's brief
+ *
+ * **Details**
+ *
  * An exploration's brief: the problem, the appetite, the sketch and the map of goals.
  *
- * @category schemas
+ * @category models
  */
 export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -498,9 +546,13 @@ export declare namespace BriefFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's README
+ *
+ * **Details**
+ *
  * An exploration's README: the question, where it stands, how far it is shaped and what comes next.
  *
- * @category schemas
+ * @category models
  */
 export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -535,9 +587,13 @@ export declare namespace ExplorationFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's capture
+ *
+ * **Details**
+ *
  * An exploration's capture: the owner's words, kept as said.
  *
- * @category schemas
+ * @category models
  */
 export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -562,9 +618,13 @@ export declare namespace CaptureFrontmatter {
 }
 
 /**
+ * The frontmatter of a frozen log of decisions
+ *
+ * **Details**
+ *
  * A frozen log of decisions, written before each decision became a file of its own.
  *
- * @category schemas
+ * @category models
  */
 export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -589,9 +649,13 @@ export declare namespace DecisionsFrontmatter {
 }
 
 /**
+ * The frontmatter of a folder's README of type Index
+ *
+ * **Details**
+ *
  * A folder's README that says how its packets are laid out; not the reserved `index.md`, which names no type.
  *
- * @category schemas
+ * @category models
  */
 export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -616,9 +680,13 @@ export declare namespace IndexFrontmatter {
 }
 
 /**
+ * The frontmatter of a guide
+ *
+ * **Details**
+ *
  * A page that shows how to do or find something: a walk-through, a playbook, a folder's guide, a lesson.
  *
- * @category schemas
+ * @category models
  */
 export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -654,9 +722,13 @@ export declare namespace GuideFrontmatter {
 }
 
 /**
+ * The frontmatter of a note
+ *
+ * **Details**
+ *
  * A note: what to send upstream, or a record kept beside the work.
  *
- * @category schemas
+ * @category models
  */
 export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -682,9 +754,13 @@ export declare namespace NoteFrontmatter {
 }
 
 /**
+ * The frontmatter of the glossary
+ *
+ * **Details**
+ *
  * The glossary of the trade's words.
  *
- * @category schemas
+ * @category models
  */
 export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -710,9 +786,13 @@ export declare namespace GlossaryFrontmatter {
 const termText = DocumentText.check(S.isPattern(/\S/)).pipe(S.annotate({ expected: "text containing a word" }))
 
 /**
+ * The label, definition and section of a glossary term
+ *
+ * **Details**
+ *
  * A word with its definition and the heading under which the glossary prints it.
  *
- * @category schemas
+ * @category models
  */
 export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -771,9 +851,13 @@ export declare namespace TermFrontmatter {
 }
 
 /**
+ * A document's frontmatter, decoded by the schema of its type
+ *
+ * **Details**
+ *
  * A document's frontmatter decoded by the schema of its `type`: one of the sixteen, closed on `type`.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   Tuple.make(

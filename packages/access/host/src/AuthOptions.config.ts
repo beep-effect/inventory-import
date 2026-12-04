@@ -38,7 +38,11 @@ import type { Role } from "@inventory/kernel/Role"
 
 import { $I } from "./internal/identity.ts"
 
-/** The configured sign-in address is invalid. */
+/**
+ * The configured sign-in address is invalid
+ *
+ * @category errors
+ */
 export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>(
   $I.id("InvalidAuthBaseUrl")
 )(
@@ -84,10 +88,16 @@ declare namespace StoredRowId {
 }
 
 /**
+ * A stored membership's organization did not decode; the session opens in no organization
+ *
+ * **Details**
+ *
  * A person's earliest membership did not decode, so their new session opens in no organization (the picker, or the
  * screen for someone in none) instead of failing sign-in: one bad stored row never locks a person out. Names the row
  * and the column, never the person or the stored value (decision
  * `goals/quality-shortlist-build/decisions/2026-12-01-a-malformed-earliest-membership-signs-in-with-no-organization.md`).
+ *
+ * @category errors
  */
 export class StoredMembershipUnreadable extends S.TaggedError<
   StoredMembershipUnreadable,
@@ -114,8 +124,14 @@ export declare namespace StoredMembershipUnreadable {
 }
 
 /**
+ * A Better Auth call made by a sign-in hook rejected
+ *
+ * **Details**
+ *
  * A call a sign-in hook makes to Better Auth rejected. Names the call, and carries neither the rejection nor what was
  * sent, which can hold a password or a person's id; the hook turns it into a defect.
+ *
+ * @category errors
  */
 export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>(
   $I.id("AuthCallRejected")

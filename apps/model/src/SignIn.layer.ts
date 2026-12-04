@@ -81,10 +81,17 @@ const siteSecret = Effect.gen(function* () {
  * `handle` answers every request 404, since sign-in is the site's. Nobody can make an account or sign in with a
  * password through this construction, whatever reaches it.
  *
- * **Example** (On the Worker, over its D1 binding)
+ * **Example** (Defaulting to secure cookies for the sign-in layer)
  *
- * ```ts broken
- * const auth = ModelSignIn({ secureCookies: true }).pipe(Layer.provide(authDatabaseOver(database)))
+ * ```ts
+ * import * as ConfigProvider from "effect/ConfigProvider"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import { ModelSignIn, secureCookiesSetting } from "./SignIn.layer.ts"
+ *
+ * const secure = Effect.runSync(secureCookiesSetting.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))))
+ * secure // => true
+ * Layer.isLayer(ModelSignIn({ secureCookies: secure })) // => true
  * ```
  *
  * @category layers

@@ -11,7 +11,15 @@ import { $I } from "../../internal/identity.ts"
 import { Intent } from "./Intent.value.ts"
 import { State } from "./State.value.ts"
 
-/** A transition's answer: the draft after it, and what to do. */
+/**
+ * A draft after one step of the machine, and what is to be done about it
+ *
+ * **Details**
+ *
+ * A transition's answer: the draft after it, and what to do.
+ *
+ * @category models
+ */
 export class Stepped extends S.Opaque<Stepped, { readonly brand: unique symbol }>()(
   S.Struct({
     state: State,

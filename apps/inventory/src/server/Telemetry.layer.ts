@@ -223,6 +223,8 @@ export const RequestReference = HttpRouter.middleware(
 /**
  * How the HTTP layer traces requests: each server span is named by method and route ("GET /api/v1/activity"), never
  * by a full path whose ids would make every name unique; the browser's telemetry requests are not traced at all.
+ *
+ * @category layers
  */
 export const HttpTracing = Layer.mergeAll(
   Layer.succeed(HttpMiddleware.TracerDisabledWhen, (request) => Str.startsWith(otlpPrefix)(request.url)),

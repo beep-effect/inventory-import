@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The first organization's name was refused before anything was sent; `message` is the box's sentence. */
+/**
+ * The first organization's name was empty or spaces only.
+ *
+ * **Details**
+ *
+ * The first organization's name was refused before anything was sent; `message` is the box's sentence.
+ *
+ * @category errors
+ */
 export class OrganizationNameRefused extends S.TaggedError<OrganizationNameRefused, { readonly brand: unique symbol }>(
   $I.id("OrganizationNameRefused")
 )(

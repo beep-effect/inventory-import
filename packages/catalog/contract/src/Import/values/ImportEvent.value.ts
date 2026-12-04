@@ -14,10 +14,16 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**
+ * A confirm of an import, or the take-back of one
+ *
+ * **Details**
+ *
  * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of
  * one, with how many of its items it removed, how many items it had replaced it put back as they were, and how many
  * it kept because they had changed since. Every number is
  * read from what the confirm and the take-back stored.
+ *
+ * @category models
  */
 export const ImportEvent = S.TaggedUnion({
   Confirmed: {

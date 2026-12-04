@@ -56,9 +56,9 @@ export const sweptSpecs: ReadonlyArray<ListedSpec> = [
 ]
 
 /**
- * What the sweep's tools find.
+ * What the sweep's tools find
  *
- * @category schemas
+ * @category models
  */
 export const SweepFinding = S.TaggedUnion({
   Place: {

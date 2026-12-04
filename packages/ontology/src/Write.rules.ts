@@ -34,6 +34,10 @@ import { term } from "./Project.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A projection the writer will not turn into a file.
+ *
+ * **Details**
+ *
  * A projection the writer will not turn into a file, and why.
  *
  * @category errors
@@ -90,7 +94,15 @@ const renderIri: {
   )
 )
 
-/** Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling. */
+/**
+ * Words in Unicode normalization form C
+ *
+ * **Details**
+ *
+ * Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling.
+ *
+ * @category models
+ */
 export const NfcText = S.String.check(
   S.makeFilter((value: string) => Str.normalize("NFC")(value) === value, {
     expected: "words in Unicode's composed form, NFC",
@@ -106,7 +118,15 @@ export declare namespace NfcText {
 }
 const isNfc = S.is(NfcText)
 
-/** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
+/**
+ * The two Boolean spellings written as Turtle keywords
+ *
+ * **Details**
+ *
+ * The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text.
+ *
+ * @category models
+ */
 // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
   $I.annotate("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
@@ -119,7 +139,15 @@ export declare namespace BooleanLexical {
   export type Encoded = "true" | "false"
 }
 
-/** A boolean value as the word the files write for it: `true` is `true`, `false` is `false`. */
+/**
+ * A boolean read as its Turtle keyword
+ *
+ * **Details**
+ *
+ * A boolean value as the word the files write for it: `true` is `true`, `false` is `false`.
+ *
+ * @category models
+ */
 export const BooleanText = S.Literals([true, false])
   .transform(["true", "false"])
   .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
@@ -166,7 +194,15 @@ const dayFits = (value: string): boolean =>
       )
   )
 
-/** An XML Schema date-time lexical value, with its original time and zone spellings. */
+/**
+ * The as-written text of an xsd:dateTime literal
+ *
+ * **Details**
+ *
+ * An XML Schema date-time lexical value, with its original time and zone spellings.
+ *
+ * @category models
+ */
 export const DateTimeLexical = S.String.check(
   S.isPattern(dateTimeForm),
   S.makeFilter(dayFits, {

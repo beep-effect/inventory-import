@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The step a screen was on, as in `?step=`. */
+/**
+ * The step the person was on, as in ?step=
+ *
+ * **Details**
+ *
+ * The step a screen was on, as in `?step=`.
+ *
+ * @category models
+ */
 export const ProgressStep = S.String.check(S.isMinLength(1), S.isMaxLength(32), S.isPattern(/^[a-z-]+$/)).pipe(
   $I.annotate("ProgressStep", { description: "The step the person was on, as in ?step=", examples: ["review"] })
 )

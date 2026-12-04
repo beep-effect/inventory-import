@@ -49,10 +49,14 @@ export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 export const silencedLeftOut = "packages/foundation/ui-system/ui/src/components/"
 
 /**
+ * No comment turns a check off in code of ours, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws silenced` finds: nothing, with how many files it read; a refusal and each place; or that git could not
  * list the files.
  *
- * @category schemas
+ * @category models
  */
 export const SilencedFinding = S.TaggedUnion({
   Clean: {

@@ -48,7 +48,11 @@ export const itemFilterVariants = {
 /** The page sizes the table offers. The largest is the most rows one answer carries. */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
-/** One page of items, and how many pages and items the same filters give in all. */
+/**
+ * One page of items, and how many pages and items the same filters give in all
+ *
+ * @category models
+ */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
@@ -239,10 +243,16 @@ const CountedFacets = S.declare(
 )
 
 /**
+ * What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost
+ *
+ * **Details**
+ *
  * What the filters can offer for this organization's items: each category and unit of measure in use with how many
  * items have it, and the lowest and highest quantity on hand and unit cost (dollars). Counted over all the items, not
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
+ *
+ * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
   S.decodeTo(CountedFacets),

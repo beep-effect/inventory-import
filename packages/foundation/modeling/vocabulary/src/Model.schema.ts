@@ -27,9 +27,14 @@ import { $I } from "./internal/identity.ts"
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * The local name of a class IRI, UpperCamelCase
+ *
+ * **Details**
+ *
  * The local name of a class IRI, UpperCamelCase, acronyms written as words (Bom, Gtin, Id).
  *
  * @example "Book"
+ * @category models
  */
 export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("ClassKey", { description: "The local name of a class IRI, UpperCamelCase" })
@@ -43,9 +48,14 @@ export declare namespace ClassKey {
 }
 
 /**
+ * The local name of a gist class
+ *
+ * **Details**
+ *
  * The local name of a gist class under the gist namespace, UpperCamelCase as gist writes it.
  *
  * @example "TemporalRelation"
+ * @category models
  */
 export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("GistName", { description: "The local name of a gist class" })
@@ -59,9 +69,14 @@ export declare namespace GistName {
 }
 
 /**
+ * The local name of a gist property
+ *
+ * **Details**
+ *
  * The local name of a gist property under the gist namespace, lowerCamelCase as gist writes it.
  *
  * @example "isCategorizedBy"
+ * @category models
  */
 export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("GistPropertyName", { description: "The local name of a gist property" })
@@ -75,9 +90,14 @@ export declare namespace GistPropertyName {
 }
 
 /**
+ * The local name of a concept scheme IRI, ending in Scheme
+ *
+ * **Details**
+ *
  * The local name of a concept scheme IRI: class-shaped, ending in `Scheme`, so it never reads as a class.
  *
  * @example "LoanStatusScheme"
+ * @category models
  */
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
   $I.annotate("SchemeKey", { description: "The local name of a concept scheme IRI, ending in Scheme" })
@@ -97,10 +117,15 @@ const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "s
 const isRdfKeyword = S.is(RdfKeyword)
 
 /**
+ * The local name of a property IRI, lowerCamelCase
+ *
+ * **Details**
+ *
  * The local name of a property IRI, lowerCamelCase. An RDF keyword (domain, range, label, type, comment, subClassOf)
  * is refused, so a property's CURIE is never mistaken for the schema language's own.
  *
  * @example "publishedAt"
+ * @category models
  */
 export const PropertyKey = S.String.check(
   S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/).and(
@@ -120,9 +145,14 @@ export declare namespace PropertyKey {
 }
 
 /**
+ * The code a record stores for one concept
+ *
+ * **Details**
+ *
  * The code a record stores for one concept, safe in an IRI path; the concept's key in its scheme, never changed.
  *
  * @example "on-loan"
+ * @category models
  */
 export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)).pipe(
   $I.annotate("Notation", { description: "The code a record stores for one concept" })
@@ -136,10 +166,15 @@ export declare namespace Notation {
 }
 
 /**
+ * The key a term has in its own table, or a concept's notation
+ *
+ * **Details**
+ *
  * The key a term has in its own table: a class, property or scheme key, or a concept's notation. Which table it must
  * be a key of is a rule of the vocabulary (C15), so a key of the wrong table still decodes.
  *
  * @example "EA"
+ * @category models
  */
 export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
   $I.annotate("TermKey", { description: "The key a term has in its own table, or a concept's notation" })
@@ -152,7 +187,15 @@ export declare namespace TermKey {
   export type Encoded = string
 }
 
-/** A name for people, in English, written by hand and never derived from a key (`skos:prefLabel`, `skos:altLabel`). */
+/**
+ * A name for people, in English
+ *
+ * **Details**
+ *
+ * A name for people, in English, written by hand and never derived from a key (`skos:prefLabel`, `skos:altLabel`).
+ *
+ * @category models
+ */
 export const Label = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(80)).pipe(
   $I.annotate("Label", { description: "A name for people, in English" })
 )
@@ -165,8 +208,14 @@ export declare namespace Label {
 }
 
 /**
+ * One sentence: the genus, then the difference
+ *
+ * **Details**
+ *
  * One sentence: a definition (`skos:definition`, the genus, then the difference), an identity criterion, or the reason
  * a class has no parent.
+ *
+ * @category models
  */
 export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400)).pipe(
   $I.annotate("Definition", { description: "One sentence: the genus, then the difference" })
@@ -180,9 +229,15 @@ export declare namespace Definition {
 }
 
 /**
+ * The ontological category a class's instances fall under
+ *
+ * **Details**
+ *
  * The ontological category a class's instances fall under: the nine values of decision 18, on classes only. A
  * `Category` gathers classes of different kinds and supplies no identity criterion (decision 12); which criterion
  * each other tag carries is gate 4's rule C7.
+ *
+ * @category models
  */
 export const KindTag = LiteralKit([
   "Kind",
@@ -213,10 +268,15 @@ export declare namespace KindTag {
 }
 
 /**
+ * A literal datatype the RDF registry holds, as an xsd CURIE
+ *
+ * **Details**
+ *
  * A literal datatype a datatype property states, as a CURIE under the `xsd` prefix of {@link RdfVocab}: a datatype
  * the registry lacks does not decode.
  *
  * @example "xsd:dateTime"
+ * @category models
  */
 // literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
 export const XsdDatatype = S.TemplateLiteral(["xsd:", S.Literals(RdfVocab.xsd.terms)]).pipe(
@@ -231,10 +291,15 @@ export declare namespace XsdDatatype {
 }
 
 /**
+ * The decision in which the term was accepted
+ *
+ * **Details**
+ *
  * The decision that accepted a term: its number in the vocabulary's decision log. Whether the log has a heading for
  * that number is a rule of the vocabulary, not of this schema, so a number with no heading still decodes.
  *
  * @example Ratification.make({ decision: 3 })
+ * @category models
  */
 export class Ratification extends S.Opaque<Ratification, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -262,8 +327,14 @@ const since = S.SemVerFromString.pipe(
 )
 
 /**
+ * A term retired in favour of a named successor
+ *
+ * **Details**
+ *
  * A term retired in favour of another of its own table: the successor named at that retirement, kept when the
  * successor later retires itself (report 05's V14), so an earlier replacement never fails for a later one.
+ *
+ * @category models
  */
 export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -286,7 +357,15 @@ export declare namespace ReplacedTerm {
   }
 }
 
-/** A term retired with nothing in its place, and why: a retirement with no successor always says its reason. */
+/**
+ * A term retired with no successor, and why
+ *
+ * **Details**
+ *
+ * A term retired with nothing in its place, and why: a retirement with no successor always says its reason.
+ *
+ * @category models
+ */
 export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Withdrawn"),
@@ -305,8 +384,14 @@ export declare namespace WithdrawnTerm {
 }
 
 /**
+ * A term's retirement: its successor, or why it has none
+ *
+ * **Details**
+ *
  * A term's retirement (decision 33): replaced by a successor, or withdrawn with a reason. A retired term keeps its
  * label and definition and stays in the module for good, since a stored IRI or notation may still name it.
+ *
+ * @category models
  */
 export const Deprecation = DeprecationKind.mapMembers(() => Tuple.make(ReplacedTerm, WithdrawnTerm)).pipe(
   S.toTaggedUnion("kind"),
@@ -326,7 +411,15 @@ export declare namespace Deprecation {
 
 const ParentKind = LiteralKit(["Gist", "Local", "None"])
 
-/** A class directly under one gist class the vocabulary's gist projection admits. */
+/**
+ * A class under one projected gist class
+ *
+ * **Details**
+ *
+ * A class directly under one gist class the vocabulary's gist projection admits.
+ *
+ * @category models
+ */
 export class GistParent extends S.Opaque<GistParent, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Gist"),
@@ -342,7 +435,15 @@ export declare namespace GistParent {
   }
 }
 
-/** A class directly under another class of the same vocabulary. */
+/**
+ * A subclass of a class of the same vocabulary
+ *
+ * **Details**
+ *
+ * A class directly under another class of the same vocabulary.
+ *
+ * @category models
+ */
 export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Local"),
@@ -359,8 +460,14 @@ export declare namespace LocalParent {
 }
 
 /**
+ * A top class with no gist parent, and why
+ *
+ * **Details**
+ *
  * A class with no parent, and why. Its reason is compared with the vocabulary's committed exception list, which says
  * who allowed it; the list is a file apart from the vocabulary, not part of it.
+ *
+ * @category models
  */
 export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -377,7 +484,15 @@ export declare namespace NoParent {
   }
 }
 
-/** A class's one identity-bearing parent: a gist class, a class of the vocabulary, or none with the reason. */
+/**
+ * A class's one parent, or the stated reason it has none
+ *
+ * **Details**
+ *
+ * A class's one identity-bearing parent: a gist class, a class of the vocabulary, or none with the reason.
+ *
+ * @category models
+ */
 export const ParentLink = ParentKind.mapMembers(() => Tuple.make(GistParent, LocalParent, NoParent)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("ParentLink", { description: "A class's one parent, or the stated reason it has none" })
@@ -393,10 +508,16 @@ export declare namespace ParentLink {
 const IdentityKind = LiteralKit(["Stated", "Inherited"])
 
 /**
+ * An identity criterion written out, with its basis
+ *
+ * **Details**
+ *
  * What makes two instances of the class the same one, written out, and the properties of the vocabulary it rests on.
  * The sentence is for people; `restsOn` is what rule C16 reads (report 05's V18, decision 146), so a criterion on a name
  * or an email is refused by what it states, not by a word match on its sentence. An empty `restsOn` states no basis the
  * vocabulary has, as a criterion on a body no record holds does.
+ *
+ * @category models
  */
 export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -421,7 +542,15 @@ export declare namespace StatedIdentity {
   }
 }
 
-/** The class takes its identity criterion from its parent, which must then be a class of the same vocabulary. */
+/**
+ * The identity criterion of the class's parent
+ *
+ * **Details**
+ *
+ * The class takes its identity criterion from its parent, which must then be a class of the same vocabulary.
+ *
+ * @category models
+ */
 export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Inherited") }).pipe(
     $I.annotate("InheritedIdentity", { description: "The identity criterion of the class's parent" })
@@ -435,7 +564,15 @@ export declare namespace InheritedIdentity {
   }
 }
 
-/** A class's one identity criterion: stated, or inherited from its parent. */
+/**
+ * What makes two instances of a class the same one
+ *
+ * **Details**
+ *
+ * A class's one identity criterion: stated, or inherited from its parent.
+ *
+ * @category models
+ */
 export const IdentityCriterion = IdentityKind.mapMembers(() => Tuple.make(StatedIdentity, InheritedIdentity)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("IdentityCriterion", { description: "What makes two instances of a class the same one" })
@@ -454,7 +591,15 @@ export declare namespace IdentityCriterion {
 
 const RangeKind = LiteralKit(["Class", "Scheme"])
 
-/** The values of an object property are instances of one class of the vocabulary. */
+/**
+ * Values that are instances of one class
+ *
+ * **Details**
+ *
+ * The values of an object property are instances of one class of the vocabulary.
+ *
+ * @category models
+ */
 export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Class"),
@@ -470,7 +615,15 @@ export declare namespace ClassRange {
   }
 }
 
-/** The values of an object property are concepts of one scheme of the vocabulary; no `rdfs:range` is written. */
+/**
+ * Values that are concepts of one scheme
+ *
+ * **Details**
+ *
+ * The values of an object property are concepts of one scheme of the vocabulary; no `rdfs:range` is written.
+ *
+ * @category models
+ */
 export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Scheme"),
@@ -486,7 +639,15 @@ export declare namespace SchemeRange {
   }
 }
 
-/** What an object property's values are: instances of a class, or concepts of a scheme. */
+/**
+ * The class or the scheme an object property's values come from
+ *
+ * **Details**
+ *
+ * What an object property's values are: instances of a class, or concepts of a scheme.
+ *
+ * @category models
+ */
 export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("RangeTarget", { description: "The class or the scheme an object property's values come from" })
@@ -500,8 +661,14 @@ export declare namespace RangeTarget {
 }
 
 /**
+ * The gist property a property sits under
+ *
+ * **Details**
+ *
  * The gist property a property sits under (`rdfs:subPropertyOf`, decision 16): one on the vocabulary's gist list, whose
  * domain and range the property's own fall under (rule C9).
+ *
+ * @category models
  */
 export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -519,8 +686,14 @@ export declare namespace GistPropertyParent {
 }
 
 /**
+ * Where a property no record fills is shown in use
+ *
+ * **Details**
+ *
  * Where a property's use is shown when no record fills it: `Fixture`, a test graph only. Absent, a record must name
  * the property.
+ *
+ * @category models
  */
 export const Evidence = LiteralKit(["Fixture"]).pipe(
   $I.annotate("Evidence", { description: "Where a property no record fills is shown in use" })
@@ -534,10 +707,16 @@ export declare namespace Evidence {
 }
 
 /**
+ * A label no identity criterion may rest on: a name or an email
+ *
+ * **Details**
+ *
  * What kind of label a property's values are, when they are one that is given to a thing rather than one that tells
  * it apart: a `Name` people call it by, or an `Email` address it is reached at. Two parties may share a name and one
  * party may change its address, so no identity criterion may rest on such a property (rule C16, report 05's V18,
  * decision 146). The property carries the fact, so the rule names no term of any vocabulary.
+ *
+ * @category models
  */
 export const Designation = LiteralKit(["Name", "Email"]).pipe(
   $I.annotate("Designation", { description: "A label no identity criterion may rest on: a name or an email" })
@@ -600,11 +779,17 @@ const propertyFields = {
 } as const
 
 /**
+ * One OWL class of the vocabulary
+ *
+ * **Details**
+ *
  * One OWL class: its one identity-bearing parent, the local categories it also falls under (decision 12), its kind
  * tag and its identity criterion. A category supplies no criterion, so a class tagged `Category` states none and every
  * other class states or inherits one (rule C7). A class whose records store no id (decision 135) says so with
  * `storesId`: a record of it names it on its own annotations alone, and the lift mints no node of it, since an IRI made
  * from another record's id would say something nobody decided.
+ *
+ * @category models
  */
 export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -647,7 +832,15 @@ export declare namespace ClassTerm {
   }
 }
 
-/** A relation, stated in one direction only: there is no field for an inverse, so none can be written. */
+/**
+ * A relation, stated in one direction only
+ *
+ * **Details**
+ *
+ * A relation, stated in one direction only: there is no field for an inverse, so none can be written.
+ *
+ * @category models
+ */
 export class ObjectPropertyTerm extends S.Opaque<ObjectPropertyTerm, { readonly brand: unique symbol }>()(
   S.Struct({
     ...propertyFields,
@@ -671,7 +864,15 @@ export declare namespace ObjectPropertyTerm {
   }
 }
 
-/** An attribute of instances of one class, with the literal datatype it is written as. */
+/**
+ * An attribute with a literal datatype
+ *
+ * **Details**
+ *
+ * An attribute of instances of one class, with the literal datatype it is written as.
+ *
+ * @category models
+ */
 export class DatatypePropertyTerm extends S.Opaque<DatatypePropertyTerm, { readonly brand: unique symbol }>()(
   S.Struct({
     ...propertyFields,
@@ -696,8 +897,14 @@ export declare namespace DatatypePropertyTerm {
 }
 
 /**
+ * One code of a concept scheme
+ *
+ * **Details**
+ *
  * One code of a concept scheme. Its notation is its key in the scheme, not a field. Where the code is also an
  * individual of a class (a code that is also an instance the vocabulary counts), that class is named.
+ *
+ * @category models
  */
 export class Concept extends S.Opaque<Concept, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -723,9 +930,15 @@ export declare namespace Concept {
 }
 
 /**
+ * One code list
+ *
+ * **Details**
+ *
  * One code list: its concepts keyed by notation. A record keeps the order its keys were written in, except that a
  * notation that is a whole number with no leading zero ("1", "12") comes first, in numeric order; an order of display
  * for such codes is not held here.
+ *
+ * @category models
  */
 export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -769,10 +982,15 @@ const parsesAsHttpsUrl = S.makeFilter((iri: string) => O.exists(decodeUrl(iri), 
 })
 
 /**
+ * The IRI every local key is appended to
+ *
+ * **Details**
+ *
  * An absolute https IRI ending in `/`, with no query, every local key is appended to. It does not know any one
  * project's host.
  *
  * @example "https://example.org/library/ontology/"
+ * @category models
  */
 export const Namespace = S.String.check(
   S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)+\/$/),
@@ -788,9 +1006,14 @@ export declare namespace Namespace {
 }
 
 /**
+ * The one IRI every other IRI of the vocabulary is derived from
+ *
+ * **Details**
+ *
  * The one base IRI a vocabulary's other IRIs are derived from: absolute, https, with no trailing `/`.
  *
  * @example "https://example.org/library"
+ * @category models
  */
 export const BaseIri = S.String.check(
   S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)*$/),
@@ -805,7 +1028,15 @@ export declare namespace BaseIri {
   export type Encoded = string
 }
 
-/** One gist class the vocabulary admits, as a name and a link only: its gist parent when it has one on the list. */
+/**
+ * One admitted gist class, as a name and a link
+ *
+ * **Details**
+ *
+ * One gist class the vocabulary admits, as a name and a link only: its gist parent when it has one on the list.
+ *
+ * @category models
+ */
 export class GistClass extends S.Opaque<GistClass, { readonly brand: unique symbol }>()(
   S.Struct({
     parent: GistName.pipe(
@@ -832,9 +1063,15 @@ const gistDomain = GistName.pipe(
 )
 
 /**
+ * A gist relation a property may sit under
+ *
+ * **Details**
+ *
  * One gist relation the vocabulary's properties may sit under. Its domain and range are what gist declares, read from
  * the pinned release and held only so rule C9 can compare a sub-property with them; decision 16 never copies them into
  * the generated files.
+ *
+ * @category models
  */
 export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -857,7 +1094,15 @@ export declare namespace GistObjectProperty {
   }
 }
 
-/** One gist attribute the vocabulary's properties may sit under, with the domain and the datatype gist declares. */
+/**
+ * A gist attribute a property may sit under
+ *
+ * **Details**
+ *
+ * One gist attribute the vocabulary's properties may sit under, with the domain and the datatype gist declares.
+ *
+ * @category models
+ */
 export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Datatype"),
@@ -879,7 +1124,15 @@ export declare namespace GistDatatypeProperty {
   }
 }
 
-/** One gist property the vocabulary admits: a relation or an attribute, with the domain and range gist declares. */
+/**
+ * One admitted gist property, with gist's domain and range
+ *
+ * **Details**
+ *
+ * One gist property the vocabulary admits: a relation or an attribute, with the domain and range gist declares.
+ *
+ * @category models
+ */
 export const GistProperty = GistPropertyKind.mapMembers(() =>
   Tuple.make(GistObjectProperty, GistDatatypeProperty)
 ).pipe(
@@ -895,9 +1148,15 @@ export declare namespace GistProperty {
 }
 
 /**
+ * The gist names a vocabulary admits
+ *
+ * **Details**
+ *
  * The gist names a vocabulary admits: the parents its classes name and their named ancestors, the disjoint pairs gist
  * states between them, as names and links only, and the gist properties its properties sit under. No label or
  * definition of gist's; a gist property's domain and range are held for rule C9 and never projected (decision 16).
+ *
+ * @category models
  */
 export class GistProjection extends S.Opaque<GistProjection, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -946,9 +1205,15 @@ export declare namespace GistProjection {
 }
 
 /**
+ * Every term under one namespace
+ *
+ * **Details**
+ *
  * Every term under one namespace, keyed by local name. Decode a hand-written literal with
  * `{ onExcessProperty: "error", errors: "all" }`: a record drops a key its key schema refuses unless excess keys are
  * errors, so a misspelt key would otherwise disappear.
+ *
+ * @category models
  */
 export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique symbol }>()(
   S.Struct({

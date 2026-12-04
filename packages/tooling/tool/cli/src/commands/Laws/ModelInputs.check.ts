@@ -61,9 +61,13 @@ import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
 
 /**
+ * Whether a file is imported, or named by a mutants file
+ *
+ * **Details**
+ *
  * How a walk came to a file: a file imports it, or the package's mutants file names it.
  *
- * @category schemas
+ * @category models
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
   $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
@@ -82,10 +86,14 @@ const reachedWords: (by: ReachedBy) => string = ReachedBy.match({
 })
 
 /**
+ * Every file a model imports in the inputs of each task that reads it, or each one missing
+ *
+ * **Details**
+ *
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
  * is not (missing, or taken out by a `!` glob), and each relative import that names no file.
  *
- * @category schemas
+ * @category models
  */
 export const ModelInputsFinding = S.TaggedUnion({
   Held: {

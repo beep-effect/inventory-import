@@ -12,7 +12,15 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One tool run over a batch of files, from the repository's root. */
+/**
+ * One fixer run over a batch of files
+ *
+ * **Details**
+ *
+ * One tool run over a batch of files, from the repository's root.
+ *
+ * @category models
+ */
 export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "What the step fixes, printed before it runs" })),
@@ -29,7 +37,15 @@ export declare namespace LintFixStep {
   }
 }
 
-/** The files to fix, from the repository's root, and whether they are every file or only the changed ones. */
+/**
+ * The files lint:fix is given
+ *
+ * **Details**
+ *
+ * The files to fix, from the repository's root, and whether they are every file or only the changed ones.
+ *
+ * @category models
+ */
 export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Paths from the repository's root" })),
@@ -44,7 +60,15 @@ export declare namespace LintFixInput {
   }
 }
 
-/** The steps in order, with the sentence printed before them. */
+/**
+ * What lint:fix runs and over which files
+ *
+ * **Details**
+ *
+ * The steps in order, with the sentence printed before them.
+ *
+ * @category models
+ */
 export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     steps: S.Array(LintFixStep).pipe(S.annotateKey({ description: "Every fixer run, in order" })),

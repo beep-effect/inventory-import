@@ -39,6 +39,10 @@ const movesItsField = S.makeFilter(
 )
 
 /**
+ * A field that began to read another column at a match, and the column it read before
+ *
+ * **Details**
+ *
  * A field that began to read another column at a match: the field matched by hand, when its column changed, and any
  * field the match moved off its column (a field read by its heading moves to its next heading match when a person gives
  * that column to another field). A pick of the column a field already reads is no move (Benjamin, 2026-11-21, "Only
@@ -50,6 +54,8 @@ const movesItsField = S.makeFilter(
  * @example
  * // Unit cost read column 5 ("Cost") until revision 12, when a person matched it to column 7 ("Price").
  * { field: "unitCost", at: 12, was: 5, column: 7 }
+ *
+ * @category models
  */
 export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique symbol }>()(
   S.Struct({

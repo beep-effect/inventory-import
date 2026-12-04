@@ -281,8 +281,14 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
 })
 
 /**
+ * Better Auth refused a switch of organization.
+ *
+ * **Details**
+ *
  * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
  * code (`authSentence`), never Better Auth's own text.
+ *
+ * @category errors
  */
 export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>(
   $I.id("SwitchRefused")

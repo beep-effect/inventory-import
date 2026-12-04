@@ -25,9 +25,13 @@ import { $I } from "./internal/identity.ts"
 export const scratchpadFolder = "scratchpad"
 
 /**
+ * A family the command makes packages of: a context's layer, a driver, a foundation library, a tool
+ *
+ * **Details**
+ *
  * The families `create-package` makes a package of: each repeats, so a second package of it is ordinary.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.family words people write in each package.json
 export const Family = LiteralKit(["context", "drivers", "foundation", "tooling", "ui-system"]).pipe(
@@ -43,10 +47,14 @@ export declare namespace Family {
 }
 
 /**
+ * A family with one package, which the command makes none of
+ *
+ * **Details**
+ *
  * The families with one package each, which the command refuses: there is one kernel, one infrastructure, one
  * ontology and one client.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.family words people write in each package.json
 export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
@@ -60,10 +68,14 @@ export declare namespace Singleton {
 }
 
 /**
+ * A family the repository knows, offered or refused
+ *
+ * **Details**
+ *
  * Every name `--family` takes: the offered families, the singletons and `app`, so each refused one is refused with
  * its own sentence and a name that is none of them by the flag itself, with the allowed values.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`create-package --family`) and written to package.json beep.family
 export const FamilyName = LiteralKit([
@@ -86,9 +98,13 @@ export declare namespace FamilyName {
 }
 
 /**
+ * A layer of a context: contract, domain, host or web
+ *
+ * **Details**
+ *
  * The four layers of a context, as a context package's `beep.layer` names them.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
 export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
@@ -102,10 +118,14 @@ export declare namespace ContextLayer {
 }
 
 /**
+ * A layer of a ui-system package: review or library
+ *
+ * **Details**
+ *
  * The layers of a ui-system package, as the two there are name them: the review kit takes endings, and `ui` is a
  * library (`layerOf` in `Laws/Kinds.schema.ts`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.layer words people write in each package.json
 export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
@@ -121,9 +141,13 @@ export declare namespace UiSystemLayer {
 const names = S.Record(S.String, S.Unknown)
 
 /**
+ * A workspace's family, for a context package its context and layer, and its module folders
+ *
+ * **Details**
+ *
  * The `beep` block of a workspace's `package.json`: what kind of package it is, for the boundaries rule.
  *
- * @category schemas
+ * @category models
  */
 export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I.id("BeepBlock"))(
   {
@@ -168,9 +192,13 @@ export declare namespace BeepBlock {
 }
 
 /**
+ * The parts of a package.json the repository's rules read
+ *
+ * **Details**
+ *
  * The parts of a `package.json` the rules read. Everything else in the file is ignored.
  *
- * @category schemas
+ * @category models
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(
   {
@@ -240,9 +268,13 @@ export declare namespace Manifest {
 }
 
 /**
+ * The recorded count of style findings in a package's own code
+ *
+ * **Details**
+ *
  * A package's `strict-ceiling.json`: the recorded count of the four style findings its own code still has.
  *
- * @category schemas
+ * @category models
  */
 export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: unique symbol }>($I.id("StrictCeiling"))(
   {

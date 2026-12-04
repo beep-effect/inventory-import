@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** How sure a source is of its proposal. */
+/**
+ * How sure the source is of its proposal.
+ *
+ * **Details**
+ *
+ * How sure a source is of its proposal.
+ *
+ * @category models
+ */
 export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
   $I.annotate("Confidence", {
     description: "How sure the source is of its proposal."

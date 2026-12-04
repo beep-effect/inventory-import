@@ -42,10 +42,14 @@ const onTop = S.Array(S.String).pipe(
 )
 
 /**
+ * A patch's test, run without the patch
+ *
+ * **Details**
+ *
  * What `patches prove` finds for each patch: its test fails without it, passes without it, fails for a later
  * patch's sake, or did not run.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesProveFinding = S.TaggedUnion({
   Proved: {

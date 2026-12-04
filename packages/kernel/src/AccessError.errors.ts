@@ -18,7 +18,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The access decision whose words the reader sees. */
+/**
+ * The access decision explained to the person making the request
+ *
+ * **Details**
+ *
+ * The access decision whose words the reader sees.
+ *
+ * @category models
+ */
 export const AccessReason = S.TaggedUnion({
   SignIn: {},
   NoOrganization: {},
@@ -162,11 +170,15 @@ export const accessReasons = {
 export const sayAccessReason = English.words.say(accessReasons)
 
 /**
+ * Why no member was resolved: no session, or a page opened for another member than the session's.
+ *
+ * **Details**
+ *
  * Why no member was resolved (Benjamin, 2026-11-29, "NotSignedIn keeps its tag and gains a cause"): no session,
  * or a page opened for another member than the session's now (somebody signed in, out or switched in another tab of
  * the same browser). Traces, logs and the person's words tell the two apart.
  *
- * @category schemas
+ * @category models
  */
 export const NotSignedInCause = LiteralKit(["NoSession", "AnotherMember"]).pipe(
   $I.annotate("NotSignedInCause", {
@@ -192,6 +204,10 @@ export declare namespace NotSignedInCause {
 }
 
 /**
+ * The request has no session, its person is in no organization yet, or its page was opened for another member.
+ *
+ * **Details**
+ *
  * No member could be resolved for this request. The reason says what to do, without echoing what was sent; the cause
  * says which case it is, "NoSession" unless it is made otherwise.
  *
@@ -254,6 +270,10 @@ export declare namespace NotSignedIn {
 }
 
 /**
+ * The member's role is too low for this action.
+ *
+ * **Details**
+ *
  * The member is known but their role is too low for this action. `required` is the role that would be allowed.
  *
  * @category errors
@@ -300,6 +320,10 @@ export declare namespace Forbidden {
 }
 
 /**
+ * A write that did not come from this app's own pages.
+ *
+ * **Details**
+ *
  * A write that a page on another site asked the browser to send. Refused before identity is read, so it never acts
  * as anyone. The reason says what to do instead.
  *
@@ -336,6 +360,10 @@ export declare namespace CrossSiteRequest {
 }
 
 /**
+ * One address asked too often within a minute.
+ *
+ * **Details**
+ *
  * One address sent more sign-ins, sign-ups and model requests in a minute than the coarse limit lets through.
  * Refused before sign-in or the model is reached; the exact limits behind it (Better Auth's, the day's model calls)
  * were not touched. The reason says how long to wait.

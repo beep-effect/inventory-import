@@ -35,7 +35,11 @@ export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) 
 /** Runs a longer program against the API in the background; interrupting the fiber aborts its requests. */
 export type Fork<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Fiber.Fiber<A, E>
 
-/** The three ways a screen reaches the API, bound to one client. */
+/**
+ * The three ways a screen reaches the API, bound to one client.
+ *
+ * @category models
+ */
 export interface Api<Client> {
   readonly call: Call<Client>
   /** One write: a failure that may pass is sent again, twice at most, waiting longer each time; a refusal is not. */

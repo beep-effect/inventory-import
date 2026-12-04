@@ -18,11 +18,15 @@ import { $I } from "../../internal/identity.ts"
 const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"])
 
 /**
+ * What an experiment starts from
+ *
+ * **Details**
+ *
  * What an experiment starts from: a plain function and its test (`probe`), a service with a twin for tests
  * (`service`), a screen on its own page with the design system and atoms (`screen`), a domain model checked by the
  * prover (`verify`), or a model with a view, a policy and an outside system, served through its Api (`served`).
  *
- * @category schemas
+ * @category models
  */
 export const Template = TemplateKit.pipe($I.annotate("Template", { description: "What an experiment starts from" }))
 
@@ -66,6 +70,11 @@ class TemplateFile extends S.Opaque<TemplateFile, { readonly brand: unique symbo
   }).pipe($I.annotate("TemplateFile", { description: "A file rendered from an experiment template" }))
 ) {}
 
+/**
+ * A file rendered from an experiment template
+ *
+ * @category models
+ */
 export type { TemplateFile }
 
 /** Builds a file from its path and exact text. */

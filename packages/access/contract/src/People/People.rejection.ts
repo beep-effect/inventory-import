@@ -15,6 +15,10 @@ import { $I } from "../internal/identity.ts"
 const reason = Sentence.pipe(S.annotateKey({ description: "What happened and what to do, in words for the person." }))
 
 /**
+ * The member in the address is not in this organization
+ *
+ * **Details**
+ *
  * The member in the address is not in this organization (removed meanwhile, or never there).
  *
  * @category errors
@@ -43,7 +47,7 @@ export declare namespace PersonNotFound {
 }
 
 /**
- * The change would leave the organization with no admin, so nobody could manage it afterwards.
+ * The change would leave the organization with no admin, so nobody could manage it afterwards
  *
  * @category errors
  */

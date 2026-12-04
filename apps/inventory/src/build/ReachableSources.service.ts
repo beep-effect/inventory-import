@@ -66,7 +66,7 @@ export declare namespace SourcesUnreachable {
 }
 
 /**
- * Where the walk starts and what it may follow.
+ * Where the walk starts and what it may follow
  *
  * @category models
  */

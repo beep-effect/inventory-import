@@ -24,7 +24,15 @@ import { RowView } from "../Draft/values/RowView.value.ts"
 import { $I } from "../internal/identity.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 
-/** The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter. */
+/**
+ * The chunk of the not-imported rows' writer that the browser could not load
+ *
+ * **Details**
+ *
+ * The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter.
+ *
+ * @category errors
+ */
 export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>(
   $I.id("HeldWriterNotLoaded")
 )(

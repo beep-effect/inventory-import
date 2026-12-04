@@ -13,9 +13,13 @@ import { DecisionFlags, decisionFromFlags, flagsFromDecision } from "./DecisionF
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 
 /**
+ * A decision, stored as the flags drafts hold
+ *
+ * **Details**
+ *
  * A decision read from and written to its stored flags: the codec a saved draft uses.
  *
- * @category schemas
+ * @category models
  */
 export const ReviewDecisionFromFlags = DecisionFlags.pipe(
   S.decodeTo(

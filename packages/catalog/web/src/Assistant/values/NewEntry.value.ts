@@ -15,7 +15,15 @@ import { Entry } from "./Entry.value.ts"
 
 const { id, prompt, answeredBy, note, applied } = Entry.fields
 
-/** The fields known when a request finishes. A failed request always gives the person a reason. */
+/**
+ * One newly answered table-assistant request
+ *
+ * **Details**
+ *
+ * The fields known when a request finishes. A failed request always gives the person a reason.
+ *
+ * @category models
+ */
 export const NewEntry = S.TaggedUnion({
   Applied: { id, prompt, answeredBy, note, applied },
   Refused: { id, prompt, answeredBy, note, reason: S.String },

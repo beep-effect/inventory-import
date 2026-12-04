@@ -48,7 +48,11 @@ class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: uniq
   }).pipe($I.annotate("DatatypeProperty", { description: "A property taking a literal value" }))
 ) {}
 
-/** A vocabulary property and the constraints on its values */
+/**
+ * A vocabulary property and the constraints on its values
+ *
+ * @category models
+ */
 export const Property = PropertyKind.mapMembers(() =>
   Tuple.make(
     ObjectProperty.annotateKey({ description: "A relation with a class or scheme range" }).pipe(
@@ -91,6 +95,8 @@ export declare namespace Property {
  * **Details**
  *
  * The first colon separates the parts.
+ *
+ * @category models
  */
 export class CurieParts extends S.Opaque<CurieParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -113,6 +119,8 @@ export declare namespace CurieParts {
  * **Details**
  *
  * The local name can itself contain a colon.
+ *
+ * @category models
  */
 export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefix:local" })).pipe(
   S.annotateKey({ description: "A CURIE, prefix:local" }),

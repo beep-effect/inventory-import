@@ -12,7 +12,15 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { $I } from "../../internal/identity.ts"
 import { ItemBoxes } from "../ItemEdit.form.ts"
 
-/** One save of an item: the base revision, the edit, and the encoded boxes before and after typing. */
+/**
+ * The item edit, its base item and both encoded form snapshots
+ *
+ * **Details**
+ *
+ * One save of an item: the base revision, the edit, and the encoded boxes before and after typing.
+ *
+ * @category models
+ */
 export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol }>()(
   S.Struct({
     base: StoredItem,

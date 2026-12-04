@@ -24,11 +24,15 @@ const text = (description: string) => S.String.pipe(S.annotateKey({ description 
 const count = (description: string) => S.Int.pipe(S.annotateKey({ description }))
 
 /**
+ * One Alchemy package kept as a file, as sources.json lists it
+ *
+ * **Details**
+ *
  * One file kept: the package, its version and licence, the file's name here, its size and SHA-256, the address the
  * registry served it from (which names the SHA-256 of those bytes), their size, and how many sibling addresses its
  * manifest had replaced (0: the file is the registry's own bytes).
  *
- * @category schemas
+ * @category models
  */
 export class PinnedPackage extends S.Class<PinnedPackage, { readonly brand: unique symbol }>($I.id("PinnedPackage"))(
   {
@@ -61,9 +65,13 @@ export declare namespace PinnedPackage {
 }
 
 /**
+ * The commit the Alchemy packages are pinned to, and every file kept
+ *
+ * **Details**
+ *
  * `vendor/alchemy/sources.json`: the commit of the library's `main`, the day it was pinned, and every file kept.
  *
- * @category schemas
+ * @category models
  */
 export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("Pin"))(
   {
@@ -87,9 +95,13 @@ const dependencies = (description: string) =>
   S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description }), S.optionalKey)
 
 /**
+ * A package's manifest, the parts a move of the pin reads
+ *
+ * **Details**
+ *
  * The part of a package's manifest a move reads: its version and licence, and what it depends on.
  *
- * @category schemas
+ * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
   $I.id("PackageManifest")
@@ -123,11 +135,15 @@ export declare namespace PackageManifest {
 }
 
 /**
+ * One member of a tarball, as Python's tarfile reads it
+ *
+ * **Details**
+ *
  * One member of a tarball, as Python's `tarfile` reads it: the header's fields, the ustar prefix joined to the name,
  * and a regular file's bytes. Writing the members back out in order gives the archive a move keeps
  * (`AlchemyTar.rules.ts`).
  *
- * @category schemas
+ * @category models
  */
 export class TarMember extends S.Class<TarMember, { readonly brand: unique symbol }>($I.id("TarMember"))(
   {
@@ -168,9 +184,13 @@ export declare namespace TarMember {
 }
 
 /**
+ * What the refusing proxy did with one request
+ *
+ * **Details**
+ *
  * The verdict the refusing proxy gave one request: a tunnel to the host, the registry refused, or plain HTTP refused.
  *
- * @category schemas
+ * @category models
  */
 export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"]).pipe(
   $I.annotate("ProxyVerdict", { description: "What the refusing proxy did with one request" })
@@ -196,9 +216,13 @@ export const proxyVerdictWords: (verdict: ProxyVerdict) => string = ProxyVerdict
 })
 
 /**
+ * One request the refusing proxy was sent
+ *
+ * **Details**
+ *
  * One request the proxy was sent: what it did, and the host (or, for plain HTTP, the target) asked for.
  *
- * @category schemas
+ * @category models
  */
 export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique symbol }>($I.id("ProxyAsked"))(
   {
@@ -217,10 +241,14 @@ export declare namespace ProxyAsked {
 }
 
 /**
+ * An installed package's version and notice
+ *
+ * **Details**
+ *
  * The part of an installed package's manifest the install without the registry reads: its version, and the notice a
  * kept file's manifest carries.
  *
- * @category schemas
+ * @category models
  */
 export class InstalledManifest extends S.Class<InstalledManifest, { readonly brand: unique symbol }>(
   $I.id("InstalledManifest")
@@ -241,9 +269,13 @@ export declare namespace InstalledManifest {
 }
 
 /**
+ * A file the registry serves, by package and SHA-256
+ *
+ * **Details**
+ *
  * A file the registry serves: the package, and the SHA-256 of its bytes, which its address names.
  *
- * @category schemas
+ * @category models
  */
 export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -264,10 +296,14 @@ export declare namespace RegistryFile {
 const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/([0-9a-f]{64})\.tgz$/
 
 /**
+ * An address of the registry, read into its package and SHA-256
+ *
+ * **Details**
+ *
  * An address the registry serves a file from, read into its package and SHA-256; written back as the same address.
  *
  * @example S.decodeOption(RegistryAddress)("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // Some({ package: "alchemy", sha256: "<64 hex>" })
- * @category schemas
+ * @category models
  */
 export const RegistryAddress = S.String.pipe(
   S.decodeTo(S.toType(RegistryFile), {
@@ -297,9 +333,13 @@ export declare namespace RegistryAddress {
 }
 
 /**
+ * A pinned version asked for, <version>-<seven hex>
+ *
+ * **Details**
+ *
  * A version asked for that is a pinned one: `<version>-<seven hex>`.
  *
- * @category schemas
+ * @category models
  */
 export const PinnedSpec = S.String.check(
   S.isPattern(/^.+-[0-9a-f]{7}$/, { expected: "a version of the form <version>-<seven hex>" })
@@ -314,9 +354,13 @@ export declare namespace PinnedSpec {
 }
 
 /**
+ * A commit of the library, seven to forty hex characters
+ *
+ * **Details**
+ *
  * A commit of the library as a move asks for it: seven to forty lowercase hex characters.
  *
- * @category schemas
+ * @category models
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{7,40}$/, { expected: "seven to forty lowercase hex characters" })

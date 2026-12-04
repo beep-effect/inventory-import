@@ -19,7 +19,11 @@ import type { Stocking } from "./Stocking.value.ts"
 import type { Uom } from "./Uom.value.ts"
 import type { Vendor } from "./Vendor.value.ts"
 
-/** An item as stored for one organization. */
+/**
+ * An item as stored for one organization
+ *
+ * @category models
+ */
 export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }),

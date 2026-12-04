@@ -61,7 +61,11 @@ const standard = "docs/standards/engineering.md"
 /** The folders the law reads, from the root, each with its closing slash. */
 export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
-/** One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why. */
+/**
+ * One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why.
+ *
+ * @category models
+ */
 export interface WaitsException {
   readonly path: string
   readonly why: string
@@ -80,10 +84,14 @@ const isExcepted =
     A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /**
+ * No test waits in real time and no source reads the wall clock, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the
  * ledger says; and a file or an exception it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const WaitsFinding = S.TaggedUnion({
   Clean: {

@@ -11,7 +11,15 @@ import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import
 
 import { $I } from "../../internal/identity.ts"
 
-/** Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision. */
+/**
+ * Which of a row’s competing decisions the person chose
+ *
+ * **Details**
+ *
+ * Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision.
+ *
+ * @category models
+ */
 export const Keep = S.TaggedUnion({
   Theirs: {},
   Side: { decision: S.Option(DecisionValue) }

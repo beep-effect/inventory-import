@@ -29,7 +29,6 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * Within one day the count only rises, by one call at a time.
  *
  * @category rules
- * @since 0.0.0
  */
 export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -41,7 +40,6 @@ export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
  * A new day's count starts at 1.
  *
  * @category rules
- * @since 0.0.0
  */
 export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(after)
@@ -52,7 +50,6 @@ export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
  * A day changes only forward: a clock behind the stored day counts against the stored day.
  *
  * @category rules
- * @since 0.0.0
  */
 export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -63,7 +60,6 @@ export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
  * An allowance never changes organization.
  *
  * @category rules
- * @since 0.0.0
  */
 export const AnAllowanceNeverChangesOrganization: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -74,7 +70,6 @@ export const AnAllowanceNeverChangesOrganization: Rule = ({ before, after }) =>
  * Only its own organization takes a call from it.
  *
  * @category rules
- * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.OnlyItsOwnOrganizationTakesACall")(
   function* ({ command }) {
@@ -87,7 +82,6 @@ export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.Only
  * check and the suggestions need an editor).
  *
  * @category rules
- * @since 0.0.0
  */
 export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AViewerTakesOnlyTheAssistantsCall")(
   function* ({ command }) {
@@ -99,7 +93,6 @@ export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AVi
  * Every call taken says who asked and for what, as the command was sent.
  *
  * @category rules
- * @since 0.0.0
  */
 export const EveryCallSaysWhoAndWhatFor: Asked = Effect.fn("Allowance.EveryCallSaysWhoAndWhatFor")(function* ({
   command,

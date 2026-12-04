@@ -31,7 +31,11 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
-/** One import or re-export of a file, as written. */
+/**
+ * One import or re-export of a file, as written.
+ *
+ * @category models
+ */
 export interface Link {
   readonly specifier: string
   readonly line: number
@@ -47,14 +51,22 @@ export interface Link {
   readonly locals: ReadonlyArray<string>
 }
 
-/** One exported declaration of a file and the names its written signature refers to. */
+/**
+ * One exported declaration of a file and the names its written signature refers to.
+ *
+ * @category models
+ */
 export interface Signature {
   readonly exported: string
   readonly line: number
   readonly names: ReadonlyArray<string>
 }
 
-/** One file under a workspace's `src/` or `test/`. */
+/**
+ * One file under a workspace's `src/` or `test/`.
+ *
+ * @category models
+ */
 export interface FileRead {
   /** From the root. */
   readonly path: string
@@ -67,7 +79,11 @@ export interface FileRead {
   readonly signatures: ReadonlyArray<Signature>
 }
 
-/** One workspace as the law read it. */
+/**
+ * One workspace as the law read it.
+ *
+ * @category models
+ */
 export interface PackageRead {
   /** Its folder, from the root. */
   readonly dir: string
@@ -86,7 +102,11 @@ export interface PackageRead {
   readonly files: ReadonlyArray<FileRead>
 }
 
-/** A workspace's name and exports, for an import that names it. */
+/**
+ * A workspace's name and exports, for an import that names it.
+ *
+ * @category models
+ */
 export interface Offered {
   readonly name: string
   readonly exports: O.Option<Readonly<Record<string, unknown>>>
@@ -188,7 +208,11 @@ export const openedBy = (input: {
   )
 }
 
-/** One way into a file: the key that opens it and the subpath an import would write. */
+/**
+ * One way into a file: the key that opens it and the subpath an import would write.
+ *
+ * @category models
+ */
 export interface Way {
   readonly key: string
   readonly subpath: string

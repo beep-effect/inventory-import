@@ -22,8 +22,14 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { $I } from "./identity.ts"
 
 /**
+ * The signed-in user a Better Auth session names
+ *
+ * **Details**
+ *
  * The signed-in user a Better Auth session names, read through the access context's own ids. One way: a session is
  * never written from a signed-in user.
+ *
+ * @category models
  */
 export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
   S.decodeTo(S.toType(SignedInUser), {
@@ -61,7 +67,11 @@ export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option
 /** A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes. */
 export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers => new Headers(headers)
 
-/** The session the reader middleware already resolved for this request, including a signed-out result. */
+/**
+ * The session the reader middleware already resolved for this request, including a signed-out result.
+ *
+ * @category services
+ */
 export interface RequestSessionShape {
   readonly session: O.Option<AuthSession>
 }

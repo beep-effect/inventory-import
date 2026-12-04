@@ -8,7 +8,11 @@
 import * as S from "effect/Schema"
 import * as Route from "effect/ui/Route"
 
-/** The browse root, term details, entity graph and a path that the browser could not read. */
+/**
+ * The browse root, term details, entity graph and a path that the browser could not read.
+ *
+ * @category models
+ */
 export const ExplorerRoute = Route.union({
   Home: Route.make("/"),
   Details: Route.make("/term/:id", { params: { id: S.NonEmptyString } }),

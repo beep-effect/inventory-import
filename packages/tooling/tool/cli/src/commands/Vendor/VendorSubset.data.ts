@@ -21,6 +21,11 @@ class KitPackage extends S.Opaque<KitPackage, { readonly brand: unique symbol }>
   }).pipe($I.annotate("KitPackage", { description: "A package in the vendored kit" }))
 ) {}
 
+/**
+ * A package in the vendored kit
+ *
+ * @category models
+ */
 export type { KitPackage }
 
 /** The three packages, where they live upstream and here (the same path). */
@@ -71,13 +76,13 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   ]
 }
 
-/**
- * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
- */
 export type RewriteTarget = Data.TaggedEnum<{
   readonly Specifier: { readonly specifier: string }
   readonly File: { readonly file: string }
 }>
+/**
+ * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
+ */
 export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
 
 /**

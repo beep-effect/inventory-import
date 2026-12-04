@@ -63,7 +63,11 @@ const standard = "docs/standards/commands-only.md"
 const closedListDecision =
   "explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md"
 
-/** One path that keeps its scripts on purpose: a file, or a folder with its closing slash, and why. */
+/**
+ * One path that keeps its scripts on purpose: a file, or a folder with its closing slash, and why.
+ *
+ * @category models
+ */
 export interface ScriptsException {
   readonly path: string
   readonly why: string
@@ -102,10 +106,14 @@ const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expe
 const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
 
 /**
+ * Every runnable thing is a command, or a refusal and each place that runs a script instead
+ *
+ * **Details**
+ *
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
  * could not list the files; a file or an exception it could not read; and the hook's refusal.
  *
- * @category schemas
+ * @category models
  */
 export const ScriptsFinding = S.TaggedUnion({
   Clean: {},
@@ -300,9 +308,13 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
 })
 
 /**
+ * A PreToolUse payload for a Write call: its file
+ *
+ * **Details**
+ *
  * What Claude Code's `PreToolUse` hook on `Write` reads of its payload: the file about to be written.
  *
- * @category schemas
+ * @category models
  */
 export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -50,6 +50,11 @@ class Detected extends S.Opaque<Detected, { readonly brand: unique symbol }>()(
   )
 ) {}
 
+/**
+ * The detected session facts, title setting and lookup diagnostics
+ *
+ * @category models
+ */
 export type { Detected }
 
 /** One source's part: what it found and what it says. */

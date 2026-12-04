@@ -14,6 +14,10 @@ import { ObjectKey, Tombstone } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One object to keep
+ *
+ * **Details**
+ *
  * One object to keep: its key and its bytes.
  *
  * @category models
@@ -34,6 +38,10 @@ export declare namespace StoredObject {
 }
 
 /**
+ * The objects to delete, and their tombstone
+ *
+ * **Details**
+ *
  * An erase: the objects to delete, and the tombstone that says what went and why.
  *
  * @category models

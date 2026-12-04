@@ -48,10 +48,14 @@ const standard = "docs/standards/schema-first.md"
 export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * Every literal member and tag is PascalCase or marked with why, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws literal-case` finds: nothing; a refusal and each member; a mark with no why; that git could not list
  * the files; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const LiteralCaseFinding = S.TaggedUnion({
   Clean: {},

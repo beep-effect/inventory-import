@@ -87,9 +87,13 @@ const ownCode = A.appendAll(
 )
 
 /**
+ * No `_tag` is told apart or built by hand, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws tags` finds: nothing, or a refusal and each place a `_tag` is told apart or built by hand.
  *
- * @category schemas
+ * @category models
  */
 export const TagsFinding = S.TaggedUnion({
   Clean: {},

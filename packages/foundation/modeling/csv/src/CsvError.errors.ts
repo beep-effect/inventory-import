@@ -15,13 +15,13 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (Read the message)
  *
- * ```ts broken
+ * ```ts
  * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import * as Result from "effect/Result"
  *
- * const read = Csv.parseResult('a,"b\nc', CsvReadOptions.default)
- * if (Result.isFailure(read)) read.failure.message // => 'CSV parse failed: a quote (") opened at 1:3 ...'
+ * const read = Csv.parseResult('a,"b\nc', CsvReadOptions.make({ quotes: "Strict" }))
+ * Result.isFailure(read) && read.failure.message.includes("is never closed") // => true
  * ```
  *
  * @category errors

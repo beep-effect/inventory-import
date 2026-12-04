@@ -90,9 +90,13 @@ const HoldLabel = S.String.pipe(
 )
 
 /**
+ * The dependencies .syncpackrc.json holds back, each group with its reason
+ *
+ * **Details**
+ *
  * The parts of `.syncpackrc.json` that say which dependencies are held back, and why.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("DepsSyncpackFile"))(
   {
@@ -321,10 +325,14 @@ const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's 
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))
 
 /**
+ * A dependency that moves, is held, is skipped, or waits
+ *
+ * **Details**
+ *
  * What `deps update` says about a dependency: it moves, it is held, it cannot be compared, or its family cannot
  * move together.
  *
- * @category schemas
+ * @category models
  */
 export const DepsFinding = S.TaggedUnion({
   Summary: {
@@ -538,7 +546,37 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("DepsPlan", { description: "The dependency update findings and edits" }))
 ) {}
 
-export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
+export type { /**
+ * One dependency hold and its reason
+ *
+ * @category models
+ */
+Hold, /**
+ * One manifest’s request for a dependency
+ *
+ * @category models
+ */
+Ask, /**
+ * The comparable numeric and prerelease parts of a dependency version
+ *
+ * @category models
+ */
+Version, /**
+ * A dependency with a patch that holds its version
+ *
+ * @category models
+ */
+PatchedDependency, /**
+ * The inputs to the dependency update planner
+ *
+ * @category models
+ */
+DepsInput, /**
+ * The dependency update findings and edits
+ *
+ * @category models
+ */
+DepsPlan }
 
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
@@ -804,6 +842,8 @@ export const asksIn =
  * What `deps update` needs from the package manager: the registry's newest version of a dependency (none when it has
  * no such package), and an install that brings the lockfile and `node_modules` to what the files now say. A test
  * gives its own, so it asks no registry and installs nothing.
+ *
+ * @category models
  */
 export interface PackageManager {
   readonly newest: (name: string) => Effect.Effect<O.Option<string>, RepoError, Repo>

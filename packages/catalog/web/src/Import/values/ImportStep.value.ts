@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The steps of an import an address can name, in the order the page shows them. */
+/**
+ * The step of an import an address names
+ *
+ * **Details**
+ *
+ * The steps of an import an address can name, in the order the page shows them.
+ *
+ * @category models
+ */
 // literal-case: the step values in the import URL
 export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).pipe(
   $I.annotate("ImportStep", {

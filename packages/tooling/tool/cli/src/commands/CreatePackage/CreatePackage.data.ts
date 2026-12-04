@@ -35,7 +35,11 @@ import {
 } from "./CreatePackage.rules.ts"
 import { PackageJson, PackageRuns, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
 
-/** A file of a new package: its path inside the package's folder, and its text. */
+/**
+ * A file of a new package: its path inside the package's folder, and its text.
+ *
+ * @category models
+ */
 export interface PackageFile {
   readonly path: string
   readonly text: string

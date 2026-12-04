@@ -16,6 +16,11 @@ import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/Plan
 import { $I } from "./identity.ts"
 import { piece } from "./pieces.ts"
 
+/**
+ * Which ordered list a stored plan piece belongs to
+ *
+ * @category models
+ */
 export const PieceKind = LiteralKit(["Rows", "Replacements"]).pipe(
   $I.annotate("PieceKind", {
     description: "Which ordered list a stored plan piece belongs to"

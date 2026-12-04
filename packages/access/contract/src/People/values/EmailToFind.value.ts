@@ -18,10 +18,14 @@ export const emailDescription =
   "The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters"
 
 /**
+ * The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters
+ *
+ * **Details**
+ *
  * The email an admin types to add a person, as the lookup key: the spaces around it dropped and its letters
  * lower-cased, because an account is found whatever the case it was typed in.
  *
- * @category schemas
+ * @category models
  */
 export const EmailToFind = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),

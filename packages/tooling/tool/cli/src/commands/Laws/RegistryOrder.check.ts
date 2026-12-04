@@ -25,9 +25,13 @@ import { $I } from "../../internal/identity.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 
 /**
+ * Both root registries in name order, or a refusal and each name out of its place
+ *
+ * **Details**
+ *
  * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
  *
- * @category schemas
+ * @category models
  */
 export const RegistryOrderFinding = S.TaggedUnion({
   Clean: {},

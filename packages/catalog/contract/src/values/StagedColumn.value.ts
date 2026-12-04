@@ -13,7 +13,11 @@ import { $I } from "../internal/identity.ts"
 /** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
 export const lastColumnIndex = MAX_COLUMN
 
-/** A column of the file: its position, Excel's letter and the heading as shown. */
+/**
+ * A column of the file: its position, Excel's letter and the heading as shown
+ *
+ * @category models
+ */
 export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     index: S.Int.check(S.isBetween({ minimum: 0, maximum: lastColumnIndex })).annotateKey({

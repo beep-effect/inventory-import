@@ -71,6 +71,8 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
  * write of this kind has answered; `onRefused` handles a refusal the screen says in its own place (it returns true,
  * and no toast is shown). `onAnswer`, `onRefused` and `retry` are given the registry, so what they change on screen
  * (an editor opened again, the values someone else saved) is an atom too.
+ *
+ * @category models
  */
 export interface OptimisticWrite<Input, A, E, R> {
   readonly send: (input: Input) => Effect.Effect<A, E, R>

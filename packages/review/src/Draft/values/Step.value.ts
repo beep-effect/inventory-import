@@ -9,9 +9,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The id of one press on the review that changed something
+ *
+ * **Details**
+ *
  * The id of one press that changed something: made once, when the person presses, and carried by the act the press
  * hands on. It is the region's own (this package knows nothing of whoever keeps the decisions); a caller that sends
  * the act on names its own step with the same text.
+ *
+ * @category models
  */
 export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("Step", {

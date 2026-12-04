@@ -47,6 +47,10 @@ import { $I } from "./internal/identity.ts"
 export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
 
 /**
+ * A stage name that is none of the six kinds
+ *
+ * **Details**
+ *
  * The stage name is none of: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
  *
  * @category errors
@@ -120,9 +124,13 @@ export const previewPasswordVariable = "PREVIEW_TEST_ACCOUNT_PASSWORD"
 export const anyPreviewStage = "pr-<number>"
 
 /**
+ * Every preview, as the repository's stack writes their shared settings
+ *
+ * **Details**
+ *
  * Every preview at once, as the repository's stack names it when it writes the settings they share.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the shared preview stage name used to report deploy settings
 export const EveryPreview = S.Literal(anyPreviewStage).pipe(
@@ -149,10 +157,14 @@ export declare namespace EveryPreview {
 }
 
 /**
+ * One stage, or every preview at once
+ *
+ * **Details**
+ *
  * The stage a refusal about a preview's settings names: one stage, or every preview when the repository's stack
  * writes their shared settings.
  *
- * @category schemas
+ * @category models
  */
 export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
   $I.annotate("PreviewSettingStage", { description: "One stage, or every preview at once" })
@@ -175,6 +187,10 @@ export declare namespace PreviewSettingStage {
 }
 
 /**
+ * A preview deployed without the one password its test accounts take
+ *
+ * **Details**
+ *
  * A preview was deployed without the password its test accounts take.
  *
  * @category errors
@@ -283,6 +299,10 @@ export const localWorkerName = (input: {
   )
 
 /**
+ * The repository's stack deployed without production's sign-up list
+ *
+ * **Details**
+ *
  * The repository's stack deployed with no sign-up list for production. Stopped: writing none, or `closed` in its
  * place, would close production to everyone on a run again that only lost the line.
  *
@@ -331,9 +351,13 @@ export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List
   Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
 
 /**
+ * Why a preview has no readable list of who may open it
+ *
+ * **Details**
+ *
  * Why a preview has no list of who may open it: the variable is unset, or what it holds is no list of emails.
  *
- * @category schemas
+ * @category models
  */
 export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
   $I.annotate("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
@@ -356,6 +380,10 @@ export declare namespace AccessRefusal {
 }
 
 /**
+ * A preview deployed without a readable list of the emails that may open it
+ *
+ * **Details**
+ *
  * A preview deployed with no list of who may open it, or with one that is no list of emails. Stopped: a preview
  * without its gate would answer anyone with the shared test password.
  *
@@ -462,6 +490,10 @@ export const givenPreviewAccess = (
   })
 
 /**
+ * A collector address that is not an https address
+ *
+ * **Details**
+ *
  * A stage's collector address that is not an `https` address. Stopped: Cloudflare would refuse it at the deploy, or
  * send a stage's traces somewhere a typing mistake names.
  *
@@ -579,6 +611,10 @@ export const previewTokenVariable = "PREVIEW_CLOUDFLARE_API_TOKEN"
 export const previewAccountVariable = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
 
 /**
+ * The repository's stack deployed without the Cloudflare token previews and staging deploy with
+ *
+ * **Details**
+ *
  * The repository's stack was deployed without the token the previews' and staging's jobs deploy with.
  *
  * @category errors
@@ -635,6 +671,10 @@ export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<
 export const withoutModelKeyFlag = "DEPLOY_WITHOUT_MODEL_KEY"
 
 /**
+ * A stage whose plan names a model key, deployed with none and without the flag that means it
+ *
+ * **Details**
+ *
  * A stage whose plan names a model key was deployed with none, and nobody said that was meant.
  *
  * @category errors

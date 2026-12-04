@@ -12,7 +12,11 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */
+/**
+ * One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently
+ *
+ * @category models
+ */
 export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.check(S.isMaxLength(32767)).annotateKey({

@@ -83,7 +83,11 @@ export const baselineFile = "defaults-baseline.json"
 /** The order the baseline writes a file's four counts in. */
 const kinds: ReadonlyArray<DefaultsKind> = ["Fallback", "Absence", "Unwrap", "Normalise"]
 
-/** One file whose places of some kinds are where the rule wants them, and why. */
+/**
+ * One file whose places of some kinds are where the rule wants them, and why.
+ *
+ * @category models
+ */
 export interface DefaultsExemption {
   readonly file: string
   readonly kinds: ReadonlyArray<DefaultsKind>
@@ -380,7 +384,13 @@ const CountsHeader = S.Union([
 const heldOf = (line: BaselineLine): Held => line.held
 
 /**
+ * For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold
+ *
+ * **Details**
+ *
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
+ *
+ * @category models
  */
 export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -462,8 +472,14 @@ export const defaultsReads = (file: string): boolean =>
   )
 
 /**
+ * The tree holds to the defaults baseline, or each file over it and the places to change
+ *
+ * **Details**
+ *
  * What the law says: the tree holds to the baseline, the baseline was lowered, or each file that holds more than it
  * may with the places to change.
+ *
+ * @category models
  */
 export const DefaultsFinding = S.TaggedUnion({
   Clean: {

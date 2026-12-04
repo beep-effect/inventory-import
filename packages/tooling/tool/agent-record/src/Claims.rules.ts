@@ -19,7 +19,11 @@ import { WitnessRow } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows } from "./ClaudeWitness.task.ts"
 
-/** The identifiers and digests needed to relate a captured file after its Witness rows have been written. */
+/**
+ * The identifiers and digests needed to relate a captured file after its Witness rows have been written.
+ *
+ * @category models
+ */
 export interface ObservedFile {
   readonly key: string
   readonly scope: string

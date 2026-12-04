@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Count } from "./Count.value.ts"
 
-/** A file's spelling of a value and how many rows have it. */
+/**
+ * A file's spelling of a value and how many rows have it
+ *
+ * @category models
+ */
 export const Variant = S.Struct({
   from: S.String.pipe(S.annotateKey({ description: "The value as the file spells it" })),
   count: Count.pipe(S.annotateKey({ description: "How many rows of the group have it" }))

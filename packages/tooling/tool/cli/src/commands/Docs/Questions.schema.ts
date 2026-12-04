@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** An empty answer can be required; an inventory answer is reported as it grows. */
+/**
+ * A saved question about the documents
+ *
+ * **Details**
+ *
+ * An empty answer can be required; an inventory answer is reported as it grows.
+ *
+ * @category models
+ */
 export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The identifier printed with this question" })),

@@ -51,6 +51,11 @@ class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("T3Lookup", { description: "A request to read a T3 thread" }))
 ) {}
 
+/**
+ * A request to read a T3 thread
+ *
+ * @category models
+ */
 export type { T3Lookup }
 
 /** Build a request with the CLI and thread identifier used by the parent walk. */

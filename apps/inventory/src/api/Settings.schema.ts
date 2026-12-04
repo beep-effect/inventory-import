@@ -12,8 +12,14 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * An address setting: empty is none, anything else a URL
+ *
+ * **Details**
+ *
  * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
  * `Config.withDefault(O.none())` so an unset setting is none too.
+ *
+ * @category models
  */
 export const OptionalUrl = S.Union([
   S.Literal("").pipe(

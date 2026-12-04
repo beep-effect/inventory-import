@@ -22,6 +22,8 @@ import { CurrentActor } from "./Actor.context.ts"
  * kernel's `NotSignedIn` when nobody is signed in, so nothing is taken or read. A client needs its half too
  * (`requiredForClient`; Benjamin, 2026-11-28, "Yes, required"): one built without saying who calls does not type-check,
  * where before it was built and every call of it refused.
+ *
+ * @category services
  */
 export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()($I.id("Session"), {
   error: S.Union([NotSignedIn, StorageUnavailable]),

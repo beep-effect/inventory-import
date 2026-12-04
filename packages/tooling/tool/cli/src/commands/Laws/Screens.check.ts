@@ -24,9 +24,13 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Every package with screens in both lists, or what is missing
+ *
+ * **Details**
+ *
  * What `laws screens` finds: every package with screens in both lists, or a refusal and each thing missing.
  *
- * @category schemas
+ * @category models
  */
 export const ScreensFinding = S.TaggedUnion({
   Listed: {

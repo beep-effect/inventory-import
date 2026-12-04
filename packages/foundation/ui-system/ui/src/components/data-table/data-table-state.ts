@@ -211,6 +211,8 @@ export const localTableState = Atom.family((_instance: string) => Atom.make<Tabl
 /**
  * One pending timer for one component on screen: starting it again replaces the one waiting, and it is cleared when
  * the component leaves the screen (the atom's finalizer), so nothing fires for a component that is gone.
+ *
+ * @category models
  */
 export interface OneTimer {
   readonly start: {
@@ -252,7 +254,11 @@ export const oneTimer = Atom.family((_instance: string) =>
   }).pipe(Atom.setIdleTTL(Duration.zero))
 )
 
-/** What two number boxes hold while typed into: each box's text, or null for the value it shows from the filter. */
+/**
+ * What two number boxes hold while typed into: each box's text, or null for the value it shows from the filter.
+ *
+ * @category models
+ */
 export interface BoundsDraft {
   readonly drafts: readonly [string | null, string | null]
   readonly showInvalid: boolean
@@ -430,7 +436,11 @@ export const writeTableState: {
   }
 )
 
-/** What `useTableStates` is given besides its parsers: the address's names for the keys kept in the address. */
+/**
+ * What `useTableStates` is given besides its parsers: the address's names for the keys kept in the address.
+ *
+ * @category models
+ */
 export interface TableStatesOptions {
   readonly urlKeys?: Partial<Record<string, string>> | undefined
 }

@@ -73,10 +73,14 @@ export const componentNamesRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws component-names` finds: nothing; a refusal and each place, with its component and fault; a listed file
  * whose number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentNamesFinding = S.TaggedUnion({
   Clean: {

@@ -16,10 +16,16 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Which way the file is wrong as a whole
+ *
+ * **Details**
+ *
  * The ways a file can be wrong as a whole. `wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no
  * values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a
  * limit (bytes, rows, columns, or a cell too long to store). `unreadable`: damaged, cut short, or locked with a
  * password. `incomplete`: part of it did not reach the server whole.
+ *
+ * @category models
  */
 export const FileProblemKind = LiteralKit([
   "WrongType",
@@ -37,9 +43,15 @@ export declare namespace FileProblemKind {
 }
 
 /**
+ * A file that cannot be staged, said for the person: what is wrong, and what to do about it
+ *
+ * **Details**
+ *
  * A file that cannot be staged, said for the person: what is wrong, naming the file, and what to do about it. Data,
  * not an error: the reader fails with it in the browser, and a server step answers it as the failure of a
  * `StagingOutcome`.
+ *
+ * @category models
  */
 export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
   S.TaggedStruct("FileProblem", {
@@ -90,7 +102,15 @@ export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
   Incomplete: "The file did not arrive whole"
 }
 
-/** Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes. */
+/**
+ * cells: a piece of the file's rows. Headings: its column names and notes
+ *
+ * **Details**
+ *
+ * Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes.
+ *
+ * @category models
+ */
 export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
   $I.annotate("LongPart", {
     description: "cells: a piece of the file's rows. Headings: its column names and notes"
@@ -103,7 +123,15 @@ export declare namespace LongPart {
   export type Encoded = "Cells" | "Headings"
 }
 
-/** How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent. */
+/**
+ * missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent
+ *
+ * **Details**
+ *
+ * How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent.
+ *
+ * @category models
+ */
 export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
   $I.annotate("Incompleteness", {
     description:

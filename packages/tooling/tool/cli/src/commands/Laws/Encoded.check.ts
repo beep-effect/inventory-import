@@ -76,10 +76,14 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
 })
 
 /**
+ * What is wrong with a drift test: missing, stale or not needed
+ *
+ * **Details**
+ *
  * What is wrong with a drift test: it is missing, it is not what the written-out Encoded types give, or no schema of
  * its package writes its Encoded out, so it is not needed.
  *
- * @category schemas
+ * @category models
  */
 export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
   $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
@@ -105,9 +109,13 @@ const staleWords: (reason: StaleReason) => string = StaleReason.match({
 })
 
 /**
+ * Whether each package's Encoded drift test is current
+ *
+ * **Details**
+ *
  * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
  *
- * @category schemas
+ * @category models
  */
 export const EncodedFinding = S.TaggedUnion({
   Clean: {
@@ -168,9 +176,13 @@ export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding
 })
 
 /**
+ * What one run of laws encoded is asked
+ *
+ * **Details**
+ *
  * What one run of `laws encoded` is asked: whether to write, and the one package to look at, or every package.
  *
- * @category schemas
+ * @category models
  */
 export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique symbol }>()(
   S.Struct({

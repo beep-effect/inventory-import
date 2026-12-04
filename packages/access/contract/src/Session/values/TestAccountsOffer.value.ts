@@ -10,9 +10,13 @@ import { $I } from "../../internal/identity.ts"
 import { TestAccount } from "./TestAccount.value.ts"
 
 /**
+ * The test accounts to offer and their password.
+ *
+ * **Details**
+ *
  * The test accounts a local copy offers, and the one password they share.
  *
- * @category schemas
+ * @category models
  */
 export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly brand: unique symbol }>()(
   S.Struct({

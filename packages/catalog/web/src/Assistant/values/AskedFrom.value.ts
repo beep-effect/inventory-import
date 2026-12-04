@@ -12,7 +12,15 @@ import { MemberKeyOrEmpty } from "@inventory/kernel/Member"
 import { $I } from "../../internal/identity.ts"
 import { AssistantScreen } from "./AssistantScreen.value.ts"
 
-/** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
+/**
+ * The member and drawing in effect when the assistant was asked
+ *
+ * **Details**
+ *
+ * Where a request was asked from: who was signed in to which organization, and which drawing of the assistant.
+ *
+ * @category models
+ */
 export class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberKeyOrEmpty, screen: S.Option(AssistantScreen) }).pipe(
     $I.annotate("AskedFrom", {

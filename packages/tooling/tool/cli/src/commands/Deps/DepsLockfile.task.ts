@@ -42,9 +42,13 @@ export const lockfileScratch = "node_modules/.cache/beep/lockfile"
 const named = S.Record(S.String, S.Unknown)
 
 /**
+ * What in the root's package.json names a file bun reads to resolve
+ *
+ * **Details**
+ *
  * The parts of the root's package.json that point at files bun reads while it resolves.
  *
- * @category schemas
+ * @category models
  */
 export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I.id("LockInputs"))(
   {
@@ -83,9 +87,13 @@ export declare namespace LockInputs {
 }
 
 /**
+ * Whether bun.lock holds what every package.json asks
+ *
+ * **Details**
+ *
  * What `deps lockfile` found: bun.lock is current, it is behind, or bun could not resolve it.
  *
- * @category schemas
+ * @category models
  */
 export const LockfileFinding = S.TaggedUnion({
   Current: {

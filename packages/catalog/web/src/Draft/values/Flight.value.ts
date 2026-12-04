@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Side } from "./Side.value.ts"
 
-/** A save or a confirm that is out: the id it was sent with, and the rows it carries. */
+/**
+ * A request in flight and the rows it carries
+ *
+ * **Details**
+ *
+ * A save or a confirm that is out: the id it was sent with, and the rows it carries.
+ *
+ * @category models
+ */
 export class Flight extends S.Opaque<Flight, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.Int,

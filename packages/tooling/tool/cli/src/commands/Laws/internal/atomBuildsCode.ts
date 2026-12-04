@@ -82,10 +82,14 @@ import {
 } from "./tryCode.ts"
 
 /**
+ * What is wrong with one build of an atom
+ *
+ * **Details**
+ *
  * What is wrong with a build: it sits outside an atoms or a runtime file, it keys an atom with `Atom.family` outside
  * the package that holds `perKey`, or both.
  *
- * @category schemas
+ * @category models
  */
 export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"]).pipe(
   $I.annotate("AtomBuildFault", { description: "What is wrong with one build of an atom" })
@@ -104,9 +108,13 @@ export declare namespace AtomBuildFault {
 }
 
 /**
+ * One build of an atom that breaks the rule
+ *
+ * **Details**
+ *
  * One build that breaks the rule: where, the builder as the file writes it, and what is wrong.
  *
- * @category schemas
+ * @category models
  */
 export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique symbol }>()(
   S.Struct({

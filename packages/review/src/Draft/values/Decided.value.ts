@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Why a ready row is ready, when something happened to it: the rules fixed it, or the person decided. */
+/**
+ * What made a ready row ready: the rules, or the person's own answer
+ *
+ * **Details**
+ *
+ * Why a ready row is ready, when something happened to it: the rules fixed it, or the person decided.
+ *
+ * @category models
+ */
 export const Decided = LiteralKit(["Auto", "Accepted", "Kept", "Edited"]).pipe(
   $I.annotate("Decided", { description: "What made a ready row ready: the rules, or the person's own answer" })
 )

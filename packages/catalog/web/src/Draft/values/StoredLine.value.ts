@@ -10,7 +10,15 @@ import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredSide } from "./StoredSide.value.ts"
 
-/** One row's line as this browser keeps it: `theirs` left out where nobody decided the row since. */
+/**
+ * One row's line above the review, as this browser keeps it
+ *
+ * **Details**
+ *
+ * One row's line as this browser keeps it: `theirs` left out where nobody decided the row since.
+ *
+ * @category models
+ */
 export class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>()(
   S.Struct({
     sides: S.Array(StoredSide),

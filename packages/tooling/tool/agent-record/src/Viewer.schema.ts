@@ -34,7 +34,15 @@ const unixNanosForDisplay = S.BigIntFromString.pipe(
   })
 )
 
-/** The fields the viewer reads from each span. */
+/**
+ * A span as the local viewer reads it
+ *
+ * **Details**
+ *
+ * The fields the viewer reads from each span.
+ *
+ * @category models
+ */
 export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique symbol }>()(
   S.Struct({
     spanId: S.NonEmptyString.pipe(S.annotateKey({ description: "The span ID" })),
@@ -71,7 +79,15 @@ class ResourceSpans extends S.Opaque<ResourceSpans, { readonly brand: unique sym
   }).pipe($I.annotate("ResourceSpans", { description: "Spans under an OTLP resource" }))
 ) {}
 
-/** The local viewer's projection of an OTLP traces request. */
+/**
+ * The local viewer's OTLP trace projection
+ *
+ * **Details**
+ *
+ * The local viewer's projection of an OTLP traces request.
+ *
+ * @category models
+ */
 export class ViewerTrace extends S.Opaque<ViewerTrace, { readonly brand: unique symbol }>()(
   S.Struct({
     resourceSpans: S.Array(ResourceSpans).pipe(S.annotateKey({ description: "Resources in the traces request" }))

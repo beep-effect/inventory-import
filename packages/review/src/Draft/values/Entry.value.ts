@@ -16,7 +16,15 @@ import { FixGroup } from "./FixGroup.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { RowView } from "./RowView.value.ts"
 
-/** The four lines a table or a phone queue is made of. */
+/**
+ * A kind's heading, a group of fixes, the end of the groups, or a row
+ *
+ * **Details**
+ *
+ * The four lines a table or a phone queue is made of.
+ *
+ * @category models
+ */
 export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
   $I.annotate("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
 )
@@ -61,8 +69,14 @@ const RowEntry = S.Struct({
 }).pipe($I.annotate("RowEntry", { description: "One row" }))
 
 /**
+ * One line of the table or the phone queue
+ *
+ * **Details**
+ *
  * One line of the table or the phone queue: a heading for a problem kind, a group of identical fixes, the end of a
  * kind's groups, or a row. Branch with `Entry.match`, test with `Entry.guards`.
+ *
+ * @category models
  */
 export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry, RestEntry, RowEntry)).pipe(
   S.toTaggedUnion("type"),

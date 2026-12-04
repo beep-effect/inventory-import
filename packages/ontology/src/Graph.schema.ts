@@ -26,8 +26,14 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * An absolute IRI
+ *
+ * **Details**
+ *
  * An absolute IRI, with none of the characters Turtle refuses between `<` and `>`: no control character or space,
  * and none of `<>"{}|^` or the backtick and backslash.
+ *
+ * @category models
  */
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]+$/), S.isMaxLength(600)).pipe(
   $I.annotate("Iri", { description: "An absolute IRI" })
@@ -43,7 +49,15 @@ const NodeKind = LiteralKit(["Iri", "Literal", "Text"]).pipe(
   $I.annotate("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
 )
 
-/** An object that is a thing: another node of the graph, or a concept. */
+/**
+ * An object that is a thing
+ *
+ * **Details**
+ *
+ * An object that is a thing: another node of the graph, or a concept.
+ *
+ * @category models
+ */
 export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Iri"),
@@ -58,7 +72,15 @@ export declare namespace IriNode {
   }
 }
 
-/** An object that is a value: its text and the datatype that says how to read it. */
+/**
+ * An object that is a value
+ *
+ * **Details**
+ *
+ * An object that is a value: its text and the datatype that says how to read it.
+ *
+ * @category models
+ */
 export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Literal"),
@@ -75,7 +97,15 @@ export declare namespace LiteralNode {
   }
 }
 
-/** An object that is words for a person: a label or a definition, and the language it is written in. */
+/**
+ * An object that is words in one language
+ *
+ * **Details**
+ *
+ * An object that is words for a person: a label or a definition, and the language it is written in.
+ *
+ * @category models
+ */
 export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Text"),
@@ -110,7 +140,15 @@ export const quoted = (value: string): string =>
     Str.replaceAll("\t", "\\t")
   )
 
-/** What a triple says of its subject: a thing, a value, or words. */
+/**
+ * The object of a triple
+ *
+ * **Details**
+ *
+ * What a triple says of its subject: a thing, a value, or words.
+ *
+ * @category models
+ */
 export const ObjectNode = NodeKind.mapMembers(() =>
   Tuple.make(
     IriNode.annotateKey({ description: "A named thing" }).pipe(S.Opaque<IriNode>()),
@@ -136,7 +174,15 @@ export declare namespace ObjectNode {
   export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded
 }
 
-/** One statement: subject, predicate, object. */
+/**
+ * One statement of a graph
+ *
+ * **Details**
+ *
+ * One statement: subject, predicate, object.
+ *
+ * @category models
+ */
 export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>()(
   S.Struct({
     subject: Iri.pipe(S.annotateKey({ description: "What the statement is about" })),

@@ -75,7 +75,11 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   yield* Effect.scoped(save({ file: input.enrollmentFile, text }))
 })
 
-/** Counts include every acknowledged object, including one kept on a previous attempt. */
+/**
+ * Counts include every acknowledged object, including one kept on a previous attempt.
+ *
+ * @category models
+ */
 export interface Sent {
   readonly runs: number
   readonly objects: number

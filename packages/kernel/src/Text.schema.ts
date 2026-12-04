@@ -13,10 +13,14 @@ import * as Str from "effect/String"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A name people read. Not unique and can change, so it never decides a permission
+ *
+ * **Details**
+ *
  * A name people read: 1 to 200 characters with at least one that is not a space. Not unique and can change, so it
  * never decides a permission; people are told apart by id.
  *
- * @category schemas
+ * @category models
  */
 export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), S.isPattern(/\S/)).pipe(
   $I.annotate("DisplayName", {
@@ -42,10 +46,14 @@ export declare namespace DisplayName {
 }
 
 /**
+ * What happened and what to do, in words for the person. A screen can show it as it is
+ *
+ * **Details**
+ *
  * A sentence for the person: what happened and what to do. A screen can show it as it is; it never repeats what a
  * request sent.
  *
- * @category schemas
+ * @category models
  */
 export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.isPattern(/\S/)).pipe(
   $I.annotate("Sentence", {
@@ -106,7 +114,7 @@ const InstantText = S.String.check(
  * Decode an ISO date-time with an explicit zone into `DateTime.Utc`. The normalized year must have four digits.
  * Encoding uses UTC with millisecond precision so the text sorts in time order.
  *
- * @category schemas
+ * @category models
  */
 export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
   .check(

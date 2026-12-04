@@ -14,10 +14,14 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The one file of a kind to copy and the laws that hold it
+ *
+ * **Details**
+ *
  * A kind's guide: the one file of it to copy, from the repository's root, when the repository holds one, and the
  * names of the laws that hold a file of it, each a command of `bun run beep laws`.
  *
- * @category schemas
+ * @category models
  */
 export class KindGuide extends S.Opaque<KindGuide, { readonly brand: unique symbol }>()(
   S.Struct({

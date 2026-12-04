@@ -33,7 +33,11 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, nodes } from "./tryCode.ts"
 
-/** One line of a comment: its words, the offset of their first character in the file, and what kind of line it is. */
+/**
+ * One line of a comment: its words, the offset of their first character in the file, and what kind of line it is.
+ *
+ * @category models
+ */
 export interface CommentLine {
   /** The line's words, its comment marks (`//`, a leading `*`) left out. */
   readonly text: string
@@ -351,7 +355,11 @@ export const hazardOffsets = (input: {
 
 // The decision pointer.
 
-/** A pointer at its place: the slug it names and the offset of its line. */
+/**
+ * A pointer at its place: the slug it names and the offset of its line.
+ *
+ * @category models
+ */
 export interface Pointer {
   readonly slug: string
   readonly at: number

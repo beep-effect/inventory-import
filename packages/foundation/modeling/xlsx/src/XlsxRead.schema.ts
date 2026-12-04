@@ -15,9 +15,18 @@ import type { XlsxDroppedKind } from "./XlsxWorkbook.schema.ts"
 import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
 import { $I } from "./internal/identity.ts"
 
+/**
+ * What a file is, from its first bytes and the names inside
+ *
+ * @category models
+ */
 export { XlsxContainer } from "./XlsxDiagnostic.schema.ts"
 
 /**
+ * A workbook and what was read past
+ *
+ * **Details**
+ *
  * A workbook that was read, with the oddities the read went past.
  *
  * @category models
@@ -47,6 +56,10 @@ export declare namespace XlsxRead {
 }
 
 /**
+ * One sheet, counted and not kept
+ *
+ * **Details**
+ *
  * One sheet in a workbook's outline: how much it holds, and what its XML says beside its rows.
  *
  * @category models
@@ -73,6 +86,10 @@ export declare namespace XlsxSheetOutline {
 }
 
 /**
+ * A workbook's date system and its sheets, counted
+ *
+ * **Details**
+ *
  * A workbook without its rows: its date system and every sheet counted. What a sheet chooser needs, and what says
  * which sheet to read.
  *

@@ -1214,6 +1214,7 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The record's id: module:<moduleName>" })),
     moduleName: S.NonEmptyString.pipe(S.annotateKey({ description: "The module's import path" })),
+    public: S.Boolean.pipe(S.optionalKey, S.annotateKey({ description: "Whether the package publishes this module as an import path" })),
     packageName: S.NonEmptyString.pipe(S.annotateKey({ description: "The package it is in" })),
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "Its file, from the repository's root" })),
     hash: S.String.pipe(
@@ -1251,6 +1252,7 @@ export declare namespace DocModule {
   export interface Encoded {
     readonly id: string
     readonly moduleName: string
+    readonly public?: boolean
     readonly packageName: string
     readonly file: string
     readonly hash: string

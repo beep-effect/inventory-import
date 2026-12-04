@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { StagedColumn } from "../../values/StagedColumn.value.ts"
 
-/** A file column no field reads, and how many rows hold a value in it: said on screen, never stored. */
+/**
+ * A file column no field reads, and how many rows hold a value in it
+ *
+ * **Details**
+ *
+ * A file column no field reads, and how many rows hold a value in it: said on screen, never stored.
+ *
+ * @category models
+ */
 export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     ...StagedColumn.fields,

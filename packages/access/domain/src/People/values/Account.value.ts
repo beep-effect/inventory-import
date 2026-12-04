@@ -12,9 +12,13 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A sign-in account: who it is and the name they signed up with
+ *
+ * **Details**
+ *
  * A sign-in account an email found: who to add, and the name they signed up with.
  *
- * @category schemas
+ * @category models
  */
 export class Account extends S.Opaque<Account, { readonly brand: unique symbol }>()(
   S.Struct({ userId: UserId, name: DisplayName }).pipe(

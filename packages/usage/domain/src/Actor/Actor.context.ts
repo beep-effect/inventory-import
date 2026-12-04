@@ -19,8 +19,14 @@ import { Role } from "@inventory/kernel/Role"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The person a command or a read of the usage model acts as
+ *
+ * **Details**
+ *
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the
  * model compares them and never reads inside them.
+ *
+ * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -38,7 +44,11 @@ export declare namespace Actor {
   }
 }
 
-/** The person asking, provided around every command and read by the session, and in a story by `Story.provide`. */
+/**
+ * The person asking, provided around every command and read by the session, and in a story by `Story.provide`.
+ *
+ * @category services
+ */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
   "@inventory/usage-domain/Actor/CurrentActor",
   Actor

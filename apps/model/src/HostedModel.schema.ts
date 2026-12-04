@@ -22,9 +22,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A model the model's Worker hosts, by the name its addresses carry
+ *
+ * **Details**
+ *
  * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the model's first URL path segment
 export const HostedModel = LiteralKit(["usage", "catalog"]).pipe(
@@ -52,9 +56,13 @@ export declare namespace HostedModel {
 }
 
 /**
+ * The member or server segment of a hosted model's address
+ *
+ * **Details**
+ *
  * Which of a model's two APIs a path's second segment names.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the model's second URL path segment
 export const ApiSegment = LiteralKit(["member", "server"]).pipe(
@@ -97,7 +105,15 @@ export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegm
  */
 export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`
 
-/** The hosted model a path names, and which of its two Apis. */
+/**
+ * A hosted model and one of its Apis
+ *
+ * **Details**
+ *
+ * The hosted model a path names, and which of its two Apis.
+ *
+ * @category models
+ */
 export class ModelAddressParts extends S.Opaque<ModelAddressParts, { readonly brand: unique symbol }>()(
   S.Struct({
     model: HostedModel.pipe(S.annotateKey({ description: "The model the path's first segment names" })),
@@ -118,11 +134,16 @@ export declare namespace ModelAddressParts {
 }
 
 /**
+ * A request path read as the hosted model and Api it names
+ *
+ * **Details**
+ *
  * A request's path read as the model and Api it names: `/usage/member` and `/usage/member/m-1` are usage's member Api,
  * `/usage/server` its server's. A path whose first segment is no hosted model, or whose second is neither Api, is
  * refused. Encoding writes the Api's own path, without a member's id.
  *
  * @example S.decodeOption(ModelAddress)("/usage/member/m-1") // Some({ model: "usage", api: "member" })
+ * @category models
  */
 export const ModelAddress = S.String.pipe(
   S.decodeTo(

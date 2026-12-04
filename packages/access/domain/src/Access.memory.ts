@@ -20,10 +20,38 @@ import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $I } from "./internal/identity.ts"
 
-export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./AccessState.memory.ts"
+export { /**
+ * The access tables in memory, initially empty
+ *
+ * @category models
+ */
+AccessMemoryState, /**
+ * How a membership row stands to a sign-in account
+ *
+ * @category models
+ */
+MembershipLink, /**
+ * A sign-in account and its normalized lookup key
+ *
+ * @category models
+ */
+MemoryAccount, /**
+ * A membership row in the access twin
+ *
+ * @category models
+ */
+MemoryMembership } from "./AccessState.memory.ts"
 export { AccessMemoryRef } from "./AccessState.memory.ts"
 
-/** The accounts, memberships, and audit lines supplied to the access twin. */
+/**
+ * The twin seed boundary, normalizing account keys and filling absent tables
+ *
+ * **Details**
+ *
+ * The accounts, memberships, and audit lines supplied to the access twin.
+ *
+ * @category models
+ */
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
   S.Struct({
     ...AccessMemoryState.fields,

@@ -11,7 +11,15 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { $I } from "../../internal/identity.ts"
 import { Named } from "./Named.value.ts"
 
-/** What the person is told, in the machine's own terms: said only when the thing it is about was really out. */
+/**
+ * What a draft transition tells the person
+ *
+ * **Details**
+ *
+ * What the person is told, in the machine's own terms: said only when the thing it is about was really out.
+ *
+ * @category models
+ */
 export const Said = S.TaggedUnion({
   /** A save did not get through: the rows are on the screen, not saved yet, and wait to be sent again. */
   NotSaved: {},

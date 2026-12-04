@@ -28,9 +28,13 @@ import { minimumSecretLength } from "./internal/signingSecret.ts"
 const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
 
 /**
+ * Better Auth's account id: who signed in
+ *
+ * **Details**
+ *
  * Better Auth's account id: who signed in. A host decodes it into its own id type.
  *
- * @category ids
+ * @category models
  */
 export const AuthUserId = IdText.pipe(
   S.brand("AuthUserId"),
@@ -54,9 +58,13 @@ export declare namespace AuthUserId {
 }
 
 /**
+ * Better Auth's organization id
+ *
+ * **Details**
+ *
  * Better Auth's organization id: the organization a session last chose.
  *
- * @category ids
+ * @category models
  */
 export const AuthOrganizationId = IdText.pipe(
   S.brand("AuthOrganizationId"),
@@ -80,9 +88,9 @@ export declare namespace AuthOrganizationId {
 }
 
 /**
- * The email an account signs in with.
+ * The email an account signs in with
  *
- * @category schemas
+ * @category models
  */
 export const AuthEmail = Email.pipe($I.annotate("AuthEmail", { description: "The email an account signs in with" }))
 
@@ -103,10 +111,14 @@ export declare namespace AuthEmail {
 }
 
 /**
+ * What a valid session cookie says: whose it is, where they work, and when it ends
+ *
+ * **Details**
+ *
  * What a valid session cookie says: whose it is, which organization they are working in, and when the session ends
  * unless it is renewed first.
  *
- * @category schemas
+ * @category models
  */
 export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -144,10 +156,14 @@ export declare namespace AuthSession {
 }
 
 /**
+ * Better Auth's getSession answer, as far as it is read
+ *
+ * **Details**
+ *
  * The part of Better Auth's `getSession` answer this driver reads: nobody, or a session and its user. Anything else in
  * it is ignored. Better Auth hands the session's end as a `Date`.
  *
- * @category schemas
+ * @category models
  */
 export const AuthSessionAnswer = S.OptionFromNullOr(
   S.Struct({
@@ -211,10 +227,14 @@ export const authSessionOf = (answer: unknown) => S.decodeUnknownEffect(AuthSess
 const maximumEndpointLength = 200
 
 /**
+ * The Better Auth endpoint a request is for, under the base path
+ *
+ * **Details**
+ *
  * The endpoint a Better Auth request is for, relative to its base path (`/sign-in/email`): the one request detail a
  * span carries. Never its query or body.
  *
- * @category schemas
+ * @category models
  */
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
   $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
@@ -263,10 +283,14 @@ class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique
 ) {}
 
 /**
+ * How sessions are signed
+ *
+ * **Details**
+ *
  * How sessions are signed: with the configured secret, or, in development only, with a random one made for this
  * process.
  *
- * @category schemas
+ * @category models
  */
 export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret)).pipe(
   S.toTaggedUnion("kind"),
@@ -334,9 +358,13 @@ const AuthBasePath = S.String.check(S.isPattern(/^(?:\/[\s\S]*[^/])?$/u)).pipe(
 const withoutTrailingSlashes = Str.replace(/\/+$/, "")
 
 /**
+ * A route's path without its trailing slashes
+ *
+ * **Details**
+ *
  * A route's path as Better Auth matches it: without its trailing slashes, so `/api/auth/` and `/api/auth` are one path.
  *
- * @category schemas
+ * @category models
  */
 export const RoutePath = S.String.pipe(
   S.decode(
@@ -375,8 +403,14 @@ const AuthBasePathFromOptions = S.NullishOr(S.String).pipe(
   })
 )
 
-/** The library's resolved options for route tracing.
- * @category schemas
+/**
+ * Better Auth options read by the driver
+ *
+ * **Details**
+ *
+ * The library's resolved options for route tracing.
+ *
+ * @category models
  */
 export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
   S.Struct({

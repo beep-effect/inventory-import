@@ -18,9 +18,13 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * How one task of a turbo run ended
+ *
+ * **Details**
+ *
  * One task's execution as turbo records it. Turbo may omit a cancelled or never-started task entirely. A row without execution is tolerated as unattempted.
  *
- * @category schemas
+ * @category models
  */
 export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I.id("TurboExecution"))(
   {
@@ -44,9 +48,13 @@ export declare namespace TurboExecution {
 }
 
 /**
+ * One task of a turbo run: its id, its folder, its log and how it ended
+ *
+ * **Details**
+ *
  * One task of a turbo run, with only the fields the summary reads. Turbo writes many more; they are ignored.
  *
- * @category schemas
+ * @category models
  */
 export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbol }>($I.id("SummaryTurboTask"))(
   {
@@ -78,9 +86,13 @@ export declare namespace TurboTask {
 }
 
 /**
+ * How a turbo run ended, counted
+ *
+ * **Details**
+ *
  * The run as a whole.
  *
- * @category schemas
+ * @category models
  */
 export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly brand: unique symbol }>(
   $I.id("TurboRunExecution")
@@ -109,9 +121,13 @@ export declare namespace TurboRunExecution {
 }
 
 /**
+ * Turbo's record of one run, as `--summarize` writes it
+ *
+ * **Details**
+ *
  * Turbo's run summary (`.turbo/runs/<id>.json`), decoded to what the summary needs.
  *
- * @category schemas
+ * @category models
  */
 export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol }>($I.id("TurboRun"))(
   {
@@ -129,11 +145,15 @@ export declare namespace TurboRun {
 }
 
 /**
+ * A line of a failed task's log that says what to fix
+ *
+ * **Details**
+ *
  * One line of a failed task's log that tells a person what to fix, with the file and line it names when it names
  * one. The file is relative to the repository's root, so a package's own path (`src/x.ts(17,14)`) is given its
  * folder.
  *
- * @category schemas
+ * @category models
  */
 export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>($I.id("FixLine"))(
   {
@@ -155,6 +175,10 @@ export declare namespace FixLine {
 }
 
 /**
+ * What the summary of a check finds: no run to read, a failed task with what to fix, or the count
+ *
+ * **Details**
+ *
  * What the summary finds.
  *
  * - `NoRun`: there is no run summary to read (turbo was not run with `--summarize`, or `.turbo/runs` is empty).
@@ -162,7 +186,7 @@ export declare namespace FixLine {
  *   matches what a finding looks like, the log's last lines stand in, so a failed task is never shown empty.
  * - `Counted`: how many tasks ran and how many failed: the summary's last line.
  *
- * @category schemas
+ * @category models
  */
 export const CheckFinding = S.TaggedUnion({
   NoRun: {
@@ -224,7 +248,15 @@ export declare namespace CheckFinding {
   export type Encoded = NoRun.Encoded | TaskFailed.Encoded | Counted.Encoded
 }
 
-/** Carries turbo's exit code through the CLI runtime without printing a second error. */
+/**
+ * Turbo failed; preserve its exit code
+ *
+ * **Details**
+ *
+ * Carries turbo's exit code through the CLI runtime without printing a second error.
+ *
+ * @category errors
+ */
 export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly brand: unique symbol }>(
   $I.id("CheckRunFailed")
 )(
@@ -242,7 +274,15 @@ export declare namespace CheckRunFailed {
   }
 }
 
-/** One task output line from turbo's structured log, including tasks whose cache is disabled. */
+/**
+ * A task's output line in turbo's structured log
+ *
+ * **Details**
+ *
+ * One task output line from turbo's structured log, including tasks whose cache is disabled.
+ *
+ * @category models
+ */
 export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: unique symbol }>()(
   S.Struct({
     source: S.String.pipe(S.annotateKey({ description: "Turbo task id, or turbo for the runner's own output" })),

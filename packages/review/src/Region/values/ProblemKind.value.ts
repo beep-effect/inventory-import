@@ -11,7 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Amber for a choice only the person can make, red for a value that cannot be imported as it is. */
+/**
+ * Amber for a choice only the person can make, red for a value that cannot be imported as it is.
+ *
+ * @category models
+ */
 export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
   $I.annotate("ProblemTone", {
     description: "Amber for a choice only the person can make, red for a value that cannot be imported as it is."
@@ -25,7 +29,15 @@ export declare namespace ProblemTone {
   export type Encoded = "Decision" | "Blocker"
 }
 
-/** One reason a row can need the person. `label` is the tag in the Problem column: three words or fewer. */
+/**
+ * One reason a row can need the person
+ *
+ * **Details**
+ *
+ * One reason a row can need the person. `label` is the tag in the Problem column: three words or fewer.
+ *
+ * @category models
+ */
 export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The kind's id, as a problem and a fix name it" })),

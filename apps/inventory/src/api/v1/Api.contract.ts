@@ -41,7 +41,15 @@ export const openApiPath = `${apiPrefix}/openapi.json` as const
 /** The API reference page (Scalar). Served in development only: a production build has no such route. */
 export const docsPath = `${apiPrefix}/docs` as const
 
-/** One step of the model plan: a provider, the model asked first, and the models that provider falls back to. */
+/**
+ * One provider in the order the server tries them.
+ *
+ * **Details**
+ *
+ * One step of the model plan: a provider, the model asked first, and the models that provider falls back to.
+ *
+ * @category models
+ */
 export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }>()(
   S.Struct({
     provider: AiProvider,
@@ -61,7 +69,15 @@ export declare namespace AiRoute {
   }
 }
 
-/** Whether a language model can be used right now, and in which order the server will try them. */
+/**
+ * What will answer a model call, so nobody waits on a missing key.
+ *
+ * **Details**
+ *
+ * Whether a language model can be used right now, and in which order the server will try them.
+ *
+ * @category models
+ */
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
@@ -93,7 +109,15 @@ export declare namespace AiStatus {
   }
 }
 
-/** Health of the stack as the current member sees it. The activity count is their organization's only. */
+/**
+ * Whether the database answers and what will answer a model call.
+ *
+ * **Details**
+ *
+ * Health of the stack as the current member sees it. The activity count is their organization's only.
+ *
+ * @category models
+ */
 export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     database: S.Struct({
@@ -119,7 +143,15 @@ export declare namespace SystemStatus {
   }
 }
 
-/** One round trip to the model, timed, so a person can see the key works before relying on it. */
+/**
+ * The model's answer to a short test prompt, and how long it took.
+ *
+ * **Details**
+ *
+ * One round trip to the model, timed, so a person can see the key works before relying on it.
+ *
+ * @category models
+ */
 export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
   S.Struct({
     model: S.String.annotateKey({ description: "The model that answered." }),

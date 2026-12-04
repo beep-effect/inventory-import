@@ -373,7 +373,32 @@ const TwinState = LiteralKit(["None", "Read", "Unreadable"]).pipe(
   $I.annotate("TwinState", { description: "Whether the old body had a readable footer twin" })
 )
 type TwinState = typeof TwinState.Type
-export type { FooterPlace, StampContext, StampInput, Stamped, TwinState }
+export type { /**
+ * The parts of a pull request body around its footer
+ *
+ * @category models
+ */
+FooterPlace, /**
+ * The session and branch context of a provenance stamp
+ *
+ * @category models
+ */
+StampContext, /**
+ * The body and context for one stamp
+ *
+ * @category models
+ */
+StampInput, /**
+ * The result of applying a provenance stamp
+ *
+ * @category models
+ */
+Stamped, /**
+ * Whether the old body had a readable footer twin
+ *
+ * @category models
+ */
+TwinState }
 
 /** The literal domain shared by provenance stamping and PR reporting. */
 export const twinState = { schema: TwinState }

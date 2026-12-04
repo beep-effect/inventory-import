@@ -21,6 +21,10 @@ const CaptureKind = LiteralKit(["AppendOnly", "Rewritten", "SqliteChanges"]).pip
 )
 
 /**
+ * A file appended to, captured by byte offset
+ *
+ * **Details**
+ *
  * A file the harness only ever appends to, captured by byte offset: a session transcript.
  *
  * @category models
@@ -39,6 +43,10 @@ export declare namespace AppendOnly {
 }
 
 /**
+ * A file rewritten whole, captured when its hash changes
+ *
+ * **Details**
+ *
  * A file the harness rewrites whole, captured whole when its hash changes: a workflow's state file.
  *
  * @category models
@@ -57,6 +65,10 @@ export declare namespace Rewritten {
 }
 
 /**
+ * A SQLite store, captured by its change column
+ *
+ * **Details**
+ *
  * A SQLite store, captured by the rows whose change column moved past the last capture.
  *
  * @category models
@@ -79,6 +91,10 @@ export declare namespace SqliteChanges {
 }
 
 /**
+ * How a source's store is captured
+ *
+ * **Details**
+ *
  * How a source's store is captured, declared by the source.
  *
  * @category models
@@ -93,6 +109,10 @@ export declare namespace CaptureMethod {
 }
 
 /**
+ * One harness's store on one machine
+ *
+ * **Details**
+ *
  * A source: one harness's store on one machine, for one enrolled repository, and how it is captured.
  *
  * @category models
@@ -121,6 +141,10 @@ const CursorKind = LiteralKit(["Bytes", "Whole", "Changes"]).pipe(
 )
 
 /**
+ * A range of bytes of an append-only file
+ *
+ * **Details**
+ *
  * The bytes from one offset up to another of an append-only file.
  *
  * @category models
@@ -143,7 +167,7 @@ export declare namespace ByteRange {
 }
 
 /**
- * A file captured whole.
+ * A file captured whole
  *
  * @category models
  */
@@ -161,6 +185,10 @@ export declare namespace WholeFile {
 }
 
 /**
+ * The rows changed between two values of a change column
+ *
+ * **Details**
+ *
  * The rows of a SQLite store whose change column lies past one value up to another.
  *
  * @category models
@@ -183,7 +211,7 @@ export declare namespace ChangeRange {
 }
 
 /**
- * Which part of a source's file a segment holds.
+ * Which part of a source's file a segment holds
  *
  * @category models
  */
@@ -197,6 +225,10 @@ export declare namespace Cursor {
 }
 
 /**
+ * A captured segment of a harness's own bytes
+ *
+ * **Details**
+ *
  * A captured segment: the harness's own bytes of one file, after redaction, named by their hash.
  *
  * @category models
@@ -227,6 +259,10 @@ export declare namespace Segment {
 }
 
 /**
+ * A kind of secret the redactor replaces
+ *
+ * **Details**
+ *
  * The kinds of secret the redactor replaces, each its own typed placeholder: a known format, a high-entropy string,
  * or a value the machine holds as a secret.
  *
@@ -278,6 +314,10 @@ const EarlierSecretKind = S.Literals(earlierSecretKindWords).transform([
 const StoredSecretKind = S.Union([SecretKind, EarlierSecretKind])
 
 /**
+ * How many secrets of one kind were replaced
+ *
+ * **Details**
+ *
  * How many secrets of one kind the redactor replaced.
  *
  * @category models
@@ -298,6 +338,10 @@ export declare namespace RedactionCount {
 }
 
 /**
+ * A manifest for one upload
+ *
+ * **Details**
+ *
  * A manifest for one upload: its segments and how many secrets of each kind were replaced in them.
  *
  * @category models
@@ -328,6 +372,10 @@ const CoverageKind = LiteralKit(["Covered", "Idle", "Unparsed", "Absent"]).pipe(
 )
 
 /**
+ * The run captured new bytes
+ *
+ * **Details**
+ *
  * The run captured new bytes from the source.
  *
  * @category models
@@ -350,6 +398,10 @@ export declare namespace Covered {
 }
 
 /**
+ * The source held nothing new
+ *
+ * **Details**
+ *
  * The source was read and held nothing new: silence that was looked at, not assumed.
  *
  * @category models
@@ -368,6 +420,10 @@ export declare namespace Idle {
 }
 
 /**
+ * The source could not be read
+ *
+ * **Details**
+ *
  * The source was there and could not be read, with the reason in words.
  *
  * @category models
@@ -388,7 +444,7 @@ export declare namespace Unparsed {
 }
 
 /**
- * The source was not on the machine.
+ * The source was not on the machine
  *
  * @category models
  */
@@ -406,7 +462,7 @@ export declare namespace Absent {
 }
 
 /**
- * What one run found at one source.
+ * What one run found at one source
  *
  * @category models
  */
@@ -420,6 +476,10 @@ export declare namespace Coverage {
 }
 
 /**
+ * What one collector run found at one source
+ *
+ * **Details**
+ *
  * A receipt: what one collector run found at one source. Every run writes one for every source, so silence is never
  * read as zero.
  *
@@ -448,7 +508,15 @@ const ErasedKind = LiteralKit(["Session", "Secret"]).pipe(
   $I.annotate("ErasedKind", { description: "What an erase removed" })
 )
 
-/** The authenticated person and machine stamped on an evidence object key. */
+/**
+ * The stamped owner of an evidence object
+ *
+ * **Details**
+ *
+ * The authenticated person and machine stamped on an evidence object key.
+ *
+ * @category models
+ */
 export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: unique symbol }>()(
   S.Struct({
     person: GitHubLogin.pipe(S.annotateKey({ description: "The person stamped by the Worker" })),
@@ -469,6 +537,10 @@ export declare namespace EvidenceSender {
 }
 
 /**
+ * A whole session erased
+ *
+ * **Details**
+ *
  * A whole session, named by its harness and the harness's own id.
  *
  * @category models
@@ -495,6 +567,10 @@ export declare namespace ErasedSession {
 }
 
 /**
+ * A secret erased, named by its fingerprint
+ *
+ * **Details**
+ *
  * A secret, named by its fingerprint and never by its value.
  *
  * @category models
@@ -515,7 +591,7 @@ export declare namespace ErasedSecret {
 }
 
 /**
- * What an erase removed.
+ * What an erase removed
  *
  * @category models
  */
@@ -529,6 +605,10 @@ export declare namespace Erased {
 }
 
 /**
+ * What was erased and why, never the value
+ *
+ * **Details**
+ *
  * A tombstone: what was erased, why, by whom and how many objects went, never the value.
  *
  * @category models
@@ -555,6 +635,10 @@ export declare namespace Tombstone {
 }
 
 /**
+ * The key of one stored object
+ *
+ * **Details**
+ *
  * The key of one stored object, under the evidence prefix: a segment's bytes, a manifest, a receipt or a tombstone.
  *
  * @category models
@@ -568,6 +652,10 @@ export declare namespace ObjectKey {
 }
 
 /**
+ * A machine's enrollment
+ *
+ * **Details**
+ *
  * A machine's enrollment: who it sends as, and the repositories whose sessions it may read. A session of any other
  * repository is never read past this list.
  *

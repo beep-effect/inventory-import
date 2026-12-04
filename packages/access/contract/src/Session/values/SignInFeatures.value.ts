@@ -15,10 +15,14 @@ import { $I } from "../../internal/identity.ts"
 import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
 
 /**
+ * Whether making an account is offered, and to whom
+ *
+ * **Details**
+ *
  * Whether the sign-in page offers making an account: to anyone, to the emails the owner named, or to nobody. Which
  * emails are named is never sent to the browser.
  *
- * @category schemas
+ * @category models
  */
 export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
   $I.annotate("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
@@ -38,10 +42,14 @@ export declare namespace SignUpOffer {
 const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
 
 /**
+ * Sign-in features the settings turned on or off, as the browser needs to know them.
+ *
+ * **Details**
+ *
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
  * test accounts' one password is in the README, and they exist only in a local database.
  *
- * @category schemas
+ * @category models
  */
 export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: unique symbol }>()(
   S.Struct({

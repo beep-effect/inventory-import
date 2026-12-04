@@ -48,6 +48,8 @@ const switchingLogger = Logger.make((options) => {
  * Effect's own console logger is kept beside it in development, and Warn and Error lines print in every stage; a
  * defect is reported through `browserReporter` (./Failures.layer.ts). The HTTP client is the one `startTelemetry` asks with.
  * A request gets a span and sends its trace context only once exporters are plugged in (./TraceContext.layer.ts).
+ *
+ * @category layers
  */
 export const browserTelemetry = Layer.mergeAll(
   Layer.succeed(Tracer.Tracer, switchingTracer),

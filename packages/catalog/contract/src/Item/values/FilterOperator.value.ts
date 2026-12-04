@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The comparisons the data table kit can ask for. Which of them a column honours depends on its variant. */
+/**
+ * The comparisons the data table kit can ask for
+ *
+ * **Details**
+ *
+ * The comparisons the data table kit can ask for. Which of them a column honours depends on its variant.
+ *
+ * @category models
+ */
 // literal-case: tablecn comparison names used in the Items URL
 export const FilterOperator = LiteralKit([
   "iLike",

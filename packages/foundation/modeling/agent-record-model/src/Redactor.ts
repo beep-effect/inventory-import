@@ -13,6 +13,10 @@ import { RedactionCount } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Bytes with their secrets replaced, and the counts
+ *
+ * **Details**
+ *
  * Bytes with every secret found replaced, and how many of each kind were replaced.
  *
  * @category models

@@ -11,7 +11,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** A category from the list (`categories`). */
+/**
+ * The category an item is filed under
+ *
+ * **Details**
+ *
+ * A category from the list (`categories`).
+ *
+ * @category models
+ */
 export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
   $I.annotate("Category", {
     description: "The category an item is filed under",

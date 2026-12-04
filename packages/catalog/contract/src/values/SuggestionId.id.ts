@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
-/** One stored suggestion. */
+/**
+ * A stored suggestion's id
+ *
+ * **Details**
+ *
+ * One stored suggestion.
+ *
+ * @category models
+ */
 export const SuggestionId = Uuid.pipe(
   S.brand("SuggestionId"),
   $I.annotate("SuggestionId", { description: "A stored suggestion's id" })

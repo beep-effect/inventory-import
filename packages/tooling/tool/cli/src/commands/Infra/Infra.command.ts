@@ -97,7 +97,11 @@ const flags = {
 const saidAndFailed = (stopped: { readonly message: string }): Effect.Effect<never, CheckFailed> =>
   Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({}))))
 
-/** `infra setup`. */
+/**
+ * `infra setup`.
+ *
+ * @category programs
+ */
 export const infraSetupCommand = Command.make(
   "setup",
   flags,
@@ -141,7 +145,11 @@ const planFile = Argument.String("file").pipe(
   Argument.withDescription("The file `alchemy deploy --dry-run` printed the stage's plan to")
 )
 
-/** `infra plan-check <file>`: refuses a printed plan that would leave the app on an empty database. */
+/**
+ * `infra plan-check <file>`: refuses a printed plan that would leave the app on an empty database.
+ *
+ * @category programs
+ */
 export const infraPlanCheckCommand = Command.make("plan-check", { file: planFile }, (args) =>
   Effect.flatMap(planCheck(args.file), emit(planSentence))
 ).pipe(
@@ -154,6 +162,8 @@ export const infraPlanCheckCommand = Command.make("plan-check", { file: planFile
 /**
  * `infra export --stage <name>`: a dump of a stage's database into the owner's home folder. His to run; an agent
  * runs it only with `--dry-run`.
+ *
+ * @category programs
  */
 export const infraExportCommand = Command.make(
   "export",
@@ -198,7 +208,11 @@ export const infraExportCommand = Command.make(
   })
 )
 
-/** `infra dev`: the Dev stack on Alchemy's local providers, empty on every start. */
+/**
+ * `infra dev`: the Dev stack on Alchemy's local providers, empty on every start.
+ *
+ * @category programs
+ */
 export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infraDev)).pipe(
   Command.withShortDescription(
     "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), empty on every start; it reaches no account"
@@ -209,7 +223,11 @@ export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infra
   example({ does: "Runs the app's Dev stack on Alchemy's local providers, empty, reaching no account" })
 )
 
-/** The `infra` group. */
+/**
+ * The `infra` group.
+ *
+ * @category programs
+ */
 export const infraCommand = Command.make("infra").pipe(
   Command.withDescription(
     "What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally"

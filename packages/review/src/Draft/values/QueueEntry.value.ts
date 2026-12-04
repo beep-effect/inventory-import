@@ -10,7 +10,11 @@ import * as Tuple from "effect/Tuple"
 import { $I } from "../../internal/identity.ts"
 import { Entry, EntryType } from "./Entry.value.ts"
 
-/** A decision on a phone: a group or a row, never a heading. */
+/**
+ * A decision on a phone: a group or a row, never a heading.
+ *
+ * @category models
+ */
 export const QueueEntry = EntryType.pick(["Group", "Row"])
   .mapMembers(() => Tuple.make(Entry.cases.Group, Entry.cases.Row))
   .pipe(

@@ -80,10 +80,14 @@ export const moduleFoldersLedger = ledgerShard("module-folders")
 const standard = `docs/architecture.md, "Folders, and one to a file"`
 
 /**
+ * Every file of a package with module folders sits in a listed module, or a refusal and each one that does not
+ *
+ * **Details**
+ *
  * What `laws module-folders` finds: nothing; a refusal and each misplaced file, with what is wrong and where it goes;
  * a package's list of modules that does not hold; a listed file whose standing moved; and what the ledger says.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleFoldersFinding = S.TaggedUnion({
   Clean: {

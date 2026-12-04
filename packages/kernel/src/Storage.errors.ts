@@ -18,10 +18,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * What failed: a read (nothing was loaded) or a write (one batch, so nothing was saved)
+ *
+ * **Details**
+ *
  * What failed: a read, so nothing was loaded, or a write, one batch the database runs as one transaction, so nothing
  * was saved. A read that follows a write that went through is a read.
  *
- * @category schemas
+ * @category models
  */
 export const StorageStep = LiteralKit(["Read", "Write"]).pipe(
   $I.annotate("StorageStep", {
@@ -87,6 +91,10 @@ export const storageSteps = {
 export const storageSentence = English.words.say(storageSteps)
 
 /**
+ * The records could not be reached. Nothing of a failed write was saved; try again in a moment.
+ *
+ * **Details**
+ *
  * The records could not be reached: the database failed a read or a write. Nothing of a failed write was stored. Its
  * cause stays on the server's log line, never on the wire: a database's error can name a row.
  *

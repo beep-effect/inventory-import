@@ -92,7 +92,15 @@ const answeredViews = SessionStatus.mapMembers(
   ])
 )
 
-/** The shell's view of the session, with a refresh error kept independently of the displayed answer. */
+/**
+ * The session state as the shell draws it, including loading.
+ *
+ * **Details**
+ *
+ * The shell's view of the session, with a refresh error kept independently of the displayed answer.
+ *
+ * @category models
+ */
 export const SessionView = S.Union([LoadingView, ...answeredViews.members]).pipe(
   S.toTaggedUnion("status"),
   $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." })

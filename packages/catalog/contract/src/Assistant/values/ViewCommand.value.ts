@@ -20,8 +20,14 @@ const cannotDescription =
   "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
 
 /**
+ * The changes to make to the table's view, and what was asked that they cannot do
+ *
+ * **Details**
+ *
  * What a model answers to a request: the changes, in order, and in one sentence anything asked that they cannot do.
  * This Schema is what the model is shown and what its reply is decoded against.
+ *
+ * @category models
  */
 export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique symbol }>()(
   S.Struct({

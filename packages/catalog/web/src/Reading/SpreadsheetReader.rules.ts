@@ -41,6 +41,8 @@ export type ReadProgress = ReaderProgress.Encoded
 /**
  * What the person chose, the sheet they picked in the chooser (absent the first time), and who to tell how far the
  * read has got. The upload screen reads in a worker and passes `onProgress`; tests call it without.
+ *
+ * @category models
  */
 export interface ReadSpreadsheetInput {
   readonly file: File

@@ -64,10 +64,14 @@ import type { UiComponent } from "./uiComponentsCode.ts"
 import { ComponentDeclared, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * The ending of a file the component-names law reads
+ *
+ * **Details**
+ *
  * The two endings the law reads: a screen, which declares one component, and a component file, whose exports start
  * with its stem.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file ending it names (`X.screen.tsx`, `X.component.tsx`), cut off a file name as written
 export const NamedFileKind = LiteralKit(["screen", "component"]).pipe(
@@ -87,12 +91,16 @@ export declare namespace NamedFileKind {
 }
 
 /**
+ * What is wrong with a component's name, for its file
+ *
+ * **Details**
+ *
  * What is wrong with a component's name: a second component in a screen (a function at its top, `Second`, a constant the
  * screen draws, `Constant`, or a function component declared inside a function of the screen, `Nested`), the screen's
  * one component named otherwise (`Unnamed`), a screen with no component (`Missing`), and a component a component file
  * exports whose name does not start with the file's stem (`Prefix`).
  *
- * @category schemas
+ * @category models
  */
 export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", "Missing", "Prefix"]).pipe(
   $I.annotate("NameFault", { description: "What is wrong with a component's name, for its file" })
@@ -111,9 +119,13 @@ export declare namespace NameFault {
 }
 
 /**
+ * A file the component-names law reads: its kind and stem
+ *
+ * **Details**
+ *
  * A file the law reads: its ending's kind and its stem.
  *
- * @category schemas
+ * @category models
  */
 export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -140,11 +152,15 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
 }
 
 /**
+ * A screen or component file, read for its kind and stem
+ *
+ * **Details**
+ *
  * A path the component-names law reads, by its ending (`.screen.tsx` or `.component.tsx`, after a name of its own),
  * decoded into its kind and stem. Read one way: a file is not written back from its stem.
  *
  * @example S.decodeOption(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx") // Some({ kind: "screen", stem: "ItemsPage" })
- * @category schemas
+ * @category models
  */
 export const NamedFilePath = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.(?:screen|component)\.tsx$/, { expected: "a .screen.tsx or .component.tsx file" })
@@ -277,7 +293,11 @@ const isWrapperCall = (value: unknown): boolean => {
   return isNamed(name, ["memo", "forwardRef"])
 }
 
-/** A constant bound to `memo(…)` or `forwardRef(…)`: its line, from 1, and its name. */
+/**
+ * A constant bound to `memo(…)` or `forwardRef(…)`: its line, from 1, and its name.
+ *
+ * @category models
+ */
 export interface WrappedAt {
   readonly line: number
   readonly name: string

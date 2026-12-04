@@ -16,11 +16,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What another project can take of a law or a standard
+ *
+ * **Details**
+ *
  * A law's or a standard's reach: `kit` when `create-beep-app` carries it today, `offered to the kit` when it fits any
  * repository the kit makes and is not there yet, `offered to beep-effect` when it fits every Effect codebase, `own`
  * when it is this app's alone.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the word people write by hand as `reach:` in a standard's frontmatter
 export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-effect", "own"]).pipe(
@@ -38,7 +42,7 @@ export declare namespace Reach {
 /**
  * What the `LawReach` annotation holds: the law's reach.
  *
- * @category annotations
+ * @category services
  */
 export interface LawReachShape {
   readonly reach: Reach
@@ -48,7 +52,7 @@ export interface LawReachShape {
  * The annotation a law's command carries its reach under. It has no default, so a law without one reads as none, and
  * the registry's test and `docs check` refuse it.
  *
- * @category annotations
+ * @category services
  */
 export class LawReach extends Context.Service<LawReach, LawReachShape>()($I.id("LawReach")) {}
 

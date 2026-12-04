@@ -14,7 +14,15 @@ import type * as SchemaIssue from "effect/SchemaIssue"
 
 import { $I } from "./internal/identity.ts"
 
-/** A check's stable representation, or a leaf of Effect's issue tree. */
+/**
+ * The schema check or leaf that failed
+ *
+ * **Details**
+ *
+ * A check's stable representation, or a leaf of Effect's issue tree.
+ *
+ * @category models
+ */
 export const Issue = S.TaggedUnion({
   Check: {
     id: S.String.annotateKey({ description: "The stable name of the violated schema check" }),
@@ -77,7 +85,15 @@ const maxPathSegments = 12
 const maxPathKeyLength = 128
 const maxIssueNodes = 256
 
-/** One issue at the location of its value. */
+/**
+ * One validation issue at the location of its value
+ *
+ * **Details**
+ *
+ * One issue at the location of its value.
+ *
+ * @category models
+ */
 export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: unique symbol }>()(
   S.Struct({
     path: S.Array(

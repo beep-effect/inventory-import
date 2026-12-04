@@ -129,7 +129,17 @@ class FoundBlock extends S.Opaque<FoundBlock, { readonly brand: unique symbol }>
   }).pipe($I.annotate("FoundBlock", { description: "A block span with the surrounding line layout" }))
 ) {}
 
-export type { Found, FoundBlock }
+export type { /**
+ * A quoted string and its span in the file
+ *
+ * @category models
+ */
+Found, /**
+ * A block span with the surrounding line layout
+ *
+ * @category models
+ */
+FoundBlock }
 
 /** The string span shared by text scanners and the dependency planner. */
 export const syncSpan = { string: Found }
@@ -315,12 +325,16 @@ export const fits = (pattern: string): ((candidate: string) => boolean) => {
 export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+/, "")(path)
 
 /**
+ * A value that is a path on this disk, not an address or a name
+ *
+ * **Details**
+ *
  * A value that is a path on this disk, and not an address (no `scheme:` before it) or a package's name: one that
  * starts `.` or `node_modules/`.
  *
  * @example S.is(LocalPath)("./src/a.ts") // true
  * @example S.is(LocalPath)("file:./a.tgz") // false
- * @category schemas
+ * @category models
  */
 export const LocalPath = S.String.check(
   S.makeFilter(
@@ -371,7 +385,11 @@ export const renderObject =
           ",\n"
         )}\n${indent}}`
 
-/** A file's text with where it is, from the root and on disk. */
+/**
+ * A file's text with where it is, from the root and on disk.
+ *
+ * @category models
+ */
 export interface SyncText {
   readonly file: string
   readonly absolute: string

@@ -186,6 +186,8 @@ export const mentionsColumn: {
 /**
  * A check found in a table's SQL: its name, when `CONSTRAINT <name>` comes just before it, and its condition as
  * written.
+ *
+ * @category models
  */
 export interface CheckText {
   readonly name: O.Option<string>

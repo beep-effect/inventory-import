@@ -21,10 +21,14 @@ import { $I } from "../../internal/identity.ts"
 const name = S.String.pipe(S.annotateKey({ description: "The variable's name, as the runner reads it" }))
 
 /**
+ * A name and a value a step hands the runner
+ *
+ * **Details**
+ *
  * A line a step hands the runner (`name=value` in GITHUB_OUTPUT or GITHUB_ENV): a plain value, or a secret, which is
  * written as it is and never printed.
  *
- * @category schemas
+ * @category models
  */
 export const RunnerLine = S.TaggedUnion({
   Plain: {
@@ -65,11 +69,15 @@ export declare namespace RunnerLine {
 }
 
 /**
+ * What git said of one candidate for the ledgers' base
+ *
+ * **Details**
+ *
  * What git answered of one candidate for the bans' ledgers' base. `Missing`: it is not fetched, or does not hold every
  * ledger and the defaults' baseline. `InHistory`: it holds them and HEAD's history holds it. `Apart`: it holds them,
  * HEAD's history does not hold it, and where it and HEAD meet, when that commit holds the ledgers too.
  *
- * @category schemas
+ * @category models
  */
 export const BaseCandidate = S.TaggedUnion({
   Missing: {
@@ -118,9 +126,13 @@ export declare namespace BaseCandidate {
 }
 
 /**
+ * What staging's step says, and whether it stops
+ *
+ * **Details**
+ *
  * What staging's step says, and where: a sentence on standard output, or one on standard error that stops the job.
  *
- * @category schemas
+ * @category models
  */
 export const StagingSaid = S.TaggedUnion({
   Says: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard output" })) },
@@ -150,10 +162,14 @@ export declare namespace StagingSaid {
 }
 
 /**
+ * The commit the bans' ledgers are compared with on a push
+ *
+ * **Details**
+ *
  * The base the bans' ledgers are compared with on a push: a candidate HEAD holds, where one HEAD does not hold meets
  * it, or none, and then the law takes its own.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerBase = S.TaggedUnion({
   Candidate: {
@@ -199,9 +215,13 @@ export declare namespace LedgerBase {
 }
 
 /**
+ * The shared turbo cache's settings for one run
+ *
+ * **Details**
+ *
  * The shared turbo cache's settings as the step is given them; an empty one is one not given.
  *
- * @category schemas
+ * @category models
  */
 export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -230,10 +250,14 @@ const pinValue = (key: string) =>
   )
 
 /**
+ * The reasoner's pin, as far as CI reads it
+ *
+ * **Details**
+ *
  * The parts of `packages/ontology/robot.lock.json` the reasoner's job reads: the release, the jar's hash and Java's
  * major version. The file is the ontology package's; this reads it as JSON, and imports nothing of that package.
  *
- * @category schemas
+ * @category models
  */
 export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -253,9 +277,13 @@ export declare namespace RobotPin {
 }
 
 /**
+ * One security candidate on a changed line
+ *
+ * **Details**
+ *
  * One security candidate fallow reports, as far as the comment shows it.
  *
- * @category schemas
+ * @category models
  */
 export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -279,10 +307,14 @@ export declare namespace SecurityFinding {
 }
 
 /**
+ * fallow's security report, as the comment reads it
+ *
+ * **Details**
+ *
  * `bunx fallow security --format json`, as far as the comment reads it: a list left out or `null` is none, as jq's
  * `.security_findings // []` read it.
  *
- * @category schemas
+ * @category models
  */
 export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -316,10 +348,14 @@ const release = {
 }
 
 /**
+ * Whether a release is still its branch's head and tag
+ *
+ * **Details**
+ *
  * Whether production may deploy a release after its approval: git could not say where its branch and tag are, both
  * are still at the commit CI checked, or a later release took its place.
  *
- * @category schemas
+ * @category models
  */
 export const ReleaseHead = S.TaggedUnion({
   Unknown: release,
@@ -369,9 +405,13 @@ export declare namespace ReleaseHead {
 }
 
 /**
+ * An open issue or pull request with a label
+ *
+ * **Details**
+ *
  * One open item GitHub lists for a label: its number, and whether it is a pull request, which the list holds too.
  *
- * @category schemas
+ * @category models
  */
 export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -389,9 +429,13 @@ export declare namespace OpenIssue {
 }
 
 /**
+ * A comment on an issue or a pull request
+ *
+ * **Details**
+ *
  * One comment on an issue or a pull request: its id and its body.
  *
- * @category schemas
+ * @category models
  */
 export class IssueComment extends S.Opaque<IssueComment, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -414,10 +458,14 @@ const optionalCommit = (description: string) =>
   S.String.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
 
 /**
+ * What git said for one move of the reference point
+ *
+ * **Details**
+ *
  * What git said for the reference point's move: the commit a passing push run of main checked, where main and the
  * reference point are on `origin` (none when git listed no such branch), and which of the three histories holds which.
  *
- * @category schemas
+ * @category models
  */
 export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -447,10 +495,14 @@ export declare namespace ReferenceFacts {
 }
 
 /**
+ * What GitHub and git said for one turn of staging
+ *
+ * **Details**
+ *
  * What staging's guard was told of the commit CI checked: the head of main's last passing push run (none when GitHub
  * listed none), and which of the two histories holds the other.
  *
- * @category schemas
+ * @category models
  */
 export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -476,10 +528,14 @@ export declare namespace StagingFacts {
 }
 
 /**
+ * Whether the commit CI checked is the newest of main that passed
+ *
+ * **Details**
+ *
  * Whether staging deploys the commit CI checked: GitHub listed no passing run, the commit is the newest that passed,
  * a newer commit of main passed already, or the two histories went apart.
  *
- * @category schemas
+ * @category models
  */
 export const StagingTurn = S.TaggedUnion({
   Unknown: {},
@@ -534,11 +590,15 @@ export declare namespace StagingTurn {
 }
 
 /**
+ * What one passing push run of main does to the reference point
+ *
+ * **Details**
+ *
  * What a passing push run of main does to the reference point: nothing when git could not say where main is, when
  * main's history does not hold the commit, when the point already holds it, or when the two histories went apart;
  * otherwise the point is made at the commit, or moved forward to it.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceMove = S.TaggedUnion({
   Unknown: {

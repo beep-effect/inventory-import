@@ -46,7 +46,11 @@ import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-/** `ImportStore` on D1: every statement as it was, each write one atomic batch. */
+/**
+ * `ImportStore` on D1: every statement as it was, each write one atomic batch.
+ *
+ * @category layers
+ */
 export const ImportStoreD1 = Layer.effect(
   ImportStore,
   Effect.gen(function* () {

@@ -38,6 +38,11 @@ class StockingColumnValues extends S.Opaque<StockingColumnValues, { readonly bra
   )
 ) {}
 
+/**
+ * The stocking flag and date read as one stocking value
+ *
+ * @category models
+ */
 export const StockingColumns = StockingColumnValues.pipe(
   S.decodeTo(
     S.toType(Stocking),

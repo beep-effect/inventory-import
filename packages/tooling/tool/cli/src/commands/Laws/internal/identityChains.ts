@@ -156,7 +156,11 @@ export const normalised = (path: string): string =>
 /** The folder of a path from the root. */
 export const folderOf = (file: string): string => A.join(A.dropRight(Str.split(file, "/"), 1), "/")
 
-/** How one slot (an identifier argument, a key, a record, a step of a pipe) names what it is in. */
+/**
+ * How one slot (an identifier argument, a key, a record, a step of a pipe) names what it is in.
+ *
+ * @category models
+ */
 export interface Slot {
   readonly naming: Naming
   readonly given: O.Option<string>
@@ -209,7 +213,11 @@ export const recordSlot = (record: Node): Slot =>
     })
   })
 
-/** The parts of the file a slot is read against: which names are the composer, the modules, the imports. */
+/**
+ * The parts of the file a slot is read against: which names are the composer, the modules, the imports.
+ *
+ * @category models
+ */
 export interface Context {
   readonly resolve: (node: Node) => Node
   readonly imports: HashMap.HashMap<string, Imported>
@@ -332,7 +340,11 @@ export const slotOf: {
 
 // The steps of a schema's chain
 
-/** One step of a schema's chain: its name, and how it names the schema when it does. */
+/**
+ * One step of a schema's chain: its name, and how it names the schema when it does.
+ *
+ * @category models
+ */
 export interface Step {
   readonly name: string
   readonly slot: Slot
@@ -366,7 +378,11 @@ const stepOf: {
   return { name, slot: unnamed, node: at }
 })
 
-/** The base of a chain and its steps in order, innermost first. */
+/**
+ * The base of a chain and its steps in order, innermost first.
+ *
+ * @category models
+ */
 export interface Chain {
   readonly base: Node
   readonly steps: ReadonlyArray<Step>

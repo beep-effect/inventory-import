@@ -31,8 +31,21 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (An import's id and row count)
  *
- * ```ts broken
- * commit.pipe(Span.before({ "import.id": id, "import.rows": rows.length }))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Effect.succeed(3).pipe(Span.before({ "import.rows": 3 })).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("import.rows") // => 3
  * ```
  *
  * @category rules
@@ -48,8 +61,21 @@ export const before =
  *
  * **Example** (A piece's size)
  *
- * ```ts broken
- * yield* Span.note({ "upload.chars": json.length })
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Span.note({ "upload.chars": 12 }).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("upload.chars") // => 12
  * ```
  *
  * @category rules
@@ -61,8 +87,21 @@ export const note = (attributes: SpanAttributes): Effect.Effect<void> => Effect.
  *
  * **Example** (The member a request runs as)
  *
- * ```ts broken
- * handler.pipe(Span.under({ "actor.id": member.id, "organization.id": member.organizationId }))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Effect.void.pipe(Effect.withSpan("work"), Span.under({ "actor.id": "member-1" }), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("actor.id") // => "member-1"
  * ```
  *
  * @category rules
@@ -87,8 +126,21 @@ const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
  *
  * **Example** (The flow a Confirm starts)
  *
- * ```ts broken
- * yield* Span.onRequest({ "domain.correlation_id": commandId })
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Span.onRequest({ "domain.correlation_id": "c-1" }).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("domain.correlation_id") // => "c-1"
  * ```
  *
  * @category rules
@@ -128,8 +180,21 @@ export const logAnnotations = <Attributes extends LogAttributes>(
  *
  * **Example** (A Confirm that wrote nothing)
  *
- * ```ts broken
- * yield* Span.line("Confirm wrote nothing", { "import.id": write.draft, "import.result": done.kind })
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Span.line("Confirm wrote nothing", { "import.result": "closed" }).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.events[0]?.[0] // => "Confirm wrote nothing"
  * ```
  *
  * @category rules
@@ -146,8 +211,21 @@ export const line: {
  *
  * **Example** (How a Confirm ended)
  *
- * ```ts broken
- * commit.pipe(Span.after((done) => ({ "import.result": done.kind })))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Effect.succeed("confirmed").pipe(Span.after((kind: string) => ({ "import.result": kind }))).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("import.result") // => "confirmed"
  * ```
  *
  * @category rules
@@ -208,8 +286,21 @@ export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
  *
  * **Example** (A Confirm that can answer "closed")
  *
- * ```ts broken
- * commit.pipe(Span.outcome((done) => done.kind !== "confirmed"))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Tracer from "effect/Tracer"
+ * import * as Span from "@beep/observability/Span"
+ *
+ * const recorded: Array<Tracer.NativeSpan> = []
+ * const tracer = Tracer.make({
+ *   span: (options) => {
+ *     const span = new Tracer.NativeSpan(options)
+ *     recorded.push(span)
+ *     return span
+ *   }
+ * })
+ * Effect.runSync(Effect.succeed("closed").pipe(Span.outcome((kind: string) => kind !== "confirmed")).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * recorded[0]?.attributes.get("app.outcome") // => "Refused"
  * ```
  *
  * @category rules

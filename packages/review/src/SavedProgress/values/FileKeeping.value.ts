@@ -11,7 +11,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Which save of the chosen file is current, and whether the browser would not keep it. */
+/**
+ * Which save of the chosen file is current, and how it went
+ *
+ * **Details**
+ *
+ * Which save of the chosen file is current, and whether the browser would not keep it.
+ *
+ * @category models
+ */
 export class FileKeeping extends S.Opaque<FileKeeping, { readonly brand: unique symbol }>()(
   S.Struct({
     save: S.Option(S.Symbol).annotateKey({

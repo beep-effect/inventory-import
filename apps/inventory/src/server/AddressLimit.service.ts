@@ -40,6 +40,8 @@ export const addressWindow = Duration.seconds(60)
  * **Details**
  *
  * The failure is caught where the count is taken, before `take` returns.
+ *
+ * @category errors
  */
 export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>(
   $I.id("CounterFailed")
@@ -60,13 +62,21 @@ export declare namespace CounterFailed {
   }
 }
 
-/** The members provided by `AddressLimit`. */
+/**
+ * The members provided by `AddressLimit`.
+ *
+ * @category services
+ */
 export interface AddressLimitShape {
   /** Counts one request and says whether it is within the limit. */
   readonly take: (key: string) => Effect.Effect<boolean>
 }
 
-/** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
+/**
+ * The coarse limit's counter: whether one more request from `key` is within the minute's limit.
+ *
+ * @category services
+ */
 export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()($I.id("AddressLimit")) {
   /**
    * On a count that can fail (the Worker's rate-limit binding, which worker.main.ts hands in): a failure lets the request

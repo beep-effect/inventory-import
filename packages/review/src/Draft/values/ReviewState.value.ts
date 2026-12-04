@@ -13,7 +13,15 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { UndoStep } from "./UndoStep.value.ts"
 
-/** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
+/**
+ * The person's decisions and the history behind them
+ *
+ * **Details**
+ *
+ * Everything the person has decided so far, with the history that takes it back and puts it in force again.
+ *
+ * @category models
+ */
 export const ReviewState = S.Struct({
   decisions: S.HashMap(RowKey, ReviewDecision).pipe(S.annotateKey({ description: "Each decided row's decision" })),
   undo: S.Array(UndoStep).pipe(

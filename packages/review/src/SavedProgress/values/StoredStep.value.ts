@@ -14,7 +14,15 @@ import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { undoLabelMax } from "../../Draft/values/UndoStep.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** One step of the undo or redo history as stored: the rows' decisions before it, and where focus returns. */
+/**
+ * One step of the undo or redo history
+ *
+ * **Details**
+ *
+ * One step of the undo or redo history as stored: the rows' decisions before it, and where focus returns.
+ *
+ * @category models
+ */
 export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.String.check(S.isMinLength(1), S.isMaxLength(undoLabelMax)).pipe(

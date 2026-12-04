@@ -54,6 +54,10 @@ export const headerFields = HeaderField.literals
 const HeaderText = S.Trim.check(S.isNonEmpty())
 
 /**
+ * What a patch applies to, where it is reported, why and until when
+ *
+ * **Details**
+ *
  * A patch's header: the lines above its first `diff --git`.
  *
  * `appliesTo` is the package's resolution as `bun.lock` writes it after the `@`: an exact version for a package from
@@ -61,7 +65,7 @@ const HeaderText = S.Trim.check(S.isNonEmpty())
  * name carries the commit). So a patch for a version that is no longer installed is one whose `appliesTo` the
  * lockfile no longer holds.
  *
- * @category schemas
+ * @category models
  */
 export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique symbol }>($I.id("PatchHeader"))(
   {
@@ -137,6 +141,11 @@ const Without = S.TaggedUnion({
 }).pipe($I.annotate("Without", { description: "The result of preparing a package with patches left out" }))
 
 type Without = typeof Without.Type
+/**
+ * The result of preparing a package with patches left out
+ *
+ * @category models
+ */
 export type { Without }
 
 /** Constructors and guards for preparing a package with patches left out. */
@@ -168,7 +177,32 @@ class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Refused", { description: "The first patch git could not apply" }))
 ) {}
 
-export type { PatchFile, PatchRead, PatchSet, Patches, Refused }
+export type { /**
+ * A patch file and what its text names
+ *
+ * @category models
+ */
+PatchFile, /**
+ * The header and file paths read from patch text
+ *
+ * @category models
+ */
+PatchRead, /**
+ * The ordered patches of one package
+ *
+ * @category models
+ */
+PatchSet, /**
+ * The patch inventory read from the repository
+ *
+ * @category models
+ */
+Patches, /**
+ * The first patch git could not apply
+ *
+ * @category models
+ */
+Refused }
 
 /** Constructs the records assembled while inventorying and applying patches. */
 export const patchInventory = {
@@ -226,9 +260,13 @@ const patchReadOf = (text: string): PatchRead => {
 }
 
 /**
+ * A patch file's text, read as its header and the paths it touches
+ *
+ * **Details**
+ *
  * A patch file's text read as its header and the paths it touches. Only read: a patch is written by hand.
  *
- * @category schemas
+ * @category models
  */
 export const PatchText = S.String.pipe(
   S.decodeTo(S.toType(PatchRead), {
@@ -269,10 +307,14 @@ export const withAppliesTo =
     Str.replace(/^Applies-to: ?.*$/m, `Applies-to: ${appliesTo}`)(text)
 
 /**
+ * The root package.json's patched and redirected dependencies
+ *
+ * **Details**
+ *
  * The parts of the root's `package.json` the patches are wired through: which file bun applies to which resolved
  * package, and which kept file a package is redirected to.
  *
- * @category schemas
+ * @category models
  */
 export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: unique symbol }>(
   $I.id("PatchedManifest")
@@ -291,9 +333,13 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
 ) {}
 
 /**
+ * The package and resolution a patchedDependencies key names
+ *
+ * **Details**
+ *
  * A key of `patchedDependencies`, taken apart: the package, and the resolution its patches apply to.
  *
- * @category schemas
+ * @category models
  */
 export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -319,11 +365,15 @@ export declare namespace PatchTarget {
 export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.package}@${target.appliesTo}`
 
 /**
+ * A patchedDependencies key, read into its package and resolution
+ *
+ * **Details**
+ *
  * A key of `patchedDependencies` read into its package and resolution: the package is what comes before the `@` that
  * starts the resolution, a scope's own `@` aside.
  *
  * @example S.decodeOption(PatchKey)("@alchemy.run/domain@vendor/a.tgz") // Some({ package: "@alchemy.run/domain", appliesTo: "vendor/a.tgz" })
- * @category schemas
+ * @category models
  */
 export const PatchKey = S.String.pipe(
   S.decodeTo(S.toType(PatchTarget), {
@@ -351,10 +401,14 @@ export declare namespace PatchKey {
 }
 
 /**
+ * An override to a kept file, file:<path>, read for its path
+ *
+ * **Details**
+ *
  * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.
  *
  * @example S.decodeOption(FileSpec)("file:patches/kept/a-1.0.0.tgz") // Some("patches/kept/a-1.0.0.tgz")
- * @category schemas
+ * @category models
  */
 export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(
   S.decodeTo(S.String, {
@@ -381,9 +435,13 @@ export declare namespace PatchedManifest {
 }
 
 /**
+ * The counts of a vitest run, from its JSON report
+ *
+ * **Details**
+ *
  * What vitest's JSON reporter says of a run, as far as a proof reads it.
  *
- * @category schemas
+ * @category models
  */
 export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>($I.id("TestRun"))(
   {

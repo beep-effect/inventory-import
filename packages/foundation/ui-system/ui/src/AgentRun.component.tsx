@@ -15,7 +15,11 @@ import { statusWords } from "./AgentRun.data.ts"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
 import { RunStatus } from "./values/RunStatus.value.ts"
 
-/** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */
+/**
+ * One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned.
+ *
+ * @category models
+ */
 export interface RunStep {
   readonly id: string
   /** Past tense once done ("Matched 12 columns"), present while running ("Matching columns"). */

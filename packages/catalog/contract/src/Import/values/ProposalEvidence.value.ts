@@ -44,7 +44,15 @@ const costsFitFilled = S.makeFilter(
   { description: "A cost written with a point belongs to a filled cell" }
 )
 
-/** File facts behind a proposal, or the original wording of a stored suggestion. */
+/**
+ * Evidence and alternative readings for a proposal
+ *
+ * **Details**
+ *
+ * File facts behind a proposal, or the original wording of a stored suggestion.
+ *
+ * @category models
+ */
 export const ProposalEvidence = S.Union([
   S.TaggedStruct("TrimSpaces", { cell, rows: matchingRows }),
   S.TaggedStruct("EquivalentSpelling", { cell, rows: matchingRows, to }),

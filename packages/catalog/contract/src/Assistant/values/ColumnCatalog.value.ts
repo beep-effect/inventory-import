@@ -24,7 +24,15 @@ export const namesEachColumnOnce = S.makeFilter(
   }
 )
 
-/** Every column of one table the assistant may use. A second table adopts the assistant by giving its own. */
+/**
+ * Every column of the table the assistant may use
+ *
+ * **Details**
+ *
+ * Every column of one table the assistant may use. A second table adopts the assistant by giving its own.
+ *
+ * @category models
+ */
 export const ColumnCatalog = S.Array(CatalogColumn)
   .check(S.isMinLength(1), S.isMaxLength(40), namesEachColumnOnce)
   .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))

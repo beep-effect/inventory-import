@@ -108,10 +108,14 @@ const BesideCodeFile = S.String.check(
 )
 
 /**
+ * Every workspace within its row, or each import against it
+ *
+ * **Details**
+ *
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
  * it.
  *
- * @category schemas
+ * @category models
  */
 export const BoundariesFinding = S.TaggedUnion({
   Held: { workspaces: S.Int.pipe(S.annotateKey({ description: "How many workspaces were read" })) },

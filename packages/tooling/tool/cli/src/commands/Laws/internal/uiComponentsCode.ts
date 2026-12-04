@@ -54,9 +54,13 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * How deep a module is read for components
+ *
+ * **Details**
+ *
  * How deep a module is read for components: its top-level statements only, or every function's body too.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
   $I.annotate("ComponentDepth", { description: "How deep a module is read for components" })
@@ -80,10 +84,14 @@ const Wrapper = LiteralKit(["memo", "forwardRef"])
 type Wrapper = typeof Wrapper.Type
 
 /**
+ * How a component is declared
+ *
+ * **Details**
+ *
  * How a component is declared: a function declaration, a `const` bound to a function, a `const` bound to `memo(…)`
  * or `forwardRef(…)` around one, or a `const` bound to another value the file draws as JSX (`lazyScreen(…)`).
  *
- * @category schemas
+ * @category models
  */
 export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "Const", "Value"]).pipe(
   $I.annotate("ComponentDeclared", { description: "How a component is declared" })
@@ -102,9 +110,13 @@ export declare namespace ComponentDeclared {
 }
 
 /**
+ * One way a component is exported
+ *
+ * **Details**
+ *
  * One way a component leaves its file: as a named export, under the name it is exported as, or as the default.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentExport = S.TaggedUnion({
   Named: { as: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })) },
@@ -139,9 +151,13 @@ export declare namespace ComponentExport {
 }
 
 /**
+ * The type a component's props are given, as written
+ *
+ * **Details**
+ *
  * A component's first parameter's type, as written.
  *
- * @category schemas
+ * @category models
  */
 export const PropsType = S.TaggedUnion({
   Named: {
@@ -202,9 +218,13 @@ export declare namespace PropsType {
 }
 
 /**
+ * One component a .tsx file declares
+ *
+ * **Details**
+ *
  * One component a `.tsx` file declares.
  *
- * @category schemas
+ * @category models
  */
 export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -233,9 +253,13 @@ export declare namespace UiComponent {
 const wrappers = Wrapper.literals
 
 /**
+ * A name that starts with a capital letter
+ *
+ * **Details**
+ *
  * A name that starts with a capital letter: a component's, or a schema's member (`Struct`, `String`, `Class`).
  *
- * @category schemas
+ * @category models
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
   $I.annotate("CapitalName", { description: "A name that starts with a capital letter" })
@@ -504,7 +528,11 @@ const heldBy = (statement: Node): O.Option<Node> =>
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
-/** A component, with its first parameter's type node from the tree it was read in: none when it has no type. */
+/**
+ * A component, with its first parameter's type node from the tree it was read in: none when it has no type.
+ *
+ * @category models
+ */
 export interface UiComponentWithProps {
   readonly component: UiComponent
   readonly propsNode: O.Option<Node>

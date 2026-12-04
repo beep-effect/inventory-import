@@ -18,7 +18,11 @@ import { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.p
 import { auditLine } from "./internal/auditLine.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-/** `AssistantLog` on D1: one insert into the audit trail. */
+/**
+ * `AssistantLog` on D1: one insert into the audit trail.
+ *
+ * @category layers
+ */
 export const AssistantLogD1 = Layer.effect(
   AssistantLog,
   Effect.gen(function* () {

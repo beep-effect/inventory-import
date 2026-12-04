@@ -33,6 +33,8 @@ const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
  * deploy's 503, a 502, a rate limit's 429), and here it fails as that status. Without this it fails as "Received
  * empty HTTP response from RPC server", which `isTransient` cannot ask again and `sayError` says as an unreadable
  * answer.
+ *
+ * @category layers
  */
 export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,

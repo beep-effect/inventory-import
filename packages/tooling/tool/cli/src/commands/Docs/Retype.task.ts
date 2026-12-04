@@ -32,9 +32,13 @@ import { DocumentTypeName } from "./DocumentType.schema.ts"
 const typeKey = S.NonEmptyString.pipe(S.annotateKey({ description: "A type a document names" }))
 
 /**
+ * What docs retype did to the documents
+ *
+ * **Details**
+ *
  * What `docs retype` did: one document's `type:` line rewritten, or nothing found to rewrite.
  *
- * @category schemas
+ * @category models
  */
 export const RetypeFinding = S.TaggedUnion({
   Retyped: {

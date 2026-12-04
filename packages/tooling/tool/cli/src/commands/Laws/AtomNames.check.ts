@@ -56,10 +56,14 @@ export const atomNamesLedger = ledgerShard("atom-names")
 const standard = `docs/ui.md, "State is atoms"`
 
 /**
+ * Every exported name of an atoms file is named for what it is, or a refusal and each one that is not
+ *
+ * **Details**
+ *
  * What `laws atom-names` finds: nothing; a refusal and each misnamed export, with what is wrong and the name to write;
  * a listed file whose number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const AtomNamesFinding = S.TaggedUnion({
   Clean: {

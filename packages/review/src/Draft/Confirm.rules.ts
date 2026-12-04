@@ -33,7 +33,6 @@ import { RowView } from "./values/RowView.value.ts"
 // The footer
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What the footer's one button is, by what pressing it would do. */
 export type Primary = Data.TaggedEnum<{
   /** Pressing it imports (or, reopened with nothing to add, closes the import). */
   readonly Import: { readonly label: string }
@@ -44,6 +43,7 @@ export type Primary = Data.TaggedEnum<{
   /** Nothing in the file can be imported, and nothing is left to decide: words stand where the button was. */
   readonly Done: { readonly label: string }
 }>
+/** What the footer's one button is, by what pressing it would do. */
 export const Primary = Data.taggedEnum<Primary>()
 
 /**

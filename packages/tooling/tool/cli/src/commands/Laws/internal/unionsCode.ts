@@ -48,9 +48,13 @@ import type { Node } from "./tryCode.ts"
 import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * A discriminator compared by hand or an S.Union of structs with no toTaggedUnion
+ *
+ * **Details**
+ *
  * Which form a place has: a discriminator compared by hand or a union of structs left open.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   $I.annotate("UnionsForm", {
@@ -74,7 +78,11 @@ export declare namespace UnionsForm {
   export type Encoded = "Compare" | "Union"
 }
 
-/** One place: its line, from 1, and its form. */
+/**
+ * One place: its line, from 1, and its form.
+ *
+ * @category models
+ */
 export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
@@ -84,7 +92,11 @@ export interface UnionsPlace {
   readonly words: ReadonlyArray<string>
 }
 
-/** What reading one file gives: its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface UnionsRead {
   /** Each place, in order of line; none when the law stopped. */
   readonly found: ReadonlyArray<UnionsPlace>

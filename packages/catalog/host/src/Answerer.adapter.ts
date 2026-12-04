@@ -97,7 +97,11 @@ export const askModel: {
   })
 )
 
-/** `Answerer` on the app's model service: OpenRouter, through the driver's one retry policy. */
+/**
+ * `Answerer` on the app's model service: OpenRouter, through the driver's one retry policy.
+ *
+ * @category layers
+ */
 export const AnswererOpenRouter = Layer.effect(
   Answerer,
   Effect.gen(function* () {

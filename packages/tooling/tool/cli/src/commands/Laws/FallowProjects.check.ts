@@ -31,9 +31,13 @@ import { committedFiles } from "./internal/listed.ts"
 const configFile = ".fallowrc.jsonc"
 
 /**
+ * The folders fallow leaves out and the projects its type-aware pass checks
+ *
+ * **Details**
+ *
  * The parts of `.fallowrc.jsonc` this law reads.
  *
- * @category schemas
+ * @category models
  */
 export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique symbol }>($I.id("FallowConfig"))(
   {
@@ -65,9 +69,13 @@ export declare namespace FallowConfig {
 }
 
 /**
+ * Which files a tsconfig compiles, as far as telling it compiles none
+ *
+ * **Details**
+ *
  * The parts of a tsconfig that say whether it compiles files of its own.
  *
- * @category schemas
+ * @category models
  */
 export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique symbol }>($I.id("ProjectFiles"))(
   {
@@ -98,9 +106,13 @@ export declare namespace ProjectFiles {
 }
 
 /**
+ * Every TypeScript project that compiles files named for fallow's type-aware pass, or what is wrong
+ *
+ * **Details**
+ *
  * What `laws fallow-projects` finds: every project that compiles files named, or a refusal and each one wrong.
  *
- * @category schemas
+ * @category models
  */
 export const FallowProjectsFinding = S.TaggedUnion({
   Named: {

@@ -11,7 +11,15 @@ import { $I } from "../../internal/identity.ts"
 import { DraftStep } from "./DraftStep.value.ts"
 import { SavedDecisions } from "./SavedDecisions.value.ts"
 
-/** The decisions and the undo history behind them, as JSON-safe data (`toDraft`, `fromDraft`). */
+/**
+ * The decisions and the undo history behind them, as JSON-safe data
+ *
+ * **Details**
+ *
+ * The decisions and the undo history behind them, as JSON-safe data (`toDraft`, `fromDraft`).
+ *
+ * @category models
+ */
 export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     decisions: SavedDecisions.pipe(S.annotateKey({ description: "Each row's decision, by row id" })),

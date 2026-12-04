@@ -12,7 +12,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
 
-/** Whether a fix taken out of force was one made for the person (`Undo`) or a proposal they turned down (`Reject`). */
+/**
+ * How a fix left force: undone after it was made, or rejected while it was proposed.
+ *
+ * **Details**
+ *
+ * Whether a fix taken out of force was one made for the person (`Undo`) or a proposal they turned down (`Reject`).
+ *
+ * @category models
+ */
 export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
   $I.annotate("RevertHow", {
     description: "How a fix left force: undone after it was made, or rejected while it was proposed."
@@ -24,7 +32,15 @@ export declare namespace RevertHow {
   export type Encoded = "Undo" | "Reject"
 }
 
-/** The eleven things a person can do on the review. */
+/**
+ * What a person can do on the review
+ *
+ * **Details**
+ *
+ * The eleven things a person can do on the review.
+ *
+ * @category models
+ */
 export const ActionType = LiteralKit([
   "Accept",
   "AcceptGroup",
@@ -63,10 +79,16 @@ const except = S.Array(S.String).pipe(
 )
 
 /**
+ * One thing the person did on the review
+ *
+ * **Details**
+ *
  * One thing the person did, by `type`: an object written as it is (`{ type: "Keep", rowId }`). Branch with
  * `Action.match`. `ChooseGroup` is the person's own value for every row of a group: it accepts where that is the
  * proposed value and types it elsewhere. `Revert` takes one fix on one row out of force: a fix made for the person
  * undone, or a proposal rejected. `Redo` puts the last step taken back in force again.
+ *
+ * @category models
  */
 export const Action = ActionType.toTaggedUnion("type")({
   Accept: { rowIds },

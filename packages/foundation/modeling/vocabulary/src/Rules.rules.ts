@@ -58,10 +58,15 @@ const equivalentDatatype = S.toEquivalence(XsdDatatype)
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * One class allowed no gist parent, and why
+ *
+ * **Details**
+ *
  * One class allowed no gist parent (decision 97): the class's key, the reason its `none` parent must state word for
  * word, and the decision that allowed it.
  *
  * @example ParentException.make({ class: "Genre", reason: "...", ratification: Ratification.make({ decision: 2 }) })
+ * @category models
  */
 export class ParentException extends S.Opaque<ParentException, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -80,7 +85,15 @@ export declare namespace ParentException {
   }
 }
 
-/** The committed list of classes allowed no gist parent, in the order it is written. */
+/**
+ * The classes allowed no gist parent
+ *
+ * **Details**
+ *
+ * The committed list of classes allowed no gist parent, in the order it is written.
+ *
+ * @category models
+ */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
 ).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
@@ -93,8 +106,14 @@ export declare namespace ExceptionList {
 }
 
 /**
+ * A coherence rule of gate 4
+ *
+ * **Details**
+ *
  * The rules gate 4 runs, by their names in report 14 section 6.4, and C14 to C16 after them. C2 is not here (the
  * file's header says why).
+ *
+ * @category models
  */
 export const RuleId = LiteralKit([
   "C1",
@@ -136,7 +155,15 @@ export declare namespace RuleId {
     | "C16"
 }
 
-/** Which table of the vocabulary the finding's key is a key of. */
+/**
+ * The table of the vocabulary a finding's key belongs to
+ *
+ * **Details**
+ *
+ * Which table of the vocabulary the finding's key is a key of.
+ *
+ * @category models
+ */
 export const TermKind = LiteralKit([
   "Class",
   "ObjectProperty",
@@ -164,8 +191,14 @@ export declare namespace TermKind {
 }
 
 /**
+ * One broken coherence rule, naming the term
+ *
+ * **Details**
+ *
  * One broken rule. `key` is the term's key in its table; a concept's is `<scheme>-<notation>`, an exception entry's
  * is its class key, and the vocabulary's own (C13) is its namespace.
+ *
+ * @category models
  */
 export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }>()(
   S.Struct({

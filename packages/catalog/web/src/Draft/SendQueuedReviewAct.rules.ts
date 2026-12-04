@@ -41,7 +41,15 @@ const rowUndoRefused = S.is(S.Union(UndoRowStep.Command.rejects))
 const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
 const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
 
-/** A model refusal with the disposition for the act that produced it. */
+/**
+ * A refused review act and its queue disposition
+ *
+ * **Details**
+ *
+ * A model refusal with the disposition for the act that produced it.
+ *
+ * @category errors
+ */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
   $I.id("QueuedActRefused")
 )(

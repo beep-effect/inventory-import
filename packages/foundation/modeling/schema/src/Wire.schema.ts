@@ -28,12 +28,14 @@ type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
  *
  * **Example** (A person's email, absent for a member with no account)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { nullAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Person = S.Struct({
  *   email: S.String.pipe(nullAsNone({ description: "The email of the person's account; null for none" }))
  * })
+ * S.decodeUnknownSync(Person)({ email: null }).email // => O.none()
  * ```
  *
  * @category combinators
@@ -63,13 +65,15 @@ type EmptyAsNone<Value extends TextField> = S.decodeTo<S.OptionFromNullOr<Value>
  *
  * **Example** (The member a page acts for, empty for none)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { emptyAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Page = S.Struct({
  *   member: S.NonEmptyString.pipe(emptyAsNone({ description: "The member the page acts for; empty for none" }))
  * })
- * // decoding { member: "" } gives { member: None }; encoding { member: Some("m-1") } gives { member: "m-1" }
+ * S.decodeUnknownSync(Page)({ member: "" }).member // => O.none()
+ * S.encodeSync(Page)({ member: O.some("m-1") }).member // => "m-1"
  * ```
  *
  * @category combinators
@@ -100,10 +104,12 @@ export const emptyAsNone: {
  *
  * **Example** (Which of a row's items this is, left out for a row that is one item)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { absentAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
+ * S.decodeUnknownSync(Row)({}).part // => O.none()
  * ```
  *
  * @category combinators
@@ -143,14 +149,15 @@ type Emptiness<Decoded> = { readonly empty: Decoded; readonly isEmpty: (value: D
  *
  * **Example** (The fields a person accepted, left out of a stored decision while there are none)
  *
- * ```ts broken
+ * ```ts
  * import { emptyWhenLeftOut } from "@beep/schema/Wire"
  * import * as A from "effect/Array"
  * import * as S from "effect/Schema"
  * const Flags = S.Struct({
  *   accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty })
  * })
- * // decoding {} gives { accepted: [] }; encoding { accepted: [] } gives {}
+ * S.decodeUnknownSync(Flags)({}).accepted // => []
+ * S.encodeSync(Flags)({ accepted: [] }) // => {}
  * ```
  *
  * @category combinators

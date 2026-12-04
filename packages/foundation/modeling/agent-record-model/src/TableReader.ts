@@ -15,6 +15,10 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A table, and the days of it to read
+ *
+ * **Details**
+ *
  * A table, and the days of its partitions to read; no days reads them all.
  *
  * @category models

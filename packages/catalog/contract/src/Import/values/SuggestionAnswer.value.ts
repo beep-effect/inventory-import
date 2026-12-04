@@ -10,7 +10,15 @@ import { AiTrouble } from "../../Answer/values/AiTrouble.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { AnsweredBy } from "../../values/AnsweredBy.value.ts"
 
-/** Why the model did not provide suggestions. */
+/**
+ * Why the rules provided suggestions
+ *
+ * **Details**
+ *
+ * Why the model did not provide suggestions.
+ *
+ * @category models
+ */
 export const SuggestionFallback = S.TaggedUnion({
   NoQuestions: {},
   AllowanceUsed: {},
@@ -65,7 +73,15 @@ export declare namespace SuggestionFallback {
     | ModelFailed.Encoded
 }
 
-/** Who provided suggestions for an import. */
+/**
+ * The model or rules that provided suggestions
+ *
+ * **Details**
+ *
+ * Who provided suggestions for an import.
+ *
+ * @category models
+ */
 export const SuggestionAnswer = S.Union([
   AnsweredBy.cases.Model,
   S.TaggedStruct("Rules", {

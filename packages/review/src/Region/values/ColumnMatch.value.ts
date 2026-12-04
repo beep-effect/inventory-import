@@ -12,7 +12,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ColumnCandidate } from "./ColumnCandidate.value.ts"
 
-/** The two ways a column of ours stands against the file: found in it, or not. */
+/**
+ * Whether a column of ours was found in the file
+ *
+ * **Details**
+ *
+ * The two ways a column of ours stands against the file: found in it, or not.
+ *
+ * @category models
+ */
 export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
   $I.annotate("ColumnMatchState", { description: "Whether a column of ours was found in the file" })
 )
@@ -24,7 +32,15 @@ export declare namespace ColumnMatchState {
   export type Encoded = "Matched" | "Unmatched"
 }
 
-/** Who found a matched column: the heading's name, or a model. */
+/**
+ * What matched a column: the heading's name, or a model
+ *
+ * **Details**
+ *
+ * Who found a matched column: the heading's name, or a model.
+ *
+ * @category models
+ */
 export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
   $I.annotate("ColumnMatchSource", { description: "What matched a column: the heading's name, or a model" })
 )
@@ -55,8 +71,14 @@ class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique
 ) {}
 
 /**
+ * How a column of ours was found in the file
+ *
+ * **Details**
+ *
  * How a column of ours was found in the file. `Unmatched` blocks the import until the person picks a source. Branch
  * with `ColumnMatch.match`.
+ *
+ * @category models
  */
 export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedColumn, UnmatchedColumn)).pipe(
   S.toTaggedUnion("state"),

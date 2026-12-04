@@ -10,7 +10,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { ItemSortColumn } from "./ItemSortColumn.value.ts"
 
-/** One column of the order: its id, and whether it runs from high to low. */
+/**
+ * One column of the order: its id, and whether it runs from high to low
+ *
+ * @category models
+ */
 export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ItemSortColumn,

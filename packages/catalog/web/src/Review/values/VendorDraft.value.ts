@@ -9,6 +9,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
+/**
+ * A vendor recovered into its complete form, even when its file cell was cut short
+ *
+ * @category models
+ */
 export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(

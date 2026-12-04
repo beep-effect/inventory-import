@@ -8,7 +8,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** An open, confirmed, or taken-back import. */
+/**
+ * An open, confirmed, or taken-back import.
+ *
+ * @category models
+ */
 export const ImportStatus = LiteralKit(["Open", "Imported", "TakenBack"]).pipe(
   $I.annotate("ImportStatus", { description: "An open, confirmed, or taken-back import." })
 )

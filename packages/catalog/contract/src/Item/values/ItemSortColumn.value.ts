@@ -20,7 +20,11 @@ export const itemSortColumns = [
   "firstReceivedOn",
   "createdAt"
 ] as const
-/** A column the Items table can be sorted by. */
+/**
+ * A column the Items table can be sorted by
+ *
+ * @category models
+ */
 // literal-case: table column ids used in the Items URL
 export const ItemSortColumn = LiteralKit(itemSortColumns).pipe(
   $I.annotate("ItemSortColumn", {

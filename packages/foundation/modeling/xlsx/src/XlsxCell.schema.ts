@@ -209,7 +209,7 @@ export declare namespace XlsxFormatKind {
  *
  * **Example** (What a code is)
  *
- * ```ts broken
+ * ```ts
  * import { XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
  *
  * XlsxNumberFormat.kind({ code: "00000" }) // => { kind: "ZeroPadded", width: 5 }
@@ -453,7 +453,8 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
  *
  * **Example** (Displayed text)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
  *
  * const sku = XlsxCell.make({
@@ -461,7 +462,7 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
  *   value: XlsxNumber.make({ value: 123 }),
  *   format: XlsxNumberFormat.make({ id: 164, code: "00000" })
  * })
- * XlsxCell.shown(sku, "Date1900") // => Option.some("00123")
+ * XlsxCell.shown(sku, "Date1900") // => O.some("00123")
  * ```
  *
  * @category models

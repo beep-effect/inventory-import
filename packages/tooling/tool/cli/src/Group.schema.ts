@@ -10,9 +10,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A group of the repository's command line, named by the first word of a call
+ *
+ * **Details**
+ *
  * A group of `beep`, as the first word of a call names it.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line: the first word of `bun run beep <group>`
 export const Group = LiteralKit([

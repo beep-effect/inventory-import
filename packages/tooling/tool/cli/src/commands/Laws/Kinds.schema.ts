@@ -36,10 +36,14 @@ import { RepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library
+ *
+ * **Details**
+ *
  * A layer: what a package is to the registry. The first four are a context's, as its package's `beep.layer` names
  * them; the rest are the packages outside a context, each by its family (`layerOf`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, and the family a package is in
 export const Layer = LiteralKit([
@@ -110,9 +114,13 @@ export const layerWords: (layer: Layer) => string = Layer.match({
 })
 
 /**
+ * A layer of a context, or the app that composes the contexts
+ *
+ * **Details**
+ *
  * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
 export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
@@ -132,10 +140,14 @@ export declare namespace Importer {
 }
 
 /**
+ * The extension a kind's file takes: ts, or tsx for a kind whose file draws JSX
+ *
+ * **Details**
+ *
  * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
  * pattern key's target names it, so one kind has one extension (goals/ui-grammar, step 6).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file extension a path ends with (`.ts`, `.tsx`)
 export const Extension = LiteralKit(["ts", "tsx"]).pipe(
@@ -157,13 +169,17 @@ export declare namespace Extension {
 }
 
 /**
+ * What a UI file of a kind holds, as the rule holds of laws block-files reads it from its exports
+ *
+ * **Details**
+ *
  * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (goals/
  * ui-grammar, "The grammar"; explorations/module-taxonomy, the UI layers' batch of kinds of 2026-11-29 and the rulings
  * of 2026-11-30): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
  * which rule `state` reads), `Shape` (a UI value's), `Functions` (a rules file's), `Constants` (a data file's),
  * `Browser`, `Hooks`, `Form` and `Entry` (a main file's, which exports nothing).
  *
- * @category schemas
+ * @category models
  */
 export const UiHolds = LiteralKit([
   "Components",
@@ -214,9 +230,11 @@ const blockKinds = (description: string) =>
   )
 
 /**
- * One kind of file, as its ending names it.
+ * One kind of file: what it declares, who holds it, who imports it
  *
  * **Details**
+ *
+ * One kind of file, as its ending names it.
  *
  * `block`, `alone`, `folder`, `holds` and `beside` are read by `laws block-files` and say nothing of a kind that names no block
  * of a model: such a kind leaves them at their starting values. `exportedBy` is read by `laws boundaries` for a model
@@ -226,7 +244,7 @@ const blockKinds = (description: string) =>
  * file (`internal/uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
  * it at none, and no other law reads it.
  *
- * @category schemas
+ * @category models
  */
 export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -825,11 +843,15 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
 ]
 
 /**
+ * A pattern key of the form ./*.<kind>, read for its kind
+ *
+ * **Details**
+ *
  * A package's pattern key read for the kind it names: `component` of `./*.component`. Encoded, the key `patternKey`
  * writes for the kind. Any other form is refused.
  *
  * @example S.decodeOption(KindKey)("./*.component") // Some("component")
- * @category schemas
+ * @category models
  */
 export const KindKey = S.String.check(
   S.isPattern(/^\.\/\*\.[a-z-]+$/, { expected: "a key of the form ./*.<kind>" })
@@ -858,11 +880,15 @@ const specifierEnding = (written: string): O.Option<string> => {
 }
 
 /**
+ * The registered kind an import specifier names by its ending
+ *
+ * **Details**
+ *
  * The kind an import specifier names by its ending, when the registry knows it: `view` of `./X.view.ts`, `./X.view.js`
  * and `./X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
  * kind.
  *
- * @category schemas
+ * @category models
  */
 export const SpecifierKind = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
@@ -932,9 +958,13 @@ export const layerOf = ({
 export const isVendored = (source: string): boolean => Str.startsWith("// Vendored from beep-effect ")(source)
 
 /**
+ * Whether a layer holds a file, by the kind its ending names
+ *
+ * **Details**
+ *
  * What the registry says of one file a layer holds.
  *
- * @category schemas
+ * @category models
  */
 export const Placement = S.TaggedUnion({
   Held: {},

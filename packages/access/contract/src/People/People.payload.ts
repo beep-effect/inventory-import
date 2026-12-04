@@ -15,9 +15,9 @@ import { EmailToFind, emailDescription } from "./values/EmailToFind.value.ts"
 import { Person } from "./values/Person.value.ts"
 
 /**
- * Add the person who signed up with this email, with this role.
+ * Add the person who signed up with this email, with this role
  *
- * @category schemas
+ * @category models
  */
 export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -41,9 +41,9 @@ export declare namespace AddPerson {
 }
 
 /**
- * Give a member this role.
+ * Give a member this role
  *
- * @category schemas
+ * @category models
  */
 export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -63,11 +63,15 @@ export declare namespace ChangeRole {
 }
 
 /**
+ * The person added, or why they could not be (an AddPersonProblem)
+ *
+ * **Details**
+ *
  * What adding a person comes to: the person added (or already there with that role), or why not
  * (`AddPersonProblem`), answered with 200 either way: an email nobody signed up with is a problem with what the admin
  * typed, not a request error.
  *
- * @category schemas
+ * @category models
  */
 export const AddPersonOutcome = S.Result(
   S.suspend(() => Person).annotate({

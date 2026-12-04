@@ -57,7 +57,11 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     })
   )
 
-/** The browser's client for all groups of the app's API. */
+/**
+ * The browser's client for all groups of the app's API.
+ *
+ * @category services
+ */
 export interface ApiClientShape extends Client {}
 
 class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiClient")) {
@@ -109,6 +113,8 @@ if (O.isSome(hot))
 /**
  * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api.runtime`): the atoms
  * call the API through this one client, so there is one connection to DevTools and one set of traces.
+ *
+ * @category layers
  */
 export const appLayer = Layer.effectContext(appRuntime.contextEffect)
 

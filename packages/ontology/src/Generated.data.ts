@@ -71,7 +71,15 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("GraphFile", { description: "The generated competency-question graph" }))
 ) {}
 
-/** One generated file: which of the three it is, its path in this package, its triples and its text. */
+/**
+ * A generated Turtle file and its destination
+ *
+ * **Details**
+ *
+ * One generated file: which of the three it is, its path in this package, its triples and its text.
+ *
+ * @category models
+ */
 export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" })

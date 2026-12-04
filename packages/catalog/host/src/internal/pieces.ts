@@ -36,7 +36,11 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length
  */
 export const piece = <Value, Wire>(of: S.Codec<Value, Wire>) => of.pipe(S.NonEmptyArray, S.fromJsonString)
 
-/** How a list is cut: the codec each value is written by, and the most values a piece holds. */
+/**
+ * How a list is cut: the codec each value is written by, and the most values a piece holds.
+ *
+ * @category models
+ */
 export interface PieceCut<Value, Wire> {
   readonly of: S.Codec<Value, Wire>
   readonly most: number

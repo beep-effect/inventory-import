@@ -129,7 +129,11 @@ export const hazardsSpec: ListedSpec = {
   exceptions: []
 }
 
-/** A decision file a pointer may name: its path from the root, its slug, and its `governs:` list as written. */
+/**
+ * A decision file a pointer may name: its path from the root, its slug, and its `governs:` list as written.
+ *
+ * @category models
+ */
 export interface DecisionAt {
   readonly file: string
   readonly slug: string
@@ -366,7 +370,7 @@ export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
  * It wrote the ledger, found main holding it, or could not list the
  * files.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerWritten = S.TaggedUnion({
   Wrote: {

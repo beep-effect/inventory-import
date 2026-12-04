@@ -432,18 +432,12 @@ type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "First" }
 /**
  * What a file is, from its first bytes and the names inside. Pure, and reads no part.
  *
- * **Example** (Read a workbook and list its sheets)
+ * **Example** (Rejecting an empty file before parsing a workbook)
  *
- * ```ts broken
+ * ```ts
  * import * as Xlsx from "@beep/xlsx/Xlsx"
- * import { XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
- * import * as Effect from "effect/Effect"
  *
- * const program = Effect.gen(function* () {
- *   const bytes = new Uint8Array(0) // the bytes of an .xlsx file
- *   const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
- *   return read.workbook.sheets.length
- * })
+ * Xlsx.container(new Uint8Array(0)) // => "NotAnArchive"
  * ```
  *
  * @category codecs

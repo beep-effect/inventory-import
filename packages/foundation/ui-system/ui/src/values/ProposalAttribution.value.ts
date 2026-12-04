@@ -10,7 +10,15 @@ import { $I } from "../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { ProposalSource } from "./ProposalSource.value.ts"
 
-/** The source and confidence carried by a suggestion's presentation. */
+/**
+ * Attribution without inventing a source or confidence.
+ *
+ * **Details**
+ *
+ * The source and confidence carried by a suggestion's presentation.
+ *
+ * @category models
+ */
 export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonly brand: unique symbol }>()(
   S.Struct({
     by: ProposalSource.pipe(S.annotateKey({ description: "Who made the suggestion" }), S.OptionFromOptionalKey),

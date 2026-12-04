@@ -28,7 +28,11 @@ import { CheckTier, proofsTasks } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 
-/** Shows the latest turbo record without starting another check. */
+/**
+ * Shows the latest turbo record without starting another check.
+ *
+ * @category programs
+ */
 export const checkSummaryCommand = Command.make("summary", {}, () =>
   checkSummary().pipe(Effect.flatMap(emit(checkSentence)))
 ).pipe(
@@ -38,6 +42,8 @@ export const checkSummaryCommand = Command.make("summary", {}, () =>
 /**
  * With `--tier`, runs that tier's package tasks and every root law `turbo.json` defines, with turbo's flags after
  * `--`; without it, runs the command after `--` as it is written.
+ *
+ * @category programs
  */
 export const checkRunCommand = Command.make(
   "run",
@@ -69,7 +75,11 @@ export const checkRunCommand = Command.make(
     { words: "--tier full -- --filter=@beep/repo-cli", does: "The full tier, for one package's tasks and every law" }
   ])
 )
-/** Checks changed packages and their dependents, with only the changed packages' own tests. */
+/**
+ * Checks changed packages and their dependents, with only the changed packages' own tests.
+ *
+ * @category programs
+ */
 export const checkChangedCommand = Command.make(
   "changed",
   {
@@ -94,7 +104,11 @@ export const checkChangedCommand = Command.make(
     { words: "--base HEAD~3", does: "The same, counted from three commits back" }
   ])
 )
-/** Says whether the change since a base reaches the named workspaces, ending with `run=true` or `run=false`. */
+/**
+ * Says whether the change since a base reaches the named workspaces, ending with `run=true` or `run=false`.
+ *
+ * @category programs
+ */
 export const checkAffectsCommand = Command.make(
   "affects",
   {
@@ -111,7 +125,11 @@ export const checkAffectsCommand = Command.make(
   ),
   example({ words: "origin/main @beep/repo-cli", does: "Whether this branch's change reaches the tooling package" })
 )
-/** Says what the change since a base is for one job, ending with `documents=` and `run=` lines a workflow reads. */
+/**
+ * Says what the change since a base is for one job, ending with `documents=` and `run=` lines a workflow reads.
+ *
+ * @category programs
+ */
 export const checkProfileCommand = Command.make(
   "profile",
   {
@@ -142,7 +160,11 @@ export const checkProfileCommand = Command.make(
     does: "Whether this branch's change needs the web job, and which file decided it"
   })
 )
-/** Runs every root law and no package task; accepts turbo's flags after `--`. */
+/**
+ * Runs every root law and no package task; accepts turbo's flags after `--`.
+ *
+ * @category programs
+ */
 export const checkLawsCommand = Command.make(
   "laws",
   {
@@ -160,7 +182,11 @@ export const checkLawsCommand = Command.make(
   ),
   example({ does: "Every law, as CI's laws job runs them" })
 )
-/** Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`. */
+/**
+ * Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`.
+ *
+ * @category programs
+ */
 export const checkPackagesCommand = Command.make(
   "packages",
   { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
@@ -172,7 +198,11 @@ export const checkPackagesCommand = Command.make(
   ),
   example({ does: "The package tasks, as CI's rest job runs them" })
 )
-/** Sets today's profile beside how each job ended on every merged pull request. */
+/**
+ * Sets today's profile beside how each job ended on every merged pull request.
+ *
+ * @category programs
+ */
 export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()).pipe(
   Command.withShortDescription(
     "Set today's change profile beside how each CI job ended on every merged pull request, and count what it would skip"
@@ -182,7 +212,11 @@ export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()
   ),
   example({ does: "Replays every merged pull request; about 2,000 requests to GitHub" })
 )
-/** Type-checks every package through turbo (`check` in each); accepts turbo's flags after `--`. */
+/**
+ * Type-checks every package through turbo (`check` in each); accepts turbo's flags after `--`.
+ *
+ * @category programs
+ */
 export const checkTypesCommand = Command.make(
   "types",
   { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
@@ -197,7 +231,11 @@ export const checkTypesCommand = Command.make(
     { words: "-- --filter=@beep/cli-help", does: "Type-checks one package" }
   ])
 )
-/** The models' proofs through turbo; `--nightly` adds the walks and every mutant, nothing replayed. */
+/**
+ * The models' proofs through turbo; `--nightly` adds the walks and every mutant, nothing replayed.
+ *
+ * @category programs
+ */
 export const checkProofsCommand = Command.make(
   "proofs",
   {
@@ -222,7 +260,11 @@ export const checkProofsCommand = Command.make(
     { words: "--nightly", does: "All of it with the walks and every mutant, nothing replayed, as the nightly" }
   ])
 )
-/** The commands for running a check or reading its last summary. */
+/**
+ * The commands for running a check or reading its last summary.
+ *
+ * @category programs
+ */
 export const checkCommand = Command.make("check").pipe(
   Command.withDescription("Run the check, a tier or a part of it, through turbo, or read how the last one ended"),
   example({ words: "--help", does: "Lists the ways to run the check" }),

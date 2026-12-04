@@ -13,7 +13,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
 
-/** The vocabulary category used in the tree and term details. */
+/**
+ * The vocabulary category used in the tree and term details.
+ *
+ * @category models
+ */
 export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty", "Scheme", "Concept"]).pipe(
   $I.annotate("TermKind", { description: "The vocabulary category used in the tree and term details." })
 )
@@ -24,7 +28,11 @@ export declare namespace TermKind {
   export type Encoded = "Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"
 }
 
-/** The directed predicate of an asserted vocabulary statement. */
+/**
+ * The directed predicate of an asserted vocabulary statement.
+ *
+ * @category models
+ */
 export const RelationKind = LiteralKit([
   "Parent",
   "Domain",
@@ -50,7 +58,11 @@ export declare namespace RelationKind {
     | "Datatype"
 }
 
-/** A directed statement from the current term to another identifier. */
+/**
+ * A directed statement from the current term to another identifier.
+ *
+ * @category models
+ */
 export class Relation extends S.Opaque<Relation, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: RelationKind.pipe(S.annotateKey({ description: "The asserted predicate." })),
@@ -58,14 +70,22 @@ export class Relation extends S.Opaque<Relation, { readonly brand: unique symbol
   }).pipe($I.annotate("Relation", { description: "A directed statement from the current term to another identifier." }))
 ) {}
 export declare namespace Relation {
-  /** Relation in the generated index. */
+  /**
+   * Relation in the generated index.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: RelationKind.Encoded
     readonly target: string
   }
 }
 
-/** A public vocabulary term with only its reader-facing fields. */
+/**
+ * A public vocabulary term with only its reader-facing fields.
+ *
+ * @category models
+ */
 export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "A qualified identifier used in term links." })),
@@ -91,7 +111,11 @@ export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
   static readonly isLocal = (term: Term): boolean => Str.startsWith(term.id, "inv:")
 }
 export declare namespace Term {
-  /** Term in the generated index. */
+  /**
+   * Term in the generated index.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly key: string
@@ -104,7 +128,11 @@ export declare namespace Term {
   }
 }
 
-/** A public read-only snapshot of the ERP vocabulary. */
+/**
+ * A public read-only snapshot of the ERP vocabulary.
+ *
+ * @category models
+ */
 export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.pipe(S.annotateKey({ description: "The version of the canonical vocabulary." })),
@@ -114,7 +142,11 @@ export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol
   }).pipe($I.annotate("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
 ) {}
 export declare namespace Taxonomy {
-  /** Taxonomy in the generated index. */
+  /**
+   * Taxonomy in the generated index.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly terms: ReadonlyArray<Term.Encoded>

@@ -12,10 +12,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A tier of the check: loop, ci or full
+ *
+ * **Details**
+ *
  * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
  * `full` (`bun run check:full`, before a release).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(

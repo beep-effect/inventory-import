@@ -80,9 +80,15 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
   })
 
 /**
+ * A write withheld after the page changed organization
+ *
+ * **Details**
+ *
  * A write was not sent: the person changed organization before it was, and it was made for the one they left. A typed
  * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
  * not a defect"): nothing broke, and the person is told what to do.
+ *
+ * @category errors
  */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>(
   $I.id("NotSentElsewhere")

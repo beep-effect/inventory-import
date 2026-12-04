@@ -11,7 +11,15 @@ import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A role change the person made on one row. */
+/**
+ * The role chosen for one person.
+ *
+ * **Details**
+ *
+ * A role change the person made on one row.
+ *
+ * @category models
+ */
 export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
   S.Struct({
     person: Person,

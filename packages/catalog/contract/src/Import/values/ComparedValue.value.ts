@@ -11,7 +11,11 @@ import { UnitCost } from "../../Item/values/UnitCost.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { CaseText, storedText } from "./CellExcerpt.value.ts"
 
-/** One value a review compares between the stored item and the file. */
+/**
+ * One value a review compares between the stored item and the file
+ *
+ * @category models
+ */
 export const ComparedValue = S.TaggedUnion({
   Empty: {},
   Yes: {},

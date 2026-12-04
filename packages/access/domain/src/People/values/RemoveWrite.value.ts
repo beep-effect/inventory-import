@@ -9,9 +9,13 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a removal wrote
+ *
+ * **Details**
+ *
  * What a removal wrote: the member removed, nothing because it would leave no admin, or nothing because they are gone.
  *
- * @category schemas
+ * @category models
  */
 export const RemoveWrite = S.TaggedUnion({ Removed: {}, LastAdmin: {}, Missing: {} }).pipe(
   $I.annotate("RemoveWrite", { description: "What a removal wrote" })

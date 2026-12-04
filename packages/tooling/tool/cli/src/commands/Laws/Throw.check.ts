@@ -75,9 +75,13 @@ const notRead = notReadOf(throwLeftOut)
 const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only-throw-error)$/)
 
 /**
+ * No `throw` statement is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws throw` finds: nothing, or a refusal and each `throw` statement; and what keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const ThrowFinding = S.TaggedUnion({
   ...statementFindings,

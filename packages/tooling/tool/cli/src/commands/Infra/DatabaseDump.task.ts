@@ -37,6 +37,10 @@ import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
 /**
+ * A dump of a stage's database that stopped
+ *
+ * **Details**
+ *
  * A dump that stopped: why, and what the owner does next.
  *
  * @category errors
@@ -78,9 +82,13 @@ const bytesOf = (line: string): number => utf8.encode(line).length
 const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/))
 
 /**
+ * A stage's database as the state store records it
+ *
+ * **Details**
+ *
  * What the state store's record of the database says, as far as a dump needs it. The record holds no secret.
  *
- * @category schemas
+ * @category models
  */
 export const DatabaseRecord = S.fromJsonString(
   S.Struct({
@@ -110,7 +118,7 @@ export declare namespace DatabaseRecord {
 /**
  * One table as SQLite lists it.
  *
- * @category schemas
+ * @category models
  */
 export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -135,9 +143,13 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
 ) {}
 
 /**
+ * The tables of a database as wrangler prints them
+ *
+ * **Details**
+ *
  * What `wrangler d1 execute --json` prints for the one statement that lists the tables.
  *
- * @category schemas
+ * @category models
  */
 export const TableListing = ListedTables.pipe(
   S.NonEmptyArray,
@@ -235,9 +247,13 @@ export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: 
   )
 
 /**
+ * A validated request for a database dump
+ *
+ * **Details**
+ *
  * A request for a dump, its stage's name checked.
  *
- * @category schemas
+ * @category models
  */
 export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
   S.Struct({

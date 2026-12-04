@@ -24,7 +24,11 @@ const list = Flag.Boolean("list").pipe(
 /** Every line goes to standard output, as the script printed it. */
 const said = (finding: PatchMutantsFinding) => Console.log(patchMutantsLine(finding))
 
-/** `mutants patches`. */
+/**
+ * `mutants patches`.
+ *
+ * @category programs
+ */
 export const patchMutantsCommand = Command.make("patches", { only, list }, (flags) => patchMutants(flags, said)).pipe(
   Command.withShortDescription(
     "Run the mutants of the patches to the prover (packages/patches), each one wrong reading in a copy of the package"

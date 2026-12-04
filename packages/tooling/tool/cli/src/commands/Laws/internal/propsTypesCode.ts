@@ -45,10 +45,14 @@ import type { UiComponent } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What is wrong with an exported component's props type
+ *
+ * **Details**
+ *
  * What is wrong with an exported component's props type: an inline type literal, another type written in place, a
  * type of another name, `<Component>Props` declared in another file, or a component with no name to give its type.
  *
- * @category schemas
+ * @category models
  */
 export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewhere", "Anonymous"]).pipe(
   $I.annotate("PropsFault", { description: "What is wrong with an exported component's props type" })
@@ -70,7 +74,11 @@ export declare namespace PropsFault {
   export type Encoded = "Inline" | "Written" | "Misnamed" | "Elsewhere" | "Anonymous"
 }
 
-/** One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written. */
+/**
+ * One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written.
+ *
+ * @category models
+ */
 export interface PropsTypesAt {
   readonly line: number
   readonly component: string

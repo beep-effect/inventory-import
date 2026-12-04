@@ -13,7 +13,11 @@ import * as S from "effect/Schema"
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`. */
+/**
+ * Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.
+ *
+ * @category models
+ */
 export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
   S.Struct({
     basis: S.String.pipe(S.annotateKey({ description: "The rule or the model behind the fix" })),

@@ -24,9 +24,13 @@ const PatchReason = S.Unknown.pipe(
 )
 
 /**
+ * A deliberate change to a vendored source file, with its reason
+ *
+ * **Details**
+ *
  * A deliberate change to a vendored source file. `reason` is read as written, so a record without one can be named.
  *
- * @category schemas
+ * @category models
  */
 export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique symbol }>($I.id("VendorPatch"))(
   { reason: PatchReason },
@@ -40,9 +44,13 @@ export declare namespace VendorPatch {
 }
 
 /**
+ * One vendored file and the hashes it is held to
+ *
+ * **Details**
+ *
  * One vendored file.
  *
- * @category schemas
+ * @category models
  */
 export class VendorFile extends S.Class<VendorFile, { readonly brand: unique symbol }>($I.id("VendorFile"))(
   {
@@ -70,9 +78,13 @@ export declare namespace VendorFile {
 }
 
 /**
+ * The repository, commit and folder a package was vendored from
+ *
+ * **Details**
+ *
  * Where a vendored package was copied from.
  *
- * @category schemas
+ * @category models
  */
 export class VendorSource extends S.Class<VendorSource, { readonly brand: unique symbol }>($I.id("VendorSource"))(
   {
@@ -94,9 +106,13 @@ export declare namespace VendorSource {
 }
 
 /**
+ * A vendored package's record: its source and each file's hashes
+ *
+ * **Details**
+ *
  * A whole `vendor.json`.
  *
- * @category schemas
+ * @category models
  */
 export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique symbol }>($I.id("VendorRecord"))(
   {
@@ -118,9 +134,13 @@ export declare namespace VendorRecord {
 }
 
 /**
+ * A package.json read for its export map alone
+ *
+ * **Details**
+ *
  * The export map of a `package.json`, kept as it is written so its key order can be compared.
  *
- * @category schemas
+ * @category models
  */
 export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique symbol }>()(
   S.Struct({

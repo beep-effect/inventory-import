@@ -53,20 +53,32 @@ import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 
-/** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
+/**
+ * One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code.
+ *
+ * @category models
+ */
 export interface CheckedPlace {
   readonly file: string
   readonly line: number
   readonly code: string
 }
 
-/** A file the checker could not read, and why. */
+/**
+ * A file the checker could not read, and why.
+ *
+ * @category models
+ */
 export interface CheckedUnread {
   readonly file: string
   readonly why: string
 }
 
-/** What the checker read: each place, and each file it could not read. */
+/**
+ * What the checker read: each place, and each file it could not read.
+ *
+ * @category models
+ */
 export interface CheckedRead {
   readonly places: ReadonlyArray<CheckedPlace>
   readonly unread: ReadonlyArray<CheckedUnread>

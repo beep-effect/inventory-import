@@ -66,7 +66,11 @@ const dimensionsBoxesFor = (words: WordsShape) =>
     )
   })
 
-/** The dimensions popover's boxes, each read as the import reads the cell */
+/**
+ * The dimensions popover's boxes, each read as the import reads the cell
+ *
+ * @category models
+ */
 export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
   dimensionsBoxesFor(englishWords).pipe(
     $I.annotate("DimensionsBoxes", {

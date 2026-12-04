@@ -82,11 +82,17 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
 ) {}
 
 /**
+ * A stored suggestion for something the fixed rules cannot settle; the person accepts or rejects it
+ *
+ * **Details**
+ *
  * A stored suggestion for something the fixed rules cannot settle: a name for a row with none (`name`), a category
  * for a row whose category is not on the list (`category`), or a file column for a field no heading matched
  * (`column`). A model or a rule made it and the guard in Suggest.ts checked it before it was stored. It never
  * applies itself: a name or a category becomes a proposal in `review` that the person accepts or rejects, and a
  * column is offered for the person to match.
+ *
+ * @category models
  */
 export const Suggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NameSuggestion, CategorySuggestion, ColumnSuggestion)
@@ -151,7 +157,11 @@ const NewColumnSuggestion = ColumnSuggestion.mapFields(Struct.omit(["id"])).pipe
   $I.annotate("NewColumnSuggestion", { description: "A file column suggested for a field, before it is stored" })
 )
 
-/** A suggestion before it is stored: everything but its id. */
+/**
+ * A suggestion before it is stored: everything but its id
+ *
+ * @category models
+ */
 export const NewSuggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NewNameSuggestion, NewCategorySuggestion, NewColumnSuggestion)
 ).pipe(

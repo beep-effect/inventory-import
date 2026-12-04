@@ -86,9 +86,13 @@ import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
+ * A package.json's name, workspace patterns and scripts
+ *
+ * **Details**
+ *
  * The parts of a `package.json` the derived configuration follows from.
  *
- * @category schemas
+ * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
   $I.id("ConfigSyncPackageManifest")
@@ -117,9 +121,13 @@ export declare namespace PackageManifest {
 }
 
 /**
+ * A tsconfig's file list and project references
+ *
+ * **Details**
+ *
  * The parts of a `tsconfig` file the references follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I.id("TsconfigFile"))(
   {
@@ -149,9 +157,13 @@ export declare namespace TsconfigFile {
 }
 
 /**
+ * The task names turbo.json defines
+ *
+ * **Details**
+ *
  * The parts of `turbo.json` the root scripts follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I.id("TurboFile"))(
   {
@@ -167,11 +179,15 @@ export declare namespace TurboFile {
 }
 
 /**
+ * An entry of syncpack's semverGroups: what it names and the range it holds
+ *
+ * **Details**
+ *
  * One entry of the `semverGroups` of `.syncpackrc.json`: the dependencies it names (a name, or a pattern with `*` and
  * `**`) and the range it holds them to, `""` for an exact version. syncpack gives a dependency the first entry that
  * names it.
  *
- * @category schemas
+ * @category models
  */
 export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I.id("SemverGroup"))(
   {
@@ -201,9 +217,13 @@ export declare namespace SemverGroup {
 }
 
 /**
+ * The semverGroups of .syncpackrc.json
+ *
+ * **Details**
+ *
  * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(
   {
@@ -223,10 +243,14 @@ export declare namespace SyncpackFile {
 }
 
 /**
+ * Two catalog dependencies written at one version, and why
+ *
+ * **Details**
+ *
  * Two dependencies of the root's catalog that are written at one version: `follows` at the version of `lead`, for the
  * reason `why` gives.
  *
- * @category schemas
+ * @category models
  */
 export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I.id("HeldTogether"))(
   {

@@ -33,7 +33,15 @@ const membershipKeys = {
   organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" }))
 }
 
-/** The two ways the seed gives an account a membership. */
+/**
+ * Link a seeded member or create one with a role
+ *
+ * **Details**
+ *
+ * The two ways the seed gives an account a membership.
+ *
+ * @category models
+ */
 export const MembershipAction = S.TaggedUnion({
   LinkExisting: membershipKeys,
   CreateMembership: {
@@ -67,7 +75,15 @@ export declare namespace MembershipAction {
   export type Encoded = LinkExisting.Encoded | CreateMembership.Encoded
 }
 
-/** A CLI membership row with an optional role. */
+/**
+ * The CLI's nullable-role membership row
+ *
+ * **Details**
+ *
+ * A CLI membership row with an optional role.
+ *
+ * @category models
+ */
 export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...membershipKeys,
@@ -87,7 +103,15 @@ export declare namespace SeededMembershipRow {
   }
 }
 
-/** Converts a CLI membership row to the action the seed will take. */
+/**
+ * A membership linked or created by the account seed
+ *
+ * **Details**
+ *
+ * Converts a CLI membership row to the action the seed will take.
+ *
+ * @category models
+ */
 export const SeededMembership = SeededMembershipRow.pipe(
   S.decodeTo(
     MembershipAction.pipe(S.toType),
@@ -116,7 +140,15 @@ export declare namespace SeededMembership {
   export type Encoded = SeededMembershipRow.Encoded
 }
 
-/** An account in the local seed and the memberships it receives. */
+/**
+ * A seeded sign-in account and its memberships
+ *
+ * **Details**
+ *
+ * An account in the local seed and the memberships it receives.
+ *
+ * @category models
+ */
 export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
   S.Struct({
     userId: UserId.pipe(S.annotateKey({ description: "The user the seed creates" })),
@@ -136,7 +168,15 @@ export declare namespace SeededAccount {
   }
 }
 
-/** The local seed in sign-in order. */
+/**
+ * The local test accounts in sign-in order
+ *
+ * **Details**
+ *
+ * The local seed in sign-in order.
+ *
+ * @category models
+ */
 export const SeedList = S.Array(SeededAccount).pipe(
   $I.annotate("SeedList", { description: "The local test accounts in sign-in order" })
 )

@@ -56,9 +56,13 @@ const permitted = (record: string): boolean => {
 }
 
 /**
+ * No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws private-paths` finds: nothing, or a refusal and each place one is. Never what was found.
  *
- * @category schemas
+ * @category models
  */
 export const PrivatePathsFinding = S.TaggedUnion({
   Clean: {},

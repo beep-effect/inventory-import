@@ -21,6 +21,10 @@ import { planFor } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A personal stage, which runs on a person's own machine and is never deployed
+ *
+ * **Details**
+ *
  * The stage is one of this app's, but it runs on a person's own machine and is never deployed.
  *
  * @category errors
@@ -53,6 +57,10 @@ export declare namespace StageNotDeployed {
 }
 
 /**
+ * The personal stage's stack, started by anything but `alchemy dev` for a dev_<user> stage
+ *
+ * **Details**
+ *
  * A personal stage's stack was started by something other than `alchemy dev` on a person's own machine: a deploy,
  * a plan or a destroy, or a stage that is not `dev_<user>`.
  *

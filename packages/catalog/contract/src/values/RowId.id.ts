@@ -12,7 +12,11 @@ import { $I } from "../internal/identity.ts"
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
 export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 
-/** The checked text shared by row ids and unbranded draft keys. */
+/**
+ * The checked text shared by row ids and unbranded draft keys.
+ *
+ * @category models
+ */
 export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(
   $I.annotate("RowIdText", { description: "The checked text shared by row ids and unbranded draft keys." })
 )
@@ -24,8 +28,14 @@ export declare namespace rowIdText {
 }
 
 /**
+ * One item of a file: its row's number, and its part when the row holds several
+ *
+ * **Details**
+ *
  * One item of a file, as the review, the saved decisions and the confirm name it: its row's number, and its part
  * when the row holds several items ("row-56", "row-8.2").
+ *
+ * @category models
  */
 export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
   S.brand("RowId"),

@@ -24,9 +24,13 @@ const description = (of: string) =>
   )
 
 /**
+ * One flag of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One flag of a command, declared on that command.
  *
- * @category schemas
+ * @category models
  */
 export class FlagHelp extends S.Opaque<FlagHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -49,9 +53,13 @@ export declare namespace FlagHelp {
 }
 
 /**
+ * One positional argument of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One positional argument of a command.
  *
- * @category schemas
+ * @category models
  */
 export class ArgumentHelp extends S.Opaque<ArgumentHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -74,9 +82,13 @@ export declare namespace ArgumentHelp {
 }
 
 /**
+ * One example of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One example of a command: a whole line a person can type, and what it does.
  *
- * @category schemas
+ * @category models
  */
 export class ExampleHelp extends S.Opaque<ExampleHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -93,9 +105,13 @@ export declare namespace ExampleHelp {
 }
 
 /**
+ * One command of a tree, as --help shows it
+ *
+ * **Details**
+ *
  * One command of a tree, the root and each group among them, in the order `--help` lists them.
  *
- * @category schemas
+ * @category models
  */
 export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -126,9 +142,13 @@ export declare namespace CommandHelp {
 }
 
 /**
+ * The help of one CLI, every command of it, as data
+ *
+ * **Details**
+ *
  * The help of one CLI: the words a person types to reach its root from the repository's root, and every command.
  *
- * @category schemas
+ * @category models
  */
 export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -149,10 +169,14 @@ export declare namespace HelpTree {
 }
 
 /**
+ * One example of a command, before its line is known
+ *
+ * **Details**
+ *
  * An example as a command's own file writes it: the words after the command's path, and what the line does. The door
  * and the path come from where the command is mounted (`withExamplesAt`).
  *
- * @category schemas
+ * @category models
  */
 export class CommandExample extends S.Opaque<CommandExample, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -169,7 +193,11 @@ export declare namespace CommandExample {
     readonly words: string
     readonly does: string
   }
-  /** What `CommandExample.make` takes: the words may be left out, for the bare command. */
+  /**
+   * What `CommandExample.make` takes: the words may be left out, for the bare command.
+   *
+   * @category models
+   */
   export interface Input {
     readonly words?: string
     readonly does: string
@@ -188,9 +216,13 @@ export const commandLine = (options: { readonly tree: HelpTree; readonly command
   A.join([options.tree.door, ...A.drop(options.command.path, 1)], " ")
 
 /**
+ * What a command's --help lacks, named by the line that reaches it
+ *
+ * **Details**
+ *
  * What a tree lacks: a command, a flag or an argument with no description, or a command with no example.
  *
- * @category schemas
+ * @category models
  */
 export const HelpGap = S.TaggedUnion({
   CommandDescription: { line: S.String },

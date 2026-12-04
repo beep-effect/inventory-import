@@ -12,7 +12,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Who made a suggestion: a language model, or a fixed rule. */
+/**
+ * Who suggested it: a language model, or a rule
+ *
+ * **Details**
+ *
+ * Who made a suggestion: a language model, or a fixed rule.
+ *
+ * @category models
+ */
 export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
   $I.annotate("SuggestionByKind", {
     description: "Who suggested it: a language model, or a rule"
@@ -45,7 +53,15 @@ class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique
   )
 ) {}
 
-/** Who made a suggestion: a model, named, or a rule. */
+/**
+ * Who suggested it: a model, named, or a rule
+ *
+ * **Details**
+ *
+ * Who made a suggestion: a model, named, or a rule.
+ *
+ * @category models
+ */
 export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
   $I.annotate("SuggestionBy", { description: "Who suggested it: a model, named, or a rule" }),
   S.toTaggedUnion("kind")

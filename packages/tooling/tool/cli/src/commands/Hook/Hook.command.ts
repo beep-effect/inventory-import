@@ -79,7 +79,11 @@ const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Re
   yield* edit.schemaIdiomHookSaid(payload)
 })
 
-/** `hook bash`. */
+/**
+ * `hook bash`.
+ *
+ * @category programs
+ */
 export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   Command.withShortDescription(
     "Before Bash: read Claude Code's payload on standard input and refuse, with exit 2, a pull request body without the footer, a push kept for Benjamin, or a root script that has left package.json, with the command to run instead. Says nothing otherwise"
@@ -93,7 +97,11 @@ export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   })
 )
 
-/** `hook defaults`. */
+/**
+ * `hook defaults`.
+ *
+ * @category programs
+ */
 export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("defaults")()).pipe(
   Command.withShortDescription(
     "After an edit: run the defaults law on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when it refuses"
@@ -104,7 +112,11 @@ export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("d
   example({ words: "< payload.json", does: "Runs the defaults law on the file a saved payload names" })
 )
 
-/** `hook shapes`. */
+/**
+ * `hook shapes`.
+ *
+ * @category programs
+ */
 export const hookShapesCommand = Command.make("shapes", {}, () => lawHook("shapes")()).pipe(
   Command.withShortDescription(
     "After an edit: run the dual and shape-rules laws, and unions:check for a new break, on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
@@ -115,7 +127,11 @@ export const hookShapesCommand = Command.make("shapes", {}, () => lawHook("shape
   example({ words: "< payload.json", does: "Runs the dual and shape-rules laws on the file a saved payload names" })
 )
 
-/** `hook idioms`. */
+/**
+ * `hook idioms`.
+ *
+ * @category programs
+ */
 export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idioms")()).pipe(
   Command.withShortDescription(
     "After an edit: run the idiom and failure laws on the code file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
@@ -126,7 +142,11 @@ export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idiom
   example({ words: "< payload.json", does: "Runs the idiom and failure laws on the file a saved payload names" })
 )
 
-/** `hook schema-idiom`. */
+/**
+ * `hook schema-idiom`.
+ *
+ * @category programs
+ */
 export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => schemaIdiomHook()).pipe(
   Command.withShortDescription(
     "After an edit: hint, once a session, a schema field whose name reads as a richer value than its schema decodes to. Always exits 0"
@@ -140,7 +160,11 @@ export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => sch
   })
 )
 
-/** The `hook` group. */
+/**
+ * The `hook` group.
+ *
+ * @category programs
+ */
 export const hookCommand = Command.make("hook").pipe(
   Command.withDescription("The checks Claude Code's hooks run around a tool call, as commands"),
   example({ words: "--help", does: "Lists the hooks" }),

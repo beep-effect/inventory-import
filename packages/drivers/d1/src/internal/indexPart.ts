@@ -13,7 +13,11 @@ import * as Str from "effect/String"
 import { IndexPart } from "../StoredTable.schema.ts"
 import { sqlText } from "./sqlText.ts"
 
-/** An index part's text, and the names of its table's columns. */
+/**
+ * An index part's text, and the names of its table's columns.
+ *
+ * @category models
+ */
 export interface PartIn {
   readonly text: string
   readonly columns: ReadonlyArray<string>

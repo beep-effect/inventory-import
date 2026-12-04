@@ -69,6 +69,10 @@ export const activityActionWord = (action: string): string => {
 }
 
 /**
+ * One line of the audit trail: who did what, in words a person can read
+ *
+ * **Details**
+ *
  * One line of the audit trail: who did what, in words a person can read. Written by the thing it records, in the same
  * batch; never by a request of its own. The one exception is the line of a confirm or take-back that died on our side
  * ("Import failed, nothing was written"): there is no batch left to write it in, so the import store writes it after,
@@ -78,7 +82,7 @@ export const activityActionWord = (action: string): string => {
  * reaches all six variants: `Activity.json`, the element of the audit trail, carries the same field marks and no
  * class pointer of its own.
  *
- * @category schemas
+ * @category models
  */
 export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   {
@@ -146,7 +150,11 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
 
 /** The audit line as encoded by the Activity read model. */
 export declare namespace Activity {
-  /** The audit entry carried by Confirm and Take Back write commands. */
+  /**
+   * The audit entry carried by Confirm and Take Back write commands.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string

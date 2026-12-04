@@ -33,10 +33,18 @@ export type AccessApiClient = HttpApiClient.Client<
   AnyEndpointError
 >
 
-/** What the access client is: the typed client for the identity, people and activity groups. */
+/**
+ * What the access client is: the typed client for the identity, people and activity groups.
+ *
+ * @category services
+ */
 export interface AccessClientShape extends AccessApiClient {}
 
-/** The access client, as the app's runtime provides it (from its one client for the whole API). */
+/**
+ * The access client, as the app's runtime provides it (from its one client for the whole API).
+ *
+ * @category services
+ */
 export class AccessClient extends Context.Service<AccessClient, AccessClientShape>()($I.id("AccessClient")) {}
 
 /** Reads, writes and the write retries against the access groups, as atoms on the app's one runtime. */

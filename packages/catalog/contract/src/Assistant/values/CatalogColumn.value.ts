@@ -49,7 +49,15 @@ export const valuesOnlyOnSelect = S.makeFilter(
   }
 )
 
-/** One column of a table as the assistant may use it: what it is called, what it holds and what it allows. */
+/**
+ * One column of a table as the assistant may use it
+ *
+ * **Details**
+ *
+ * One column of a table as the assistant may use it: what it is called, what it holds and what it allows.
+ *
+ * @category models
+ */
 export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ColumnId,

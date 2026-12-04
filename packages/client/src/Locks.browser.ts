@@ -20,7 +20,15 @@ import type * as Scope from "effect/Scope"
 
 import { $I } from "./internal/identity.ts"
 
-/** The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held. */
+/**
+ * A lock request the browser refused
+ *
+ * **Details**
+ *
+ * The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held.
+ *
+ * @category errors
+ */
 export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>($I.id("LockRefused"))(
   "LockRefused",
   {
@@ -38,7 +46,11 @@ export declare namespace LockRefused {
   }
 }
 
-/** What to ask the browser for: a lock's name, and how (`ifAvailable`, `mode`). */
+/**
+ * What to ask the browser for: a lock's name, and how (`ifAvailable`, `mode`).
+ *
+ * @category models
+ */
 export interface LockAsked {
   readonly locks: LockManager
   readonly name: string

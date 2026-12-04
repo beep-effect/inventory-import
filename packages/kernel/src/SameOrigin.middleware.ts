@@ -84,7 +84,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
 ) {}
 
 /**
- * What the cross-site rule reads from one request.
+ * What the cross-site rule reads from one request
  *
  * **Example** (A write from another site)
  *
@@ -97,7 +97,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
  * ) // false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class RequestSource extends S.Opaque<RequestSource, { readonly brand: unique symbol }>()(
   S.Struct({

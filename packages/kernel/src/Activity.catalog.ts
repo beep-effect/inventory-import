@@ -15,12 +15,28 @@ import type { WordsShape } from "@beep/locale/Words"
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The assignment or removal of a file column in a recorded match. */
+/**
+ * A column assigned or cleared by a match in an import
+ *
+ * **Details**
+ *
+ * The assignment or removal of a file column in a recorded match.
+ *
+ * @category models
+ */
 export const MatchPart = S.TaggedUnion({
   Assigned: { key: S.String, field: S.String, letter: S.String, heading: S.String, fileName: S.String },
   Cleared: { key: S.String, field: S.String, fileName: S.String }
 }).pipe($I.annotate("MatchPart", { description: "A column assigned or cleared by a match in an import" }))
-/** The number of earlier decisions a column match reversed, grouped by decision kind. */
+/**
+ * Decisions taken back by a match, counted by kind
+ *
+ * **Details**
+ *
+ * The number of earlier decisions a column match reversed, grouped by decision kind.
+ *
+ * @category models
+ */
 export const MatchCount = S.TaggedUnion({
   Accept: { count: S.Natural },
   Stored: { count: S.Natural },
@@ -106,7 +122,15 @@ const downloadFields = {
   rows: S.Natural
 }
 
-/** Facts stored with an audit event so each reader can see its details in their own language. */
+/**
+ * The recorded details of an action shown in Activity
+ *
+ * **Details**
+ *
+ * Facts stored with an audit event so each reader can see its details in their own language.
+ *
+ * @category models
+ */
 export const ActivityFact = S.TaggedUnion({
   Matched: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
   MatchedWithTakeBacks: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },

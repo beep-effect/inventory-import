@@ -31,7 +31,15 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What one use of a Promise is. */
+/**
+ * What use of a Promise appeared
+ *
+ * **Details**
+ *
+ * What one use of a Promise is.
+ *
+ * @category models
+ */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
 )
@@ -57,6 +65,11 @@ class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()
     ...useField
   }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
+/**
+ * One occurrence of a Promise use
+ *
+ * @category models
+ */
 export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
@@ -68,6 +81,11 @@ const PromiseRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
+/**
+ * The outcome of scanning a source file for Promise uses
+ *
+ * @category models
+ */
 export type { PromiseRead }
 
 /** Identifies whether the scanner read the file or stopped early. */

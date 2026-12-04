@@ -22,7 +22,15 @@ import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { previewPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
 
-/** One `NAME=value` line of an env file, read as its name and what follows the first `=`. */
+/**
+ * An env-file line's name and value
+ *
+ * **Details**
+ *
+ * One `NAME=value` line of an env file, read as its name and what follows the first `=`.
+ *
+ * @category models
+ */
 export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isPattern(/^[^=]*$/)).pipe(S.annotateKey({ description: "What is left of the first =" })),
@@ -43,10 +51,14 @@ export declare namespace EnvAssignment {
 }
 
 /**
+ * An env-file line read as its name and value
+ *
+ * **Details**
+ *
  * An env-file line, its surrounding whitespace removed, read as a name and a value. A line with no `=` is none; a
  * commented line keeps its `#` in its name, so it names no variable.
  *
- * @category schemas
+ * @category models
  */
 export const EnvLine = S.Trim.pipe(
   S.decodeTo(S.String.check(S.isPattern(/=/, { expected: "a NAME=value line" }))),
@@ -103,9 +115,13 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
 )
 
 /**
+ * A bare or quoted 1Password reference from an env file
+ *
+ * **Details**
+ *
  * An env-file reference, with only enclosing quotes removed; encoded bare where it can be, else in its quotes.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })

@@ -18,7 +18,15 @@ export const otlpPrefix = "/api/otlp"
 /** Where the page asks whether its telemetry is forwarded (`OtlpStatus`). */
 export const otlpStatusPath = `${otlpPrefix}/status`
 
-/** The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
+/**
+ * The OTLP signals the page posts
+ *
+ * **Details**
+ *
+ * The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`.
+ *
+ * @category models
+ */
 // literal-case: OTLP signal path segments.
 export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
   $I.annotate("OtlpSignal", {
@@ -38,7 +46,15 @@ export declare namespace OtlpSignal {
 /** Where the page posts one signal's batches. */
 export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal}` as const
 
-/** Whether the server forwards the browser's telemetry to a collector. */
+/**
+ * Whether the server forwards the browser's telemetry
+ *
+ * **Details**
+ *
+ * Whether the server forwards the browser's telemetry to a collector.
+ *
+ * @category models
+ */
 export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     on: S.Boolean.pipe(S.annotateKey({ description: "True when a collector is configured and batches are forwarded" }))

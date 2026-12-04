@@ -68,10 +68,14 @@ import {
 export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
 
 /**
+ * A commit's full hash
+ *
+ * **Details**
+ *
  * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
  *
  * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
- * @category schemas
+ * @category models
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
@@ -89,10 +93,14 @@ export declare namespace CommitSha {
 const originMain = "refs/remotes/origin/main"
 
 /**
+ * Which part of the version a release moves
+ *
+ * **Details**
+ *
  * Which part of the version a release moves: a major or a minor release cuts a new branch from `main`; a patch is
  * tagged on the release branch it is run on.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep release cut <kind>`)
 export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
@@ -131,9 +139,13 @@ export const next = (input: { readonly kind: ReleaseKind; readonly from: Version
   })
 
 /**
+ * The release made, or why none was
+ *
+ * **Details**
+ *
  * What `release` finds: the release it made, or why it made none.
  *
- * @category schemas
+ * @category models
  */
 export const ReleaseFinding = S.TaggedUnion({
   Released: {
@@ -391,12 +403,20 @@ export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding
   GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
 })
 
-/** The full check at the pre-write release gate. */
+/**
+ * The full check at the pre-write release gate.
+ *
+ * @category services
+ */
 export interface ReleaseCheckShape {
   readonly run: Effect.Effect<number, RepoError>
 }
 
-/** The check a release must pass on its source commit before anything is written. */
+/**
+ * The check a release must pass on its source commit before anything is written.
+ *
+ * @category services
+ */
 export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I.id("ReleaseCheck")) {
   /** Runs the full check from the repository root with both streams attached to the terminal. */
   static readonly layer = Layer.effect(
@@ -421,6 +441,10 @@ export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShap
 }
 
 /**
+ * A release that a guard stopped
+ *
+ * **Details**
+ *
  * A release that stopped, with the finding that says why. Each guard fails with one; `release` turns it into what it
  * prints, so nothing after a refused guard runs.
  *
@@ -817,9 +841,13 @@ export const release = Effect.fn("Release.release")(function* (
 })
 
 /**
+ * Whether a tag may deploy production
+ *
+ * **Details**
+ *
  * What `release verify` finds about a tag a deploy was started from: that it may deploy production, or why not.
  *
- * @category schemas
+ * @category models
  */
 export const TagFinding = S.TaggedUnion({
   MayDeploy: {

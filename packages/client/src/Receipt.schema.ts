@@ -12,9 +12,15 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A write a read can be asked to include, as a command's receipt names it
+ *
+ * **Details**
+ *
  * One write a command committed: the stream and its version after it. The library's `Receipt.commits` entry and its
  * `AtLeast` (node_modules/@alchemy.run/domain/src/Aggregate.ts, `Receipt`; Query.ts, `AtLeast`), by their shape: this
  * package holds no model.
+ *
+ * @category models
  */
 export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -43,10 +49,16 @@ export declare namespace Commit {
 }
 
 /**
+ * A model command's receipt, as far as the kit reads it
+ *
+ * **Details**
+ *
  * What the kit reads of a command's answer: every write it committed. A command an aggregate decides commits one; a
  * decision across instances, one per instance it read. The answer an Api client is given carries no events
  * (node_modules/@alchemy.run/domain/src/Command.ts, the command's `success`): a write that recorded nothing is known by
  * its version, which is the one its stream already had.
+ *
+ * @category models
  */
 export class Committed extends S.Opaque<Committed, { readonly brand: unique symbol }>()(
   S.Struct({

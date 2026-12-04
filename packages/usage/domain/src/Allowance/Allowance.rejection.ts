@@ -12,6 +12,8 @@ import * as Domain from "@alchemy.run/domain"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * No allowance with this id is in the person's organization
+ *
  * **Details**
  *
  * No allowance with this id is in the person's organization: a take from another organization's allowance, or a read
@@ -19,8 +21,7 @@ import { $I } from "../internal/identity.ts"
  * site's Worker always names the actor's own organization, so only a bug there reaches this, and it has no sentence of
  * its own: with no `reason`, `sayError` says it in its words for an error that carries none.
  *
- * @category rejections
- * @since 0.0.0
+ * @category errors
  */
 export class AllowanceNotFound extends Domain.Rejection(
   "AllowanceNotFound",

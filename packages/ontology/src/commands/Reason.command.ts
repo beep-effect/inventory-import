@@ -39,7 +39,7 @@ export const runReason = Effect.fn("ontology.runReason")(function* (): Effect.fn
 /**
  * `reason`.
  *
- * @category commands
+ * @category programs
  */
 export const reasonCommand = Command.make("reason", {}, () => runReason()).pipe(
   Command.withDescription("Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT"),

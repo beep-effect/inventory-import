@@ -18,7 +18,15 @@ const TraceSamplingRate = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 })
 
 const defaultRate = 1
 
-/** A trace rate setting, including GitHub's empty string for an unset variable. */
+/**
+ * The configured trace sampling rate, defaulted when empty
+ *
+ * **Details**
+ *
+ * A trace rate setting, including GitHub's empty string for an unset variable.
+ *
+ * @category models
+ */
 export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
   S.decodeTo(
     TraceSamplingRate,

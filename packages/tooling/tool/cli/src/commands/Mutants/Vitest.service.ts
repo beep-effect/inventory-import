@@ -52,9 +52,23 @@ const VitestAnswer = S.TaggedUnion({
 }).pipe($I.annotate("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
 
 type VitestAnswer = typeof VitestAnswer.Type
-export type { VitestRun, VitestAnswer }
+export type { /**
+ * The tests and settings of a run in a copy
+ *
+ * @category models
+ */
+VitestRun, /**
+ * Whether Vitest timed out or completed, with its evidence
+ *
+ * @category models
+ */
+VitestAnswer }
 
-/** What vitest, started in a copy, does. */
+/**
+ * What vitest, started in a copy, does.
+ *
+ * @category services
+ */
 export interface VitestShape {
   /** Whether vitest is there to be started; its path from the root when it is not. */
   readonly missing: Effect.Effect<O.Option<string>, RepoError>

@@ -15,28 +15,48 @@ import * as Str from "effect/String"
 import { readIdentity, readIdentityFile } from "./identityCode.ts"
 import type { Declaration, Given, IdentityFinding, PackageOf } from "./identityModels.ts"
 
-/** One file of a package's `src`: its path from the root and its text. */
+/**
+ * One file of a package's `src`: its path from the root and its text.
+ *
+ * @category models
+ */
 export interface SourceFile {
   readonly file: string
   readonly source: string
 }
 
-/** A finding with its file. */
+/**
+ * A finding with its file.
+ *
+ * @category models
+ */
 export interface FiledFinding extends IdentityFinding {
   readonly file: string
 }
 
-/** A declaration with its file. */
+/**
+ * A declaration with its file.
+ *
+ * @category models
+ */
 export interface FiledDeclaration extends Declaration {
   readonly file: string
 }
 
-/** A name with its file. */
+/**
+ * A name with its file.
+ *
+ * @category models
+ */
 export interface FiledName extends Given {
   readonly file: string
 }
 
-/** What the law finds in one package. */
+/**
+ * What the law finds in one package.
+ *
+ * @category models
+ */
 export interface PackageRead {
   readonly findings: ReadonlyArray<FiledFinding>
   readonly declarations: ReadonlyArray<FiledDeclaration>

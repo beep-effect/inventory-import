@@ -85,6 +85,11 @@ const changeInsertFields = {
   decidedByName: S.OptionFromNullOr(S.String)
 }
 
+/**
+ * One value a confirm writes that differs from the file
+ *
+ * @category models
+ */
 export const ChangeInsert = S.Union([
   S.Struct({ ...currentChange, ...changeInsertFields }),
   S.Struct({ ...previousChange, ...changeInsertFields })

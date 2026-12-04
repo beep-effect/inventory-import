@@ -12,9 +12,13 @@ import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 /**
+ * Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up
+ *
+ * **Details**
+ *
  * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
- * @category schemas
+ * @category models
  */
 export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
   $I.annotate("BetterAuthOperation", {
@@ -40,9 +44,13 @@ export declare namespace BetterAuthOperation {
 }
 
 /**
+ * The signing secret is missing or shorter than the required minimum length
+ *
+ * **Details**
+ *
  * What is wrong with the sign-in secret in production: not set, or shorter than the signing minimum.
  *
- * @category schemas
+ * @category models
  */
 export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
   $I.annotate("BetterAuthConfigProblem", {
@@ -67,6 +75,10 @@ export declare namespace BetterAuthConfigProblem {
 }
 
 /**
+ * A call into Better Auth failed
+ *
+ * **Details**
+ *
  * A call into Better Auth threw or rejected. `operation` names which; `cause` keeps what it threw, for the log. A host
  * ends it as a server error: nothing a person sent can cause it.
  *
@@ -104,6 +116,10 @@ export declare namespace BetterAuthError {
 }
 
 /**
+ * The sign-in secret is missing or too short in production
+ *
+ * **Details**
+ *
  * The settings cannot sign sessions safely: in production the secret is missing or shorter than the signing minimum.
  * Sessions signed with a guessable key could be forged, so the service does not start.
  *
@@ -146,6 +162,10 @@ export declare namespace BetterAuthConfigError {
 }
 
 /**
+ * Something the Better Auth driver relies on did not hold: a defect
+ *
+ * **Details**
+ *
  * Something the driver relies on did not hold: the options it gave Better Auth did not read back, or a Worker's request
  * was not a web request. A broken invariant, so a defect, never a refusal a person reads (`docs/standards/errors.md`,
  * "A failure is a defect only where right code or a good deploy rules it out"). Where the kernel's `Invariant` is out

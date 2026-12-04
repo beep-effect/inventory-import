@@ -63,10 +63,14 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What is wrong with an exported name of an atoms file
+ *
+ * **Details**
+ *
  * What is wrong with an exported name: a keyed atom that does not end in `Of`, a scoped one that does not end in
  * `Scope`, or a name that ends in `Atom`.
  *
- * @category schemas
+ * @category models
  */
 export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
   $I.annotate("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
@@ -85,9 +89,13 @@ export declare namespace AtomNameFault {
 }
 
 /**
+ * One exported name of an atoms file that breaks the rule
+ *
+ * **Details**
+ *
  * One exported name that breaks the rule: where, what it is called, what is wrong, and the name to write instead.
  *
- * @category schemas
+ * @category models
  */
 export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -128,10 +136,14 @@ const scopedModule = "@effect/atom-react/ScopedAtom"
 const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"]
 
 /**
+ * How an exported value of an atoms file is made, as the law reads it
+ *
+ * **Details**
+ *
  * How a value is made, as far as this law reads it: by `perKey` or `Atom.family`, by the scoped constructor, or
  * otherwise.
  *
- * @category schemas
+ * @category models
  */
 export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
   $I.annotate("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })

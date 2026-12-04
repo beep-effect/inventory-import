@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { ViewFilter } from "./ViewFilter.value.ts"
 
-/** Which filters an undo puts back, read from the stored patch (`Patch.value.ts`). */
+/**
+ * Which filters an undo operation restores
+ *
+ * **Details**
+ *
+ * Which filters an undo puts back, read from the stored patch (`Patch.value.ts`).
+ *
+ * @category models
+ */
 export const FilterRestore = S.TaggedUnion({
   None: {},
   Column: { column: S.String, filters: S.Array(ViewFilter) },

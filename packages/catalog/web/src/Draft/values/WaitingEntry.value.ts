@@ -14,9 +14,15 @@ import { StoredSeveral } from "./StoredSeveral.value.ts"
 import { StoredSide } from "./StoredSide.value.ts"
 
 /**
+ * One import's waiting rows as this browser keeps them, current and older forms
+ *
+ * **Details**
+ *
  * One import's waiting rows as this browser keeps them: what waits (`waits`), the lines, and what was left over
  * (`rows`, `beside`, `theirs`). Read too as an older page of the app kept them: what waited in `rows`, with one revision
  * for all of them or one each (`madeOn`), the values seen apart, and the rows on hold (`held`).
+ *
+ * @category models
  */
 export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: unique symbol }>()(
   S.Struct({

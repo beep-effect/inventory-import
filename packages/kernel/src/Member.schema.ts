@@ -80,10 +80,45 @@ export declare namespace MemberKeyOrEmpty {
 /**
  * True when two pages' members are the same: both nobody, or the same member of the same organization.
  *
- * @category equivalence
+ * @category predicates
  */
 export const sameMemberKey: {
+  /**
+   * Data-last. Compare the supplied member key with other page keys.
+   *
+   * **Example** (Compare against a signed-out page)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { MemberKey, sameMemberKey } from "@inventory/kernel/Member"
+   *
+   * const matchesSignedOut = sameMemberKey(O.none())
+   *
+   * matchesSignedOut(O.none())
+   * // => true
+   * matchesSignedOut(O.some(MemberKey.make("mem_dana/org_prairie")))
+   * // => false
+   * ```
+   */
   (that: O.Option<MemberKey>): (self: O.Option<MemberKey>) => boolean
+  /**
+   * Data-first. Compare both pages' keys at once.
+   *
+   * **Example** (Distinguish the same person in two organizations)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { MemberKey, sameMemberKey } from "@inventory/kernel/Member"
+   *
+   * const prairie = O.some(MemberKey.make("mem_dana/org_prairie"))
+   * const valley = O.some(MemberKey.make("mem_dana/org_valley"))
+   *
+   * sameMemberKey(prairie, valley)
+   * // => false
+   * ```
+   */
   (self: O.Option<MemberKey>, that: O.Option<MemberKey>): boolean
 } = dual(2, S.toEquivalence(S.Option(MemberKey)))
 
@@ -99,10 +134,10 @@ export const sameMemberKey: {
  *
  * **Example** (May this member write?)
  *
- * ```ts broken
+ * ```ts
  * import { Member } from "@inventory/kernel/Member"
  *
- * Member.allows(member, "editor")
+ * Member.allows({ role: "editor" }, "editor") // => true
  * ```
  *
  * @category schemas
@@ -150,7 +185,35 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
 ) {
   /** True when the member's role is at least `minimum` (`hasRole` on their role). */
   static readonly allows: {
+    /**
+     * Data-first. Compare the member's role with the minimum.
+     *
+     * **Example** (Refuse access above the current role)
+     *
+     * ```ts
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * Member.allows({ role: "viewer" }, "editor")
+     * // => false
+     * ```
+     */
     (member: Pick<Member, "role">, minimum: Role): boolean
+    /**
+     * Data-last. Reuse the same minimum for several role checks.
+     *
+     * **Example** (Reuse the minimum required to edit)
+     *
+     * ```ts
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const canEdit = Member.allows("editor")
+     *
+     * canEdit({ role: "admin" })
+     * // => true
+     * canEdit({ role: "viewer" })
+     * // => false
+     * ```
+     */
     (minimum: Role): (member: Pick<Member, "role">) => boolean
   } = dual(2, (member: Pick<Member, "role">, minimum: Role): boolean => hasRole(member.role, minimum))
 

@@ -35,10 +35,12 @@ const bigintColumn = customType<{ readonly data: number; readonly driverData: nu
  *
  * **Example** (Better Auth's session expiry)
  *
- * ```ts broken
+ * ```ts
+ * import { sqliteTable } from "drizzle-orm/sqlite-core"
  * import { date } from "@beep/d1/DrizzleColumn"
  *
- * export const session = sqliteTable("session", { expiresAt: date("expiresAt").notNull() })
+ * const session = sqliteTable("session", { expiresAt: date("expiresAt").notNull() })
+ * session.expiresAt.mapToDriverValue("2026-11-22T10:00:00.000Z") // => "2026-11-22T10:00:00.000Z"
  * ```
  *
  * @category rules

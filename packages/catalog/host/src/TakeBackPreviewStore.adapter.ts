@@ -26,7 +26,6 @@ import { takeBackOf } from "./internal/importTakeBack.ts"
  * `TakeBackPreviewStore` on D1, over the same parts `ImportStoreD1` is built of.
  *
  * @category layers
- * @since 0.0.0
  */
 export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, SqlClient.SqlClient | D1> = Layer.effect(
   TakeBackPreviewStore,

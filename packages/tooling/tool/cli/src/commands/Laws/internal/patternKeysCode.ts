@@ -31,10 +31,14 @@ import { KindKey, Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
 import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
 
 /**
+ * What a pattern key is to the registry of kinds
+ *
+ * **Details**
+ *
  * What a key written as a pattern is to the registry: the maker's key for a kind the layer opens, a kind the layer
  * opens with another target, or no kind the layer opens (an unknown kind, a closed one, a folder under a pattern).
  *
- * @category schemas
+ * @category models
  */
 export const PatternReading = S.TaggedUnion({
   Opened: { kind: S.String.pipe(S.annotateKey({ description: "The kind the key opens" })) },
@@ -113,12 +117,16 @@ export const readPatternKey = ({
   )
 
 /**
+ * An export key of a UI package that names one file and is kept by a decision
+ *
+ * **Details**
+ *
  * A key a UI package keeps although it names one file and opens no kind, by the decision that names it: the kit's
  * stylesheets and its test helper, catalog-web's test fixtures, and review's fixtures (2026-11-29, the kit's house
  * files get pattern keys, the vendored files stay). The key and its target are both held: a key re-pointed is no
  * longer the exception.
  *
- * @category schemas
+ * @category models
  */
 export class PatternKeysException extends S.Opaque<PatternKeysException, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -196,10 +204,14 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
 ]
 
 /**
+ * Why a UI package's export key is kept: package.json, a named exception, vendored, or an opened kind
+ *
+ * **Details**
+ *
  * Why a key is kept: `./package.json`, a named exception, a key into the kit's vendored folders, the pattern key of a
  * kind the layer opens, or a `null` that closes an `internal/` folder.
  *
- * @category schemas
+ * @category models
  */
 export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opened", "Denied"]).pipe(
   $I.annotate("KeptAs", {
@@ -220,9 +232,9 @@ export declare namespace KeptAs {
 }
 
 /**
- * What one export key of a UI package is to the law.
+ * What one export key of a UI package is to the law
  *
- * @category schemas
+ * @category models
  */
 export const KeyReading = S.TaggedUnion({
   Kept: { as: KeptAs.pipe(S.annotateKey({ description: "Why it is kept" })) },

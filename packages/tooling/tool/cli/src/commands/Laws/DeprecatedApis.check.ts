@@ -129,6 +129,11 @@ const UnmatchedLog = S.String.pipe(
   })
 )
 const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
+/**
+ * No deprecated API is used, or each use, or why that could not be told
+ *
+ * @category models
+ */
 export const DeprecatedApisFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},

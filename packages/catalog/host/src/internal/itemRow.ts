@@ -59,8 +59,14 @@ const GeneratedRow = S.declare<RowValues>(S.is(StoredColumns), {
 })
 
 /**
+ * An item row as SQLite stores it
+ *
+ * **Details**
+ *
  * An item as SQLite stores it, decoded by both item readers. The compatibility reader accepts the stored columns
  * independently. Generation projects a valid Stocking case to the two columns the table checks together.
+ *
+ * @category models
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
   StoredColumns.pipe(
@@ -90,8 +96,14 @@ export const storedItem = (row: ItemRow): StoredItem => {
 }
 
 /**
+ * An item row read as the item it holds
+ *
+ * **Details**
+ *
  * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
  * written by their own insert and edit schemas, so this codec does not encode.
+ *
+ * @category models
  */
 export const StoredItemFromRow = ItemRow.pipe(
   S.decodeTo(S.toType(StoredItem), {

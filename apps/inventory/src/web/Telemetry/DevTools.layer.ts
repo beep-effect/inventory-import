@@ -26,6 +26,8 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
  * production. The browser's one runtime (`appRuntime`) merges it; never build a second runtime with it,
  * or DevTools gets a second connection. Switched on with nothing listening, the runtime waits at most one second when it starts, then
  * keeps trying once a second in the background; it never fails a request.
+ *
+ * @category layers
  */
 export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
   Effect.map(BrowserSettings, (settings) =>

@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
-/** A refusal put on a box by its path: the shape a definition's mapped failure is read into. */
+/**
+ * A refusal put on a box by its path
+ *
+ * **Details**
+ *
+ * A refusal put on a box by its path: the shape a definition's mapped failure is read into.
+ *
+ * @category models
+ */
 export class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly brand: unique symbol }>()(
   S.Struct({
     path: S.String.pipe(S.annotateKey({ description: "The box's path" })),

@@ -74,9 +74,15 @@ const over = S.Record(RowKey, RowDecision.pipe(S.OptionFromNullOr, S.Array, S.ch
   })
 
 /**
+ * A save of decisions: the revision of the draft they were made on, the rows whose decision is new or different, and the rows whose decision was taken back
+ *
+ * **Details**
+ *
  * What a save sends: the decisions made since the last save, and the revision of the draft they were made on. The
  * difference only, so two screens deciding different rows do not collide; what they were made on, so a decision made
  * before a column it rests on was matched again is not applied; and for rows that waited, what they may be written over.
+ *
+ * @category models
  */
 export class SaveRequest extends S.Opaque<SaveRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -103,11 +109,17 @@ export declare namespace SaveRequest {
 }
 
 /**
+ * A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)
+ *
+ * **Details**
+ *
  * What a confirm sends: the press's own id, the import's last change its screen had received and the digest of what
  * it was shown (`ImportView.press`), which the server names in the command it sends the catalog's model; and, for the
  * write that stays on D1 until the model writes the items, the revision of the draft its screen shows and the person's
  * own decisions that screen holds and the server has not been sent yet, with the revision those were made on. Never
  * anybody else's decision, and never one the screen did not show.
+ *
+ * @category models
  */
 export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: unique symbol }>()(
   S.Struct({

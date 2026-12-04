@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
 
-/** The identity of an outstanding request and the time it started. */
+/**
+ * The marker for one outstanding request
+ *
+ * **Details**
+ *
+ * The identity of an outstanding request and the time it started.
+ *
+ * @category models
+ */
 export class Out extends S.Opaque<Out, { readonly brand: unique symbol }>()(
   S.Struct({
     at: S.DateTimeUtc.annotateKey({ description: "When the request started" })

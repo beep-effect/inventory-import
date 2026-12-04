@@ -63,9 +63,15 @@ const storedFlag = S.optionalKey(
 )
 
 /**
+ * What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced
+ *
+ * **Details**
+ *
  * A row's decision as it is stored and sent, the flags a draft has always held: left out, kept over
  * another row with the same SKU, proposals accepted or undone by field, values typed by field, and, for a row whose
  * SKU is stored with other values, whether the stored item stays or the file's row replaces it.
+ *
+ * @category models
  */
 export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -260,6 +266,8 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  * **Details**
  *
  * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
+ *
+ * @category models
  */
 export const RowDecision = RowDecisionFlags.pipe(
   S.decodeTo(

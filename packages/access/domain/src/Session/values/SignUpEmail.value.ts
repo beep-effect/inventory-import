@@ -8,7 +8,15 @@ import { Email } from "@beep/schema/Email"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The normalized email key used to decide account admission. */
+/**
+ * An email compared for sign-up, with edges dropped and case folded
+ *
+ * **Details**
+ *
+ * The normalized email key used to decide account admission.
+ *
+ * @category models
+ */
 export const SignUpEmail = Email.pipe(
   $I.annotate("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" })
 )

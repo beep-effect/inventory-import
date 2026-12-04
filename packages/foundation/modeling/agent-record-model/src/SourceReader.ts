@@ -17,6 +17,10 @@ import { Cursor, Source } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One file of a source, and where its last capture ended
+ *
+ * **Details**
+ *
  * One file of a source, and where the last capture of it ended, if it was captured before.
  *
  * @category models
@@ -42,6 +46,10 @@ export declare namespace ReadRequest {
 }
 
 /**
+ * New bytes of a file
+ *
+ * **Details**
+ *
  * New bytes of a file, as the harness wrote them, and the part of the file they are.
  *
  * @category models
@@ -62,6 +70,10 @@ export declare namespace Chunk {
 }
 
 /**
+ * The files of a source that belong to an enrolled repository
+ *
+ * **Details**
+ *
  * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
  * repository of. Those are left out and counted, never guessed.
  *

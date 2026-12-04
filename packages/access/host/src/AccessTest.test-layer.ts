@@ -62,6 +62,8 @@ const memberForHeader = Effect.fnUntraced(function* ({
  * The test implementation of the `Identity` middleware: resolves the member named by the header. Marked pure, so a
  * production bundle, which never provides it, leaves it out. Every span and log line inside the request carries the
  * actor's and organization's ids (never a name), as with the session identity.
+ *
+ * @category layers
  */
 export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
   Identity,
@@ -95,6 +97,8 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
  * (the usage model the site's Worker runs in memory, the forwarding route's check of a live read's address): the
  * member the header names, or `defaultMemberId` with none, as the directory gives them, trusted for a minute. Marked
  * pure, so a production bundle, which never provides it, leaves it out. The Worker is given `SessionLookupLive`.
+ *
+ * @category layers
  */
 export const HeaderSessions = /* @__PURE__ */ Layer.effect(
   SessionLookup,

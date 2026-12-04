@@ -12,7 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { FixSource } from "./FixSource.value.ts"
 
-/** Who took a step of the run: the reader, a rule or a model. */
+/**
+ * Who took a step of the run: the reader, a rule or a model
+ *
+ * @category models
+ */
 export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
   $I.annotate("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
 )
@@ -24,7 +28,11 @@ export declare namespace ActivitySource {
   export type Encoded = "Read" | "Rule" | "Model"
 }
 
-/** A step of the run, for the Activity drawer. */
+/**
+ * A step of the run, for the Activity drawer.
+ *
+ * @category models
+ */
 export class ActivityStep extends S.Opaque<ActivityStep, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The step's id" })),

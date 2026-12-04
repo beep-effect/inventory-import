@@ -74,9 +74,13 @@ const silences = (rules: ReadonlyArray<string>) =>
   A.isReadonlyArrayEmpty(rules) || A.some(rules, Str.endsWith("only-export-components"))
 
 /**
+ * Every file of screens exports components only, or a refusal and each place one does not
+ *
+ * **Details**
+ *
  * What `laws fast-refresh` finds.
  *
- * @category schemas
+ * @category models
  */
 export const FastRefreshFinding = S.TaggedUnion({
   Clean: {},

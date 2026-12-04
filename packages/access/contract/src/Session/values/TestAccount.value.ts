@@ -13,9 +13,13 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
 import { Membership } from "./Membership.value.ts"
 
 /**
+ * A local test account: written by `bun run dev`, never in a deployed database.
+ *
+ * **Details**
+ *
  * A seeded test account the sign-in page offers in one click: who it is, and where it belongs as what.
  *
- * @category schemas
+ * @category models
  */
 export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
   S.Struct({

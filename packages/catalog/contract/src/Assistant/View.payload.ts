@@ -18,7 +18,15 @@ import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 // The limit is checked after the trim, so the document's own `maxLength` cannot state it: the sentence does.
 const promptDescription = `What the person wants to see, in their words. Spaces around it are dropped; what is left is 1 to ${maxPrompt} characters`
 
-/** What the screen sends: the person's request and the table's columns, which every answer is checked against. */
+/**
+ * A request for a view of a table, with the table's columns
+ *
+ * **Details**
+ *
+ * What the screen sends: the person's request and the table's columns, which every answer is checked against.
+ *
+ * @category models
+ */
 export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     prompt: S.Trim.check(S.isNonEmpty(), S.isMaxLength(maxPrompt))

@@ -31,8 +31,14 @@ export const maxStagedRows = 50000
 export const maxPart = 9_999
 
 /**
+ * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the review needs
+ *
+ * **Details**
+ *
  * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the
  * review needs. Nothing in it is an item yet.
+ *
+ * @category models
  */
 export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
   S.Struct({

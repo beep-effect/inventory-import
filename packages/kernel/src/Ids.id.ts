@@ -28,7 +28,7 @@ const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
  * OrganizationId.make("org_prairie")
  * ```
  *
- * @category ids
+ * @category models
  */
 export const OrganizationId = IdText.pipe(
   S.brand("OrganizationId"),
@@ -56,7 +56,7 @@ export declare namespace OrganizationId {
 /**
  * A person within one organization. People are told apart by this id, never by name.
  *
- * @category ids
+ * @category models
  */
 export const MemberId = IdText.pipe(
   S.brand("MemberId"),
@@ -82,10 +82,14 @@ export declare namespace MemberId {
 }
 
 /**
+ * A sign-in account: who signed in, before an organization is chosen
+ *
+ * **Details**
+ *
  * A sign-in account: who signed in, before an organization is chosen. One account is a member of several
  * organizations.
  *
- * @category ids
+ * @category models
  */
 export const UserId = IdText.pipe(
   S.brand("UserId"),
@@ -109,9 +113,13 @@ export declare namespace UserId {
 }
 
 /**
+ * The id of one audit-trail row
+ *
+ * **Details**
+ *
  * The id of one audit-trail row: a UUID made on insert, never supplied by a request.
  *
- * @category ids
+ * @category models
  */
 export const ActivityId = S.String.check(S.isUUID()).pipe(
   S.brand("ActivityId"),
@@ -135,11 +143,15 @@ export declare namespace ActivityId {
 }
 
 /**
+ * A UUID the browser makes once per action a person takes. A request repeated with the same id writes nothing new.
+ *
+ * **Details**
+ *
  * The key the browser makes once for each thing a person does (one click of a write button, one Confirm). Sent again
  * on a retry or a double submit, it names the same write, so the server answers with what is stored instead of
  * writing a second copy.
  *
- * @category ids
+ * @category models
  */
 export const RequestId = S.String.check(S.isUUID()).pipe(
   S.brand("RequestId"),
@@ -166,11 +178,15 @@ export declare namespace RequestId {
 }
 
 /**
+ * The trace id of a request, the reference a person quotes for a failure on our side
+ *
+ * **Details**
+ *
  * The trace id of a request: 32 lowercase hex digits, as Effect makes one for every request (`Tracer.ts`, a native
  * span's `traceId` is `Hex.random(32)`) and as a W3C `traceparent` carries one. It is the reference a person quotes
  * for a failure on our side: every log line of the request carries it, and with telemetry on it opens the trace.
  *
- * @category ids
+ * @category models
  */
 export const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
   S.brand("TraceId"),

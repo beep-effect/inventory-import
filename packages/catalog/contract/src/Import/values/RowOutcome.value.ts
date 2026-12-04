@@ -131,8 +131,14 @@ class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbo
 ) {}
 
 /**
+ * What the confirms did with one row of the file
+ *
+ * **Details**
+ *
  * What the confirms did with one row of the file, by `outcome`. Only a row that was already there or not imported
  * has a reason, and only one that was not imported says who decided. Branch with `RowOutcome.match`.
+ *
+ * @category models
  */
 export const RowOutcome = OutcomeKind.mapMembers(() =>
   Tuple.make(RowCreated, RowUpdated, RowAlready, RowNotImported, RowTakenBack)
@@ -152,7 +158,11 @@ export type RowOutcome = typeof RowOutcome.Type
 /** `RowOutcome` on the wire. */
 export declare namespace RowOutcome {
   export type Encoded = Created.Encoded | Updated.Encoded | Already.Encoded | NotImported.Encoded | TakenBack.Encoded
-  /** What every outcome says of its row. */
+  /**
+   * What every outcome says of its row.
+   *
+   * @category models
+   */
   export interface Row {
     readonly rowNumber: number
     readonly part?: number

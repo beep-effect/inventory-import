@@ -35,10 +35,16 @@ export const listsWithinTheirTotals = S.makeFilter(
 )
 
 /**
+ * What taking the import back would do now
+ *
+ * **Details**
+ *
  * Whether the import can be taken back, and what that would do, worked out from what is stored. A take-back removes
  * the items of the confirms still in force that nobody has changed since (`removable`) and puts back the stored items
  * they replaced that nobody has changed since (`restorable`); an item someone changed is kept, and named. When every
  * such item has changed, nothing can be taken back, and the screen says so.
+ *
+ * @category models
  */
 export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: unique symbol }>()(
   S.Struct({

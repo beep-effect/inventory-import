@@ -12,7 +12,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
 
-/** What a retry does with a held act. */
+/**
+ * Keep the act held, drop it, or send it again
+ *
+ * **Details**
+ *
+ * What a retry does with a held act.
+ *
+ * @category models
+ */
 export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).pipe(
   $I.annotate("RetryKind", {
     description: "Keep the act held, drop it, or send it again"
@@ -23,7 +31,15 @@ export declare namespace RetryKind {
   export type Encoded = "Hold" | "Drop" | "Send"
 }
 
-/** The newer read does not yet say what happened to the act's targets: it stays held. */
+/**
+ * The act stays held
+ *
+ * **Details**
+ *
+ * The newer read does not yet say what happened to the act's targets: it stays held.
+ *
+ * @category models
+ */
 export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(RetryKind.Enum.Hold) }).pipe($I.annotate("RetryHold", { description: "The act stays held" }))
 ) {}
@@ -33,7 +49,15 @@ export declare namespace RetryHold {
   }
 }
 
-/** The act was superseded: it leaves the queue. */
+/**
+ * The act was superseded and leaves the queue
+ *
+ * **Details**
+ *
+ * The act was superseded: it leaves the queue.
+ *
+ * @category models
+ */
 export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(RetryKind.Enum.Drop) }).pipe(
     $I.annotate("RetryDrop", {
@@ -47,7 +71,15 @@ export declare namespace RetryDrop {
   }
 }
 
-/** A command that can be sent against the newer read, in the act's place. */
+/**
+ * A command to send against the newer read
+ *
+ * **Details**
+ *
+ * A command that can be sent against the newer read, in the act's place.
+ *
+ * @category models
+ */
 export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(RetryKind.Enum.Send),
@@ -61,7 +93,15 @@ export declare namespace RetrySend {
   }
 }
 
-/** An unchanged hold, a superseded act, or a command that can be sent against the new read. */
+/**
+ * What a retry does with a held act
+ *
+ * **Details**
+ *
+ * An unchanged hold, a superseded act, or a command that can be sent against the new read.
+ *
+ * @category models
+ */
 export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop, RetrySend)).pipe(
   $I.annotate("Retry", { description: "What a retry does with a held act" }),
   S.toTaggedUnion("kind")

@@ -157,6 +157,8 @@ const carriedOf = (headers: Headers.Headers): Headers.Headers =>
  * The service binding as the site's Worker holds it: a request in, a response out, as the platform's `fetch`.
  * Cloudflare's `Fetcher` is one; it is named by shape here, so code that is not the Worker's (the tests) compiles
  * without the Workers' types.
+ *
+ * @category models
  */
 export interface ModelBinding {
   readonly fetch: typeof globalThis.fetch
@@ -165,6 +167,8 @@ export interface ModelBinding {
 /**
  * A request for a hosted model's member Api: which model its address named, the request as it came, and the page's
  * member header the route sets, if any.
+ *
+ * @category models
  */
 export interface MemberCall {
   readonly model: HostedModel
@@ -172,7 +176,11 @@ export interface MemberCall {
   readonly pageMember: O.Option<MemberId>
 }
 
-/** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
+/**
+ * The model's Worker did not answer over the binding: a fault of the platform, said as a 502.
+ *
+ * @category errors
+ */
 export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>(
   $I.id("ModelsUnreachable")
 )(
@@ -190,7 +198,11 @@ export declare namespace ModelsUnreachable {
   }
 }
 
-/** The members provided by `Models`. */
+/**
+ * The members provided by `Models`.
+ *
+ * @category services
+ */
 export interface ModelsShape {
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
@@ -210,6 +222,8 @@ export interface ModelsShape {
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
  * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
+ *
+ * @category services
  */
 export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models")) {
   /**
@@ -415,6 +429,8 @@ export const inMemoryHost = () => {
  * `uncounted` with the sentence a person reads (`uncountedSentence`), logged at Warn, and the askers answer by their
  * rules (`decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md`). Sent with the default
  * consistency, so a take never waits on a view.
+ *
+ * @category layers
  */
 export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
@@ -494,7 +510,11 @@ const workerFailed =
           Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
         )
 
-/** Sends the staging command as the current session and waits for its D1 projection before the finish answers. */
+/**
+ * Sends the staging command as the current session and waits for its D1 projection before the finish answers.
+ *
+ * @category layers
+ */
 export const StageUploadOverCatalog = Layer.effect(
   StageUpload,
   Effect.gen(function* () {
@@ -633,6 +653,8 @@ const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted])
  * `Suggestions` agent acting for them (the server Api's session puts the agent's run on them, `ActingAgent`), and its
  * refusals and faults are logged, never said: the suggestions are already stored. The one thing not to break: every
  * send carries the press's own command id, so a press sent again is answered with the first receipt.
+ *
+ * @category layers
  */
 export const ImportCommandsOverCatalog = Layer.effect(
   ImportCommands,

@@ -257,7 +257,11 @@ export const blocksOf = (
   )
 }
 
-/** The files of one release that declarations are read from, by their path inside the package. */
+/**
+ * The files of one release that declarations are read from, by their path inside the package.
+ *
+ * @category models
+ */
 export interface ReleaseFiles {
   readonly release: AlchemyRelease
   readonly files: R.ReadonlyRecord<string, string>

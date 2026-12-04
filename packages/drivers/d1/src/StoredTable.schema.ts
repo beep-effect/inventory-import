@@ -20,10 +20,14 @@ import { $I } from "./internal/identity.ts"
 import { sqlText } from "./internal/sqlText.ts"
 
 /**
+ * A word SQLite reads without regard to case, upper-cased
+ *
+ * **Details**
+ *
  * A name SQLite reads without regard to case (a declared type, a collation, a foreign key's action), upper-cased as
  * it is decoded, so `text` and `TEXT` are one type.
  *
- * @category schemas
+ * @category models
  */
 export const SqlWord = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
@@ -47,11 +51,15 @@ export declare namespace SqlWord {
 }
 
 /**
+ * A piece of SQL in one written form
+ *
+ * **Details**
+ *
  * A piece of SQL (a default, a check's condition, an index expression) in one written form as it is decoded: comments
  * out, quoted text preserved, spacing made one form, string literals kept exactly. The same SQL written by drizzle and
  * stored by SQLite decodes to the same text.
  *
- * @category schemas
+ * @category models
  */
 export const SqlText = S.String.pipe(
   S.decodeTo(S.String, {
@@ -78,10 +86,14 @@ export declare namespace SqlText {
 }
 
 /**
+ * One column of a stored table
+ *
+ * **Details**
+ *
  * One column: its stored name, its declared type upper-cased (SQLite reads a type without regard to case), whether it
  * refuses NULL, its default as SQL text, and its place in the primary key (0: not in it).
  *
- * @category schemas
+ * @category models
  */
 export class StoredColumn extends S.Opaque<StoredColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -114,10 +126,14 @@ export declare namespace StoredColumn {
 }
 
 /**
+ * One foreign key of a stored table
+ *
+ * **Details**
+ *
  * One foreign key: the columns that point, the table and columns they point at, in order, and what a delete or an
  * update of the parent does.
  *
- * @category schemas
+ * @category models
  */
 export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -155,11 +171,15 @@ export declare namespace StoredForeignKey {
 }
 
 /**
+ * One part of an index: a column or an expression
+ *
+ * **Details**
+ *
  * One part of an index: a column, with its collation, or an expression, each ascending or descending. A reader builds
  * a part with its case's `make` (a column's collation is `BINARY` unless one is given), and the decode upper-cases the
  * collation and writes the expression in its one form.
  *
- * @category schemas
+ * @category models
  */
 export const IndexPart = S.TaggedUnion({
   Column: {
@@ -210,10 +230,14 @@ export declare namespace IndexPart {
 }
 
 /**
+ * One index made by CREATE INDEX
+ *
+ * **Details**
+ *
  * One index made by `CREATE INDEX`: its name, whether it is unique, its parts in order, and its `WHERE` as SQL text
  * when it is partial. An index SQLite makes for a primary key or a unique constraint is not one of these.
  *
- * @category schemas
+ * @category models
  */
 export class StoredIndex extends S.Opaque<StoredIndex, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -244,9 +268,13 @@ export declare namespace StoredIndex {
 }
 
 /**
+ * One UNIQUE constraint of a stored table
+ *
+ * **Details**
+ *
  * One `UNIQUE` constraint of the table, a column's or the table's: its columns in order. SQLite keeps no name for it.
  *
- * @category schemas
+ * @category models
  */
 export class StoredUnique extends S.Opaque<StoredUnique, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -268,10 +296,14 @@ export declare namespace StoredUnique {
 }
 
 /**
+ * One CHECK of a stored table
+ *
+ * **Details**
+ *
  * One `CHECK` of the table, a column's or the table's: its name when it has one, and its condition in its written
  * form.
  *
- * @category schemas
+ * @category models
  */
 export class StoredCheck extends S.Opaque<StoredCheck, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -296,10 +328,14 @@ export declare namespace StoredCheck {
 }
 
 /**
+ * A stored table: columns, keys, indexes and checks
+ *
+ * **Details**
+ *
  * A stored table as a whole: its columns in their order, and its foreign keys, indexes, unique constraints and checks
  * each in one fixed order, so two shapes of the same table are equal.
  *
- * @category schemas
+ * @category models
  */
 export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique symbol }>()(
   S.Struct({

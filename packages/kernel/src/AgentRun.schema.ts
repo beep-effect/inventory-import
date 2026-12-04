@@ -45,7 +45,35 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
 ) {
   /** True when the run's `maxRole` reaches `minimum`; the person's own role is checked separately. */
   static readonly allows: {
+    /**
+     * Data-first. Compare the run's role cap with the minimum.
+     *
+     * **Example** (Refuse access above the current role)
+     *
+     * ```ts
+     * import { AgentRun } from "@inventory/kernel/AgentRun"
+     *
+     * AgentRun.allows({ maxRole: "viewer" }, "editor")
+     * // => false
+     * ```
+     */
     (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean
+    /**
+     * Data-last. Reuse the same minimum for several role checks.
+     *
+     * **Example** (Reuse the minimum required to edit)
+     *
+     * ```ts
+     * import { AgentRun } from "@inventory/kernel/AgentRun"
+     *
+     * const canEdit = AgentRun.allows("editor")
+     *
+     * canEdit({ maxRole: "admin" })
+     * // => true
+     * canEdit({ maxRole: "viewer" })
+     * // => false
+     * ```
+     */
     (minimum: Role): (run: Pick<AgentRun, "maxRole">) => boolean
   } = dual(2, (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean => hasRole(run.maxRole, minimum))
 

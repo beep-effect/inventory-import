@@ -17,9 +17,13 @@ import { CheckName, refusedCheck } from "./D1Check.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Encoding a request, running SQL, or decoding its rows
+ *
+ * **Details**
+ *
  * Where a statement failed: encoding its request, running its SQL, or decoding the rows it answered.
  *
- * @category schemas
+ * @category models
  */
 export const D1Stage = LiteralKit(["Encode", "Execute", "Decode"]).pipe(
   $I.annotate("D1Stage", { description: "Encoding a request, running SQL, or decoding its rows" })
@@ -42,6 +46,10 @@ export declare namespace D1Stage {
 }
 
 /**
+ * One D1 statement could not be encoded, run or decoded
+ *
+ * **Details**
+ *
  * One statement could not be encoded, run or decoded. `statement` is its zero-based position for encode and decode
  * failures. It is 0 for a statement run alone and for batch-wide execute failures, where the adapter has no index.
  * `cause` keeps the underlying error for diagnosis. It can contain bound values. Services log the driver tag
@@ -107,6 +115,10 @@ export declare namespace D1Error {
 }
 
 /**
+ * A D1 batch answered a different number of statements than it sent
+ *
+ * **Details**
+ *
  * A batch whose binding answered a different number of statements than it was sent: one answer is owed per statement,
  * so this is the adapter breaking its own rule, a defect, never a failure a caller handles. The batch may already
  * have committed, so it is not retried; both counts are kept for the log.
@@ -144,6 +156,10 @@ export declare namespace D1BatchMismatch {
 }
 
 /**
+ * D1 refused a write by one of our named checks
+ *
+ * **Details**
+ *
  * A write D1 refused by one of our named checks (`<table>_<column>_<rule>`, TB-10). Every write is encoded by its
  * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
  * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
@@ -201,6 +217,10 @@ export declare namespace D1CheckRefused {
 export const D1BoundValuesLimit = 100
 
 /**
+ * A statement binds more values than D1 takes in one statement
+ *
+ * **Details**
+ *
  * A statement built to bind more values than D1 takes in one statement: refused before it is sent, so nothing of its
  * batch runs. It keeps the two counts, never a value.
  *
@@ -237,6 +257,10 @@ export declare namespace D1TooManyValues {
 }
 
 /**
+ * A Drizzle-built statement answers a field that is not a column under its own stored name
+ *
+ * **Details**
+ *
  * A query built with Drizzle for our batch whose answer names a field D1 would not answer under that name: a field
  * that is not a column, or a column under another key. The bridge hands `Result` the rows as D1 answers them, keyed
  * by the stored column name and holding the stored value, so such a field would commit the write and then fail to

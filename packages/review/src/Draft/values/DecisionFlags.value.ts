@@ -28,10 +28,14 @@ const hasColumns = A.isReadonlyArrayNonEmpty
 const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
 
 /**
+ * A decision as drafts store it
+ *
+ * **Details**
+ *
  * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
  * `{ out: true, kept: true }` is a kept row the person then left out.
  *
- * @category schemas
+ * @category models
  */
 export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({

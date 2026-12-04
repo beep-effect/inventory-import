@@ -90,7 +90,6 @@ class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
  * step reads this query.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client.D1Client> = Layer.effect(
   ImportResultStore,

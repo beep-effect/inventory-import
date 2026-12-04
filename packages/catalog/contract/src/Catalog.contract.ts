@@ -340,9 +340,15 @@ const DigitsNumber = S.String.check(
 ).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
 
 /**
+ * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none
+ *
+ * **Details**
+ *
  * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
+ *
+ * @category models
  */
 export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -405,7 +411,15 @@ export declare namespace ItemQueryParams {
  */
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
 
-/** The item id in the address matches no item of the caller's organization: never there, or taken back. */
+/**
+ * The item id in the address matches no item of the caller's organization: it was never there, or it was taken back
+ *
+ * **Details**
+ *
+ * The item id in the address matches no item of the caller's organization: never there, or taken back.
+ *
+ * @category errors
+ */
 export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>($I.id("ItemNotFound"))(
   "ItemNotFound",
   { reason: ReasonForPerson },
@@ -429,8 +443,14 @@ export declare namespace ItemNotFound {
 }
 
 /**
+ * The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between
+ *
+ * **Details**
+ *
  * The edit was made on an older revision of the item and says something else than what is stored now: someone
  * changed it in between. Nothing was written; `item` is the item as it is now, for the screen to show.
+ *
+ * @category errors
  */
 export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>($I.id("ItemChanged"))(
   "ItemChanged",
@@ -455,7 +475,15 @@ export declare namespace ItemChanged {
   }
 }
 
-/** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
+/**
+ * Why an edit of an item is refused
+ *
+ * **Details**
+ *
+ * Why an edit of an item is refused: each refusal `edit` answers with, closed once.
+ *
+ * @category models
+ */
 export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
   $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
   S.toTaggedUnion("_tag")

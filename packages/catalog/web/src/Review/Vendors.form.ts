@@ -33,8 +33,14 @@ import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 export const maxVendors = 3
 
 /**
+ * The vendors popover's lines of boxes
+ *
+ * **Details**
+ *
  * The popover's lines, one empty line when the cell names no vendor. Each box is read as its text: every rule of a
  * line is said across it (`vendorsAcrossFor`).
+ *
+ * @category models
  */
 export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -12,7 +12,11 @@ import { Member } from "@inventory/kernel/Member"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The browser's session now belongs to another member. */
+/**
+ * The browser's session now belongs to another member.
+ *
+ * @category models
+ */
 export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
   S.Struct({
     cause: S.tag(NotSignedInCause.Enum.AnotherMember),

@@ -78,7 +78,6 @@ const mostAsked = 500
  * statement runs: it is a routing defect, and writing it would put one organization's row under another.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClient | D1> = Layer.effect(
   ItemRowStore,

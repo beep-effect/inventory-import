@@ -19,6 +19,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A need a program has that an installed Effect module answers, such as scheduling, resilience or storage; each need is one slice of the module index.
+ *
  * @category models
  */
 // literal-case: typed on the command line (`beep effect-idioms lookup <need>`) and the names of the generated slice files
@@ -52,9 +54,6 @@ export const EffectNeed = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
 export type EffectNeed = typeof EffectNeed.Type
 export declare namespace EffectNeed {
   export type Encoded =
@@ -83,6 +82,8 @@ export declare namespace EffectNeed {
 }
 
 /**
+ * One public module of an installed Effect package: its import specifier, owning package and version, and the first sentence of its module documentation when it ships one.
+ *
  * @category models
  */
 export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { readonly brand: unique symbol }>()(
@@ -110,6 +111,8 @@ export declare namespace EffectInstalledModule {
 }
 
 /**
+ * One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is.
+ *
  * @category models
  */
 export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly brand: unique symbol }>()(
@@ -145,6 +148,8 @@ export declare namespace EffectModuleEntry {
 }
 
 /**
+ * An installed module the index leaves out on purpose, with the one-line reason.
+ *
  * @category models
  */
 export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { readonly brand: unique symbol }>()(
@@ -167,6 +172,8 @@ export declare namespace EffectModuleExclusion {
 }
 
 /**
+ * Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from.
+ *
  * @category models
  */
 export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly brand: unique symbol }>()(
@@ -192,6 +199,8 @@ export declare namespace EffectModuleIndex {
 }
 
 /**
+ * Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned.
+ *
  * @category models
  */
 export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { readonly brand: unique symbol }>()(
@@ -215,6 +224,8 @@ export declare namespace EffectInstalledModules {
 }
 
 /**
+ * The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module.
+ *
  * @category models
  */
 export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly brand: unique symbol }>()(
@@ -262,6 +273,11 @@ const ExportTarget = S.Union([S.String, S.Null, S.Record(S.String, S.String)]).p
   })
 )
 
+/**
+ * The installed effect version and public export map.
+ *
+ * @category models
+ */
 export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
@@ -282,7 +298,15 @@ export declare namespace EffectRootManifest {
   }
 }
 
-/** The installed scoped package manifest fields used for its index entry. */
+/**
+ * The installed scoped package version, its optional description, and the os and cpu a platform binary names.
+ *
+ * **Details**
+ *
+ * The installed scoped package manifest fields used for its index entry.
+ *
+ * @category models
+ */
 export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
@@ -315,9 +339,13 @@ export declare namespace EffectPackageManifest {
 }
 
 /**
+ * An exports-map pattern key, taken apart at its star
+ *
+ * **Details**
+ *
  * An exports-map key with one `*`, taken apart: what comes before the star and what after.
  *
- * @category schemas
+ * @category models
  */
 export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -341,11 +369,15 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
 }
 
 /**
+ * An exports-map pattern key, read for its base and trailer
+ *
+ * **Details**
+ *
  * An exports-map key with exactly one `*` (`./*`, `./internal/*.js`), decoded into its base and trailer; encoded, the
  * key as written. A key with no star, or two, is an exact key, not one of these.
  *
  * @example S.decodeOption(ExportPattern)("./*.js") // Some({ base: "./", trailer: ".js" })
- * @category schemas
+ * @category models
  */
 export const ExportPattern = S.String.check(
   S.isPattern(/^[^*]*\*[^*]*$/, { expected: "an exports key with exactly one star" })
@@ -368,6 +400,10 @@ export declare namespace ExportPattern {
 const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import specifier the problem names" }))
 
 /**
+ * One way the curated tables disagree with what is installed
+ *
+ * **Details**
+ *
  * One way the curated tables disagree with the installed modules: a module neither table places, a module both do, a
  * needs or exclusion key that is not installed, or an overlay key the index does not list.
  *

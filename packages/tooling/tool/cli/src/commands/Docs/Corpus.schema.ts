@@ -21,9 +21,13 @@ import { $I } from "../../internal/identity.ts"
 import { LinkField } from "./DocumentType.schema.ts"
 
 /**
+ * A path from the repository's root, the root itself written .
+ *
+ * **Details**
+ *
  * A path from the repository's root: never empty, the root itself written `.`.
  *
- * @category schemas
+ * @category models
  */
 export const RootPath = S.NonEmptyString.pipe(
   $I.annotate("RootPath", { description: "A path from the repository's root, the root itself written ." })
@@ -38,9 +42,9 @@ export declare namespace RootPath {
 }
 
 /**
- * A line of a file, counted from 1 at its top.
+ * A line of a file, counted from 1 at its top
  *
- * @category schemas
+ * @category models
  */
 export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("FileLine", { description: "A line of a file, counted from 1 at its top" })
@@ -61,10 +65,14 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
 )
 
 /**
+ * A folder whose Markdown files are documents of the corpus
+ *
+ * **Details**
+ *
  * A folder the corpus reads: `docs/`, `goals/`, `explorations/` and the root `decisions/`, read as one
  * (explorations/knowledge-format/decisions/2026-12-03-the-folders-are-joined-where-they-are.md).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
@@ -80,9 +88,13 @@ export declare namespace CorpusFolder {
 }
 
 /**
+ * Nothing, one value or a list, where a mapping was wanted
+ *
+ * **Details**
+ *
  * What a frontmatter block holds when YAML reads it as something other than a mapping: nothing, one value, or a list.
  *
- * @category schemas
+ * @category models
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
   $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
@@ -97,11 +109,15 @@ export declare namespace FrontmatterHolds {
 }
 
 /**
+ * A document's frontmatter as YAML reads it
+ *
+ * **Details**
+ *
  * A document's frontmatter as YAML reads it: none (the file does not open with `---`), a mapping, a block YAML reads as
  * no mapping, or one it cannot read at all (an unclosed block among them). A mapping keeps its values as the parser gave
  * them, for a schema of the document's type to decode, and the line of each top-level key.
  *
- * @category schemas
+ * @category models
  */
 export const Frontmatter = S.TaggedUnion({
   Absent: {},
@@ -168,9 +184,13 @@ export declare namespace Frontmatter {
 }
 
 /**
+ * A document's text after its frontmatter, and where it starts
+ *
+ * **Details**
+ *
  * The body of a document: its text after the frontmatter, and the line of the file it starts on.
  *
- * @category schemas
+ * @category models
  */
 export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -190,10 +210,14 @@ export declare namespace Body {
 }
 
 /**
+ * A link's destination as the body writes it
+ *
+ * **Details**
+ *
  * A link as its body writes it: the destination between the parentheses (or the angle brackets of an autolink), and
  * the line it is on.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -211,11 +235,15 @@ export declare namespace WrittenLink {
 }
 
 /**
+ * A heading of a body, outside code
+ *
+ * **Details**
+ *
  * A heading as a body writes it, outside code, a quote and a list item: an ATX heading (`#` to `######`) or a setext one
  * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
  * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -237,10 +265,14 @@ export declare namespace WrittenHeading {
 }
 
 /**
+ * The links and the headings a body writes outside code
+ *
+ * **Details**
+ *
  * What a body writes outside code: every link, each with the line its destination is on, and every heading of the
  * body's own, each with the line it starts on, both in the order written.
  *
- * @category schemas
+ * @category models
  */
 export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -260,10 +292,14 @@ export declare namespace ReadBody {
 }
 
 /**
+ * The paths a link may name, and the documents among them
+ *
+ * **Details**
+ *
  * The paths a link may name: every file git would commit and every folder above one, and the documents of the corpus
  * among the files.
  *
- * @category schemas
+ * @category models
  */
 export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -283,10 +319,14 @@ export declare namespace KnownPaths {
 }
 
 /**
+ * What a link points at, resolved
+ *
+ * **Details**
+ *
  * What a link points at, resolved against the file that holds it: a document of the corpus, another file or folder of
  * the repository, a path where nothing is, or an address outside the repository.
  *
- * @category schemas
+ * @category models
  */
 export const LinkTarget = S.TaggedUnion({
   Document: {
@@ -350,9 +390,13 @@ export declare namespace LinkTarget {
 }
 
 /**
+ * A link of a document's body, resolved
+ *
+ * **Details**
+ *
  * A link of a document's body: where it is written, what it says, and what it points at.
  *
- * @category schemas
+ * @category models
  */
 export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -376,10 +420,14 @@ export declare namespace BodyLink {
 }
 
 /**
+ * One document of the corpus, read
+ *
+ * **Details**
+ *
  * One document of the corpus: its path, its folder, its `type` when its frontmatter names one in words, its
  * frontmatter, and the links and headings of its body.
  *
- * @category schemas
+ * @category models
  */
 export class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -412,7 +460,15 @@ export declare namespace Document {
   }
 }
 
-/** The outcome of resolving a written field value against the corpus. */
+/**
+ * The target of a link field or its refusal
+ *
+ * **Details**
+ *
+ * The outcome of resolving a written field value against the corpus.
+ *
+ * @category models
+ */
 export const FieldTarget = S.TaggedUnion({
   Resolved: {
     path: fileKey,
@@ -471,9 +527,13 @@ export declare namespace FieldTarget {
 }
 
 /**
+ * One document pointing at another
+ *
+ * **Details**
+ *
  * A body link between documents or a typed field with its resolution outcome.
  *
- * @category schemas
+ * @category models
  */
 export const Edge = S.TaggedUnion({
   Field: {
@@ -521,9 +581,13 @@ export declare namespace Edge {
 }
 
 /**
+ * A document of the corpus that could not be read
+ *
+ * **Details**
+ *
  * A document git lists that could not be read (a link to nothing, say, or to a folder): its path and the reason.
  *
- * @category schemas
+ * @category models
  */
 export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -541,10 +605,14 @@ export declare namespace UnreadDocument {
 }
 
 /**
+ * The corpus: its documents and the edges between them
+ *
+ * **Details**
+ *
  * The corpus as a graph: every document by its path, every edge between two of them, and the documents that could not
  * be read. A question of the documents is a function of this value.
  *
- * @category schemas
+ * @category models
  */
 export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: unique symbol }>()(
   S.Struct({

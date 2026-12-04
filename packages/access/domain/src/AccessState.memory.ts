@@ -47,7 +47,15 @@ const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedField
   email
 }))
 
-/** A sign-in account, including the email key normalized when the twin is seeded. */
+/**
+ * A sign-in account and its normalized lookup key
+ *
+ * **Details**
+ *
+ * A sign-in account, including the email key normalized when the twin is seeded.
+ *
+ * @category models
+ */
 export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: unique symbol }>()(
   S.Struct(memoryAccountFields).pipe(
     (row) =>
@@ -89,7 +97,11 @@ export declare namespace MemoryAccount {
   }
 }
 
-/** A seeded account, preserving its email and deriving its normalized lookup key. */
+/**
+ * A seeded account, preserving its email and deriving its normalized lookup key
+ *
+ * @category models
+ */
 export const SeedAccount = MemoryAccount.pipe(
   S.toType,
   S.encodeTo(
@@ -113,8 +125,14 @@ export declare namespace SeedAccount {
 }
 
 /**
+ * How a membership row stands to a sign-in account
+ *
+ * **Details**
+ *
  * How a membership row stands to a sign-in account: linked to one, not linked to any yet (a seeded member before they
  * sign up), or removed, its link ended and the row kept for the audit trail.
+ *
+ * @category models
  */
 export const MembershipLink = LiteralKit(["Linked", "Unlinked", "Removed"])
   .toTaggedUnion("state")({
@@ -135,7 +153,15 @@ export declare namespace MembershipLink {
     | { readonly state: "Removed" }
 }
 
-/** A membership row, including its account link and joining time when known. */
+/**
+ * A membership row in the access twin
+ *
+ * **Details**
+ *
+ * A membership row, including its account link and joining time when known.
+ *
+ * @category models
+ */
 export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly brand: unique symbol }>()(
   S.Struct({
     member: Member,
@@ -214,7 +240,15 @@ export declare namespace MemoryMembership {
 export const emptyTable = <Schema extends S.Constraint>(row: Schema) =>
   S.Array(row).pipe(S.withConstructorDefault(Effect.succeed([])), S.withDecodingDefaultTypeKey(Effect.succeed([])))
 
-/** Everything the access tables hold, in memory. Memberships are in creation order, and fresh tables are empty. */
+/**
+ * The access tables in memory, initially empty
+ *
+ * **Details**
+ *
+ * Everything the access tables hold, in memory. Memberships are in creation order, and fresh tables are empty.
+ *
+ * @category models
+ */
 export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly brand: unique symbol }>()(
   S.Struct({
     accounts: emptyTable(MemoryAccount),
@@ -231,10 +265,18 @@ export declare namespace AccessMemoryState {
   }
 }
 
-/** What the twins share: one reference to the access tables. */
+/**
+ * What the twins share: one reference to the access tables.
+ *
+ * @category services
+ */
 export interface AccessMemoryRefShape extends Ref.Ref<AccessMemoryState> {}
 
-/** The shared state of the in-memory twins. */
+/**
+ * The shared state of the in-memory twins.
+ *
+ * @category services
+ */
 export class AccessMemoryRef extends Context.Service<AccessMemoryRef, AccessMemoryRefShape>()(
   $I.id("AccessMemoryRef")
 ) {

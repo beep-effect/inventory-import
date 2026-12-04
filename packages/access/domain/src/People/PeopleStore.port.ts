@@ -39,7 +39,15 @@ import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
 
-/** The account, its new membership and the audit line written with it. */
+/**
+ * The account and role to add with an audit line
+ *
+ * **Details**
+ *
+ * The account, its new membership and the audit line written with it.
+ *
+ * @category models
+ */
 export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, account: Account, role: Role, audit: Activity.pipe(S.toType) }).pipe(
     $I.annotate("AddPersonWrite", { description: "The account and role to add with an audit line" })
@@ -56,7 +64,15 @@ export declare namespace AddPersonWrite {
   }
 }
 
-/** The audit line of a role change, for one role the member may hold when the change lands. */
+/**
+ * The audit line of a role change from one stored role
+ *
+ * **Details**
+ *
+ * The audit line of a role change, for one role the member may hold when the change lands.
+ *
+ * @category models
+ */
 export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol }>()(
   S.Struct({
     from: Role.pipe(S.annotateKey({ description: "The role the member must hold, as stored, for this line" })),
@@ -73,9 +89,15 @@ export declare namespace RoleLine {
 }
 
 /**
+ * The member's requested role, and the audit line for each role they may hold as it lands
+ *
+ * **Details**
+ *
  * The target and the requested role, with a line for each role the member may hold when the write lands. The store
  * records the line whose `from` is the stored role at that moment, and none when that role is the one asked for, so
  * two overlapping requests record one change and the line names the role that was really replaced.
+ *
+ * @category models
  */
 export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, role: Role, lines: S.NonEmptyArray(RoleLine) }).pipe(
@@ -111,7 +133,15 @@ export const lineFor: {
       )
 )
 
-/** The member to remove and the audit line to write with the removal. */
+/**
+ * The member to remove with an audit line
+ *
+ * **Details**
+ *
+ * The member to remove and the audit line to write with the removal.
+ *
+ * @category models
+ */
 export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
   S.Struct({ member: MemberId, audit: Activity.pipe(S.toType) }).pipe(
     $I.annotate("RemovePersonWrite", { description: "The member to remove with an audit line" })
@@ -135,7 +165,7 @@ const byName = Order.combine(
 /**
  * What the people store does: read an organization's people, and add, change or remove one with its audit line.
  *
- * @category ports
+ * @category services
  */
 export interface PeopleStoreShape {
   /** Everyone in the organization, by name. */
@@ -164,7 +194,7 @@ export interface PeopleStoreShape {
 /**
  * The members of an organization.
  *
- * @category ports
+ * @category services
  */
 export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
   /** The people over the shared in-memory state, deciding the last-admin rule by `keepsAnAdmin`. */

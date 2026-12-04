@@ -60,9 +60,13 @@ import { $I } from "../../internal/identity.ts"
 const versions = S.Record(S.String, S.String)
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it: what leads it (`^`, `~`, `>=`, spaces, or nothing) and the version.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -86,10 +90,14 @@ const writtenVersionOf = (text: string): WrittenVersion => {
 }
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it, read into its lead and version; written back as the same text.
  *
  * @example S.decodeOption(VersionSpec)(">=22") // Some({ lead: ">=", version: "22" })
- * @category schemas
+ * @category models
  */
 export const VersionSpec = S.String.pipe(
   S.decodeTo(S.toType(WrittenVersion), {
@@ -119,9 +127,13 @@ const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pip
 )
 
 /**
+ * A package.json's own version, its Node and the versions it asks for
+ *
+ * **Details**
+ *
  * The parts of a `package.json` a version is read from.
  *
- * @category schemas
+ * @category models
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(
   $I.id("VersionedPackage")
@@ -171,10 +183,14 @@ export declare namespace VersionedPackage {
 }
 
 /**
+ * The commit and files the Alchemy packages are pinned to
+ *
+ * **Details**
+ *
  * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
  * file.
  *
- * @category schemas
+ * @category models
  */
 export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
   {

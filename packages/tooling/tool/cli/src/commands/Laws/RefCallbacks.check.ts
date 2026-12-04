@@ -71,9 +71,13 @@ import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 const screens = ["--", "*.tsx", ":!.agents", `:!${scratchpadFolder}`]
 
 /**
+ * Every ref is steady across draws, or a refusal and each place one is not
+ *
+ * **Details**
+ *
  * What `laws ref-callbacks` finds: nothing, or a refusal and each `ref` that is not steady, with why.
  *
- * @category schemas
+ * @category models
  */
 export const RefCallbacksFinding = S.TaggedUnion({
   Clean: {},

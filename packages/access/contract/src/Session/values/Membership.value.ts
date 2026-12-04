@@ -13,12 +13,16 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * An organization the account belongs to, earliest first, and its role there.
+ *
+ * **Details**
+ *
  * An organization a test account belongs to, and its role there.
  *
  * It stands for no term (decision 21): it holds no member id, so it names no membership, only what the sign-in page
  * shows of one. Its own annotations say so, and none of its fields carries a mark (gate 5's P15).
  *
- * @category schemas
+ * @category models
  */
 export class Membership extends S.Opaque<Membership, { readonly brand: unique symbol }>()(
   S.Struct({

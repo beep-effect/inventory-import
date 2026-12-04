@@ -18,9 +18,15 @@ import { ReviewFailure } from "./values/ReviewFailure.value.ts"
 import { StaleAccept } from "./values/StaleAccept.value.ts"
 
 /**
+ * The import id in the address matches nothing in the caller's organization
+ *
+ * **Details**
+ *
  * The import id in the address matches nothing in the caller's organization. `organizationId` is the organization the
  * server looked in, the caller's own: a tab whose session was switched to another organization elsewhere tells that
  * from an import that was removed, and erases nothing it keeps for the person on the first.
+ *
+ * @category errors
  */
 export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly brand: unique symbol }>(
   $I.id("ImportNotFound")
@@ -51,8 +57,14 @@ export declare namespace ImportNotFound {
 }
 
 /**
+ * The column position in a match is not a column of the import's file
+ *
+ * **Details**
+ *
  * The column position in a match is not a column of the import's file. The screen offers only the file's own
  * columns, so this is a request no screen of ours sends: a request error, not a problem with the person's file.
+ *
+ * @category errors
  */
 export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly brand: unique symbol }>(
   $I.id("ColumnNotFound")
@@ -78,7 +90,15 @@ export declare namespace ColumnNotFound {
   }
 }
 
-/** The import was already confirmed. A second confirm is refused instead of running again. */
+/**
+ * The import was already confirmed: nothing was written
+ *
+ * **Details**
+ *
+ * The import was already confirmed. A second confirm is refused instead of running again.
+ *
+ * @category errors
+ */
 export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly brand: unique symbol }>(
   $I.id("AlreadyImported")
 )(
@@ -104,10 +124,16 @@ export declare namespace AlreadyImported {
 }
 
 /**
+ * The confirm named an older revision of the draft than the one stored: somebody changed the import since this screen read it. Nothing was written
+ *
+ * **Details**
+ *
  * The confirm was made on an older draft than the one stored: somebody else decided a row or matched a column since
  * the screen that confirmed last read the import (storing a suggestion does not move the draft). Nothing was written, not an item and not
  * a decision: a confirm writes only what its screen showed. `revision` is where the draft is now, so the screen reads
  * the import again, shows what changed with its new totals, and the person confirms again.
+ *
+ * @category errors
  */
 export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: unique symbol }>($I.id("DraftMoved"))(
   "DraftMoved",
@@ -162,9 +188,15 @@ export declare namespace DraftMoved {
 }
 
 /**
+ * A save or a confirm named a revision later than the draft's (a row's `madeOn`, or the confirm's `revision`). Nothing was written
+ *
+ * **Details**
+ *
  * A save or a confirm named a revision of the draft the server has not reached: a `madeOn` of a row, or the confirm's
  * `revision`, later than the draft's. No screen of ours sends one; the server does not take the client's word for a
  * revision, so an accept cannot pass as made after a match it was made before. Nothing was written.
+ *
+ * @category errors
  */
 export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand: unique symbol }>(
   $I.id("RevisionAhead")
@@ -199,11 +231,17 @@ export declare namespace RevisionAhead {
 }
 
 /**
+ * What the request was worked out against kept changing under every try: the import (a column matched, or, for a match and a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which
+ *
+ * **Details**
+ *
  * What a save, a confirm or a match was worked out against kept changing, under every try: nothing was written. It is the
  * import (a column matched, or, for a match and a save of rows that waited, any save), or what the judgement of a Replace
  * or Keep-stored across a re-match read beside it (a stored item edited, replaced, created or taken back, a row an
  * earlier confirm created, a suggestion stored), or both: `reason` says which. The same limit holds in every store; the
  * person tries again.
+ *
+ * @category errors
  */
 export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique symbol }>($I.id("DraftBusy"))(
   "DraftBusy",
@@ -244,12 +282,18 @@ export declare namespace DraftBusy {
 }
 
 /**
+ * The confirm carried decisions made before a column they rest on was matched again: accepts, undone fixes, Replaces or Keep-storeds, keeps of one of two. Nothing was written; `accepts` names them
+ *
+ * **Details**
+ *
  * The confirm carried a decision made before a column it rests on was matched again (judged row by row on its
  * `madeOn`): an accept or an undone fix of that field, a Replace, Keep-stored or keep-one-of-two after the SKU's
  * column, a Replace or Keep-stored whose row now compares otherwise after another column. Confirming would import a
  * row the screen does not show as it would be written. Nothing was written. `accepts` names each by row, field and
  * kind (the name is older than the kinds); the screen takes them back, shows the rows open again, and the person
  * confirms again.
+ *
+ * @category errors
  */
 export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly brand: unique symbol }>(
   $I.id("AcceptsTakenBack")
@@ -296,9 +340,15 @@ export declare namespace AcceptsTakenBack {
 }
 
 /**
+ * The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out
+ *
+ * **Details**
+ *
  * The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and
  * opened again to finish the rows it left out. Its items, its row-by-row result and the item of who decided each
  * changed value all point at it, so it stays. Only a file nobody has confirmed yet can be removed.
+ *
+ * @category errors
  */
 export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: unique symbol }>($I.id("ImportKept"))(
   "ImportKept",
@@ -327,8 +377,14 @@ export declare namespace ImportKept {
 }
 
 /**
+ * The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left for over an hour and deleted
+ *
+ * **Details**
+ *
  * The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left
  * for over an hour and deleted. The rows are not on the server; the file has to be chosen again.
+ *
+ * @category errors
  */
 export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly brand: unique symbol }>(
   $I.id("UploadNotFound")
@@ -361,7 +417,15 @@ export declare namespace UploadNotFound {
 // Each command's refusals, closed once: the endpoint declares the members (`error: X.members`, a status each), and a
 // caller tells them apart with the union's own `match`, `guards` and `isAnyOf`.
 
-/** Why a piece of an upload, or its finish, is refused: each refusal `putChunk` and `finishUpload` answers with. */
+/**
+ * Why a piece of an upload, or its finish, is refused
+ *
+ * **Details**
+ *
+ * Why a piece of an upload, or its finish, is refused: each refusal `putChunk` and `finishUpload` answers with.
+ *
+ * @category models
+ */
 export const UploadRejection = S.Union([Forbidden, UploadNotFound]).pipe(
   $I.annotate("UploadRejection", { description: "Why a piece of an upload, or its finish, is refused" }),
   S.toTaggedUnion("_tag")
@@ -373,7 +437,15 @@ export declare namespace UploadRejection {
   export type Encoded = Forbidden.Encoded | UploadNotFound.Encoded
 }
 
-/** Why pointing a field at a file column is refused: each refusal `match` answers with. */
+/**
+ * Why pointing a field at a file column is refused
+ *
+ * **Details**
+ *
+ * Why pointing a field at a file column is refused: each refusal `match` answers with.
+ *
+ * @category models
+ */
 export const MatchRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, ColumnNotFound, DraftBusy]).pipe(
   $I.annotate("MatchRejection", { description: "Why pointing a field at a file column is refused" }),
   S.toTaggedUnion("_tag")
@@ -390,7 +462,15 @@ export declare namespace MatchRejection {
     | DraftBusy.Encoded
 }
 
-/** Why asking the model for suggestions is refused: each refusal `suggest` answers with. */
+/**
+ * Why asking the model for suggestions is refused
+ *
+ * **Details**
+ *
+ * Why asking the model for suggestions is refused: each refusal `suggest` answers with.
+ *
+ * @category models
+ */
 export const SuggestRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported]).pipe(
   $I.annotate("SuggestRejection", { description: "Why asking the model for suggestions is refused" }),
   S.toTaggedUnion("_tag")
@@ -402,7 +482,15 @@ export declare namespace SuggestRejection {
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | AlreadyImported.Encoded
 }
 
-/** Why saving the review's decisions is refused: each refusal `decide` answers with. */
+/**
+ * Why saving the review's decisions is refused
+ *
+ * **Details**
+ *
+ * Why saving the review's decisions is refused: each refusal `decide` answers with.
+ *
+ * @category models
+ */
 export const DecideRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, RevisionAhead, DraftBusy]).pipe(
   $I.annotate("DecideRejection", { description: "Why saving the review's decisions is refused" }),
   S.toTaggedUnion("_tag")
@@ -419,7 +507,15 @@ export declare namespace DecideRejection {
     | DraftBusy.Encoded
 }
 
-/** Why a confirm is refused: each refusal `commit` answers with. */
+/**
+ * Why a confirm is refused
+ *
+ * **Details**
+ *
+ * Why a confirm is refused: each refusal `commit` answers with.
+ *
+ * @category models
+ */
 export const CommitRejection = S.Union([
   Forbidden,
   ImportNotFound,
@@ -443,7 +539,15 @@ export declare namespace CommitRejection {
     | DraftBusy.Encoded
 }
 
-/** Why taking a confirmed import back is refused: each refusal `takeBack` answers with. */
+/**
+ * Why taking a confirmed import back is refused
+ *
+ * **Details**
+ *
+ * Why taking a confirmed import back is refused: each refusal `takeBack` answers with.
+ *
+ * @category models
+ */
 export const TakeBackRejection = S.Union([Forbidden, ImportNotFound, DraftMoved, DraftBusy]).pipe(
   $I.annotate("TakeBackRejection", { description: "Why taking a confirmed import back is refused" }),
   S.toTaggedUnion("_tag")
@@ -455,7 +559,15 @@ export declare namespace TakeBackRejection {
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftMoved.Encoded | DraftBusy.Encoded
 }
 
-/** Why reopening a taken-back import is refused: each refusal `reopen` answers with. */
+/**
+ * Why reopening a taken-back import is refused
+ *
+ * **Details**
+ *
+ * Why reopening a taken-back import is refused: each refusal `reopen` answers with.
+ *
+ * @category models
+ */
 export const ReopenRejection = S.Union([Forbidden, ImportNotFound, DraftBusy]).pipe(
   $I.annotate("ReopenRejection", { description: "Why reopening a taken-back import is refused" }),
   S.toTaggedUnion("_tag")
@@ -467,7 +579,15 @@ export declare namespace ReopenRejection {
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftBusy.Encoded
 }
 
-/** Why removing an import is refused: each refusal `remove` answers with. */
+/**
+ * Why removing an import is refused
+ *
+ * **Details**
+ *
+ * Why removing an import is refused: each refusal `remove` answers with.
+ *
+ * @category models
+ */
 export const RemoveRejection = S.Union([Forbidden, ImportNotFound, ImportKept, DraftMoved]).pipe(
   $I.annotate("RemoveRejection", { description: "Why removing an import is refused" }),
   S.toTaggedUnion("_tag")

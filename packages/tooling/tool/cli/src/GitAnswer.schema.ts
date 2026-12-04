@@ -44,9 +44,13 @@ const captured = (pattern: RegExp) => (line: string) =>
   O.map(Str.match(pattern)(line), (found) => (at: number) => O.flatMap(A.get(found, at), O.fromNullishOr))
 
 /**
+ * A hit of git grep -n: its file and its line
+ *
+ * **Details**
+ *
  * A hit of `git grep -n`: the file and the line it is on. The text after them is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class GrepHit extends S.Opaque<GrepHit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -67,9 +71,13 @@ const hitOf = (line: string): O.Option<GrepHit.Encoded> =>
   O.flatMap(captured(/^(.*?):(\d+):/)(line), (group) => O.all({ file: group(1), line: O.map(group(2), Number) }))
 
 /**
+ * The hits of git grep -n, each its file and its line
+ *
+ * **Details**
+ *
  * The hits of `git grep -n`, a line that is no hit dropped; encoded, each hit's file and line as git begins its line.
  *
- * @category schemas
+ * @category models
  */
 export const GrepHits = S.String.pipe(
   S.decodeTo(S.Array(GrepHit), {
@@ -95,10 +103,14 @@ export declare namespace GrepHits {
 export const readGrepHits = readerOf({ codec: GrepHits, name: "GrepHits" })
 
 /**
+ * A merge of a pull request on main
+ *
+ * **Details**
+ *
  * A merge of a pull request on main's first-parent log (`--format=%H %P %s`): the merge, the main it landed on, the
  * pull request's head and its number. The rest of the subject is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class PullMerge extends S.Opaque<PullMerge, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -125,10 +137,14 @@ const pullMergeOf = (line: string): O.Option<PullMerge.Encoded> =>
   )
 
 /**
+ * The merges of pull requests in a first-parent log
+ *
+ * **Details**
+ *
  * The merges of pull requests in a log written `--format=%H %P %s`, each other line dropped; encoded, each as the
  * start of its log line.
  *
- * @category schemas
+ * @category models
  */
 export const PullMerges = S.String.pipe(
   S.decodeTo(S.Array(PullMerge), {
@@ -158,9 +174,13 @@ export declare namespace PullMerges {
 export const readPullMerges = readerOf({ codec: PullMerges, name: "PullMerges" })
 
 /**
+ * A merge, its day and its two parents
+ *
+ * **Details**
+ *
  * A merge in a log written `--format=%H%x09%cs%x09%P`: the commit, the day it was made and its first two parents.
  *
- * @category schemas
+ * @category models
  */
 export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -196,10 +216,14 @@ const mergeOfTwoOf = (line: string): O.Option<MergeOfTwo.Encoded> => {
 }
 
 /**
+ * The merges of a log, each with its day and two parents
+ *
+ * **Details**
+ *
  * The merges in a log written `--format=%H%x09%cs%x09%P`, a line without a commit and two parents dropped; encoded,
  * each as its log line.
  *
- * @category schemas
+ * @category models
  */
 export const MergeLines = S.String.pipe(
   S.decodeTo(S.Array(MergeOfTwo), {
@@ -227,9 +251,13 @@ export declare namespace MergeLines {
 export const readMergeLines = readerOf({ codec: MergeLines, name: "MergeLines" })
 
 /**
+ * A commit and its subject
+ *
+ * **Details**
+ *
  * A commit in a log written `--format=%H%x09%s`: the commit and its subject.
  *
- * @category schemas
+ * @category models
  */
 export class CommitSubject extends S.Opaque<CommitSubject, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -252,9 +280,13 @@ const commitSubjectOf = (line: string): O.Option<CommitSubject.Encoded> => {
 }
 
 /**
+ * The commits of a log, each with its subject
+ *
+ * **Details**
+ *
  * The commits of a log written `--format=%H%x09%s`, each split at its first tab; encoded, each as its log line.
  *
- * @category schemas
+ * @category models
  */
 export const CommitSubjects = S.String.pipe(
   S.decodeTo(S.Array(CommitSubject), {
@@ -282,9 +314,13 @@ export declare namespace CommitSubjects {
 export const readCommitSubjects = readerOf({ codec: CommitSubjects, name: "CommitSubjects" })
 
 /**
+ * A ref of a remote and the commit it points at
+ *
+ * **Details**
+ *
  * A ref `git ls-remote` names: the commit it points at and its name.
  *
- * @category schemas
+ * @category models
  */
 export class RemoteRef extends S.Opaque<RemoteRef, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -307,9 +343,13 @@ const remoteRefOf = (line: string): O.Option<RemoteRef.Encoded> => {
 }
 
 /**
+ * The refs git ls-remote names
+ *
+ * **Details**
+ *
  * The refs `git ls-remote` names, a line without a commit and a name dropped; encoded, each as its tab-separated line.
  *
- * @category schemas
+ * @category models
  */
 export const RemoteRefs = S.String.pipe(
   S.decodeTo(S.Array(RemoteRef), {
@@ -350,10 +390,14 @@ const nulWritten =
 const movesPath = (status: string): boolean => Str.startsWith("R")(status) || Str.startsWith("C")(status)
 
 /**
+ * An entry of git status --porcelain -z
+ *
+ * **Details**
+ *
  * An entry of `git status --porcelain -z`: its two status letters and the path. A rename's or a copy's first name,
  * which git writes as the next entry, is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class StatusEntry extends S.Opaque<StatusEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -383,10 +427,14 @@ const statusEntriesOf = (text: string): ReadonlyArray<StatusEntry.Encoded> => {
 }
 
 /**
+ * The entries of git status --porcelain -z
+ *
+ * **Details**
+ *
  * The entries of `git status --porcelain -z`, each its status and its path; a rename's first name is read as part of
  * its entry, never as a path of its own. Encoded, each entry as git writes it.
  *
- * @category schemas
+ * @category models
  */
 export const StatusEntries = S.String.pipe(
   S.decodeTo(S.Array(StatusEntry), {
@@ -412,10 +460,14 @@ export declare namespace StatusEntries {
 export const readStatusEntries = readerOf({ codec: StatusEntries, name: "StatusEntries" })
 
 /**
+ * The paths git status --porcelain lists
+ *
+ * **Details**
+ *
  * The paths `git status --porcelain` lists, one a line with its status letters taken off (a rename reads
  * `old -> new`, as git prints it). Encoded, each as an untracked path.
  *
- * @category schemas
+ * @category models
  */
 export const StatusPaths = S.String.pipe(
   S.decodeTo(S.Array(S.String), {
@@ -441,9 +493,13 @@ export declare namespace StatusPaths {
 export const readStatusPaths = readerOf({ codec: StatusPaths, name: "StatusPaths" })
 
 /**
+ * A rename git diff found
+ *
+ * **Details**
+ *
  * A rename `git diff --name-status -M -z` found: the name a file had and the name it has now.
  *
- * @category schemas
+ * @category models
  */
 export class Rename extends S.Opaque<Rename, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -479,9 +535,13 @@ const renamesOf = (text: string): ReadonlyArray<Rename.Encoded> => {
 }
 
 /**
+ * The renames git diff --name-status -M -z found
+ *
+ * **Details**
+ *
  * The renames in `git diff --name-status -M -z`, every other record walked over. Encoded, each as git writes a rename.
  *
- * @category schemas
+ * @category models
  */
 export const Renames = S.String.pipe(
   S.decodeTo(S.Array(Rename), {
@@ -507,9 +567,13 @@ export declare namespace Renames {
 export const readRenames = readerOf({ codec: Renames, name: "Renames" })
 
 /**
+ * A change git diff --raw lists
+ *
+ * **Details**
+ *
  * A change `git diff --raw --no-abbrev -z` lists: the file's mode after it, its status letter and its path.
  *
- * @category schemas
+ * @category models
  */
 export class RawChange extends S.Opaque<RawChange, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -539,11 +603,15 @@ const rawChangeOf = ([meta, path]: ReadonlyArray<string>): O.Option<RawChange.En
   )
 
 /**
+ * The changes git diff --raw -z lists
+ *
+ * **Details**
+ *
  * The changes in `git diff --no-renames --raw --no-abbrev -z`, each a meta entry and a path. An entry that is no
  * change refuses the whole answer: a release reads every path it changes, or none. Encoded, each as git writes it
  * (with the object names zeroed, which nothing reads).
  *
- * @category schemas
+ * @category models
  */
 export const RawChanges = S.String.pipe(
   S.decodeTo(S.Array(RawChange), {
@@ -572,10 +640,14 @@ export declare namespace RawChanges {
 }
 
 /**
+ * The commit a cherry-picked commit's message names
+ *
+ * **Details**
+ *
  * The commit a message names in its last `(cherry picked from commit <sha>)` line, the pick that made it; none when no
  * such line is there. Encoded, that line, or an empty message.
  *
- * @category schemas
+ * @category models
  */
 export const CherryPickedFrom = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
@@ -608,10 +680,14 @@ export declare namespace CherryPickedFrom {
 export const readCherryPickedFrom = readerOf({ codec: CherryPickedFrom, name: "CherryPickedFrom" })
 
 /**
+ * The blobs git cat-file --batch-check names, one a spec
+ *
+ * **Details**
+ *
  * The answer of `git cat-file --batch-check=%(objectname)`: one line a spec, in order, each a blob or none where the
  * file was not there (`<spec> missing`). Encoded, each blob's line, `- missing` for none.
  *
- * @category schemas
+ * @category models
  */
 export const BlobLines = S.String.pipe(
   S.decodeTo(S.String.pipe(S.Option, S.Array), {

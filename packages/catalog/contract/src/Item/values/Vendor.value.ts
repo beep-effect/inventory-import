@@ -19,7 +19,15 @@ const LeadDaysCount = Count.pipe(
   })
 )
 
-/** One vendor an item can be bought from. At most three per item, at most one of them preferred. */
+/**
+ * One vendor an item can be bought from
+ *
+ * **Details**
+ *
+ * One vendor an item can be bought from. At most three per item, at most one of them preferred.
+ *
+ * @category models
+ */
 export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>()(
   S.Struct({
     vendorName: S.NonEmptyString.annotate({

@@ -22,9 +22,13 @@ const commit = (description: string) => S.String.pipe(S.annotateKey({ descriptio
 const runId = S.Int.pipe(S.annotateKey({ description: "The run's id on GitHub" }))
 
 /**
+ * Where a job of a CI run stands
+ *
+ * **Details**
+ *
  * Where a job of a run stands: passed (a success, a skip or a neutral end), red (any other end) or still running.
  *
- * @category schemas
+ * @category models
  */
 export const JobState = LiteralKit(["Passed", "Red", "Running"]).pipe(
   $I.annotate("JobState", { description: "Where a job of a CI run stands" })
@@ -42,9 +46,13 @@ export declare namespace JobState {
 }
 
 /**
+ * A job of a CI run
+ *
+ * **Details**
+ *
  * A job of a CI run, by the name GitHub shows.
  *
- * @category schemas
+ * @category models
  */
 export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,9 +92,13 @@ class FoundRun extends S.Opaque<FoundRun, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The pull request's own CI run on its head, or none
+ *
+ * **Details**
+ *
  * The pull request's own run of CI on its head, or none.
  *
- * @category schemas
+ * @category models
  */
 export const PrRun = RunKind.mapMembers(() => Tuple.make(NoRun, FoundRun)).pipe(
   S.toTaggedUnion("kind"),
@@ -135,9 +147,13 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
 ) {}
 
 /**
+ * main's last finished push run of CI, or none
+ *
+ * **Details**
+ *
  * `main`'s last finished push run of CI (a cancelled one passed over), or none.
  *
- * @category schemas
+ * @category models
  */
 export const MainRun = RunKind.mapMembers(() => Tuple.make(NoMainRun, FoundMainRun)).pipe(
   S.toTaggedUnion("kind"),
@@ -171,9 +187,13 @@ export declare namespace MainRun {
 }
 
 /**
+ * A pull request, as the merge gate reads it
+ *
+ * **Details**
+ *
  * The pull request as the gate reads it.
  *
- * @category schemas
+ * @category models
  */
 export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -199,9 +219,13 @@ export declare namespace MergeTarget {
 }
 
 /**
+ * What the gate weighs for one pull request
+ *
+ * **Details**
+ *
  * Everything the gate weighs for one pull request at one moment.
  *
- * @category schemas
+ * @category models
  */
 export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -262,9 +286,13 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The gate's answer for one pull request
+ *
+ * **Details**
+ *
  * The gate's answer for one pull request at one moment.
  *
- * @category schemas
+ * @category models
  */
 export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Refuse)).pipe(
   S.toTaggedUnion("kind"),
@@ -337,9 +365,13 @@ class RecheckRed extends S.Opaque<RecheckRed, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * What the check of the merged tree found
+ *
+ * **Details**
+ *
  * What the check of the head merged with the current `main` found.
  *
- * @category schemas
+ * @category models
  */
 export const RecheckOutcome = RecheckKind.mapMembers(() => Tuple.make(RecheckPassed, RecheckConflict, RecheckRed)).pipe(
   S.toTaggedUnion("kind"),

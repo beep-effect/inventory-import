@@ -28,9 +28,13 @@ import { holdsPatches } from "./PatchesRead.task.ts"
 const built = S.String.pipe(S.annotateKey({ description: "The file bun applies, from the root" }))
 
 /**
+ * A patched package, as it is installed
+ *
+ * **Details**
+ *
  * What `patches installed` finds: every patched package installed patched, or each that is not.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesInstalledFinding = S.TaggedUnion({
   Held: { packages: S.Int.pipe(S.annotateKey({ description: "How many patched packages were read" })) },

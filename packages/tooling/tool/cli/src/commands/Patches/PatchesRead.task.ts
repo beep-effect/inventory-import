@@ -25,7 +25,22 @@ import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patch
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
-export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
+export type { /**
+ * A patch file and what its text names
+ *
+ * @category models
+ */
+PatchFile, /**
+ * The ordered patches of one package
+ *
+ * @category models
+ */
+PatchSet, /**
+ * The first patch git could not apply
+ *
+ * @category models
+ */
+Refused } from "./Patches.schema.ts"
 
 const isPatch = Str.endsWith(".patch")
 const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)

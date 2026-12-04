@@ -18,6 +18,11 @@ import { sharedStorage } from "@beep/browser/Storage"
 
 import { Theme } from "./values/Theme.value.ts"
 
+/**
+ * The bare-word theme choice shared with the pre-paint script.
+ *
+ * @category models
+ */
 export type { Theme }
 
 /** The theme the page shows: light or dark, never System. */

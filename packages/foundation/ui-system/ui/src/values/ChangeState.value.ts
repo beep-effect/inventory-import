@@ -9,7 +9,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** How a change shown in place stands. */
+/**
+ * How a change shown in place stands: proposed, applied by a rule, or accepted by the person.
+ *
+ * **Details**
+ *
+ * How a change shown in place stands.
+ *
+ * @category models
+ */
 export const ChangeState = LiteralKit(["Proposed", "Applied", "Accepted"]).pipe(
   $I.annotate("ChangeState", {
     description: "How a change shown in place stands: proposed, applied by a rule, or accepted by the person."

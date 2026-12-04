@@ -11,7 +11,11 @@ import { $I } from "../../internal/identity.ts"
 /** The most a stock number may be, so it stays an exact integer in JavaScript and SQLite. */
 export const maxCount = 999_999_999_999
 
-/** A stock number, or a count of days: a whole number from 0 to `maxCount`. */
+/**
+ * A stock number, or a count of days: a whole number from 0 to `maxCount`.
+ *
+ * @category models
+ */
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(maxCount)).pipe(
   $I.annotate("Count", { description: "A stock number, or a count of days: a whole number from 0 to `maxCount`." })
 )

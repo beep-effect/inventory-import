@@ -16,7 +16,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The encoded types used to organize the index. */
+/**
+ * Encoded (wire) type a shipped schema reads: a string, number, bigint or Date, or any other encoded shape.
+ *
+ * **Details**
+ *
+ * The encoded types used to organize the index.
+ *
+ * @category models
+ */
 // literal-case: typed on the command line through SchemaIdiomsLookupTopic (`beep schema-idioms lookup <topic>`)
 export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", "other"]).pipe(
   $I.annotate("SchemaWireType", {
@@ -25,9 +33,6 @@ export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", 
   })
 )
 
-/**
- * @category models
- */
 export type SchemaWireType = typeof SchemaWireType.Type
 
 /** `SchemaWireType` as it is written. */
@@ -35,7 +40,15 @@ export declare namespace SchemaWireType {
   export type Encoded = "string" | "number" | "bigint" | "date" | "other"
 }
 
-/** An export with a resolved decoded and encoded type. */
+/**
+ * A shipped schema value: its decoded and encoded type text, the first sentence of its JSDoc and its `@category`.
+ *
+ * **Details**
+ *
+ * An export with a resolved decoded and encoded type.
+ *
+ * @category models
+ */
 export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Codec").pipe(S.annotateKey({ description: "The kind this value represents" })),
@@ -66,7 +79,15 @@ export declare namespace SchemaIndexCodec {
   }
 }
 
-/** An export that builds a check for a resolved input type. */
+/**
+ * A shipped check constructor: the input type its check accepts, the first sentence of its JSDoc and its `@category`.
+ *
+ * **Details**
+ *
+ * An export that builds a check for a resolved input type.
+ *
+ * @category models
+ */
 export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Check").pipe(S.annotateKey({ description: "The kind this value represents" })),
@@ -95,7 +116,15 @@ export declare namespace SchemaIndexCheck {
   }
 }
 
-/** An export without a resolved codec or check type. */
+/**
+ * A shipped constructor or combinator whose result depends on the schema it is given, so the type checker cannot resolve one decoded type for it.
+ *
+ * **Details**
+ *
+ * An export without a resolved codec or check type.
+ *
+ * @category models
+ */
 export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Combinator").pipe(S.annotateKey({ description: "The kind this value represents" })),
@@ -124,7 +153,15 @@ export declare namespace SchemaIndexCombinator {
 
 const SchemaIndexEntryKind = LiteralKit(["Codec", "Check", "Combinator"])
 
-/** A value exported by Effect Schema. */
+/**
+ * One value export of the installed effect/Schema: a codec, a check or a combinator.
+ *
+ * **Details**
+ *
+ * A value exported by Effect Schema.
+ *
+ * @category models
+ */
 export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
   Tuple.make(
     SchemaIndexCodec.annotateKey({ description: "A codec export" }),
@@ -138,9 +175,6 @@ export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
   })
 )
 
-/**
- * @category models
- */
 export type SchemaIndexEntry = typeof SchemaIndexEntry.Type
 
 /** `SchemaIndexEntry` as it is written. */
@@ -148,16 +182,21 @@ export declare namespace SchemaIndexEntry {
   export type Encoded = SchemaIndexCodec.Encoded | SchemaIndexCheck.Encoded | SchemaIndexCombinator.Encoded
 }
 
-/** The modules whose helpers the index lists. */
+/**
+ * Effect module a named getter or transformation is exported from.
+ *
+ * **Details**
+ *
+ * The modules whose helpers the index lists.
+ *
+ * @category models
+ */
 export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformation"]).pipe(
   $I.annotate("SchemaGetterModule", {
     description: "Effect module a named getter or transformation is exported from."
   })
 )
 
-/**
- * @category models
- */
 export type SchemaGetterModule = typeof SchemaGetterModule.Type
 
 /** `SchemaGetterModule` as it is written. */
@@ -165,7 +204,15 @@ export declare namespace SchemaGetterModule {
   export type Encoded = "SchemaGetter" | "SchemaTransformation"
 }
 
-/** A named getter or transformation. */
+/**
+ * A named value export of effect/SchemaGetter or effect/SchemaTransformation with the first sentence of its JSDoc.
+ *
+ * **Details**
+ *
+ * A named getter or transformation.
+ *
+ * @category models
+ */
 export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     module: SchemaGetterModule.pipe(S.annotateKey({ description: "The Effect module that exports this value" })),
@@ -192,7 +239,15 @@ export declare namespace SchemaGetterEntry {
   }
 }
 
-/** The generated inventory of installed Effect schemas and helpers. */
+/**
+ * Everything the installed effect/Schema, effect/SchemaGetter and effect/SchemaTransformation ship as values, sorted by name, with the effect version they came from.
+ *
+ * **Details**
+ *
+ * The generated inventory of installed Effect schemas and helpers.
+ *
+ * @category models
+ */
 export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique symbol }>()(
   S.Struct({
     effectVersion: S.SemVer.pipe(S.annotateKey({ description: "The installed Effect version" })),
@@ -219,7 +274,15 @@ export declare namespace SchemaIndex {
   }
 }
 
-/** The names of the generated index slices. */
+/**
+ * One generated Markdown slice of the effect/Schema index, named after the wire type or role its entries share.
+ *
+ * **Details**
+ *
+ * The names of the generated index slices.
+ *
+ * @category models
+ */
 // literal-case: the names of the generated slice files
 export const SchemaIndexSlice = LiteralKit([
   "wire-string",
@@ -237,9 +300,6 @@ export const SchemaIndexSlice = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
 export type SchemaIndexSlice = typeof SchemaIndexSlice.Type
 
 /** `SchemaIndexSlice` as it is written. */
@@ -255,7 +315,15 @@ export declare namespace SchemaIndexSlice {
     | "getters"
 }
 
-/** The topics accepted by the lookup command. */
+/**
+ * Argument of `beep schema-idioms lookup`: a wire type, or the collections, constructors or getters slice.
+ *
+ * **Details**
+ *
+ * The topics accepted by the lookup command.
+ *
+ * @category models
+ */
 // literal-case: typed on the command line (`beep schema-idioms lookup <topic>`)
 export const SchemaIdiomsLookupTopic = LiteralKit([
   ...SchemaWireType.literals,
@@ -269,9 +337,6 @@ export const SchemaIdiomsLookupTopic = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
 export type SchemaIdiomsLookupTopic = typeof SchemaIdiomsLookupTopic.Type
 
 /** `SchemaIdiomsLookupTopic` as it is written. */

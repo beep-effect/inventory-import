@@ -18,7 +18,15 @@ import { RowStanding } from "./RowStanding.value.ts"
 
 const openStanding: RowStanding = { kind: "Open" }
 
-/** One row of the file as the review shows it: its cells, the fixes the rules made, and why it needs the person. */
+/**
+ * One row of the file as the review shows it
+ *
+ * **Details**
+ *
+ * One row of the file as the review shows it: its cells, the fixes the rules made, and why it needs the person.
+ *
+ * @category models
+ */
 export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: RowKey.pipe(S.annotateKey({ description: "The row's id: what decisions and rivals name it by" })),

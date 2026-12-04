@@ -7,7 +7,15 @@
 import { $I } from "../../internal/identity.ts"
 import { FilterVariant } from "./FilterVariant.value.ts"
 
-/** The variants the Items table's own columns have (`itemFilterVariants`): it has no date and no boolean column. */
+/**
+ * How a column of the Items table is compared: searched text, one of a list, or a number
+ *
+ * **Details**
+ *
+ * The variants the Items table's own columns have (`itemFilterVariants`): it has no date and no boolean column.
+ *
+ * @category models
+ */
 export const ItemFilterVariant = FilterVariant.pick(["text", "select", "number"]).pipe(
   $I.annotate("ItemFilterVariant", {
     description: "How a column of the Items table is compared: searched text, one of a list, or a number"

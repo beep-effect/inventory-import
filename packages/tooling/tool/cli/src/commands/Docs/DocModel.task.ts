@@ -36,9 +36,13 @@ const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
 
 /**
+ * What the documentation model's command reports
+ *
+ * **Details**
+ *
  * What `docs model` reports: the model written, the model already current, and each link that resolves to no record.
  *
- * @category schemas
+ * @category models
  */
 export const ModelFinding = S.TaggedUnion({
   Inputs: { output: outputKey },

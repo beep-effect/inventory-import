@@ -127,7 +127,11 @@ export const isHeld: {
     A.every(A.drop(side.seen, 1), (one) => sameDecision(one, side.decision))
 )
 
-/** The decisions that wait and the lines, changed row by row: copied once, however many rows change. */
+/**
+ * The decisions that wait and the lines, changed row by row: copied once, however many rows change.
+ *
+ * @category models
+ */
 export interface Book {
   readonly unsent: Record<string, Side>
   readonly lines: Record<string, Line>
@@ -271,6 +275,8 @@ export const shown = (draft: State): SavedDecisions => over(heldDecisions(draft)
  * another tab's (`since`). It is not where this tab's own decision of the row stands over it: the server holds, as far
  * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
  * somebody else's. The line then says what is saved, and not who saved it.
+ *
+ * @category models
  */
 export interface LineShown extends Pick<Line, "sides" | "theirs"> {
   readonly going: O.Option<O.Option<RowDecision>>

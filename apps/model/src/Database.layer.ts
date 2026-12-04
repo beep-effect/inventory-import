@@ -26,11 +26,20 @@ import { D1 } from "@beep/d1/D1"
  * `D1`, `D1Client` and `SqlClient` over a D1 database: the client `Cloudflare.D1.QueryDatabase(database)` gives a
  * Worker, or a bare Effect of the raw binding, as a test gives it.
  *
- * **Example** (In the Worker's init, once the database is bound)
+ * **Example** (Deferring database access until the Worker needs it)
  *
- * ```ts broken
- * const database = yield* Cloudflare.D1.QueryDatabase(Database)
- * const ports = MemberDirectoryD1.pipe(Layer.provide(modelD1(database)))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import { modelD1 } from "./Database.layer.ts"
+ *
+ * let opened = false
+ * const client = modelD1(Effect.suspend(() => {
+ *   opened = true
+ *   return Effect.die("no database in this example")
+ * }))
+ * Layer.isLayer(client) // => true
+ * opened // => false
  * ```
  */
 export const modelD1 = <E>(database: SQL.D1DatabaseSource<E, RuntimeContext>) =>

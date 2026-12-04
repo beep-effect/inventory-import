@@ -39,7 +39,11 @@ import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
 import { nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
-/** One workspace package: its name, its folder from the root, and its `exports`. */
+/**
+ * One workspace package: its name, its folder from the root, and its `exports`.
+ *
+ * @category models
+ */
 export interface Owner {
   readonly name: string
   readonly dir: string
@@ -60,7 +64,11 @@ export const asOwner = (workspace: {
     exports: workspace.manifest.exports
   }))
 
-/** What the rules read besides the file: the packages, the files there are, and the app's web code. */
+/**
+ * What the rules read besides the file: the packages, the files there are, and the app's web code.
+ *
+ * @category models
+ */
 export interface Layout {
   readonly packages: ReadonlyArray<Owner>
   readonly files: HashSet.HashSet<string>

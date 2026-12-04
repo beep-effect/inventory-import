@@ -39,11 +39,15 @@ export const kitFolder = "packages/foundation/ui-system/ui"
 export const formFolder = "packages/foundation/ui-system/form"
 
 /**
+ * The kinds one UI package opens to other packages
+ *
+ * **Details**
+ *
  * The kinds one UI package opens to other packages, as its own row: the kinds another package reads of it
  * (explorations/ideal-architecture, 2026-11-30, each UI package opens the kinds others read of it). Its layer's row
  * in the registry (`exportedBy`) is the most it may open; this row is what it does.
  *
- * @category schemas
+ * @category models
  */
 export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -126,9 +130,13 @@ const uiFamily = "ui-system"
 const appWeb = "src/web/"
 
 /**
+ * A workspace whose files are UI, and where they are
+ *
+ * **Details**
+ *
  * A UI package: the workspace, its layer, and the folder its UI files are in.
  *
- * @category schemas
+ * @category models
  */
 export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symbol }>()(
   S.Struct({

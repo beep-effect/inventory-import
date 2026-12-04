@@ -11,7 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** One field of an item that a file column can be matched to. */
+/**
+ * One field of an item that a file column can be matched to
+ *
+ * @category models
+ */
 // literal-case: item field and D1 column names
 export const Field = LiteralKit([
   "sku",
@@ -60,7 +64,15 @@ export declare namespace Field {
     | "vendors"
 }
 
-/** What the screens and the reasons know of one field: its label, its word in a sentence, and whether it is required. */
+/**
+ * One field's label, its word in a sentence, and whether an item must have it
+ *
+ * **Details**
+ *
+ * What the screens and the reasons know of one field: its label, its word in a sentence, and whether it is required.
+ *
+ * @category models
+ */
 export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "The words the screens use for the field" })),

@@ -95,9 +95,13 @@ import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCo
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What one exported value of a UI file is, by its syntax
+ *
+ * **Details**
+ *
  * What one exported value of a UI file is, as its syntax tells it: see the module's header.
  *
- * @category schemas
+ * @category models
  */
 export const ExportForm = LiteralKit([
   "Error",
@@ -135,9 +139,13 @@ export declare namespace ExportForm {
 }
 
 /**
+ * What an exported value of a UI file is by its own syntax
+ *
+ * **Details**
+ *
  * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
- * @category schemas
+ * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
   $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
@@ -161,11 +169,15 @@ const HookForm = ExportForm.pick(["Hook", "Context"])
 const UnseenComponentForm = ExportForm.pick(["Value", "Jsx"])
 
 /**
+ * One value a UI file exports, and what it is
+ *
+ * **Details**
+ *
  * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
  * its line, and what it is: a value the file declares (`Own`, with what its syntax tells it is), or one it hands on
  * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
  *
- * @category schemas
+ * @category models
  */
 export const UiExport = S.TaggedUnion({
   Own: {

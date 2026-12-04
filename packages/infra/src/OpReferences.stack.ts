@@ -30,7 +30,15 @@ import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 import { inWorkflow } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A refusal from the vault provider, retained as the cause when stack construction stops. */
+/**
+ * The vault provider could not load the requested secret references
+ *
+ * **Details**
+ *
+ * A refusal from the vault provider, retained as the cause when stack construction stops.
+ *
+ * @category errors
+ */
 export class SecretReferencesError extends S.TaggedError<SecretReferencesError, { readonly brand: unique symbol }>(
   $I.id("SecretReferencesError")
 )(
@@ -59,6 +67,10 @@ export declare namespace SecretReferencesError {
 }
 
 /**
+ * A references file that is there but could not be read
+ *
+ * **Details**
+ *
  * A references file that is there but could not be read. Only a file that is not there counts as absent: one that
  * cannot be read would let a committed reference stand in for the owner's own.
  *

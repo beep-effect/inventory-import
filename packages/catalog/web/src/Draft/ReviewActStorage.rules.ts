@@ -188,7 +188,15 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   return yield* Effect.sync(() => O.isSome(input.storage.write(input.key, text)))
 })
 
-/** A tab's queue must be stored before a command can leave the browser. */
+/**
+ * The browser refused to save a review act before sending it
+ *
+ * **Details**
+ *
+ * A tab's queue must be stored before a command can leave the browser.
+ *
+ * @category errors
+ */
 export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>(
   $I.id("ReviewQueueNotKept")
 )("ReviewQueueNotKept", {}, { description: "The browser refused to save a review act before sending it" }) {}

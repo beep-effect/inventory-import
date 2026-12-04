@@ -114,6 +114,11 @@ const PrOutcome = S.TaggedUnion({
   BodyCurrent: outcomeEvidence
 }).pipe($I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
 type PrOutcome = typeof PrOutcome.Type
+/**
+ * The action taken on the pull request and its evidence
+ *
+ * @category models
+ */
 export type { PrOutcome }
 
 /** Distinguishes the actions for consumers of the command result. */
@@ -245,6 +250,11 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
   }).pipe($I.annotate("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
 
+/**
+ * A request to open or stamp a pull request
+ *
+ * @category models
+ */
 export type { OpenRequest }
 
 /** Builds a request to open or stamp a pull request. */

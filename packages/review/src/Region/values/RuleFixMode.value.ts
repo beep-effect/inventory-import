@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Whether rule fixes arrive as proposals the person takes, or in force on arrival. */
+/**
+ * Whether rule fixes arrive as proposals or in force
+ *
+ * **Details**
+ *
+ * Whether rule fixes arrive as proposals the person takes, or in force on arrival.
+ *
+ * @category models
+ */
 export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
   $I.annotate("RuleFixMode", { description: "Whether rule fixes arrive as proposals or in force" })
 )

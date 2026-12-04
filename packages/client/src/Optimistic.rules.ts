@@ -18,6 +18,8 @@ import type { MemberKey } from "@inventory/kernel/Member"
 /**
  * One change on its way to the server, as it shows on a read: which press made it, who was signed in when it was
  * pressed (`memberKey`: member and organization), and what it does to the value. It shows only to that member.
+ *
+ * @category models
  */
 export interface Pending<S> {
   readonly press: number
@@ -25,7 +27,11 @@ export interface Pending<S> {
   readonly apply: (value: S) => S
 }
 
-/** Which press a change is for, and who was signed in when it was pressed. */
+/**
+ * Which press a change is for, and who was signed in when it was pressed.
+ *
+ * @category models
+ */
 export interface Pressed {
   readonly press: number
   readonly member: O.Option<MemberKey>
@@ -34,6 +40,8 @@ export interface Pressed {
 /**
  * A read the screen shows through optimistic writes: the read's own value with every change still on its way applied
  * on top, marked waiting while there is one. Screens read this atom; a refresh of it asks the read again.
+ *
+ * @category models
  */
 export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
   /** The read underneath, which a write reads again once its last change has been answered. */
@@ -42,7 +50,11 @@ export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
   readonly pending: Atom.Writable<ReadonlyArray<Pending<S>>>
 }
 
-/** What one write does to one shown read before the server answers. */
+/**
+ * What one write does to one shown read before the server answers.
+ *
+ * @category models
+ */
 export interface OptimisticChange<Input> {
   /** Puts this press's change on its read, for the member who pressed. */
   readonly put: {

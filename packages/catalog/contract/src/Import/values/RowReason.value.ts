@@ -14,7 +14,15 @@ import { RowNumber } from "../../values/RowNumber.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
 import { ComparedValue, recordedComparison } from "./ComparedValue.value.ts"
 
-/** A spreadsheet row and, when it holds several items, the file's label for this item. */
+/**
+ * A spreadsheet row and its optional item label
+ *
+ * **Details**
+ *
+ * A spreadsheet row and, when it holds several items, the file's label for this item.
+ *
+ * @category models
+ */
 export class RowLocation extends S.Opaque<RowLocation, { readonly brand: unique symbol }>()(
   S.Struct({
     rowNumber: RowNumber.annotateKey({ description: "The spreadsheet row's number" }),
@@ -31,7 +39,15 @@ export declare namespace RowLocation {
   }
 }
 
-/** The dimensions a cell must give together. */
+/**
+ * A dimension that must accompany the other two
+ *
+ * **Details**
+ *
+ * The dimensions a cell must give together.
+ *
+ * @category models
+ */
 // literal-case: length, width and height are JSON dimension field names.
 export const MeasurementKey = S.Literals(["length", "width", "height"]).pipe(
   $I.annotate("MeasurementKey", {
@@ -76,7 +92,11 @@ const name = CaseText.annotateKey({ description: "The vendor name read from the 
 const days = S.Finite.annotateKey({ description: "The lead time in days given by the vendor entry" })
 const sku = CaseText.annotateKey({ description: "The SKU that links this row with another record" })
 
-/** The facts behind one reason in a row review. */
+/**
+ * The facts behind one reason in a row review
+ *
+ * @category models
+ */
 export const RowReason = S.TaggedUnion({
   NoColumn: { field },
   Missing: { field },

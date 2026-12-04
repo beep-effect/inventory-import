@@ -85,6 +85,8 @@ export type RowActionFor = (row: ReviewRow) => O.Option<RowAction>
 /**
  * What a region is made from: the caller's atoms. Everything the region's atoms work from is one of these, so
  * nothing the caller says is taken once and kept; only the section's name stays the same.
+ *
+ * @category models
  */
 export interface RegionInput {
   readonly rows: Atom.Atom<ReadonlyArray<ReviewRow>>
@@ -141,7 +143,11 @@ class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol 
   )
 ) {}
 
-/** One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen. */
+/**
+ * One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen.
+ *
+ * @category models
+ */
 export interface Facet {
   readonly column: ReviewColumn
   readonly options: ReadonlyArray<FacetOption>
@@ -155,7 +161,11 @@ class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/** Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to. */
+/**
+ * Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to.
+ *
+ * @category models
+ */
 export interface Nav {
   readonly wanted: O.Option<Wanted>
   readonly stepped: O.Option<string>
@@ -183,7 +193,11 @@ const defsOf = (columns: ReadonlyArray<ReviewColumn>) =>
 /** The work list's rail beside the table (`w-44`). */
 const railWidth = 176
 
-/** Everything one region is given, owns and works out, before the table has a say. */
+/**
+ * Everything one region is given, owns and works out, before the table has a say.
+ *
+ * @category models
+ */
 export interface Region {
   /** Names the region's section on the page (`data-review-region`), so focus can be put inside it. */
   readonly id: string

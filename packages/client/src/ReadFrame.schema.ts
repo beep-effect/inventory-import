@@ -8,6 +8,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
 
+/**
+ * The entries and caught-up marker read from a model's event stream.
+ *
+ * @category models
+ */
 export const ReadFrame = S.TaggedUnion({
   Entry: {
     commandId: S.String.annotateKey({ description: "The command that produced this event" }),

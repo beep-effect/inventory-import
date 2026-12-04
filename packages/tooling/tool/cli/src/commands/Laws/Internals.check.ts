@@ -31,9 +31,13 @@ import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } fr
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
 
 /**
+ * A package.json's exports field, absent or present
+ *
+ * **Details**
+ *
  * The one field of a `package.json` the law must tell absent from empty: `exports`.
  *
- * @category schemas
+ * @category models
  */
 export class ExportsField extends S.Opaque<ExportsField, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -51,7 +55,11 @@ export declare namespace ExportsField {
   }
 }
 
-/** What the command is asked to print beside the breaks. */
+/**
+ * What the command is asked to print beside the breaks.
+ *
+ * @category models
+ */
 export interface InternalsOptions {
   /** One rule's breaks only; every rule's when none. */
   readonly rule: O.Option<InternalsRule>

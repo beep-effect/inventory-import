@@ -20,9 +20,13 @@ import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"
 import { SignInFeatures } from "./values/SignInFeatures.value.ts"
 
 /**
+ * signed-out: nobody. NoOrganization: signed in, in no organization yet (or not the chosen one). ready.
+ *
+ * **Details**
+ *
  * The three states a session can be in, as the browser sees it.
  *
- * @category schemas
+ * @category models
  */
 export const SessionStatus = LiteralKit(["SignedOut", "NoOrganization", "Ready"]).pipe(
   $I.annotate("SessionStatus", {
@@ -58,9 +62,13 @@ const features = S.suspend(() => SignInFeatures).annotateKey({
 })
 
 /**
+ * Nobody is signed in.
+ *
+ * **Details**
+ *
  * Nobody is signed in: all the page needs is what the sign-in page offers.
  *
- * @category schemas
+ * @category models
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -82,9 +90,13 @@ export declare namespace SignedOut {
 }
 
 /**
+ * Signed in, in no organization yet (or not in the chosen one).
+ *
+ * **Details**
+ *
  * Someone is signed in and acts as nobody: in no organization yet, or no longer in the one they chose.
  *
- * @category schemas
+ * @category models
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -112,9 +124,13 @@ export declare namespace NoOrganization {
 }
 
 /**
+ * A member is signed in and ready to act.
+ *
+ * **Details**
+ *
  * A member is ready to act.
  *
- * @category schemas
+ * @category models
  */
 export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -150,12 +166,16 @@ const sessionCases = {
 } satisfies { readonly [Status in SessionStatus]: S.Constraint & { readonly Type: { readonly status: Status } } }
 
 /**
+ * Who is signed in and as whom they act, and what the sign-in page offers.
+ *
+ * **Details**
+ *
  * Everything the browser needs to know about who is signed in, in one answer: nobody, someone in no organization yet,
  * or a member with the organizations they can switch between, and the sign-in features this copy has on. Always a
  * 200, so a signed-out visit logs no failed request. Each state carries only what it has: nobody signed in has no
  * email, and only a ready session has an actor. Branch with `SessionState.match`.
  *
- * @category schemas
+ * @category models
  */
 export const SessionState = SessionStatus.mapMembers(
   Tuple.evolve([

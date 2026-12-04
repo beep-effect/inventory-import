@@ -44,10 +44,14 @@ const WrittenText = S.String.check(
  *
  * **Example** (A cut-off bound as text)
  *
- * ```ts broken
+ * ```ts
+ * import * as S from "effect/Schema"
  * import { D1Instant } from "@beep/d1/D1Instant"
  *
- * const Request = S.Struct({ before: D1Instant }) // encodes `before` as "2026-11-22T10:00:00.000Z"
+ * const Request = S.Struct({ before: D1Instant })
+ * const cutoff = "2026-11-22T10:00:00.000Z"
+ * const request = S.decodeUnknownSync(Request)({ before: cutoff })
+ * S.encodeSync(Request)(request).before // => cutoff
  * ```
  *
  * @category schemas

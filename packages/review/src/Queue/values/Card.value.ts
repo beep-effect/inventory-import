@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The card on screen: what names its decision, and whether it has just taken another card's place. */
+/**
+ * The queue card currently shown, or its empty starting state
+ *
+ * **Details**
+ *
+ * The card on screen: what names its decision, and whether it has just taken another card's place.
+ *
+ * @category models
+ */
 export class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
   S.Struct({
     key: S.String.pipe(S.withConstructorDefault(Effect.succeed("")), S.withDecodingDefaultTypeKey(Effect.succeed(""))),

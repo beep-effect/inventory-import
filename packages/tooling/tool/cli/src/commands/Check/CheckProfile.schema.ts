@@ -19,11 +19,15 @@ import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
 
 /**
+ * What every install reads, or what decides a skip
+ *
+ * **Details**
+ *
  * Why a path is on the always-run list: `Install` is what every workspace is built or installed from, so turbo's
  * own selection of packages cannot be trusted after it changes; `Rules` is what decides a skip, so a pull request
  * that changes it is never judged by its own change.
  *
- * @category schemas
+ * @category models
  */
 export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
   $I.annotate("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
@@ -44,10 +48,14 @@ export declare namespace AlwaysRunKind {
 const kind = AlwaysRunKind.pipe(S.annotateKey({ description: "Why a change to it runs everything" }))
 
 /**
+ * A path whose change runs every job
+ *
+ * **Details**
+ *
  * One entry of the always-run list: a file at an exact path, everything under a folder, or a file of one name in
  * any folder.
  *
- * @category schemas
+ * @category models
  */
 export const AlwaysRunPath = S.TaggedUnion({
   File: {
@@ -168,11 +176,15 @@ export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
   )
 
 /**
+ * Which paths are documents and not code
+ *
+ * **Details**
+ *
  * What a document is. A path is one when its extension is listed and it is under a listed folder or directly at the
  * root. Everything else is code, a path nothing here knows included; and so is a document a package task names as an
  * input, which the profile reads from every `turbo.json` when it is asked (`CheckProfile.rules.ts`).
  *
- * @category schemas
+ * @category models
  */
 export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -213,9 +225,13 @@ export const isDocumentIn =
 export const isDocument: (path: string) => boolean = isDocumentIn(documents)
 
 /**
+ * A job that runs or skips by the change's profile
+ *
+ * **Details**
+ *
  * The jobs that ask for a profile: CI's, the preview deploy and the fallow audit.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep check profile <job>`, by the CI workflows)
 export const ProfileJob = LiteralKit([
@@ -256,11 +272,15 @@ export declare namespace ProfileJob {
 const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }))
 
 /**
+ * What a change is, for the checks
+ *
+ * **Details**
+ *
  * The kind of a change. `Unreadable`, `Rules` and `Unknown` each run every job: the change could not be read, it
  * touches the always-run list, or it holds a path that is neither a document nor in any workspace. `Documents` runs
  * the root laws and no package task. `Code` runs the jobs its files reach.
  *
- * @category schemas
+ * @category models
  */
 export const ChangeKind = S.TaggedUnion({
   Unreadable: {
@@ -339,10 +359,14 @@ export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match(
 })
 
 /**
+ * A change's kind and what one job does about it
+ *
+ * **Details**
+ *
  * The answer a job is given: what the change is, whether the job's own work runs, and the sentence it prints. A job
  * skips only on `run` false, which only a change that was read and understood can give.
  *
- * @category schemas
+ * @category models
  */
 export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -363,7 +387,15 @@ export declare namespace ChangeProfile {
   }
 }
 
-/** One workspace as the profile reads it. */
+/**
+ * A workspace's folder, scripts and dependency edges
+ *
+ * **Details**
+ *
+ * One workspace as the profile reads it.
+ *
+ * @category models
+ */
 export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
@@ -388,11 +420,15 @@ export declare namespace ProfilePackage {
 }
 
 /**
+ * An input a task reads from outside its workspace
+ *
+ * **Details**
+ *
  * A file outside a workspace's own folder that one of its tasks names as an input (`$TURBO_ROOT$/…` in a
  * `turbo.json`): a change to it is a change to that workspace. `Every` is an input the root's `turbo.json` gives a
  * task of every workspace.
  *
- * @category schemas
+ * @category models
  */
 export const TaskRead = S.TaggedUnion({
   One: {
@@ -432,12 +468,16 @@ export declare namespace TaskRead {
 }
 
 /**
+ * Which workspaces a job exercises
+ *
+ * **Details**
+ *
  * What a job's own work is made of. `RootLaws` is `rest`'s: every code change runs it, and a change of documents
  * only runs its root laws. `EveryCodeChange` runs on every code change and skips documents. `Reaches` names its
  * subjects: the workspaces it names and every workspace that has one of the scripts it runs, and it runs when a
  * change reaches one.
  *
- * @category schemas
+ * @category models
  */
 export const JobRule = S.TaggedUnion({
   RootLaws: {},
@@ -510,7 +550,15 @@ export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   preview: named("@inventory/app", "@inventory/model-app", "@beep/infra")
 }
 
-/** Everything the profile needs, read from git, the manifests and every `turbo.json`. */
+/**
+ * A change and the job that asks about it
+ *
+ * **Details**
+ *
+ * Everything the profile needs, read from git, the manifests and every `turbo.json`.
+ *
+ * @category models
+ */
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job that asks" })),

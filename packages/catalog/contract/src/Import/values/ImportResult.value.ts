@@ -153,9 +153,15 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
 )
 
 /**
+ * What the confirms of an import did with each row of its file
+ *
+ * **Details**
+ *
  * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
+ *
+ * @category models
  */
 export const ImportResult = ImportResultWire.pipe(
   S.decodeTo(CountedResult),

@@ -10,7 +10,15 @@ import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
-/** Some rows of a press on several rows, and the one patch each of them got. */
+/**
+ * The rows of one press that got the same patch
+ *
+ * **Details**
+ *
+ * Some rows of a press on several rows, and the one patch each of them got.
+ *
+ * @category models
+ */
 export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
   S.Struct({
     patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),

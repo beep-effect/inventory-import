@@ -11,7 +11,11 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { Sha256 } from "@beep/agent-record-model/Common"
 
-/** The length is in stored UTF-8 bytes, independent of JavaScript string length. */
+/**
+ * The length is in stored UTF-8 bytes, independent of JavaScript string length.
+ *
+ * @category models
+ */
 export interface Fingerprint {
   readonly fingerprint: Sha256
   readonly byteLength: number

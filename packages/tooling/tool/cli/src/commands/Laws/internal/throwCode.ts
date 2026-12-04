@@ -21,7 +21,15 @@ import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 /** The package whose one function holds the one `throw` a test double may need. */
 export const throwHelper = "@beep/test-throw"
 
-/** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
+/**
+ * The statement or helper reference found by the throw scanner
+ *
+ * **Details**
+ *
+ * What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`).
+ *
+ * @category models
+ */
 export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
   $I.annotate("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
 )

@@ -146,9 +146,13 @@ export const blockFilesLedger = ledgerShard("block-files")
 export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state", "holds"]
 
 /**
+ * Every block of a model in the file its ending names, or each file whose ending is wrong
+ *
+ * **Details**
+ *
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
- * @category schemas
+ * @category models
  */
 export const BlockFilesFinding = S.TaggedUnion({
   Held: {

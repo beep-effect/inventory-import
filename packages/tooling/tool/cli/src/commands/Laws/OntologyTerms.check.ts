@@ -146,9 +146,13 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A rule of report 14 section 6.7
+ *
+ * **Details**
+ *
  * A rule of report 14 section 6.7 that refuses a place.
  *
- * @category schemas
+ * @category models
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
   $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
@@ -178,9 +182,13 @@ const ruleWords: (rule: OntologyRule) => string = OntologyRule.match({
 })
 
 /**
+ * The marks and the vocabulary are used as the thread's design says, or each place they are not
+ *
+ * **Details**
+ *
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
  *
- * @category schemas
+ * @category models
  */
 export const OntologyTermsFinding = S.TaggedUnion({
   Clean: {},

@@ -33,10 +33,14 @@ import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 
 /**
+ * The kit matching its record, or each way a file does not
+ *
+ * **Details**
+ *
  * What `vendor check` finds: every file matching its record (and each file patched on purpose), or each problem and
  * their count.
  *
- * @category schemas
+ * @category models
  */
 export const VendorCheckFinding = S.TaggedUnion({
   Matched: {

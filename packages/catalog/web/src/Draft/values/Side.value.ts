@@ -12,7 +12,15 @@ import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import
 
 import { $I } from "../../internal/identity.ts"
 
-/** One decision of one row, the person's, that the server is not known to have. */
+/**
+ * One decision of the person's that the server is not known to hold
+ *
+ * **Details**
+ *
+ * One decision of one row, the person's, that the server is not known to have.
+ *
+ * @category models
+ */
 export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   S.Struct({
     decision: S.Option(DecisionValue).annotateKey({ description: "The person's decision, or its take-back" }),

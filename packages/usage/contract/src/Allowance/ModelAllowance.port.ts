@@ -47,6 +47,10 @@ export const uncountedSentence = Sentence.make(
 )
 
 /**
+ * The day's model calls could not be counted: the model was not asked.
+ *
+ * **Details**
+ *
  * The day's model calls could not be counted: nothing was asked. Only the check that the key works fails with it;
  * a feature with a non-AI path answers by its rules instead.
  *
@@ -80,6 +84,10 @@ export declare namespace ModelCallsUncounted {
 }
 
 /**
+ * The day's model calls are used: the model was not asked.
+ *
+ * **Details**
+ *
  * The organization has used the day's model calls: nothing was asked. Every model feature draws on the same
  * allowance; a feature with a non-AI path answers by its rules instead of failing with this.
  *

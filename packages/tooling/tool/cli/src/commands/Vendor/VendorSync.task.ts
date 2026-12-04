@@ -58,9 +58,13 @@ import {
 } from "./VendorSubset.data.ts"
 
 /**
+ * A package that was vendored, or the commit it came from
+ *
+ * **Details**
+ *
  * What `vendor sync` says: each package it wrote, then the commit it copied from.
  *
- * @category schemas
+ * @category models
  */
 export const VendorSyncFinding = S.TaggedUnion({
   Vendored: {

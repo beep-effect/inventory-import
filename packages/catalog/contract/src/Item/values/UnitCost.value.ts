@@ -47,11 +47,16 @@ const Cost = S.declare(isCost).pipe(
 )
 
 /**
+ * A cost in US dollars, as a decimal string read from the digits
+ *
+ * **Details**
+ *
  * A cost in US dollars: a decimal in code, exact, and its shortest digits on the wire and in the database ("12.5",
  * never "12.50"), so two costs that are equal are stored as the same text. Never negative, at most four decimals and
  * twelve whole digits. Decision (C2) of the contexts brief.
  *
  * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
+ * @category models
  */
 export const UnitCost = CostDigits.pipe(
   S.decodeTo(S.BigDecimalFromString),

@@ -10,7 +10,15 @@ import { BrowserFile } from "../../Reading/values/BrowserFile.value.ts"
 import { WorkbookDetails } from "../../Reading/values/WorkbookDetails.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again. */
+/**
+ * A chosen workbook and its sheets, held in this tab
+ *
+ * **Details**
+ *
+ * A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again.
+ *
+ * @category models
+ */
 export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: unique symbol }>()(
   S.Struct({
     file: BrowserFile.annotateKey({ description: "The original browser file" }),

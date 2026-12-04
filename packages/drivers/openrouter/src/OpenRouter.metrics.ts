@@ -12,7 +12,7 @@ import * as Metric from "effect/Metric"
  * Model calls ended, by `gen_ai.request.model`, `app.outcome` (Ok or Refused) and, for an answer, `app.ai.fallback`.
  * A call that did not answer carries `error.type`, the trouble it ended in.
  *
- * @category metrics
+ * @category constants
  */
 export const modelCalls = Metric.counter("gen_ai_calls", {
   description: "Model calls ended, by the model asked, how it ended and whether a fallback answered",
@@ -22,7 +22,7 @@ export const modelCalls = Metric.counter("gen_ai_calls", {
 /**
  * Tokens the provider reported, by `gen_ai.request.model` and `gen_ai.token.type` (input or output).
  *
- * @category metrics
+ * @category constants
  */
 export const modelTokens = Metric.counter("gen_ai_tokens", {
   description: "Tokens the provider reported, by the model asked and input or output",
@@ -32,7 +32,7 @@ export const modelTokens = Metric.counter("gen_ai_tokens", {
 /**
  * What the provider said the answers cost, in millionths of a US dollar, by `gen_ai.request.model`.
  *
- * @category metrics
+ * @category constants
  */
 export const modelCost = Metric.counter("gen_ai_cost_micro_usd", {
   description: "Cost the provider reported, in millionths of a US dollar, by the model asked",

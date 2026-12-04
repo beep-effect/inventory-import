@@ -10,6 +10,10 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A broken invariant: something the code relies on did not hold. A defect, never a refusal.
+ *
+ * **Details**
+ *
  * Something the code relies on did not hold: a count that answered no row, a binding that is not there. It goes to
  * `Effect.die`, so its log line has a tag to search by and a stack: `Effect.die(Invariant.make({ message: "item count
  * returned no row" }))`. The message is the error's own, so `Cause.pretty` prints it after the tag; it says what broke

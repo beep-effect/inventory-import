@@ -57,14 +57,22 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { children, isNode, nodes, parsedAs, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
 
-/** One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead. */
+/**
+ * One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead.
+ *
+ * @category models
+ */
 export interface LiteralCasePlace {
   readonly line: number
   readonly member: string
   readonly word: string
 }
 
-/** What reading one file gives: its places and its empty marks, or where and why the law stopped. */
+/**
+ * What reading one file gives: its places and its empty marks, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface LiteralCaseRead {
   /** Each member that is not PascalCase, in order of line; none when the law stopped. */
   readonly found: ReadonlyArray<LiteralCasePlace>

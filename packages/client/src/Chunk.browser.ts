@@ -16,8 +16,14 @@ import { pageRuntime } from "@beep/browser/PageRuntime"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A piece of the page's code that the browser could not load
+ *
+ * **Details**
+ *
  * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.
  * `cause` is what the browser rejected with, kept whole with its stack for the log; it stays in the page.
+ *
+ * @category errors
  */
 export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly brand: unique symbol }>(
   $I.id("ChunkNotLoaded")

@@ -17,7 +17,7 @@ import { Cursor } from "@beep/agent-record-model/Evidence"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Where one file's last capture ended.
+ * Where one file's last capture ended
  *
  * @category models
  */
@@ -41,6 +41,10 @@ export declare namespace LedgerEntry {
 }
 
 /**
+ * Where each file's last capture ended
+ *
+ * **Details**
+ *
  * The ledger file: one entry for each file captured.
  *
  * @category models
@@ -59,7 +63,7 @@ export declare namespace CaptureLedger {
 }
 
 /**
- * The ledger file's text.
+ * The ledger file's text
  *
  * @category models
  */

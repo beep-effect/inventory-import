@@ -243,8 +243,13 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
  *
  * **Example** (A Worker's composition)
  *
- * ```ts broken
- * app.pipe(Layer.provideMerge(Logging.layer({ production: true })))
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as References from "effect/References"
+ * import * as Logging from "@beep/observability/Logging"
+ *
+ * const minimum = await Effect.runPromise(References.MinimumLogLevel.pipe(Effect.provide(Logging.layer({ production: true }))))
+ * typeof minimum // => "string"
  * ```
  *
  * @category layers

@@ -47,6 +47,8 @@ const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step'
  * The step's attempt fails with it, where Alchemy's
  * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
  * failure as data; the whole cause is logged where it is made.
+ *
+ * @category errors
  */
 export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>(
   $I.id("SweepStepFailed")

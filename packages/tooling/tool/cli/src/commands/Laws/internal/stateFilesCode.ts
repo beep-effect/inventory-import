@@ -41,11 +41,15 @@ import { child, isNode, nodes } from "./tryCode.ts"
 export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message", "Intent", "initial", "update"]
 
 /**
+ * How one import or re-export reads a module
+ *
+ * **Details**
+ *
  * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
  * on flat (`export * from`), which lets a reader of the barrel pick them by name. Rule `state` counts both hand-ons as
  * it counts a pick (the decision of 2026-11-30, "a hand-on of a web state file counts as a named pick").
  *
- * @category schemas
+ * @category models
  */
 export const ModuleRead = S.TaggedUnion({
   Whole: { name: S.String.pipe(S.annotateKey({ description: "The name the module is read under" })) },
@@ -98,10 +102,14 @@ export declare namespace ModuleRead {
 }
 
 /**
+ * One module a file reads, and how
+ *
+ * **Details**
+ *
  * One module a file reads at its top: the specifier as written, the statement's line, whether it is types only, and
  * how it reads the module.
  *
- * @category schemas
+ * @category models
  */
 export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: unique symbol }>()(
   S.Struct({

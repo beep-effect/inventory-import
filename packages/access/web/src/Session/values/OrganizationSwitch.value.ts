@@ -12,8 +12,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Where a switch of organization is, from the press to the session
+ *
+ * **Details**
+ *
  * Where a switch is: the organization left still ending its work (`ending`: an upload's last request goes as its
  * member), Better Auth asked (`asked`), or Better Auth answered and the session asked again (`answered`).
+ *
+ * @category models
  */
 export const SwitchStep = LiteralKit(["Ending", "Asked", "Answered"]).pipe(
   $I.annotate("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
@@ -27,7 +33,15 @@ export declare namespace SwitchStep {
   export type Encoded = "Ending" | "Asked" | "Answered"
 }
 
-/** A switch of organization under way: the press that owns it, where it goes, and how far it is. */
+/**
+ * A switch of organization under way in this tab.
+ *
+ * **Details**
+ *
+ * A switch of organization under way: the press that owns it, where it goes, and how far it is.
+ *
+ * @category models
+ */
 export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly brand: unique symbol }>()(
   S.Struct({
     attempt: S.String.pipe(

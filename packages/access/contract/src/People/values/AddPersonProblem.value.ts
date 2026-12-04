@@ -13,9 +13,13 @@ import { Sentence } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Nobody has signed up with the email, or they are already a member with another role
+ *
+ * **Details**
+ *
  * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
  *
- * @category schemas
+ * @category models
  */
 export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).pipe(
   $I.annotate("AddPersonProblemKind", {
@@ -35,11 +39,15 @@ export declare namespace AddPersonProblemKind {
 }
 
 /**
+ * Why a person could not be added, as data the form shows beside the email typed
+ *
+ * **Details**
+ *
  * Why an admin's "add a person" could not add them, as data the form shows beside the email typed: nobody has
  * signed up with that email (`noAccount`), or they are already in the organization with another role
  * (`alreadyMember`). A problem with what the person typed, so never a request error.
  *
- * @category schemas
+ * @category models
  */
 export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly brand: unique symbol }>()(
   S.TaggedStruct("AddPersonProblem", {

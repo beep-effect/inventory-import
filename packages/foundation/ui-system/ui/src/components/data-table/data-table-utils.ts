@@ -110,7 +110,11 @@ export declare namespace FilterOperators {
   export type Encoded = FilterOperator
 }
 
-/** The four operators that put a cell before or after a value. */
+/**
+ * The four operators that put a cell before or after a value.
+ *
+ * @category models
+ */
 export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"]).pipe(
   $I.annotate("OrderingOperators", { description: "The four operators that put a cell before or after a value." })
 )

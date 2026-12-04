@@ -308,7 +308,11 @@ export const forgetReads = (): void => {
 export const heldReadMembers = (): ReadonlyArray<O.Option<MemberKey>> =>
   A.flatMap(heldByQueries, (query) => query.members())
 
-/** How a live read of a model is held while nobody looks at it, by member. */
+/**
+ * How a live read of a model is held while nobody looks at it, by member.
+ *
+ * @category models
+ */
 export interface Holds {
   /**
    * The member's read is no longer looked at. While that member is the page's, `held` is kept in `registry` for
@@ -380,7 +384,11 @@ export const makeHolds = (read: {
   }
 }
 
-/** How a read behaves beyond its request. */
+/**
+ * How a read behaves beyond its request.
+ *
+ * @category models
+ */
 export interface QueryOptions {
   /** What it shows, so a write that names one of these keys reads it again. */
   readonly reactivityKeys: O.Option<Reactivity.KeysInput>
@@ -394,6 +402,8 @@ export interface QueryOptions {
 /**
  * A read. Its value is the answer as an `AsyncResult`; setting it to an answer puts that answer in place without a
  * request (a staged file's view, a draft's new revision), until the read is asked again.
+ *
+ * @category models
  */
 export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>, A> {
   /**
@@ -421,7 +431,11 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
   }
 }
 
-/** The atoms one web package makes against its client. */
+/**
+ * The atoms one web package makes against its client.
+ *
+ * @category models
+ */
 export interface ApiAtoms<Id, Client> {
   /**
    * A read: its value is the answer as an `AsyncResult` with the endpoint's own failures. `reactivityKeys` names what

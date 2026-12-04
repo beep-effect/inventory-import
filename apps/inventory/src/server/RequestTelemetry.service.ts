@@ -104,13 +104,21 @@ const devToolsBackOff = Duration.seconds(30)
 /** How long a DevTools build takes when nothing answered: it gives up waiting after a second. */
 const devToolsGaveUp = Duration.millis(950)
 
-/** The members provided by `RequestTelemetry`. */
+/**
+ * The members provided by `RequestTelemetry`.
+ *
+ * @category services
+ */
 export interface RequestTelemetryShape {
   /** Starts tracing for one request and hands back the bounded work to schedule under waitUntil. */
   readonly begin: Effect.Effect<RequestScope>
 }
 
-/** Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it. */
+/**
+ * Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it.
+ *
+ * @category services
+ */
 export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestTelemetryShape>()(
   $I.id("RequestTelemetry")
 ) {

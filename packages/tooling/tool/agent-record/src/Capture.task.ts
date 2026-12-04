@@ -56,6 +56,10 @@ import { $I } from "./internal/identity.ts"
 const $Natural = S.Natural
 
 /**
+ * What a capture run did
+ *
+ * **Details**
+ *
  * What a capture run did, counted by receipt, with what it could not judge beside it.
  *
  * @category models

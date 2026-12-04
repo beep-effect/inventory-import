@@ -17,7 +17,15 @@ import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFea
 import { $I } from "../../internal/identity.ts"
 import { SignUpEmail } from "./SignUpEmail.value.ts"
 
-/** Anyone may make an account: development, and a copy whose owner chose it. */
+/**
+ * Anyone may make an account
+ *
+ * **Details**
+ *
+ * Anyone may make an account: development, and a copy whose owner chose it.
+ *
+ * @category models
+ */
 export class SignUpOpen extends S.Opaque<SignUpOpen, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Open") }).pipe($I.annotate("SignUpOpen", { description: "Anyone may make an account" }))
 ) {}
@@ -28,7 +36,15 @@ export declare namespace SignUpOpen {
   }
 }
 
-/** Only these emails may make an account. With none named, nobody can: sign-up is closed. */
+/**
+ * Only the named emails may make an account
+ *
+ * **Details**
+ *
+ * Only these emails may make an account. With none named, nobody can: sign-up is closed.
+ *
+ * @category models
+ */
 export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Invited"),
@@ -48,9 +64,9 @@ export declare namespace SignUpInvited {
 }
 
 /**
- * Who may make an account.
+ * Who may make an account
  *
- * @category schemas
+ * @category models
  */
 export const SignUpRule = LiteralKit(["Open", "Invited"])
   .mapMembers(() => Tuple.make(SignUpOpen, SignUpInvited))

@@ -17,9 +17,13 @@ import { CheckFailed } from "./Cli.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Standard output or standard error
+ *
+ * **Details**
+ *
  * Where a line goes: `Out` is standard output, `Err` standard error.
  *
- * @category schemas
+ * @category models
  */
 export const Stream = LiteralKit(["Out", "Err"]).pipe(
   $I.annotate("Stream", { description: "Standard output or standard error" })
@@ -34,9 +38,13 @@ export declare namespace Stream {
 }
 
 /**
+ * One printed line and the stream it goes to
+ *
+ * **Details**
+ *
  * One printed line (it may hold line breaks: it is one call to print).
  *
- * @category schemas
+ * @category models
  */
 export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id("Line"))(
   {
@@ -55,9 +63,13 @@ export declare namespace Line {
 }
 
 /**
+ * The lines a rule prints and whether it failed
+ *
+ * **Details**
+ *
  * A rule's findings, rendered: the lines, and whether the rule failed.
  *
- * @category schemas
+ * @category models
  */
 export class Report extends S.Class<Report, { readonly brand: unique symbol }>($I.id("Report"))(
   {

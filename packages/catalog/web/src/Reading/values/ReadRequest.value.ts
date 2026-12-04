@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { BrowserFile } from "./BrowserFile.value.ts"
 
-/** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
+/**
+ * A file and sheet crossing to the reader worker
+ *
+ * **Details**
+ *
+ * What the page asks the reader: one file, and the sheet the person chose (null the first time).
+ *
+ * @category models
+ */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     file: BrowserFile.annotateKey({ description: "The browser file chosen by the person" }),

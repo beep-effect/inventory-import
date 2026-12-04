@@ -28,10 +28,13 @@ import * as AllowanceState from "../Allowance.state.ts"
 import * as CallTaken from "../events/CallTaken.event.ts"
 
 /**
+ * The day's model calls are used; they come back at midnight UTC
+ *
+ * **Details**
+ *
  * The day's calls are used: they come back at 00:00 UTC.
  *
- * @category rejections
- * @since 0.0.0
+ * @category errors
  */
 export class DayUsedUp extends Domain.Rejection(
   "DayUsedUp",
@@ -53,14 +56,15 @@ export class DayUsedUp extends Domain.Rejection(
 }
 
 /**
+ * The person's role is too low for this call
+ *
  * **Details**
  *
  * The person's role is too low for this call: `required` is the lowest role that may take it, so the screen can say
  * which role they have, which one this needs and whom to ask, as the catalog's `NotPermitted` does. A viewer takes
  * only the table assistant's call. It is asked before the organization, as the catalog asks it.
  *
- * @category rejections
- * @since 0.0.0
+ * @category errors
  */
 export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
@@ -75,14 +79,15 @@ export class NotPermitted extends Domain.Rejection(
 }
 
 /**
- * Take one call from the organization's allowance before a model is asked.
+ * Take one of the day's model calls for the asker's organization, before a model is asked
  *
  * **Details**
  *
+ * Take one call from the organization's allowance before a model is asked.
+ *
  * The organization is an input only so the call finds its instance: `decide` refuses one that is not the actor's.
  *
- * @category commands
- * @since 0.0.0
+ * @category models
  */
 export class Command extends Domain.Command(
   "TakeCall",
@@ -110,7 +115,6 @@ export class Command extends Domain.Command(
  * the day it counts against has taken its forty.
  *
  * @category behavior
- * @since 0.0.0
  */
 export const decide: {
   (

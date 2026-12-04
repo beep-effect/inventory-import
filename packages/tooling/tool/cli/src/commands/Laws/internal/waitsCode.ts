@@ -48,10 +48,14 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What kind of place waits in real time, or reads the wall clock
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a real wait in a test (`Effect.sleep`), a real timer in a test (`setTimeout`),
  * and a read of the wall clock in source (`DateTime.nowUnsafe`).
  *
- * @category schemas
+ * @category models
  */
 export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
   $I.annotate("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
@@ -73,7 +77,11 @@ export declare namespace WaitKind {
   export type Encoded = "Sleep" | "Timer" | "WallClock"
 }
 
-/** One place: its line, from 1, and its kind. */
+/**
+ * One place: its line, from 1, and its kind.
+ *
+ * @category models
+ */
 export interface WaitAt {
   readonly line: number
   readonly kind: WaitKind

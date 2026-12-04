@@ -18,7 +18,15 @@ import { ViewOperator } from "./ViewOperator.value.ts"
 /** Text of at most `max` characters: what a change and a command may carry. */
 export const Text = (max: number) => S.String.check(S.isMaxLength(max))
 
-/** Order the table by one column. It replaces the order the table had. */
+/**
+ * Order the table by one column, replacing the order it had
+ *
+ * **Details**
+ *
+ * Order the table by one column. It replaces the order the table had.
+ *
+ * @category models
+ */
 export class SortChange extends S.Opaque<SortChange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Sort"),
@@ -35,7 +43,15 @@ export declare namespace SortChange {
   }
 }
 
-/** Keep only the rows whose column passes a comparison. It replaces any filter the column had. */
+/**
+ * Keep only rows whose column passes a comparison, replacing any filter the column had
+ *
+ * **Details**
+ *
+ * Keep only the rows whose column passes a comparison. It replaces any filter the column had.
+ *
+ * @category models
+ */
 export class FilterChange extends S.Opaque<FilterChange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Filter"),
@@ -65,8 +81,14 @@ export declare namespace FilterChange {
 export const maxSearchText = 200
 
 /**
+ * Search the table: the words are found in any order, ignoring case and accents
+ *
+ * **Details**
+ *
  * Put words into the table's one search box, which finds each of them in any order. Only a table whose request
  * says it has a search box allows it.
+ *
+ * @category models
  */
 export class SearchChange extends S.Opaque<SearchChange, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -89,7 +111,15 @@ export declare namespace SearchChange {
   }
 }
 
-/** Show one column the view had hidden. */
+/**
+ * Show one column
+ *
+ * **Details**
+ *
+ * Show one column the view had hidden.
+ *
+ * @category models
+ */
 export class ShowChange extends S.Opaque<ShowChange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Show"),
@@ -104,7 +134,15 @@ export declare namespace ShowChange {
   }
 }
 
-/** Hide one column. A column the table always shows cannot be hidden: `checkCommand` refuses it. */
+/**
+ * Hide one column
+ *
+ * **Details**
+ *
+ * Hide one column. A column the table always shows cannot be hidden: `checkCommand` refuses it.
+ *
+ * @category models
+ */
 export class HideChange extends S.Opaque<HideChange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Hide"),
@@ -119,7 +157,15 @@ export declare namespace HideChange {
   }
 }
 
-/** Put part of the view back as the table opens: its filters, its order, its search, its columns, or all of them. */
+/**
+ * Put part of the view back as the table opens
+ *
+ * **Details**
+ *
+ * Put part of the view back as the table opens: its filters, its order, its search, its columns, or all of them.
+ *
+ * @category models
+ */
 export class ClearChange extends S.Opaque<ClearChange, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Clear"),
@@ -134,7 +180,15 @@ export declare namespace ClearChange {
   }
 }
 
-/** The six changes a view can take. */
+/**
+ * What a change to a view does: sort, filter, search, show a column, hide a column, or clear
+ *
+ * **Details**
+ *
+ * The six changes a view can take.
+ *
+ * @category models
+ */
 export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "Hide", "Clear"]).pipe(
   $I.annotate("ViewChangeKind", {
     description: "What a change to a view does: sort, filter, search, show a column, hide a column, or clear"
@@ -148,8 +202,14 @@ export declare namespace ViewChangeKind {
 }
 
 /**
+ * One change to a table's view: sort, filter, search, show or hide a column, or clear
+ *
+ * **Details**
+ *
  * One change to a table's view, by `kind`. Branch with `ViewChange.match`. The description is given before
  * `S.toTaggedUnion`: annotating after it rebuilds the union without its `match` and `guards`.
+ *
+ * @category models
  */
 export const ViewChange = ViewChangeKind.mapMembers(() =>
   Tuple.make(SortChange, FilterChange, SearchChange, ShowChange, HideChange, ClearChange)

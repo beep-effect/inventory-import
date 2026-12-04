@@ -34,10 +34,14 @@ const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from t
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
+ * Frontmatter that is no YAML mapping or a link to nothing, refused; an unread document; or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds in the corpus: a frontmatter block that is no YAML mapping and a link to a path where nothing
  * is, each refused; a document that could not be read, printed; or that every document holds.
  *
- * @category schemas
+ * @category models
  */
 export const CorpusFinding = S.TaggedUnion({
   NoMapping: {

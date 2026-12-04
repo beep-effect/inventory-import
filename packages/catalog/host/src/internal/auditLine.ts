@@ -21,7 +21,11 @@ import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel
 
 import { $I } from "./identity.ts"
 
-/** One audit line as the activity table holds it. */
+/**
+ * One audit line as the activity table holds it
+ *
+ * @category models
+ */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ActivityId,
@@ -79,8 +83,14 @@ const activityOf = (line: Line): Activity =>
   })
 
 /**
+ * An activity as the activity table holds it
+ *
+ * **Details**
+ *
  * An `Activity` as the activity table holds it: the statement takes the record a handler made and writes its columns,
  * with no hand mapping at the caller.
+ *
+ * @category models
  */
 export const ActivityLine = Line.pipe(
   S.decodeTo(S.toType(Activity), SchemaTransformation.transform({ decode: activityOf, encode: lineOf })),

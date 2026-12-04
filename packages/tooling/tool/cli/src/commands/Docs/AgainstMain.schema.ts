@@ -10,11 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Where a branch left main, and what it changed since
+ *
+ * **Details**
+ *
  * Where a branch left `main`: a commit and the files changed since it, nothing to compare (outside a git checkout, no
  * commit yet, no history shared with `main`), or a checkout in which the comparison would pass in silence (no `main`,
  * a shallow clone), which a law refuses.
  *
- * @category schemas
+ * @category models
  */
 export const MainBase = S.TaggedUnion({
   Found: {

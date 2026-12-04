@@ -8,7 +8,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** What kind of value a filter carries, as the data table kit names it. */
+/**
+ * What kind of value a filter carries, as the data table kit names it
+ *
+ * @category models
+ */
 // literal-case: tablecn column variant names used in the Items URL
 export const FilterVariant = LiteralKit(["text", "number", "date", "boolean", "select"]).pipe(
   $I.annotate("FilterVariant", {

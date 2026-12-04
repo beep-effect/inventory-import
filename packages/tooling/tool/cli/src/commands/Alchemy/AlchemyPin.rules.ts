@@ -191,7 +191,11 @@ const pythonStr = (value: unknown): string => (P.isString(value) ? value : pytho
 export const noticeOf = (commit: string): string =>
   `Changed from the build of commit ${commit} that ${registry} served: the addresses of sibling packages are replaced by '<version>-${commit}', so an install needs no registry for them. Nothing else differs.`
 
-/** What the one edit of a manifest comes to: the text written, and how many sibling addresses it replaced. */
+/**
+ * What the one edit of a manifest comes to: the text written, and how many sibling addresses it replaced.
+ *
+ * @category models
+ */
 export interface ManifestEdit {
   readonly raw: string
   readonly rewritten: number
@@ -421,14 +425,22 @@ export const readmeWritten = ({ text, pin }: { readonly text: string; readonly p
     : O.none()
 }
 
-/** One file kept, as the check reads it: its name and, when it is there, its SHA-256 and the lockfile's hash of it. */
+/**
+ * One file kept, as the check reads it: its name and, when it is there, its SHA-256 and the lockfile's hash of it.
+ *
+ * @category models
+ */
 export interface KeptFile {
   readonly file: string
   readonly sha256: string
   readonly integrity: string
 }
 
-/** Everything the check reads, read beforehand: the pin, the files here, the manifests, the lockfile and the README. */
+/**
+ * Everything the check reads, read beforehand: the pin, the files here, the manifests, the lockfile and the README.
+ *
+ * @category models
+ */
 export interface PinState {
   readonly pin: Pin
   /** The `.tgz` files in `vendor/alchemy`. */

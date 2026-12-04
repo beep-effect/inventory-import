@@ -76,8 +76,14 @@ const ReorderAtCount = Count.pipe(
 )
 
 /**
+ * What one item needs before it can be stored
+ *
+ * **Details**
+ *
  * What one item needs before it can be stored. A row of the file becomes this only when every value was read without
  * a doubt; the server decodes each row through it again before writing.
+ *
+ * @category models
  */
 export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique symbol }>()(
   S.Struct({

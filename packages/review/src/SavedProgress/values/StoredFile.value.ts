@@ -22,7 +22,15 @@ const FileSize = S.ByteSizeFromNumber.annotate({
     )
 })
 
-/** The file the person chose, so the screen can say which one and read it again from IndexedDB. */
+/**
+ * The file the person chose
+ *
+ * **Details**
+ *
+ * The file the person chose, so the screen can say which one and read it again from IndexedDB.
+ *
+ * @category models
+ */
 export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isMinLength(1), S.isMaxLength(255)).pipe(

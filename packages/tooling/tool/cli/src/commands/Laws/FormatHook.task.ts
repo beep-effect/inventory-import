@@ -22,9 +22,13 @@ import { $I } from "../../internal/identity.ts"
 import { checkoutOf } from "./Scripts.check.ts"
 
 /**
+ * A PostToolUse payload for an edit: its file
+ *
+ * **Details**
+ *
  * What the hook reads of Claude Code's payload: the file an edit wrote.
  *
- * @category schemas
+ * @category models
  */
 export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand: unique symbol }>()(
   S.Struct({

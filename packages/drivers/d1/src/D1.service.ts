@@ -28,10 +28,14 @@ import { D1BatchMismatch, D1CheckRefused, D1Error } from "./D1.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * No rows: what a write without RETURNING answers
+ *
+ * **Details**
+ *
  * What a write without RETURNING answers: no rows. Decoding a write's answer through it turns "this statement was
  * expected to return nothing" from a comment into a check.
  *
- * @category schemas
+ * @category models
  */
 export const NoRows = S.Tuple([]).pipe(
   $I.annotate("NoRows", { description: "No rows: what a write without RETURNING answers" })
@@ -168,13 +172,29 @@ export interface D1Shape {
  * D1 through Effect SQL: one statement on its own (`run`), or several as one atomic batch (`batch`), each encoded and
  * decoded by its own Schemas.
  *
- * **Example** (A guarded write and its audit line, together)
+ * **Example** (Committing two writes in one batch)
  *
- * ```ts broken
- * import { D1 } from "@beep/d1/D1"
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as SqlClient from "effect/sql/SqlClient"
+ * import { D1, NoRows } from "@beep/d1/D1"
+ * import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  *
- * const d1 = yield* D1
- * const [removed] = yield* d1.batch([remove({ org, id }), auditLine({ org, id })])
+ * const migrations = new URL("./test/fixtures/note migrations/", import.meta.resolve("@beep/d1/package.json"))
+ * const database = D1Test.layer(D1TestOptions.make({ migrations }))
+ * const write = Effect.gen(function* () {
+ *   const sql = yield* SqlClient.SqlClient
+ *   const d1 = yield* D1
+ *   const insert = D1.statement({
+ *     Request: S.String, Result: NoRows,
+ *     execute: (id) => sql`INSERT INTO note (id, body) VALUES (${id}, 'saved')`
+ *   })
+ *   yield* d1.batch([insert("one"), insert("two")])
+ *   return yield* sql<{ readonly id: string }>`SELECT id FROM note ORDER BY id`
+ * })
+ * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
+ * saved.map((row) => row.id) // => ["one", "two"]
  * ```
  *
  * @category services

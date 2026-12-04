@@ -37,8 +37,14 @@ import { TakeBackState } from "./values/TakeBackState.value.ts"
 import { UnusedColumn } from "./values/UnusedColumn.value.ts"
 
 /**
+ * One file on its way in, without its rows (those are fetched once from `table`, since they never change)
+ *
+ * **Details**
+ *
  * One file on its way in, without its rows (those are fetched once from `table`, since they never change). While
  * `status` is `open` nothing has been stored as an item.
+ *
+ * @category models
  */
 export class ImportView extends S.Class<ImportView, { readonly brand: unique symbol }>($I.id("ImportView"))(
   {
@@ -165,9 +171,15 @@ export declare namespace ImportView {
 }
 
 /**
+ * What a request for suggestions did: what it stored, who answered and what happened, in lines
+ *
+ * **Details**
+ *
  * What a request for suggestions did: what it stored this time, everything now stored for the import, who answered
  * (a model, or the rules with the reason no model did) and what happened in past-tense lines. Nothing in it has
  * changed a row: each suggestion waits in the review for the person.
+ *
+ * @category models
  */
 export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -205,7 +217,11 @@ export declare namespace SuggestOutcome {
  */
 export const openImportsShown = 5
 
-/** The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each. */
+/**
+ * The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each
+ *
+ * @category models
+ */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
   S.Struct({
     views: S.Array(ImportView)
@@ -234,7 +250,15 @@ export declare namespace OpenImports {
 /** How many past imports the Upload screen is sent. The rest are counted. */
 export const pastImportsShown = 50
 
-/** The organization's confirmed imports, newest first, and how many older ones were left out. */
+/**
+ * The organization's confirmed imports, newest first
+ *
+ * **Details**
+ *
+ * The organization's confirmed imports, newest first, and how many older ones were left out.
+ *
+ * @category models
+ */
 export class PastImports extends S.Opaque<PastImports, { readonly brand: unique symbol }>()(
   S.Struct({
     imports: S.Array(PastImport)

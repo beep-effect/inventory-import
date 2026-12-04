@@ -12,7 +12,15 @@ import { nullAsNone } from "@beep/schema/Wire"
 import { $I } from "../../internal/identity.ts"
 import { RowDecision } from "./RowDecision.value.ts"
 
-/** A row of a save that was not written: it waited, and what is stored of it is none of the decisions named in `over`. */
+/**
+ * A row that waited and was decided otherwise since: not written, with what is stored of it
+ *
+ * **Details**
+ *
+ * A row of a save that was not written: it waited, and what is stored of it is none of the decisions named in `over`.
+ *
+ * @category models
+ */
 export class DecidedSince extends S.Opaque<DecidedSince, { readonly brand: unique symbol }>()(
   S.Struct({
     rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),

@@ -12,7 +12,15 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 import { FormSentence } from "./FormSentence.value.ts"
 
-/** What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path. */
+/**
+ * Every reason a form cannot be sent, said where it can be repaired
+ *
+ * **Details**
+ *
+ * What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path.
+ *
+ * @category models
+ */
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
   S.Struct({
     form: S.Option(FormSentence).pipe(

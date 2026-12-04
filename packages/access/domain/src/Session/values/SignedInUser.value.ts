@@ -13,9 +13,13 @@ import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a valid session says: whose it is, and where
+ *
+ * **Details**
+ *
  * What a valid session says: whose it is, and the organization they last chose.
  *
- * @category schemas
+ * @category models
  */
 export class SignedInUser extends S.Opaque<SignedInUser, { readonly brand: unique symbol }>()(
   S.Struct({

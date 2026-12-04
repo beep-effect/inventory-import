@@ -17,6 +17,10 @@ import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
 /**
+ * One member of the organization as the People page shows them
+ *
+ * **Details**
+ *
  * One member of the organization as the People page shows them. `email` is none for a member with no account.
  *
  * It is a view of the kernel's `Member` and points at `inv:Member`, never at `inv:Person` (report 14 section 3.6,
@@ -24,7 +28,7 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
  * `email` is the sign-in account's `accountEmail` (decision 134) and `joinedAt` the membership's `joinedAt` (decision
  * 100). The lift states nothing for the two paths that end in an attribute (decision 155).
  *
- * @category schemas
+ * @category models
  */
 export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>()(
   S.Struct({

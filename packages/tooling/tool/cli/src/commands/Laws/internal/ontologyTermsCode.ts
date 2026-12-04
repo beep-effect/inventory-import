@@ -51,7 +51,11 @@ export const helperNames: ReadonlyArray<string> = ["aboutClass", "aboutProperty"
 export const makerNames: ReadonlyArray<string> = ["pointerFor", "pathFor", "noTermFor"]
 const tracked: ReadonlyArray<string> = [...helperNames, ...makerNames]
 
-/** One use of a helper: a call, or the helper handed on as a value (`const mark = aboutClass`). */
+/**
+ * One use of a helper: a call, or the helper handed on as a value (`const mark = aboutClass`).
+ *
+ * @category models
+ */
 export interface HelperUse {
   readonly line: number
   /** The helper, by the name it is exported under, whatever the file calls it. */
@@ -64,7 +68,11 @@ export interface HelperUse {
   readonly owner: O.Option<string>
 }
 
-/** One declaration at the top of the module: its name, its line, and every name its text reads. */
+/**
+ * One declaration at the top of the module: its name, its line, and every name its text reads.
+ *
+ * @category models
+ */
 export interface Declaration {
   readonly name: string
   readonly line: number
@@ -73,7 +81,11 @@ export interface Declaration {
   readonly reads: ReadonlyArray<string>
 }
 
-/** One module the file imports or re-exports. */
+/**
+ * One module the file imports or re-exports.
+ *
+ * @category models
+ */
 export interface ImportAt {
   readonly line: number
   readonly specifier: string

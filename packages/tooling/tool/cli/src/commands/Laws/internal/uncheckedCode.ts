@@ -39,7 +39,11 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What reading one file gives: the lines of its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: the lines of its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface UncheckedRead {
   /** The lines, from 1, of each place, in order; none when the law stopped. */
   readonly found: ReadonlyArray<number>

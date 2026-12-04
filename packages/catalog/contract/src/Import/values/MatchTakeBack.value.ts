@@ -47,6 +47,10 @@ const namesItsRowsOnce = S.makeFilter(
 )
 
 /**
+ * Decisions of one kind a match of one field took back from what was stored, with the rows
+ *
+ * **Details**
+ *
  * Decisions a match took back from what was stored, of one kind on one re-matched field (Benjamin, 2026-11-20, group
  * 3: "the screen names it as taken back"). Every screen of the import names them from its picture, the matcher's
  * included, until the person dismisses them: a decision already saved is the usual case, and the match rewrites it
@@ -54,6 +58,8 @@ const namesItsRowsOnce = S.makeFilter(
  * `saved` says, for each row named, which stored decision the part was taken from (the revision it was saved at): a
  * row that waited over a decision is written across this match only when the decision the match took from is one the
  * sender named, never a colleague's made since that happens to read the same.
+ *
+ * @category models
  */
 export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({

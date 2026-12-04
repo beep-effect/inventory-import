@@ -13,8 +13,14 @@ import { $I } from "../../internal/identity.ts"
 import { Problem } from "./Problem.value.ts"
 
 /**
+ * A row as the caller hands it in: nothing wrong, a problem, left out by its rule, or already stored
+ *
+ * **Details**
+ *
  * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
  * rule left it out, or its record is already stored.
+ *
+ * @category models
  */
 export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored"]).pipe(
   $I.annotate("RowStandingKind", {
@@ -30,9 +36,15 @@ export declare namespace RowStandingKind {
 }
 
 /**
+ * What the caller says of a row before the person decides
+ *
+ * **Details**
+ *
  * What the caller says of a row before the person decides anything. `Open`: nothing is wrong, the row is ready.
  * `Problem`: why it needs the person, and where it is counted. `LeftOut`: the caller's own rule leaves it out, with
  * the sentence that says why. `Stored`: its record is already in the system. Branch with `RowStanding.match`.
+ *
+ * @category models
  */
 export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
   Open: {},

@@ -44,7 +44,11 @@ import { Vitest } from "./Vitest.service.ts"
 /** The package whose patches have mutants, from the root. */
 export const patchesPackage = "packages/patches"
 
-/** What `mutants patches` is asked: the keys to run (comma-separated), and whether to list them only. */
+/**
+ * What `mutants patches` is asked: the keys to run (comma-separated), and whether to list them only.
+ *
+ * @category models
+ */
 export interface PatchMutantsFlags {
   readonly only: O.Option<string>
   readonly list: boolean

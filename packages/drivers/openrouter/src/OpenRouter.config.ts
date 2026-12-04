@@ -26,10 +26,14 @@ const KeyText = S.String.check(S.isPattern(/\S/))
 const holdsKey = (key: Redacted.Redacted<string>): boolean => key.pipe(Redacted.value, S.is(KeyText))
 
 /**
+ * The model settings: key, model, fallbacks, on or off
+ *
+ * **Details**
+ *
  * The model settings, as the host reads them. AI is on only when `enabled` is true and a key is set; a blank key is
  * no key.
  *
- * @category schemas
+ * @category models
  */
 export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -97,11 +101,15 @@ const Bound = S.Duration.check(
 )
 
 /**
+ * The one retry policy for model calls
+ *
+ * **Details**
+ *
  * The one retry policy for model calls: each attempt has a timeout, a transient failure (busy, provider down,
  * unreachable) is tried again up to `retries` more times with exponential, jittered backoff, and the whole call has a
  * deadline. A refused key or an answer that does not fit is never tried again.
  *
- * @category schemas
+ * @category models
  */
 export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -27,7 +27,15 @@ import { IssueComment, OpenIssue } from "./Ci.schema.ts"
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
 const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
 
-/** An issue or a pull request of a repository. */
+/**
+ * An issue or pull request of a repository
+ *
+ * **Details**
+ *
+ * An issue or a pull request of a repository.
+ *
+ * @category models
+ */
 export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -43,7 +51,11 @@ export declare namespace IssueRef {
   }
 }
 
-/** A comment's new body. */
+/**
+ * A comment's new body
+ *
+ * @category models
+ */
 export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -61,7 +73,15 @@ export declare namespace CommentEdit {
   }
 }
 
-/** A comment to add to an issue or a pull request. */
+/**
+ * A comment to add
+ *
+ * **Details**
+ *
+ * A comment to add to an issue or a pull request.
+ *
+ * @category models
+ */
 export class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -79,7 +99,15 @@ export declare namespace NewComment {
   }
 }
 
-/** The open issues of a repository with one label. */
+/**
+ * Open issues with a label
+ *
+ * **Details**
+ *
+ * The open issues of a repository with one label.
+ *
+ * @category models
+ */
 export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -95,7 +123,11 @@ export declare namespace LabelQuery {
   }
 }
 
-/** An issue to open. */
+/**
+ * An issue to open
+ *
+ * @category models
+ */
 export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,

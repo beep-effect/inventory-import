@@ -13,7 +13,15 @@ import { $I } from "../../internal/identity.ts"
 import { StaleAnotherMember } from "./StaleAnotherMember.value.ts"
 import { StaleNoSession } from "./StaleNoSession.value.ts"
 
-/** Why a page is no longer its member's. `had` is who the page was for. */
+/**
+ * Why a page is no longer its member's.
+ *
+ * **Details**
+ *
+ * Why a page is no longer its member's. `had` is who the page was for.
+ *
+ * @category models
+ */
 export const StalePage = NotSignedInCause.mapMembers(() => Tuple.make(StaleNoSession, StaleAnotherMember)).pipe(
   S.toTaggedUnion("cause"),
   $I.annotate("StalePage", { description: "Why a page is no longer its member's." })

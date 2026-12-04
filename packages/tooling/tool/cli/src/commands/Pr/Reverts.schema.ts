@@ -13,9 +13,13 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A change the base made to a file, and the file's copy before it
+ *
+ * **Details**
+ *
  * One change the base made to a file, and the copy the file had before it.
  *
- * @category schemas
+ * @category models
  */
 export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique symbol }>($I.id("EarlierCopy"))(
   {
@@ -36,10 +40,14 @@ export declare namespace EarlierCopy {
 }
 
 /**
+ * A file a branch changes, with the copies the base had of it
+ *
+ * **Details**
+ *
  * A file the branch changes: its blob at the head and at the merge base, and its recent changes on the base, the
  * newest first.
  *
- * @category schemas
+ * @category models
  */
 export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I.id("FileHistory"))(
   {
@@ -66,9 +74,13 @@ export declare namespace FileHistory {
 }
 
 /**
+ * A file a branch puts back to its copy before a change of its base
+ *
+ * **Details**
+ *
  * A file the branch holds as it was before a change its base already has: merging the branch undoes that change.
  *
- * @category schemas
+ * @category models
  */
 export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique symbol }>($I.id("RevertedFile"))(
   {

@@ -20,9 +20,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Production's stage name: prod
+ *
+ * **Details**
+ *
  * The name of production's stage: `prod`, and no other.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const ProductionStageName = S.Literal("prod").pipe(
@@ -47,9 +51,13 @@ export declare namespace ProductionStageName {
 }
 
 /**
+ * Staging's stage name: staging
+ *
+ * **Details**
+ *
  * The name of staging's stage: `staging`, and no other.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const StagingStageName = S.Literal("staging").pipe(
@@ -83,18 +91,8 @@ export const AuthIntegrationStageName = S.Literal("auth-integration").pipe(
   $I.annotate("AuthIntegrationStageName", { description: "The isolated authentication trial." })
 )
 
-/**
- * The isolated authentication trial.
- *
- * @category models
- */
 export type AuthIntegrationStageName = typeof AuthIntegrationStageName.Type
 
-/**
- * The isolated authentication trial.
- *
- * @category models
- */
 export declare namespace AuthIntegrationStageName {
   /**
    * The stage name passed to Alchemy.
@@ -106,9 +104,13 @@ export declare namespace AuthIntegrationStageName {
 }
 
 /**
+ * A preview's stage name: pr- and the pull request's number
+ *
+ * **Details**
+ *
  * The name of a pull request's preview: `pr-` and the pull request's number.
  *
- * @category schemas
+ * @category models
  */
 export const PreviewStageName = S.String.check(S.isPattern(/^pr-[1-9][0-9]{0,8}$/)).pipe(
   $I.annotate("PreviewStageName", { description: "A preview's stage name: pr- and the pull request's number" })
@@ -131,9 +133,13 @@ export declare namespace PreviewStageName {
 }
 
 /**
+ * A test stage's name: test_ and its owner's user name
+ *
+ * **Details**
+ *
  * The name of a test stage, deployed by hand: `test_` and its owner's user name.
  *
- * @category schemas
+ * @category models
  */
 export const TestStageName = S.String.check(S.isPattern(/^test_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
   $I.annotate("TestStageName", { description: "A test stage's name: test_ and its owner's user name" })
@@ -156,9 +162,13 @@ export declare namespace TestStageName {
 }
 
 /**
+ * A personal stage's name: dev_ and the user name
+ *
+ * **Details**
+ *
  * The name of a personal stage, one developer's machine: `dev_` and the user name.
  *
- * @category schemas
+ * @category models
  */
 export const PersonalStageName = S.String.check(S.isPattern(/^dev_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
   $I.annotate("PersonalStageName", { description: "A personal stage's name: dev_ and the user name" })
@@ -181,11 +191,15 @@ export declare namespace PersonalStageName {
 }
 
 /**
+ * A stage's name: one of the app's six kinds of stage
+ *
+ * **Details**
+ *
  * A stage's name, as this app has them: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
  * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the six kinds is refused, `live_<user>`
  * among them, which is what a deploy without `--stage` would use.
  *
- * @category schemas
+ * @category models
  */
 export const StageName = S.Union([
   ProductionStageName,
@@ -219,9 +233,13 @@ export declare namespace StageName {
 }
 
 /**
+ * A host name, lower case, without scheme or path
+ *
+ * **Details**
+ *
  * A host name such as `inventory.beep-effect.com`.
  *
- * @category schemas
+ * @category models
  */
 export const Hostname = S.String.check(S.isMaxLength(253), S.isPattern(/^([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/)).pipe(
   $I.annotate("Hostname", { description: "A host name, lower case, without scheme or path" })
@@ -244,9 +262,13 @@ export declare namespace Hostname {
 }
 
 /**
+ * An environment variable's name, upper case
+ *
+ * **Details**
+ *
  * The name of an environment variable, as a deploy reads one.
  *
- * @category schemas
+ * @category models
  */
 export const VariableName = S.String.check(S.isMaxLength(64), S.isPattern(/^[A-Z][A-Z0-9_]*$/)).pipe(
   $I.annotate("VariableName", { description: "An environment variable's name, upper case" })
@@ -269,11 +291,15 @@ export declare namespace VariableName {
 }
 
 /**
+ * What a stage is for
+ *
+ * **Details**
+ *
  * What a stage is for. Personal is one developer's machine; test is the deploy test's own copy; preview is a pull
  * request's; staging is main's head, deployed when its check passed (an older commit's check never puts it back);
  * production is the one people use. AuthIntegration holds the separate provider trial.
  *
- * @category schemas
+ * @category models
  */
 export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "AuthIntegration", "Production"]).pipe(
   $I.annotate("StageKind", { description: "What a stage is for" })
@@ -296,9 +322,13 @@ export declare namespace StageKind {
 }
 
 /**
+ * A seed file: the two test organizations, or the test accounts
+ *
+ * **Details**
+ *
  * A file of seed rows under the app's `seeds/` folder. Production never gets one.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: these members name SQL files in the seed directory
 export const Seed = LiteralKit(["organizations", "accounts"]).pipe(
@@ -323,11 +353,15 @@ export declare namespace Seed {
 }
 
 /**
+ * Where a stage's test accounts get their password
+ *
+ * **Details**
+ *
  * Where a stage's test accounts get their password. `None`: the stage has no test account, or runs on a developer's
  * machine with the password written in the repository. `Minted`: the stack makes one for the stage. `Given`: the
  * deploy is handed one, the same for every preview.
  *
- * @category schemas
+ * @category models
  */
 export const TestPassword = LiteralKit(["None", "Minted", "Given"]).pipe(
   $I.annotate("TestPassword", { description: "Where a stage's test accounts get their password" })
@@ -349,7 +383,15 @@ export declare namespace TestPassword {
   export type Encoded = "None" | "Minted" | "Given"
 }
 
-/** The stage answers at the address Cloudflare gives every Worker, on `workers.dev`. */
+/**
+ * The Worker's own workers.dev address
+ *
+ * **Details**
+ *
+ * The stage answers at the address Cloudflare gives every Worker, on `workers.dev`.
+ *
+ * @category models
+ */
 export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: unique symbol }>()(
   S.Struct({ at: S.tag("WorkersDev") }).pipe(
     $I.annotate("OnWorkersDev", { description: "The Worker's own workers.dev address" })
@@ -367,7 +409,15 @@ export declare namespace OnWorkersDev {
   }
 }
 
-/** The stage answers at a host name on a zone the account already holds; the zone is looked up, never managed. */
+/**
+ * A host name on an existing zone
+ *
+ * **Details**
+ *
+ * The stage answers at a host name on a zone the account already holds; the zone is looked up, never managed.
+ *
+ * @category models
+ */
 export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique symbol }>()(
   S.Struct({
     at: S.tag("Hostname"),
@@ -400,11 +450,6 @@ export class IntegrationHostname extends S.Opaque<IntegrationHostname, { readonl
   )
 ) {}
 
-/**
- * The trial hostname on the configured integration zone.
- *
- * @category models
- */
 export declare namespace IntegrationHostname {
   /**
    * The address policy recorded in the plan.
@@ -417,9 +462,9 @@ export declare namespace IntegrationHostname {
 }
 
 /**
- * Where a stage answers.
+ * Where a stage answers
  *
- * @category schemas
+ * @category models
  */
 export const StageAddress = LiteralKit(["WorkersDev", "Hostname", "IntegrationHostname"])
   .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname, IntegrationHostname))
@@ -441,7 +486,15 @@ export declare namespace StageAddress {
   export type Encoded = OnWorkersDev.Encoded | OnHostname.Encoded | IntegrationHostname.Encoded
 }
 
-/** The stage has no such value: the app's own default holds (the rules answer; sign-up is closed). */
+/**
+ * No value: the app's default holds
+ *
+ * **Details**
+ *
+ * The stage has no such value: the app's own default holds (the rules answer; sign-up is closed).
+ *
+ * @category models
+ */
 export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol }>()(
   S.Struct({ from: S.tag("Nowhere") }).pipe(
     $I.annotate("NotGiven", { description: "No value: the app's default holds" })
@@ -526,6 +579,10 @@ const rehearsalSeeds = rehearsalSeedTuple.pipe(
 )
 
 /**
+ * No destination: the telemetry stays in Cloudflare's dashboard
+ *
+ * **Details**
+ *
  * Cloudflare's own telemetry of a stage (its traces and logs of the Worker) leaves the account for nowhere.
  *
  * @category models
@@ -548,6 +605,10 @@ export declare namespace SendsNothing {
 }
 
 /**
+ * A collector named by the deploy's environment
+ *
+ * **Details**
+ *
  * Cloudflare's own telemetry of a stage goes to the collector two variables of the deploy name: its address, and the
  * `authorization` header it asks for. With the address unset the stack declares no destination.
  *
@@ -583,9 +644,13 @@ export declare namespace ToCollector {
 }
 
 /**
+ * Where Cloudflare's telemetry of a stage is sent
+ *
+ * **Details**
+ *
  * Where Cloudflare's telemetry of a stage is sent. Branch on `to`.
  *
- * @category schemas
+ * @category models
  */
 export const TelemetrySource = LiteralKit(["Nowhere", "Collector"])
   .mapMembers(() => Tuple.make(SendsNothing, ToCollector))
@@ -618,13 +683,17 @@ const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address
 })
 
 /**
+ * An OTLP collector's https address, without a trailing slash
+ *
+ * **Details**
+ *
  * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no userinfo or query,
  * and without the slashes at its end, so `/v1/traces` and `/v1/logs` are added to it once.
  *
  * @example
  * S.decodeOption(CollectorAddress)(" https://otel.example.test/otlp/ ") // Some("https://otel.example.test/otlp")
  *
- * @category schemas
+ * @category models
  */
 export const CollectorAddress = S.Trim.pipe(
   S.decodeTo(
@@ -680,7 +749,15 @@ const AccessEmail = Email.pipe(
 )
 const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
 
-/** The invitation setting, validated without changing the bytes the deploy binds. */
+/**
+ * The sign-up setting as supplied, with every entry validated
+ *
+ * **Details**
+ *
+ * The invitation setting, validated without changing the bytes the deploy binds.
+ *
+ * @category models
+ */
 export const SignUpSettingText = S.String.check(
   S.makeFilter((setting) => {
     const words = A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty)
@@ -701,6 +778,10 @@ export declare namespace SignUpSettingText {
 }
 
 /**
+ * The emails that may open a preview, from a comma-separated list
+ *
+ * **Details**
+ *
  * The emails that may open a preview, as the preview environment's secret `PREVIEW_ACCESS` holds them: one or more,
  * separated by commas. A list with a piece that is no email is no list: a typing mistake stops the deploy, and never
  * gates a preview on fewer people than were meant.
@@ -709,7 +790,7 @@ export declare namespace SignUpSettingText {
  * S.decodeOption(AccessEmails)("Ben@Example.test, qa@example.test")
  * // Some(["ben@example.test", "qa@example.test"])
  *
- * @category schemas
+ * @category models
  */
 export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
   S.decodeTo(
@@ -762,6 +843,10 @@ const rehearsal = {
 }
 
 /**
+ * What production gets
+ *
+ * **Details**
+ *
  * Production: the real address on its zone, never seeded, its model key and sign-up list read at deploy.
  *
  * @category models
@@ -841,11 +926,6 @@ export class AuthIntegrationPlan extends S.Opaque<AuthIntegrationPlan, { readonl
   }).pipe($I.annotate("AuthIntegrationPlan", { description: "The isolated provider trial." }))
 ) {}
 
-/**
- * The isolated provider trial.
- *
- * @category models
- */
 export declare namespace AuthIntegrationPlan {
   /**
    * The serialized trial plan.
@@ -867,6 +947,10 @@ export declare namespace AuthIntegrationPlan {
 }
 
 /**
+ * What staging gets
+ *
+ * **Details**
+ *
  * Staging, main's head once its check passed: a rehearsal, deployed. Unlike the other rehearsals it reads a sign-up
  * list at deploy, so the owner can let a named person make a real account there (decision "staging, invited
  * sign-up"); with the variable unset or empty, sign-up stays closed.
@@ -920,6 +1004,10 @@ const previewAccess = fromVariable(
 export const previewAccessSource: PreviewPlan["access"] = previewAccess.make({})
 
 /**
+ * What a preview gets
+ *
+ * **Details**
+ *
  * A pull request's preview: a rehearsal, deployed.
  *
  * @category models
@@ -955,6 +1043,10 @@ export declare namespace PreviewPlan {
 }
 
 /**
+ * What a test stage gets
+ *
+ * **Details**
+ *
  * A test stage, deployed by hand: a rehearsal, deployed.
  *
  * @category models
@@ -988,6 +1080,10 @@ export declare namespace TestPlan {
 }
 
 /**
+ * What a personal stage gets
+ *
+ * **Details**
+ *
  * A personal stage: a rehearsal on one developer's machine, never deployed.
  *
  * @category models
@@ -1021,10 +1117,14 @@ export declare namespace PersonalPlan {
 }
 
 /**
+ * What one stage gets
+ *
+ * **Details**
+ *
  * Everything that differs between stages, decided once from the stage's name: one case per kind, so a plan of one
  * kind cannot hold another's values (production seeded, a preview with a model key, a personal stage deployed).
  *
- * @category schemas
+ * @category models
  */
 export const StagePlan = StageKind.mapMembers(() =>
   Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, ProductionPlan)
@@ -1053,10 +1153,14 @@ export declare namespace StagePlan {
 }
 
 /**
+ * Where a stage's plan reads one setting from
+ *
+ * **Details**
+ *
  * A source a stage's plan reads a setting from: its model key, its sign-up list or its Access list. Each is nowhere,
  * or the one variable the plan names. Every plan's three sources are of this union, read with its own `match`.
  *
- * @category schemas
+ * @category models
  */
 export const PlanSource = LiteralKit(["Nowhere", "Environment"])
   .toTaggedUnion("from")({

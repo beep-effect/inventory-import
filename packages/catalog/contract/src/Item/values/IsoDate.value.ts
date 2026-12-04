@@ -68,6 +68,8 @@ const UtcDay = S.declare(
  * **Details**
  *
  * The decoded value holds midnight UTC on the written day.
+ *
+ * @category models
  */
 export const IsoDate = DayText.pipe(
   S.decodeTo(

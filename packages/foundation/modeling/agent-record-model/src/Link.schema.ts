@@ -22,6 +22,10 @@ const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
 )
 
 /**
+ * A link to a merge
+ *
+ * **Details**
+ *
  * A merge, by its commit.
  *
  * @category models
@@ -44,6 +48,10 @@ export declare namespace ToMerge {
 }
 
 /**
+ * A link to a unit of work
+ *
+ * **Details**
+ *
  * A unit of work, by the kind and id the repository gives it.
  *
  * @category models
@@ -68,7 +76,7 @@ export declare namespace ToUnit {
 }
 
 /**
- * What a session is linked to.
+ * What a session is linked to
  *
  * @category models
  */
@@ -82,6 +90,10 @@ export declare namespace LinkTarget {
 }
 
 /**
+ * Where a piece of evidence for a link came from
+ *
+ * **Details**
+ *
  * Where a piece of evidence for a link came from: the session's own git facts, the pull request's footer, or another
  * harness's crosswalk.
  *
@@ -96,6 +108,10 @@ export declare namespace EvidenceKind {
 }
 
 /**
+ * One piece of evidence for a link
+ *
+ * **Details**
+ *
  * One piece of evidence for a link, said in words.
  *
  * @category models
@@ -116,7 +132,7 @@ export declare namespace LinkEvidence {
 }
 
 /**
- * A confidence from 0 to 1.
+ * A confidence from 0 to 1
  *
  * @category models
  */
@@ -129,6 +145,10 @@ export declare namespace Confidence {
 }
 
 /**
+ * A session belongs to a merge or a unit of work
+ *
+ * **Details**
+ *
  * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
  *
  * @category models

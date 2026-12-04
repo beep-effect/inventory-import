@@ -19,6 +19,8 @@ import * as O from "effect/Option"
 /**
  * One of the browser's storages, every call answering none where the browser refuses it (a private window, a full
  * disk, site data blocked) or there is no browser at all (a test, a server).
+ *
+ * @category models
  */
 export interface BrowserStorage {
   /** The text kept under `key`: none when nothing is kept there, or when the browser refuses the read. */

@@ -42,10 +42,11 @@ export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
  *
  * **Example** (In the stack, as it yields the Worker)
  *
- * ```ts broken
- * ModelWorker.pipe(
- *   Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev }))
- * )
+ * ```ts
+ * import { modelWorkerEnv } from "./Bindings.rules.ts"
+ *
+ * const env = modelWorkerEnv({ database: "inventory", secret: "example", secureCookies: true })
+ * env.BETTER_AUTH_SECURE_COOKIES // => "true"
  * ```
  *
  * @category constructors

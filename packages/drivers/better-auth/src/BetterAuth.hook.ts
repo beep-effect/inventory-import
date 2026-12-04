@@ -18,6 +18,10 @@ import { APIError } from "better-auth/api"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A hook refused what Better Auth was about to do
+ *
+ * **Details**
+ *
  * A hook refused what Better Auth was about to do (make an account for an email nobody invited). `message` is what
  * the person reads; Better Auth answers 403 with it.
  *

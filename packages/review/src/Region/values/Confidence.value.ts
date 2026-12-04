@@ -8,7 +8,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** How sure a fix's source is, in a word, never a percentage. */
+/**
+ * How sure a fix's source is, in a word, never a percentage.
+ *
+ * @category models
+ */
 export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
   $I.annotate("Confidence", { description: "How sure a fix's source is, in a word, never a percentage." })
 )

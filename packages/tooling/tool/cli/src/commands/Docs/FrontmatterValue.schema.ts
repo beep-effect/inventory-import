@@ -35,9 +35,13 @@ export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
   names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} or ${A.lastNonEmpty(names)}`
 
 /**
+ * Words a frontmatter key holds, never empty
+ *
+ * **Details**
+ *
  * Words a frontmatter key holds: text, never empty.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentText = S.NonEmptyString.pipe(
   $I.annotate("DocumentText", { description: "Words a frontmatter key holds, never empty", expected: "text" })
@@ -52,9 +56,13 @@ export declare namespace DocumentText {
 }
 
 /**
+ * A day a frontmatter key gives, written YYYY-MM-DD
+ *
+ * **Details**
+ *
  * A day a frontmatter key gives, written year-month-day, as YAML 1.2 reads it: text.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentDay = CivilDay.pipe(
   S.annotateEncoded({ expected: "a day written YYYY-MM-DD" }),
@@ -73,9 +81,13 @@ export declare namespace DocumentDay {
 }
 
 /**
+ * A path from the repository's root that a frontmatter key names
+ *
+ * **Details**
+ *
  * A path from the repository's root a frontmatter key names, such as the folder of an exploration or of a goal.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentPath = S.NonEmptyString.pipe(
   $I.annotate("DocumentPath", {
@@ -93,9 +105,13 @@ export declare namespace DocumentPath {
 }
 
 /**
+ * Free words that group a document
+ *
+ * **Details**
+ *
  * The free words of `tags`, a list, each word text: `[ui, review]`.
  *
- * @category schemas
+ * @category models
  */
 export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One tag" }))).pipe(
   $I.annotate("Tags", { description: "Free words that group a document", expected: "a list of words, as [a, b]" })
@@ -110,9 +126,13 @@ export declare namespace Tags {
 }
 
 /**
+ * A list of words a frontmatter key holds
+ *
+ * **Details**
+ *
  * The words of a list a frontmatter key holds, such as an exploration's `goals`.
  *
- * @category schemas
+ * @category models
  */
 export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
   $I.annotate("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
@@ -137,10 +157,14 @@ export declare namespace WordList {
 }
 
 /**
+ * Words a frontmatter key holds, as one text or as a list of texts
+ *
+ * **Details**
+ *
  * Words a frontmatter key holds as one text or as a list of texts, such as a decision's `supersedes`: the shape is held
  * here, and what each entry names is left to the check that owns the key.
  *
- * @category schemas
+ * @category models
  */
 export const TextOrList = S.Union([
   DocumentText.pipe(S.annotateKey({ description: "A single entry" })),
@@ -165,9 +189,13 @@ export declare namespace TextOrList {
 const goalStatuses = ["active", "done", "dropped"] as const
 
 /**
+ * Where a goal stands
+ *
+ * **Details**
+ *
  * Where a goal stands, the words the goals' README names: `active`, `done` or `dropped`.
  *
- * @category schemas
+ * @category models
  */
 export const GoalStatus = LiteralKit(goalStatuses).pipe(
   $I.annotate("GoalStatus", { description: "Where a goal stands", expected: choicesSaid(goalStatuses) })
@@ -184,10 +212,14 @@ export declare namespace GoalStatus {
 const explorationStatuses = ["active", "parked", "graduated", "dropped"] as const
 
 /**
+ * Where an exploration stands
+ *
+ * **Details**
+ *
  * Where an exploration stands, the words the explorations' README names: `active`, `parked`, `graduated` or
  * `dropped`.
  *
- * @category schemas
+ * @category models
  */
 export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
   $I.annotate("ExplorationStatus", {
@@ -207,10 +239,14 @@ export declare namespace ExplorationStatus {
 const explorationStages = ["capture", "research", "shape", "graduated"] as const
 
 /**
+ * How far an exploration's question is shaped
+ *
+ * **Details**
+ *
  * How far an exploration's question is shaped, the words the explorations' README names: `capture`, `research`,
  * `shape` or `graduated`.
  *
- * @category schemas
+ * @category models
  */
 export const ExplorationStage = LiteralKit(explorationStages).pipe(
   $I.annotate("ExplorationStage", {
@@ -230,9 +266,13 @@ export declare namespace ExplorationStage {
 const pageStatuses = ["draft", "stable", "deprecated"] as const
 
 /**
+ * Where a page of the documentation stands; an unreviewed one is draft
+ *
+ * **Details**
+ *
  * Where a page of the documentation stands, Open Knowledge Format's three: an unreviewed page is `draft`.
  *
- * @category schemas
+ * @category models
  */
 export const PageStatus = LiteralKit(pageStatuses).pipe(
   $I.annotate("PageStatus", {
@@ -250,9 +290,13 @@ export declare namespace PageStatus {
 }
 
 /**
+ * Who wrote a page and when
+ *
+ * **Details**
+ *
  * Who wrote a page and when, the trust field `generated`: `{ by: <the writer>, at: <a UTC time> }`.
  *
- * @category schemas
+ * @category models
  */
 export class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()(
   S.Struct({

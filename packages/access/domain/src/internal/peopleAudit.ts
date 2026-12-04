@@ -14,7 +14,15 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "./identity.ts"
 
-/** The action recorded for a People audit line. */
+/**
+ * The action recorded for a change to an organization's people
+ *
+ * **Details**
+ *
+ * The action recorded for a People audit line.
+ *
+ * @category models
+ */
 export const PeopleAction = LiteralKit(["AddedPerson", "ChangedRole", "RemovedPerson"]).pipe(
   $I.annotate("PeopleAction", { description: "The action recorded for a change to an organization's people" })
 )
@@ -26,7 +34,15 @@ export declare namespace PeopleAction {
   export type Encoded = "AddedPerson" | "ChangedRole" | "RemovedPerson"
 }
 
-/** The action and detail displayed for a People audit line. */
+/**
+ * What a People audit line says happened
+ *
+ * **Details**
+ *
+ * The action and detail displayed for a People audit line.
+ *
+ * @category models
+ */
 export class Said extends S.Opaque<Said, { readonly brand: unique symbol }>()(
   S.Struct({ action: PeopleAction, detail: Activity.fields.detail }).pipe(
     $I.annotate("Said", { description: "What a People audit line says happened" })
@@ -42,8 +58,14 @@ export declare namespace Said {
 }
 
 /**
+ * A change to an organization's people
+ *
+ * **Details**
+ *
  * A change to an organization's people, as its audit line records it: whom it was, and their role before and after.
  * Each kind is said in one sentence of its own (`saidOf`).
+ *
+ * @category models
  */
 export const PeopleChange = LiteralKit(["Added", "RoleChanged", "Removed"])
   .toTaggedUnion("kind")({

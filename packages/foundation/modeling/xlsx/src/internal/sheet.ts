@@ -72,7 +72,11 @@ import { generalStyle, styleOf } from "./workbookPart.ts"
 /** A cell as a row holds it. */
 export type ReadCell = XlsxRow["cells"][number]
 
-/** A row as the reader hands it on: the fields of `XlsxRow`, already in rising column order. */
+/**
+ * A row as the reader hands it on: the fields of `XlsxRow`, already in rising column order.
+ *
+ * @category models
+ */
 export interface ReadRow {
   readonly number: number
   readonly hidden: boolean

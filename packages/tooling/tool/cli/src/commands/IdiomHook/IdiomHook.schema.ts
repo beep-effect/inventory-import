@@ -21,9 +21,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A PostToolUse payload for a Claude Code Edit call: the session, the edited file and the new string.
+ *
+ * **Details**
+ *
  * The fields the hook reads from an Edit payload.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -54,9 +58,13 @@ export declare namespace IdiomEditHookInput {
 }
 
 /**
+ * A PostToolUse payload for a Claude Code Write call: the session, the written file and its content.
+ *
+ * **Details**
+ *
  * The fields the hook reads from a Write payload.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -89,9 +97,13 @@ export declare namespace IdiomWriteHookInput {
 const HookToolName = LiteralKit(["Edit", "Write"])
 
 /**
+ * The Claude Code PostToolUse payloads the idiom hook reads, keyed by tool_name: Edit or Write.
+ *
+ * **Details**
+ *
  * The PostToolUse payloads the hook accepts; a `MultiEdit` or any other tool does not decode.
  *
- * @category schemas
+ * @category models
  */
 export const IdiomHookInput = HookToolName.mapMembers(() =>
   Tuple.make(
@@ -110,9 +122,13 @@ export declare namespace IdiomHookInput {
 }
 
 /**
+ * The PostToolUse hook output that injects the advisory message into the model's context.
+ *
+ * **Details**
+ *
  * The advisory context sent to Claude Code.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -141,9 +157,13 @@ export declare namespace IdiomHookOutput {
 }
 
 /**
+ * What every idiom scanner reads: the edited file's path and full text, and for an Edit the new string it wrote; a Write leaves `written` empty, so the whole file is scanned.
+ *
+ * **Details**
+ *
  * What every idiom scanner reads of one edited file.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -177,10 +197,14 @@ export declare namespace IdiomScanSource {
 }
 
 /**
+ * The (session, file, ...key parts) array a shown hint is remembered by, before it is digested.
+ *
+ * **Details**
+ *
  * The `(session, file, ...key parts)` array a shown hint is remembered by, before it is digested. Its JSON text is
  * what the digest is taken of, so its encoding is the state's compatibility.
  *
- * @category schemas
+ * @category models
  */
 export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One part of the key" }))).pipe(
   $I.annotate("IdiomHintKey", {
@@ -195,10 +219,14 @@ export declare namespace IdiomHintKey {
 const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
 
 /**
+ * Entries of the hint state file, oldest first; only SHA-256 digest entries are kept.
+ *
+ * **Details**
+ *
  * The entries of the hint state file, oldest first: only SHA-256 digests in lowercase hexadecimal are kept when it is
  * read, and any other entry is dropped.
  *
- * @category schemas
+ * @category models
  */
 export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
   S.decodeTo(
@@ -218,10 +246,14 @@ export declare namespace IdiomSeenHints {
 }
 
 /**
+ * The state file's path from the environment; none when it is empty
+ *
+ * **Details**
+ *
  * The state file's path, as the hook's environment names it: none when the variable is empty, as when it is missing.
  * Read one way, from the environment.
  *
- * @category schemas
+ * @category models
  */
 export const StatePath = S.String.pipe(
   S.decodeTo(S.Option(S.NonEmptyString), {

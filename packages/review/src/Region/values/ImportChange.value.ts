@@ -18,7 +18,11 @@ import { MarkSource } from "../../Draft/values/MarkSource.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
 
-/** Where an imported value came from: a fix's source, or the person. */
+/**
+ * Where an imported value came from: a fix's source, or the person
+ *
+ * @category models
+ */
 export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
   $I.annotate("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
 )
@@ -30,7 +34,15 @@ export declare namespace ChangeSource {
   export type Encoded = "Rule" | "Model" | "Unknown" | "Person"
 }
 
-/** Who put a changed value in force: the person, or a rule by itself. */
+/**
+ * Who put a changed value in force: the person, or a rule
+ *
+ * **Details**
+ *
+ * Who put a changed value in force: the person, or a rule by itself.
+ *
+ * @category models
+ */
 export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
   $I.annotate("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
 )
@@ -42,7 +54,11 @@ export declare namespace ChangeDecider {
   export type Encoded = "Person" | "Rule"
 }
 
-/** How a changed value came into force. */
+/**
+ * How a changed value came into force
+ *
+ * @category models
+ */
 export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule"]).pipe(
   $I.annotate("ChangeHow", { description: "How a changed value came into force" })
 )
@@ -78,12 +94,18 @@ const proposedBy = ChangeSource.pick(MarkSource.literals).pipe(
 const byPerson = ChangeDecider.pick(["Person"]).pipe(S.annotateKey({ description: "The person put it in force" }))
 
 /**
+ * One changed value of an imported row, with who is behind it
+ *
+ * **Details**
+ *
  * One changed value of an imported row, with who is behind it: ready to write as an Activity row. `how` says how it
  * came into force, and each way allows only its own `source` and `decidedBy`: a value the person typed or chose is
  * the person's on both; a proposal the person accepted came from a rule, the model or an unnamed caller and was put
  * in force by the person; a value a rule applied by itself came from where its fix did and was put in force by the
  * rule. `basis` and `confidence` are the fix's `why.basis` and `confidence`, under the names the agent-decisions
  * standard uses. `changeHowWords` gives the sentence a person reads for each `how`.
+ *
+ * @category models
  */
 export const ImportChange = ChangeHow.toTaggedUnion("how")({
   Typed: {
@@ -118,7 +140,11 @@ export declare namespace ImportChange {
   /** A value a rule applied by itself. */
   export type Ruled = Extract<ImportChange, { readonly how: "AppliedByRule" }>
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
-  /** What every case encodes beside its `how`, `source` and `decidedBy`. */
+  /**
+   * What every case encodes beside its `how`, `source` and `decidedBy`.
+   *
+   * @category models
+   */
   export interface Common {
     readonly column: ColumnKey.Encoded
     readonly from: string

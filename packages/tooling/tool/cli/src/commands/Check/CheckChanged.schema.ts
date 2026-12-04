@@ -15,7 +15,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
-/** The workspace facts the planner needs: a workspace as the profile reads it, without its folder. */
+/**
+ * A workspace's check tasks and dependency edges
+ *
+ * **Details**
+ *
+ * The workspace facts the planner needs: a workspace as the profile reads it, without its folder.
+ *
+ * @category models
+ */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
   ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
     $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
@@ -30,7 +38,15 @@ export declare namespace CheckPackage {
   }
 }
 
-/** Selection and manifest facts, independent of git and turbo. */
+/**
+ * Everything needed to plan a changed check
+ *
+ * **Details**
+ *
+ * Selection and manifest facts, independent of git and turbo.
+ *
+ * @category models
+ */
 export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The merge base with origin/main" })),
@@ -51,7 +67,15 @@ export declare namespace ChangedCheckInput {
   }
 }
 
-/** One turbo invocation, with a sentence saying which tests it runs. */
+/**
+ * The turbo command and its stated scope
+ *
+ * **Details**
+ *
+ * One turbo invocation, with a sentence saying which tests it runs.
+ *
+ * @category models
+ */
 export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     words: S.Array(S.String).pipe(S.annotateKey({ description: "Executable and arguments for the shared runner" })),
@@ -117,7 +141,15 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   })
 }
 
-/** The package list turbo prints with `ls --output=json`; unrelated metadata is ignored. */
+/**
+ * The selected package names from turbo ls
+ *
+ * **Details**
+ *
+ * The package list turbo prints with `ls --output=json`; unrelated metadata is ignored.
+ *
+ * @category models
+ */
 export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: unique symbol }>()(
   S.Struct({
     packages: S.Struct({

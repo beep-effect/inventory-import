@@ -8,7 +8,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A column the Items table can be filtered by. */
+/**
+ * A column the Items table can be filtered by
+ *
+ * @category models
+ */
 // literal-case: table column ids used in the Items URL
 export const ItemFilterColumn = LiteralKit([
   "name",

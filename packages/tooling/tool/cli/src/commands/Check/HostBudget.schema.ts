@@ -30,10 +30,14 @@ import { $I } from "../../internal/identity.ts"
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 /**
+ * A width as turbo's --concurrency and VITEST_MAX_WORKERS take it
+ *
+ * **Details**
+ *
  * A width as turbo's `--concurrency` and vitest's `VITEST_MAX_WORKERS` both take it: a count of at least one, or a
  * share of the CPUs (`50%`).
  *
- * @category schemas
+ * @category models
  */
 export const WidthText = S.String.check(
   S.isPattern(/^[1-9][0-9]*%?$/, { expected: "a count of at least 1, or a percentage such as 50%" })
@@ -48,11 +52,15 @@ export declare namespace WidthText {
 }
 
 /**
+ * A worker count as vitest reads VITEST_MAX_WORKERS: no percentage
+ *
+ * **Details**
+ *
  * A worker count as vitest reads `VITEST_MAX_WORKERS`: a count of at least one, and no percentage. Vitest reads the
  * variable with `Number.parseInt`, after its own handling of a percentage, so `50%` would start fifty workers, not half
  * the CPUs.
  *
- * @category schemas
+ * @category models
  */
 export const WorkerCountText = S.String.check(
   S.isPattern(/^[1-9][0-9]*$/, { expected: "a count of at least 1 (vitest reads no percentage from the variable)" })
@@ -71,11 +79,15 @@ export declare namespace WorkerCountText {
 }
 
 /**
+ * A width of a check run and where it came from
+ *
+ * **Details**
+ *
  * One width of a check run and where it came from, highest first: the caller's own (`--concurrency` as written, which
  * turbo reads), a variable of the environment, the host's budget file, or derived from the host; or this run's part
  * of one of the last three, when check runs share the host.
  *
- * @category schemas
+ * @category models
  */
 export const Width = S.TaggedUnion({
   Caller: { text: S.String.pipe(S.annotateKey({ description: "The caller's --concurrency, as it was written" })) },
@@ -157,10 +169,14 @@ const widthSource: (width: Width) => string = Width.match({
 })
 
 /**
+ * The host's budget file, fleet-host-budget/v1
+ *
+ * **Details**
+ *
  * The host's budget file, `~/.config/beep/host-budget.json`, as the fleet's host budget writes it
  * (`fleet-host-budget/v1`): only the two widths of a check run are read, the rest of it is the host's own record.
  *
- * @category schemas
+ * @category models
  */
 export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -185,10 +201,14 @@ export declare namespace HostBudgetFile {
 }
 
 /**
+ * What the host says about a check run's widths
+ *
+ * **Details**
+ *
  * What the host says about a check run's widths, each already decoded: the two variables when set to a width, the
  * budget file when it is there and valid, and the CPUs and memory this process may use.
  *
- * @category schemas
+ * @category models
  */
 export class HostReadings extends S.Opaque<HostReadings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -225,9 +245,13 @@ export declare namespace HostReadings {
 }
 
 /**
+ * The two widths of one check run
+ *
+ * **Details**
+ *
  * The two widths of one check run: the tasks turbo starts at once, and the workers each vitest run starts.
  *
- * @category schemas
+ * @category models
  */
 export class CheckWidths extends S.Opaque<CheckWidths, { readonly brand: unique symbol }>()(
   S.Struct({

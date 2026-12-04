@@ -78,6 +78,8 @@ export type { Watched } from "./Model.atoms.ts"
  * and what it needs besides (the HTTP client, the WebSocket constructor) comes from the app's layer (`provideApi`).
  * The library puts the read in the address's query (`?read=`), so the member's id goes in its path. The member never
  * changes for an open read: when the page's member changes the read is closed and another is opened.
+ *
+ * @category models
  */
 export interface LiveReads<Id, R> {
   readonly liveClient: (member: O.Option<Member>) => Layer.Layer<Id, never, R>
@@ -88,6 +90,8 @@ export interface LiveReads<Id, R> {
  * is `null` for a key with nothing in it yet, `cursor` is the `seq` of the last entry the key had when it was read, and
  * `position` is the address of the last fact the key applied (the stream it was written to and its `seq` there, as a
  * command's receipt names its commit), `null` before it applied one.
+ *
+ * @category models
  */
 export interface Snapshot<S> {
   readonly state: S | null
@@ -117,6 +121,8 @@ export const Prediction = Data.taggedEnum<PredictionOfAny>()
 /**
  * How one press changes what one view key shows until the server settles it, made from a `Predicting`
  * (`predicted` or `byHand`) and given to a command as its `shows`. Its parts are the command's to call.
+ *
+ * @category models
  */
 export interface PendingChange<Input> {
   /** Puts the press's change on the key it is about, if the screen holds that key's state now. */
@@ -143,6 +149,8 @@ export interface PendingChange<Input> {
  * a key (`(api, key) => api.ImportStatus.watch(key)`, `(api, key) => api.ImportStatus.events(key)`), and the view's own
  * fold of one event (`(key, state, event, envelope) => ImportStatus.evolve(state, { name, event, source, envelope })`,
  * the library's static `View.evolve`), so a predicted event changes the screen as the server's view will.
+ *
+ * @category models
  */
 export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
   readonly watch: {
@@ -159,7 +167,11 @@ export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
   }
 }
 
-/** One view followed with the presses still on their way shown on top. */
+/**
+ * One view followed with the presses still on their way shown on top.
+ *
+ * @category models
+ */
 export interface Predicting<K, S, Ev, Env, E> {
   /**
    * The key's snapshot with every change still on its way applied on top, in the order they were pressed, and marked
@@ -190,7 +202,11 @@ export interface Predicting<K, S, Ev, Env, E> {
   }) => PendingChange<Input>
 }
 
-/** How a model command behaves beyond its send. */
+/**
+ * How a model command behaves beyond its send.
+ *
+ * @category models
+ */
 export interface CommandOptions<Input> {
   /**
    * What it changes: the HTTP reads under these keys are asked again when it succeeds, and the model reads under them
@@ -201,7 +217,11 @@ export interface CommandOptions<Input> {
   readonly shows: O.Option<PendingChange<Input>>
 }
 
-/** How a model's read behaves beyond its request. */
+/**
+ * How a model's read behaves beyond its request.
+ *
+ * @category models
+ */
 export interface QueriedOptions {
   /** What it shows: a command that names one of these keys has its receipt waited for by this read. */
   readonly reactivityKeys: Reactivity.KeysInput
@@ -209,7 +229,11 @@ export interface QueriedOptions {
   readonly keep: Keeping
 }
 
-/** A model's read: the HTTP kit's `Query`, and what it still owes the writes it waits for. */
+/**
+ * A model's read: the HTTP kit's `Query`, and what it still owes the writes it waits for.
+ *
+ * @category models
+ */
 export interface Queried<A, E> extends Query<A, E> {
   /** The receipts this read will send as `atLeast` the next time it is asked, oldest first. */
   readonly receiptsOf: (registry: AtomRegistry.AtomRegistry) => ReadonlyArray<Commit>
@@ -224,6 +248,8 @@ export interface Queried<A, E> extends Query<A, E> {
  * The atoms one web package makes against a model's client: the HTTP kit's, its `query` asking a read the model
  * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command, read, watch and
  * predicted view.
+ *
+ * @category models
  */
 export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
   /**

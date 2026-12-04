@@ -55,6 +55,10 @@ import {
 const isIri = S.is(Iri)
 
 /**
+ * A record whose marks the lift cannot follow.
+ *
+ * **Details**
+ *
  * The lift cannot follow a record's marks. `field` is the field it stopped at, or none when the record itself is the
  * trouble; `reason` says what the mark or the value lacks.
  *
@@ -78,6 +82,10 @@ export declare namespace LiftRefused {
 }
 
 /**
+ * Vocabulary and tenancy context for lifting a record
+ *
+ * **Details**
+ *
  * What the lift is given beside the record: the decoded vocabulary, the prefix its CURIEs carry, the class whose
  * instances are tenants, which decides the one field a record's IRIs take their organization from (section 4.1), and
  * the organization given beside the rows, for a record that has no such field.
@@ -85,6 +93,8 @@ export declare namespace LiftRefused {
  * `organization` is none for a record that names its own tenant, and the lift refuses one given for it: two sources of
  * the organization could disagree. The People page's `Person` names none, since the page lists one organization's
  * members, so its caller gives it (decision 149; reversing that decision changes this field alone).
+ *
+ * @category models
  */
 export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique symbol }>()(
   S.Struct({

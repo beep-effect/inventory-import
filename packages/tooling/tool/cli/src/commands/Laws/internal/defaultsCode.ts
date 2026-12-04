@@ -40,6 +40,11 @@ const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).
 
 /** The decoded value of `DefaultsKind`. */
 type DefaultsKind = typeof DefaultsKind.Type
+/**
+ * How code answers a question its schema should have answered
+ *
+ * @category models
+ */
 export type { DefaultsKind }
 
 /** The scanner's finding kind, for the reporting schema. */
@@ -100,7 +105,17 @@ export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRea
   Unread: ({ complaint }) => O.some(complaint)
 })
 
-export type { DefaultsPlace, DefaultsRead }
+export type { /**
+ * One default or absence idiom in a source file
+ *
+ * @category models
+ */
+DefaultsPlace, /**
+ * What a source file holds for the defaults law
+ *
+ * @category models
+ */
+DefaultsRead }
 
 const text: {
   (key: string): (node: Node) => O.Option<string>

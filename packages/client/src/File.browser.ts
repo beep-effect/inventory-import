@@ -13,8 +13,14 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A chosen file that the browser could no longer read
+ *
+ * **Details**
+ *
  * The chosen file could not be read any more: it was moved, renamed, deleted or changed on disk after it was chosen.
  * `cause` is what the browser rejected with (`NotReadableError`, `NotFoundError`), kept whole for the log.
+ *
+ * @category errors
  */
 export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique symbol }>($I.id("FileMoved"))(
   "FileMoved",

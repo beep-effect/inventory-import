@@ -18,9 +18,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * What typeof() answers for a stored value: text, integer or real
+ *
+ * **Details**
+ *
  * What SQLite's `typeof()` answers for a stored value a column may hold: text, an integer or a real.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: SQLite storage classes.
 export const StoredType = LiteralKit(["text", "integer", "real"]).pipe(
@@ -44,11 +48,15 @@ export declare namespace StoredType {
 }
 
 /**
+ * What SQLite does to a value of a column before storing it
+ *
+ * **Details**
+ *
  * A column's affinity, which SQLite reads from its declared type: what it does to a value before a check reads it. An
  * INTEGER or NUMERIC column stores a whole real as an integer, a REAL column stores an integer as a real, a TEXT column
  * stores a number as text, a BLOB column keeps a value as it was bound.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: SQLite column affinities.
 export const Affinity = LiteralKit(["integer", "text", "blob", "real", "numeric"]).pipe(
@@ -72,9 +80,13 @@ export declare namespace Affinity {
 }
 
 /**
+ * One literal a check's list may hold
+ *
+ * **Details**
+ *
  * One value a list of literals may hold: text, a finite number, or a boolean, which SQLite stores as 1 or 0.
  *
- * @category schemas
+ * @category models
  */
 export const CheckLiteral = S.Union([
   S.String.pipe(S.annotateKey({ description: "A text literal" })),
@@ -99,9 +111,13 @@ export declare namespace CheckLiteral {
 }
 
 /**
+ * One end of a range of numbers
+ *
+ * **Details**
+ *
  * One end of a range: a finite number, and whether the range stops short of it.
  *
- * @category schemas
+ * @category models
  */
 export class Bound extends S.Opaque<Bound, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -123,10 +139,14 @@ export declare namespace Bound {
 }
 
 /**
+ * One kind of value a column may hold, and its bounds
+ *
+ * **Details**
+ *
  * One kind of value a column may hold: its stored types, and the literals, the range and the length that bound it.
  * A length counts what JavaScript counts (UTF-16 code units), as the schema's `isMinLength` and `isMaxLength` do.
  *
- * @category schemas
+ * @category models
  */
 export class ValueRule extends S.Opaque<ValueRule, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -167,10 +187,14 @@ export declare namespace ValueRule {
 }
 
 /**
+ * What a column's check holds
+ *
+ * **Details**
+ *
  * What a column's check holds: whether NULL is allowed, and the kinds of value that are. A value is accepted when it
  * is NULL and `nullable` is true, or when one of `values` holds it; with no `values` only NULL is.
  *
- * @category schemas
+ * @category models
  */
 export class ColumnRule extends S.Opaque<ColumnRule, { readonly brand: unique symbol }>()(
   S.Struct({

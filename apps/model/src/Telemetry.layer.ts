@@ -42,10 +42,14 @@ import * as Logging from "@beep/observability/Logging"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Where the model's Worker sends its own telemetry
+ *
+ * **Details**
+ *
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
  * added (`/v1/traces`, `/v1/logs`, `/v1/metrics`), and the `authorization` header it asks for, when it asks for one.
  *
- * @category schemas
+ * @category models
  */
 export class Collector extends S.Opaque<Collector, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -87,8 +91,12 @@ export const ModelWorkerCollector = Context.Reference<O.Option<Collector>>($I.id
  *
  * **Example** (A stage with no collector)
  *
- * ```ts broken
- * exporterFor(O.none()) // Layer.empty: no exporter is bound
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Layer from "effect/Layer"
+ * import { exporterFor } from "./Telemetry.layer.ts"
+ *
+ * exporterFor(O.none()) === Layer.empty // => true
  * ```
  *
  * @category layers

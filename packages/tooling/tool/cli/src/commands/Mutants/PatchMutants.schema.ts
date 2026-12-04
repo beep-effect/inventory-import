@@ -18,9 +18,13 @@ const why = S.String.pipe(S.annotateKey({ description: "The wrong reading it mak
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
+ * One mutant of a patch, as its mutants.json lists it
+ *
+ * **Details**
+ *
  * One wrong reading of a patch's model: one text replaced in one file of the installed package.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand: unique symbol }>(
   $I.id("PatchMutantEntry")
@@ -47,9 +51,13 @@ export declare namespace PatchMutantEntry {
 }
 
 /**
+ * The mutants beside one patch's test
+ *
+ * **Details**
+ *
  * A patch's `mutants.json`: the installed package its mutants change, and the mutants.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutantsFile extends S.Class<PatchMutantsFile, { readonly brand: unique symbol }>(
   $I.id("PatchMutantsFile")
@@ -70,9 +78,13 @@ export declare namespace PatchMutantsFile {
 }
 
 /**
+ * A patch's mutant with its package and test folder
+ *
+ * **Details**
+ *
  * One mutant to run: its entry, with the package it changes and the test folder that must notice it.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique symbol }>($I.id("PatchMutant"))(
   {
@@ -93,10 +105,14 @@ export declare namespace PatchMutant {
 }
 
 /**
+ * The failed and passed tests of one run of a copy
+ *
+ * **Details**
+ *
  * What vitest gave for one copy: how many tests failed and passed, or nothing (no report, a file that ran no test, a
  * run out of time).
  *
- * @category schemas
+ * @category models
  */
 export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: unique symbol }>($I.id("PatchRunResult"))(
   {
@@ -115,9 +131,13 @@ export declare namespace PatchRunResult {
 }
 
 /**
+ * One line of a run of the patches' mutants
+ *
+ * **Details**
+ *
  * What a run of the patches' mutants says, one line each, in the order it says them.
  *
- * @category schemas
+ * @category models
  */
 export const PatchMutantsFinding = S.TaggedUnion({
   Listed: { key, folder, why },

@@ -16,7 +16,15 @@ import type { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
-/** A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in). */
+/**
+ * A member's role and whether they can sign in
+ *
+ * **Details**
+ *
+ * A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in).
+ *
+ * @category models
+ */
 export class AdminCandidate extends S.Opaque<AdminCandidate, { readonly brand: unique symbol }>()(
   S.Struct({ memberId: MemberId, role: Role, linked: S.Boolean }).pipe(
     $I.annotate("AdminCandidate", { description: "A member's role and whether they can sign in" })

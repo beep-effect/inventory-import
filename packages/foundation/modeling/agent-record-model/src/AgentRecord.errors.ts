@@ -13,6 +13,10 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A harness's store could not be read
+ *
+ * **Details**
+ *
  * A harness's store could not be read: missing permission, a file that vanished mid-read, a store locked by its
  * harness.
  *
@@ -44,6 +48,10 @@ export declare namespace SourceUnreadable {
 }
 
 /**
+ * Why the store of evidence refused a write
+ *
+ * **Details**
+ *
  * Why the store of evidence refused a write: the key already holds an object (the record is append only), or the
  * writer's token may not do it.
  *
@@ -58,6 +66,10 @@ export declare namespace RefusalReason {
 }
 
 /**
+ * The store of evidence refused a write
+ *
+ * **Details**
+ *
  * The store of evidence refused a write or a delete.
  *
  * @category errors
@@ -91,6 +103,10 @@ export declare namespace EvidenceRefused {
 }
 
 /**
+ * No object is stored under a key
+ *
+ * **Details**
+ *
  * The store of evidence holds no object under a key.
  *
  * @category errors
@@ -117,7 +133,7 @@ export declare namespace EvidenceMissing {
 }
 
 /**
- * A Witness table could not be read.
+ * A Witness table could not be read
  *
  * @category errors
  */

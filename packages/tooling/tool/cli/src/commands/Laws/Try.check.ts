@@ -62,9 +62,13 @@ const notRead = notReadOf(tryLeftOut)
 const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)
 
 /**
+ * No `try` statement is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws try` finds: nothing, or a refusal and each `try` statement; and what keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const TryFinding = S.TaggedUnion({
   ...statementFindings,

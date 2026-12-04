@@ -24,9 +24,13 @@ import { $I } from "../../internal/identity.ts"
 const pattern = "sk-or-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY"
 
 /**
+ * No key-shaped string, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws keys` finds: nothing, or a refusal and each place a key-shaped string is. Never the string.
  *
- * @category schemas
+ * @category models
  */
 export const KeysFinding = S.TaggedUnion({
   Clean: {},

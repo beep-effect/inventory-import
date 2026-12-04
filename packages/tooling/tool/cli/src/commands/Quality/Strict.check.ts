@@ -41,9 +41,13 @@ import { Seconds, stopwatch } from "../../internal/time.ts"
 const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 /**
+ * One finding of the Effect diagnostics: where, and which rule
+ *
+ * **Details**
+ *
  * One finding of the type-checker's Effect diagnostics.
  *
- * @category schemas
+ * @category models
  */
 export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>($I.id("Finding"))(
   {
@@ -65,10 +69,14 @@ export declare namespace Finding {
 }
 
 /**
+ * The style findings counted against the ceiling, or a refusal
+ *
+ * **Details**
+ *
  * What `quality strict` finds: the ledger's counts by rule with where each finding is, and the total against the
  * ceiling; or a refusal.
  *
- * @category schemas
+ * @category models
  */
 export const StrictFinding = S.TaggedUnion({
   NoPlugin: {},

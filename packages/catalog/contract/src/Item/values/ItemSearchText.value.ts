@@ -38,7 +38,15 @@ export const closeFrom = 4
  */
 export const likeBytes = 50
 
-/** What a person typed into the search box. Empty when they are not searching. */
+/**
+ * Words to find in an item's name, SKU or description, in any order, ignoring case and accents; empty for no search
+ *
+ * **Details**
+ *
+ * What a person typed into the search box. Empty when they are not searching.
+ *
+ * @category models
+ */
 export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).pipe(
   $I.annotate("ItemSearchText", {
     description:

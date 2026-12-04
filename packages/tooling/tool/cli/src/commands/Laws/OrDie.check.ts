@@ -58,10 +58,14 @@ const standard = "docs/standards/errors.md"
 export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No failure is made a defect without naming it (Effect.orDie), or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const OrDieFinding = S.TaggedUnion({
   Clean: {

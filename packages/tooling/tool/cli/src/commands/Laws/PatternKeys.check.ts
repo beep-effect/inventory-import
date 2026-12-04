@@ -55,9 +55,13 @@ const key = S.String.pipe(S.annotateKey({ description: "The export key, as packa
 const target = S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" }))
 
 /**
+ * Every UI package exports a pattern key for each kind it opens, or a refusal and each key that does not
+ *
+ * **Details**
+ *
  * What `laws pattern-keys` finds.
  *
- * @category schemas
+ * @category models
  */
 export const PatternKeysFinding = S.TaggedUnion({
   Clean: {

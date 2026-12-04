@@ -18,6 +18,10 @@ import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } fro
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A parser's name and version
+ *
+ * **Details**
+ *
  * A parser's version, written on every row it produces so a rebuild by a newer one can be told apart.
  *
  * @category models
@@ -31,6 +35,10 @@ export declare namespace ParserVersion {
 }
 
 /**
+ * A session as one harness names it
+ *
+ * **Details**
+ *
  * A session as one harness names it: the harness, its own id, and the machine it ran on. Two harnesses' records of
  * one run have two keys; that they are one run is a claim.
  *
@@ -52,6 +60,10 @@ export declare namespace SessionKey {
 }
 
 /**
+ * A run's settings, each recorded or unknown
+ *
+ * **Details**
+ *
  * A run's settings. Each one the harness did not record is "Unknown", and decoding refuses a missing one: none has a
  * default.
  *
@@ -89,6 +101,10 @@ const turn = S.Natural.pipe(S.annotateKey({ description: "The turn, counted from
 const evidence = S.NonEmptyArray(Sha256).pipe(S.annotateKey({ description: "The segments the row was read from" }))
 
 /**
+ * Which Witness table a row belongs to
+ *
+ * **Details**
+ *
  * The Witness tables, one for each kind of row; a row's kind names its table.
  *
  * @category models
@@ -111,6 +127,10 @@ export declare namespace WitnessTable {
 }
 
 /**
+ * A session as one harness saw it
+ *
+ * **Details**
+ *
  * A session as one harness saw it: who ran it where, and its settings.
  *
  * @category models
@@ -161,7 +181,7 @@ export declare namespace WitnessSession {
 const Role = LiteralKit(["Person", "Agent", "System"]).pipe($I.annotate("Role", { description: "Who spoke in a turn" }))
 
 /**
- * One turn of a session.
+ * One turn of a session
  *
  * @category models
  */
@@ -191,6 +211,10 @@ export declare namespace WitnessTurn {
 }
 
 /**
+ * The tokens one model call used
+ *
+ * **Details**
+ *
  * The tokens one model call used, as the harness counted them.
  *
  * @category models
@@ -215,6 +239,10 @@ export declare namespace Usage {
 }
 
 /**
+ * One call to a model
+ *
+ * **Details**
+ *
  * One call to a model, with the model the harness named and its usage.
  *
  * @category models
@@ -249,6 +277,10 @@ export declare namespace WitnessModelCall {
 }
 
 /**
+ * One call to a tool
+ *
+ * **Details**
+ *
  * One call to a tool, and whether the harness recorded it as failed.
  *
  * @category models
@@ -281,7 +313,7 @@ export declare namespace WitnessToolCall {
 }
 
 /**
- * One use of a skill.
+ * One use of a skill
  *
  * @category models
  */
@@ -311,6 +343,10 @@ export declare namespace WitnessSkillUse {
 }
 
 /**
+ * A sub-agent or workflow child the session started
+ *
+ * **Details**
+ *
  * A sub-agent or workflow child the session started, by the id the harness gave it.
  *
  * @category models
@@ -343,6 +379,10 @@ export declare namespace WitnessSpawn {
 }
 
 /**
+ * A wait on a person
+ *
+ * **Details**
+ *
  * A wait on a person: the agent asked and the session stood until an answer came.
  *
  * @category models
@@ -373,7 +413,7 @@ export declare namespace WitnessWait {
 }
 
 /**
- * A compaction of the session's context.
+ * A compaction of the session's context
  *
  * @category models
  */
@@ -396,6 +436,10 @@ export declare namespace WitnessCompaction {
 }
 
 /**
+ * A captured file no parser could read
+ *
+ * **Details**
+ *
  * A captured file no parser could read, counted so a gap shows beside every number.
  *
  * @category models
@@ -426,6 +470,10 @@ export declare namespace WitnessUnread {
 }
 
 /**
+ * A row of the Witness tables
+ *
+ * **Details**
+ *
  * A row of the Witness tables; its kind names the table.
  *
  * @category models

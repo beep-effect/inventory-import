@@ -52,7 +52,11 @@ export const sessionErasePlan = (input: {
   return { retained, removed, unreferenced: A.filter(hashes, (hash) => !HashSet.has(shared, hash)) }
 }
 
-/** The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted. */
+/**
+ * The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted.
+ *
+ * @category models
+ */
 export interface StoredCapture {
   readonly sender: EvidenceSender
   readonly run: RunName

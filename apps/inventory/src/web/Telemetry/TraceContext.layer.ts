@@ -35,7 +35,11 @@ export const sendTraceContext = () => {
 const heldBack = (settings: BrowserSettings["Service"]) => (): boolean =>
   !sending && !(import.meta.env.DEV && settings.effectDevTools)
 
-/** Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on). */
+/**
+ * Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on).
+ *
+ * @category layers
+ */
 export const traceContextGate = Layer.effect(HttpClient.TracerDisabledWhen, Effect.map(BrowserSettings, heldBack)).pipe(
   Layer.provide(publicSettings)
 )

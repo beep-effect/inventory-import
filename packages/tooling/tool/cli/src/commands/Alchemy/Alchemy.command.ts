@@ -37,7 +37,11 @@ const install = Flag.Boolean("install").pipe(
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy check [--install]`. */
+/**
+ * `vendor alchemy check [--install]`.
+ *
+ * @category programs
+ */
 export const alchemyCheckCommand = Command.make(
   "check",
   { install },
@@ -73,7 +77,11 @@ const noFullCheck = Flag.Boolean("no-full-check").pipe(
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy repin <commit> [--no-full-check]`. */
+/**
+ * `vendor alchemy repin <commit> [--no-full-check]`.
+ *
+ * @category programs
+ */
 export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }, (flags) =>
   alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
 ).pipe(
@@ -94,7 +102,11 @@ const installed = Flag.Boolean("installed").pipe(
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy ceiling [--installed]`. */
+/**
+ * `vendor alchemy ceiling [--installed]`.
+ *
+ * @category programs
+ */
 export const alchemyCeilingCommand = Command.make(
   "ceiling",
   { installed },
@@ -116,7 +128,11 @@ export const alchemyCeilingCommand = Command.make(
   ])
 )
 
-/** The `vendor alchemy` group. */
+/**
+ * The `vendor alchemy` group.
+ *
+ * @category programs
+ */
 export const alchemyCommand = Command.make("alchemy").pipe(
   Command.withDescription("The Alchemy packages kept as files in vendor/alchemy"),
   example({ words: "--help", does: "Lists the commands for the Alchemy packages kept as files" }),

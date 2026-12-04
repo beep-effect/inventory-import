@@ -50,7 +50,7 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
 /**
  * `write`.
  *
- * @category commands
+ * @category programs
  */
 export const writeCommand = Command.make("write", {}, () => write()).pipe(
   Command.withDescription("Write the generated Turtle files into the package from the kernel's vocabulary"),

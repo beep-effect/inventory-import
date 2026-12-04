@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The three things a suggestion can be for. */
+/**
+ * A name for a row with none, a category for a row whose category is not listed, or a column for a field
+ *
+ * **Details**
+ *
+ * The three things a suggestion can be for.
+ *
+ * @category models
+ */
 export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).pipe(
   $I.annotate("SuggestionKind", {
     description:

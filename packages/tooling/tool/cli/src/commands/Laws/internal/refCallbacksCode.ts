@@ -328,7 +328,15 @@ const isHookCall: {
     })
 )
 
-/** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
+/**
+ * Whether a handed value is steady, a prop, or refused
+ *
+ * **Details**
+ *
+ * What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why.
+ *
+ * @category models
+ */
 export const Verdict = S.Union([
   S.Struct({ kind: S.tag("Steady") }),
   S.Struct({ kind: S.tag("Prop"), name: S.String }),
@@ -959,8 +967,14 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A screen’s ref decisions and budget evidence
+ *
+ * **Details**
+ *
  * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
  * where and why the law stopped. What it spent either way.
+ *
+ * @category models
  */
 export const ScreenRefs = S.TaggedUnion({
   Read: {
@@ -1007,6 +1021,11 @@ export declare namespace ScreenRefs {
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * A value handed to a ref, another attribute or a subscription
+ *
+ * @category models
+ */
 export type { Handed }
 
 /**

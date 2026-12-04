@@ -83,9 +83,13 @@ const proofRan = S.Option(S.String).pipe(
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
+ * How many mutants are of one class
+ *
+ * **Details**
+ *
  * One count of a summary line: a class or a trial's holder, and how many.
  *
- * @category schemas
+ * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
   { name: TrialClass.pipe(S.annotateKey({ description: "The class, or what held it in its first run" })), count },
@@ -101,9 +105,13 @@ export declare namespace Count {
 }
 
 /**
+ * One line of a run of a package's mutants
+ *
+ * **Details**
+ *
  * What `mutants` says, each one line.
  *
- * @category schemas
+ * @category models
  */
 export const MutantsFinding = S.TaggedUnion({
   Listed: {
@@ -616,6 +624,11 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("MutantRead", { description: "Evidence from a mutant proof and its stories" }))
 ) {}
 
+/**
+ * Evidence from a mutant proof and its stories
+ *
+ * @category models
+ */
 export type { Read }
 
 /** A test file a run was given: its path in the copy, absolute and normalized, and as the mutants file names it. */
@@ -785,7 +798,11 @@ export const verdictOf: {
 // ---------------------------------------------------------------------------------------------------------------
 // The run.
 
-/** The flags of `mutants`, as given. */
+/**
+ * The flags of `mutants`, as given.
+ *
+ * @category models
+ */
 export interface MutantsFlags {
   /** The package's folder, from where the command was started. */
   readonly folder: string

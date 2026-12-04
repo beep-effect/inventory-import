@@ -17,9 +17,13 @@ import { $I } from "../../internal/identity.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
 
 /**
+ * A file bun reads, written from its patches
+ *
+ * **Details**
+ *
  * What `patches build` did: each file it wrote, or that every file already was what its patches say.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesBuildFinding = S.TaggedUnion({
   Built: {

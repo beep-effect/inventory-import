@@ -36,6 +36,8 @@ export const dayOf = (at: DateTime.Utc): DateTime.Utc => DateTime.startOf(at, "d
  * **Details**
  *
  * An encoded day decodes to UTC midnight.
+ *
+ * @category models
  */
 export const UtcDay = EpochDay.pipe(
   S.decodeTo(
@@ -70,8 +72,9 @@ export declare namespace UtcDay {
 const Status = LiteralKit(["Fresh", "Counting"]).annotate({ description: "Whether a call has been taken" })
 
 /**
+ * An allowance no call was taken from yet
+ *
  * @category models
- * @since 0.0.0
  */
 export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag(Status.Enum.Fresh) }).pipe(
@@ -82,7 +85,6 @@ export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
  * `Fresh` on the wire.
  *
  * @category models
- * @since 0.0.0
  */
 export declare namespace Fresh {
   export interface Encoded {
@@ -91,12 +93,13 @@ export declare namespace Fresh {
 }
 
 /**
+ * The day of an allowance's last call and how many calls that day has taken
+ *
  * **Details**
  *
  * A day that has passed is not reset: the next call names its own day and counts 1.
  *
  * @category models
- * @since 0.0.0
  */
 export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -114,7 +117,6 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
  * `Counting` on the wire.
  *
  * @category models
- * @since 0.0.0
  */
 export declare namespace Counting {
   export interface Encoded {
@@ -126,13 +128,14 @@ export declare namespace Counting {
 }
 
 /**
+ * One organization's model calls: none yet, or the day of the last and how many it took
+ *
  * **Details**
  *
  * Where an organization's allowance is: no call taken yet, or the day of its last call with how many it has taken
  * that day.
  *
  * @category models
- * @since 0.0.0
  */
 export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting)).pipe(
   $I.annotate("State", {
@@ -144,14 +147,12 @@ export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting)).pipe(
  * The decoded value of `State`: `Fresh` or `Counting`, told apart by `status`.
  *
  * @category models
- * @since 0.0.0
  */
 export type State = typeof State.Type
 /**
  * `State` on the wire: `Fresh` or `Counting`.
  *
  * @category models
- * @since 0.0.0
  */
 export declare namespace State {
   export type Encoded = Fresh.Encoded | Counting.Encoded
@@ -160,7 +161,6 @@ export declare namespace State {
  * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
  *
  * @category models
- * @since 0.0.0
  */
 export const { guards, cases, isAnyOf } = State
 
@@ -174,7 +174,6 @@ type Invariant = (state: State) => boolean
  * Never more than forty calls counted for one day, and a counted day has at least its first call.
  *
  * @category rules
- * @since 0.0.0
  */
 export const NeverMoreThanFortyInADay: Invariant = (s) =>
   AllowanceState.guards.Fresh(s) || (s.taken >= 1 && s.taken <= dailyModelCalls)

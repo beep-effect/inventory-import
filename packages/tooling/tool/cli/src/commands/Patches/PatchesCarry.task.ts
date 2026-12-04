@@ -35,9 +35,13 @@ const from = S.String.pipe(S.annotateKey({ description: "The kept file the patch
 const to = S.String.pipe(S.annotateKey({ description: "The kept file the package is redirected to now" }))
 
 /**
+ * A package's patches carried to its new kept file
+ *
+ * **Details**
+ *
  * What `patches carry` did with each package's patches: carried them, stopped on one, or had nothing to do.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesCarryFinding = S.TaggedUnion({
   Nothing: {},

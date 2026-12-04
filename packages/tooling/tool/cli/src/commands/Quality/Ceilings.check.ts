@@ -24,9 +24,13 @@ import { $I } from "../../internal/identity.ts"
 export const cap = 0
 
 /**
+ * A package's ceiling, the sum, or the sum above the cap
+ *
+ * **Details**
+ *
  * What `quality ceilings` finds: each package's ceiling, their sum, and the sum above the cap.
  *
- * @category schemas
+ * @category models
  */
 export const CeilingsFinding = S.TaggedUnion({
   Ceiling: {

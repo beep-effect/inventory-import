@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Keep } from "./Keep.value.ts"
 
-/** One pick on one row's line. */
+/**
+ * One choice for one row’s decision line
+ *
+ * **Details**
+ *
+ * One pick on one row's line.
+ *
+ * @category models
+ */
 export class LinePick extends S.Opaque<LinePick, { readonly brand: unique symbol }>()(
   S.Struct({ rowId: S.String, keep: Keep }).pipe(
     $I.annotate("LinePick", { description: "One choice for one row’s decision line" })

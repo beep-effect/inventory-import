@@ -13,10 +13,14 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A tool a command runs, from a folder, its output the terminal's
+ *
+ * **Details**
+ *
  * One run of a tool: a program installed at the root (`node_modules/.bin/<tool>`), else one on the path (`bun`), with
  * its words, from a folder named from the root, given the variables beside the inherited ones.
  *
- * @category schemas
+ * @category models
  */
 export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>($I.id("ToolRun"))(
   {
@@ -40,6 +44,10 @@ export declare namespace ToolRun {
 }
 
 /**
+ * A tool failed and said why: exit with its code
+ *
+ * **Details**
+ *
  * A tool ended with an exit code other than 0. It printed why itself, so nothing more is said; the code becomes the
  * command's own.
  *

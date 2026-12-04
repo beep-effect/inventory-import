@@ -111,9 +111,15 @@ export function stringifyUnknown(value: unknown): string {
 }
 
 /**
+ * A step of the grid's that the browser or a screen callback refused
+ *
+ * **Details**
+ *
  * Local change: a step of the grid's that the browser or a callback the screen gave refused (a clipboard read or
  * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
  * for the step, never the error's own text, which can hold a provider's message or a path.
+ *
+ * @category errors
  */
 export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>(
   $I.id("GridActionFailed")

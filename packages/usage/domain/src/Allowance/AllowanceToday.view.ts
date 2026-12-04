@@ -33,7 +33,15 @@ import { Allowance } from "./Allowance.aggregate.ts"
 import { AllowanceNotFound } from "./Allowance.rejection.ts"
 import { UtcDay } from "./Allowance.state.ts"
 
-/** The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken. */
+/**
+ * The day of an organization's last model call, and how many calls that day took
+ *
+ * **Details**
+ *
+ * The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken.
+ *
+ * @category models
+ */
 export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
   S.Struct({
     day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
@@ -60,7 +68,15 @@ export declare namespace AllowanceTodayState {
   }
 }
 
-/** One organization's count of the day's model calls, as a member's screen follows it. */
+/**
+ * How many of the day's model calls an organization has taken, on the day of its last call
+ *
+ * **Details**
+ *
+ * One organization's count of the day's model calls, as a member's screen follows it.
+ *
+ * @category models
+ */
 export class AllowanceToday extends Domain.View(
   "AllowanceToday",
   {
@@ -87,6 +103,8 @@ export class AllowanceToday extends Domain.View(
  * read and on every change while they watch; so is a member removed since their session was read, at the key's next
  * change, so a page left open receives nothing more (decision 22). The member record is read through the kernel's
  * `SessionLookup`, resolved when the Layer is built, since `validate` may read only what the middleware provides.
+ *
+ * @category layers
  */
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {

@@ -16,8 +16,14 @@ import { Member } from "@inventory/kernel/Member"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * The command id made once per press.
+ *
+ * **Details**
+ *
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
+ *
+ * @category models
  */
 export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
   S.Struct({ commandId: RequestId.annotateKey({ description: "The id made once for this press" }) }).pipe(
@@ -34,9 +40,15 @@ export declare namespace Sent {
 }
 
 /**
+ * The timestamp, version, command id and member for a press's prediction.
+ *
+ * **Details**
+ *
  * What a prediction is given beside the state and the input, as the server gives `decide` (the library's
  * `PredictOptions`, less `context`): the time, the key's version, the press's command id, and the page's member, from
  * whom the web package builds the actor its command's middleware would provide (`context`).
+ *
+ * @category models
  */
 export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symbol }>()(
   S.Struct({

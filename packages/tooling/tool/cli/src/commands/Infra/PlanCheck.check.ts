@@ -50,9 +50,9 @@ export const databaseResource = "Database"
 export const modelWorkerResource = "ModelWorker"
 
 /**
- * What a plan does to one resource, in Alchemy's words.
+ * What a plan does to one resource, in Alchemy's words
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Alchemy's plan writes these actions
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
@@ -80,9 +80,13 @@ export declare namespace PlanAction {
 const losesRows = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
 
 /**
+ * Whether a printed plan keeps the database's rows and the models' records
+ *
+ * **Details**
+ *
  * What reading a printed plan found.
  *
- * @category schemas
+ * @category models
  */
 export const PlanFinding = S.TaggedUnion({
   Keeps: {

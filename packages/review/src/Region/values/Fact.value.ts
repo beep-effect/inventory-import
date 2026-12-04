@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A fact as label and value ("Model", "none"). */
+/**
+ * A fact as label and value
+ *
+ * **Details**
+ *
+ * A fact as label and value ("Model", "none").
+ *
+ * @category models
+ */
 export class Fact extends S.Opaque<Fact, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.String.pipe(S.annotateKey({ description: "What the fact is about" })),

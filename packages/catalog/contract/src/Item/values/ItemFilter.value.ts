@@ -18,9 +18,15 @@ export const maxFilterText = 200
 const FilterText = S.String.check(S.isMaxLength(maxFilterText))
 
 /**
+ * One filter as the data table kit holds it
+ *
+ * **Details**
+ *
  * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range
  * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
  * ignored, never an error: the table can hold a half-typed filter.
+ *
+ * @category models
  */
 export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique symbol }>()(
   S.Struct({

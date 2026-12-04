@@ -13,7 +13,15 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
-/** An item an import created that someone changed afterwards: what it is, who changed it last and when. */
+/**
+ * An item changed after the import that created it
+ *
+ * **Details**
+ *
+ * An item an import created that someone changed afterwards: what it is, who changed it last and when.
+ *
+ * @category models
+ */
 export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique symbol }>()(
   S.Struct({
     sku: S.String.annotateKey({ description: "The item's SKU" }),

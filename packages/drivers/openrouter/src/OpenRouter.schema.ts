@@ -23,9 +23,13 @@ import type { OpenRouterSettings } from "./OpenRouter.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A vendor/model id, as OpenRouter names models
+ *
+ * **Details**
+ *
  * A vendor/model id as OpenRouter names models (`anthropic/claude-haiku-5.5`).
  *
- * @category schemas
+ * @category models
  */
 export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._:~-]+$/)).pipe(
   S.brand("ModelId"),
@@ -49,9 +53,13 @@ export declare namespace ModelId {
 }
 
 /**
+ * The model that answered, as the provider reported it
+ *
+ * **Details**
+ *
  * The name of the model that answered, as the provider reported it.
  *
- * @category schemas
+ * @category models
  */
 export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
   $I.annotate("ModelName", { description: "The model that answered, as the provider reported it" })
@@ -100,9 +108,13 @@ export const isFallbackOf: {
 )
 
 /**
+ * noKey: no key is set, and AI is not turned off. Disabled: AI is turned off, with or without a key
+ *
+ * **Details**
+ *
  * Why AI is off: it was turned off (with a key set or not: turning it off wins), or no key is set.
  *
- * @category schemas
+ * @category models
  */
 export const OffReason = LiteralKit(["NoKey", "Disabled"]).pipe(
   $I.annotate("OffReason", {
@@ -162,9 +174,13 @@ class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * Whether a model can be called, and with what
+ *
+ * **Details**
+ *
  * Whether the driver can call a model: on, with the key, or off, with why.
  *
- * @category schemas
+ * @category models
  */
 export const ModelAccess = AccessKind.mapMembers(() => Tuple.make(AccessOn, AccessOff)).pipe(
   S.toTaggedUnion("kind"),
@@ -238,9 +254,13 @@ class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * What will answer a model call
+ *
+ * **Details**
+ *
  * What will answer a model call, without the key: what a status screen may show.
  *
- * @category schemas
+ * @category models
  */
 export const ModelStatus = AccessKind.mapMembers(() => Tuple.make(StatusOn, StatusOff)).pipe(
   S.toTaggedUnion("kind"),
@@ -293,10 +313,14 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   })
 
 /**
+ * noKey, off, refused, busy, badAnswer or down
+ *
+ * **Details**
+ *
  * The six ways a model call can fail that a product can word: no key, AI turned off, refused (the key or its credit),
  * busy (rate-limited), a bad answer (one that did not fit), and down (anything else).
  *
- * @category schemas
+ * @category models
  */
 export const ModelTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
   $I.annotate("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
@@ -319,6 +343,10 @@ export declare namespace ModelTrouble {
 }
 
 /**
+ * A model failure as its kind, and whether to ask again
+ *
+ * **Details**
+ *
  * A model failure as its kind, and whether asking again could help: the fields `ModelUnavailable` carries.
  *
  * @category models
@@ -386,10 +414,14 @@ export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(e
 export const isTransient = (error: AiError.AiError): boolean => troubleOf(error).retryable
 
 /**
+ * One structured question to a model
+ *
+ * **Details**
+ *
  * One structured question: its name (the object the model is asked for), an optional system message, the prompt, and
  * an optional cap on the answer's length.
  *
- * @category schemas
+ * @category models
  */
 export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -441,8 +473,14 @@ const reportedTokenCount = (annotations: S.Annotations.Key<number | null | undef
     })
   )
 
-/** A provider's absent or NULL token total retains the driver's existing zero fallback.
- * @category schemas
+/**
+ * A provider token total, zero when not reported
+ *
+ * **Details**
+ *
+ * A provider's absent or NULL token total retains the driver's existing zero fallback.
+ *
+ * @category models
  */
 export const ReportedTokenCount = reportedTokenCount({}).pipe(
   $I.annotate("ReportedTokenCount", { description: "A provider token total, zero when not reported" })
@@ -462,8 +500,14 @@ export declare namespace ReportedTokenCount {
   export type Encoded = number | null | undefined
 }
 
-/** The two token totals reported by a provider, decoded together at the response boundary.
- * @category schemas
+/**
+ * A provider's input and output token totals
+ *
+ * **Details**
+ *
+ * The two token totals reported by a provider, decoded together at the response boundary.
+ *
+ * @category models
  */
 export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -485,9 +529,13 @@ export declare namespace ReportedTokenTotals {
 }
 
 /**
+ * What a model call used
+ *
+ * **Details**
+ *
  * What a call used: tokens in and out, and what it cost in millionths of a dollar when the provider said.
  *
- * @category schemas
+ * @category models
  */
 export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -514,9 +562,13 @@ export declare namespace ModelUsage {
 }
 
 /**
+ * Which model answered, and what the call used
+ *
+ * **Details**
+ *
  * Which model answered, whether it was a fallback, and what the call used.
  *
- * @category schemas
+ * @category models
  */
 export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: unique symbol }>()(
   S.Struct({

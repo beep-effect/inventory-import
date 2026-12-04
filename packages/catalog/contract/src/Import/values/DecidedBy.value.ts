@@ -14,7 +14,15 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Who settled a row that was not imported: a person left it out, or nobody had settled it yet. */
+/**
+ * A person left the row out, or nobody had settled it yet
+ *
+ * **Details**
+ *
+ * Who settled a row that was not imported: a person left it out, or nobody had settled it yet.
+ *
+ * @category models
+ */
 export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(
   $I.annotate("DecidedByKind", {
     description: "A person left the row out, or nobody had settled it yet"
@@ -49,7 +57,15 @@ class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique
   )
 ) {}
 
-/** For a row that was not imported: the person who left it out, or that nobody had settled it yet. */
+/**
+ * Who left a row out, or that nobody had settled it
+ *
+ * **Details**
+ *
+ * For a row that was not imported: the person who left it out, or that nobody had settled it yet.
+ *
+ * @category models
+ */
 export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody)).pipe(
   $I.annotate("DecidedBy", { description: "Who left a row out, or that nobody had settled it" }),
   S.toTaggedUnion("kind")

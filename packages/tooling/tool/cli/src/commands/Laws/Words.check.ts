@@ -55,10 +55,14 @@ export const wordsLedger = ledgerShard("words")
 const standard = "docs/ui.md"
 
 /**
+ * Every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws words` finds: nothing; a refusal and each place, with its name and kind; a listed file whose number
  * moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const WordsFinding = S.TaggedUnion({
   Clean: {

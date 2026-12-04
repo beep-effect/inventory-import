@@ -14,7 +14,15 @@ import { $I } from "../../internal/identity.ts"
 import { RowDecision, nothingDecided } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
-/** Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews. */
+/**
+ * Every row's decision by row id (`row-56`)
+ *
+ * **Details**
+ *
+ * Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews.
+ *
+ * @category models
+ */
 export const SavedDecisions = S.Record(RowKey, RowDecision)
   .check(S.isMaxProperties(50000))
   .pipe($I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }))

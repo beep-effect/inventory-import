@@ -23,11 +23,17 @@ import { Uom } from "./values/Uom.value.ts"
 export const maxDescriptionLength = 32_767
 
 /**
+ * The plain values one item should have after an edit, and the revision it was made on
+ *
+ * **Details**
+ *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
  * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
  * import writes. An edit made on an older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
+ *
+ * @category models
  */
 export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol }>()(
   S.Struct({

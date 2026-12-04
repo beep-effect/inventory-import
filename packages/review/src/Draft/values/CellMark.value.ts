@@ -16,7 +16,15 @@ import { $I } from "../../internal/identity.ts"
 import { AppliedHow } from "./AppliedHow.value.ts"
 import { MarkSource } from "./MarkSource.value.ts"
 
-/** The two ways a cell differs from the file: a change that waits, or one in force. */
+/**
+ * A change that waits for the person, or one in force
+ *
+ * **Details**
+ *
+ * The two ways a cell differs from the file: a change that waits, or one in force.
+ *
+ * @category models
+ */
 export const CellMarkState = LiteralKit(["Proposed", "Applied"]).pipe(
   $I.annotate("CellMarkState", { description: "A change that waits for the person, or one in force" })
 )
@@ -44,8 +52,14 @@ const AppliedMark = S.Struct({
 }).pipe($I.annotate("AppliedMark", { description: "A change in force" }))
 
 /**
+ * How one cell differs from the file
+ *
+ * **Details**
+ *
  * How one cell differs from the file. `Proposed` waits for the person; `Applied` is in force. Branch with
  * `CellMark.match`.
+ *
+ * @category models
  */
 export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, AppliedMark)).pipe(
   S.toTaggedUnion("state"),

@@ -108,11 +108,12 @@ const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
  *
  * **Example** (Column of letters)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { columnFromLetters } from "@beep/xlsx/XlsxAddress"
  *
- * columnFromLetters("AB") // => Option.some(27)
- * columnFromLetters("XFE") // => Option.none()
+ * columnFromLetters("AB") // => O.some(27)
+ * columnFromLetters("XFE") // => O.none()
  * ```
  *
  * @category utilities
@@ -166,11 +167,11 @@ const rangePattern = /^([^:]+)(?::([^:]+))?$/
  *
  * **Example** (Parse and format)
  *
- * ```ts broken
+ * ```ts
  * import { XlsxAddress } from "@beep/xlsx/XlsxAddress"
  * import * as O from "effect/Option"
  *
- * O.map(XlsxAddress.parse("$B$7"), XlsxAddress.format) // => Option.some("B7")
+ * O.map(XlsxAddress.parse("$B$7"), XlsxAddress.format) // => O.some("B7")
  * ```
  *
  * @category models
@@ -238,12 +239,12 @@ export declare namespace XlsxAddressFromReference {
  *
  * **Example** (Parse a range)
  *
- * ```ts broken
+ * ```ts
  * import { XlsxRange } from "@beep/xlsx/XlsxAddress"
  * import * as O from "effect/Option"
  *
- * O.map(XlsxRange.parse("A1:C3"), XlsxRange.format) // => Option.some("A1:C3")
- * O.map(XlsxRange.parse("B2"), XlsxRange.format) // => Option.some("B2:B2")
+ * O.map(XlsxRange.parse("A1:C3"), XlsxRange.format) // => O.some("A1:C3")
+ * O.map(XlsxRange.parse("B2"), XlsxRange.format) // => O.some("B2:B2")
  * ```
  *
  * @category models

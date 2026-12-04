@@ -75,7 +75,7 @@ const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in 
  *
  * A finding can also report a file that still has a ledger entry after its last directive was removed.
  *
- * @category schemas
+ * @category models
  */
 export const DiagnosticsFinding = S.TaggedUnion({
   Clean: {},

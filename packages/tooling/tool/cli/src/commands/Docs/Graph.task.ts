@@ -34,9 +34,13 @@ const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from t
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
+ * How many documents name one type
+ *
+ * **Details**
+ *
  * How many documents name one `type`.
  *
- * @category schemas
+ * @category models
  */
 export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -56,10 +60,14 @@ export declare namespace TypeCount {
 }
 
 /**
+ * What the corpus reader finds in the documents
+ *
+ * **Details**
+ *
  * What `docs graph` reports: the counts of the corpus, a document git lists that could not be read, a frontmatter block
  * that is no YAML mapping, and a link whose target is not there.
  *
- * @category schemas
+ * @category models
  */
 export const GraphFinding = S.TaggedUnion({
   Counted: {

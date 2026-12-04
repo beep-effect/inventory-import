@@ -14,6 +14,8 @@ import { $I } from "../internal/identity.ts"
  * **Details**
  *
  * Every id the catalog makes is `SecureRandom.uuidV4`, so another version, the nil UUID and the max UUID are refused.
+ *
+ * @category models
  */
 export const Uuid = S.String.check(S.isUUID(4)).pipe(
   $I.annotate("Uuid", {

@@ -11,8 +11,14 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A sentence said of a whole form, with the reference of a failure on our side
+ *
+ * **Details**
+ *
  * What is said of a form as a whole: the sentence, and the reference of a failure on our side, the id a person quotes
  * (`docs/standards/errors.md`), drawn on a line of its own under it. A refusal has none.
+ *
+ * @category models
  */
 export class FormSentence extends S.Opaque<FormSentence, { readonly brand: unique symbol }>()(
   S.Struct({

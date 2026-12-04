@@ -16,9 +16,13 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The root barrel, or a folder of modules
+ *
+ * **Details**
+ *
  * Which barrel an import came through: the package's root, or a folder of modules.
  *
- * @category schemas
+ * @category models
  */
 export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
   $I.annotate("BarrelKind", { description: "The root barrel, or a folder of modules" })
@@ -44,9 +48,13 @@ const imported = S.String.pipe(S.annotateKey({ description: "The name picked out
 const write = S.String.pipe(S.annotateKey({ description: "The import line to write instead" }))
 
 /**
+ * One way an import is not the house form
+ *
+ * **Details**
+ *
  * One way an import is wrong.
  *
- * @category schemas
+ * @category models
  */
 export const ImportFault = S.TaggedUnion({
   UnknownPath: {
@@ -279,9 +287,13 @@ export const faultSentence: (fault: ImportFault) => string = ImportFault.match({
 })
 
 /**
+ * What a repair left for a person, and why
+ *
+ * **Details**
+ *
  * What a repair could not do and left for a person.
  *
- * @category schemas
+ * @category models
  */
 export const RepairLeft = S.TaggedUnion({
   SharedName: {},
@@ -347,9 +359,13 @@ const files = S.Int.pipe(S.annotateKey({ description: "How many files were read"
 const file = S.String.pipe(S.annotateKey({ description: "The file, from the root" }))
 
 /**
+ * Every import in the house form, or each that is not
+ *
+ * **Details**
+ *
  * What the rule says: what it wrote, every file in order, or a refusal and each fault and leftover with its place.
  *
- * @category schemas
+ * @category models
  */
 export const EffectImportsFinding = S.TaggedUnion({
   Wrote: {

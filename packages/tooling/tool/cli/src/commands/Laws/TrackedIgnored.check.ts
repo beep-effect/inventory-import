@@ -26,9 +26,13 @@ import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * No tracked file that .gitignore names, or a refusal and each such file
+ *
+ * **Details**
+ *
  * What `laws tracked-ignored` finds: nothing, or a refusal and each file tracked that `.gitignore` names.
  *
- * @category schemas
+ * @category models
  */
 export const TrackedIgnoredFinding = S.TaggedUnion({
   Clean: {},

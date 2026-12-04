@@ -131,7 +131,11 @@ const removedChildren = [
   "importDraftTakenBack"
 ]
 
-/** DraftStore over the D1 binding and today's staged-file, item and suggestion readers. */
+/**
+ * DraftStore over the D1 binding and today's staged-file, item and suggestion readers.
+ *
+ * @category layers
+ */
 export const DraftStoreD1 = Layer.effect(
   DraftStore,
   Effect.gen(function* () {

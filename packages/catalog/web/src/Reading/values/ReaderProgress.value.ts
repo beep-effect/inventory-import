@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Canonical progress at worker receipt; the worker wire uses null while the total is unknown. */
+/**
+ * Progress decoded from the reader worker
+ *
+ * **Details**
+ *
+ * Canonical progress at worker receipt; the worker wire uses null while the total is unknown.
+ *
+ * @category models
+ */
 export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: unique symbol }>()(
   S.Struct({
     rowsRead: S.Int.annotateKey({ description: "Rows read, including the heading" }),

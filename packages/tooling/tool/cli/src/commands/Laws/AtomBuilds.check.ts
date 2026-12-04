@@ -78,10 +78,14 @@ export const atomBuildsRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * Every atom is built in an atoms or a runtime file and keyed with perKey, or a refusal and each build that is not
+ *
+ * **Details**
+ *
  * What `laws atom-builds` finds: nothing; a refusal and each build, with what is wrong; a listed file whose number
  * moved; what the ledger says; a file it could not read; and why it could not find the package that holds `perKey`.
  *
- * @category schemas
+ * @category models
  */
 export const AtomBuildsFinding = S.TaggedUnion({
   Clean: {

@@ -45,6 +45,8 @@ import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
  * This includes the eleven blocks the law places by their ending, the other blocks of the
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
+ *
+ * @category models
  */
 // literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
@@ -126,8 +128,14 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The block declarations and imports read in one file
+ *
+ * **Details**
+ *
  * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
  * the parser's first complaint when it could not read the file.
+ *
+ * @category models
  */
 export const BlocksRead = S.TaggedUnion({
   Read: {
@@ -173,7 +181,17 @@ export declare namespace BlocksRead {
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
-export type { BlockAt, PickedAt }
+export type { /**
+ * A file’s declared block
+ *
+ * @category models
+ */
+BlockAt, /**
+ * A name picked from an import
+ *
+ * @category models
+ */
+PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {

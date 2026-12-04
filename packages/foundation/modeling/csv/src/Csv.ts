@@ -334,7 +334,7 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  *
  * **Example** (Read a messy file leniently)
  *
- * ```ts broken
+ * ```ts
  * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import { CsvRead } from "@beep/csv/CsvRead"
@@ -344,6 +344,9 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  *   const read = yield* Csv.parse('SKU;Name\nBRK-040;"Bracket" 40 mm\n', CsvReadOptions.default)
  *   return { records: read.table.records, delimiter: read.delimiter.delimiter, warnings: CsvRead.warnings(read).length }
  * })
+ * const answer = Effect.runSync(program)
+ * answer.delimiter // => ";"
+ * answer.warnings > 0 // => true
  * ```
  *
  * @category utilities

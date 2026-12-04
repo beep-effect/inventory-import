@@ -521,7 +521,11 @@ export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): Readon
     Order.mapInput(Order.Number, ([id]: readonly [string, Kept]) => rowNumber(id))
   )
 
-/** One decision named: the row as the person knows it, and what they had decided. */
+/**
+ * One decision named: the row as the person knows it, and what they had decided.
+ *
+ * @category models
+ */
 export interface NamedLine {
   readonly id: string
   readonly row: string

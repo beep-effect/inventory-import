@@ -64,9 +64,13 @@ import { child, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What a prop named on<X> is, when it is not a function
+ *
+ * **Details**
+ *
  * What a prop named `on<X>` is when the law refuses it: an atom, or another type that is not a function.
  *
- * @category schemas
+ * @category models
  */
 export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
   $I.annotate("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
@@ -85,9 +89,13 @@ export declare namespace EventPropKind {
 }
 
 /**
+ * One prop named on<X> that is not a function
+ *
+ * **Details**
+ *
  * One prop named `on<X>` that is not a function: its line, its name, what it is, and its type as written.
  *
- * @category schemas
+ * @category models
  */
 export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique symbol }>()(
   S.Struct({

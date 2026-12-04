@@ -293,6 +293,11 @@ const itemEditProjection = EditColumns.pipe(
 )
 
 // The values an edit compares with what is stored.
+/**
+ * One edit of one item, by whom, with the revision it was made on
+ *
+ * @category models
+ */
 export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     org: OrganizationId,
@@ -334,7 +339,11 @@ export declare namespace EditRequest {
   }
 }
 
-/** `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was. */
+/**
+ * `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was.
+ *
+ * @category layers
+ */
 export const ItemStoreD1 = Layer.effect(
   ItemStore,
   Effect.gen(function* () {

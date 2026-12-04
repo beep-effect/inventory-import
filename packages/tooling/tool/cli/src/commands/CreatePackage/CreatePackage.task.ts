@@ -41,7 +41,11 @@ export type Format = (
   files: ReadonlyArray<string>
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/** The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins. */
+/**
+ * The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins.
+ *
+ * @category models
+ */
 export interface Tools {
   readonly install: Install
   readonly format: Format

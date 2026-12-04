@@ -47,6 +47,11 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("ReleaseVersion", { description: "The numeric components of a release version" }))
 ) {}
 
+/**
+ * The numeric components of a release version
+ *
+ * @category models
+ */
 export type { Version }
 
 /** Constructs a computed version without applying the release tag's six-digit wire limit. */
@@ -259,6 +264,11 @@ class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Compared", { description: "A commit in git cherry's output" }))
 ) {}
 
+/**
+ * A commit in git cherry's output
+ *
+ * @category models
+ */
 export type { Compared }
 
 const CherryLine = S.String.pipe(

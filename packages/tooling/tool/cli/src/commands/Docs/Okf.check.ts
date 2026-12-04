@@ -54,9 +54,13 @@ import { Corpus } from "./Corpus.service.ts"
 export const okfVersion = "0.3"
 
 /**
+ * A file name OKF 0.3 reserves at every level of a bundle
+ *
+ * **Details**
+ *
  * The file names OKF 0.3 reserves at every level of a bundle (§3.1): never a concept, each held to its own rule.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file names OKF reserves
 export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
@@ -72,10 +76,14 @@ export declare namespace ReservedName {
 }
 
 /**
+ * A key OKF 0.3 defines for a concept and not for a bundle
+ *
+ * **Details**
+ *
  * The keys OKF 0.3 defines for a concept and not for a bundle (§4.1, §5, §10): a bundle's root `index.md` may not carry
  * them, since its keys apply to the bundle (§8.1). `title` and `description` are the bundle's too.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: OKF's frontmatter keys for a concept
 export const ConceptKey = LiteralKit([
@@ -120,9 +128,13 @@ export declare namespace ConceptKey {
 }
 
 /**
+ * A key of a bundle's root index.md whose value is text
+ *
+ * **Details**
+ *
  * The keys of a bundle's root `index.md` that hold text when they are given (§8.1); `okf_version` is held apart.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: OKF's keys of a bundle's index
 export const BundleTextKey = LiteralKit(["title", "description", "license"]).pipe(
@@ -138,10 +150,14 @@ export declare namespace BundleTextKey {
 }
 
 /**
+ * Why a document's frontmatter names no type
+ *
+ * **Details**
+ *
  * Why a document names no `type`: its frontmatter has no `type` key, one that is empty or null, or one that is not
  * text.
  *
- * @category schemas
+ * @category models
  */
 export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
   $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" })
@@ -160,9 +176,9 @@ const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted fr
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 /**
- * How many documents of one folder were held.
+ * How many documents of one folder were held
  *
- * @category schemas
+ * @category models
  */
 export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -180,10 +196,14 @@ export declare namespace FolderCount {
 }
 
 /**
+ * A document refused against OKF 0.3 with its file and line, the bundles that declare no version, or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds against OKF 0.3: each refusal with its file and line, the bundles whose root declares no
  * version, or that the corpus holds.
  *
- * @category schemas
+ * @category models
  */
 export const OkfFinding = S.TaggedUnion({
   NoFrontmatter: { file: fileKey },

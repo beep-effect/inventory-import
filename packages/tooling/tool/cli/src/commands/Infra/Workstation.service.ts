@@ -40,6 +40,11 @@ class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
   S.Struct(toolAnswerFields).pipe($I.annotate("Answer", { description: "A workstation tool’s text and exit status" }))
 ) {}
 
+/**
+ * A workstation tool’s text and exit status
+ *
+ * @category models
+ */
 export type { Answer }
 
 /** Builds a workstation tool answer. */
@@ -53,6 +58,11 @@ class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("WorkstationChoice", { description: "A terminal prompt choice" }))
 ) {}
 
+/**
+ * A terminal prompt choice
+ *
+ * @category models
+ */
 export type { Choice }
 
 /** Builds a terminal prompt choice. */
@@ -64,7 +74,11 @@ export type Given = Readonly<Record<string, string>>
 const notStarted = (command: string) => (cause: unknown) =>
   RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
 
-/** What the owner's terminal and tools do for `infra setup`. */
+/**
+ * What the owner's terminal and tools do for `infra setup`.
+ *
+ * @category services
+ */
 export interface WorkstationShape {
   /** Says one line to him. */
   readonly say: (line: string) => Effect.Effect<void>

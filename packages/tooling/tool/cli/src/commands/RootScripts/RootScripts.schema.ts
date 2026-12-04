@@ -13,10 +13,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A name the root package.json keeps
+ *
+ * **Details**
+ *
  * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
  * `bun run beep <group> <command>`.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: script names in package.json, typed on the command line
 export const KeptScript = LiteralKit([
@@ -74,7 +78,15 @@ export declare namespace KeptScript {
     | "version-sync"
 }
 
-/** One root script that goes: its name, and the line that runs its command from the root. */
+/**
+ * A root script that goes, with its command
+ *
+ * **Details**
+ *
+ * One root script that goes: its name, and the line that runs its command from the root.
+ *
+ * @category models
+ */
 export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The root script's name (`docs:check`)" })),
@@ -98,7 +110,15 @@ export declare namespace RemovedScript {
   }
 }
 
-/** A text with every mention of a removed script rewritten, and how many there were. */
+/**
+ * A text with its mentions of removed scripts rewritten
+ *
+ * **Details**
+ *
+ * A text with every mention of a removed script rewritten, and how many there were.
+ *
+ * @category models
+ */
 export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The text, each mention naming its command" })),
@@ -114,10 +134,14 @@ export declare namespace Rewritten {
 }
 
 /**
+ * What a rewrite of mentions of removed scripts finds
+ *
+ * **Details**
+ *
  * What `scripts rewrite` finds: a file it rewrote, a file it would rewrite without `--write`, or no mention in any
  * file it was given.
  *
- * @category schemas
+ * @category models
  */
 export const RewriteFinding = S.TaggedUnion({
   Wrote: {

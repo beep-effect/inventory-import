@@ -114,8 +114,14 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
 }
 
 /**
+ * A submission whose draft could not be read
+ *
+ * **Details**
+ *
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
+ *
+ * @category errors
  */
 export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>($I.id("Unreadable"))(
   "Unreadable",
@@ -136,9 +142,15 @@ export declare namespace Unreadable {
 }
 
 /**
+ * A Save whose own submit rejected before it finished
+ *
+ * **Details**
+ *
  * Save itself failed: TanStack's submit rejected (a validator or the handler it was given threw), so what was typed
  * may not have reached the submit. Kept whole as `cause`; the press dies with it, so it is said as a defect, in the
  * app's words, and reported.
+ *
+ * @category errors
  */
 export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>($I.id("SaveStopped"))(
   "SaveStopped",

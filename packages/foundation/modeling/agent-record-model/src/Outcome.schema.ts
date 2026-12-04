@@ -15,6 +15,10 @@ import { RepositoryName } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A commit, as its full hex id
+ *
+ * **Details**
+ *
  * A commit, as its full 40-digit hex id.
  *
  * @category models
@@ -28,6 +32,10 @@ export declare namespace CommitId {
 }
 
 /**
+ * How a check run ended
+ *
+ * **Details**
+ *
  * How a check run ended; "Unknown" when its result was not read.
  *
  * @category models
@@ -41,6 +49,10 @@ export declare namespace Conclusion {
 }
 
 /**
+ * One check run
+ *
+ * **Details**
+ *
  * One check run of a merge's pull request.
  *
  * @category models
@@ -68,6 +80,10 @@ const repository = RepositoryName.pipe(S.annotateKey({ description: "The reposit
 const merge = CommitId.pipe(S.annotateKey({ description: "The merge commit on the main line" }))
 
 /**
+ * A merge to the main line
+ *
+ * **Details**
+ *
  * A merge to the main line, its pull request and its check runs.
  *
  * @category models
@@ -99,7 +115,7 @@ export declare namespace Merge {
 }
 
 /**
- * Lines a merge added that a later commit rewrote.
+ * Lines a merge added that a later commit rewrote
  *
  * @category models
  */
@@ -127,7 +143,7 @@ export declare namespace Rework {
 }
 
 /**
- * A merge undone by a revert.
+ * A merge undone by a revert
  *
  * @category models
  */
@@ -151,6 +167,10 @@ export declare namespace Revert {
 }
 
 /**
+ * A unit of work the repository declares
+ *
+ * **Details**
+ *
  * A unit of work, of a kind the repository declares (an exploration, a goal, a step): one neutral record, so the
  * model names no repository's own things.
  *
@@ -236,7 +256,7 @@ export declare namespace DecisionOutcome {
 }
 
 /**
- * A row of the Outcome layer.
+ * A row of the Outcome layer
  *
  * @category models
  */

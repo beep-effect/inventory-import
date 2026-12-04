@@ -75,6 +75,8 @@ const eachNoteNamesARowOnce = S.makeFilter(
  *
  * The upload checks the note limit, column positions, Excel letters and note row numbers as it writes the head.
  * Reading a stored `StagedHead` still accepts files written before these checks.
+ *
+ * @category models
  */
 export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -28,7 +28,15 @@ const heldKind = <const Current extends string, const Legacy extends string>({
     )
   )
 
-/** Why a row was held, including the vocabulary the older page wrote. */
+/**
+ * Why one of the person's rows was held, as an older page kept it
+ *
+ * **Details**
+ *
+ * Why a row was held, including the vocabulary the older page wrote.
+ *
+ * @category models
+ */
 export const OlderHold = S.Union([
   S.Struct({ kind: heldKind({ current: "Refused", legacy: "refused" }), reason: S.String }),
   S.Struct({ kind: heldKind({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),

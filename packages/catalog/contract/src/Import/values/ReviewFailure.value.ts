@@ -17,7 +17,15 @@ const Named = S.Array(S.String.annotateKey({ description: "One field that was ma
 })
 const Rows = S.Natural.annotateKey({ description: "The number of rows affected by the matching change" })
 
-/** A review failure as data before anyone reads it. */
+/**
+ * Facts about an import refusal or write outcome
+ *
+ * **Details**
+ *
+ * A review failure as data before anyone reads it.
+ *
+ * @category models
+ */
 export const ReviewFailure = S.TaggedUnion({
   MissingImport: {},
   MissingColumn: { fileName: FileName },

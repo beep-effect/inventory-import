@@ -66,7 +66,15 @@ export const completeCounts = ({
   return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
 }
 
-/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
+/**
+ * How many rows stand where; the statuses add up to the total
+ *
+ * **Details**
+ *
+ * How many rows stand where. Needs + cannot + ready + out + stored = total.
+ *
+ * @category models
+ */
 export const Counts = CountsData.pipe(
   S.decodeTo(
     S.declare(S.is(CountsData), {

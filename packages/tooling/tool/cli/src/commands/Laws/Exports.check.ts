@@ -28,9 +28,13 @@ import { $I } from "../../internal/identity.ts"
 import { kitVendored } from "./internal/uiPackages.ts"
 
 /**
+ * Exact exports, or a refusal and each problem with them
+ *
+ * **Details**
+ *
  * What `laws exports` finds: the package's exports are exact, or it is refused and each problem follows.
  *
- * @category schemas
+ * @category models
  */
 export const ExportsFinding = S.TaggedUnion({
   Exact: {

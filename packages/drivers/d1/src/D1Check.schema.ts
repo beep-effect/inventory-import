@@ -60,10 +60,12 @@ type WrittenName = typeof WrittenName.Type
  *
  * **Example** (The name D1 gives a refused check)
  *
- * ```ts broken
+ * ```ts
+ * import * as S from "effect/Schema"
  * import { CheckName } from "@beep/d1/D1Check"
  *
- * S.decodeUnknownSync(CheckName)("item_uom_known") // { table: "item", column: "uom", rule: "known" }
+ * const parts = S.decodeUnknownSync(CheckName)("item_uom_known")
+ * ;[parts.table, parts.column, parts.rule] // => ["item", "uom", "known"]
  * ```
  *
  * @category schemas

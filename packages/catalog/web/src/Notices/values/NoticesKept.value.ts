@@ -12,7 +12,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Notice, hasNoticeTime } from "./Notice.value.ts"
 
-/** One tab's notices as this browser keeps them; none is no entry. */
+/**
+ * One tab's notices as this browser keeps them; none is no entry
+ *
+ * @category models
+ */
 export const NoticesKept = Notice.pipe(
   S.Array,
   S.OptionFromNullOr,

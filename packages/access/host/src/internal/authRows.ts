@@ -35,9 +35,13 @@ const optionalMoment = (description: string) => D1Instant.pipe(S.annotateKey({ d
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /**
+ * One organization row as D1 stores it
+ *
+ * **Details**
+ *
  * One `organization` row: a tenant.
  *
- * @category schemas
+ * @category models
  */
 export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -69,9 +73,13 @@ export declare namespace OrganizationRow {
 }
 
 /**
+ * One member row as D1 stores it
+ *
+ * **Details**
+ *
  * One `member` row: a person in one organization.
  *
- * @category schemas
+ * @category models
  */
 export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,9 +114,13 @@ export declare namespace MemberRow {
 }
 
 /**
+ * One user row as D1 stores it
+ *
+ * **Details**
+ *
  * One `user` row: a sign-in account.
  *
- * @category schemas
+ * @category models
  */
 export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -144,9 +156,13 @@ export declare namespace UserRow {
 }
 
 /**
+ * One session row as D1 stores it
+ *
+ * **Details**
+ *
  * One `session` row: a signed-in browser.
  *
- * @category schemas
+ * @category models
  */
 export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -185,9 +201,13 @@ export declare namespace SessionRow {
 }
 
 /**
+ * One account row as D1 stores it
+ *
+ * **Details**
+ *
  * One `account` row: one way a user signs in.
  *
- * @category schemas
+ * @category models
  */
 export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -231,9 +251,13 @@ export declare namespace AuthAccountRow {
 }
 
 /**
+ * One verification row as D1 stores it
+ *
+ * **Details**
+ *
  * One `verification` row: a value waiting to be proved.
  *
- * @category schemas
+ * @category models
  */
 export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -263,9 +287,13 @@ export declare namespace VerificationRow {
 }
 
 /**
+ * One invitation row as D1 stores it
+ *
+ * **Details**
+ *
  * One `invitation` row: an email asked to join an organization.
  *
- * @category schemas
+ * @category models
  */
 export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -299,9 +327,13 @@ export declare namespace InvitationRow {
 }
 
 /**
+ * One rateLimit row as D1 stores it
+ *
+ * **Details**
+ *
  * One `rateLimit` row: the requests counted for one key.
  *
- * @category schemas
+ * @category models
  */
 export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: unique symbol }>()(
   S.Struct({

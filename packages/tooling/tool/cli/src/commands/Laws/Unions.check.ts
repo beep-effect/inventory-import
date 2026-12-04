@@ -57,10 +57,14 @@ const standard = "docs/standards/schema-first.md"
 export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No union told apart by hand or left open, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unions` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsFinding = S.TaggedUnion({
   Clean: {

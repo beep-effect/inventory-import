@@ -117,7 +117,11 @@ const answerOf: (outcome: Result.Result<Answer, string>) => RegistryAnswer = Res
           )
 })
 
-/** What the registry does. */
+/**
+ * What the registry does.
+ *
+ * @category services
+ */
 export interface AlchemyRegistryShape {
   /** The address of the tarball of one commit's build of a package. */
   readonly tarballAddress: (build: {

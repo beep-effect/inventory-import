@@ -17,7 +17,15 @@ const identity = {
   harness: Harness.pipe(S.annotateKey({ description: "The enrolled harness" }))
 }
 
-/** The authenticated arrival of a receipt of any coverage. */
+/**
+ * A receipt's arrival
+ *
+ * **Details**
+ *
+ * The authenticated arrival of a receipt of any coverage.
+ *
+ * @category models
+ */
 export class Arrival extends S.Opaque<Arrival, { readonly brand: unique symbol }>()(
   S.Struct({
     ...identity,
@@ -34,7 +42,15 @@ export declare namespace Arrival {
   }
 }
 
-/** The active enrollments and arrivals at one daily check. */
+/**
+ * The inputs to a silence check
+ *
+ * **Details**
+ *
+ * The active enrollments and arrivals at one daily check.
+ *
+ * @category models
+ */
 export class QuietInput extends S.Opaque<QuietInput, { readonly brand: unique symbol }>()(
   S.Struct({
     grants: S.Array(WriterGrant).pipe(S.annotateKey({ description: "Active writer grants" })),
@@ -51,7 +67,15 @@ export declare namespace QuietInput {
   }
 }
 
-/** The most recent receipt, or the enrollment time if none has arrived. */
+/**
+ * An enrolled harness quiet for two days
+ *
+ * **Details**
+ *
+ * The most recent receipt, or the enrollment time if none has arrived.
+ *
+ * @category models
+ */
 export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique symbol }>()(
   S.Struct({
     ...identity,

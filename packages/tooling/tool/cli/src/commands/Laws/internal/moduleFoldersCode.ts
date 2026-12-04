@@ -43,11 +43,15 @@ import type { Layer } from "../Kinds.schema.ts"
 import type { UiPackage } from "./uiPackages.ts"
 
 /**
+ * What is wrong with where a file of a module package sits
+ *
+ * **Details**
+ *
  * What is wrong with where a file sits: at the root without the context's stem, in a folder that is no listed module,
  * below its module's folder, a value outside `values/`, a file in `values/` that is no value, or a test outside
  * `test/<Module>/`.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "NotAValue", "Test"]).pipe(
   $I.annotate("ModuleFault", { description: "What is wrong with where a file of a module package sits" })
@@ -66,10 +70,14 @@ export declare namespace ModuleFault {
 }
 
 /**
+ * A package with module folders: where its source and tests are, and what it lists
+ *
+ * **Details**
+ *
  * A package with module folders, as the law reads it: its folder, where its source and its tests are, the modules it
  * lists, and which files may sit at its source root.
  *
- * @category schemas
+ * @category models
  */
 export class ModulePackage extends S.Opaque<ModulePackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -116,9 +124,13 @@ export declare namespace ModulePackage {
 }
 
 /**
+ * A file of a module package that sits in the wrong place
+ *
+ * **Details**
+ *
  * One misplaced file: what is wrong with where it sits, and where it goes, in words that end a sentence.
  *
- * @category schemas
+ * @category models
  */
 export class Misplaced extends S.Opaque<Misplaced, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -158,12 +170,16 @@ const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
 export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLayers, ui.layer)
 
 /**
+ * A module's folder name, as laws module-folders reads one: Notices
+ *
+ * **Details**
+ *
  * The folder name of a module of a package with module folders (`Notices`), as the law reads a name in `beep.modules`:
  * one name, no slash, dot or space, never `values` or `internal`. The law reads no case rule. `create-package` checks
  * its module with it, so its values are generated in that form.
  *
  * @example S.is(ModuleName)("Notices") // true
- * @category schemas
+ * @category models
  */
 export const ModuleName = S.String.check(
   S.isPattern(/^[^/.\s]+$/, { expected: "one name, with no slash, dot or space" }),

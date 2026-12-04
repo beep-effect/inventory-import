@@ -63,6 +63,8 @@ const groupFromFix: {
  * **Details**
  *
  * Build a group from its fix with `FixGroup.fromFix`.
+ *
+ * @category models
  */
 export const FixGroup = FixGroupData.pipe(
   $I.annotate("FixGroup", { description: "Rows waiting on the same change: one accept settles them all." }),

@@ -13,10 +13,16 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A confirm held until its newer picture has been read
+ *
+ * **Details**
+ *
  * Why the last confirm was not made, as the screen says it: nothing was imported, and the newer picture is being
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
  * match changes no row) and the accepts the server took back because their column was matched again. Where the import
  * had not changed but a stored item the confirm compares with had, the server's sentence naming it (`said`).
+ *
+ * @category models
  */
 export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol }>()(
   S.Struct({

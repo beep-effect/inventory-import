@@ -10,7 +10,15 @@ import { MemberKeyOrEmpty } from "@inventory/kernel/Member"
 
 import { $I } from "./internal/identity.ts"
 
-/** A completed press and the member key it was sent under. */
+/**
+ * A saved optimistic press awaiting reconciliation
+ *
+ * **Details**
+ *
+ * A completed press and the member key it was sent under.
+ *
+ * @category models
+ */
 export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique symbol }>()(
   S.Struct({
     press: S.Finite.annotateKey({ description: "The number assigned to the press" }),

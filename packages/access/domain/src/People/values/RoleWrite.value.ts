@@ -11,10 +11,14 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a change of role wrote
+ *
+ * **Details**
+ *
  * What a change of role wrote: the person with the new role, nothing because it would leave no admin, or nothing
  * because the member is gone.
  *
- * @category schemas
+ * @category models
  */
 export const RoleWrite = S.TaggedUnion({ Changed: { person: Person }, LastAdmin: {}, Missing: {} }).pipe(
   $I.annotate("RoleWrite", { description: "What a change of role wrote" })

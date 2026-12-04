@@ -39,10 +39,14 @@ import { $I } from "../../../internal/identity.ts"
 import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
 
 /**
+ * What kind of place runs a script instead of a command
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a file by its name, a file in a `scripts` folder, a `package.json` line, and
  * three kinds of step in a workflow.
  *
- * @category schemas
+ * @category models
  */
 export const ScriptsKind = LiteralKit([
   "ScriptFile",
@@ -78,10 +82,14 @@ export declare namespace ScriptsKind {
 }
 
 /**
+ * A program for an interpreter, or a type file written for one
+ *
+ * **Details**
+ *
  * A script file, by its ending: a program for an interpreter, or a type file written for one.
  *
  * @example S.is(ScriptFile)("tools/x.mjs") // true
- * @category schemas
+ * @category models
  */
 export const ScriptFile = S.String.check(
   S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
@@ -200,7 +208,11 @@ const Manifest = S.fromJsonString(
   }).pipe($I.annotate("ScriptsManifest", { description: "The scripts of a package.json" }))
 )
 
-/** One refused line of a `package.json`: its line in the file, its name and what it runs. */
+/**
+ * One refused line of a `package.json`: its line in the file, its name and what it runs.
+ *
+ * @category models
+ */
 export interface ScriptLine {
   readonly line: number
   readonly name: string
@@ -249,7 +261,11 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
 export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
 
-/** One name of the root `package.json` that is not on the closed list: its line in the file and its name. */
+/**
+ * One name of the root `package.json` that is not on the closed list: its line in the file and its name.
+ *
+ * @category models
+ */
 export interface ExtraScript {
   readonly line: number
   readonly name: string
@@ -269,7 +285,11 @@ export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScri
     )
   })
 
-/** One step of a workflow that holds inline script: the line it starts on, and its kind. */
+/**
+ * One step of a workflow that holds inline script: the line it starts on, and its kind.
+ *
+ * @category models
+ */
 export interface WorkflowPlace {
   readonly line: number
   readonly kind: ScriptsKind

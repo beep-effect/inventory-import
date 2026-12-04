@@ -67,10 +67,14 @@ export const eventPropsRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * Every prop named on<X> is a function, or a refusal and each one that is not
+ *
+ * **Details**
+ *
  * What `laws event-props` finds: nothing; a refusal and each prop, with what it is; a listed file whose number moved;
  * what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const EventPropsFinding = S.TaggedUnion({
   Clean: {

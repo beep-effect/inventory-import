@@ -51,7 +51,11 @@ export const requestSourceOf = ({
 export const logRefused = (source: RequestSource) =>
   Effect.logWarning("Refused a write from another site").pipe(Span.logAnnotations(RequestSource.said(source)))
 
-/** The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read. */
+/**
+ * The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read.
+ *
+ * @category layers
+ */
 export const SameOriginLive = Layer.succeed(
   SameOrigin,
   SameOrigin.of(

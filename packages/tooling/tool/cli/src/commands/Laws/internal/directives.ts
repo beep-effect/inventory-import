@@ -44,7 +44,11 @@ export const silencedBy =
   (rules: ReadonlyArray<string>): boolean =>
     A.isReadonlyArrayEmpty(rules) || A.some(rules, (name) => Str.match(rule)(name).pipe(O.isSome))
 
-/** One comment that turns a rule off: its line, from 1, and its directive as written. */
+/**
+ * One comment that turns a rule off: its line, from 1, and its directive as written.
+ *
+ * @category models
+ */
 export interface Silencing {
   readonly line: number
   readonly directive: string

@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** How the queue settles a refusal or waits for information it needs. */
+/**
+ * The queue's disposition for a review command refusal
+ *
+ * **Details**
+ *
+ * How the queue settles a refusal or waits for information it needs.
+ *
+ * @category models
+ */
 export const Outcome = LiteralKit([
   "Held",
   "HeldThenSentAgain",

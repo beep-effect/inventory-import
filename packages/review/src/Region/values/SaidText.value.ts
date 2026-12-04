@@ -11,9 +11,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A caller's text with at least one character that is not a space.
+ * A caller's text with at least one character that is not a space
  *
- * @category schemas
+ * @category models
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" })

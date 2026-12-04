@@ -144,18 +144,32 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  * Drizzle on D1: the select builders for a read (`Drizzle.query`), and writes built with Drizzle for `D1.run` and
  * `D1.batch` (`Drizzle.statement`).
  *
- * **Example** (A write built with Drizzle, in one batch with a hand-written one)
+ * **Example** (Inserting a typed row and reading its stored text)
  *
- * ```ts broken
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as SqlClient from "effect/sql/SqlClient"
+ * import { sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { D1, NoRows } from "@beep/d1/D1"
+ * import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  * import { Drizzle } from "@beep/d1/Drizzle"
  *
- * const insert = yield* Drizzle.statement({
- *   Request: Item,
- *   Result: NoRows,
- *   build: ({ request, db }) => db.insert(itemRow).values(request)
+ * const migrations = new URL("./test/fixtures/note migrations/", import.meta.resolve("@beep/d1/package.json"))
+ * const database = D1Test.layer(D1TestOptions.make({ migrations }))
+ * const note = sqliteTable("note", { id: text("id").primaryKey(), body: text("body").notNull() })
+ * const write = Effect.gen(function* () {
+ *   const insert = yield* Drizzle.statement({
+ *     Request: S.Struct({ id: S.String, body: S.String }), Result: NoRows,
+ *     build: ({ request, db }) => db.insert(note).values(request)
+ *   })
+ *   const d1 = yield* D1
+ *   yield* d1.batch([insert({ id: "first", body: "A note" })])
+ *   const sql = yield* SqlClient.SqlClient
+ *   return yield* sql<{ readonly body: string }>`SELECT body FROM note WHERE id = 'first'`
  * })
- * yield* (yield* D1).batch([insert(item), auditLine({ org, id })])
+ * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
+ * saved.map((row) => row.body) // => ["A note"]
  * ```
  *
  * @category services

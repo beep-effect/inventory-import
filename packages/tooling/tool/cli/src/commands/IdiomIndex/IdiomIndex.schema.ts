@@ -13,9 +13,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A generated idiom index folder: the repository root and the folder under it.
+ *
+ * **Details**
+ *
  * Where a generated index lives: the repository root and the folder under it.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -43,9 +47,13 @@ export declare namespace IdiomIndexDirectory {
 }
 
 /**
+ * One generated file of an idiom index folder: its name, how many index rows it holds and its full text.
+ *
+ * **Details**
+ *
  * One generated Markdown file.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -74,9 +82,13 @@ export declare namespace IdiomIndexFile {
 }
 
 /**
+ * How a committed idiom index file differs from the generated one: missing, changed, or extra (committed but no longer generated).
+ *
+ * **Details**
+ *
  * How a committed file differs from the generated one.
  *
- * @category schemas
+ * @category models
  */
 export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"]).pipe(
   $I.annotate("IdiomIndexDriftChange", {
@@ -97,9 +109,13 @@ export const idiomIndexDriftWords: (change: IdiomIndexDriftChange) => string = I
 })
 
 /**
+ * One difference between a committed idiom index folder and what its generator produces.
+ *
+ * **Details**
+ *
  * One difference between a committed index folder and what its generator produces.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -34,7 +34,15 @@ import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
 import { ParsedNode, ParsedTriple } from "./Turtle.rules.ts"
 import { $I } from "./internal/identity.ts"
 
-/** Which of the three generated files a text is: each has its own lists. */
+/**
+ * Which generated file a text is
+ *
+ * **Details**
+ *
+ * Which of the three generated files a text is: each has its own lists.
+ *
+ * @category models
+ */
 export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
   $I.annotate("FileKind", { description: "Which generated file a text is" })
 )
@@ -49,7 +57,15 @@ export declare namespace FileKind {
 // Gate 1, byte-compare
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The first line at which two texts differ, counted from one, with each text's line there. */
+/**
+ * The first line at which two texts differ
+ *
+ * **Details**
+ *
+ * The first line at which two texts differ, counted from one, with each text's line there.
+ *
+ * @category models
+ */
 export class Difference extends S.Opaque<Difference, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The line's number, from one" })),
@@ -118,7 +134,15 @@ export const differenceSentence: {
 // Gate 2, re-parse
 // ---------------------------------------------------------------------------------------------------------------
 
-/** How a text read back differs from what the writer was given, each triple as its line. */
+/**
+ * How a text read back differs from what was written
+ *
+ * **Details**
+ *
+ * How a text read back differs from what the writer was given, each triple as its line.
+ *
+ * @category models
+ */
 export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }>()(
   S.Struct({
     missing: S.Array(S.String.annotateKey({ description: "One missing triple as a line" })).pipe(
@@ -156,7 +180,15 @@ export const reparse: {
 // Gate 3, forbidden constructs and the namespace guard
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node. */
+/**
+ * The list or guard of gate 3 a statement is outside
+ *
+ * **Details**
+ *
+ * What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node.
+ *
+ * @category models
+ */
 export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
   $I.annotate("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
 )
@@ -167,7 +199,15 @@ export declare namespace ConstructRule {
   export type Encoded = "Predicate" | "Type" | "Namespace" | "Blank"
 }
 
-/** One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses. */
+/**
+ * One statement a generated file may not hold
+ *
+ * **Details**
+ *
+ * One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses.
+ *
+ * @category models
+ */
 export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly brand: unique symbol }>()(
   S.Struct({
     rule: ConstructRule.pipe(S.annotateKey({ description: "The list or guard that refuses it" })),
@@ -184,7 +224,15 @@ export declare namespace ConstructFinding {
   }
 }
 
-/** What gate 3 reads beside the statements: the decoded vocabulary. */
+/**
+ * The parsed file and vocabulary inspected by gate 3
+ *
+ * **Details**
+ *
+ * What gate 3 reads beside the statements: the decoded vocabulary.
+ *
+ * @category models
+ */
 export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: FileKind.pipe(S.annotateKey({ description: "Which generated file is inspected" })),

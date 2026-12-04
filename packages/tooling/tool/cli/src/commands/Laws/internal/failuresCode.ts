@@ -74,9 +74,13 @@ const browserFolders: ReadonlyArray<RegExp> = [
 ]
 
 /**
+ * A file whose code runs in the browser, by its folder
+ *
+ * **Details**
+ *
  * A file whose code runs in the browser, by its folder (`browserFolders`).
  *
- * @category schemas
+ * @category models
  */
 export const BrowserCode = S.String.check(
   S.makeFilter((file: string) => A.some(browserFolders, (folder) => folder.test(file)), {

@@ -13,10 +13,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * open, kept over its rivals, or left out
+ *
+ * **Details**
+ *
  * Where a row stands by the person's own word: open (nothing said), kept over the rows that share its key, or left
  * out. A left-out row remembers whether it had been kept, so putting it back returns it to "Kept".
  *
- * @category schemas
+ * @category models
  */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
   $I.annotate("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
@@ -57,9 +61,13 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * Where a row stands by the person's own word
+ *
+ * **Details**
+ *
  * Where a row stands by the person's own word. Branch with `RowPlace.match`.
  *
- * @category schemas
+ * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, LeftOut)).pipe(
   S.toTaggedUnion("kind"),

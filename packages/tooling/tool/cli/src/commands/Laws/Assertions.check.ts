@@ -582,9 +582,13 @@ export const countAssertions = (input: { readonly file: string; readonly source:
 }
 
 /**
+ * The type-assertion ban's lists only shrink and name only files that still hold one
+ *
+ * **Details**
+ *
  * What `laws assertions` finds: the lists hold, or each way they do not.
  *
- * @category schemas
+ * @category models
  */
 export const AssertionsFinding = S.TaggedUnion({
   Clean: {

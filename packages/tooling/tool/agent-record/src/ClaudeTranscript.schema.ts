@@ -77,6 +77,11 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
 const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
 /** Read a child update separately from the conversation's turns. */
 export const readProgress = (input: string) => decodeProgress(input)
+/**
+ * Child activity tied to its parent tool call
+ *
+ * @category models
+ */
 export type { ProgressLine }
 // literal-case: Claude Code writes these transcript roles.
 const Role = LiteralKit(["user", "assistant", "system"])
@@ -108,6 +113,11 @@ export const roleOf = (line: TranscriptLine) =>
 /** An assistant message can carry a model call. */
 export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
 
+/**
+ * One dated record of a Claude Code transcript
+ *
+ * @category models
+ */
 export type { TranscriptLine }
 const decodeLine = S.decodeOption(S.fromJsonString(TranscriptLine))
 const decodeUsage = S.decodeUnknownOption(RecordedUsage)

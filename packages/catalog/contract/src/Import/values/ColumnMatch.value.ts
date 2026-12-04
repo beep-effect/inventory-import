@@ -47,8 +47,14 @@ class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * How one field is filled: from which file column, and how that was settled
+ *
+ * **Details**
+ *
  * How one field is filled, by how that was settled: by a heading (with its column), by a person (with the column
  * they chose, or none on purpose), or not at all. `matchedColumn` answers the column whatever settled it.
+ *
+ * @category models
  */
 export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched)).pipe(
   $I.annotate("ColumnMatch", {

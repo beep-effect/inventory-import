@@ -119,7 +119,11 @@ export const children = (input: { readonly of: XmlElement; readonly name: string
 export const child = (input: { readonly of: XmlElement; readonly name: string }): O.Option<XmlElement> =>
   A.findFirst(input.of.children, hasLocalName(input.name))
 
-/** One relationship of a part: its id, what kind of part it points at, and that part's path in the archive. */
+/**
+ * One relationship of a part: its id, what kind of part it points at, and that part's path in the archive.
+ *
+ * @category models
+ */
 export interface Relationship {
   readonly id: string
   readonly type: string

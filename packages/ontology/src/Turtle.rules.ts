@@ -27,6 +27,10 @@ import { Iri, IriNode, ObjectNode, Triple } from "./Graph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A Turtle text that cannot be read.
+ *
+ * **Details**
+ *
  * A Turtle text that cannot be read: it does not parse, or it is asked for as a graph and states something a graph
  * here never has.
  *
@@ -51,7 +55,15 @@ const ParsedKind = LiteralKit([...ObjectNode.discriminants, "Blank"]).pipe(
   $I.annotate("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
 )
 
-/** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
+/**
+ * A node with no name of its own
+ *
+ * **Details**
+ *
+ * A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list.
+ *
+ * @category models
+ */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Blank"),
@@ -78,7 +90,15 @@ const ParsedSubject = ParsedKind.pick(["Iri", "Blank"])
     $I.annotate("ParsedSubject", { description: "An IRI or blank node in subject position" })
   )
 
-/** An object as a Turtle text states it: one of a graph's three, or a blank node. */
+/**
+ * A subject or an object as a Turtle text states it
+ *
+ * **Details**
+ *
+ * An object as a Turtle text states it: one of a graph's three, or a blank node.
+ *
+ * @category models
+ */
 export const ParsedNode = ParsedKind.mapMembers(() =>
   Tuple.make(
     ...ObjectNode.members,
@@ -95,7 +115,15 @@ export declare namespace ParsedNode {
   export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
 }
 
-/** One statement of a Turtle text, before anything is refused. */
+/**
+ * One statement of a Turtle text
+ *
+ * **Details**
+ *
+ * One statement of a Turtle text, before anything is refused.
+ *
+ * @category models
+ */
 export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: unique symbol }>()(
   S.Struct({
     subject: ParsedSubject.pipe(S.annotateKey({ description: "What the statement is about: an IRI or a blank node" })),

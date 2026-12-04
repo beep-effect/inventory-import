@@ -47,10 +47,14 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What a name ending Words or Sentence breaks
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a function named `...Words`, a value named `...Words` that is no table, a table
  * named `...Words` outside a `.data.ts`, and a function named `...Sentence` outside a `.rules.ts`.
  *
- * @category schemas
+ * @category models
  */
 export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
   $I.annotate("WordsKind", { description: "What a name ending Words or Sentence breaks" })
@@ -72,7 +76,11 @@ export declare namespace WordsKind {
   export type Encoded = "FunctionWords" | "ValueWords" | "TableOutsideData" | "SentenceOutsideRules"
 }
 
-/** One place: its line, from 1, the name declared there, and its kind. */
+/**
+ * One place: its line, from 1, the name declared there, and its kind.
+ *
+ * @category models
+ */
 export interface WordsAt {
   readonly line: number
   readonly name: string

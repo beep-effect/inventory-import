@@ -16,10 +16,14 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * One entry of a decision's governs list: a file and a declaration
+ *
+ * **Details**
+ *
  * One entry of a decision's `governs:` list: the file it governs, from the root, and the declaration in it when the
  * entry names one.
  *
- * @category schemas
+ * @category models
  */
 export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -53,10 +57,14 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
   entry.declaration === undefined ? entry.file : `${entry.file}#${entry.declaration}`
 
 /**
+ * A governs entry as written: a file, maybe with #declaration
+ *
+ * **Details**
+ *
  * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a `GovernsEntry`.
  *
  * @example S.decodeUnknownSync(GovernsLine)("src/a.ts#make").declaration // O.some("make")
- * @category schemas
+ * @category models
  */
 export const GovernsLine = S.String.pipe(
   S.decodeTo(S.toEncoded(GovernsEntry), {

@@ -15,8 +15,14 @@ import { $I } from "../../internal/identity.ts"
 import { StoredStep } from "./StoredStep.value.ts"
 
 /**
+ * The person's decisions on the review and the undo and redo history behind them
+ *
+ * **Details**
+ *
  * The review region's decisions, undo history and redo history as stored (`ReviewDraft`). `redo` is optional on the
  * stored side so a draft saved before redo existed still decodes, with nothing to redo.
+ *
+ * @category models
  */
 export class StoredReview extends S.Opaque<StoredReview, { readonly brand: unique symbol }>()(
   S.Struct({

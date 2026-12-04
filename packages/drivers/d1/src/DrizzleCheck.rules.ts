@@ -460,10 +460,13 @@ const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.
  *
  * **Example** (A count that is never negative)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
  * import { ruleOf } from "@beep/d1/DrizzleCheck"
  *
- * ruleOf(S.Int.check(S.isGreaterThanOrEqualTo(0))) // integer, at least 0, never NULL
+ * const rule = ruleOf(S.Int.check(S.isGreaterThanOrEqualTo(0)))
+ * O.map(rule, (value) => value.nullable) // => O.some(false)
  * ```
  *
  * @category rules
@@ -692,11 +695,16 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
  *
  * **Example** (A count that may be missing)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { SQLiteDialect, integer, sqliteTable } from "drizzle-orm/sqlite-core"
  * import { holds, ruleOf } from "@beep/d1/DrizzleCheck"
  *
- * // "count" IS NULL OR (typeof("count") = 'integer' AND "count" >= 0)
- * O.map(ruleOf(S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0)))), (rule) => holds({ column: t.count, rule }))
+ * const t = sqliteTable("items", { count: integer("count") })
+ * const rule = O.getOrThrow(ruleOf(S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0)))))
+ * const condition = new SQLiteDialect().sqlToQuery(holds({ column: t.count, rule })).sql
+ * condition.includes("IS NULL") // => true
  * ```
  *
  * @category rules
@@ -742,12 +750,16 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  *
  * **Example** (The unit of an item, from its `LiteralKit`)
  *
- * ```ts broken
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { getTableConfig, sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
  *
- * export const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
+ * const Uom = S.Literals(["each", "box"])
+ * const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
  *   ...derivedCheck({ name: checkName({ table: "item", column: "uom", rule: "known" }), column: t.uom, schema: Uom })
  * ])
+ * getTableConfig(item).checks.map((check) => check.name) // => ["item_uom_known"]
  * ```
  *
  * @category rules

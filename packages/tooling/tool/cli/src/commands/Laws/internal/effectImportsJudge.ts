@@ -54,6 +54,8 @@ export const isEffect = (source: string): boolean => O.isSome(effectPackageOf(so
 /**
  * What the installed Effect packages hold: for each package found, the files under its `dist`; and the names of the
  * flat functions `effect/Function` exports.
+ *
+ * @category models
  */
 export interface Installed {
   readonly dist: Readonly<Record<string, HashSet.HashSet<string>>>
@@ -64,6 +66,10 @@ const local = S.String.pipe(S.annotateKey({ description: "The name the import bi
 const type = S.Boolean.pipe(S.annotateKey({ description: "Whether the name is imported as a type only" }))
 
 /**
+ * One name an import statement binds
+ *
+ * **Details**
+ *
  * One name an import statement binds: a whole module under a name, its default export, or one export by its name.
  *
  * @category models
@@ -107,7 +113,11 @@ export declare namespace BoundName {
   export type Encoded = Namespace.Encoded | Default.Encoded | Named.Encoded
 }
 
-/** A wrong import: where it starts, what is wrong with it, and whether it is an example in a comment. */
+/**
+ * A wrong import: where it starts, what is wrong with it, and whether it is an example in a comment.
+ *
+ * @category models
+ */
 export interface Hit {
   readonly offset: number
   readonly fault: ImportFault
@@ -115,6 +125,10 @@ export interface Hit {
 }
 
 /**
+ * What a specifier names in its installed package
+ *
+ * **Details**
+ *
  * What a specifier names in its installed package: a barrel (the package's root or a folder of modules), a leaf (one
  * module), or nothing that is there.
  *

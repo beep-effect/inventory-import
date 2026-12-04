@@ -15,7 +15,11 @@ import * as React from "react"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 
-/** A call of the callback that waits for `delay` after the last call, with `cancel` to drop the one waiting. */
+/**
+ * A call of the callback that waits for `delay` after the last call, with `cancel` to drop the one waiting.
+ *
+ * @category models
+ */
 export interface DebouncedCallback<T extends (...args: never[]) => unknown> {
   (...args: Parameters<T>): void
   readonly cancel: () => void

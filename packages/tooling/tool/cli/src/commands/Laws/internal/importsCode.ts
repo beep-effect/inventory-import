@@ -39,6 +39,8 @@ const writtenOf = (source: Node): O.Option<string> =>
 /**
  * One import as written: the module it names, whether it is `import type`, which loads nothing, and whether it hands
  * what it names on (`export … from`, `export * from`).
+ *
+ * @category models
  */
 export interface WrittenImport {
   readonly specifier: string

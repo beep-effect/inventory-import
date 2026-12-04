@@ -34,7 +34,15 @@ export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
   fallow: "Fallow audit"
 }
 
-/** One check GitHub recorded on a commit. */
+/**
+ * A check on a commit and how it ended
+ *
+ * **Details**
+ *
+ * One check GitHub recorded on a commit.
+ *
+ * @category models
+ */
 export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
@@ -58,7 +66,15 @@ export declare namespace CheckRun {
   }
 }
 
-/** One page of a commit's checks, as GitHub's API gives it. */
+/**
+ * A page of a commit's checks
+ *
+ * **Details**
+ *
+ * One page of a commit's checks, as GitHub's API gives it.
+ *
+ * @category models
+ */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
@@ -89,7 +105,15 @@ export const lastConclusion = (options: {
     (run) => run.conclusion
   )
 
-/** One job on one merged pull request: what the profile says today, and how the job ended then. */
+/**
+ * A job's past result beside today's profile
+ *
+ * **Details**
+ *
+ * One job on one merged pull request: what the profile says today, and how the job ended then.
+ *
+ * @category models
+ */
 export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symbol }>()(
   S.Struct({
     pull: S.Int.pipe(S.annotateKey({ description: "The pull request's number" })),
@@ -116,7 +140,15 @@ export declare namespace ReplayRow {
   }
 }
 
-/** One job's line of the replay. */
+/**
+ * How many runs of a job would be skipped, and the misses
+ *
+ * **Details**
+ *
+ * One job's line of the replay.
+ *
+ * @category models
+ */
 export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),

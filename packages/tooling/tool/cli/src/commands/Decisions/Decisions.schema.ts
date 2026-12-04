@@ -35,9 +35,13 @@ const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the r
 const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the file as it is now" }))
 
 /**
+ * The file name of a frozen log: decisions or field verdicts
+ *
+ * **Details**
+ *
  * The file name of a log: a packet's decisions, and a goal's field verdicts.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
@@ -53,10 +57,14 @@ export declare namespace LogName {
 }
 
 /**
+ * A packet's folder, without a closing slash
+ *
+ * **Details**
+ *
  * A packet's folder as a person names it on the command line, its closing slashes dropped:
  * `explorations/merge-conflicts/` reads as `explorations/merge-conflicts`.
  *
- * @category schemas
+ * @category models
  */
 export const PacketFolder = S.String.pipe(
   S.decodeTo(S.String, {
@@ -75,9 +83,13 @@ export declare namespace PacketFolder {
 }
 
 /**
+ * Open, answered, or superseded by a later decision
+ *
+ * **Details**
+ *
  * Where a decision stands: asked and not answered, answered, or replaced by a later one.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
@@ -101,12 +113,16 @@ export declare namespace DecisionState {
 }
 
 /**
+ * A decision's path from the repository's root, without .md
+ *
+ * **Details**
+ *
  * A decision's identifier: its path from the repository's root without `.md`. The check resolves it by adding `.md`;
  * that a decision is there is the check's, not the schema's.
  *
  * @example S.is(DecisionId)("decisions/2026-11-29-a") // true
  * @example S.is(DecisionId)("decisions/2026-11-29-a.md") // false
- * @category schemas
+ * @category models
  */
 export const DecisionId = S.String.check(
   S.isPattern(/^[^\s#]+$/, {
@@ -128,7 +144,15 @@ export declare namespace DecisionId {
   export type Encoded = string
 }
 
-/** The distinct whole decisions named by a confirmation. */
+/**
+ * One or more distinct whole decisions confirmed by this answer
+ *
+ * **Details**
+ *
+ * The distinct whole decisions named by a confirmation.
+ *
+ * @category models
+ */
 export const ConfirmedDecisions = S.NonEmptyArray(
   DecisionId.pipe(S.annotateKey({ description: "A whole decision confirmed by this answer" }))
 )
@@ -148,12 +172,16 @@ export declare namespace ConfirmedDecisions {
 }
 
 /**
+ * The name of one part of a decision, in the writer's words
+ *
+ * **Details**
+ *
  * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
  * and not only white space.
  *
  * @example S.is(PartName)("the second clause") // true
  * @example S.is(PartName)("   ") // false
- * @category schemas
+ * @category models
  */
 export const PartName = S.String.check(
   S.isPattern(/\S/, { expected: "a part named in words, not empty and not only white space" })
@@ -168,10 +196,14 @@ export declare namespace PartName {
 }
 
 /**
+ * A decision named whole, or one part of it
+ *
+ * **Details**
+ *
  * A decision named in a link field, whole or one part of it: `<id>` or `<id>#<part>`. A decision has no anchors, so a
  * part's name is the writer's words; it is not blank.
  *
- * @category schemas
+ * @category models
  */
 export class DecisionReference extends S.Opaque<DecisionReference, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -203,12 +235,16 @@ export declare namespace DecisionReference {
 }
 
 /**
+ * A decision named as <id> or <id>#<part>
+ *
+ * **Details**
+ *
  * A `DecisionReference` as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
  * so `<id>#` and `<id>#   ` name no part and are refused.
  *
  * @example S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
  * // { decision: "decisions/2026-11-29-a", part: some("the second clause") }
- * @category schemas
+ * @category models
  */
 export const DecisionReferenceFromString = S.String.pipe(
   S.decodeTo(
@@ -238,9 +274,13 @@ export declare namespace DecisionReferenceFromString {
 }
 
 /**
+ * A list of one decision named or more
+ *
+ * **Details**
+ *
  * The value of `supersedes:` or `superseded_by:`: a YAML list of one decision named or more, each whole or a part.
  *
- * @category schemas
+ * @category models
  */
 export const DecisionReferences = S.NonEmptyArray(
   DecisionReferenceFromString.pipe(S.annotateKey({ description: "One decision named, whole or a part of it" }))
@@ -260,11 +300,15 @@ export declare namespace DecisionReferences {
 }
 
 /**
+ * A decision's link field: supersedes or superseded_by
+ *
+ * **Details**
+ *
  * The two link fields of a decision: `supersedes:`, which the writer of a new decision writes, and `superseded_by:`,
  * which `decisions supersede` writes into the old one. Open Knowledge Format 0.3 names `superseded_by` and gives it
  * one path; ours is a list, since a decision may be superseded in parts by several.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
@@ -280,11 +324,15 @@ export declare namespace LinkKey {
 }
 
 /**
+ * A key of a frozen decision whose value may change: governs
+ *
+ * **Details**
+ *
  * A key of a frozen decision whose value may change, be added or be taken away: `governs`, the list of the code that
  * cites the decision, which the decision-pointers law keeps following the code. It says where the decision is cited,
  * not what was decided.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const UnfrozenKey = LiteralKit(["governs"]).pipe(
@@ -300,10 +348,14 @@ export declare namespace UnfrozenKey {
 }
 
 /**
+ * Who chose the answer: benjamin, or the orchestrator under delegation
+ *
+ * **Details**
+ *
  * Who chose a decision's answer: `benjamin`, or the `orchestrator` when he delegated the choice.
  *
  * @example S.is(WhoChose)("benjamin") // true
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
@@ -322,11 +374,15 @@ export declare namespace WhoChose {
 }
 
 /**
+ * How the question was put: dialog, chat or delegated
+ *
+ * **Details**
+ *
  * How a decision's question was put: through the harness's ask tool (`dialog`), in a message (`chat`), or not put to
  * the owner at all because the choice was left to the orchestrator (`delegated`).
  *
  * @example S.is(HowAsked)("dialog") // true
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
@@ -345,10 +401,14 @@ export declare namespace HowAsked {
 }
 
 /**
+ * A key saying who chose: chose, asked, options, recommended or answer
+ *
+ * **Details**
+ *
  * The five frontmatter keys that say who chose a decision, how it was asked, what was offered, what was recommended
  * and what was answered.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended", "answer"]).pipe(
@@ -366,11 +426,15 @@ export declare namespace ChoiceKey {
 }
 
 /**
+ * An option's label or an answer: text that is not blank
+ *
+ * **Details**
+ *
  * One option's label, or an answer in words: text that is not blank.
  *
  * @example S.is(ChoiceText)("Fields, required on new decisions") // true
  * @example S.is(ChoiceText)("  ") // false
- * @category schemas
+ * @category models
  */
 export const ChoiceText = S.String.pipe(
   S.annotate({ message: "Expected text, not empty and not only white space (quote a label YAML reads as a number)" })
@@ -394,12 +458,16 @@ export declare namespace ChoiceText {
 }
 
 /**
+ * The labels of the options offered, each different
+ *
+ * **Details**
+ *
  * The labels of the options offered, as a YAML list: one label or more, no two the same, so `recommended:` and
  * `answer:` name one of them.
  *
  * @example S.is(OfferedOptions)(["Fields", "A sentence"]) // true
  * @example S.is(OfferedOptions)(["Fields", "Fields"]) // false
- * @category schemas
+ * @category models
  */
 export const OfferedOptions = S.NonEmptyArray(
   ChoiceText.pipe(S.annotateKey({ description: "One option's label, as it was offered" }))
@@ -425,10 +493,14 @@ export declare namespace OfferedOptions {
 }
 
 /**
+ * The five who-chose fields of one decision, each as given
+ *
+ * **Details**
+ *
  * The five who-chose fields as one decision's frontmatter gives them, each none when it is absent: the record
  * `decisions list --against` reads and the check holds to its shapes.
  *
- * @category schemas
+ * @category models
  */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -477,12 +549,16 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
   O.exists(input.options, A.contains(input.label))
 
 /**
+ * The frontmatter of a decision file
+ *
+ * **Details**
+ *
  * The frontmatter of a document of the type `Decision`: what every decision file carries (`title`, `date`, `state`)
  * and what some carry (`reversal`, `supersedes` and `superseded_by`, each a sentence or a list whose pointers another
  * check reads, and `governs`, the list the decision-pointers law reads). It is the
  * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
  *
- * @category schemas
+ * @category models
  */
 export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -586,12 +662,16 @@ export declare namespace DecisionFrontmatter {
 }
 
 /**
+ * One decision file: its title, date and state
+ *
+ * **Details**
+ *
  * What a decision's frontmatter says of it for `decisions list`: its file, and its title, date and state as
  * `DecisionFrontmatter` reads them. Its link fields are read apart, each by its own key through `DecisionReferences`
  * (`referencesOf`), so that a refusal names the key and its line and a decision whose title is missing still has its
  * links checked.
  *
- * @category schemas
+ * @category models
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I.id("Decision"))(
   {
@@ -618,10 +698,14 @@ export declare namespace Decision {
 }
 
 /**
+ * The marks one old decision is to carry
+ *
+ * **Details**
+ *
  * The marks one old decision is to carry, as `decisions supersede` works them out: the entries of its
  * `superseded_by:`, each `<new id>` or `<new id>#<part>`, and whether one of them names the whole of it.
  *
- * @category schemas
+ * @category models
  */
 export class Wanted extends S.Opaque<Wanted, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -643,9 +727,13 @@ export declare namespace Wanted {
 }
 
 /**
+ * A decision file read for its links
+ *
+ * **Details**
+ *
  * A decision file read for its links: its frontmatter's fields as YAML gave them, the line of each key, and its type.
  *
- * @category schemas
+ * @category models
  */
 export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -673,9 +761,9 @@ export declare namespace Linked {
 }
 
 /**
- * An entry of a link field, with the line of its key.
+ * An entry of a link field, with the line of its key
  *
- * @category schemas
+ * @category models
  */
 export class LinkEntry extends S.Opaque<LinkEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -693,10 +781,14 @@ export declare namespace LinkEntry {
 }
 
 /**
+ * One end of a supersession
+ *
+ * **Details**
+ *
  * One end of a supersession: the old decision, the entry its `superseded_by:` holds or should hold, whether that entry
  * names the whole of it, the new decision, and the line of the key that wrote this end.
  *
- * @category schemas
+ * @category models
  */
 export class SupersessionEnd extends S.Opaque<SupersessionEnd, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -720,10 +812,14 @@ export declare namespace SupersessionEnd {
 }
 
 /**
+ * A body as the freeze compares it
+ *
+ * **Details**
+ *
  * A document's body as the freeze compares it: its lines, each link's destination written apart from its text
  * replaced by one mark, and the line of the file the body starts on.
  *
- * @category schemas
+ * @category models
  */
 export class MaskedBody extends S.Opaque<MaskedBody, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -741,10 +837,14 @@ export declare namespace MaskedBody {
 }
 
 /**
+ * A key whose value written before the freeze is kept
+ *
+ * **Details**
+ *
  * A key whose value written before the freeze is kept: `supersedes`, the one key such a value is left under. A
  * `state: superseded` written by hand is marked by `decisions supersede` instead, as every superseded decision is.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
 export const LegacyKey = LiteralKit(["supersedes"]).pipe(
@@ -760,11 +860,15 @@ export declare namespace LegacyKey {
 }
 
 /**
+ * A value written before the freeze, kept as it was
+ *
+ * **Details**
+ *
  * A value of a decision's frontmatter written before the freeze, kept as it was though the check would refuse it now:
  * named by its file, its key and its value, with the day it was written and why it stays. Any other value of that key
  * in that file is checked as every value is.
  *
- * @category schemas
+ * @category models
  */
 export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -790,10 +894,14 @@ export declare namespace LegacyValue {
 }
 
 /**
+ * What docs check finds of the decisions and the logs
+ *
+ * **Details**
+ *
  * What `docs check` finds of the decisions: a frozen log changed or gone, a new log, a decision file misnamed or
  * without its frontmatter, a file name two decision files share, or all of it held.
  *
- * @category schemas
+ * @category models
  */
 export const DecisionsFinding = S.TaggedUnion({
   FrozenChanged: { file: fileKey },
@@ -924,12 +1032,16 @@ export declare namespace DecisionsFinding {
 }
 
 /**
+ * Both ends of every supersession the files write
+ *
+ * **Details**
+ *
  * Both ends of every supersession the decision files write, and what cannot be read as either: the files read, the
  * link fields that are no list, the entries that name no decision or name their own file, the `supersedes:` of each
  * decision still open (which supersedes nothing), the ends the writers wrote (`supersedes:`) and the ends the command
  * wrote (`superseded_by:`).
  *
- * @category schemas
+ * @category models
  */
 export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -957,11 +1069,15 @@ export declare namespace SupersessionEnds {
 }
 
 /**
+ * What the freeze finds of the decisions main holds
+ *
+ * **Details**
+ *
  * What the freeze finds of a decision `main` holds as answered (or superseded): its body changed, a value of its
  * frontmatter changed or its frontmatter no longer read, the file gone; or why nothing was compared; or every such
  * decision held.
  *
- * @category schemas
+ * @category models
  */
 export const FreezeFinding = S.TaggedUnion({
   BodyChanged: {
@@ -1074,12 +1190,16 @@ export declare namespace FreezeFinding {
 }
 
 /**
+ * What docs check finds of the who-chose fields
+ *
+ * **Details**
+ *
  * What `docs check` finds of the who-chose fields: a decision `main` does not hold that lacks some of them, a value
  * that is not its shape, a recommendation or an orchestrator's answer that is none of the options, an open decision
  * that says who chose or what was answered, a chooser and a way of asking that disagree; or why nothing was compared
  * with `main`; or every decision held.
  *
- * @category schemas
+ * @category models
  */
 export const ChoiceFinding = S.TaggedUnion({
   Missing: {
@@ -1233,9 +1353,13 @@ export declare namespace ChoiceFinding {
 }
 
 /**
+ * One answered decision with its who-chose fields
+ *
+ * **Details**
+ *
  * One answered decision as `decisions list --against` reads it: its file, its title and its five fields.
  *
- * @category schemas
+ * @category models
  */
 export class ChoiceRow extends S.Opaque<ChoiceRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1255,10 +1379,14 @@ export declare namespace ChoiceRow {
 }
 
 /**
+ * What decisions supersede did
+ *
+ * **Details**
+ *
  * What `decisions supersede` did: an old decision marked, an entry of `supersedes:` it cannot follow, an old decision
  * whose frontmatter it cannot edit, a file named that is no decision file, or nothing to mark.
  *
- * @category schemas
+ * @category models
  */
 export const SupersedeFinding = S.TaggedUnion({
   Marked: {
@@ -1309,10 +1437,14 @@ export declare namespace SupersedeFinding {
 }
 
 /**
+ * What decisions move did with one frozen log
+ *
+ * **Details**
+ *
  * What `decisions move` did with one frozen log: an entry moved to a file, a change it cannot move, or the log put
  * back as its base has it.
  *
- * @category schemas
+ * @category models
  */
 export const MoveFinding = S.TaggedUnion({
   Moved: {
@@ -1348,9 +1480,13 @@ export declare namespace MoveFinding {
 }
 
 /**
+ * Each frozen log with the SHA-256 of its bytes
+ *
+ * **Details**
+ *
  * Each frozen log by its path from the root, with the SHA-256 of its bytes: what `frozen.json` holds.
  *
- * @category schemas
+ * @category models
  */
 export const Frozen = S.Record(S.String, S.String).pipe(
   $I.annotate("Frozen", { description: "Each frozen log with the SHA-256 of its bytes" })
@@ -1373,12 +1509,16 @@ export declare namespace Frozen {
 }
 
 /**
+ * A decision's file of a `decisions/` folder, from the root
+ *
+ * **Details**
+ *
  * A file of a `decisions/` folder, from the root: any Markdown file there but its `index.md`, which Open Knowledge
  * Format reserves for the folder's index and which is no decision.
  *
  * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
  * @example S.is(DecisionFile)("decisions/index.md") // false
- * @category schemas
+ * @category models
  */
 export const DecisionFile = S.String.check(
   S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
@@ -1395,11 +1535,11 @@ export declare namespace DecisionFile {
 }
 
 /**
- * A decision file's name: `<date>-<slug>.md`.
+ * A decision file's name: `<date>-<slug>.md`
  *
  * @example S.is(DecisionFileName)("2026-12-01-a-choice.md") // true
  * @example S.is(DecisionFileName)("choice.md") // false
- * @category schemas
+ * @category models
  */
 export const DecisionFileName = S.String.check(
   S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })

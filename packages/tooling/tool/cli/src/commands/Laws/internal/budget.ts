@@ -64,9 +64,9 @@ export const maxChain = 4000
 export const maxFileSize = 1_000_000
 
 /**
- * Why a law did not read a file.
+ * Why a law did not read a file
  *
- * @category schemas
+ * @category models
  */
 export const Unread = S.TaggedUnion({
   Names: {},
@@ -133,7 +133,11 @@ export const scanStopped = {
   )
 }
 
-/** Where a law stopped reading a file, and why. */
+/**
+ * Where a law stopped reading a file, and why.
+ *
+ * @category models
+ */
 export interface Stopped {
   readonly at: number
   readonly unread: Unread
@@ -164,7 +168,11 @@ export const LawRead = Data.taggedEnum<LawReadDefinition>()
 export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
   LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
 
-/** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
+/**
+ * What a law has spent on one file, where it was reading, and the steps and depths it may still take.
+ *
+ * @category models
+ */
 export interface Budget {
   /** The steps taken so far: never more than `limit`. */
   readonly steps: () => number

@@ -28,9 +28,13 @@ import { builtinFormats } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
 
 /**
+ * Whether a sheet is shown, hidden, or hidden from the menus too
+ *
+ * **Details**
+ *
  * Whether a sheet is shown, hidden, or hidden so that only a macro can show it.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
 export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pipe(
@@ -74,6 +78,10 @@ const uniqueBy: {
 )
 
 /**
+ * One row of a sheet
+ *
+ * **Details**
+ *
  * One row of a sheet: its number, whether it is hidden, and the cells that hold something, no column twice. The
  * reader hands the cells in rising column order.
  *
@@ -118,11 +126,15 @@ export declare namespace XlsxRow {
 }
 
 /**
+ * A sheet's name
+ *
+ * **Details**
+ *
  * A sheet's name. Excel allows 1 to 31 characters and none of `: \ / ? * [ ]`; other programs write longer names and
  * a file's sheet is still read, so the schema asks only for a name XML can carry. `fitsExcel` says whether Excel
  * would take it.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxSheetName = S.String.check(
   S.isMinLength(1),
@@ -135,9 +147,13 @@ export const XlsxSheetName = S.String.check(
 ).pipe($I.annotate("XlsxSheetName", { description: "A sheet's name" }))
 
 /**
+ * A sheet name used only for case-insensitive comparison
+ *
+ * **Details**
+ *
  * Case-insensitive sheet comparison key. Decode both names; the workbook keeps its original spelling.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxSheetNameKey = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
@@ -162,9 +178,13 @@ export const findSheetByName: {
 })
 
 /**
+ * A sheet name Excel itself would take
+ *
+ * **Details**
+ *
  * A sheet name Excel itself would take: a {@link XlsxSheetName} of at most 31 characters and none of `: \ / ? * [ ]`.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxExcelSheetName = XlsxSheetName.check(
   S.isMaxLength(31),
@@ -205,6 +225,10 @@ export declare namespace XlsxSheetName {
 }
 
 /**
+ * A sheet's name, state and declared extent
+ *
+ * **Details**
+ *
  * What the workbook part alone says of a sheet. `declared` is the extent the file claims for it, kept as a claim and
  * never used to decide where the data ends.
  *
@@ -243,6 +267,10 @@ const count: {
 )
 
 /**
+ * How much a sheet holds
+ *
+ * **Details**
+ *
  * What one pass over a sheet learns without keeping it: how many rows it writes, how many of them and how many
  * cells hold something, and its last such row.
  *
@@ -351,6 +379,10 @@ const boundsOf: {
 )
 
 /**
+ * One sheet of a workbook
+ *
+ * **Details**
+ *
  * One sheet with its rows. No row number is used twice; the reader hands rows in rising order.
  *
  * @category models
@@ -419,9 +451,13 @@ export declare namespace XlsxWorksheet {
 }
 
 /**
+ * What kind of part was read past
+ *
+ * **Details**
+ *
  * What kind of part a workbook held that this package does not model.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxDroppedKind = LiteralKit([
   "Theme",
@@ -461,6 +497,10 @@ export declare namespace XlsxDroppedKind {
 }
 
 /**
+ * A part that was read past and is not written back
+ *
+ * **Details**
+ *
  * A part the workbook held that this package does not model, and so does not write back.
  *
  * @category models
@@ -481,6 +521,10 @@ export declare namespace XlsxDroppedPart {
 }
 
 /**
+ * A workbook's values, sheet by sheet
+ *
+ * **Details**
+ *
  * A workbook: the decoded side of every codec of this package. Sheet names are unique without regard to case.
  *
  * @category models

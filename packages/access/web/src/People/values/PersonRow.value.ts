@@ -10,7 +10,15 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A person as the table shows them: with whether their role is being saved. */
+/**
+ * A person and whether their role is being saved.
+ *
+ * **Details**
+ *
+ * A person as the table shows them: with whether their role is being saved.
+ *
+ * @category models
+ */
 export class PersonRow extends S.Opaque<PersonRow, { readonly brand: unique symbol }>()(
   S.Struct({
     person: Person,

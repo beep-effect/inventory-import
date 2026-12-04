@@ -307,7 +307,11 @@ export const decisionAgainstMain = (input: {
   return A.flatten([values, added, confirmation, body])
 }
 
-/** The regular decisions on disk, the ones new to main and the findings for frozen decisions. */
+/**
+ * The regular decisions on disk, the ones new to main and the findings for frozen decisions.
+ *
+ * @category models
+ */
 export interface DecisionComparison {
   readonly files: ReadonlyArray<string>
   readonly fresh: HashSet.HashSet<string>

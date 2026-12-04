@@ -28,10 +28,14 @@ import { $I } from "../../internal/identity.ts"
 export const mutantsFile = "mutants/mutants.json"
 
 /**
+ * A check removed, a field given a wrong value, or an act made empty
+ *
+ * **Details**
+ *
  * What a mutant changes: a check of a `decide` removed, one field of an event given a wrong value, or an accepted act
  * made to record nothing.
  *
- * @category schemas
+ * @category models
  */
 export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
   $I.annotate("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
@@ -51,9 +55,13 @@ export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
 })
 
 /**
+ * A rule violated in the proof, or a story that fails
+ *
+ * **Details**
+ *
  * What must go on holding a mutant, as its first run found: a rule the proof gives as violated, or a story.
  *
- * @category schemas
+ * @category models
  */
 export const Holder = LiteralKit(["Rule", "Story"]).pipe(
   $I.annotate("Holder", { description: "A rule violated in the proof, or a story that fails" })
@@ -69,10 +77,14 @@ export declare namespace Holder {
 export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () => "rule", Story: () => "story" })
 
 /**
+ * A mutant's name: letters, digits, - and _, so never a path
+ *
+ * **Details**
+ *
  * A mutant's key: letters, digits, `-` and `_`, starting with a letter or a digit. Its copy's folder is named after it
  * and removed whole when its run ends, so a key holds no `/` and no `..` that would take that folder elsewhere.
  *
- * @category schemas
+ * @category models
  */
 export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)).pipe(
   $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
@@ -91,10 +103,14 @@ export declare namespace MutantKey {
 }
 
 /**
+ * A file from the package's folder: relative, with no . or .. segment, so it stays inside a copy
+ *
+ * **Details**
+ *
  * A file named from the package's folder: relative, with no `.` or `..` segment, so joined to a copy it stays inside
  * the copy. A mutant's change and the proof's time limit are written to it there.
  *
- * @category schemas
+ * @category models
  */
 export const PackageFile = RepoFile.pipe(
   $I.annotate("PackageFile", {
@@ -115,9 +131,13 @@ export declare namespace PackageFile {
 }
 
 /**
+ * One change to a model's source that its proof or its stories must notice
+ *
+ * **Details**
+ *
  * One mutant: the text `old`, found exactly once after its anchors and before `until`, replaced by `new` in `file`.
  *
- * @category schemas
+ * @category models
  */
 export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($I.id("Mutant"))(
   {
@@ -171,9 +191,13 @@ export declare namespace Mutant {
 }
 
 /**
+ * One mutant `--sample` runs, with its reason
+ *
+ * **Details**
+ *
  * A mutant of the sample, and why it is there.
  *
- * @category schemas
+ * @category models
  */
 export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I.id("SampleEntry"))(
   {
@@ -192,10 +216,14 @@ export declare namespace SampleEntry {
 }
 
 /**
+ * A domain package's mutants, its story files and its sample
+ *
+ * **Details**
+ *
  * A package's `mutants/mutants.json`: the story files every mutant runs beside its proof, the sample `--sample`
  * runs, and the mutants.
  *
- * @category schemas
+ * @category models
  */
 export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique symbol }>($I.id("MutantsFile"))(
   {
@@ -225,9 +253,13 @@ const text = (description: string) =>
   )
 
 /**
+ * How one test of a vitest run ended
+ *
+ * **Details**
+ *
  * How one test of vitest's JSON report ended, as its reporter writes it (`JsonAssertionResult["status"]`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: vitest's JSON reporter writes these test statuses
 export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", "todo", "disabled"]).pipe(
@@ -241,9 +273,13 @@ export declare namespace TestStatus {
 }
 
 /**
+ * How one test file of a vitest run ended
+ *
+ * **Details**
+ *
  * How one test file of vitest's JSON report ended (`JsonTestResult["status"]`).
  *
- * @category schemas
+ * @category models
  */
 export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
   $I.annotate("FileStatus", { description: "How one test file of a vitest run ended" })
@@ -256,9 +292,13 @@ export declare namespace FileStatus {
 }
 
 /**
+ * One test of a vitest run
+ *
+ * **Details**
+ *
  * One test of vitest's JSON report.
  *
- * @category schemas
+ * @category models
  */
 export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol }>($I.id("TestCase"))(
   {
@@ -288,9 +328,13 @@ export declare namespace TestCase {
 }
 
 /**
+ * One test file of a vitest run
+ *
+ * **Details**
+ *
  * One test file of vitest's JSON report.
  *
- * @category schemas
+ * @category models
  */
 export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol }>($I.id("MutantTestFile"))(
   {
@@ -317,9 +361,13 @@ export declare namespace TestFile {
 }
 
 /**
+ * What vitest's JSON reporter writes, the files and their tests
+ *
+ * **Details**
+ *
  * Vitest's JSON report (`--reporter=json`), the parts the runner reads.
  *
- * @category schemas
+ * @category models
  */
 export class VitestReport extends S.Class<VitestReport, { readonly brand: unique symbol }>($I.id("VitestReport"))(
   {
@@ -353,10 +401,14 @@ const notes = S.Array(S.String).pipe(
 )
 
 /**
+ * What one run of a mutant, or of the unchanged copy, found
+ *
+ * **Details**
+ *
  * What one run of a copy found, by the strongest thing that noticed the change. A test that ran out of time noticed
  * nothing: it is a note, and makes the class only when nothing else is known.
  *
- * @category schemas
+ * @category models
  */
 export const Trial = S.TaggedUnion({
   Rule: {
@@ -475,10 +527,14 @@ export const passThroughTrial = {
 }
 
 /**
+ * A mutant's run compared with what its first run found
+ *
+ * **Details**
+ *
  * How a run compares with the mutant's first run: as it was, held by less, held by a rule where a story held it, or
  * not held at all.
  *
- * @category schemas
+ * @category models
  */
 export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrough.literals]).pipe(
   $I.annotate("MutantVerdict", { description: "A mutant's run compared with what its first run found" })
@@ -507,10 +563,14 @@ export const verdictWords: (verdict: Verdict) => string = Verdict.match({
 })
 
 /**
+ * A mutant's run that fails the whole run
+ *
+ * **Details**
+ *
  * The verdicts that fail a run: every one but held as the first run found, or by more. A verdict added to `Verdict`
  * fails a run until it is named here.
  *
- * @category schemas
+ * @category models
  */
 export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
   $I.annotate("FailingVerdict", { description: "A mutant's run that fails the whole run" })
@@ -523,9 +583,13 @@ export declare namespace FailingVerdict {
 }
 
 /**
+ * What one run of a mutant found, as a run prints it
+ *
+ * **Details**
+ *
  * The class a trial prints as, one for each case of `Trial`.
  *
- * @category schemas
+ * @category models
  */
 export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(
   $I.annotate("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
@@ -600,11 +664,15 @@ export const keysIn = (text: string): ReadonlyArray<string> =>
   A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)
 
 /**
+ * Mutant keys as a flag writes them, comma-separated
+ *
+ * **Details**
+ *
  * The keys a flag names (`--only`, `--except`), read once: comma-separated, trimmed, none empty. Written back
  * comma-separated.
  *
  * @example S.decodeOption(MutantKeys)("a, b") // Some(["a", "b"])
- * @category schemas
+ * @category models
  */
 export const MutantKeys = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {

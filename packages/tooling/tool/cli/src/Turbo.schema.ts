@@ -20,10 +20,14 @@ import * as Str from "effect/String"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * The task a turbo.json key names
+ *
+ * **Details**
+ *
  * A task of a `turbo.json`, as its key names it: a root task (`//#name`), one package's task (`package#task`), or a
  * task every package that has it runs (`task`).
  *
- * @category schemas
+ * @category models
  */
 export const TurboTask = S.TaggedUnion({
   Root: { name: S.String.pipe(S.annotateKey({ description: "The root task's name, after //#" })) },
@@ -76,9 +80,13 @@ const taskOf = (key: string): TurboTask => {
 }
 
 /**
+ * A turbo.json task key, read into the task it names
+ *
+ * **Details**
+ *
  * A `turbo.json` task key read into the task it names. Every key names one, so it always decodes.
  *
- * @category schemas
+ * @category models
  */
 export const TurboTaskKey = S.String.pipe(
   S.decodeTo(S.toType(TurboTask), {
@@ -103,10 +111,14 @@ export declare namespace TurboTaskKey {
 }
 
 /**
+ * The files an input of a turbo task names
+ *
+ * **Details**
+ *
  * What an input of a turbo task reads: every file of the package (`$TURBO_DEFAULT$`), a glob from the repository's
  * root (`$TURBO_ROOT$/…`), or a glob from the package.
  *
- * @category schemas
+ * @category models
  */
 export const TurboGlob = S.TaggedUnion({
   Default: {},
@@ -143,10 +155,14 @@ export declare namespace TurboGlob {
 }
 
 /**
+ * An input of a turbo task
+ *
+ * **Details**
+ *
  * An input of a turbo task: the files it reads, or (written after a `!`) the files it takes out of what the others
  * read.
  *
- * @category schemas
+ * @category models
  */
 export const TurboInput = S.TaggedUnion({
   Reads: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input reads" })) },
@@ -195,10 +211,14 @@ const globText = TurboGlob.match({
 })
 
 /**
+ * An input of a turbo task, read into what it does
+ *
+ * **Details**
+ *
  * An input of a turbo task as `turbo.json` writes it, read into what it does. Every string is an input, so it always
  * decodes.
  *
- * @category schemas
+ * @category models
  */
 export const TurboInputText = S.String.pipe(
   S.decodeTo(S.toType(TurboInput), {

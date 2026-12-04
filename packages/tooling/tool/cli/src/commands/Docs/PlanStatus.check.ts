@@ -30,9 +30,13 @@ import { tableLines } from "./Markdown.rules.ts"
 const words = ["todo", "doing", "done", "dropped"] as const
 
 /**
+ * Not started, under way, finished, or given up or moved elsewhere
+ *
+ * **Details**
+ *
  * Where a step of a plan stands.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the status words people write in a plan's table
 export const PlanStatus = LiteralKit(words).pipe(
@@ -56,9 +60,13 @@ export declare namespace PlanStatus {
 }
 
 /**
+ * A status cell that is more than its word, or that every cell holds
+ *
+ * **Details**
+ *
  * What `docs check` finds in the plans: a status cell that is more than its word, or that every cell holds.
  *
- * @category schemas
+ * @category models
  */
 export const PlanStatusFinding = S.TaggedUnion({
   NotOneWord: {

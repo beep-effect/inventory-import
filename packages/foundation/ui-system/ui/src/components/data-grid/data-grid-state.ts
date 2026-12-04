@@ -124,6 +124,8 @@ export function onScreenRef<T>(start: (node: T) => () => void): React.RefObject<
  * One steady ref callback: `ref` is the same function for as long as this lives, and does with the node what the last
  * draw handed `draw`. A draw hands it what it would have made with `useCallback`, so the node is given to what the
  * draw that attached it saw, and what that returned runs when the node goes.
+ *
+ * @category models
  */
 export interface DrawnRef<T> {
   readonly ref: React.RefCallback<T>

@@ -95,7 +95,15 @@ export const children = (node: Node): ReadonlyArray<Node> =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
   )
 
-/** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
+/**
+ * Which clauses appear beside the try block
+ *
+ * **Details**
+ *
+ * What a `try` statement has beside its block: a `catch`, a `finally`, or both.
+ *
+ * @category models
+ */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
   $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
 )
@@ -114,7 +122,11 @@ export const formField = {
   )
 }
 
-/** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
+/**
+ * One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example.
+ *
+ * @category models
+ */
 export interface StatementAt<Form> {
   readonly line: number
   readonly form: Form
@@ -124,7 +136,11 @@ export interface StatementAt<Form> {
 /** What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`). */
 export type StatementsRead<Form> = LawRead<StatementAt<Form>>
 
-/** One statement found in a piece of code: its offset there, and its form. */
+/**
+ * One statement found in a piece of code: its offset there, and its form.
+ *
+ * @category models
+ */
 export interface Statement<Form> {
   readonly at: number
   readonly form: Form
@@ -133,6 +149,8 @@ export interface Statement<Form> {
 /**
  * How a law finds its statements: in a syntax tree, and in example code that does not parse, scanned. Each visits a
  * node, or moves forward a character, at every turn, so neither needs a step budget.
+ *
+ * @category models
  */
 export interface Finder<Form> {
   readonly inTree: (program: Node) => ReadonlyArray<Statement<Form>>
@@ -408,7 +426,11 @@ const wordsBeforeRegex = [
   "await"
 ]
 
-/** One word of scanned code: the word, its offset, what came before it ("." for a member), and its end. */
+/**
+ * One word of scanned code: the word, its offset, what came before it ("." for a member), and its end.
+ *
+ * @category models
+ */
 export interface Word {
   readonly word: string
   readonly at: number
@@ -565,7 +587,11 @@ const scanned = (code: string): ReadonlyArray<Statement<TryForm>> => {
   return A.map(found, ({ at: offset, caught, final }) => ({ at: offset, form: formOf(caught, final) }))
 }
 
-/** What the parser makes of one module: its tree, its comments, and where it failed, if it did. */
+/**
+ * What the parser makes of one module: its tree, its comments, and where it failed, if it did.
+ *
+ * @category models
+ */
 export interface Parsed {
   readonly program: O.Option<Node>
   readonly comments: ReadonlyArray<unknown>

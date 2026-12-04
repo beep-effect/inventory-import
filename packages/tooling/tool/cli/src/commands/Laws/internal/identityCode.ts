@@ -101,7 +101,11 @@ const placedIn = (source: string): ((offset: number) => Placed) => {
   }
 }
 
-/** What one file is read with, besides its text. */
+/**
+ * What one file is read with, besides its text.
+ *
+ * @category models
+ */
 export interface IdentityInput {
   /** The file, from the root. */
   readonly file: string
@@ -111,7 +115,11 @@ export interface IdentityInput {
   readonly seen: HashMap.HashMap<string, string>
 }
 
-/** Where a node stands for the declarations: what it is bound to, whether it is exported, whether in a function. */
+/**
+ * Where a node stands for the declarations: what it is bound to, whether it is exported, whether in a function.
+ *
+ * @category models
+ */
 export interface Scope {
   readonly binding: O.Option<string>
   readonly exported: boolean

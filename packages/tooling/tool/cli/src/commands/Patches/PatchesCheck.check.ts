@@ -52,9 +52,13 @@ import {
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 
 /**
+ * Every patch in order, or each way one is not
+ *
+ * **Details**
+ *
  * What `patches check` finds: every patch in order, or each way one is not.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesCheckFinding = S.TaggedUnion({
   Held: {

@@ -14,8 +14,14 @@ import { $I } from "../../internal/identity.ts"
 import { MarkSource } from "./MarkSource.value.ts"
 
 /**
+ * How a value in force came there: typed by the person, a fix they accepted, or a rule's own fix
+ *
+ * **Details**
+ *
  * How a value in force came to be there: the person typed or picked it, the person accepted a fix, or a rule put a
  * fix in force by itself.
+ *
+ * @category models
  */
 export const AppliedHowKind = LiteralKit(["Typed", "Accepted", "Ruled"]).pipe(
   $I.annotate("AppliedHowKind", {
@@ -31,8 +37,14 @@ export declare namespace AppliedHowKind {
 }
 
 /**
+ * How a value in force came there
+ *
+ * **Details**
+ *
  * How a value in force came there. `Typed`: the person typed or picked it. `Accepted`: the person took a fix.
  * `Ruled`: a rule put its fix in force by itself. Branch with `AppliedHow.match`.
+ *
+ * @category models
  */
 export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
   Typed: {},

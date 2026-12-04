@@ -11,7 +11,15 @@ import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.
 
 import { $I } from "../../internal/identity.ts"
 
-/** The staged rows copied between the worker and the page. */
+/**
+ * One chunk of staged rows on the reader wire
+ *
+ * **Details**
+ *
+ * The staged rows copied between the worker and the page.
+ *
+ * @category models
+ */
 export const StagedRows = S.Array(StagedRow).pipe(
   $I.annotate("StagedRows", { description: "One chunk of staged rows on the reader wire" })
 )

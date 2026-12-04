@@ -77,8 +77,14 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
 ) {}
 
 /**
+ * The Add person form, read into the AddPerson that is sent
+ *
+ * **Details**
+ *
  * The Add person form's boxes read into the `AddPerson` that is sent. Its encoded side is what the form holds: the
  * email as typed, and the role chosen.
+ *
+ * @category models
  */
 export const AddPersonForm = AddPersonFields.pipe(
   S.decodeTo(S.toType(AddPerson)),

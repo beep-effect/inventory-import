@@ -77,8 +77,14 @@ export const configureSession = (options: SessionSetup): void => {
 }
 
 /**
+ * The session answer could not be read.
+ *
+ * **Details**
+ *
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
+ *
+ * @category errors
  */
 export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
   $I.id("SessionUnreadable")

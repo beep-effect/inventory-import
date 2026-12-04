@@ -13,7 +13,15 @@ import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredSeveral } from "./StoredSeveral.value.ts"
 
-/** One decision of one row, as this browser keeps it. */
+/**
+ * One decision of a row of the person's the server has not taken, as this browser keeps it
+ *
+ * **Details**
+ *
+ * One decision of one row, as this browser keeps it.
+ *
+ * @category models
+ */
 export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique symbol }>()(
   S.Struct({
     decision: StoredDecision,

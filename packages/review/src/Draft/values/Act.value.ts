@@ -24,7 +24,15 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { Step } from "./Step.value.ts"
 
-/** A press is handed on as one row's decision, or as one act on a group of rows. */
+/**
+ * Whether a press is handed on as one row's decision or as a group's
+ *
+ * **Details**
+ *
+ * A press is handed on as one row's decision, or as one act on a group of rows.
+ *
+ * @category models
+ */
 export const ActType = LiteralKit(["Row", "Group"]).pipe(
   $I.annotate("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
 )
@@ -111,11 +119,17 @@ const GroupAct = GroupActData.pipe(
 )
 
 /**
+ * One press on the review, as it is handed to the caller
+ *
+ * **Details**
+ *
  * One press as it is handed to the caller, by `type`. `Row`: one row's whole decision after the press (an accept or a
  * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
  * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
  * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
  * `Act.match`.
+ *
+ * @category models
  */
 export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   S.toTaggedUnion("type"),

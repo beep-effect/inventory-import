@@ -56,8 +56,14 @@ export const term: {
 export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice(Str.length("xsd:"))(datatype)}`
 
 /**
+ * The ordered statements and declarations of a Turtle file
+ *
+ * **Details**
+ *
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
+ *
+ * @category models
  */
 export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -100,6 +106,11 @@ export declare namespace ProjectContext {
   }
 }
 
+/**
+ * Vocabulary and prefix for a projection
+ *
+ * @category models
+ */
 export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
   S.Struct({
     vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(

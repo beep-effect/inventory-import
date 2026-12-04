@@ -13,9 +13,13 @@ import { HelpGap } from "@beep/cli-help/HelpTree"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What the help law finds in the CLIs' help
+ *
+ * **Details**
+ *
  * One finding of the help law: a gap in a CLI's help, or the help of every CLI whole.
  *
- * @category schemas
+ * @category models
  */
 export const HelpFinding = S.TaggedUnion({
   Lacks: {

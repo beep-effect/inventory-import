@@ -10,9 +10,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The five outcomes a reviewed row can have.
+ *
+ * **Details**
+ *
  * The outcome of a row in the brief's words: Ready, Needs a decision (a proposal or a choice is open), Cannot import
  * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
  * be imported: offering a fix beside a blocker does not change that.
+ *
+ * @category models
  */
 export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "Already"]).pipe(
   $I.annotate("ReviewOutcome", {

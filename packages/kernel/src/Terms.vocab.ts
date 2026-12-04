@@ -5,7 +5,7 @@
  * from nothing else; a gate decodes the same literal strictly and works on the decoded value.
  *
  * Do not break: every label, definition, tag, parent, identity criterion, basis, domain, range, datatype and notation
- * is the text Benjamin accepted, word for word; change one only with a decision. The thread's terms are report 14
+ * keeps the accepted wording. A change to a term requires a decision. The thread's terms are report 14
  * section 2's text as decision 111 accepted it, and they name 111: `Person` and `Organization` keep it with their
  * category parent `Party` (decision 12), `Person` with `storesId: false` (decision 161), and `grantScope` with its link
  * to `gist:isCategorizedBy` (decision 17), each listed by decision 176 without changing the term's text. `Member`,
@@ -1106,7 +1106,11 @@ type Schemes = Terms["schemes"]
  * A concept's CURIE, `inv:<SchemeKey>-<notation>`, derived from the concepts' keys, so a misspelt notation does not
  * compile.
  *
- * @example "inv:GrantScopeKindScheme-organization"
+ * **Details**
+ *
+ * For example, the organization grant scope is `inv:GrantScopeKindScheme-organization`.
+ *
+ * @category models
  */
 export type InvConceptCurie = {
   readonly [K in keyof Schemes & string]: `inv:${K}-${keyof Schemes[K]["concepts"] & string}`

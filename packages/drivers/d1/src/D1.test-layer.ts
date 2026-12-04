@@ -43,11 +43,15 @@ import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 const emptySeeds = Effect.sync(A.empty<URL>)
 
 /**
+ * The migrations and seeds a test database is built from
+ *
+ * **Details**
+ *
  * What a test database is built from: a folder of migrations, applied in name order, and seed files applied after
  * them, each in order. The folder is read as Alchemy reads it: one migration a folder (drizzle-kit's
  * `<14 digits>_<name>/migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
  *
- * @category schemas
+ * @category models
  */
 export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: unique symbol }>()(
   S.Struct({

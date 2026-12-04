@@ -24,8 +24,14 @@ const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64
 export const hasNoticeTime = S.is(S.Struct({ at: S.toEncoded(noticeTime) }))
 
 /**
+ * What a tab says of the person's unsaved decisions, until it is dismissed
+ *
+ * **Details**
+ *
  * One thing a tab says until it is dismissed: rows of one import another tab of the person's took up, or decisions of
  * theirs let go because the import was removed. `at` is when, in milliseconds.
+ *
+ * @category models
  */
 export const Notice = S.TaggedUnion({
   TakenUp: {

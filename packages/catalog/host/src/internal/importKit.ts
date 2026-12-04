@@ -70,7 +70,15 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
 })
 
-/** The organization and id a statement uses to find one import. */
+/**
+ * One row of one organization, by id
+ *
+ * **Details**
+ *
+ * The organization and id a statement uses to find one import.
+ *
+ * @category models
+ */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, id: S.String }).pipe(
     $I.annotate("Scope", {
@@ -95,6 +103,11 @@ class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique sym
   )
 ) {}
 
+/**
+ * Which list of values a save, match or confirm stages for its batch
+ *
+ * @category models
+ */
 export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
   $I.annotate("ListName", {
     description: "Which list of values a save, match or confirm stages for its batch"

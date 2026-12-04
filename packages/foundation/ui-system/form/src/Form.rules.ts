@@ -106,6 +106,8 @@ export const formSentence = (error: unknown): O.Option<FormSentence> =>
  * submit, from the cause it failed with (`sayCause` in the app, which says a defect of a write as one that may have
  * gone through), with the reference of a failure on our side, none when the cause holds nothing to say; and the
  * issues a failure carries when the server refused the request box by box.
+ *
+ * @category models
  */
 export interface Words {
   readonly formatIssue?: ReturnType<typeof SchemaIssue.makeFormatterStandardSchemaV1>
@@ -178,7 +180,11 @@ export const filled: {
   (schema: S.Top, initial: unknown): unknown => S.toEncoded(schema).make(initial, { disableChecks: true })
 )
 
-/** A rule over more than one field: the field its sentence is shown on, and the sentence when it is broken. */
+/**
+ * A rule over more than one field: the field its sentence is shown on, and the sentence when it is broken.
+ *
+ * @category models
+ */
 export interface Across<Values> {
   readonly path: DeepKeys<Values>
   readonly problem: (values: Values) => O.Option<string>
@@ -208,6 +214,8 @@ export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
 /**
  * A form TanStack opened, named by its own id (a new one for each form opened): what that form's own submit and
  * press atoms are kept by (`submitOf(form)`, `pressOf(form)`), so an id is all they hold of it.
+ *
+ * @category models
  */
 export interface OpenedForm {
   readonly formId: AnyFormApi["formId"]
@@ -216,6 +224,8 @@ export interface OpenedForm {
 /**
  * The part of a mounted form that Save presses: TanStack's own submit, which checks what was typed first, the
  * error map a Save that itself failed is said on, and the id its own atoms are kept by.
+ *
+ * @category models
  */
 export interface Pressable extends ErrorsHolder, OpenedForm {
   readonly handleSubmit: AnyFormApi["handleSubmit"]
@@ -225,6 +235,8 @@ export interface Pressable extends ErrorsHolder, OpenedForm {
  * What the submit atom is written with: what was typed, and the form it was typed in, to put a refusal back on. A
  * screen whose save is a callback it was handed (a panel's `save`) gives `onDone`: it is handed what the submit
  * returned, once the submit succeeded, and never after a refusal.
+ *
+ * @category models
  */
 export interface Submission<Values, A = unknown> {
   readonly values: Values
@@ -278,12 +290,18 @@ interface Written {
 /**
  * What TanStack keeps of a box it registered: the box's field while it is drawn, and null once it is not. TanStack
  * keeps the entry after the box unmounts, so the entry alone does not say the box is on screen.
+ *
+ * @category models
  */
 export interface FieldEntry {
   readonly instance: object | null
 }
 
-/** The part of a form the layer writes problems to: its registered boxes, by path, and its error map. */
+/**
+ * The part of a form the layer writes problems to: its registered boxes, by path, and its error map.
+ *
+ * @category models
+ */
 export interface ErrorsHolder {
   readonly fieldInfo: { readonly [path: string]: FieldEntry | undefined }
   // A method, so a form's own `setErrorMap` is taken here: TanStack types a slot's errors from that slot's validator,
@@ -345,7 +363,11 @@ export const putProblems: {
   form.setErrorMap({ [key]: written })
 })
 
-/** The part of a form the layer reads its state from: TanStack's store. */
+/**
+ * The part of a form the layer reads its state from: TanStack's store.
+ *
+ * @category models
+ */
 export interface StateHolder<State> {
   readonly store: {
     readonly state: State

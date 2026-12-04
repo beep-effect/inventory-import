@@ -47,7 +47,7 @@ const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
  * Each model the Worker hosts, built, in a context of its own: what its Apis are resolved in, and what an in-process
  * client of it is given.
  *
- * @category models
+ * @category services
  */
 export interface HostedModelsShape {
   /** The usage model, its session and its internals. */

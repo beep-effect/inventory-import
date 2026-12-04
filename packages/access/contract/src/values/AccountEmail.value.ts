@@ -11,9 +11,13 @@ import { Email } from "@beep/schema/Email"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The email an account signs in with
+ *
+ * **Details**
+ *
  * The email an account signs in with: at most 254 characters, one `@`, no spaces. Compared whatever its case.
  *
- * @category schemas
+ * @category models
  */
 export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
   S.decodeTo(Email),

@@ -70,7 +70,11 @@ export interface FixInput {
   readonly package: PackageOf
 }
 
-/** A place the fix left alone, and why. */
+/**
+ * A place the fix left alone, and why.
+ *
+ * @category models
+ */
 export interface FixLeft {
   readonly line: number
   /** The line it stands on, trimmed. */
@@ -78,7 +82,11 @@ export interface FixLeft {
   readonly reason: string
 }
 
-/** One file, fixed. */
+/**
+ * One file, fixed.
+ *
+ * @category models
+ */
 export interface FixOutput {
   readonly source: string
   /** How many rewrites were applied: a rewrite is the few edits one place needs. */

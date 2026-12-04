@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The sign-in page's two forms: signing in, or making an account. */
+/**
+ * Which of the sign-in page's two forms is shown
+ *
+ * **Details**
+ *
+ * The sign-in page's two forms: signing in, or making an account.
+ *
+ * @category models
+ */
 export const ShownForm = LiteralKit(["SignIn", "SignUp"]).pipe(
   $I.annotate("ShownForm", { description: "Which of the sign-in page's two forms is shown" })
 )

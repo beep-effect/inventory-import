@@ -22,7 +22,15 @@ class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Stopped", { description: "A subprocess that did not reach an exit code" }))
 ) {}
 
-/** The two outcomes the machine reads from a subprocess. */
+/**
+ * The subprocess output or the reason it stopped
+ *
+ * **Details**
+ *
+ * The two outcomes the machine reads from a subprocess.
+ *
+ * @category models
+ */
 export const ProcessResult = S.Union([
   Exited.annotateKey({ description: "An exit with captured output" }).pipe(S.Opaque<Exited>()),
   Stopped.annotateKey({ description: "A timeout or another stop without an exit code" }).pipe(S.Opaque<Stopped>())

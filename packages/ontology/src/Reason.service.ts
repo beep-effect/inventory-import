@@ -88,8 +88,14 @@ const Release = S.String.check(
 ).pipe($I.annotate("Release", { description: "A ROBOT release as its tag is written" }))
 
 /**
+ * The pin of the reasoner's two tools
+ *
+ * **Details**
+ *
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
+ *
+ * @category models
  */
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I.id("RobotLock"))(
   {
@@ -152,7 +158,15 @@ export const majorOf = (version: string): O.Option<number> =>
     O.filter(S.is(JavaMajor))
   )
 
-/** The version a Java probe reports and the major it names, when readable. */
+/**
+ * The version text and its parsed Java major
+ *
+ * **Details**
+ *
+ * The version a Java probe reports and the major it names, when readable.
+ *
+ * @category models
+ */
 export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The original version text" })),
@@ -179,10 +193,15 @@ const JavaVersionFromString = S.String.pipe(
 )
 
 /**
+ * The version text java -version names, if it names one
+ *
+ * **Details**
+ *
  * What `java -version` prints to its error stream, read for the version text it names: none when it names none. A
  * version is not written back as the lines Java printed.
  *
  * @example S.decodeEffect(JavaVersionFromProbe)('openjdk version "17.0.2" 2022-01-18') // Some("17.0.2")
+ * @category models
  */
 export const JavaVersionFromProbe = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
@@ -198,7 +217,15 @@ export declare namespace JavaVersionFromProbe {
   export type Encoded = string
 }
 
-/** One place the machine may keep a Java, and the version found there: none when no Java answers there. */
+/**
+ * One place a Java may be, and the version found there
+ *
+ * **Details**
+ *
+ * One place the machine may keep a Java, and the version found there: none when no Java answers there.
+ *
+ * @category models
+ */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
   S.Struct({
     where: S.String.pipe(S.annotateKey({ description: "The path of the java looked at" })),
@@ -215,7 +242,15 @@ export declare namespace JavaFound {
   }
 }
 
-/** The jar as the machine holds it: the sha256 and the size of its bytes. */
+/**
+ * The jar as the machine holds it
+ *
+ * **Details**
+ *
+ * The jar as the machine holds it: the sha256 and the size of its bytes.
+ *
+ * @category models
+ */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
   S.Struct({
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
@@ -248,7 +283,15 @@ class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbo
   }).pipe($I.annotate("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
 ) {}
 
-/** What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code. */
+/**
+ * What one command of ROBOT came to: an exit, or a stop
+ *
+ * **Details**
+ *
+ * What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code.
+ *
+ * @category models
+ */
 export const RobotResult = S.Union([
   RobotExited.annotateKey({ description: "ROBOT ran to its exit" }).pipe(S.Opaque<RobotExited>()),
   RobotStopped.annotateKey({ description: "ROBOT did not reach an exit" }).pipe(S.Opaque<RobotStopped>())
@@ -266,6 +309,10 @@ export declare namespace RobotResult {
 }
 
 /**
+ * No Java of the pinned major version is installed.
+ *
+ * **Details**
+ *
  * No Java of the pinned major version is on the machine. `found` is each place looked at with what answered there.
  *
  * @category errors
@@ -292,6 +339,10 @@ export declare namespace JavaNotPinned {
 }
 
 /**
+ * A gate failed and has said why.
+ *
+ * **Details**
+ *
  * The gate failed, or stopped, and its lines are already printed: the `reason` command fails with it, and the CLI
  * prints nothing more and exits with 1.
  *
@@ -311,6 +362,10 @@ export declare namespace GateFailed {
 }
 
 /**
+ * The reasoner's jar could not be fetched.
+ *
+ * **Details**
+ *
  * The jar is not on the machine and could not be fetched from the pinned address.
  *
  * @category errors
@@ -335,6 +390,10 @@ export declare namespace JarNotFetched {
 }
 
 /**
+ * The reasoner's jar is not the approved file.
+ *
+ * **Details**
+ *
  * The jar on the machine is not the one approved: its bytes do not hash to the pin.
  *
  * @category errors
@@ -359,6 +418,10 @@ export declare namespace JarNotPinned {
 }
 
 /**
+ * A run of the reasoner did not come to what it must.
+ *
+ * **Details**
+ *
  * A run did not come to what it must. `output` is what ROBOT printed.
  *
  * @category errors
@@ -383,6 +446,10 @@ export declare namespace RunRefused {
 }
 
 /**
+ * No cache folder is set for the reasoner's jar.
+ *
+ * **Details**
+ *
  * Neither `XDG_CACHE_HOME` nor `HOME` is set, so the machine has no folder to keep the jar in. `cause` is the
  * setting's own refusal.
  *
@@ -405,7 +472,15 @@ export declare namespace CacheFolderUnset {
   }
 }
 
-/** The step of a run that writes a file before ROBOT is started. */
+/**
+ * A step of a run that writes to the temporary folder
+ *
+ * **Details**
+ *
+ * The step of a run that writes a file before ROBOT is started.
+ *
+ * @category models
+ */
 export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
   $I.annotate("WorkStep", { description: "A step of a run that writes to the temporary folder" })
 )
@@ -417,6 +492,10 @@ export declare namespace WorkStep {
 }
 
 /**
+ * A run's work folder or document could not be written.
+ *
+ * **Details**
+ *
  * A run's temporary folder, or the document in it, could not be written, so ROBOT was not started. `cause` is the
  * file system's own failure.
  *
@@ -443,7 +522,15 @@ export declare namespace WorkFileNotWritten {
   }
 }
 
-/** A read of the machine's own files that gate 9 makes before ROBOT runs. */
+/**
+ * A read of the machine's files the gate makes
+ *
+ * **Details**
+ *
+ * A read of the machine's own files that gate 9 makes before ROBOT runs.
+ *
+ * @category models
+ */
 export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
   $I.annotate("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
@@ -455,6 +542,10 @@ export declare namespace MachineRead {
 }
 
 /**
+ * A file or folder of the machine is there and could not be read.
+ *
+ * **Details**
+ *
  * A file or folder of the machine is there and could not be read: a permission or an I/O error, never its absence,
  * which is a miss (the jar is fetched, the folder holds no Java). `cause` is the file system's own failure.
  *
@@ -481,7 +572,15 @@ export declare namespace MachineNotRead {
   }
 }
 
-/** The two commands gate 9 runs in order. */
+/**
+ * The profile validation or reasoning command
+ *
+ * **Details**
+ *
+ * The two commands gate 9 runs in order.
+ *
+ * @category models
+ */
 // literal-case: ROBOT subcommands passed as command-line arguments
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annotate("RobotCommand", { description: "The profile validation or reasoning command" })
@@ -494,7 +593,15 @@ export declare namespace RobotCommand {
   export type Encoded = "validate-profile" | "reason"
 }
 
-/** One command to run with the chosen Java and the joined Turtle document. */
+/**
+ * A request to run one ROBOT command
+ *
+ * **Details**
+ *
+ * One command to run with the chosen Java and the joined Turtle document.
+ *
+ * @category models
+ */
 export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     java: S.String.pipe(S.annotateKey({ description: "The Java executable" })),
@@ -536,7 +643,15 @@ export interface MachineShape {
  */
 export class Machine extends Context.Service<Machine, MachineShape>()($I.id("Machine")) {}
 
-/** What a reasoner run must come to. */
+/**
+ * What the reasoner must find: consistent, or inconsistent
+ *
+ * **Details**
+ *
+ * What a reasoner run must come to.
+ *
+ * @category models
+ */
 export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
   $I.annotate("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
 )
@@ -547,7 +662,15 @@ export declare namespace Verdict {
   export type Encoded = "Consistent" | "Inconsistent"
 }
 
-/** What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason. */
+/**
+ * What one run of the reasoner came to
+ *
+ * **Details**
+ *
+ * What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason.
+ *
+ * @category models
+ */
 export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
   $I.annotate("ReasonOutcome", { description: "What one run of the reasoner came to" })
 )
@@ -559,9 +682,15 @@ export declare namespace ReasonOutcome {
 }
 
 /**
+ * A reasoner's result read as its outcome
+ *
+ * **Details**
+ *
  * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
  * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
  * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
+ *
+ * @category models
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(
   S.decodeTo(ReasonOutcome, {
@@ -587,7 +716,15 @@ export declare namespace ReasonOutcomeFromResult {
   export type Encoded = RobotResult.Encoded
 }
 
-/** One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for. */
+/**
+ * One run of the reasoner and what it must come to
+ *
+ * **Details**
+ *
+ * One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for.
+ *
+ * @category models
+ */
 export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "What the run is called in the gate's output" })),

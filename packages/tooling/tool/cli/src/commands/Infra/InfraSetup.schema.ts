@@ -21,9 +21,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
+ *
+ * **Details**
+ *
  * How much to set up, smallest first.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line as the flags --test-stage, --staging and --production
 export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
@@ -38,9 +42,13 @@ export declare namespace SetupSize {
 }
 
 /**
+ * The account that holds previews, test stages and staging, or the one that holds production
+ *
+ * **Details**
+ *
  * Which of the two Cloudflare accounts a step is about (decision I4).
  *
- * @category schemas
+ * @category models
  */
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annotate("Role", {
@@ -59,9 +67,13 @@ export const roleWords: (role: Role) => string = Role.match({
 })
 
 /**
+ * The owner's test stage, the repository's settings on GitHub, or the production stage
+ *
+ * **Details**
+ *
  * What one deploy step deploys.
  *
- * @category schemas
+ * @category models
  */
 export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
   $I.annotate("Target", {
@@ -74,9 +86,13 @@ export declare namespace Target {
 }
 
 /**
+ * One step of infra setup: what it looks for and what it may start
+ *
+ * **Details**
+ *
  * One step of the setup, in the order `stepsFor` gives them.
  *
- * @category schemas
+ * @category models
  */
 export const Step = S.TaggedUnion({
   PreviewPassword: {},
@@ -113,9 +129,13 @@ export declare namespace Step {
 }
 
 /**
+ * A provider an Alchemy profile connects to
+ *
+ * **Details**
+ *
  * A provider an Alchemy profile connects to, as `alchemy profile` names it.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
 export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
@@ -144,6 +164,10 @@ class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbo
 ) {}
 
 /**
+ * An infra setup that stopped before finishing
+ *
+ * **Details**
+ *
  * A setup that stopped, with the sentence that says why and what to do.
  *
  * @category errors
@@ -169,9 +193,13 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else
+ *
+ * **Details**
+ *
  * Whether a variable of `op.env` is given, without ever handing back what its line holds.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
   $I.annotate("ReferenceState", {
@@ -187,10 +215,14 @@ export declare namespace ReferenceState {
 const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
 
 /**
+ * The line a stack takes for a variable, and its file
+ *
+ * **Details**
+ *
  * The line a stack takes for a variable of `op.env` and `op.env.local`, without what it holds: none, an `op://`
  * reference, or a line that is something else, the last two with the file the line is in.
  *
- * @category schemas
+ * @category models
  */
 export const TakenLine = S.TaggedUnion({
   Missing: {},
@@ -233,9 +265,13 @@ export declare namespace TakenLine {
 const development = "development"
 
 /**
+ * NODE_ENV as Bun reads it
+ *
+ * **Details**
+ *
  * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
  *
- * @category schemas
+ * @category models
  */
 export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -258,9 +294,13 @@ export declare namespace BunEnv {
 }
 
 /**
+ * NODE_ENV=test
+ *
+ * **Details**
+ *
  * The one mode Bun loads no `.env.local` for.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Node's NODE_ENV value
 export const TestMode = S.Literal("test").pipe($I.annotate("TestMode", { description: "NODE_ENV=test" }))
@@ -274,6 +314,10 @@ export declare namespace TestMode {
 }
 
 /**
+ * One line of an env file
+ *
+ * **Details**
+ *
  * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
  * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
  *
@@ -368,9 +412,13 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
   )
 
 /**
+ * An env file, line by line
+ *
+ * **Details**
+ *
  * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
  *
- * @category schemas
+ * @category models
  */
 export const EnvFile = S.String.pipe(
   S.decodeTo(EnvLine.pipe(S.toType, S.Array), {
@@ -400,11 +448,15 @@ export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
 })
 
 /**
+ * A Cloudflare account's or token's id: 32 lower-case hex digits
+ *
+ * **Details**
+ *
  * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written
  * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
  * would add a line or redirect a reference.
  *
- * @category schemas
+ * @category models
  */
 export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
   $I.annotate("CloudflareId", { description: "A Cloudflare account's or token's id: 32 lower-case hex digits" })
@@ -415,10 +467,14 @@ export declare namespace CloudflareId {
 }
 
 /**
+ * A stage's name, as the stack takes it
+ *
+ * **Details**
+ *
  * A stage's name, as the stack takes it: lower-case letters, digits, `-` and `_`, starting with a letter or a digit.
  * `infra setup`'s test stage and `infra dump` both take it.
  *
- * @category schemas
+ * @category models
  */
 export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
   $I.annotate("StageName", { description: "A stage's name, as the stack takes it" })
@@ -429,10 +485,14 @@ export declare namespace StageName {
 }
 
 /**
+ * A 1Password vault's or item's id: 26 lower-case letters and digits
+ *
+ * **Details**
+ *
  * An id 1Password gives a vault or an item: 26 lower-case letters and digits. A reference this command writes is
  * built from two of them (`op://<vault>/<item>/password`), so nothing else may pass.
  *
- * @category schemas
+ * @category models
  */
 export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
   $I.annotate("OnePasswordId", {
@@ -445,9 +505,13 @@ export declare namespace OnePasswordId {
 }
 
 /**
+ * One Cloudflare account the logged-in person can use
+ *
+ * **Details**
+ *
  * A Cloudflare account as `cf auth whoami` names it.
  *
- * @category schemas
+ * @category models
  */
 export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I.id("Account"))(
   {
@@ -463,8 +527,16 @@ export declare namespace Account {
   }
 }
 
-/** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
- * it refused, or words that settle none of them. */
+/**
+ * How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said
+ *
+ * **Details**
+ *
+ * How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
+ * it refused, or words that settle none of them.
+ *
+ * @category models
+ */
 export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
   $I.annotate("OnePasswordFailure", {
     description:
@@ -491,10 +563,14 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
 ) {}
 
 /**
+ * How the previews' account is known, if it is
+ *
+ * **Details**
+ *
  * The previews' account, as the steps know it: named by a token and an id in the person's own file (no login to it is
  * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
  *
- * @category schemas
+ * @category models
  */
 export const PreviewAccount = S.TaggedUnion({
   ByToken: {
@@ -573,7 +649,22 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("SetupFound", { description: "The state discovered by the setup steps" }))
 ) {}
 
-export type { Call, Found, SetupOptions }
+export type { /**
+ * One tool and its arguments
+ *
+ * @category models
+ */
+Call, /**
+ * The state discovered by the setup steps
+ *
+ * @category models
+ */
+Found, /**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+SetupOptions }
 
 /** Constructs the setup request accepted at the CLI boundary. */
 export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOptions, "brand">>) =>
