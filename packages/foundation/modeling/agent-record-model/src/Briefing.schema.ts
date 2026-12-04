@@ -174,7 +174,7 @@ export declare namespace Briefing {
 }
 
 /**
- * The subject inventory and outcome references read from one pinned main tree.
+ * The subject inventory and outcome references from main
  *
  * @category models
  */
