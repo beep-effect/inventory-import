@@ -1,0 +1,453 @@
+import * as DateTime from "effect/DateTime"
+
+import { defineRelationsPart } from "drizzle-orm"
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
+
+/** The PostgreSQL declarations produced by Better Auth 1.7.29 for the local directory trial. */
+import { Shipped } from "@beep/locale/LocaleTag"
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("emailVerified").default(false).notNull(),
+  image: text("image"),
+  createdAt: timestamp("createdAt").notNull(),
+  updatedAt: timestamp("updatedAt")
+    .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+    .notNull(),
+  language: text("language", { enum: Shipped.literals }),
+  timeZone: text("timeZone")
+})
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt")
+      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .notNull(),
+    ipAddress: text("ipAddress"),
+    userAgent: text("userAgent"),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    activeOrganizationId: text("activeOrganizationId")
+  },
+  (table) => [index("session_userId_idx").on(table.userId)]
+)
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("accountId").notNull(),
+    providerId: text("providerId").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("accessToken"),
+    refreshToken: text("refreshToken"),
+    idToken: text("idToken"),
+    accessTokenExpiresAt: timestamp("accessTokenExpiresAt"),
+    refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt")
+      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .notNull()
+  },
+  (table) => [index("account_userId_idx").on(table.userId)]
+)
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt")
+      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .notNull()
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)]
+)
+
+export const organization = pgTable(
+  "organization",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    logo: text("logo"),
+    createdAt: timestamp("createdAt").notNull(),
+    metadata: text("metadata"),
+    defaultLanguage: text("defaultLanguage", { enum: Shipped.literals })
+  },
+  (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)]
+)
+
+export const member = pgTable(
+  "member",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").default("member").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    name: text("name")
+  },
+  (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)]
+)
+
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role"),
+    status: text("status").default("pending").notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    inviterId: text("inviterId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" })
+  },
+  (table) => [
+    index("invitation_organizationId_idx").on(table.organizationId),
+    index("invitation_email_idx").on(table.email)
+  ]
+)
+
+export const scimConnectionBinding = pgTable(
+  "scimConnectionBinding",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    connectionKey: text("connectionKey").notNull().unique(),
+    provisioningDomainId: text("provisioningDomainId").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    decommissionedAt: timestamp("decommissionedAt"),
+    decommissionStatus: text("decommissionStatus").default("active").notNull(),
+    decommissionCursorUserId: text("decommissionCursorUserId"),
+    decommissionReconciledUserCount: integer("decommissionReconciledUserCount").default(0).notNull(),
+    decommissionBatchCount: integer("decommissionBatchCount").default(0).notNull(),
+    decommissionRevision: integer("decommissionRevision").default(0).notNull(),
+    decommissionCompletedAt: timestamp("decommissionCompletedAt"),
+    decommissionLeaseId: text("decommissionLeaseId"),
+    decommissionLeaseExpiresAt: timestamp("decommissionLeaseExpiresAt")
+  },
+  (table) => [index("scimConnectionBinding_connectionId_idx").on(table.connectionId)]
+)
+
+export const scimIdentityTombstone = pgTable(
+  "scimIdentityTombstone",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    provisioningDomainId: text("provisioningDomainId").notNull(),
+    externalId: text("externalId").notNull(),
+    externalIdKey: text("externalIdKey").notNull().unique(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    profile: text("profile").notNull(),
+    deletedAt: timestamp("deletedAt").notNull()
+  },
+  (table) => [
+    index("scimIdentityTombstone_connectionId_idx").on(table.connectionId),
+    index("scimIdentityTombstone_provisioningDomainId_idx").on(table.provisioningDomainId),
+    index("scimIdentityTombstone_userId_idx").on(table.userId)
+  ]
+)
+
+export const scimSubject = pgTable(
+  "scimSubject",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    profileSourceId: text("profileSourceId"),
+    revision: integer("revision").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [index("scimSubject_profileSourceId_idx").on(table.profileSourceId)]
+)
+
+export const scimUser = pgTable(
+  "scimUser",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    provisioningDomainId: text("provisioningDomainId").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    connectionUserKey: text("connectionUserKey").notNull().unique(),
+    userName: text("userName").notNull(),
+    userNameKey: text("userNameKey").notNull().unique(),
+    primaryEmail: text("primaryEmail").notNull(),
+    workEmailValueIndex: text("workEmailValueIndex").notNull(),
+    emailValueIndex: text("emailValueIndex").notNull(),
+    displayName: text("displayName").notNull(),
+    formattedName: text("formattedName").notNull(),
+    givenName: text("givenName"),
+    familyName: text("familyName"),
+    serializedEmails: text("serializedEmails").notNull(),
+    serializedAttributes: text("serializedAttributes"),
+    externalId: text("externalId"),
+    externalIdKey: text("externalIdKey").unique(),
+    active: boolean("active").notNull(),
+    orderKey: text("orderKey").notNull().unique(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("scimUser_connectionId_idx").on(table.connectionId),
+    index("scimUser_provisioningDomainId_idx").on(table.provisioningDomainId),
+    index("scimUser_userId_idx").on(table.userId)
+  ]
+)
+
+export const scimProjectionGrant = pgTable(
+  "scimProjectionGrant",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    provisioningDomainId: text("provisioningDomainId").notNull(),
+    scimUserId: text("scimUserId")
+      .notNull()
+      .references(() => scimUser.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceKind: text("sourceKind").notNull(),
+    sourceId: text("sourceId").notNull(),
+    sourceValue: text("sourceValue"),
+    role: text("role").notNull(),
+    grantKey: text("grantKey").notNull().unique(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("scimProjectionGrant_connectionId_idx").on(table.connectionId),
+    index("scimProjectionGrant_provisioningDomainId_idx").on(table.provisioningDomainId),
+    index("scimProjectionGrant_scimUserId_idx").on(table.scimUserId),
+    index("scimProjectionGrant_userId_idx").on(table.userId)
+  ]
+)
+
+export const scimGroup = pgTable(
+  "scimGroup",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    provisioningDomainId: text("provisioningDomainId").notNull(),
+    revision: integer("revision").default(0).notNull(),
+    displayName: text("displayName").notNull(),
+    displayNameKey: text("displayNameKey").notNull().unique(),
+    externalId: text("externalId"),
+    externalIdKey: text("externalIdKey").unique(),
+    orderKey: text("orderKey").notNull().unique(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("scimGroup_connectionId_idx").on(table.connectionId),
+    index("scimGroup_provisioningDomainId_idx").on(table.provisioningDomainId)
+  ]
+)
+
+export const scimGroupMember = pgTable(
+  "scimGroupMember",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    groupId: text("groupId")
+      .notNull()
+      .references(() => scimGroup.id, { onDelete: "cascade" }),
+    scimUserId: text("scimUserId")
+      .notNull()
+      .references(() => scimUser.id, { onDelete: "cascade" }),
+    membershipKey: text("membershipKey").notNull().unique(),
+    createdAt: timestamp("createdAt").notNull()
+  },
+  (table) => [
+    index("scimGroupMember_connectionId_idx").on(table.connectionId),
+    index("scimGroupMember_groupId_idx").on(table.groupId),
+    index("scimGroupMember_scimUserId_idx").on(table.scimUserId)
+  ]
+)
+
+export const rateLimit = pgTable("rateLimit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("lastRequest", { mode: "number" }).notNull()
+})
+
+export const authRelations = defineRelationsPart(
+  {
+    user,
+    session,
+    account,
+    verification,
+    organization,
+    member,
+    invitation,
+    scimConnectionBinding,
+    scimIdentityTombstone,
+    scimSubject,
+    scimUser,
+    scimProjectionGrant,
+    scimGroup,
+    scimGroupMember,
+    rateLimit
+  },
+  (r) => ({
+    user: {
+      sessions: r.many.session({
+        from: r.user.id,
+        to: r.session.userId
+      }),
+      accounts: r.many.account({
+        from: r.user.id,
+        to: r.account.userId
+      }),
+      members: r.many.member({
+        from: r.user.id,
+        to: r.member.userId
+      }),
+      invitations: r.many.invitation({
+        from: r.user.id,
+        to: r.invitation.inviterId
+      }),
+      scimIdentityTombstones: r.many.scimIdentityTombstone({
+        from: r.user.id,
+        to: r.scimIdentityTombstone.userId
+      }),
+      scimSubject: r.one.scimSubject({
+        from: r.user.id,
+        to: r.scimSubject.userId
+      }),
+      scimUsers: r.many.scimUser({
+        from: r.user.id,
+        to: r.scimUser.userId
+      }),
+      scimProjectionGrants: r.many.scimProjectionGrant({
+        from: r.user.id,
+        to: r.scimProjectionGrant.userId
+      })
+    },
+    session: {
+      user: r.one.user({
+        from: r.session.userId,
+        to: r.user.id
+      })
+    },
+    account: {
+      user: r.one.user({
+        from: r.account.userId,
+        to: r.user.id
+      })
+    },
+    organization: {
+      members: r.many.member({
+        from: r.organization.id,
+        to: r.member.organizationId
+      }),
+      invitations: r.many.invitation({
+        from: r.organization.id,
+        to: r.invitation.organizationId
+      })
+    },
+    member: {
+      organization: r.one.organization({
+        from: r.member.organizationId,
+        to: r.organization.id
+      }),
+      user: r.one.user({
+        from: r.member.userId,
+        to: r.user.id
+      })
+    },
+    invitation: {
+      organization: r.one.organization({
+        from: r.invitation.organizationId,
+        to: r.organization.id
+      }),
+      user: r.one.user({
+        from: r.invitation.inviterId,
+        to: r.user.id
+      })
+    },
+    scimIdentityTombstone: {
+      user: r.one.user({
+        from: r.scimIdentityTombstone.userId,
+        to: r.user.id
+      })
+    },
+    scimSubject: {
+      user: r.one.user({
+        from: r.scimSubject.userId,
+        to: r.user.id
+      })
+    },
+    scimUser: {
+      user: r.one.user({
+        from: r.scimUser.userId,
+        to: r.user.id
+      }),
+      scimProjectionGrants: r.many.scimProjectionGrant({
+        from: r.scimUser.id,
+        to: r.scimProjectionGrant.scimUserId
+      }),
+      scimGroupMembers: r.many.scimGroupMember({
+        from: r.scimUser.id,
+        to: r.scimGroupMember.scimUserId
+      })
+    },
+    scimProjectionGrant: {
+      scimUser: r.one.scimUser({
+        from: r.scimProjectionGrant.scimUserId,
+        to: r.scimUser.id
+      }),
+      user: r.one.user({
+        from: r.scimProjectionGrant.userId,
+        to: r.user.id
+      })
+    },
+    scimGroup: {
+      scimGroupMembers: r.many.scimGroupMember({
+        from: r.scimGroup.id,
+        to: r.scimGroupMember.groupId
+      })
+    },
+    scimGroupMember: {
+      scimGroup: r.one.scimGroup({
+        from: r.scimGroupMember.groupId,
+        to: r.scimGroup.id
+      }),
+      scimUser: r.one.scimUser({
+        from: r.scimGroupMember.scimUserId,
+        to: r.scimUser.id
+      })
+    }
+  })
+)
