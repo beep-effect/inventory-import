@@ -318,6 +318,16 @@ describe("a table's view in the address", () => {
     expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency.Compact")))
   })
 
+  // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md
+  it("refuses a choice a column that reads a unit no longer lists, as any choice it does not offer", () => {
+    const read = readView([["format", "quantityOnHand.Number.Ratio.Percentage,reorderPoint.Number.Ratio.BasisPoints"]], options)
+    expect(read.refused).toEqual([
+      'format: "quantityOnHand.Number.Ratio.Percentage" is not a format of quantityOnHand',
+      'format: "reorderPoint.Number.Ratio.BasisPoints" is not a format of reorderPoint'
+    ])
+    expect(read.value).toEqual(base)
+  })
+
   it("reads a link written before formats as it read then", () => {
     const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["pin", "name.start"]]
     expect(readView(old, options)).toEqual(readView(old, { prefix: "", base }))

@@ -5,8 +5,11 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import * as React from "react"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -17,6 +20,8 @@ import {
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
+  FormatInput,
+  formatValue,
   NumberFormat,
   NumberFormatOptions,
   NumberRatio,
@@ -28,9 +33,11 @@ import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/ind
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
+import { readerSettings } from "./Formatted.ts"
 import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
 const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
   FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
@@ -234,6 +241,35 @@ export const formatChoicesFor: {
       A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties))
     )
   }
+)
+
+// One of the unit, as a choice is drawn to see what its figure counts; no sibling is read, so the figure stands alone.
+const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigInt(1n) })
+const figureOf = (text: string): O.Option<number> =>
+  O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
+const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
+  O.flatMap(Result.getSuccess(formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() })), figureOf)
+
+// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
+// whose own format reads a unit from a sibling lists only the choices that keep that unit.
+/**
+ * A column's choices less those that drop the unit its own format reads from a sibling. Read from each choice's rule by
+ * drawing one of the unit through it: a choice keeps the unit when its figure still counts that unit, one of it reading
+ * as no more than one (1, 0.001K, 0.000001M), so the sibling's unit still says what the figure counts; a choice whose
+ * figure is a share of the value (100%, 1,000‰, 10,000 bp) or that prints no figure (a label) drops it. A column whose
+ * own format reads no unit keeps every choice.
+ *
+ * @category rules
+ */
+export const keptInItsUnit: {
+  (own: O.Option<ValueFormat>): (choices: ReadonlyArray<FormatChoice>) => ReadonlyArray<FormatChoice>
+  (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice>
+} = dual(
+  2,
+  (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
+    O.isNone(O.flatMap(own, unitSiblingOf))
+      ? choices
+      : A.filter(choices, (found) => O.exists(figureDrawnBy(found.rule), (figure) => Math.abs(figure) <= 1))
 )
 
 /**
