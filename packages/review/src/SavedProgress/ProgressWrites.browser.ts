@@ -13,14 +13,28 @@ import type { BrowserStorage } from "@beep/browser/Storage.browser"
 import { sharedStorage } from "@beep/browser/Storage.browser"
 
 const generationKey = "inventory:progress-generation"
-const atPageStart = sharedStorage.read(generationKey)
+let pageGeneration = sharedStorage.read(generationKey)
+let opened = false
 let retired = false
+
+/**
+ * Takes the current generation when this page first settles as a member. A tab opened on the sign-in screen
+ * can join the next generation, while a tab that already held a member's work keeps its original generation.
+ *
+ * @category programs
+ */
+export const startProgressWrites = (): void => {
+  if (opened || retired) return
+  pageGeneration = sharedStorage.read(generationKey)
+  opened = true
+}
 
 /**
  * Whether this page still owns its generation of browser progress.
  * @category predicates
  */
-export const canWriteProgress = (): boolean => !retired && Equal.equals(atPageStart, sharedStorage.read(generationKey))
+export const canWriteProgress = (): boolean =>
+  !retired && Equal.equals(pageGeneration, sharedStorage.read(generationKey))
 
 /**
  * Retires progress writes in this page and its peers before erasing the departing account's data.

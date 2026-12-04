@@ -336,3 +336,22 @@ it.live(
     ])
   }, Effect.scoped)
 )
+
+it.live(
+  "opens the latest progress generation when a tab first signs in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* loadAs(pageStart(), nobody)
+    yield* Effect.promise(() => import("../../../src/web/Runtime/Session.runtime.ts"))
+    const { canWriteProgress } = yield* Effect.promise(
+      () => import("@inventory/review/SavedProgress/ProgressWrites.browser")
+    )
+    expect(canWriteProgress()).toBe(true)
+    t.page.kept["inventory:progress-generation"] = "synthetic-next-generation"
+    expect(canWriteProgress()).toBe(false)
+    t.registry.set(t.session.refreshSession, undefined)
+    yield* until(() => A.length(t.page.asked) === 2)
+    answerAt(t.page, 1, dana, 200)
+    yield* Effect.orDie(AtomRegistry.getResult(t.registry, t.session.session, { suspendOnWaiting: true }))
+    expect(canWriteProgress()).toBe(true)
+  }, Effect.scoped)
+)
