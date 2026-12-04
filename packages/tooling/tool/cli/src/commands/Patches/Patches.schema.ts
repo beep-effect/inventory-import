@@ -177,34 +177,40 @@ class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Refused", { description: "The first patch git could not apply" }))
 ) {}
 
-export type {
-  /**
-   * A patch file and what its text names
-   *
-   * @category models
-   */
-  PatchFile /**
-   * The header and file paths read from patch text
-   *
-   * @category models
-   */,
-  PatchRead /**
-   * The ordered patches of one package
-   *
-   * @category models
-   */,
-  PatchSet /**
-   * The patch inventory read from the repository
-   *
-   * @category models
-   */,
-  Patches /**
-   * The first patch git could not apply
-   *
-   * @category models
-   */,
-  Refused
-}
+/**
+ * A patch file and what its text names
+ *
+ * @category models
+ */
+export type { PatchFile }
+
+/**
+ * The header and file paths read from patch text
+ *
+ * @category models
+ */
+export type { PatchRead }
+
+/**
+ * The ordered patches of one package
+ *
+ * @category models
+ */
+export type { PatchSet }
+
+/**
+ * The patch inventory read from the repository
+ *
+ * @category models
+ */
+export type { Patches }
+
+/**
+ * The first patch git could not apply
+ *
+ * @category models
+ */
+export type { Refused }
 
 /** Constructs the records assembled while inventorying and applying patches. */
 export const patchInventory = {

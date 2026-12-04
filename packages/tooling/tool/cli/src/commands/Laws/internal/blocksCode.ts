@@ -181,19 +181,19 @@ export declare namespace BlocksRead {
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
-export type {
-  /**
-   * A file’s declared block
-   *
-   * @category models
-   */
-  BlockAt /**
-   * A name picked from an import
-   *
-   * @category models
-   */,
-  PickedAt
-}
+/**
+ * A file’s declared block
+ *
+ * @category models
+ */
+export type { BlockAt }
+
+/**
+ * A name picked from an import
+ *
+ * @category models
+ */
+export type { PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {

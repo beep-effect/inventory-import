@@ -40,19 +40,18 @@ import { modelRetention } from "./Retention.data.ts"
 export { ModelWorkerEnv, ModelWorkerName, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
-export {
-  /**
-   * Where the model's Worker sends its own telemetry
-   *
-   * **Details**
-   *
-   * The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry.
-   *
-   * @category models
-   */
-  Collector,
-  ModelWorkerCollector
-} from "./Telemetry.layer.ts"
+/**
+ * Where the model's Worker sends its own telemetry
+ *
+ * **Details**
+ *
+ * The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry.
+ *
+ * @category models
+ */
+export { Collector } from "./Telemetry.layer.ts"
+
+export { ModelWorkerCollector } from "./Telemetry.layer.ts"
 export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**

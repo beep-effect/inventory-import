@@ -112,19 +112,19 @@ export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRea
   Unread: ({ complaint }) => O.some(complaint)
 })
 
-export type {
-  /**
-   * One default or absence idiom in a source file
-   *
-   * @category models
-   */
-  DefaultsPlace /**
-   * What a source file holds for the defaults law
-   *
-   * @category models
-   */,
-  DefaultsRead
-}
+/**
+ * One default or absence idiom in a source file
+ *
+ * @category models
+ */
+export type { DefaultsPlace }
+
+/**
+ * What a source file holds for the defaults law
+ *
+ * @category models
+ */
+export type { DefaultsRead }
 
 const text: {
   (key: string): (node: Node) => O.Option<string>

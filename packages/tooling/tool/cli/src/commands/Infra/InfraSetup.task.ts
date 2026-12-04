@@ -118,34 +118,40 @@ import {
 import { Workstation, promptChoice } from "./Workstation.service.ts"
 
 // What the test and the other commands import from this path, which keeps serving them.
-export {
-  /**
-   * A Cloudflare account's or token's id: 32 lower-case hex digits
-   *
-   * @category models
-   */
-  CloudflareId /**
-   * A 1Password vault's or item's id: 26 lower-case letters and digits
-   *
-   * @category models
-   */,
-  OnePasswordId /**
-   * The owner’s command-line options for infrastructure setup
-   *
-   * @category models
-   */,
-  type SetupOptions /**
-   * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
-   *
-   * @category models
-   */,
-  type SetupSize /**
-   * One step of infra setup: what it looks for and what it may start
-   *
-   * @category models
-   */,
-  Step
-} from "./InfraSetup.schema.ts"
+/**
+ * A Cloudflare account's or token's id: 32 lower-case hex digits
+ *
+ * @category models
+ */
+export { CloudflareId } from "./InfraSetup.schema.ts"
+
+/**
+ * A 1Password vault's or item's id: 26 lower-case letters and digits
+ *
+ * @category models
+ */
+export { OnePasswordId } from "./InfraSetup.schema.ts"
+
+/**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+export { type SetupOptions } from "./InfraSetup.schema.ts"
+
+/**
+ * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
+ *
+ * @category models
+ */
+export { type SetupSize } from "./InfraSetup.schema.ts"
+
+/**
+ * One step of infra setup: what it looks for and what it may start
+ *
+ * @category models
+ */
+export { Step } from "./InfraSetup.schema.ts"
 export {
   accountIn,
   envFilesFor,

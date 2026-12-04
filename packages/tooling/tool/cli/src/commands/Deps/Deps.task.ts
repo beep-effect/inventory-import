@@ -546,39 +546,47 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("DepsPlan", { description: "The dependency update findings and edits" }))
 ) {}
 
-export type {
-  /**
-   * One dependency hold and its reason
-   *
-   * @category models
-   */
-  Hold /**
-   * One manifest’s request for a dependency
-   *
-   * @category models
-   */,
-  Ask /**
-   * The comparable numeric and prerelease parts of a dependency version
-   *
-   * @category models
-   */,
-  Version /**
-   * A dependency with a patch that holds its version
-   *
-   * @category models
-   */,
-  PatchedDependency /**
-   * The inputs to the dependency update planner
-   *
-   * @category models
-   */,
-  DepsInput /**
-   * The dependency update findings and edits
-   *
-   * @category models
-   */,
-  DepsPlan
-}
+/**
+ * One dependency hold and its reason
+ *
+ * @category models
+ */
+export type { Hold }
+
+/**
+ * One manifest’s request for a dependency
+ *
+ * @category models
+ */
+export type { Ask }
+
+/**
+ * The comparable numeric and prerelease parts of a dependency version
+ *
+ * @category models
+ */
+export type { Version }
+
+/**
+ * A dependency with a patch that holds its version
+ *
+ * @category models
+ */
+export type { PatchedDependency }
+
+/**
+ * The inputs to the dependency update planner
+ *
+ * @category models
+ */
+export type { DepsInput }
+
+/**
+ * The dependency update findings and edits
+ *
+ * @category models
+ */
+export type { DepsPlan }
 
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]

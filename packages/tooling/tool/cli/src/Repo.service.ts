@@ -95,25 +95,28 @@ interface RunOptionsInput {
   readonly env?: Readonly<Record<string, string>>
 }
 
-export type {
-  /**
-   * A directory entry and its absolute path
-   *
-   * @category models
-   */
-  Entry,
-  RunOptionsInput as RunOptions /**
-   * A tool’s output and exit code
-   *
-   * @category models
-   */,
-  ToolAnswer /**
-   * One workspace folder and its decoded manifest
-   *
-   * @category models
-   */,
-  Workspace
-}
+/**
+ * A directory entry and its absolute path
+ *
+ * @category models
+ */
+export type { Entry }
+
+export type { RunOptionsInput as RunOptions }
+
+/**
+ * A tool’s output and exit code
+ *
+ * @category models
+ */
+export type { ToolAnswer }
+
+/**
+ * One workspace folder and its decoded manifest
+ *
+ * @category models
+ */
+export type { Workspace }
 
 /** One entry of a folder: its name and whether it is a folder itself. */
 class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(

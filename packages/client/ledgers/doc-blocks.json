@@ -9,7 +9,7 @@
   "packages/client/src/Model.schema.ts": 2,
   "packages/client/src/Out.schema.ts": 1,
   "packages/client/src/Owed.schema.ts": 1,
-  "packages/client/src/ReadFrame.schema.ts": 8,
+  "packages/client/src/ReadFrame.schema.ts": 7,
   "packages/client/src/Receipt.schema.ts": 2,
   "packages/client/src/SavedPress.schema.ts": 1,
   "packages/client/src/SayError.schema.ts": 4,

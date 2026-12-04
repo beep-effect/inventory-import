@@ -658,24 +658,26 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("SetupFound", { description: "The state discovered by the setup steps" }))
 ) {}
 
-export type {
-  /**
-   * One tool and its arguments
-   *
-   * @category models
-   */
-  Call /**
-   * The state discovered by the setup steps
-   *
-   * @category models
-   */,
-  Found /**
-   * The owner’s command-line options for infrastructure setup
-   *
-   * @category models
-   */,
-  SetupOptions
-}
+/**
+ * One tool and its arguments
+ *
+ * @category models
+ */
+export type { Call }
+
+/**
+ * The state discovered by the setup steps
+ *
+ * @category models
+ */
+export type { Found }
+
+/**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+export type { SetupOptions }
 
 /** Constructs the setup request accepted at the CLI boundary. */
 export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOptions, "brand">>) =>
