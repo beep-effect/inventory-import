@@ -24,7 +24,9 @@ import {
 } from "@inventory/ui/components/popover"
 
 import { PhoneDrawerLazy } from "../Region/PhoneDrawerLazy.component.tsx"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { regionLayout } from "../Region/RegionLayout.atoms.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
 import { Layout } from "../Region/values/Layout.value.ts"
 import { OverlayScope } from "./Overlay.atoms.ts"
 
@@ -65,6 +67,7 @@ export function Overlay(props: OverlayProps) {
 }
 
 function OverlayBody(props: OverlayProps) {
+  const say = useControls()
   const layout = useAtomValue(regionLayout)
   const [held, setHeld] = useAtom(OverlayScope.use())
   const { timer, stopTimer, hoverTrigger } = held
@@ -181,7 +184,12 @@ function OverlayBody(props: OverlayProps) {
             <div className="flex items-start justify-between gap-3">
               <PopoverTitle>{props.title}</PopoverTitle>
               <PopoverClose asChild>
-                <Button variant="ghost" size="icon-xs" className="-mt-1 -mr-1.5" aria-label="Close">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="-mt-1 -mr-1.5"
+                  aria-label={say(RegionControl.cases.Close.make({}))}
+                >
                   <XIcon aria-hidden />
                 </Button>
               </PopoverClose>

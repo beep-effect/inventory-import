@@ -9,6 +9,8 @@ import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 
 import { $ReviewId } from "../../internal/identity.ts"
+import type { ReviewActionNotice } from "./ReviewActionNotice.value.ts"
+import { reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { UndoStep } from "./UndoStep.value.ts"
@@ -22,6 +24,7 @@ const $I = $ReviewId.create("ReviewRegion")
 export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.String.pipe(S.annotateKey({ description: "What the step did, in the words its undo button says" })),
+    notice: reviewActionNoticeField,
     before: S.Array(S.Tuple([RowKey, S.OptionFromNullOr(ReviewDecision)])).pipe(
       S.annotateKey({
         description: "The decisions these rows had before the step (for a redo step: before it was undone)."
@@ -34,11 +37,17 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
 ) {
   /** The JSON-safe form of a step in a live undo or redo stack. */
   static readonly fromUndo = (step: UndoStep): DraftStep =>
-    DraftStep.make({ label: step.label, before: HashMap.toEntries(step.before), focus: step.focus })
+    DraftStep.make({
+      label: step.label,
+      notice: step.notice,
+      before: HashMap.toEntries(step.before),
+      focus: step.focus
+    })
 
   /** The live step restored from a saved draft. */
   static readonly toUndo = (step: DraftStep): UndoStep => ({
     label: step.label,
+    notice: step.notice,
     before: HashMap.fromIterable(step.before),
     focus: step.focus
   })
@@ -47,6 +56,7 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
 export declare namespace DraftStep {
   export interface Encoded {
     readonly label: string
+    readonly notice?: ReviewActionNotice.Encoded
     readonly before: ReadonlyArray<readonly [RowKey.Encoded, ReviewDecision.Encoded | null]>
     readonly focus: RowKey.Encoded | null
   }

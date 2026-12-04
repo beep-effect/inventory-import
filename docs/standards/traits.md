@@ -49,6 +49,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`defaults-live-in-the-schema`](../../.agents/traits/defaults-live-in-the-schema.md) | a constant default applied in code and not on the schema field | 4 |
 | [`behaviour-sits-on-its-schema`](../../.agents/traits/behaviour-sits-on-its-schema.md) | a pure function of one schema value that is a free function and not a static, in whichever file | 5 |
 | [`one-union-per-question`](../../.agents/traits/one-union-per-question.md) | state branched on as two booleans, a joined tag or a chain of comparisons, where one tagged union answers | 7 |
+| [`ci-claims-match-evidence`](../../.agents/traits/ci-claims-match-evidence.md) | whether a publication or CI triage claim follows from evidence for that head and base | — |
 | [`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md) | a literal or tag member that is not PascalCase, where a law cannot decide: a plain TypeScript string union, and whether a member kept as written is really a third party's | — |
 | [`match-with-the-owning-union`](../../.agents/traits/match-with-the-owning-union.md) | whether dispatch on an existing tagged union uses its own matcher when available | — |
 

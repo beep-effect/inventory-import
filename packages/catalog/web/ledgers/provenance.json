@@ -5,7 +5,7 @@
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 1,
   "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 1,
   "packages/catalog/web/src/Draft/LeftOver.rules.ts": 1,
-  "packages/catalog/web/src/Draft/UndoStays.rules.ts": 2,
+  "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,
   "packages/catalog/web/src/Items/ItemEdit.form.ts": 1,
   "packages/catalog/web/src/Review/LiveReview.atoms.ts": 1,
   "packages/catalog/web/src/Review/ImportReview.rules.ts": 3,

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -18,6 +19,8 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $ReviewId } from "../../internal/identity.ts"
 import { ActPart } from "./ActPart.value.ts"
 import { Count } from "./Count.value.ts"
+import type { ReviewActionNotice } from "./ReviewActionNotice.value.ts"
+import { reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { Step } from "./Step.value.ts"
@@ -44,7 +47,8 @@ const groupActFields = {
   parts: S.Array(ActPart)
     .check(S.isMinLength(1))
     .pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
-  label: actLabel
+  label: actLabel,
+  notice: reviewActionNoticeField
 }
 const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
   A.reduce(parts, 0, (sum, part) => sum + part.rows.length)
@@ -73,7 +77,8 @@ const ActShape = ActType.toTaggedUnion("type")({
     step: actStep,
     row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
     decision: ReviewDecision,
-    label: actLabel
+    label: actLabel,
+    notice: reviewActionNoticeField
   },
   Group: {
     ...groupActFields,
@@ -122,8 +127,15 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
   withStatics((schema) => ({
     /** Builds one group act with the count derived from its ordered parts. */
-    group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>
-      schema.cases.Group.make({ type: ActType.Enum.Group, ...input, count: groupRowCount(input.parts) })
+    group: (
+      input: Pick<GroupActData, "step" | "label" | "parts"> & { readonly notice?: O.Option<ReviewActionNotice> }
+    ): GroupActData =>
+      schema.cases.Group.make({
+        type: ActType.Enum.Group,
+        ...input,
+        notice: O.flatten(O.fromUndefinedOr(input.notice)),
+        count: groupRowCount(input.parts)
+      })
   }))
 )
 
@@ -143,6 +155,7 @@ export declare namespace Act {
       readonly row: RowKey.Encoded
       readonly decision: ReviewDecision.Encoded
       readonly label: string
+      readonly notice?: ReviewActionNotice.Encoded
     }
   }
   export namespace Group {
@@ -152,6 +165,7 @@ export declare namespace Act {
       readonly parts: ReadonlyArray<ActPart.Encoded>
       readonly count: number
       readonly label: string
+      readonly notice?: ReviewActionNotice.Encoded
     }
   }
 }

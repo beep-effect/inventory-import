@@ -1,16 +1,15 @@
 /**
  * The catalog's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a storage
- * failure is one kernel refusal"), as the access context says them. Only the database failing is a refusal. A request
- * the code encoded, or rows our own tables hold, that a Schema refuses, and a count that answered no row, are defects:
- * right code rules them out. The driver's error is logged at Warn beside the refusal, for whoever reads the log; it
- * never reaches the wire. A refusal an inner read already made passes through as it was made.
+ * failure is one kernel refusal"), as the access context says them. Reads of versioned records decode their stored
+ * rows separately, so an unreadable record can fail as a read. A malformed request the code built and a count that
+ * answered no row are invariant defects. A refusal an inner read already made passes through as it was made.
  *
  * @packageDocumentation
  */
 
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 
 import type { D1Error } from "@beep/d1/D1Error"
@@ -22,6 +21,31 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 /** What a store method's SQL can fail with, a refusal an inner method made among them. */
 export type StorageFailure = SqlError.SqlError | D1Error | S.SchemaError | Cause.NoSuchElementError | StorageUnavailable
+
+/**
+ * Decode stored rows separately from the query's own request encoding.
+ *
+ * @category combinators
+ */
+export const decodeStoredRows = <Row extends S.Constraint>({
+  row,
+  step
+}: {
+  readonly row: Row
+  readonly step: string
+}) => {
+  const decode = S.decodeUnknownEffect(S.Array(row))
+  return <E, R>(query: Effect.Effect<ReadonlyArray<unknown>, E, R>) =>
+    Effect.flatMap(query, (rows) =>
+      decode(rows).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.logWarning(`${step}: stored records could not be read`).pipe(
+            Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
+          )
+        )
+      )
+    )
+}
 
 /** The refusal, its driver error logged first. */
 const unreachable = ({ during, failure }: { readonly during: StorageStep; readonly failure: unknown }) =>

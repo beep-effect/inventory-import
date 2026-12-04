@@ -93,6 +93,7 @@ export function TableSkeleton(props: TableSkeletonProps) {
 /** What `TableSkeletonGrid` takes: the grid's caption, its columns read, and how many rows. */
 export type TableSkeletonGridProps = {
   readonly caption: string
+  readonly loadingLabel?: string
   readonly columns: ReadonlyArray<SkeletonColumn>
   readonly rows?: number
 }
@@ -101,10 +102,15 @@ export type TableSkeletonGridProps = {
  * The review's grid while its rows are on their way: the review region's own frame (the sticky table it draws, with
  * its pinned first column), so the review does not move when it arrives.
  */
-export function TableSkeletonGrid({ caption, columns, rows = 24 }: TableSkeletonGridProps) {
+export function TableSkeletonGrid({
+  caption,
+  loadingLabel = `${caption}, loading`,
+  columns,
+  rows = 24
+}: TableSkeletonGridProps) {
   const minWidth = A.reduce(columns, 0, (total, column) => total + SkeletonColumn.minimumWidth(column))
   return (
-    <StickyTableFrame label={`${caption}, loading`} aria-busy="true">
+    <StickyTableFrame label={loadingLabel} aria-busy="true">
       <StickyTable
         caption={caption}
         widths={A.map(columns, (column) => O.match(column.width, { onNone: () => undefined, onSome: identity }))}

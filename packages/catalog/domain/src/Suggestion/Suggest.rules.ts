@@ -201,18 +201,15 @@ export const questions = (input: SuggestDigest): number =>
  * @category getters
  */
 export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
-  SuggestAnswer.make(
-    {
-      names: A.getSomes(
-        A.map(input.rowsWithoutName, (row) =>
-          O.map(nameFromDescription(row.description), (name) => ({ rowNumber: row.rowNumber, name }))
-        )
-      ),
-      categories: [],
-      columns: []
-    },
-    { disableChecks: true }
-  )
+  SuggestAnswer.make({
+    names: A.getSomes(
+      A.map(input.rowsWithoutName, (row) =>
+        O.map(nameFromDescription(row.description), (name) => ({ rowNumber: row.rowNumber, name }))
+      )
+    ),
+    categories: [],
+    columns: []
+  })
 
 /**
  * A model suggestion the guard turned down, and why.

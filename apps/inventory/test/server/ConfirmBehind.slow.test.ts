@@ -38,6 +38,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { AtLeastInput } from "@alchemy.run/domain/Query"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -61,7 +63,6 @@ import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImp
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -157,7 +158,8 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
         sawUndone: 0,
         flags,
         madeOn: 0,
-        label: "Leave out row 2"
+        label: "Leave out row 2",
+        notice: ""
       },
       { headers }
     )
@@ -183,7 +185,8 @@ const leaveOutGroup = Effect.fn("test.leaveOutGroup")(function* (
         patch: '[{"kind":"leaveOut"}]',
         rows: '[["row-2","row-3"]]',
         count: 2,
-        label: "2 rows"
+        label: "2 rows",
+        notice: ""
       },
       { headers }
     )

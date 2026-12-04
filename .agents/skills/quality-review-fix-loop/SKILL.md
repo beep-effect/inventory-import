@@ -140,3 +140,11 @@ stop and report remaining blockers, why, options, and a recommended action.
 
 Do not say the repository is ready if required blockers remain without waiver
 or baseline quality is red.
+
+## Publication in this repository
+
+Follow [Publishing and diagnosing CI](../../../docs/publication.md). The push hook tests the exact pushed commit
+merged with fresh main. Use the printed evidence in review handoffs and distinguish a hosted preview from a local
+build. For a red documentation shard, reproduce the shard against the combined tree and check registration and
+ledgers before changing package source. When the same failure reproduces on untouched main, use the explicit
+draft publication command and link the shared repair. Require a green preflight to mark the draft ready.

@@ -10,17 +10,20 @@ import * as A from "effect/Array"
 import { TriangleAlertIcon } from "lucide-react"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
 import { dismissLiveReviewRefusalOf, liveReviewRefusalsOf } from "./LiveReview.atoms.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /** A group or history press that is waiting on a refusal leaves its sentence at the review. */
 export type ReviewRefusalsProps = { readonly id: ImportId }
 
 export function ReviewRefusals(props: ReviewRefusalsProps) {
   const narrow = useAtomValue(isNarrow)
+  const say = useAtomValue(readerWording).say(reviewScreen)
   const refusals = useAtomValue(liveReviewRefusalsOf(props.id))
   const dismiss = useAtomSet(dismissLiveReviewRefusalOf(props.id))
   if (A.isReadonlyArrayEmpty(refusals)) return null
@@ -34,7 +37,7 @@ export function ReviewRefusals(props: ReviewRefusalsProps) {
               <span>{sentence}</span>
               {dismissible ? (
                 <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
-                  Dismiss
+                  {say(ReviewScreen.cases.Dismiss.make({}))}
                 </Button>
               ) : null}
             </li>

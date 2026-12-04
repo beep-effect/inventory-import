@@ -1,0 +1,27 @@
+---
+type: Reference
+title: Publishing and diagnosing CI
+description: How to check the proposed merge before publishing, read the result, and publish an explicit draft against a failing main.
+---
+
+# Publishing and diagnosing CI
+
+Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
+
+Run `bun run check:changed` before a commit. Push with `git push -u origin <branch>`. The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies.
+
+Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the ref that failed. The command builds the prospective merge in a temporary clone with its own index, configuration and frozen install. A conflict, tool or install failure, unknown workflow revision, or failed check stops publication. The receipt names the head, base and tree. CI selection comes from `beep check profile` on that tree. Local Turbo replays appear in the task output and are scoped to that run. A later invocation builds a fresh receipt. The hook and preflight remove their temporary clones on exit.
+
+When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. Read [operations](operations.md) for provider plan and deployment triage.
+
+## A shared failure on main
+
+Use `bun run beep pr publish-draft --title "<title>" --body-file <body.md> --repair <GitHub issue or PR URL>` to request the exception. The hook compares failed task IDs, exits and diagnostics against the same command on untouched, freshly fetched main. A mismatch, unavailable task diagnostic or infrastructure failure blocks the push. The command attaches the repair and both check results to the draft's body. It refuses to update an open PR that is ready. Use `bun run beep pr ready <number>` after the shared repair lands. It requires a green prospective merge of the draft's current head before marking it ready.
+
+## A red check after publication
+
+Read the failed job's exact command, diagnostic and tested main. Reproduce the selected check on the head merged with that base. A green branch-only run proves a different tree. A cached pass names the task and its cache, and a provider result names the hosted job and run that observed it. When those receipts are missing, say what remains unverified.
+
+For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
+
+Hosted checks, branch rules and `bun run beep pr merge` still decide whether a PR can land. See [releasing](releasing.md) for the rest of the path.

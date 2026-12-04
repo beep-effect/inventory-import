@@ -29,6 +29,7 @@ import { fitsPastThePage, invalidate, outlivesThePage } from "@inventory/client/
 import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
 import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
@@ -38,7 +39,7 @@ import type { CatalogClient } from "../Catalog.runtime.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
 import type { ItemBoxes } from "./ItemEdit.form.ts"
-import { boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
+import { boxesOf, encodeBoxesOf, itemEditFormFor, keepChangedBoxes } from "./ItemEdit.form.ts"
 import { changedMeanwhile, newerOf, putItem, withEdit } from "./ItemEditor.rules.ts"
 import * as ItemEditorState from "./ItemEditor.state.ts"
 import { itemsPage } from "./Items.atoms.ts"
@@ -197,7 +198,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
           base: save.base,
           opened: save.opened,
           initial: save.typed,
-          problems: itemEditForm.refusal(cause),
+          problems: registry.get(readerItemForm).refusal(cause),
           notice: O.none()
         })
       })
@@ -253,3 +254,10 @@ export const keepDraftOf = perKey((id: StoredItem["id"]) =>
     ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.DraftKept.make({ initial }))
   )
 )
+
+/**
+ * The editor reads numbers by the same rules in each language and explains them to its reader.
+ *
+ * @category constants
+ */
+export const readerItemForm = Atom.map(readerWording, itemEditFormFor)

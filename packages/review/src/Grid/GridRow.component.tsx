@@ -25,17 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 
 import { OtherAnswer, RowAnswer } from "../Draft/Answers.rules.ts"
 import { answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
-import {
-  askFor,
-  choicesOf,
-  columnFor,
-  reasonOf,
-  rowName,
-  shownWith,
-  valueText,
-  whyShown
-} from "../Draft/DraftWords.rules.ts"
-import { leftOutByPerson } from "../Draft/Standing.data.ts"
+import { choicesOf, columnFor, readerReasonOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
 import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../Draft/values/CellMark.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
@@ -47,6 +37,8 @@ import {
   proposedMark,
   rivalOf
 } from "../Draft/values/RowView.value.ts"
+import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
+import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
 import { WhyActions } from "../Region/ReviewRegion.rules.ts"
@@ -62,7 +54,7 @@ import { CellValue } from "../Row/CellValue.component.tsx"
 import { codeFace } from "../Row/CellValue.rules.ts"
 import { CutText } from "../Row/CutText.component.tsx"
 import { DecisionTag } from "../Row/DecisionTag.component.tsx"
-import { EditForm } from "../Row/EditForm.component.tsx"
+import { EditForm, EditFormPanel } from "../Row/EditForm.component.tsx"
 import { Overlay } from "../Row/Overlay.component.tsx"
 import { ReasonTag } from "../Row/ReasonTag.component.tsx"
 import { WhyBody } from "../Row/WhyBody.component.tsx"
@@ -73,16 +65,6 @@ import { reasonColumn } from "./ReviewGrid.data.ts"
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.Applied
 
-const nameOf: {
-  (first: O.Option<ReviewColumn>): (view: RowView) => string
-  (view: RowView, first: O.Option<ReviewColumn>): string
-} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string =>
-  O.match(firstCellName(view, first), {
-    onNone: () => `row ${ReviewRow.nameOf(view.row)}`,
-    onSome: (name) => name
-  })
-)
-
 /** Two rows that cannot both be imported, side by side: the cells where they differ, and which one to keep. */
 function Compare(props: {
   readonly view: RowView
@@ -91,6 +73,7 @@ function Compare(props: {
   /** Left out for someone who may only look. */
   readonly onKeep: ((rowId: string) => void) | undefined
 }) {
+  const say = useControls()
   const { view, other } = props
   const differing = A.filter(
     props.columns,
@@ -100,8 +83,12 @@ function Compare(props: {
     <>
       <div className="grid grid-cols-3 gap-x-4 gap-y-1">
         <span />
-        <span className="text-muted-foreground">Row {rowName(view.row)}</span>
-        <span className="text-muted-foreground">Row {rowName(other.row)}</span>
+        <span className="text-muted-foreground">
+          {say(RegionControl.cases.RowName.make({ name: rowName(view.row) }))}
+        </span>
+        <span className="text-muted-foreground">
+          {say(RegionControl.cases.RowName.make({ name: rowName(other.row) }))}
+        </span>
         {A.map(A.take(differing, 6), (column) => (
           <React.Fragment key={column.id}>
             <span className="text-muted-foreground">{column.label}</span>
@@ -113,14 +100,41 @@ function Compare(props: {
       {props.onKeep === undefined ? null : (
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => props.onKeep?.(view.row.id)}>
-            Keep row {rowName(view.row)}
+            {say(RegionControl.cases.KeepRow.make({ name: rowName(view.row) }))}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => props.onKeep?.(other.row.id)}>
-            Keep row {rowName(other.row)}
+            {say(RegionControl.cases.KeepRow.make({ name: rowName(other.row) }))}
           </Button>
         </div>
       )}
     </>
+  )
+}
+
+/** One direct answer in a narrow cell, with its full label available on hover. */
+function GridRowValueAction(props: {
+  readonly label: string
+  readonly forName: string
+  readonly className: string
+  readonly isFirst: boolean
+  readonly onSelect: () => void
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="secondary"
+          size="xs"
+          className={props.className}
+          {...(props.isFirst ? { "data-first-action": "" } : {})}
+          onClick={props.onSelect}
+        >
+          <span className="truncate">{props.label}</span>
+          <span className="sr-only">{` ${props.forName}`}</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{props.label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -161,9 +175,14 @@ export type GridRowProps = {
 }
 
 export const GridRow = React.memo(function GridRow(props: GridRowProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
   const { view, columns, actions } = props
   const first = A.head(columns)
-  const name = nameOf(view, A.head(columns))
+  const name = O.getOrElse(firstCellName(view, first), () =>
+    say(c.RowReference.make({ name: ReviewRow.nameOf(view.row) }))
+  )
   // The problem the person can answer here, and the one the row shows: a row nothing here can fix shows its problem
   // (its tag, its reason, the cell it is in) and offers no answer.
   const problem = RowView.guards.Needs(view) ? O.some(view.problem) : O.none()
@@ -217,23 +236,23 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
     O.isSome(fix) && !props.readOnly && !props.banded ? (
       <Overlay
         title={O.match(choices, {
-          onNone: () => `Why ${valueText(fix.value, fix.value.to)}?`,
+          onNone: () => say(c.WhyValue.make({ value: valueText(fix.value, fix.value.to) })),
           onSome: (present) =>
             `${A.join(
               A.map(present, (choice) => valueText(fix.value, choice)),
               " or "
             )}?`
         })}
-        about={`Why ${valueText(fix.value, fix.value.to)} is proposed for ${name}`}
+        about={say(c.WhyProposed.make({ value: valueText(fix.value, fix.value.to), name }))}
         className="w-80"
         hover
         card
         trigger={
           <Button variant="hint" size="xs">
-            Why?
+            {say(RegionControl.cases.WhyQuestion.make({}))}
             <span className="sr-only">
               {" "}
-              {valueText(fix.value, fix.value.to)} for {name}
+              {say(c.ValueForName.make({ value: valueText(fix.value, fix.value.to), name }))}
             </span>
           </Button>
         }
@@ -284,18 +303,15 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
     const made = fromFix.value
     return (
       <Overlay
-        title={`Why ${valueText(made, made.to)}?`}
-        about={`Why ${column.label} was fixed for ${name}`}
+        title={say(c.WhyValue.make({ value: valueText(made, made.to) }))}
+        about={say(c.WhyFixed.make({ field: column.label, name }))}
         className="w-80"
         hover
         card
         trigger={
           <Button variant="hint" size="xs">
-            Why?
-            <span className="sr-only">
-              {" "}
-              {column.label} was fixed for {name}
-            </span>
+            {say(RegionControl.cases.WhyQuestion.make({}))}
+            <span className="sr-only"> {say(c.FixedForName.make({ field: column.label, name }))}</span>
           </Button>
         }
       >
@@ -317,10 +333,8 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
 
   const value = (column: ReviewColumn): React.ReactNode => {
     if (column.id === reasonColumn.id) {
-      const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
-      // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
-      // because another row was kept says which row; one the person left out says that they did.
-      const said = RowView.guards.Out(view) && O.isNone(view.leftOut) ? leftOutByPerson : reason
+      // The whole reason, on as many lines as it takes: it is the sentence the person acts on.
+      const said = readerReasonOf(reader.words)({ view, kinds: props.kinds, words: props.words })
       return Str.isEmpty(said) || RowView.guards.Stored(view) ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
@@ -349,10 +363,10 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
               stated={props.banded}
               empty={
                 isSubject ? (
-                  <span className="text-destructive">Empty</span>
+                  <span className="text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
                 ) : (
                   O.match(column.byDefault, {
-                    onNone: () => <span className="sr-only">Not set</span>,
+                    onNone: () => <span className="sr-only">{say(RegionControl.cases.Unset.make({}))}</span>,
                     onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
                   })
                 )
@@ -372,14 +386,14 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
     onNone: () => null,
     onSome: (present) => (
       <Overlay
-        title={`Rows ${rowName(view.row)} and ${rowName(present.row)}`}
-        about="The two rows side by side, where they differ"
+        title={say(c.CompareRows.make({ first: rowName(view.row), second: rowName(present.row) }))}
+        about={say(c.CompareRowsAbout.make({}))}
         className="w-96"
         trigger={
           <Button variant="hint" size="xs">
             {/* Beside a problem's tag the two words are enough; beside "Left out" they would name the wrong row. */}
-            {props.showStatus && !out ? "row" : "see row"} {rowName(present.row)}
-            <span className="sr-only">: compare with {name}</span>
+            {say((props.showStatus && !out ? c.RowReference : c.SeeRow).make({ name: rowName(present.row) }))}
+            <span className="sr-only">{`: ${say(c.CompareWith.make({ name }))}`}</span>
           </Button>
         }
       >
@@ -423,83 +437,17 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       })
     )
     return (
-      <Overlay
-        title={O.match(own, {
-          onNone: () => `${label} for ${name}`,
-          onSome: (own) => own.title
-        })}
-        about={`Type the ${label} so ${name} can be imported`}
-        align="end"
-        {...O.match(own, {
-          onNone: () => ({}),
-          onSome: () => ({ className: "w-96" })
-        })}
-        trigger={
-          <Button variant="secondary" size="xs" className="min-w-32 shrink" {...firstAction}>
-            <span className="truncate">
-              {O.match(own, {
-                onNone: () =>
-                  O.match(asked.value.ask, {
-                    onNone: () => askFor(label),
-                    onSome: (ask) => ask
-                  }),
-                onSome: (own) => own.label
-              })}
-            </span>
-            <span className="sr-only"> for {name}</span>
-          </Button>
-        }
-      >
-        {(close) =>
-          O.match(own, {
-            onNone: () => (
-              <span className="flex flex-col gap-3">
-                {O.match(guess, {
-                  onNone: () => null,
-                  onSome: (present) => (
-                    <span className="flex flex-col gap-1.5">
-                      <span className="text-xs text-muted-foreground">{whyShown(present.why).basis}</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-auto min-h-8"
-                        onClick={() => {
-                          close()
-                          actions.accept(view.row.id)
-                        }}
-                      >
-                        <span className="py-1.5 whitespace-normal">
-                          Use {valueText(present, present.to)} (suggested)
-                        </span>
-                      </Button>
-                    </span>
-                  )
-                })}
-                <EditForm
-                  label={label}
-                  size="sm"
-                  value={cellText(view.cells, subject)}
-                  onSave={(next) => {
-                    close()
-                    actions.edit(view.row.id, subject, next)
-                  }}
-                />
-              </span>
-            ),
-            onSome: (present) => (
-              // A form of several fields can be taller than the room under the row: it scrolls inside its panel.
-              <ScrollArea className="max-h-96">
-                <div className="p-0.5 pr-3">
-                  {present.render((next) => {
-                    close()
-                    actions.edit(view.row.id, subject, next)
-                  })}
-                </div>
-              </ScrollArea>
-            )
-          })
-        }
-      </Overlay>
+      <EditFormPanel
+        name={name}
+        label={label}
+        size="sm"
+        value={cellText(view.cells, subject)}
+        own={own}
+        ask={asked.value.ask}
+        guess={guess}
+        onSave={(next) => actions.edit(view.row.id, subject, next)}
+        onAccept={() => actions.accept(view.row.id)}
+      />
     )
   })
 
@@ -528,7 +476,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                         onClick={() => actions.edit(view.row.id, column, only.value)}
                       >
                         <span className="truncate">{Choice.buttonText(only)}</span>
-                        <span className="sr-only"> for {name}</span>
+                        <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
@@ -537,13 +485,13 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                 onNone: () => (
                   <Overlay
                     title={Problem.pickPrompt(problem.value)}
-                    about={`The choices for ${name}; none is chosen for you`}
+                    about={say(c.ChoicesFor.make({ name }))}
                     align="end"
                     className="w-80"
                     trigger={
                       <Button variant="outline" size="xs" className="min-w-32 shrink" {...firstAction}>
                         <span className="truncate">{Problem.pickPrompt(problem.value)}</span>
-                        <span className="sr-only"> for {name}</span>
+                        <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
                       </Button>
                     }
                   >
@@ -578,47 +526,32 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
           Guess: ({ column, fix }) => O.fromNullOr(typeIt(problem, column, O.some(fix))),
           Choose: ({ fix, choices }) =>
             O.some(
-              <ButtonGroup aria-label={`Choose for ${name}`} className="min-w-32 shrink">
+              <ButtonGroup aria-label={say(c.ChooseFor.make({ name }))} className="min-w-32 shrink">
                 {A.map(choices, (choice, at) => (
-                  <Tooltip key={choice}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        className="min-w-0 flex-1 shrink"
-                        {...(at === 0 ? firstAction : {})}
-                        onClick={() =>
-                          choice === fix.to
-                            ? actions.accept(view.row.id)
-                            : actions.edit(view.row.id, columnFor(fix, choice), choice)
-                        }
-                      >
-                        <span className="truncate">Use {valueText(fix, choice)}</span>
-                        <span className="sr-only"> for {name}</span>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Use {valueText(fix, choice)}</TooltipContent>
-                  </Tooltip>
+                  <GridRowValueAction
+                    key={choice}
+                    className="min-w-0 flex-1 shrink"
+                    isFirst={at === 0}
+                    label={say(c.Use.make({ value: valueText(fix, choice) }))}
+                    forName={say(c.ForName.make({ name }))}
+                    onSelect={() =>
+                      choice === fix.to
+                        ? actions.accept(view.row.id)
+                        : actions.edit(view.row.id, columnFor(fix, choice), choice)
+                    }
+                  />
                 ))}
               </ButtonGroup>
             ),
           Accept: ({ fix }) =>
             O.some(
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    className="w-32"
-                    {...firstAction}
-                    onClick={() => actions.accept(view.row.id)}
-                  >
-                    <span className="truncate">Use {valueText(fix, fix.to)}</span>
-                    <span className="sr-only"> for {name}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Use {valueText(fix, fix.to)}</TooltipContent>
-              </Tooltip>
+              <GridRowValueAction
+                className="w-32"
+                isFirst={true}
+                label={say(c.Use.make({ value: valueText(fix, fix.to) }))}
+                forName={say(c.ForName.make({ name }))}
+                onSelect={() => actions.accept(view.row.id)}
+              />
             ),
           Type: ({ column }) => O.fromNullOr(typeIt(problem, column, O.none())),
           None: () => O.none()
@@ -649,10 +582,15 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                   size="icon-xs"
                   className="-mr-1.5 flex-none"
                   aria-expanded={props.expanded}
-                  aria-label={`${props.expanded ? "Hide" : "Show"} ${A.join(
-                    A.map(props.folded, (column) => column.label),
-                    ", "
-                  )} for row ${rowName(view.row)}`}
+                  aria-label={say(
+                    (props.expanded ? c.HideFields : c.ShowFields).make({
+                      fields: A.join(
+                        A.map(props.folded, (column) => column.label),
+                        ", "
+                      ),
+                      row: rowName(view.row)
+                    })
+                  )}
                   onClick={() => props.onExpand(view.row.id)}
                 >
                   {props.expanded ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
@@ -668,14 +606,16 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                   </del>
                 ) : Str.isEmpty(cellText(view.cells, first.id)) && O.isNone(R.get(view.marks, first.id)) ? (
                   // An empty name with a suggestion for it shows the suggestion (who made it, Why?, Reject) instead.
-                  <span className="font-normal text-destructive">Empty</span>
+                  <span className="font-normal text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
                 ) : (
                   <span className="flex min-w-0">{value(first)}</span>
                 )}
                 {O.match(view.row.decidedBy, {
                   onNone: () => null,
                   onSome: (name) => (
-                    <span className="block text-xs font-normal text-muted-foreground">Changed by {name}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {say(RegionControl.cases.ChangedBy.make({ name }))}
+                    </span>
                   )
                 })}
                 {A.isReadonlyArrayEmpty(props.under) && O.isNone(hiddenSubject) ? null : (
@@ -747,14 +687,15 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
           <span className="flex items-center justify-end gap-1">
             {out ? (
               <Button variant="ghost" size="xs" {...firstAction} onClick={() => actions.putBack(view.row.id)}>
-                Put back<span className="sr-only"> {name}</span>
+                {say(c.PutBack.make({}))}
+                <span className="sr-only"> {name}</span>
               </Button>
             ) : O.isSome(problem) && props.banded ? (
               // The table drops a cell's end padding when it holds a checkbox, so this wrapper carries the gutter.
               <span className="flex items-center gap-2 pr-4 sm:pr-8">
                 <Checkbox
                   checked={props.included}
-                  aria-label={`In this fix: ${name}`}
+                  aria-label={say(c.InThisFix.make({ name }))}
                   {...firstAction}
                   onCheckedChange={() => props.groupActions.toggle(view.row.id)}
                 />
@@ -763,13 +704,14 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
               <>
                 {O.match(main, { onNone: () => null, onSome: (main) => main })}
                 <Overlay
-                  title={`Other answers for row ${rowName(view.row)}`}
-                  about={`Type a value, leave row ${rowName(view.row)} out, or the page's own answer for ${name}`}
+                  title={say(c.OtherAnswersFor.make({ row: rowName(view.row) }))}
+                  about={say(c.OtherAnswersAbout.make({ row: rowName(view.row), name }))}
                   align="end"
                   className="w-80"
                   trigger={
                     <Button variant="quiet" size="xs" {...(O.isNone(main) ? firstAction : {})}>
-                      Other answers<span className="sr-only"> for {name}</span>
+                      {say(RegionControl.cases.OtherAnswers.make({}))}
+                      <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
                     </Button>
                   }
                 >
@@ -839,7 +781,8 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                     }
                   >
                     <Button variant="quiet" size="xs" {...firstAction} onClick={() => actions.leaveOut(view.row.id)}>
-                      Leave out<span className="sr-only"> {name}</span>
+                      {say(c.LeaveRowOut.make({}))}
+                      <span className="sr-only"> {name}</span>
                     </Button>
                   </span>
                 ),
@@ -855,7 +798,8 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                       {...(O.isNone(main) ? firstAction : {})}
                       onClick={() => actions.leaveOut(view.row.id)}
                     >
-                      Leave out<span className="sr-only"> {name}</span>
+                      {say(c.LeaveRowOut.make({}))}
+                      <span className="sr-only"> {name}</span>
                     </Button>
                   </>
                 )

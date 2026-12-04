@@ -17,6 +17,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
+
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -32,7 +35,8 @@ import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { across, fieldCodec } from "@inventory/form/Form.rules"
 
 import type { Client } from "../Catalog.runtime.ts"
-import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
+import { EditorNumber, editorNumbers } from "./EditorNumber.catalog.ts"
 
 const count = new Intl.NumberFormat("en-US")
 
@@ -209,16 +213,16 @@ export declare namespace EditedItem {
  * The item editor's boxes read into the values that are sent. Its encoded side is what the form holds; the edit's own
  * schema then checks what was read, as the server will. Active and the discontinued date become one stocking.
  */
+const editValues = {
+  decode: ({ isActive, discontinuedOn, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
+    EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
+  encode: ({ stocking, ...edited }: EditedItem) =>
+    ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
+}
+
+/** Decode the typed item boxes into the values accepted on Save. */
 export const ItemEditForm = ItemBoxes.pipe(
-  S.decodeTo(
-    S.toType(EditedItem),
-    SchemaTransformation.transformEffect({
-      decode: ({ isActive, discontinuedOn, ...read }: ItemBoxes) =>
-        EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
-      encode: ({ stocking, ...edited }: EditedItem) =>
-        ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
-    })
-  )
+  S.decodeTo(S.toType(EditedItem), SchemaTransformation.transformEffect(editValues))
 )
 
 /** The values the item editor's boxes read into. */
@@ -308,15 +312,46 @@ export declare namespace ItemSaving {
  * The item editor's form. Its submit only reads: the save is the editor's, shown at once and answered later
  * (`editItem`), so a refusal comes back after the form has closed and is put on its boxes when "Edit again" opens it.
  * Its failure is that save's, written by hand, so `refusal` reads the save's cause.
+ *
+ * @category constructors
  */
-export const itemEditForm = catalogForms.make({
-  schema: ItemEditForm,
-  across: itemAcross,
-  submit: dual(
-    2,
-    (
-      edited: ItemEditForm,
-      { values }: { readonly values: ItemEditForm.Encoded }
-    ): Effect.Effect<ItemSaving, ItemSaveFailure> => Effect.succeed(ItemSaving.make({ edited, typed: values }))
-  )
-})
+export const itemEditFormFor = (words: WordsShape) => {
+  const say = words.say(editorNumbers)
+  const schema =
+    words.tag === English.words.tag
+      ? ItemEditForm
+      : ItemBoxes.mapFields((fields) => ({
+          ...fields,
+          unitCost: fieldCodec(S.toType(UnitCost))({
+            read: (text) => orSay(readUnitCost(text), say(EditorNumber.cases.Cost.make({ example: "8.5" }))),
+            show: costDigits
+          }),
+          quantityOnHand: fieldCodec(Count)({
+            read: (text) => orSay(readCount(text), say(EditorNumber.cases.Quantity.make({}))),
+            show: String
+          }),
+          reorderPoint: fieldCodec(S.Option(Count))({
+            read: emptyOr({ read: readCount, sentence: say(EditorNumber.cases.Reorder.make({})) }),
+            show: shownOrBlank
+          })
+        })).pipe(
+          S.decodeTo(
+            S.toType(EditedItem),
+            SchemaTransformation.transformEffect<EditedItem, Pick<ItemBoxes, keyof ItemBoxes.Encoded>>(editValues)
+          )
+        )
+  return catalogFormsFor(words).make({
+    schema,
+    across: itemAcross,
+    submit: dual(
+      2,
+      (
+        edited: ItemEditForm,
+        { values }: { readonly values: ItemEditForm.Encoded }
+      ): Effect.Effect<ItemSaving, ItemSaveFailure> => Effect.succeed(ItemSaving.make({ edited, typed: values }))
+    )
+  })
+}
+
+/** The item editor form with English field validation. */
+export const itemEditForm = itemEditFormFor(English.words)

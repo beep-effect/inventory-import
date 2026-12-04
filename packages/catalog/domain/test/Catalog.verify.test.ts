@@ -30,6 +30,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
@@ -49,6 +50,7 @@ import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { ActionNotice, ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -141,6 +143,14 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
       ])
     )
   const rowsOf = (text: string): string => O.getOrThrow(S.encodeOption(GroupRows)([[`row-${indexOf(text) + 1}`]]))
+  const noticeOf = (text: string): string =>
+    Str.isEmpty(text)
+      ? text
+      : O.getOrThrow(
+          S.decodeOption(ActionNoticeText)(
+            ActionNotice.cases.ActionSet.make({ count: 1, value: `verify-${indexOf(text)}` })
+          )
+        )
   const nextOf = (level: Level): Level => {
     if (level.change <= 0) return level
     const flags = flagsOf(level.flags)
@@ -155,10 +165,15 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
       return MatchColumn.Command.make({ ...command, columns: columnsOf(command.columns) })
     }
     if (S.is(DecideRow.Command)(command)) {
-      return DecideRow.Command.make({ ...command, flags: flagsOf(command.flags) })
+      return DecideRow.Command.make({ ...command, flags: flagsOf(command.flags), notice: noticeOf(command.notice) })
     }
     if (S.is(DecideGroup.Command)(command)) {
-      return DecideGroup.Command.make({ ...command, patch: patchOf(command.patch), rows: rowsOf(command.rows) })
+      return DecideGroup.Command.make({
+        ...command,
+        patch: patchOf(command.patch),
+        rows: rowsOf(command.rows),
+        notice: noticeOf(command.notice)
+      })
     }
     if (S.is(UndoRowStep.Command)(command)) {
       return UndoRowStep.Command.make({ ...command, next: nextOf(command.next) })
@@ -180,11 +195,21 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
       // A row that holds no decision has no flags to read.
       return O.match(event.holds, {
         onNone: () => event,
-        onSome: () => ActCounted.Event.make({ ...event, flags: flagsOf(event.flags) })
+        onSome: () =>
+          ActCounted.Event.make({
+            ...event,
+            flags: flagsOf(event.flags),
+            notice: noticeOf(event.notice)
+          })
       })
     }
     if (S.is(GroupDecided.Event)(event)) {
-      return GroupDecided.Event.make({ ...event, patch: patchOf(event.patch), rows: rowsOf(event.rows) })
+      return GroupDecided.Event.make({
+        ...event,
+        patch: patchOf(event.patch),
+        rows: rowsOf(event.rows),
+        notice: noticeOf(event.notice)
+      })
     }
     if (S.is(StepUndone.Event)(event)) {
       return StepUndone.Event.make({ ...event, next: nextOf(event.next) })

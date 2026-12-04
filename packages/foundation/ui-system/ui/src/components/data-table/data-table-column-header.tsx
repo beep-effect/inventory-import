@@ -27,7 +27,14 @@ interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends Reac
   // trigger's end for a column of numbers, the sort mark before it, so the label lines up with its right-aligned values.
   unit?: string
   alignEnd?: boolean
+  readonly labels?: {
+    readonly ascending: string
+    readonly descending: string
+    readonly hide: string
+  }
 }
+
+const english = { ascending: "Asc", descending: "Desc", hide: "Hide" }
 
 export function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
@@ -81,6 +88,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
   className,
   isVisible,
   sortDirection,
+  labels = english,
   ...props
 }: DataTableColumnHeaderMenuProps<TData, TValue>) {
   function onSortDirectionChange(direction: SortDirection) {
@@ -140,7 +148,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
               onClick={() => onSortDirectionChange("asc")}
             >
               <ChevronUp />
-              Asc
+              {labels.ascending}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               className={menuItem}
@@ -148,7 +156,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
               onClick={() => onSortDirectionChange("desc")}
             >
               <ChevronDown />
-              Desc
+              {labels.descending}
             </DropdownMenuCheckboxItem>
           </>
         )}
@@ -159,7 +167,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             onClick={() => column.toggleVisibility(false)}
           >
             <EyeOff />
-            Hide
+            {labels.hide}
           </DropdownMenuCheckboxItem>
         )}
       </DropdownMenuContent>

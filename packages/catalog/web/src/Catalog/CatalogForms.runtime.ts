@@ -8,6 +8,7 @@
  */
 
 import { formIssueFormatter } from "@beep/locale/IssueWords"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { formIssuesOfRequest, sayCause } from "@inventory/client/SayError.rules"
@@ -17,10 +18,16 @@ import { makeForms } from "@inventory/form/Form.runtime"
  * Makes one form of the catalog: its schema, its rules across boxes and its submit, with the app's words.
  *
  * @example catalogForms.make({ schema: DimensionsForm, submit: (sizes) => Effect.succeed(dimensionsText(sizes)) })
+ *
+ * @category constructors
  */
-export const catalogForms = makeForms({
-  // A defect is said as every screen says it, and a failure on our side keeps its reference.
-  formatIssue: formIssueFormatter(englishWords),
-  say: sayCause({ fields: {} }),
-  issues: formIssuesOfRequest
-})
+export const catalogFormsFor = (words: WordsShape) =>
+  makeForms({
+    // A defect is said as every screen says it, and a failure on our side keeps its reference.
+    formatIssue: formIssueFormatter(words),
+    say: sayCause({ fields: {} }),
+    issues: formIssuesOfRequest
+  })
+
+/** The English form runtime for catalog screens. */
+export const catalogForms = catalogFormsFor(englishWords)
