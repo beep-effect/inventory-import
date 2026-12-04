@@ -21,6 +21,19 @@ Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the re
 
 When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. Read [operations](operations.md) for provider plan and deployment triage.
 
+## A draft with no checks
+
+Use `gh pr view <number> --json mergeable,mergeStateStatus` to see whether GitHub can build the merge tree. If it
+reports `CONFLICTING`, fetch `main`, merge it into the feature branch, and resolve the conflicting files. When
+two new packages conflict in the root `tsconfig.json`, retain both project references and run
+`bun run config-sync --check` after resolving the file. Stage the resolutions and finish the merge with
+`git merge --continue`. If `docs:check` compares the staged upstream changes with the old merge base during
+resolution, repeat `bun run check:changed` after the merge commit records both parents and before pushing.
+
+If a partial clone fails to load objects during the merge (`not our ref` or `could not fetch … from promisor remote`),
+inspect `git status` and preserve that checkout's work. For a branch already pushed to GitHub, make an ordinary
+clone in a separate folder, check out the published feature branch, and retry the merge there.
+
 ## A shared failure on main
 
 Use `bun run beep pr publish-draft --title "<title>" --body-file <body.md> --repair <GitHub issue or PR URL>` to request the exception. The hook compares failed task IDs, exits and diagnostics against the same command on untouched, freshly fetched main. A mismatch, unavailable task diagnostic or infrastructure failure blocks the push. The command attaches the repair and both check results to the draft's body. It refuses to update an open PR that is ready. Use `bun run beep pr ready <number>` after the shared repair lands. It requires a green prospective merge of the draft's current head before marking it ready.
