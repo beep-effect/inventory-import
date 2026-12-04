@@ -97,9 +97,9 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* S.encodeEffect(StagedHead, { disableChecks: true })(
-    StagedHead.make(stagedHead, { disableChecks: true })
-  ).pipe(Effect.catch((error) => encodingDefect({ stage: "head", error })))
+  const head = yield* S.encodeEffect(StagedHead)(StagedHead.make(stagedHead)).pipe(
+    Effect.catch((error) => encodingDefect({ stage: "head", error }))
+  )
   const chunks = yield* Effect.forEach(
     uploadChunks({ rows }),
     (chunk, index) =>

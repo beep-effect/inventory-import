@@ -6,8 +6,5 @@
   "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": {
     "places": 1,
     "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
-  },
-  "packages/catalog/web/src/Reading/Reader.main.ts": 2,
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 3,
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 3
+  }
 }

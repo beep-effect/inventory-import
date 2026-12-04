@@ -25,9 +25,6 @@ import { NoteKind } from "../Reading/values/NoteKind.value.ts"
  */
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 
-// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
-// is not thrown here, and reaches the checks it reached before.
-const unchecked = { disableChecks: true } as const
 /**
  * Prepare the chosen sheet for matching and row review.
  *
@@ -57,32 +54,29 @@ const unchecked = { disableChecks: true } as const
  */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
-  return StagedTable.make(
-    {
-      fileName: table.fileName,
-      kind: table.kind,
-      sheet: Match.valueTags(table.format, {
-        Xlsx: (format) => O.some(format.chosen.name),
-        Csv: () => O.none<string>()
-      }),
-      headerRowNumber: table.headerRowNumber,
-      columns: A.map(table.columns, (column) =>
-        StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
-      ),
-      rows: A.map(table.rows, (row) => ({
-        rowNumber: row.rowNumber,
-        // What Excel shows is kept only where it differs from the value.
-        cells: A.map(row.cells, (cell) =>
-          StagedCell.make({
-            text: cell.text,
-            shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
-          })
-        )
-      })),
-      notes: keptNotes(table.notes)
-    },
-    unchecked
-  )
+  return StagedTable.make({
+    fileName: table.fileName,
+    kind: table.kind,
+    sheet: Match.valueTags(table.format, {
+      Xlsx: (format) => O.some(format.chosen.name),
+      Csv: () => O.none<string>()
+    }),
+    headerRowNumber: table.headerRowNumber,
+    columns: A.map(table.columns, (column) =>
+      StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
+    ),
+    rows: A.map(table.rows, (row) => ({
+      rowNumber: row.rowNumber,
+      // What Excel shows is kept only where it differs from the value.
+      cells: A.map(row.cells, (cell) =>
+        StagedCell.make({
+          text: cell.text,
+          shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+        })
+      )
+    })),
+    notes: keptNotes(table.notes)
+  })
 }
 
 const stagedNoteMessage = (message: string): string =>
