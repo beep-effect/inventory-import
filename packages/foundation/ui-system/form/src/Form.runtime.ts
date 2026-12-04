@@ -24,7 +24,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Scope from "effect/Scope"
 import * as Atom from "effect/reactivity/Atom"
@@ -79,6 +79,11 @@ const expectedType = F.memoize((ast: SchemaAST.AST): string => {
   return "a valid value"
 })
 
+// A one-member union describes the same input as its member and can carry the structural expectation without a name.
+const displayType = F.memoize(
+  (ast: SchemaAST.AST) => new SchemaAST.Union([ast], undefined, { expected: expectedType(ast) })
+)
+
 const formatter = SchemaIssue.makeFormatterStandardSchemaV1()
 
 /** Keep each issue on its field and let the formatter apply schema and filter messages in their usual order. */
@@ -87,14 +92,15 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
   return Match.value(issue).pipe(
     Match.tags({
       InvalidType: (leaf) =>
-        P.isString(leaf.ast.annotations?.message)
+        P.isString(leaf.ast.annotations?.message) || !P.isString(SchemaAST.resolveIdentifier(leaf.ast))
           ? leaf
-          : new SchemaIssue.InvalidValue({ expected: expectedType(leaf.ast) }, leaf.input, options),
+          : new SchemaIssue.InvalidType(displayType(leaf.ast), leaf.input, options),
       AnyOf: (union) => {
         if (A.isReadonlyArrayNonEmpty(union.issues))
           return new SchemaIssue.AnyOf(union.ast, A.map(union.issues, forDisplay), union.input, options)
         if (P.isString(union.ast.annotations?.message)) return union
-        return new SchemaIssue.InvalidValue({ expected: expectedType(union.ast) }, union.input, options)
+        // Effect sends an unmatched union straight to its default formatter. A wrong-type leaf lets the reader say it.
+        return new SchemaIssue.InvalidType(displayType(union.ast), union.input, options)
       },
       Composite: (group) => new SchemaIssue.Composite(group.ast, A.map(group.issues, forDisplay), group.input, options),
       Pointer: (pointer) => new SchemaIssue.Pointer(pointer.path, forDisplay(pointer.issue)),

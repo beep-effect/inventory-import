@@ -38,3 +38,8 @@ ledgers after the documented declarations reduced the block and category counts.
 The draft, upload, editor and assistant tests check the package-qualified identifiers. The encoded patch
 test follows the escaped JSON Schema reference to its stored shape and checks the descriptions of the three
 optional arrays there.
+
+The Spanish form test exercises the app-supplied formatter through `makeForms`.
+An unnamed string and a named string both say “Se esperaba string”. An unmatched
+choice says “Se esperaba string | number”, and explicit field and union messages
+keep their own wording.
