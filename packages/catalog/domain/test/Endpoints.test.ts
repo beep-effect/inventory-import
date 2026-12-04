@@ -71,6 +71,7 @@ import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/Import
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -435,6 +436,38 @@ describe("an import, over the twins", () => {
   })
 
   layer(App)("decisions and removal", (it) => {
+    it.effect(
+      "offers the legacy save only to an unmodeled draft when both press pictures are absent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportNotFound
+        | DraftBusy
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const staged = yield* stage(tableOf({ fileName: "first-read.csv", lines: fiveLines })).pipe(as(marcus))
+        expect(staged.press).toEqual(O.none())
+        expect(staged.legacyReview).toBe(true)
+        const memory = yield* CatalogMemoryRef
+        yield* Ref.update(memory, (state) => ({
+          ...state,
+          drafts: A.map(state.drafts, (entry) =>
+            entry.draft.id === staged.id
+              ? { ...entry, draft: Draft.make({ ...entry.draft, modelStaged: true }) }
+              : entry
+          )
+        }))
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(read.press).toEqual(O.none())
+        expect(read.legacyReview).toBe(false)
+      })
+    )
+
     it.effect(
       "a decision is saved under a new revision, the same one again is not, and leaving a row out counts it",
       Effect.fnUntraced(function* (): Effect.fn.Return<

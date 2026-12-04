@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
@@ -105,10 +106,13 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description:
         "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed"
     }),
+    legacyReview: BoolKeyDefaultFalse.annotateKey({
+      description: "The server accepts row edits through the legacy save for this draft"
+    }),
     press: PressPicture.pipe(
       nullAsNone({
         description:
-          "What a press of Confirm, Take back or Remove names, as the server read it with this view: send `seen` with each, and `shown` with Confirm. Null where no model records the import (a server run without one)"
+          "What a press of Confirm, Take back or Remove names, as the server read it with this view: send `seen` with each, and `shown` with Confirm. Null when the picture is unavailable"
       }),
       S.withConstructorDefault(Effect.succeedNone)
     )
@@ -155,6 +159,7 @@ export declare namespace ImportView {
     readonly history: ReadonlyArray<ImportEvent.Encoded>
     readonly takeBack: TakeBackState.Encoded
     readonly takenBack: ReadonlyArray<MatchTakeBack.Encoded>
+    readonly legacyReview?: boolean
     readonly press: PressPicture.Encoded | null
   }
 }
