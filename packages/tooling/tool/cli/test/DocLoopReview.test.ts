@@ -5,7 +5,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -213,18 +213,6 @@ describe("documentation loop verdicts", () => {
     })
   )
 
-  it.effect("skips both provider calls when the only review target is a hazard", () =>
-    Effect.gen(function* () {
-      const input = { cwd: ".", targets: [hazard] }
-      const findings = yield* reviewDocTargets(input)
-      expect(findings).toEqual([])
-      expect(yield* verifyDocFindings({ ...input, findings })).toEqual([])
-    }).pipe(
-      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" })),
-      Effect.provide(NodeServices.layer)
-    )
-  )
-
   it.effect("refuses model execution in CI before invoking any provider", () =>
     docLoopWorkstation.pipe(
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" })),
@@ -233,5 +221,17 @@ describe("documentation loop verdicts", () => {
         expect(result).toEqual(Result.fail(expect.objectContaining({ message: expect.stringContaining("outside CI") })))
       )
     )
+  )
+})
+
+layer(NodeServices.layer)("documentation review providers", (it) => {
+  it.effect("skips both provider calls when the only review target is a hazard", () =>
+    Effect.gen(function* () {
+      const input = { cwd: ".", targets: [hazard] }
+      const findings = yield* reviewDocTargets(input)
+      expect(findings).toEqual([])
+      const verdicts = yield* verifyDocFindings({ ...input, findings })
+      expect(verdicts).toEqual([])
+    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" })))
   )
 })
