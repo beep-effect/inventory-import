@@ -131,6 +131,7 @@ assertion law identified the intended handling of an Option. Its wording still l
 the Option directly before using `Effect.fromOption`. The PR-provenance hook also refused a receipt append
 that quoted the original command. That second refusal was triggered by the text of the write itself.
 
-[PR #1075](https://github.com/beep-effect/inventory-import/pull/1075) adds targeted assertion messages, corrects
-the baseline fetch and Option guidance, and documents the HTTPS recovery. The first trial remains a finding
-until the repair lands, is part of the promoted reference, and a fresh agent completes the rerun.
+[PR #1075](https://github.com/beep-effect/inventory-import/pull/1075) explains the migration assertion, corrects
+the baseline fetch and Option guidance, and documents the HTTPS recovery. The item-form, Review and OpenAPI
+assertion messages follow after their owners' queued changes land. The first trial remains a finding until
+the repairs are part of the promoted reference and a fresh agent completes the rerun.
