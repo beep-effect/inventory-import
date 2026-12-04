@@ -197,7 +197,8 @@ GitHub's comparison against that main commit shows the same fourteen trial files
 head. The agent's own receipt confirms it found the conflict, resolved the generated references, and reached
 697 of 697 changed-scope tasks on the reconciled head. Hosted CI passed both required checks on that exact head.
 [Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47336329728) and
-[Preview](https://github.com/beep-effect/inventory-import/actions/runs/47336329910) passed too.
+[Preview](https://github.com/beep-effect/inventory-import/actions/runs/47336329910) passed too. The agent recorded
+the hosted results in its receipt, and the orchestrator closed the draft unmerged at 12:50:02 UTC.
 
 The receipt repeated the baseline-fetch and HTTPS failures from Trials A and B. It also recorded a missing Bun
 runtime dependency before the first dry run, a partial-clone object-fetch failure during the merge, and an
@@ -206,3 +207,10 @@ upstream edits during the unresolved merge, which passed once both merge parents
 [PR #1080](https://github.com/beep-effect/inventory-import/pull/1080) addresses the fresh-clone and merge recovery
 in the guides and adds a missing-body hint to the PR command. Its published head is
 `d3fe749ebb0476d6b5aa187100620c2a72c1b3d6`. The trial branch and independent receipt were left intact.
+
+### Outside application trial
+
+The orchestrator started the fresh `create-beep-app` trial at about 12:50 UTC, with a detached reading copy at
+`167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The trial's named change is a `receiving-notes` context in its new
+application. The approved validation route is the app's checks and the kit's laws on the worker. The new app
+has no hosted CI, and the trial has no publication authorization. Its independent receipt is pending.
