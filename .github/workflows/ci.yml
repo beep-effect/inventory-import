@@ -134,6 +134,20 @@ jobs:
         run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      - name: Install Chromium for the static reference
+        if: ${{ matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        run: bun run --cwd apps/docs browser:install
+      - name: Read the static reference and load its graphs
+        if: ${{ matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        run: bun run --cwd apps/docs test:reference
+      - name: Keep the static reference screenshots
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-reference-screenshots
+          path: apps/docs/.scratch/reference-*.png
+          include-hidden-files: true
+          if-no-files-found: warn
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.

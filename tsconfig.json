@@ -46,6 +46,7 @@
     { "path": "./packages/drivers/duckdb/tsconfig.test.json" },
     { "path": "./packages/agent-briefings/host/tsconfig.test.json" },
     { "path": "./packages/foundation/testing/test-throw/tsconfig.test.json" },
-    { "path": "./packages/tooling/tool/doc-model/tsconfig.test.json" }
+    { "path": "./packages/tooling/tool/doc-model/tsconfig.test.json" },
+    { "path": "./apps/docs/tsconfig.test.json" }
   ]
 }

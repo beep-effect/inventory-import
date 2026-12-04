@@ -57,6 +57,8 @@
       "apps/inventory/tsconfig.test.json",
       "apps/inventory/tsconfig.test-web.json",
       "apps/inventory/tsconfig.worker.json",
+      "apps/docs/tsconfig.json",
+      "apps/docs/tsconfig.test.json",
       "apps/model/tsconfig.json",
       "apps/model/tsconfig.test.json",
       "apps/taxonomy/tsconfig.json",

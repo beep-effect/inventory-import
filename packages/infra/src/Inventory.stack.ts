@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
@@ -44,7 +45,14 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
-import { AuthIntegrationStageName, PlanSource, StagePlan, TelemetrySource, TestPassword } from "./Stage.schema.ts"
+import {
+  AuthIntegrationStageName,
+  Hostname,
+  PlanSource,
+  StagePlan,
+  TelemetrySource,
+  TestPassword
+} from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
@@ -379,9 +387,35 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
+  const docs = yield* Effect.transposeOption(
+    O.map(docsHost, (hostname) =>
+      Effect.gen(function* () {
+        const domain = yield* S.decodeEffect(Hostname)(hostname).pipe(
+          Effect.filterOrFail(
+            (name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com",
+            () => "DOCS_PUBLIC_HOSTNAME must name an available subdomain of beep-effect.com."
+          ),
+          Effect.orDie
+        )
+        return yield* Cloudflare.Website.StaticSite("Documentation", {
+          cwd: path.resolve(import.meta.dirname, "../../.."),
+          command: "bun run --cwd apps/docs build",
+          outdir: "apps/docs/dist",
+          compatibility: { date: "2026-11-01" },
+          assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
+          workersDev: false,
+          domain: { name: domain, zoneName: "beep-effect.com" },
+          env: { DOCS_PUBLIC_HOSTNAME: domain }
+        })
+      })
+    )
+  )
+
   return {
     stage: plan.stage,
     url: website.url,
+    ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...O.match(trial, { onNone: () => ({}), onSome: ({ subdomain }) => ({ authSenderReady: subdomain.enabled }) }),
     model: O.isSome(modelKey) ? "a model answers" : "the rules answer",
     signUp: O.isSome(signUp) ? "the named emails" : "closed",

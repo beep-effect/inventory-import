@@ -38,6 +38,9 @@ import * as Str from "effect/String"
 
 import { Project, ts } from "ts-morph"
 
+import type { DocApi, DocDiagnostic, DocLink, DocSeeTag } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -46,8 +49,6 @@ import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
 import { kindOfFile } from "./DocFacets.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
-import type { DocApi, DocDiagnostic, DocLink, DocSeeTag } from "@beep/doc-model/DocModel.schema"
-import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 import type { FingerprintSource, ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
 
@@ -117,7 +118,7 @@ export interface DocExtractorShape {
 export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I.id("DocExtractor")) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
-const hashVersion = "docs-model/5"
+const hashVersion = "docs-model/6"
 
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
@@ -157,6 +158,7 @@ interface ReadModule {
   readonly file: string
   readonly moduleName: string
   readonly packageName: string
+  readonly public: boolean
   readonly hash: string
   readonly parts: ModuleParts
   readonly apis: ReadonlyArray<DocApi.Encoded>
@@ -247,6 +249,7 @@ const readPackage = (input: {
         file,
         moduleName: named.moduleName,
         packageName: pkg.name,
+        public: named.exported,
         hash,
         parts: unreadModule(file),
         apis: [],
@@ -269,6 +272,7 @@ const readPackage = (input: {
           file,
           moduleName: named.moduleName,
           packageName: pkg.name,
+          public: named.exported,
           hash,
           parts: reading.module,
           apis: reading.apis,
@@ -368,6 +372,7 @@ const modelOf = (input: {
       id: `module:${module.moduleName}`,
       moduleName: module.moduleName,
       packageName: module.packageName,
+      ...(module.public ? { public: true } : {}),
       file: module.file,
       hash: module.hash,
       ...O.getOrElse(A.get(parts, index), () => module.parts),

@@ -1186,6 +1186,54 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
   })
 }
 
+const namespaceOf = (input: { readonly all: ReadonlyArray<Node>; readonly module: string }): ReadonlyArray<string> =>
+  A.flatMap(input.all, (node) =>
+    node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === input.module
+      ? A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
+          specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
+        )
+      : []
+  )
+
+const qualifiedType = (annotation: unknown): ReadonlyArray<string> =>
+  isNode(annotation) && isNode(annotation["typeAnnotation"]) && annotation["typeAnnotation"].type === "TSTypeReference"
+    ? queryPath(annotation["typeAnnotation"]["typeName"])
+    : []
+
+/**
+ * The plain named functions which take Effect UI's HTML builder first and return rendered view content.
+ *
+ * @category getters
+ */
+export const htmlViewHelperOffsets = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const html = namespaceOf({ all, module: "effect/ui/html/Html" })
+  const view = namespaceOf({ all, module: "effect/ui/View" })
+  if (A.isReadonlyArrayEmpty(html) || A.isReadonlyArrayEmpty(view)) return []
+  return A.flatMap(all, (node) => {
+    const fn =
+      node.type === "FunctionDeclaration"
+        ? node
+        : node.type === "VariableDeclarator"
+          ? unwrapped(node["init"])
+          : O.none()
+    if (!isFunction(fn)) return []
+    return O.match(A.head(valuesOf(fn)), {
+      onNone: () => [],
+      onSome: (first) => {
+        const [inputNamespace, inputType] = qualifiedType(first["typeAnnotation"])
+        const [outputNamespace, outputType] = qualifiedType(fn["returnType"])
+        return inputType === "H" &&
+          A.contains(html, inputNamespace) &&
+          outputType === "Content" &&
+          A.contains(view, outputNamespace)
+          ? [node.start]
+          : []
+      }
+    })
+  })
+}
+
 /** The classes a module's own statement declares: `class X {}`, exported or not, and `const X = class {}`. */
 const classesAt = (statement: Node): ReadonlyArray<Node> => {
   const declared =

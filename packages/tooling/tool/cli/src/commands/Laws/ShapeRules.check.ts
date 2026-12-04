@@ -32,6 +32,7 @@ import {
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
+  htmlViewHelperOffsets,
   innerNotDual,
   namedStructs,
   plainHelpersNotDual,
@@ -271,14 +272,18 @@ export const dualPlainSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> =>
-    A.dedupe([
-      ...plainHelpersNotDual(program),
-      ...staticsNotDual(program),
-      ...typesNotDual(program),
-      ...innerNotDual(program)
-    ])
-  ),
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => {
+    const views = htmlViewHelperOffsets(program)
+    return A.filter(
+      A.dedupe([
+        ...plainHelpersNotDual(program),
+        ...staticsNotDual(program),
+        ...typesNotDual(program),
+        ...innerNotDual(program)
+      ]),
+      (offset) => !A.contains(views, offset)
+    )
+  }),
   exceptions: []
 }
 
