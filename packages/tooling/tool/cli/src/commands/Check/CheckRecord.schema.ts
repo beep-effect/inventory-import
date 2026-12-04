@@ -28,7 +28,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { CheckTier } from "./CheckTier.schema.ts"
+import { CheckTier, RootRun } from "./CheckTier.schema.ts"
 import { Width, widthText } from "./HostBudget.schema.ts"
 
 /** A count of zero or more. */
@@ -184,6 +184,7 @@ export const RunKind = LiteralKit([
   "Packages",
   "Types",
   "Proofs",
+  "Root",
   "Command",
   "Push",
   "PushStep"
@@ -197,7 +198,17 @@ export declare namespace RunKind {
    *
    * @category models
    */
-  export type Encoded = "Tier" | "Changed" | "Laws" | "Packages" | "Types" | "Proofs" | "Command" | "Push" | "PushStep"
+  export type Encoded =
+    | "Tier"
+    | "Changed"
+    | "Laws"
+    | "Packages"
+    | "Types"
+    | "Proofs"
+    | "Root"
+    | "Command"
+    | "Push"
+    | "PushStep"
 }
 
 /**
@@ -206,7 +217,8 @@ export declare namespace RunKind {
  * **Details**
  *
  * What a recorded run ran: a tier of the check (`bun run check` is `loop`), `check changed`, `check laws`, `check
- * packages`, `check types`, `check proofs`, a command given to `check run`, a whole push, or one step of one.
+ * packages`, `check types`, `check proofs`, one of the root's test, lint and build (`check tests`, `check lint`,
+ * `check build`), a command given to `check run`, a whole push, or one step of one.
  *
  * @category models
  */
@@ -222,6 +234,7 @@ export const RunSubject = S.TaggedUnion({
   Packages: {},
   Types: {},
   Proofs: { nightly: S.Boolean.pipe(S.annotateKey({ description: "Whether the nightly proofs ran" })) },
+  Root: { run: RootRun.pipe(S.annotateKey({ description: "Which of the root's test, lint and build ran" })) },
   Command: {
     words: S.Array(S.String).pipe(S.annotateKey({ description: "check run -- <command>, as it was given" }))
   },
@@ -376,6 +389,28 @@ export declare namespace RunSubject {
     }
   }
   /**
+   * The `Root` case of `RunSubject`.
+   *
+   * @category models
+   */
+  export type Root = Extract<RunSubject, { readonly _tag: "Root" }>
+  /**
+   * The written form of the `Root` case of `RunSubject`.
+   *
+   * @category models
+   */
+  export namespace Root {
+    /**
+     * The `Root` case of `RunSubject` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Root"
+      readonly run: RootRun.Encoded
+    }
+  }
+  /**
    * The `Command` case of `RunSubject`.
    *
    * @category models
@@ -460,6 +495,7 @@ export declare namespace RunSubject {
     | Packages.Encoded
     | Types.Encoded
     | Proofs.Encoded
+    | Root.Encoded
     | Command.Encoded
     | Push.Encoded
     | PushStep.Encoded
@@ -1565,6 +1601,7 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
     Packages: () => `Recorded ${started.id}`,
     Types: () => `Recorded ${started.id}`,
     Proofs: () => `Recorded ${started.id}`,
+    Root: () => `Recorded ${started.id}`,
     Command: () => `Recorded ${started.id}`,
     Push: ({ destination }) => `RECORD push ${destination} (${started.id})`,
     PushStep: ({ step }) => `RECORD ${step} (${started.id})`

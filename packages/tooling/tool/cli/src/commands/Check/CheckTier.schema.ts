@@ -62,6 +62,55 @@ export const tierTasks = CheckTier.match({
 })
 
 /**
+ * What the root's test, lint and build run through the check's runner
+ *
+ * **Details**
+ *
+ * `tests` is `bun run test` (`check tests`), `lint` is `bun run lint` (`check lint`) and `build` is `bun run build`
+ * (`check build`). Each keeps the tasks its line gave turbo, and takes the host's widths as every run of the check's
+ * runner does.
+ *
+ * @category models
+ */
+// literal-case: typed on the command line (`beep check tests|lint|build`, the root package.json's test, lint and build)
+export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
+  $I.annotate("RootRun", { description: "What the root's test, lint and build run through the check's runner" })
+)
+
+/**
+ * The decoded value of `RootRun`.
+ *
+ * @category models
+ */
+export type RootRun = typeof RootRun.Type
+
+/**
+ * `RootRun` as it is written.
+ *
+ * @category models
+ */
+export declare namespace RootRun {
+  export type Encoded = "tests" | "lint" | "build"
+}
+
+/**
+ * The tasks a root line gives turbo, in the order its line gave them
+ *
+ * **Details**
+ *
+ * `tests` gives the fast tests, the models' proofs, Verify's search, the slow tests and the live test; `lint` gives
+ * every package's lint and the module-cycles law; `build` gives the production build. Nothing is checked less than
+ * when each line called turbo itself.
+ *
+ * @category getters
+ */
+export const rootRunTasks = RootRun.match({
+  tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
+  lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check"],
+  build: (): ReadonlyArray<string> => ["build"]
+})
+
+/**
  * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as
  * `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
  * `bun run beep check proofs --nightly` ran them.

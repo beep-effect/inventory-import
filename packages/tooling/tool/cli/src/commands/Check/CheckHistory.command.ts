@@ -154,7 +154,7 @@ export const checkHistoryCommand = Command.make(
     since: Flag.Date("since").pipe(Flag.withDescription("Only runs started at or after this time"), Flag.optional),
     kind: Flag.Literals("kind", RunKinds.literals).pipe(
       Flag.withDescription(
-        "Only runs of this kind: Tier, Changed, Laws, Packages, Types, Proofs, Command, Push or PushStep"
+        "Only runs of this kind: Tier, Changed, Laws, Packages, Types, Proofs, Root, Command, Push or PushStep"
       ),
       Flag.optional
     ),
