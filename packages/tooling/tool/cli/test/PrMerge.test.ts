@@ -25,6 +25,7 @@ const MAIN_A = sha("a")
 const MAIN_B = sha("b")
 const MAIN_C = sha("c")
 const HEAD = sha("d")
+const MERGE_COMMIT = sha("e")
 
 const passing = (name: string) => CiJob.make({ name, state: "Passed" })
 const red = (name: string) => CiJob.make({ name, state: "Red" })
@@ -43,13 +44,14 @@ interface World {
   readonly mainRun: MainRun
   readonly runs: ReadonlyArray<PrRun>
   readonly recheck: RecheckOutcome
+  readonly mergeCommit?: O.Option<string>
 }
 
 const passed = RecheckOutcome.cases.Passed.make({})
 
 /** What the gate did in a world: what it answered or refused, and what it merged, checked and waited for. */
 interface Seen {
-  readonly merged: boolean
+  readonly accepted: boolean
   readonly said: string
   readonly merges: ReadonlyArray<string>
   readonly rechecks: ReadonlyArray<string>
@@ -72,8 +74,8 @@ const gate = Effect.fn("gate")(function* (run: {
       Effect.map((n) => O.getOrThrow(O.orElse(A.get(answers.list, n), () => A.last(answers.list))))
     )
   const answer = yield* mergeThroughGate({ number: world.target.number, wait, head: run.head }).pipe(
-    Effect.map((said) => ({ merged: true, said })),
-    Effect.catchTag("RepoError", (error) => Effect.succeed({ merged: false, said: error.message })),
+    Effect.map((said) => ({ accepted: true, said })),
+    Effect.catchTag("RepoError", (error) => Effect.succeed({ accepted: false, said: error.message })),
     Effect.provideService(
       MergeGitHub,
       MergeGitHub.of({
@@ -81,7 +83,11 @@ const gate = Effect.fn("gate")(function* (run: {
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
         mainRun: Effect.succeed(world.mainRun),
         watch: Effect.fn("watch")(() => Ref.update(watched, (n) => n + 1)),
-        merge: Effect.fn("merge")(({ number, head }) => Ref.update(merged, A.append(`#${number} at ${head}`)))
+        merge: Effect.fn("merge")(({ number, head }) =>
+          Ref.update(merged, A.append(`#${number} at ${head}`)).pipe(
+            Effect.as(O.getOrElse(O.fromUndefinedOr(world.mergeCommit), () => O.some(MERGE_COMMIT)))
+          )
+        )
       })
     ),
     Effect.provideService(
@@ -117,9 +123,33 @@ describe("the merge gate", () => {
         wait: false,
         head: O.none()
       })
-      expect(seen.merged).toBe(true)
+      expect(seen.accepted).toBe(true)
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
       expect(seen.rechecks).toEqual([])
+      expect(seen.said).toBe("pr merge: #452 merged at eeeeeeee.")
+    })
+  )
+
+  it.effect(
+    "reports an open pull request after GitHub accepts its merge request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          mergeCommit: O.none()
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
+      expect(seen.accepted).toBe(true)
+      expect(seen.said).toBe(
+        "pr merge: Submitted #452 at head dddddddd. GitHub still shows it open. Check the merge queue for the result."
+      )
     })
   )
 
@@ -139,7 +169,7 @@ describe("the merge gate", () => {
         wait: false,
         head: O.none()
       })
-      expect(seen.merged).toBe(false)
+      expect(seen.accepted).toBe(false)
       expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
       expect(seen.merges).toEqual([])
       expect(seen.said).toContain("fails the check here")
@@ -199,7 +229,7 @@ describe("the merge gate", () => {
         head: O.none()
       })
       expect(seen.rechecks).toEqual([`none to ${MAIN_A}`])
-      expect(seen.merged).toBe(true)
+      expect(seen.accepted).toBe(true)
     })
   )
 
@@ -217,7 +247,7 @@ describe("the merge gate", () => {
         wait: false,
         head: O.none()
       })
-      expect(seen.merged).toBe(false)
+      expect(seen.accepted).toBe(false)
       expect(seen.said).toContain("bun.lock")
     })
   )
@@ -242,7 +272,7 @@ describe("the merge gate", () => {
         wait: false,
         head: O.none()
       })
-      expect(seen.merged).toBe(false)
+      expect(seen.accepted).toBe(false)
       expect(seen.said).toContain('"Two reviewers on one draft"')
       expect(seen.rechecks).toEqual([])
     })
@@ -264,7 +294,7 @@ describe("the merge gate", () => {
         recheck: passed
       }
       const stopped = yield* gate({ world, wait: false, head: O.none() })
-      expect(stopped.merged).toBe(false)
+      expect(stopped.accepted).toBe(false)
       expect(stopped.said).toContain("--wait")
       const waited = yield* gate({ world, wait: true, head: O.none() })
       expect(waited.watches).toBe(1)
@@ -279,7 +309,7 @@ describe("the merge gate", () => {
       const redMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: [...required, red(fold)] })
       const world = { target: target(), mains: [MAIN_A], mainRun: redMain, runs: [passedOn(MAIN_A)], recheck: passed }
       const refused = yield* gate({ world, wait: false, head: O.none() })
-      expect(refused.merged).toBe(false)
+      expect(refused.accepted).toBe(false)
       expect(refused.said).toContain("main is red")
       const mends = yield* gate({
         world: { ...world, target: target(`Fixes the fold.\nMends main: ${fold}\n`) },

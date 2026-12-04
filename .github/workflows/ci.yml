@@ -15,11 +15,12 @@ on:
 permissions:
   contents: read
 
-# A pull request's new push cancels its run in progress. A push to main or a release branch does not cancel the run in
-# progress, though GitHub still keeps only the newest of the runs waiting in the group: the bans' ledgers are compared
-# with the last push whose run passed, so a run skipped that way is checked by the next.
+# A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
+# replace pending CI runs. Release branches and merge groups retain their per-ref groups.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: >-
+    ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+    format('ci-main-push-{0}', github.run_id) || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -190,11 +191,11 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # On a push, the ledgers are compared with the last commit pushed to this branch whose run passed, so a number
-      # raised in a push whose run was cancelled, failed or skipped is seen all the same. Only push runs count: a
+      # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
+      # still seen. A newer main run can finish first, so a candidate must give a base older than HEAD. Only pushes count: a
       # pull request's run reports its own head branch, which a fork may call main. Each candidate is taken only when
       # it is fetched, holds every ledger (and defaults' baseline) and HEAD holds it, so a force push, a commit only under refs/pull or one from
-      # before the ledgers never stops every later run or weakens it: on main, the last passing push, then the push's
+      # before the ledgers never stops every later run or weakens it: on main, recent passing pushes, then the push's
       # `before`; on a release branch, the last passing push. A candidate fetched but not in HEAD's history (a force
       # push) gives way to its merge base with HEAD, when that holds the ledgers. With none, no base is named and the
       # laws take their own default. A `gh` that fails (an outage, a rate limit) is warned about, not fatal.

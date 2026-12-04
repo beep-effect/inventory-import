@@ -22,13 +22,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedNote, maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
+import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
 import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
@@ -92,6 +94,27 @@ const tier: {
 )
 
 describe("a staged file's notes", () => {
+  it("keeps a note at the limit and shortens longer warnings without splitting a character", () => {
+    const fits = Str.repeat(maxStagedNoteMessageLength)("x")
+    const prefix = Str.repeat(maxStagedNoteMessageLength - 2)("x")
+    const long = Str.repeat(maxStagedNoteMessageLength - 1)("x")
+    const out = stageTable({
+      table: SpreadsheetTable.make({
+        fileName: "items.csv",
+        kind: "Csv",
+        format: CsvFormat.make({ delimiter: ",", encoding: "utf-8" }),
+        headerRowNumber: 1,
+        columns: [Column.make({ index: 0, letter: "A", header: "SKU", label: "SKU" })],
+        rows: [Row.make({ rowNumber: 2, cells: [Cell.make({ text: "BRK-040", type: "Text" })] })],
+        notes: A.map([fits, `${long} exactly over`, `${prefix}📦 and more`], (message) =>
+          Note.make({ kind: "DuplicateHeader", level: "Warning", message, rows: [1] })
+        )
+      })
+    })
+    expect(A.map(out.notes, (note) => note.message)).toEqual([fits, `${long}…`, `${prefix}…`])
+    expect(A.map(out.notes, (note) => note.rows)).toEqual([[1], [1], [1]])
+  })
+
   it.prop(
     "are all kept when they fit, else the warnings, the layout notes and the number-format notes in that order",
     [

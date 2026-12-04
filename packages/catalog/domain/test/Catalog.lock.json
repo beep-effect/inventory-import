@@ -596,7 +596,7 @@
       },
       "UndoRowStep.AnUndoStopsWhereTheHistoryWasLetGo": {
         "kind": "transition",
-        "source": "({ before }) =>\n        !RowState.guards.Decided(before.row) || before.row.under.change !== -1"
+        "source": "({ before }) =>\n  !RowState.guards.Decided(before.row) || before.row.under.change >= 0"
       },
       "UndoGroup.AGroupsUndoIsOfAGroupOfTheImportItNames": {
         "kind": "transition",
