@@ -1537,6 +1537,7 @@ export const liveReview = (input: {
   })
 
   interface PressOptions {
+    readonly shown: ReturnType<typeof look>
     readonly action: Action
     readonly how: How
   }
@@ -1546,8 +1547,7 @@ export const liveReview = (input: {
     (actor: Actor, options: PressOptions): Effect.Effect<Pressed>
   } = dual(
     2,
-    Effect.fnUntraced(function* (actor: Actor, { action, how }: PressOptions): Effect.fn.Return<Pressed, never> {
-      const shown = look()
+    Effect.fnUntraced(function* (actor: Actor, { action, how, shown }: PressOptions): Effect.fn.Return<Pressed, never> {
       const person = personOf(actor)
       const step = `press-${presses}`
       presses += 1
@@ -2134,11 +2134,13 @@ export const walk: {
     for (const pick of picks) {
       const actor = people === "Two" && pick >= 500_000 ? ana : dana
       const following = people === "Two" && last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
-      const press = pressFor(pick, live.history(actor), live.look().views, following ? last.rows : [])
+      const shown = live.look()
+      const press = pressFor(pick, live.history(actor), shown.views, following ? last.rows : [])
       yield* O.match(press, {
         onNone: () => Effect.void,
         onSome: Effect.fnUntraced(function* (selected): Effect.fn.Return<void, never> {
           const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
+            shown,
             action: selected,
             how: howFor(pick, people)
           })

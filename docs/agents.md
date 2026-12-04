@@ -46,6 +46,24 @@ one you can run yourself, to put open decisions to him as questions.
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
 
+## Review a package’s documentation
+
+Run `bun run beep docs stale --package <package>` to see which documented exports have changed since their
+blocks were written or reviewed. This command reads source and Git history without calling a model. Omit
+`--package` to inspect the whole workspace. For a newly added package, initialize its export fingerprints with
+`bun run beep docs stale --seed --package <package>`.
+
+To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
+`bun run beep docs loop <package>` on the workstation with its Claude Code and Codex subscriptions. The
+documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate Opus
+session verifies each finding against the source. Codex writes replacements for confirmed excerpts. Hazard
+comments and **Gotchas** sections stay protected.
+
+The command checks the changes and opens one pull request for the package with the findings and their verdicts.
+It records the reviewed fingerprints alongside the edits. Run the same command again to check for fresh work.
+When the reviewed code and comments are unchanged, it prints that there is nothing to review and makes no
+model calls.
+
 ## Sub-agents
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.

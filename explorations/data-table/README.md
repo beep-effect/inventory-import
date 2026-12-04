@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: slice 1 of the experiment (the port copied whole and pruned to the table's core, the adapter, a plain table derived from a scratch paged query over StoredItem, seen on the scratch screen); the brief stays a draft until the five slices are done.
+next: slice 2 of the experiment, "Asked" (TableQuery, TableView and the interpreter's filter and ordering; sorting on several columns, a filter from a column's menu, chips joined by and/or, the search box), which first asks where blanks sort and how text is collated; the brief stays a draft until the five slices are done.
 ---
 
 # Data table
@@ -51,8 +51,8 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 ## What is decided
 
-Twenty-two answers on 2026-12-04, in six rounds, each a file in `decisions/` (two, which a person sees directly, in
-the root's `decisions/`):
+Twenty-six answers on 2026-12-04, in seven rounds, each a file in `decisions/` (four, which a person sees directly,
+in the root's `decisions/`):
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
 - The experiment carries the table's core of the port only; Foundry's wire is no longer a constraint.
@@ -74,6 +74,10 @@ the root's `decisions/`):
 - Integer is a safe integer held as a number; a row's primary key and title property are said in the adapter's
   options; the calendar day's brand stays local to the experiment; a value type's identity is checked at run time,
   with a test that a kit has no problems.
+- Only a property override's cell reads the rest of its row; a value nested in a list or a group keeps its value
+  type's identity and its column is reported, not drawn.
+- A calendar day reads as written, year-month-day; a fixed set of codes reads in its owner's words, and as stored
+  where the owner gives none.
 
 ## Open questions
 
@@ -110,3 +114,7 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
 - 2026-12-04: slice 1 started. The port pruned from 67,756 lines to 10,865; a scratch paged query serves the Ready
   rows of both sample files (155 and 25). Three designs of the typed layer were written, judged by three lenses
   and made one; four questions it raised were answered in a sixth round.
+- 2026-12-04: slice 1, "Derived", built: the adapter derives the port's object type from a row's schema or a paged
+  query and refuses by name what it cannot type; a kit, a resolution at three levels and a table of named columns;
+  primitives in the house style. The real `StoredItem` derives with stocking left out by name, and both samples
+  draw on the scratch screen (155 and 25 rows). Three reviewers' findings fixed; a seventh round answered.
