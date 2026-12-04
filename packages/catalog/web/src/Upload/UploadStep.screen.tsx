@@ -87,7 +87,8 @@ export function UploadStep(props: UploadStepProps) {
   const busy = UploadState.isBusy(state)
 
   // Keeps the file until the upload ends: arrived or cancelled, nothing is left to continue; a file that cannot be
-  // staged (its own problem) is not worth reading again; a save that failed (the network) can be continued.
+  // staged (its own problem) or a save the server refused for good is not worth sending again; a save that failed
+  // (the network, a server error) can be continued.
   const { keepFile, save, clear } = progress
   const send = (file: File) => {
     keepFile(file)
@@ -110,6 +111,8 @@ export function UploadStep(props: UploadStepProps) {
           Arrived: () => clear(),
           Cancelled: () => clear(),
           Refused: () => clear(),
+          // Refused for good by the server: Continue would only be refused again.
+          Rejected: () => clear(),
           Failed: ({ step }) => {
             if (UploadFailureStep.is.Read(step)) clear()
           },

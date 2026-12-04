@@ -59,7 +59,7 @@
     "sonner": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-0346630",
+    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@tanstack/react-form": "1.33.6",

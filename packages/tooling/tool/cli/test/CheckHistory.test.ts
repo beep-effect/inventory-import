@@ -44,9 +44,11 @@ import {
   RunSubject,
   TurboCounts,
   TurboNote,
-  historyRuns
+  historyRuns,
+  recordWidthOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
+import { Width } from "../src/commands/Check/HostBudget.schema.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -133,6 +135,7 @@ const endedLine = (run: {
   readonly outcome?: RunOutcome
   readonly cpuSeconds?: number
   readonly memory?: MemoryUsage
+  readonly turbo?: ReadonlyArray<TurboNote>
 }) =>
   CheckRecordLine.cases.Ended.make({
     v: 1,
@@ -152,7 +155,7 @@ const endedLine = (run: {
       })
     ),
     besideMost: 1,
-    turbo: [note]
+    turbo: run.turbo ?? [note]
   })
 
 /** A filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
@@ -236,6 +239,44 @@ describe("check history's table", () => {
     )
     expect(lines[2]).toMatch(/passed$/)
     expect(lines).toHaveLength(3)
+  })
+
+  it("says a ceiling as a maximum, and a run alone whose part its own turbo runs split as such", () => {
+    const noted = (widths: { readonly turbo: Width; readonly vitest: Width }) =>
+      TurboNote.make({
+        words: ["check"],
+        turbo: O.some(recordWidthOf(widths.turbo)),
+        vitest: O.some(recordWidthOf(widths.vitest)),
+        runs: O.none(),
+        counts: O.none()
+      })
+    const runs = runsOf([
+      startedLine({ id: "a-1", minute: 0 }),
+      endedLine({
+        id: "a-1",
+        minute: 5,
+        turbo: [
+          noted({
+            turbo: Width.cases.Ceiling.make({ variable: "BEEP_TURBO_CEILING", count: 10 }),
+            vitest: Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })
+          })
+        ]
+      }),
+      startedLine({ id: "b-1", minute: 10 }),
+      endedLine({
+        id: "b-1",
+        minute: 15,
+        turbo: [
+          noted({
+            turbo: Width.cases.Shared.make({ count: 3, runs: 1, lanes: 2 }),
+            vitest: Width.cases.Shared.make({ count: 2, runs: 3 })
+          })
+        ]
+      })
+    ])
+    const table = A.join(historyTable({ runs, all: runs, now: at(60), zone: DateTime.zoneMakeOffset(0) }), "\n")
+    expect(table).toMatch(/turbo 3 \(alone on the host, split between 2 turbo runs\), vitest 2 \(shared by 3\) /)
+    expect(table).toMatch(/turbo at most 10 \(BEEP_TURBO_CEILING\), vitest at most 1 \(BEEP_VITEST_CEILING\) /)
   })
 
   it("says not measured in words, never a zero, and gives the reason under the table", () => {

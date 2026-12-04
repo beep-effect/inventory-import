@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -32,16 +33,17 @@ import {
 } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
-import { Width, WidthText, callerConcurrency } from "../Check/HostBudget.schema.ts"
+import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
+import type { HostBudget } from "../Check/HostBudget.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
-import { prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
+import { asPush, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 
 type PrePushError = RepoError | Config.ConfigError | PlatformError.PlatformError
 type Process = ChildProcessSpawner.ChildProcessSpawner
 type CheckoutServices = Process | FileSystem.FileSystem
-type PrePushServices = CheckoutServices | Path.Path | Repo
+type PrePushServices = CheckoutServices | Path.Path | Repo | HostBudget
 
 interface PushRow {
   readonly head: string
@@ -208,14 +210,20 @@ const newCounts = Effect.fnUntraced(function* (input: {
   )
 })
 
-/** A step's widths as the hook gives them: turbo's from the step's own `--concurrency`, vitest's from its variable. */
+/**
+ * A step's widths as the hook gives them: its ceilings, the most its turbo run may use. The step's runner chooses
+ * within them and records nothing of its own inside the push, so the record keeps what the hook allowed.
+ */
 const stepNote = (input: { readonly step: PrePushStep; readonly counts: O.Option<TurboCounts> }): TurboNote => {
-  const { step } = input
+  const ceilings = O.fromNullishOr(input.step.ceilings)
   return TurboNote.make({
-    words: noteWords(step.args),
-    turbo: O.map(callerConcurrency(step.args), (text) => recordWidthOf(Width.cases.Caller.make({ text }))),
-    vitest: O.map(O.flatMap(O.fromNullishOr(step.env?.["VITEST_MAX_WORKERS"]), S.decodeOption(WidthText)), (text) =>
-      recordWidthOf(Width.cases.Environment.make({ variable: "VITEST_MAX_WORKERS", text }))
+    words: noteWords(input.step.args),
+    turbo: O.map(ceilings, (each) =>
+      recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.turboCeiling, count: each.turbo }))
+    ),
+    vitest: O.map(
+      O.flatMap(ceilings, (each) => each.vitest),
+      (count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count }))
     ),
     runs: O.none(),
     counts: input.counts
@@ -302,6 +310,48 @@ const diagnostic = ({ cwd, output }: { readonly cwd: string; readonly output: st
   )
 }
 
+/**
+ * What the draft path says of a step that failed on the prospective merge, once it has run on untouched main: its
+ * receipt when it exited 1 on both with the same diagnostic from the check's runner, and a refusal naming the step
+ * otherwise.
+ *
+ * **Details**
+ *
+ * A refusal comes from a different exit, a different diagnostic, none to compare, or a step that is not `draftable`:
+ * one a draft refused before its turbo run went through the check's runner is refused still.
+ *
+ * @category programs
+ */
+export const draftVerdict = (input: {
+  readonly step: PrePushStep
+  readonly base: string
+  readonly merged: { readonly cwd: string; readonly result: PrePushProcessResult }
+  readonly main: { readonly cwd: string; readonly result: PrePushProcessResult }
+}): Result.Result<string, RepoError> => {
+  const { step, base, merged, main } = input
+  const mergedDiagnostic = diagnostic({ cwd: merged.cwd, output: merged.result.stderr })
+  const baseDiagnostic = diagnostic({ cwd: main.cwd, output: main.result.stderr })
+  if (
+    step.draftable !== true ||
+    merged.result.code !== 1 ||
+    main.result.code !== merged.result.code ||
+    !Str.isNonEmpty(mergedDiagnostic) ||
+    baseDiagnostic !== mergedDiagnostic
+  )
+    return Result.fail(
+      RepoError.make({
+        path: step.name,
+        message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
+      })
+    )
+  return Result.succeed(`- ${step.name} exited ${merged.result.code} on both the prospective merge and untouched main. Each reported:
+
+${A.join(
+  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
+  "\n"
+)}`)
+}
+
 const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly cwd: string
   readonly root: string
@@ -348,24 +398,9 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
       readonly result: PrePushProcessResult
     }): Effect.fn.Return<string, PrePushError, CheckoutServices> {
       const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main" }))
-      const mergedDiagnostic = diagnostic({ cwd, output: result.stderr })
-      const baseDiagnostic = diagnostic({ cwd: baseline, output: control.stderr })
-      if (
-        result.code !== 1 ||
-        control.code !== result.code ||
-        !Str.isNonEmpty(mergedDiagnostic) ||
-        baseDiagnostic !== mergedDiagnostic
+      return yield* Effect.fromResult(
+        draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control } })
       )
-        return yield* RepoError.make({
-          path: step.name,
-          message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
-        })
-      return `- ${step.name} exited ${result.code} on both the prospective merge and untouched main. Each reported:
-
-${A.join(
-  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
-  "\n"
-)}`
     }),
     { concurrency: 1 }
   )
@@ -534,6 +569,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
       message: "A draft request must update exactly its named feature branch."
     })
   if (!A.isReadonlyArrayNonEmpty(heads)) return
+  // The push is one check run among the host's for its whole life, every step counted as it.
   yield* Effect.scoped(
     Effect.gen(function* () {
       const base = yield* prePushBase({ cwd: repo.root, remote })
@@ -553,7 +589,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
           ),
         { concurrency: 1, discard: true }
       )
-    })
+    }).pipe(asPush)
   )
 })
 
@@ -575,6 +611,6 @@ export const preflight = Effect.fn("PrePush.preflight")(function* ({
       const head = yield* gitAt(repo.root)(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`])
       const base = yield* prePushBase({ cwd: repo.root, remote })
       yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight" })
-    })
+    }).pipe(asPush)
   )
 })
