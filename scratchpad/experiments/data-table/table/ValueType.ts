@@ -1,0 +1,208 @@
+/**
+ * Value types: a domain value (a cost, a SKU, a day) said once by the package that owns its schema, and the table of
+ * them the adapter and a kit read.
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+
+import { $ScratchpadId } from "@beep/identity/packages"
+
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import type { AdmittedValue } from "../core/Value/Value.behavior.ts"
+import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+
+const $I = $ScratchpadId.create("experiments/data-table/table/ValueType")
+
+/**
+ * Refuses `any`: `S.Any` would satisfy every tag, and its cell could read anything.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type NotAny<A> = 0 extends 1 & A ? "a value type's schema cannot be any" : unknown
+
+/**
+ * What an owner says of its value type besides the schema: the data type it rests on, and how it is written.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface ValueTypeOptions<T extends PropertyTypeKind> {
+  readonly dataType: T
+  readonly format?: ValueFormat
+}
+
+const decodeIdentity = S.decodeOption(ValueTypeApiName)
+
+/**
+ * A named value type: a schema, the data type it rests on, and its identity, read from the schema's `identifier`
+ * annotation. `A extends AdmittedValue[T]` keeps the floor honest: a SKU may rest on `String`, never on `Integer`.
+ *
+ * **Gotchas**
+ *
+ * A bare `S.brand` leaves no identifier in the AST, so a branded schema becomes a value type only through an
+ * identifier. A schema with none gives `identity: None`: {@link ValueTypes} lists it as `Unidentified`, and it never
+ * matches a field.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ValueType<A, T extends PropertyTypeKind> {
+  readonly #valueType = "ValueType"
+  readonly identity: O.Option<ValueTypeApiName>
+  readonly dataType: T
+  readonly schema: S.Schema<A>
+  readonly format: O.Option<ValueFormat>
+  private constructor(
+    identity: O.Option<ValueTypeApiName>,
+    dataType: T,
+    schema: S.Schema<A>,
+    format: O.Option<ValueFormat>
+  ) {
+    this.identity = identity
+    this.dataType = dataType
+    this.schema = schema
+    this.format = format
+  }
+
+  /** Whether a value is a `ValueType` made by {@link ValueType.of}. */
+  static readonly is = (input: unknown): input is ValueType<unknown, PropertyTypeKind> =>
+    P.isReadonlyObject(input) && #valueType in input
+
+  /** Names a value type: `ValueType.of(UnitCost, { dataType: "Decimal" })`, or in a pipe. */
+  static readonly of: {
+    <T extends PropertyTypeKind>(
+      options: ValueTypeOptions<T>
+    ): <A extends AdmittedValue[T]>(schema: S.Schema<A> & NotAny<A>) => ValueType<A, T>
+    <A extends AdmittedValue[T], T extends PropertyTypeKind>(
+      schema: S.Schema<A> & NotAny<A>,
+      options: ValueTypeOptions<T>
+    ): ValueType<A, T>
+  } = dual(
+    2,
+    <A extends AdmittedValue[T], T extends PropertyTypeKind>(
+      schema: S.Schema<A>,
+      options: ValueTypeOptions<T>
+    ): ValueType<A, T> =>
+      new ValueType(
+        O.flatMap(O.fromNullishOr(SchemaAST.resolveIdentifier(schema.ast)), decodeIdentity),
+        options.dataType,
+        schema,
+        O.fromUndefinedOr(options.format)
+      )
+  )
+}
+
+/**
+ * What {@link ValueTypes} could not take. A table of value types is tested to have none.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const ValueTypeProblem = S.TaggedUnion({
+  /** A value type whose schema has no identifier: it can never match a field. Give its schema an identifier. */
+  Unidentified: { dataType: PropertyTypeKind },
+  /** A second value type with an identity already taken: the first stays. Rename one of the two. */
+  DuplicateIdentity: { identity: ValueTypeApiName }
+}).pipe($I.annoteSchema("ValueTypeProblem", { description: "A value type the table of value types did not take." }))
+
+/**
+ * Runtime type of {@link ValueTypeProblem}.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type ValueTypeProblem = typeof ValueTypeProblem.Type
+
+/**
+ * Companion namespace for {@link ValueTypeProblem}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace ValueTypeProblem {
+  /**
+   * Encoded form of {@link ValueTypeProblem}.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = typeof ValueTypeProblem.Encoded
+}
+
+/**
+ * The value types a table knows, by identity, and the ones it refused. A plain value, composed and passed in:
+ * nothing is registered globally. The adapter matches a field's identifier against `known`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ValueTypes {
+  readonly #valueTypes = "ValueTypes"
+  readonly known: HashMap.HashMap<ValueTypeApiName, ValueType<unknown, PropertyTypeKind>>
+  readonly problems: ReadonlyArray<ValueTypeProblem>
+  private constructor(
+    known: HashMap.HashMap<ValueTypeApiName, ValueType<unknown, PropertyTypeKind>>,
+    problems: ReadonlyArray<ValueTypeProblem>
+  ) {
+    this.known = known
+    this.problems = problems
+  }
+
+  /** Whether a value is a `ValueTypes` made here. */
+  static readonly is = (input: unknown): input is ValueTypes => P.isReadonlyObject(input) && #valueTypes in input
+
+  /** No value types: every field is typed by its structure alone. */
+  static readonly empty: ValueTypes = new ValueTypes(HashMap.empty(), [])
+
+  // PROVISIONAL P4: the first identity wins. A second value type with the same identity, or one with no identity, is
+  // a problem and never replaces the first. A different answer (refuse at compile time, last wins) changes `add`.
+  /** Adds one value type; `taken` says whether it was added or listed as a problem. */
+  static readonly add: {
+    (
+      type: ValueType<unknown, PropertyTypeKind>
+    ): (self: ValueTypes) => { readonly valueTypes: ValueTypes; readonly taken: boolean }
+    (
+      self: ValueTypes,
+      type: ValueType<unknown, PropertyTypeKind>
+    ): { readonly valueTypes: ValueTypes; readonly taken: boolean }
+  } = dual(
+    2,
+    (
+      self: ValueTypes,
+      type: ValueType<unknown, PropertyTypeKind>
+    ): { readonly valueTypes: ValueTypes; readonly taken: boolean } =>
+      O.match(type.identity, {
+        onNone: () => ({
+          valueTypes: new ValueTypes(
+            self.known,
+            A.append(self.problems, ValueTypeProblem.cases.Unidentified.make({ dataType: type.dataType }))
+          ),
+          taken: false
+        }),
+        onSome: (identity) =>
+          HashMap.has(self.known, identity)
+            ? {
+                valueTypes: new ValueTypes(
+                  self.known,
+                  A.append(self.problems, ValueTypeProblem.cases.DuplicateIdentity.make({ identity }))
+                ),
+                taken: false
+              }
+            : { valueTypes: new ValueTypes(HashMap.set(self.known, identity, type), self.problems), taken: true }
+      })
+  )
+
+  /** The value types given, added in order: the first of an identity wins (P4). */
+  static readonly make = (types: ReadonlyArray<ValueType<unknown, PropertyTypeKind>>): ValueTypes =>
+    A.reduce(types, ValueTypes.empty, (acc, type) => ValueTypes.add(acc, type).valueTypes)
+}

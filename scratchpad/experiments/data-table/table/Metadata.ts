@@ -1,0 +1,259 @@
+/**
+ * A table's metadata: the port's `ObjectType` as data, and beside it the same properties typed by the row. This
+ * file holds the adapter half: from a row's struct schema, or from a paged query's row, to that metadata.
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+
+import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import { PropertyDefinition } from "../core/Property/Property.model.ts"
+import { classify } from "./Classify.rules.ts"
+import { defaultLabel } from "./Label.rules.ts"
+import { UntypedField } from "./UntypedField.schema.ts"
+import type { ValueTypes } from "./ValueType.ts"
+
+/**
+ * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symbol ? K : never }[keyof Row]
+
+/**
+ * The names a table may name: the row's string keys, less an Opaque class's `brand`. Written over the decoded row,
+ * not the schema's fields, so an unknown name's error lists the real names. A run-time row's are every string.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row>>
+
+/**
+ * The value a cell shows, absence removed: `Option<A>` gives `A`, `A | null | undefined` gives `A`.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type Present<V> = V extends O.Option<infer Inner> ? Inner : Exclude<V, null | undefined>
+
+/**
+ * The row left when some fields are left out by name.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type Without<Row, Omitted extends ColumnName<Row>> = [Omitted] extends [never] ? Row : Omit<Row, Omitted>
+
+/**
+ * A row of a table known only at run time: its values are raw, read through each property's guards.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface DynamicRow {
+  readonly [name: string]: unknown
+}
+
+/**
+ * One property as data: its name and the port's definition of it.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface PropertyDescription {
+  readonly name: string
+  readonly definition: PropertyDefinition
+}
+
+/**
+ * How a property's value is read from a row: as `Option<A>`, absence (a missing key, null, `None`) removed.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface PropertyReader<Row, A> extends PropertyDescription {
+  readonly get: (row: Row) => O.Option<A>
+}
+
+/**
+ * A property of a known row: its description, and its value typed by `Row[K]`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface Property<Row, K extends ColumnName<Row>> extends PropertyReader<Row, Present<Row[K]>> {
+  readonly name: K
+}
+
+// PROVISIONAL P3: primaryKey and titleProperty are required and typed by the row's names (less the omitted ones).
+// The port's ObjectType requires both; a different answer (optional, or read from the schema) changes this interface.
+/**
+ * What the adapter needs besides the row: the port's primary key and title property, and the fields left out.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface DeriveOptions<Row, Omitted extends ColumnName<Row>> {
+  readonly primaryKey: Exclude<ColumnName<Row>, Omitted>
+  readonly titleProperty: Exclude<ColumnName<Row>, Omitted>
+  /** Fields left out by name (decision refuse-naming-the-field): they are never read and never refused. */
+  readonly omit?: ReadonlyArray<Omitted>
+}
+
+type Derived<Row> = Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
+
+const refuse = <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row> =>
+  Result.fail(A.of(UntypedField.make({ path, reason })))
+
+const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
+
+/**
+ * Table metadata: the port's `ObjectType` (data), and beside it the same properties typed by the row, so a column
+ * the row does not have is a compile error. `Property.get` takes `Row`, so `Metadata<Row>` is invariant in `Row`:
+ * one row's metadata is never another row's. Made only by its static constructors.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Metadata<Row> {
+  readonly #metadata = "Metadata"
+  readonly objectType: ObjectType
+  readonly properties: { readonly [K in ColumnName<Row>]: Property<Row, K> }
+  /** The same properties in the object type's order, read with their values as `unknown`. */
+  readonly ordered: ReadonlyArray<PropertyReader<Row, unknown>>
+  private constructor(
+    objectType: ObjectType,
+    properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
+    ordered: ReadonlyArray<PropertyReader<Row, unknown>>
+  ) {
+    this.objectType = objectType
+    this.properties = properties
+    this.ordered = ordered
+  }
+
+  /** Whether a value is a `Metadata` made here. */
+  static readonly is = (input: unknown): input is Metadata<unknown> => P.isReadonlyObject(input) && #metadata in input
+
+  /**
+   * The one cast of the design. The properties are built from the `ObjectType`'s names, and each reads `row[name]`
+   * through `present`, so `Property<Row, K>.get` returns `Present<Row[K]>` exactly when the names are the row's own
+   * keys. The checker cannot see that link: `fromSchema` keeps it by reading the names from the same schema whose
+   * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn).
+   */
+  private static unsafeOf<Row>(objectType: ObjectType): Metadata<Row> {
+    const ordered = A.map(
+      R.toEntries(objectType.properties),
+      ([name, definition]): PropertyReader<Row, unknown> => ({
+        name,
+        definition,
+        get: (row) => present(P.hasProperty(row, name) ? row[name] : undefined)
+      })
+    )
+    const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
+    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered)
+  }
+
+  /**
+   * Derives a known row's metadata from its struct schema, on the decoded side. Returns the metadata of every field
+   * not left out, or every field it refused, by path. Never a guess. Data-first only: the options are typed by the
+   * row, so the row must be read first.
+   */
+  static fromSchema<
+    Sch extends S.Top & { readonly fields: S.Struct.Fields },
+    const Omitted extends ColumnName<Sch["Type"]> = never
+  >(
+    row: Sch,
+    valueTypes: ValueTypes,
+    options: DeriveOptions<Sch["Type"], Omitted>
+  ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
+    return Metadata.fromAst<Without<Sch["Type"], Omitted>>(row.ast, valueTypes, options)
+  }
+
+  /**
+   * Derives the metadata of a paged query's row: its `success` schema, read as {@link Metadata.fromSchema} reads a
+   * row. A query that is not paged does not compile; one with no `success` is refused `NotARow`.
+   */
+  static fromQuery<
+    Sch extends S.Top & { readonly fields: S.Struct.Fields },
+    const Omitted extends ColumnName<Sch["Type"]> = never
+  >(
+    query: { readonly definition: { readonly paged?: true; readonly success?: Sch } },
+    valueTypes: ValueTypes,
+    options: DeriveOptions<Sch["Type"], Omitted>
+  ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
+    const success = query.definition.success
+    return success === undefined
+      ? refuse([], { _tag: "NotARow" })
+      : Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
+  }
+
+  private static fromAst<Row>(
+    rowAst: SchemaAST.AST,
+    valueTypes: ValueTypes,
+    options: {
+      readonly primaryKey: string
+      readonly titleProperty: string
+      readonly omit?: ReadonlyArray<string>
+    }
+  ): Derived<Row> {
+    const ast = SchemaAST.toType(rowAst)
+    if (!SchemaAST.isObjects(ast)) {
+      return refuse([], { _tag: "NotARow" })
+    }
+    const omitted: ReadonlyArray<string> = options.omit ?? []
+    const results = A.flatMap(ast.propertySignatures, (signature) =>
+      P.isString(signature.name) && !A.contains(omitted, signature.name)
+        ? [
+            Result.map(classify(signature.type, valueTypes, [signature.name]), (classified) => {
+              const definition = PropertyDefinition.make({
+                dataType: classified.dataType,
+                valueTypeApiName: classified.valueType,
+                valueFormatting: classified.format,
+                presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
+                options: classified.options
+              })
+              return [PropertyApiName.make(String(signature.name)), definition] as const
+            })
+          ]
+        : []
+    )
+    const refused = A.flatten(A.getFailures(results))
+    if (A.isReadonlyArrayNonEmpty(refused)) {
+      return Result.fail(refused)
+    }
+    const properties = R.fromEntries(A.getSuccesses(results))
+    const apiName = SchemaAST.resolveIdentifier(ast) ?? "Row"
+    const primaryKey = PropertyApiName.make(options.primaryKey)
+    return pipe(
+      ObjectType.makeOption({
+        apiName: ObjectTypeApiName.make(apiName),
+        displayName: defaultLabel(apiName),
+        primaryKey,
+        titleProperty: PropertyApiName.make(options.titleProperty),
+        properties
+      }),
+      O.match({
+        // The names are typed by the row, so the only check left to fail is the primary key's type. Should a name
+        // reach here that the row does not declare, it is said as the row's, never guessed as a type.
+        onNone: () =>
+          O.match(R.get(properties, primaryKey), {
+            onNone: () => refuse<Row>([options.primaryKey], { _tag: "NotARow" }),
+            onSome: (definition) =>
+              refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
+          }),
+        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType))
+      })
+    )
+  }
+}
