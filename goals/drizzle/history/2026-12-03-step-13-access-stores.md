@@ -57,8 +57,12 @@ store of `access-host`, so it moved too. Nothing of the four stays hand-written.
 
 ## Not checked
 
-- The step's screen walk (the messy sample through Confirm, and a sign-in) on a fresh database: not run; the local
-  checks were stopped for hosted CI on Benjamin's compute instruction, and no dev server was started.
+- The step's screen walk runs on hosted CI only (Benjamin, by dialog: no local dev server). The Chromium journey
+  `journey two-reviewers` already starts from an empty database and signs Marcus in from his account menu; it gained
+  one step: after the reloads, Dana takes `items_messy.csv` from the first screen, the review must offer
+  "Import 155, skip 45", the confirm "Import 155 items", the Result "Imported items_messy.csv", and the Items screen
+  must count "155 items" (printed as `sampleItems` in the journey's JSON). Its outcome is in the pull request's
+  "Two reviewers on one draft" job.
 - The full `check:changed` after the last law fixes: stopped mid-run for the same reason; hosted CI runs it.
 - Anything on a deployed stage.
 

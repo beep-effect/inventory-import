@@ -10,6 +10,9 @@
  * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 135 was changed
  * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
  *
+ * Then Dana confirms the messy sample itself on the same fresh database, and the Items screen must count 155
+ * (goals/drizzle, step 13: the stores moved under it, seen in a browser).
+ *
  * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
  * moved to the model, which took the later change with it.
  *
@@ -59,6 +62,7 @@ import {
   marcusDate,
   noBrowser,
   passedLine,
+  sample,
   seenText,
   staysSentence,
   stoppedWords,
@@ -270,6 +274,40 @@ const toldAfterUndo = Effect.fn("journey.twoReviewers.toldAfterUndo")(function* 
   )
 })
 
+/**
+ * Dana takes the messy sample itself from the first screen and confirms it: the review must offer 155 to import, the
+ * confirm must say "Import 155 items", and the Items screen must then count 155. Gives that count line.
+ */
+const danaConfirmsSample = Effect.fn("journey.twoReviewers.danaConfirmsSample")(function* (input: {
+  readonly dana: Page
+  readonly origin: string
+}): Effect.fn.Return<string, StepThrew> {
+  const { dana } = input
+  yield* Effect.tryPromise({ try: () => dana.goto(input.origin), catch: threw })
+  yield* Effect.tryPromise({
+    try: () => dana.getByRole("button", { name: sample.use, exact: true }).click(),
+    catch: threw
+  })
+  yield* reviewShown(dana)
+  yield* Effect.tryPromise({
+    try: () => dana.getByRole("button", { name: sample.review, exact: true }).click({ timeout: 60_000 }),
+    catch: threw
+  })
+  yield* Effect.tryPromise({
+    try: () => dana.getByRole("alertdialog").getByRole("button", { name: sample.confirm, exact: true }).click(),
+    catch: threw
+  })
+  yield* Effect.tryPromise({
+    try: () => dana.getByText(sample.result, { exact: true }).first().waitFor({ timeout: 60_000 }),
+    catch: threw
+  })
+  yield* Effect.tryPromise({ try: () => dana.goto(new URL("/items", input.origin).href), catch: threw })
+  const line = dana.getByText(sample.counted).first()
+  yield* Effect.tryPromise({ try: () => line.waitFor({ timeout: 60_000 }), catch: threw })
+  const text = yield* Effect.tryPromise({ try: () => line.innerText(), catch: threw })
+  return spaced(text)
+})
+
 /** The journey played: both sign in, Dana accepts, Marcus settles, Dana undoes, and both reload. */
 const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   readonly browser: Browser
@@ -291,7 +329,8 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   const told = yield* toldAfterUndo({ dana, expect: input.expect })
   yield* Effect.sleep("2 seconds")
   const after = { Dana: yield* afterReload(dana), Marcus: yield* afterReload(marcus) }
-  return { who, fresh, accepted, marcusBefore, told, after, problems: MutableRef.get(problems) }
+  const sampleItems = yield* danaConfirmsSample({ dana, origin: input.origin })
+  return { who, fresh, accepted, marcusBefore, told, after, sampleItems, problems: MutableRef.get(problems) }
 })
 
 /** The empty database: the migrations and the seeds' test accounts, in the run's own folder. */
