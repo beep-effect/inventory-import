@@ -394,6 +394,9 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/warehouse-bin/  The warehouse-bin context, as one package so far: contract/
+                        (@inventory/warehouse-bin-contract, the empty shell `create-package` writes: its identity
+                        composer and one test, no schema yet). Nothing imports it, and the app does not serve it.
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and

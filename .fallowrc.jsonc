@@ -136,6 +136,8 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "packages/warehouse-bin/contract/tsconfig.json",
+      "packages/warehouse-bin/contract/tsconfig.test.json",
       "tsconfig.config.json"
     ]
   },
