@@ -18,7 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
-import { isDocReviewTarget, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
+import { isDocReviewTarget, reviewEvidence, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
 
@@ -249,7 +249,7 @@ export const reviewDocTargets = Effect.fn("DocLoop.reviewTargets")(function* (in
     cwd: input.cwd,
     purpose: "documentation lens",
     instruction: lensInstruction,
-    input: { targets },
+    input: { targets: A.map(targets, reviewEvidence) },
     output: S.Struct(DocLensReport.fields)
   })
   return yield* validateDocFindings({ targets, payload })
@@ -272,7 +272,7 @@ export const verifyDocFindings = Effect.fn("DocLoop.verifyFindings")(function* (
     cwd: input.cwd,
     purpose: "documentation verifier",
     instruction: verifierInstruction,
-    input: { targets, findings },
+    input: { targets: A.map(targets, reviewEvidence), findings },
     output: S.Struct(DocVerdictReport.fields)
   })
   return yield* validateDocVerdicts({ findings, payload })

@@ -17,7 +17,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
-import { validateDocFindings, validateDocVerdicts } from "../src/commands/Docs/DocLoopReview.rules.ts"
+import { reviewEvidence, validateDocFindings, validateDocVerdicts } from "../src/commands/Docs/DocLoopReview.rules.ts"
 import type { DocReviewTarget } from "../src/commands/Docs/DocLoopReview.schema.ts"
 import { DocFinding } from "../src/commands/Docs/DocLoopReview.schema.ts"
 import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "../src/commands/Docs/DocLoopReview.task.ts"
@@ -72,6 +72,13 @@ const confirmed = { findingId: finding.id, decision: "Confirmed", reason: "The e
 const refuted = { findingId: example.id, decision: "Refuted", reason: "The example illustrates the supported units." }
 
 describe("documentation loop findings", () => {
+  it("keeps optional source context and excludes caller metadata from the model input", () => {
+    const evidence = { ...block, context: "Related declaration" }
+    const target = { ...evidence, privateNote: "local only" }
+    expect(reviewEvidence(target)).toStrictEqual(evidence)
+    expect(reviewEvidence(block)).toStrictEqual(block)
+  })
+
   it.effect("keeps unique evidence outside Gotchas, including examples after a warning", () =>
     validateDocFindings({ targets: [block], payload: { findings: [finding, example] } }).pipe(
       Effect.map((findings) => expect(findings).toEqual([finding, example]))
@@ -85,7 +92,7 @@ describe("documentation loop findings", () => {
       const result = yield* Effect.result(validateDocFindings({ targets: [block], payload: { findings: [unrelated] } }))
       assertFailure(
         Result.mapError(result, (error) =>
-          error.message.startsWith("The documentation lens returned an invalid report.")
+          Str.startsWith("The documentation lens returned an invalid report.")(error.message)
         ),
         true
       )

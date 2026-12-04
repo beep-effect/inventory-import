@@ -11,11 +11,20 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { docGotchas } from "./DocBlock.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
+
+/**
+ * Selects the source evidence shared with the documentation lens and its independent verifier.
+ *
+ * @category getters
+ */
+export const reviewEvidence = (target: DocReviewTarget): DocReviewTarget =>
+  Struct.pick(target, ["id", "file", "line", "kind", "text", "code", "context"])
 
 interface Span {
   readonly start: number
