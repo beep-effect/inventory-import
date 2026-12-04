@@ -30,9 +30,11 @@ import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import type { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit, ItemsGuard } from "./importKit.ts"
 import { ListName, listCodecs } from "./importKit.ts"
@@ -479,22 +481,11 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     storageRefused({ step: "Imports.listOpen", during: "Read" })
   )
 
-  // Each import with at least one confirm, by its last one. Its items are counted from the item table, so a
-  // take-back or a later edit shows as it is stored, not as the confirm once said.
-  const findPast = SqlSchema.findAll({
-    Request: S.Struct({ org: OrganizationId, limit: S.Int }),
-    Result: PastImport,
-    execute: ({ org, limit }) =>
-      sql`SELECT d.id, d.fileName, d.rowCount, d.status, b.confirmedByName, b.confirmedAt, b.notImported,
-            (SELECT COUNT(*) FROM item i WHERE i.organizationId = d.organizationId AND i.importId = d.id) AS items
-          FROM importDraft d
-          JOIN importBatch b ON b.organizationId = d.organizationId AND b.importId = d.id
-          WHERE d.organizationId = ${org}
-            AND b.rowid = (SELECT x.rowid FROM importBatch x
-              WHERE x.organizationId = d.organizationId AND x.importId = d.id
-              ORDER BY x.confirmedAt DESC, x.rowid DESC LIMIT 1)
-          ORDER BY b.confirmedAt DESC, b.rowid DESC LIMIT ${limit}`
-  })
+  const readPastImports = S.decodeUnknownEffect(
+    S.Array(
+      S.Opaque<PastImport>()(PastImport.annotateKey({ description: "One confirmed import read from the database" }))
+    )
+  )
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
@@ -504,11 +495,30 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     function* ({
       organizationId,
       limit
-    }: ImportListQuery): Effect.fn.Return<
+    }: PastImportListQuery): Effect.fn.Return<
       { readonly imports: ReadonlyArray<PastImport>; readonly total: number },
-      S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
+      StorageUnavailable | S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
     > {
-      const imports = yield* findPast({ org: organizationId, limit })
+      // Read the last confirmation and count items from what is stored now, including after a take-back or edit.
+      const bound = O.match(limit, { onNone: () => sql``, onSome: (maximum) => sql`LIMIT ${maximum}` })
+      const rows =
+        yield* sql`SELECT d.id, d.fileName, d.rowCount, d.status, b.confirmedByName, b.confirmedAt, b.notImported,
+            (SELECT COUNT(*) FROM item i WHERE i.organizationId = d.organizationId AND i.importId = d.id) AS items
+          FROM importDraft d
+          JOIN importBatch b ON b.organizationId = d.organizationId AND b.importId = d.id
+          WHERE d.organizationId = ${organizationId}
+            AND b.rowid = (SELECT x.rowid FROM importBatch x
+              WHERE x.organizationId = d.organizationId AND x.importId = d.id
+              ORDER BY x.confirmedAt DESC, x.rowid DESC LIMIT 1)
+          ORDER BY b.confirmedAt DESC, b.rowid DESC ${bound}`
+      const imports = yield* readPastImports(rows).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.logWarning("A stored confirmation failed its schema").pipe(
+            Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
+          )
+        )
+      )
+      if (O.isNone(limit)) return { imports, total: imports.length }
       const total = yield* countPast(organizationId)
       return { imports, total: total.n }
     },

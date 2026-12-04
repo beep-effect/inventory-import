@@ -66,6 +66,7 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -142,6 +143,7 @@ import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
+import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -1462,12 +1464,24 @@ export const importsEndpoints = Effect.gen(function* () {
   const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const { imports: listed, total } = yield* imports.listPast(
-      ImportListQuery.make({
+      PastImportListQuery.make({
         organizationId: actor.organizationId,
-        limit: pastImportsShown
+        limit: O.some(pastImportsShown)
       })
     )
     return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
+  })
+
+  const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<
+    ReadonlyArray<PastImport>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    const list = yield* imports.listPast(
+      PastImportListQuery.make({ organizationId: actor.organizationId, limit: O.none() })
+    )
+    return list.imports
   })
 
   const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
@@ -1868,6 +1882,7 @@ export const importsEndpoints = Effect.gen(function* () {
     table,
     open,
     past,
+    confirmed,
     changes,
     suggest,
     decide,

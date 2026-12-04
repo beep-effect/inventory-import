@@ -52,7 +52,7 @@ export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
  * request wake them (measured on 2026-11-17: Effect DevTools built here connected, then delivered nothing after the
  * first request). They are built per request instead and finished under `waitUntil` (RequestTelemetry.service.ts), for both
  * OTLP and Effect DevTools. DevTools in development, with EFFECT_DEVTOOLS_URL, delivered every span of 8 requests
- * out of 8. The browser has its own client (src/web/lib/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
+ * out of 8. The browser has its own client (src/web/Telemetry/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
  * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
  */
 export const layer = (options: { readonly production: boolean }) => Layer.merge(Logging.layer(options), RedactedParams)

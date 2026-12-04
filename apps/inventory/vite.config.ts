@@ -118,7 +118,7 @@ const screenPackages = {
 // The data grid's page, which App.component.tsx shows only in a development build (`import.meta.env.DEV`). The walk reads
 // imports as text and cannot see that condition, so the page is named: no production screen draws the grid, and
 // following it put 19 kB of its classes into every page's stylesheet (143,797 bytes against 124,636).
-const developmentPages = [`${web}/pages/GridGallery.screen.tsx`]
+const developmentPages = [`${web}/Gallery/GridGallery.screen.tsx`]
 
 /** The walk over the machine's own files, which the build runs on. */
 const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))

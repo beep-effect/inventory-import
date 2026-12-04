@@ -190,7 +190,7 @@ export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "su
  * Whether a module specifier names a runtime file: its last part ends `.runtime`, or `.runtime` and a TypeScript
  * extension.
  *
- * @example isRuntimeSpecifier("@/lib/Api.runtime") // true
+ * @example isRuntimeSpecifier("@/Runtime/Api.runtime") // true
  */
 export const isRuntimeSpecifier = S.is(
   S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(

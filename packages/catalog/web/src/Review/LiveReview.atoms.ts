@@ -112,6 +112,7 @@ type Queue = ReadonlyArray<ReviewActEntry>
 const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
 const empty: Queue = []
 const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
+const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
 
 const queueKey = perKey((id: ImportId) =>
@@ -138,6 +139,19 @@ export const liveReviewReadyOf = perKey((id: ImportId) =>
 
 /** A pending or refused act must be settled before the displayed review can be confirmed. */
 export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
+
+/**
+ * Count refusals immediately. Other queued decisions need a retry once their sender has stopped.
+ *
+ * @category getters
+ */
+export const liveReviewNotSavedOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const queue = get(keptQueue(id))
+    const sending = O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0)
+    return sending ? A.countBy(queue, isRefused) : queue.length
+  })
+)
 
 const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue: Queue }): SavedDecisions =>
   A.reduce(
@@ -679,7 +693,12 @@ const runQueue = apiRuntime.fn<Input>()(
         }
       }
     })
-    yield* run().pipe(Effect.catchCause((cause) => Effect.sync(() => showFailure(cause))))
+    const runs = activeRunsOf(key)
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => registry.update(runs, (count) => count + 1)),
+      run,
+      () => Effect.sync(() => registry.update(runs, (count) => count - 1))
+    ).pipe(Effect.catchCause((cause) => Effect.sync(() => showFailure(cause))))
   }),
   { concurrent: true }
 )

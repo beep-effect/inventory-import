@@ -142,7 +142,7 @@ class Api extends AtomHttpApi.Service<Api>()("Api", {}) {}
     expect(
       inScreen(`${atom}import * as Layer from "effect/Layer"
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import { appRuntime as app } from "@/lib/Api.runtime"
+import { appRuntime as app } from "@/Runtime/Api.runtime"
 const a = catalogRuntime.atom(Effect.succeed(1))
 const b = app.fn((n: number) => Effect.succeed(n))
 const c = catalogRuntime.pull(Stream.empty)
@@ -262,7 +262,7 @@ export const runtime = Atom.runtime(layer)
     expect(isBuildFile("packages/catalog/web/src/Notices/Notices.rules.ts")).toBe(false)
     expect(isBuildFile("packages/catalog/web/src/Atoms.ts")).toBe(false)
     expect(isRuntimeSpecifier("./Catalog.runtime.ts")).toBe(true)
-    expect(isRuntimeSpecifier("@/lib/Api.runtime")).toBe(true)
+    expect(isRuntimeSpecifier("@/Runtime/Api.runtime")).toBe(true)
     expect(isRuntimeSpecifier("@inventory/catalog-web/Catalog.runtime")).toBe(true)
     expect(isRuntimeSpecifier("./runtime.ts")).toBe(false)
     expect(isRuntimeSpecifier("./Catalog.runtimes.ts")).toBe(false)

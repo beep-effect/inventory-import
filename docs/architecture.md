@@ -277,13 +277,13 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
-  **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
+  title row (`src/web/Shell/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Shell/Workspace.component.tsx`).
+  **The sidebar lists only screens that exist**: each is one line in `appPages` (`Shell.data.ts`) and one branch in
   `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
 - **Sign-in** (Better Auth: accounts, organizations, roles, sessions; [docs/auth.md](auth.md)). In development
   the app opens already signed in as the first test account, Dana Whitfield, admin of Example Works (test),
-  through a real session (the `developmentSignIn` atom in `src/web/components/app/SignedIn.component.tsx`); the other test accounts are
+  through a real session (the `developmentSignIn` atom in `src/web/Shell/Shell.atoms.ts`). The other test accounts are
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
@@ -305,8 +305,8 @@ sign-in secret into `.dev.vars` the first time).
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
-- **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
-  it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
+- **Activity** (`src/web/Activity/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
+  it, and the audit trail of uploads, imports, take-backs and changes of role. Its Imports view lists every confirmed file in the organization, newest confirmation first. Upload shows the newest 50. A confirm or take-back that failed on our
   side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
@@ -638,8 +638,7 @@ is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and t
 the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
 nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
-`laws module-folders` (`bun run beep laws module-folders`), whose ledger lists the files that sat out of place on
-2026-11-30; they move in their package's step of goals/ui-grammar.
+`bun run beep laws module-folders`. The app declares Activity, Gallery, Runtime, Shell and Telemetry as modules.
 
 **How an import names a file.** A domain and a contract export by one pattern key for each kind another package
 reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under

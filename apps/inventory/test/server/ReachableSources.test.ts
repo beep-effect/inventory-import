@@ -30,7 +30,7 @@ const walked = (walk: Walk.Encoded) => Effect.flatMap(ReachableSources, (sources
 layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the stylesheet's sources", (it) => {
   it.effect("follows a package's pattern export to the file its target names", () =>
     walked({
-      entry: at("src/web/pages/gallery/JobsReview.screen.tsx"),
+      entry: at("src/web/Gallery/JobsReview.component.tsx"),
       root: web,
       alias: web,
       packages: { "@inventory/review": review },
@@ -44,7 +44,7 @@ layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the style
 
   it.effect("stops on a specifier the package does not export, and says which", () =>
     walked({
-      entry: at("src/web/pages/gallery/JobsReview.screen.tsx"),
+      entry: at("src/web/Gallery/JobsReview.component.tsx"),
       root: web,
       alias: web,
       // A package of exact keys only: a pattern key such as `./*.rules` would take the specifier and miss the file.

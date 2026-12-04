@@ -49,7 +49,11 @@ import {
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
-import { liveReviewPressOf, liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
+import {
+  liveReviewNotSavedOf,
+  liveReviewPressOf,
+  liveReviewWaitingOf
+} from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -558,6 +562,13 @@ it.effect(
       (release) => Effect.sync(release)
     )
     yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const warnings: Array<number> = []
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        registry.subscribe(liveReviewNotSavedOf(importId), (count) => warnings.push(count), { immediate: true })
+      ),
+      (release) => Effect.sync(release)
+    )
     registry.set(
       liveReviewPressOf(importId),
       Act.cases.Row.make({
@@ -578,5 +589,6 @@ it.effect(
     )
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
+    expect(warnings).toEqual([0])
   })
 )

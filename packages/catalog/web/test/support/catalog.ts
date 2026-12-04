@@ -110,6 +110,7 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
       imports: {
         open: unused,
         past: unused,
+        confirmed: unused,
         changes: unused,
         beginUpload: unused,
         putChunk: unused,

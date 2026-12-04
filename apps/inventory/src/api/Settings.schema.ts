@@ -1,6 +1,6 @@
 /**
  * A setting's schema read on both sides: by the server's settings (src/server/Settings.config.ts) and by the page's
- * public flags (src/web/lib/Settings.config.ts).
+ * public flags (src/web/Runtime/Settings.config.ts).
  *
  * @packageDocumentation
  */

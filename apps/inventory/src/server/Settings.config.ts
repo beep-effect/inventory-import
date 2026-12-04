@@ -4,7 +4,7 @@
  * are `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one
  * call that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
  *
- * The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
+ * The browser never reads these. It sees only public `VITE_*` flags (src/web/Runtime/Api.runtime.ts).
  *
  * The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
  * Workers read.

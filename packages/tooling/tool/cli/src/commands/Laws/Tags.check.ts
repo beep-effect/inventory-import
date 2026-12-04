@@ -61,7 +61,7 @@ import { vendoredPathspecs } from "./internal/uiPackages.ts"
  * the patterns below never reach and which is named here so that it stays out if they widen: an experiment is held
  * to this when it graduates into a package. Each is a glob pathspec:
  * without the magic git reads `**` as `*`, so a pattern missed every file straight under its folder
- * (`apps/inventory/src/web/App.component.tsx`).
+ * (`apps/inventory/src/web/Shell/App.component.tsx`).
  */
 const ownCode = A.appendAll(
   A.map(

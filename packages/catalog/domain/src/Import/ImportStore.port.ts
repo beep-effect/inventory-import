@@ -43,6 +43,7 @@ import type { Draft } from "./values/Draft.value.ts"
 import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
+import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
@@ -731,7 +732,7 @@ export interface ImportStoreShape {
    * with how many items in the system came from it now, and how many such imports there are in all.
    */
   readonly listPast: (
-    query: ImportListQuery
+    query: PastImportListQuery
   ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }, StorageUnavailable>
   /**
    * Removes an import that has no item in force, with everything that hangs off it (its confirms and what they
