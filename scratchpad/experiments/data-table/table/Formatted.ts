@@ -121,7 +121,8 @@ export const rowContext: {
   })
 )
 
-const Printed = (props: { readonly text: string }) => props.text
+// The printed text, with the same text on hover, as a plain-text cell has it.
+const Printed = (props: { readonly text: string }) => React.createElement("span", { title: props.text }, props.text)
 
 /**
  * A present value of the column's own type, with the column's data type.

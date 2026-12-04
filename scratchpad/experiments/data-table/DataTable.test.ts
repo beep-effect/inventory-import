@@ -10,6 +10,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
+import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
@@ -26,6 +27,11 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat } from "./table/FormatChoice.rules.ts"
 import { TableQuery } from "./table/TableQuery.ts"
+
+// What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
 
 describe("data-table", () => {
   it("starts with the messy sample and lets the screen select the clean one", () => {
@@ -243,7 +249,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
               const drawn = column.draw(row)
-              return drawn._tag === "Shown" ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
+              return drawn._tag === "Shown" ? O.some(textOf(drawn.element)) : O.none()
             }
           )
         )
@@ -251,6 +257,25 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         O.some(expect.stringContaining("XRR-0266")),
         O.some("packaging"),
         O.some("3,911 BX")
+      ])
+      // Each plain-text cell carries its text on hover, as today's held list sets it; the SKU's code face carries none.
+      const html = (name: string) =>
+        O.flatMap(A.head(rows), (row) =>
+          O.flatMap(
+            A.findFirst(columns, (column) => column.property.name === name),
+            (column) => {
+              const drawn = column.draw(row)
+              return drawn._tag === "Shown" ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
+            }
+          )
+        )
+      expect(A.map(["category", "uom", "unitCost", "quantityOnHand", "isActive", "lotTracked"], html)).toEqual([
+        O.some('<span title="packaging">packaging</span>'),
+        O.some('<span title="BX">BX</span>'),
+        O.some('<span title="$4.58">$4.58</span>'),
+        O.some('<span title="3,911 BX">3,911 BX</span>'),
+        O.some('<span title="No">No</span>'),
+        O.some('<span title="No">No</span>')
       ])
     })
   )
@@ -267,7 +292,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           Missing: () => "Missing",
           Mismatch: () => "Mismatch",
           Refused: ({ reason, text }) => `Refused ${reason} ${text}`,
-          Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
+          Shown: ({ element }) => textOf(element)
         })
       const chosen = (name: string, id: string) => text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row))
       expect([
@@ -309,7 +334,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
                 Missing: () => "Missing",
                 Mismatch: () => "Mismatch",
                 Refused: () => "Refused",
-                Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
+                Shown: ({ element }) => textOf(element)
               })
           }
         )

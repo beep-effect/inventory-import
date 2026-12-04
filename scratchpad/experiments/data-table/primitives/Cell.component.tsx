@@ -26,21 +26,25 @@ import { isBlank } from "../table/Order.rules.ts"
 import { formatDecimal, formatFloat, formatMoney, formatMoneyTotal, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
-const NumberCell = (props: CellProps<number | bigint>) => formatWhole(props.value)
+// A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
+// the whole value.
+const TitledText = (props: { readonly text: string }) => <span title={props.text}>{props.text}</span>
 
-const FloatCell = (props: CellProps<number>) => formatFloat(props.value)
+const NumberCell = (props: CellProps<number | bigint>) => <TitledText text={formatWhole(props.value)} />
+
+const FloatCell = (props: CellProps<number>) => <TitledText text={formatFloat(props.value)} />
 
 // An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
-const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : props.value)
+const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : <TitledText text={props.value} />)
 
-const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatDecimal(props.value)
+const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText text={formatDecimal(props.value)} />
 
 // PROVISIONAL: a day is shown as written, year-month-day, until Benjamin says how a day reads in a table.
-const DateCell = (props: CellProps<Day>) => props.value
+const DateCell = (props: CellProps<Day>) => <TitledText text={props.value} />
 
 const TimestampCell = (props: CellProps<DateTime.Utc>) => when(props.value)
 
-const BooleanCell = (props: CellProps<boolean>) => (props.value ? cellWords.yes : cellWords.no)
+const BooleanCell = (props: CellProps<boolean>) => <TitledText text={props.value ? cellWords.yes : cellWords.no} />
 
 // A list: its words as outline badges, anything else counted. An empty list is a value that is not set.
 const TagCell = (props: CellProps<ReadonlyArray<unknown>>) => {
@@ -86,7 +90,7 @@ const FieldsCell = (props: CellProps<{ readonly [field: string]: unknown }>) => 
 
 const CodeCell = (props: CellProps<string>) => <Code>{props.value}</Code>
 
-const MoneyCell = (props: CellProps<UnitCost>) => formatMoney(props.value)
+const MoneyCell = (props: CellProps<UnitCost>) => <TitledText text={formatMoney(props.value)} />
 
 const MoneyTotalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatMoneyTotal(props.value)
 
@@ -139,5 +143,6 @@ export {
   RefusedCell as Refused,
   TagCell as Tag,
   TextCell as Text,
+  TitledText,
   TimestampCell as Timestamp
 }

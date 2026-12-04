@@ -13,6 +13,8 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
@@ -28,6 +30,11 @@ import { ColumnView, TableView } from "./table/TableView.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
 import type { Calculation } from "./table/Totals.ts"
 import { SummaryRequest, TotalRequest, TotalValue } from "./table/Totals.ts"
+
+// What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
@@ -206,7 +213,7 @@ describe("a total drawn in its column's money", () => {
     Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none()), {
       Blank: () => "BLANK",
       Missing: () => "MISSING",
-      Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+      Shown: ({ element }) => textOf(element),
       Mismatch: () => "MISMATCH",
       Refused: () => "REFUSED"
     })

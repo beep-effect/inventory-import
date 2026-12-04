@@ -113,7 +113,7 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     .column("sku", { label: labels.sku, cell: Cell.Code })
     .column("category", {
       label: labels.category,
-      cell: ({ value }) => categoryWords[value],
+      cell: ({ value }) => <Cell.TitledText text={categoryWords[value]} />,
       words: (value) => categoryWords[value]
     })
     .column("uom", { label: labels.uom })

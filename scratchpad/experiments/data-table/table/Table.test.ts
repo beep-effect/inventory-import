@@ -6,6 +6,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -38,6 +39,11 @@ import type { Sku } from "./Table.fixture.ts"
 import { catalogKit, CentsType, ItemRow, Money, SkuType, Text, testFloor } from "./Table.fixture.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
 import { ValueType, ValueTypes } from "./ValueType.ts"
+
+// What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
 
 // -----------------------------------------------------------------------------
 // What a test reads of a drawn cell
@@ -523,7 +529,7 @@ describe("a column's own format", () => {
   const text = (drawn: Drawn): string =>
     O.match(shown(drawn), {
       onNone: () => drawn._tag,
-      onSome: (element) => ReactDOMServer.renderToStaticMarkup(element)
+      onSome: (element) => textOf(element)
     })
   const quantities = Table.of(itemMetadata, catalogKit).columns("sku", "quantityOnHand", "reorderPoint")
 

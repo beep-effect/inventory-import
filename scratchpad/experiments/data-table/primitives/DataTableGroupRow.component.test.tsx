@@ -4,6 +4,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import { itemsTable } from "../DataTable.data.tsx"
@@ -15,6 +16,11 @@ import { Drawn } from "../table/Kit.ts"
 import { DataTableGroupRow, DataTableGroupToggle } from "./DataTable.component.tsx"
 import { DataTableCards } from "./DataTableCards.component.tsx"
 import { DataTableGroupMenu } from "./DataTableGroupMenu.component.tsx"
+
+// What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
 
 const nameColumn = { id: "name", width: 200, pin: "Start", offset: 0 } as const
 const costColumn = { id: "unitCost", width: 120, pin: "None", offset: 0 } as const
@@ -29,7 +35,7 @@ const keyText = (name: string, key: GroupedValue) =>
   Drawn.$match(drawKey(columnNamed(name), key), {
     Blank: () => "BLANK",
     Missing: () => "MISSING",
-    Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+    Shown: ({ element }) => textOf(element),
     Mismatch: () => "MISMATCH",
     Refused: () => "REFUSED"
   })
@@ -80,7 +86,7 @@ describe("a group's row, its button and its heading", () => {
       Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) })), {
         Blank: () => "BLANK",
         Missing: () => "MISSING",
-        Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+        Shown: ({ element }) => textOf(element),
         Mismatch: () => "MISMATCH",
         Refused: () => "REFUSED"
       })
