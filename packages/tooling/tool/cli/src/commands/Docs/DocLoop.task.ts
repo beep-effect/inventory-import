@@ -246,6 +246,26 @@ const pullRequestBody = (input: {
   )
 }
 
+const sourceChunksForTargets = (
+  fingerprints: ReadonlyArray<FingerprintSource>,
+  sources: Readonly<Record<string, SourceReview>>,
+  docsById: MutableHashMap.MutableHashMap<string, DocReviewTarget>
+) => {
+  const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
+  for (const record of fingerprints) {
+    if (O.isNone(record.block)) continue
+    const [start] = record.block.value.range
+    const id = `${record.file}:${start}`
+    const module = R.get(sources, record.file)
+    if (!MutableHashMap.has(docsById, id) || O.isNone(module)) continue
+    const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
+    const written = Str.slice(record.range[0], record.range[1])(module.value.source)
+    const covered = A.map(record.segments, ({ file, text }) => `${file}\n${text}`)
+    MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
+  }
+  return chunksById
+}
+
 const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   readonly pkg: DocPackage
   readonly sources: Readonly<Record<string, SourceReview>>
@@ -253,7 +273,6 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
 }): Effect.fn.Return<MutableHashMap.MutableHashMap<string, DocReviewTarget>, RepoError, DocExtractor> {
   const { pkg, sources, candidates } = input
   const docsById = MutableHashMap.empty<string, DocReviewTarget>()
-  const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
   for (const candidate of candidates) {
     const module = R.get(sources, candidate.file)
     if (O.isNone(module) || O.isNone(candidate.block))
@@ -276,22 +295,10 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
         code: ""
       })
   }
-  if (A.isReadonlyArrayNonEmpty(candidates)) {
-    const extractor = yield* DocExtractor
-    const fingerprints = yield* extractor.fingerprintSources(pkg)
-    for (const record of fingerprints) {
-      if (O.isNone(record.block)) continue
-      const [start] = record.block.value.range
-      const id = `${record.file}:${start}`
-      const target = MutableHashMap.get(docsById, id)
-      const module = R.get(sources, record.file)
-      if (O.isNone(target) || O.isNone(module)) continue
-      const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
-      const written = Str.slice(record.range[0], record.range[1])(module.value.source)
-      const covered = A.map(record.segments, ({ file, text }) => `${file}\n${text}`)
-      MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
-    }
-  }
+  if (A.isReadonlyArrayEmpty(candidates)) return docsById
+  const extractor = yield* DocExtractor
+  const fingerprints = yield* extractor.fingerprintSources(pkg)
+  const chunksById = sourceChunksForTargets(fingerprints, sources, docsById)
   for (const [id, target] of docsById) {
     MutableHashMap.set(docsById, id, {
       ...target,
