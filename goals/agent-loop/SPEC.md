@@ -47,7 +47,7 @@ From the brief's No-gos and Rabbit holes that touch the loop:
   before any code reads or writes them.
 - Nothing cut from a session reaches this public repository: a pull request the loop opens carries counts, never a
   quote, a prompt, a tool output or a path from a session; a person promotes a finding by rewriting it.
-- After the goal starts, its implementation agent can deploy dependencies outside production under the
+- The implementation agent can deploy dependencies outside production under the
   [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md). The loop itself continues to propose changes by pull request.
 - The loop reads only what step 1 records it may read, and writes only to its own prefix on R2 and to the pull
   requests it opens. It takes no write to the record of sessions.
