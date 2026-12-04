@@ -557,6 +557,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents erase` | Erase shared evidence by session or secret fingerprint, record a tombstone and rebuild Witness |
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
+| `bun run beep agents briefing-reads` | Print confirmed briefing reads for a session or unread tool-call coverage for a UTC day. |
 | `bun run beep agents build-briefings` | Build private package and skill briefings as part of a new shared Witness generation. |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |

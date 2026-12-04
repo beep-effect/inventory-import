@@ -12,6 +12,9 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
 import type { CiJob, JobState, MergeInput, MergeTarget } from "./PrMerge.schema.ts"
 import { MainRun, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
 
@@ -24,6 +27,10 @@ export const TESTED_MAIN_STEP = "The main this run tested, "
 
 /** The ends of a job that count as passed: a success, a skip (the change does not reach it) or a neutral end. */
 const PASSING = ["success", "skipped", "neutral"]
+// literal-case: GitHub's job status comes across the API in lowercase.
+const CompletedJobStatus = LiteralKit(["completed"]).pipe(
+  $I.annotate("CompletedJobStatus", { description: "The terminal status of a GitHub Actions job" })
+)
 
 /**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
@@ -32,7 +39,7 @@ const PASSING = ["success", "skipped", "neutral"]
  * @category rules
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
-  job.status !== "completed" ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
+  !CompletedJobStatus.is.completed(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
