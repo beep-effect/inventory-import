@@ -36,6 +36,7 @@ import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
 import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
+import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -85,6 +86,12 @@ const evidenceAdapter = HarnessKind.matchOrElse(
         parsedBy: codexParserVersion,
         sessionFile: (file: string) => `${codexThreadOf(file)}.codex-state.json`,
         parse: parseCodex
+      }),
+    Grok: () =>
+      O.some({
+        parsedBy: grokParserVersion,
+        sessionFile: (file: string) => `${grokSessionOf(file)}/summary.json`,
+        parse: parseGrok
       })
   },
   () => O.none()
