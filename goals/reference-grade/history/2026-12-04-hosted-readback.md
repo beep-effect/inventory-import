@@ -304,6 +304,8 @@ still gave only partial guidance for a fallback, migration column order and docu
 resolved a conflict with the Drizzle item-row move before resubmitting. The
 [third hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47419570566) passed at
 `d36a636adc691acf1a5ef68d8f2928f4574dac68`. GitHub still showed the draft open when the run was verified.
+The trial used hosted validation only. Its D1 and form tests exercised saving and clearing the label. The trial
+agent did not see the change in a browser or apply the new migration to a deployed database.
 
 [Draft #1106](https://github.com/beep-effect/inventory-import/pull/1106) starts hosted validation for the
 fallback and column-order messages. The documentation-twin message will follow on that draft after
