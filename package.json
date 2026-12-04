@@ -12,7 +12,8 @@
     "packages/drivers/*",
     "packages/foundation/*/*",
     "packages/tooling/*/*",
-    "packages/agent-briefings/*"
+    "packages/agent-briefings/*",
+    "packages/warehouse-bin/*"
   ],
   "type": "module",
   "scripts": {

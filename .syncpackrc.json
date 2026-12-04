@@ -10,7 +10,8 @@
     "packages/drivers/*/package.json",
     "packages/foundation/*/*/package.json",
     "packages/tooling/*/*/package.json",
-    "packages/agent-briefings/*/package.json"
+    "packages/agent-briefings/*/package.json",
+    "packages/warehouse-bin/*/package.json"
   ],
   "updateGroups": [
     {
