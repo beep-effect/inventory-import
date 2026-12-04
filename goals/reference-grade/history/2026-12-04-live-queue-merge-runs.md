@@ -233,12 +233,13 @@ The merge commits are consecutive on the first-parent chain after `9294545824a5c
 | [#1072](https://github.com/beep-effect/inventory-import/pull/1072) | 12:07:06 | `3e29f7073cc77fdb09da52d5ac0a25f83f9d1965` | [47329975870](https://github.com/beep-effect/inventory-import/actions/runs/47329975870) | [5569298041](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569298041) | [47331281451](https://github.com/beep-effect/inventory-import/actions/runs/47331281451) |
 | [#1075](https://github.com/beep-effect/inventory-import/pull/1075) | 12:10:40 | `edd33243649bcffce6c8a7b784b61c98e263997e` | [47330531291](https://github.com/beep-effect/inventory-import/actions/runs/47330531291) | [5569375417](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569375417) | [47331824409](https://github.com/beep-effect/inventory-import/actions/runs/47331824409) |
 
-The suite evaluations report `pass` for the active rules. The #1065 push was cancelled after its
+The suite evaluations report `pass` for the active rules. [Attempt 1 of the #1065 push](https://github.com/beep-effect/inventory-import/actions/runs/47331080454/attempts/1) was cancelled after its
 [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47331080454/job/145034561017)
 exceeded the configured 15-minute limit, as stated in GitHub's check annotation. The other jobs passed.
 The cancellation ended the five-run streak. The #1073, #1072 and #1075 pushes each passed both required
 aggregates. In first-parent push order, they start the new streak at three. The remote `reference` ref advanced
-through all three passing commits to `edd33243649bcffce6c8a7b784b61c98e263997e`.
+through all three passing commits to `edd33243649bcffce6c8a7b784b61c98e263997e`. GitHub later started a second
+attempt on the same #1065 run. The first attempt and its timeout remain part of the record.
 
 [#1053](https://github.com/beep-effect/inventory-import/pull/1053) and
 [#1057](https://github.com/beep-effect/inventory-import/pull/1057) landed together at 12:16:38 UTC by the queue's
@@ -248,4 +249,10 @@ and [#1057 merge group](https://github.com/beep-effect/inventory-import/actions/
 [Rule suite 5569504105](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569504105)
 and [rule suite 5569504454](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569504454)
 recorded `pass` for the active rules. The [shared push run](https://github.com/beep-effect/inventory-import/actions/runs/47332748080)
-was in progress at readback.
+passed both required aggregates, extending the current streak to four.
+
+[#1077](https://github.com/beep-effect/inventory-import/pull/1077) left the queue for reason `merged` at 12:26:32
+UTC. Its merge commit `d18ce411766e163864fabb3ba74f20627c879539` follows #1057 on the first-parent chain. The
+[merge group](https://github.com/beep-effect/inventory-import/actions/runs/47333070315) and
+[rule suite 5569712938](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569712938)
+passed. Its [push run](https://github.com/beep-effect/inventory-import/actions/runs/47334277056) was still running.
