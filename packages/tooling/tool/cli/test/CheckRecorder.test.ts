@@ -2,8 +2,8 @@
  * The recorder (`CheckRecorder.service.ts`) on a records folder and a fixture `/proc` of the test's own: a run leaves a
  * `Started` and an `Ended` line with one id, keeps its value, failure, exit code and interruption, says once when its
  * record cannot be written and changes nothing else, never interleaves two runs' lines, passes over a line it cannot
- * read and counts it, records a step of a push as a run of its own inside the push, and records nothing on GitHub's
- * runner or inside a recording that already measures it.
+ * read and counts it, records a step of a push as a run of its own inside the push, records on GitHub's runner as on
+ * the workstation, and records nothing inside a recording that already measures it or when turned off.
  *
  * @packageDocumentation
  */
@@ -463,21 +463,24 @@ describe("the check recorder", () => {
     )
   )
 
-  it.effect("starts no sampler on GitHub's runner", () =>
+  it.effect("records on GitHub's runner as on the workstation, into a cache folder that does not exist yet", () =>
     inTree(
       {},
       Effect.gen(function* () {
+        const repo = yield* Repo
         const listings = yield* Ref.make(0)
-        const { recorder } = yield* recorderIn({ listings })
-        yield* recorder
-          .recorded(TestClock.adjust(Duration.millis(100)), typesRun)
-          .pipe(withEnvironment({ GITHUB_ACTIONS: "true" }))
-        const onRunner = yield* Ref.get(listings)
-        expect(onRunner).toBe(0)
-        // The same run off the runner samples: the meter is real, so the zero above is the recorder's doing.
-        yield* recorder.recorded(TestClock.adjust(Duration.millis(100)), typesRun).pipe(withEnvironment({}))
-        const offRunner = yield* Ref.get(listings)
-        expect(offRunner).toBeGreaterThan(0)
+        // A runner's fresh home: no .cache under it yet.
+        const folder = repo.join(repo.root, "runner-home", ".cache", "beep", "check-records")
+        const { recorder, file } = yield* recorderIn({ folder, listings })
+        const value = yield* recorder
+          .recorded(Effect.as(TestClock.adjust(Duration.millis(100)), 8), typesRun)
+          .pipe(withEnvironment({ GITHUB_ACTIONS: "true", CI: "true" }))
+        expect(value).toBe(8)
+        const sampled = yield* Ref.get(listings)
+        expect(sampled).toBeGreaterThan(0)
+        const lines = yield* linesOf(file)
+        expect(A.map(lines, CheckRecordLine.guards.Ended)).toEqual([false, true])
+        expect(A.map(A.filter(lines, CheckRecordLine.guards.Started), (line) => line.ci)).toEqual([true])
       })
     )
   )
@@ -541,16 +544,17 @@ describe("the check recorder", () => {
     )
   )
 
-  it.effect("records nothing on GitHub's runner, inside a recording that measures it, or when turned off", () =>
+  it.effect("records nothing inside a recording that measures it, or when turned off, on the runner too", () =>
     inTree(
       {},
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const { recorder, folder } = yield* recorderIn({})
         const runs: ReadonlyArray<Readonly<Record<string, string>>> = [
-          { GITHUB_ACTIONS: "true" },
           { BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },
-          { BEEP_CHECK_RECORD: "0" }
+          { BEEP_CHECK_RECORD: "0" },
+          { GITHUB_ACTIONS: "true", BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },
+          { GITHUB_ACTIONS: "true", BEEP_CHECK_RECORD: "0" }
         ]
         const mark = yield* consoleMark
         yield* Effect.forEach(

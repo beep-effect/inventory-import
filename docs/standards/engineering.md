@@ -152,7 +152,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
   `HostBudget.schema.ts` holds the rule.
-  Every such run on a workstation also leaves a record: `bun run check`, `check:changed`, `check run`, `check laws`,
+  Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,
   `check packages`, `check types`, `check proofs`, `ci preflight` and the pre-push hook (the push and each of its
   steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
   place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
@@ -163,7 +163,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   line at its end. `bun run beep check history` lists the records (`--summary` gives medians by kind and label), and
   `bun run beep check baseline` repeats a case of the check-footprint baseline under a label (`--dry` starts nothing).
   Recording never changes a check: a record that cannot be written is one sentence on standard error and the run's
-  exit, output and widths are as before. GitHub's runner records nothing, `BEEP_CHECK_RECORD=0` turns it off,
+  exit, output and widths are as before. A check job on GitHub's runner records too, and its log ends with the one
+  `Recorded` line (wall time, CPU seconds, peak memory); `BEEP_CHECK_RECORD=0` turns recording off,
   `BEEP_CHECK_LABEL` labels runs, and a hook step's own check never records itself (`BEEP_CHECK_RECORDED_BY`, or
   `BEEP_CHECK_RECORD=0` when the push is not recorded); no `BEEP_` name is in the global `env` or any task's `env` of
   a `turbo.json`, so none changes a cache key (`passThroughEnv` may let one through, unhashed;

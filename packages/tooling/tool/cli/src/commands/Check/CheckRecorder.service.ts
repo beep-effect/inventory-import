@@ -7,8 +7,8 @@
  *
  * The one thing not to break: recording never changes the check. Its value, failure, interruption, exit code and
  * output are what they would be without it, but for the one line the run prints when it ends; a record that cannot
- * be written is said in one sentence on standard error and passed over. On GitHub's runner it records nothing and
- * starts no sampler, decided in one place (`recordsHere`).
+ * be written is said in one sentence on standard error and passed over. A check on GitHub's runner records as one on
+ * the workstation does, into the runner's cache home; what stays of it is the one line in the job's log.
  *
  * Each line is appended whole, in one write to a file opened for appending, so two runs that end at once never
  * interleave their lines. The file is under the cache home: `XDG_CACHE_HOME` when it is set, `$HOME/.cache` when
@@ -100,8 +100,8 @@ export interface CheckRecorderShape {
   /**
    * Runs `self` as one recorded run, unchanged in value, failure and interruption: appends `Started`, opens a meter
    * window, provides `CurrentRecording`, then appends `Ended` with how it ended and prints one line. It records
-   * nothing, and `self` runs as it is, on GitHub's runner, when `BEEP_CHECK_RECORDED_BY` names a recording already
-   * measuring this tree, or when `BEEP_CHECK_RECORD` is `0`.
+   * nothing, and `self` runs as it is, when `BEEP_CHECK_RECORDED_BY` names a recording already measuring this tree, or
+   * when `BEEP_CHECK_RECORD` is `0`.
    */
   readonly recorded: {
     /**
@@ -157,7 +157,6 @@ export interface CheckRecorderShape {
 
 /** What the recorder reads from the environment each time a run starts. */
 interface RecorderEnvironment {
-  readonly githubActions: O.Option<string>
   readonly recordedBy: O.Option<string>
   readonly record: O.Option<string>
   readonly label: O.Option<string>
@@ -177,7 +176,6 @@ const variable = (name: string) =>
 /** The environment a run starts in, as far as the recorder reads it. */
 const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
   {
-    githubActions: variable("GITHUB_ACTIONS"),
     recordedBy: variable(recordedByVariable),
     record: variable(recordVariable),
     label: variable(labelVariable),
@@ -189,14 +187,10 @@ const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
 )
 
 /**
- * Whether this host records runs: every host but GitHub's runner. Whether CI records is not decided yet, so a run
- * there writes nothing and starts no sampler; turning it on is this one function.
+ * Whether a run starting in `env` is recorded: on every host, GitHub's runner included, but not inside a recording
+ * that measures it, nor when turned off.
  */
-const recordsHere = (env: RecorderEnvironment): boolean => !O.contains(env.githubActions, "true")
-
-/** Whether a run starting in `env` is recorded: off on CI, inside a recording that measures it, or turned off. */
-const recordsRun = (env: RecorderEnvironment): boolean =>
-  recordsHere(env) && O.isNone(env.recordedBy) && !O.contains(env.record, "0")
+const recordsRun = (env: RecorderEnvironment): boolean => O.isNone(env.recordedBy) && !O.contains(env.record, "0")
 
 /** A sentence for whatever a recorder step failed with. */
 const causeText = (cause: Cause.Cause<unknown>): string =>
