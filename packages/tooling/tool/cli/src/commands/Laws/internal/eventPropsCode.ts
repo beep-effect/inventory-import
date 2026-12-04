@@ -464,11 +464,11 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
  *
  * ```ts
  * import { LawRead } from "./budget.ts"
- * import { readEventProps } from "./eventPropsCode.ts"
+ * import { EventPropAt, readEventProps } from "./eventPropsCode.ts"
  *
  * const report = readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" })
  * const findings = LawRead.$is("Read")(report) ? report.found : []
- * findings // => [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
+ * findings // => [EventPropAt.make({ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" })]
  * ```
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {

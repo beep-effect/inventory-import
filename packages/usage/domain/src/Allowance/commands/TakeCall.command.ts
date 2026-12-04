@@ -140,7 +140,7 @@ export const decide: {
    * const command = Command.make({ organizationId, purpose: "Check" })
    * const check = decide(command, { now })
    * const refusal = Effect.runSync(
-   *   Effect.flip(check(Fresh.make({}))).pipe(Effect.provideService(CurrentActor, actor))
+   *   check(Fresh.make({})).pipe(Effect.flip, Effect.provideService(CurrentActor, actor))
    * )
    *
    * refusal._tag

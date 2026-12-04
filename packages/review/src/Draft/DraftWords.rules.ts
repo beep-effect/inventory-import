@@ -306,9 +306,11 @@ const isPlainNumber = S.is(PlainNumber)
  * **Example** (Displaying stock with the row’s unit)
  *
  * ```ts
+ * import * as O from "effect/Option"
+ * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
  * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
  *
- * shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // => "120 EA"
+ * shownWith({ display: (text) => text, unitFrom: O.some("uom") }, "120", totalCells([], { uom: "EA" })) // => "120 EA"
  * ```
  */
 export const shownWith = dual<

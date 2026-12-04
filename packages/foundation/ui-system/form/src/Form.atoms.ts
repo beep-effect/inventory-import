@@ -30,7 +30,13 @@ const states = perKey((form: StateHolder<unknown>) =>
  * **Example** (Reading a form's submission state)
  *
  * ```ts
- * registry.get(formStateOf(form)).isSubmitting
+ * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+ * import { formStateOf } from "@inventory/form/Form.atoms"
+ *
+ * const form = { store: { state: { isSubmitting: true }, subscribe: () => ({ unsubscribe() {} }) } }
+ * const registry = AtomRegistry.make()
+ * registry.get(formStateOf(form)).isSubmitting // => true
+ * registry.dispose()
  * ```
  *
  * @category getters

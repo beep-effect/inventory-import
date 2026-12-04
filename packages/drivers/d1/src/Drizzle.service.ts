@@ -153,6 +153,8 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  * **Example** (Inserting a typed row and reading its stored text)
  *
  * ```ts
+ * import * as SqlSchema from "effect/sql/SqlSchema"
+ * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as SqlClient from "effect/sql/SqlClient"
@@ -172,10 +174,10 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  *   const d1 = yield* D1
  *   yield* d1.batch([insert({ id: "first", body: "A note" })])
  *   const sql = yield* SqlClient.SqlClient
- *   return yield* sql<{ readonly body: string }>`SELECT body FROM note WHERE id = 'first'`
+ *   return yield* SqlSchema.findAll({ Request: S.Void, Result: S.Struct({ body: S.String }), execute: () => sql`SELECT body FROM note WHERE id = 'first'` })(undefined)
  * })
  * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
- * saved.map((row) => row.body) // => ["A note"]
+ * A.map(saved, (row) => row.body) // => ["A note"]
  * ```
  *
  * @category services

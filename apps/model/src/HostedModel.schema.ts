@@ -149,7 +149,7 @@ export declare namespace ModelAddressParts {
  * import * as S from "effect/Schema"
  * import { ModelAddress } from "@inventory/model-app/HostedModel"
  *
- * const address = S.decodeUnknownOption(ModelAddress)("/usage/member/m-1")
+ * const address = S.decodeOption(ModelAddress)("/usage/member/m-1")
  * O.map(address, ({ model, api }) => [model, api]) // => O.some(["usage", "member"])
  * ```
  *

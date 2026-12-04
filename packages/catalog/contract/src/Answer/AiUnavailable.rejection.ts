@@ -25,7 +25,7 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  * ```ts
  * import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
  *
- * modelSentences.busy // => "The model is busy right now. Try again in a minute."
+ * modelSentences.Busy // => "The model is busy right now. Try again in a minute."
  * ```
  */
 const englishTroubles = {
@@ -136,7 +136,7 @@ export declare namespace AiUnavailable {
  * ```ts
  * import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
  *
- * aiUnavailable({ kind: "busy", retryable: true }).reason // => "The model is busy right now. Try again in a minute."
+ * aiUnavailable({ kind: "Busy", retryable: true }).reason // => "The model is busy right now. Try again in a minute."
  * ```
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>

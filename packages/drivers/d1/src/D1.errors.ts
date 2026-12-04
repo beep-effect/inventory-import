@@ -78,7 +78,8 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
      * const failed = D1Error.during("Execute", 2)
      * const error = failed("Database was unavailable")
      *
-     * [error.stage, error.statement]
+     * const details = [error.stage, error.statement]
+     * details
      * // => ["Execute", 2]
      * ```
      */
@@ -94,7 +95,8 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
      * const statement = D1Error.during(1)
      * const error = statement("Decode")("Response did not match the schema")
      *
-     * [error.stage, error.statement]
+     * const details = [error.stage, error.statement]
+     * details
      * // => ["Decode", 1]
      * ```
      */

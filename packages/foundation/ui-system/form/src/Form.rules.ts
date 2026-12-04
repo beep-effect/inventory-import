@@ -188,7 +188,7 @@ export const mappedFields: {
    * const fieldsFor = mappedFields<Values, Rejection>(refused)
    *
    * fieldsFor({ _tag: "NameInUse" })
-   * // => O.some([{ path: "name", message: "Use another name." }])
+   * // => O.some([{ path: "name" as const, message: "Use another name." }])
    * ```
    */
   <Values, E>(refused: Refused<Values, E>): (error: unknown) => O.Option<ReadonlyArray<FieldProblem<Values>>>

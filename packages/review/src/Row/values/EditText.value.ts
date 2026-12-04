@@ -89,10 +89,11 @@ export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text)
  * **Example** (Detecting an edit beyond the spreadsheet limit)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { readEdit } from "@inventory/review/Row/values/EditText.value"
  * import { tooLong } from "@inventory/review/Row/values/EditText.value"
  *
- * tooLong(readEdit("x".repeat(32768))) // => true
+ * tooLong(readEdit(Str.repeat(32768)("x"))) // => true
  * ```
  */
 export const tooLong = (edit: EditTextShape): boolean =>

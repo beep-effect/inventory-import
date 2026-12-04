@@ -210,9 +210,9 @@ export declare namespace XlsxFormatKind {
  * **Example** (What a code is)
  *
  * ```ts
- * import { XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+ * import { XlsxNumberFormat, XlsxZeroPaddedFormat } from "@beep/xlsx/XlsxCell"
  *
- * XlsxNumberFormat.kind({ code: "00000" }) // => { kind: "ZeroPadded", width: 5 }
+ * XlsxNumberFormat.kind({ code: "00000" }) // => XlsxZeroPaddedFormat.make({ width: 5 })
  * XlsxNumberFormat.kind({ code: "yyyy-mm-dd" }).kind // => "Date"
  * ```
  *
@@ -418,7 +418,7 @@ export declare namespace XlsxValue {
 /**
  * Whether a value is something a person would count as data: not blank, not empty text, not unreadable.
  *
- * @category utilities
+ * @category predicates
  */
 export const holdsSomething = (value: XlsxValue): boolean =>
   XlsxValue.matchOrElse(
@@ -431,7 +431,10 @@ export const holdsSomething = (value: XlsxValue): boolean =>
     () => true
   )
 
-/** The heading contributed by a value in the first row of a record sheet. */
+/** The heading contributed by a value in the first row of a record sheet.
+ *
+ * @category formatting
+ */
 export const recordHeading = (value: XlsxValue): O.Option<string> =>
   XlsxValue.matchOrElse(
     value,

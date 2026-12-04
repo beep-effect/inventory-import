@@ -172,6 +172,8 @@ export interface D1Shape {
  * **Example** (Committing two writes in one batch)
  *
  * ```ts
+ * import * as SqlSchema from "effect/sql/SqlSchema"
+ * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as SqlClient from "effect/sql/SqlClient"
@@ -188,10 +190,10 @@ export interface D1Shape {
  *     execute: (id) => sql`INSERT INTO note (id, body) VALUES (${id}, 'saved')`
  *   })
  *   yield* d1.batch([insert("one"), insert("two")])
- *   return yield* sql<{ readonly id: string }>`SELECT id FROM note ORDER BY id`
+ *   return yield* SqlSchema.findAll({ Request: S.Void, Result: S.Struct({ id: S.String }), execute: () => sql`SELECT id FROM note ORDER BY id` })(undefined)
  * })
  * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
- * saved.map((row) => row.id) // => ["one", "two"]
+ * A.map(saved, (row) => row.id) // => ["one", "two"]
  * ```
  *
  * @category services

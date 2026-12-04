@@ -44,7 +44,7 @@ import { $I } from "./internal/identity.ts"
  *     return span
  *   }
  * })
- * Effect.runSync(Effect.succeed(3).pipe(Span.before({ "import.rows": 3 })).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * Effect.runSync(Effect.succeed(3).pipe(Span.before({ "import.rows": 3 }), Effect.withSpan("work"), Effect.withTracer(tracer)))
  * recorded[0]?.attributes.get("import.rows") // => 3
  * ```
  *
@@ -262,7 +262,7 @@ export const line: {
  *     return span
  *   }
  * })
- * Effect.runSync(Effect.succeed("confirmed").pipe(Span.after((kind: string) => ({ "import.result": kind }))).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * Effect.runSync(Effect.succeed("confirmed").pipe(Span.after((kind: string) => ({ "import.result": kind })), Effect.withSpan("work"), Effect.withTracer(tracer)))
  * recorded[0]?.attributes.get("import.result") // => "confirmed"
  * ```
  *
@@ -339,7 +339,7 @@ export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
  *     return span
  *   }
  * })
- * Effect.runSync(Effect.succeed("closed").pipe(Span.outcome((kind: string) => kind !== "confirmed")).pipe(Effect.withSpan("work"), Effect.withTracer(tracer)))
+ * Effect.runSync(Effect.succeed("closed").pipe(Span.outcome((kind: string) => kind !== "confirmed"), Effect.withSpan("work"), Effect.withTracer(tracer)))
  * recorded[0]?.attributes.get("app.outcome") // => "Refused"
  * ```
  *

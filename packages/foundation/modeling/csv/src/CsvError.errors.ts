@@ -16,12 +16,13 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Read the message)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import * as Result from "effect/Result"
  *
  * const read = Csv.parseResult('a,"b\nc', CsvReadOptions.make({ quotes: "Strict" }))
- * Result.isFailure(read) && read.failure.message.includes("is never closed") // => true
+ * Result.isFailure(read) && Str.includes("is never closed")(read.failure.message) // => true
  * ```
  *
  * @category errors

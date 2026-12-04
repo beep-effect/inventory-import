@@ -23,7 +23,7 @@ import { $I } from "../../internal/identity.ts"
  * import * as S from "effect/Schema"
  * import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
  *
- * S.decodeUnknownOption(TypedNumberText)(" 12.50 ") // => O.some("12.50")
+ * S.decodeOption(TypedNumberText)(" 12.50 ") // => O.some("12.50")
  * ```
  *
  * @category models

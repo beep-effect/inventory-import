@@ -256,7 +256,7 @@ export const misread: {
  * Str.startsWith("# GENERATED\n# v1\n")(text) // => true
  *
  * const invalid = Projection.make({ ...projection, header: ["GENERATED", "extra\nline"] })
- * Effect.runSync(Effect.flip(writeTurtle(invalid))).reason // => "a header line holds a line break"
+ * writeTurtle(invalid).pipe(Effect.flip, Effect.runSync).reason // => "a header line holds a line break"
  * ```
  */
 export const writeTurtle = Effect.fnUntraced(function* (

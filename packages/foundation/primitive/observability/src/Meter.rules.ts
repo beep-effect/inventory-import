@@ -37,8 +37,8 @@ export const put: {
    * const other = Metric.counter("docs_meter_other_rows", { incremental: true })
    * const countBatch = Meter.put(labels, 12)
    * const before = Effect.runSync(Meter.read(other, labels))
-   * Effect.runSync(countBatch(rows))
-   * Effect.runSync(countBatch(other))
+   * rows.pipe(countBatch, Effect.runSync)
+   * other.pipe(countBatch, Effect.runSync)
    * const after = Effect.runSync(Meter.read(other, labels))
    *
    * after.count - before.count
@@ -99,9 +99,9 @@ export const read: {
    *
    *
    * const ready = Meter.read(labels)
-   * const before = Effect.runSync(ready(rows))
+   * const before = rows.pipe(ready, Effect.runSync)
    * Effect.runSync(Meter.put(rows, labels, 12))
-   * const after = Effect.runSync(ready(rows))
+   * const after = rows.pipe(ready, Effect.runSync)
    *
    * after.count - before.count
    * // => 12

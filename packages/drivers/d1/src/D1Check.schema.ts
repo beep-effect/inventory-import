@@ -69,10 +69,11 @@ type WrittenName = typeof WrittenName.Type
  * **Example** (The name D1 gives a refused check)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { CheckName } from "@beep/d1/D1Check"
  *
- * const parts = S.decodeUnknownSync(CheckName)("item_uom_known")
+ * const parts = (await Effect.runPromise(S.decodeEffect(CheckName)("item_uom_known")))
  * ;[parts.table, parts.column, parts.rule] // => ["item", "uom", "known"]
  * ```
  *

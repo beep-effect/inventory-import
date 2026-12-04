@@ -37,13 +37,15 @@ export const nullAsNone: {
    * **Example** (A person's email, absent for a member with no account)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import { nullAsNone } from "@beep/schema/Wire"
    * import * as S from "effect/Schema"
    * const Person = S.Struct({
    *   email: S.String.pipe(nullAsNone({ description: "The email of the person's account; null for none" }))
    * })
-   * S.decodeUnknownSync(Person)({ email: null }).email // => O.none()
+   * const decoded = await Effect.runPromise(S.decodeEffect(Person)({ email: null }))
+   * decoded.email // => O.none()
    * ```
    */
   (key: DescribedKey): <Value extends S.Top>(schema: Value) => S.OptionFromNullOr<Value>
@@ -53,6 +55,7 @@ export const nullAsNone: {
    * **Example** (Write an absent note as null)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
    *
@@ -61,7 +64,8 @@ export const nullAsNone: {
    *
    * const Note = S.Struct({ note: nullAsNone(S.String, { description: "The optional note" }) })
    *
-   * S.encodeSync(Note)({ note: O.none() })
+   * const encoded = await Effect.runPromise(S.encodeEffect(Note)({ note: O.none() }))
+   * encoded
    * // => { note: null }
    * ```
    */
@@ -95,14 +99,17 @@ export const emptyAsNone: {
    * **Example** (The member a page acts for, empty for none)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import { emptyAsNone } from "@beep/schema/Wire"
    * import * as S from "effect/Schema"
    * const Page = S.Struct({
    *   member: S.NonEmptyString.pipe(emptyAsNone({ description: "The member the page acts for; empty for none" }))
    * })
-   * S.decodeUnknownSync(Page)({ member: "" }).member // => O.none()
-   * S.encodeSync(Page)({ member: O.some("m-1") }).member // => "m-1"
+   * const decoded = await Effect.runPromise(S.decodeEffect(Page)({ member: "" }))
+   * decoded.member // => O.none()
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Page)({ member: O.some("m-1") }))
+   * encoded2.member // => "m-1"
    * ```
    */
   (key: DescribedKey): <Value extends TextField>(schema: Value) => EmptyAsNone<Value>
@@ -112,6 +119,7 @@ export const emptyAsNone: {
    * **Example** (Write an unset preference as empty text)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
    *
@@ -120,7 +128,8 @@ export const emptyAsNone: {
    *
    * const Page = S.Struct({ theme: emptyAsNone(S.NonEmptyString, { description: "The saved theme" }) })
    *
-   * S.encodeSync(Page)({ theme: O.none() })
+   * const encoded = await Effect.runPromise(S.encodeEffect(Page)({ theme: O.none() }))
+   * encoded
    * // => { theme: "" }
    * ```
    */
@@ -156,11 +165,13 @@ export const absentAsNone: {
    * **Example** (Which of a row's items this is, left out for a row that is one item)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import { absentAsNone } from "@beep/schema/Wire"
    * import * as S from "effect/Schema"
    * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
-   * S.decodeUnknownSync(Row)({}).part // => O.none()
+   * const decoded = await Effect.runPromise(S.decodeEffect(Row)({}))
+   * decoded.part // => O.none()
    * ```
    */
   (key: { readonly description: string }): <Value extends S.Top>(schema: Value) => S.OptionFromOptionalKey<Value>
@@ -170,6 +181,7 @@ export const absentAsNone: {
    * **Example** (Leave an absent count out and write a present count as digits)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
    *
@@ -178,9 +190,11 @@ export const absentAsNone: {
    *
    * const Row = S.Struct({ count: absentAsNone(S.FiniteFromString, { description: "The number counted" }) })
    *
-   * S.encodeSync(Row)({ count: O.none() })
+   * const encoded = await Effect.runPromise(S.encodeEffect(Row)({ count: O.none() }))
+   * encoded
    * // => {}
-   * S.encodeSync(Row)({ count: O.some(12) })
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Row)({ count: O.some(12) }))
+   * encoded2
    * // => { count: "12" }
    * ```
    */
@@ -224,6 +238,7 @@ export const emptyWhenLeftOut: {
    * **Example** (Keep an older record readable when the list is missing)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as A from "effect/Array"
    * import * as S from "effect/Schema"
    *
@@ -235,9 +250,11 @@ export const emptyWhenLeftOut: {
    *   labels: Labels.pipe(emptyWhenLeftOut<typeof Labels>({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
    * })
    *
-   * S.decodeUnknownSync(Record)({}).labels
+   * const decoded = await Effect.runPromise(S.decodeEffect(Record)({}))
+   * decoded.labels
    * // => []
-   * S.encodeSync(Record)({ labels: ["reviewed"] })
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Record)({ labels: ["reviewed"] }))
+   * encoded2
    * // => { labels: ["reviewed"] }
    * ```
    */
@@ -248,14 +265,17 @@ export const emptyWhenLeftOut: {
    * **Example** (The fields a person accepted, left out of a stored decision while there are none)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import { emptyWhenLeftOut } from "@beep/schema/Wire"
    * import * as A from "effect/Array"
    * import * as S from "effect/Schema"
    * const Flags = S.Struct({
    *   accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty })
    * })
-   * S.decodeUnknownSync(Flags)({}).accepted // => []
-   * S.encodeSync(Flags)({ accepted: [] }) // => {}
+   * const decoded = await Effect.runPromise(S.decodeEffect(Flags)({}))
+   * decoded.accepted // => []
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Flags)({ accepted: [] }))
+   * encoded2 // => {}
    * ```
    */
   <Value extends LeftOutField>(schema: Value, options: Emptiness<Value["Type"]>): LeftOut<Value>

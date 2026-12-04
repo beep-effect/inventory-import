@@ -155,6 +155,8 @@ export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
  *
  * majorOf("17.0.21.1") // => O.some(17)
  * ```
+ *
+ * @category converting
  */
 export const majorOf = (version: string): O.Option<number> =>
   pipe(
@@ -1000,7 +1002,13 @@ export type ReasonRefusal =
  * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
  * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.
  *
- * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
+ * **Example** (Running the reasoner with Java 17 and the approved jar)
+ *
+ * ```ts
+ * reason() // yields seventeen report lines when all runs succeed
+ * ```
+ *
+ * @category programs
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
@@ -1042,11 +1050,14 @@ const causeSentence = (cause: unknown): string => {
  * **Example** (Explaining a missing Java runtime)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { JavaNotPinned } from "./Reason.service.ts"
  * import { refusalSentence } from "./Reason.service.ts"
  *
- * refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })).includes("Install Java 17") // => true
+ * Str.includes("Install Java 17")(refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] }))) // => true
  * ```
+ *
+ * @category formatting
  */
 export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JavaNotPinned: (refusal) =>

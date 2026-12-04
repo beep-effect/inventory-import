@@ -698,15 +698,16 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
  * **Example** (A count that may be missing)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import { SQLiteDialect, integer, sqliteTable } from "drizzle-orm/sqlite-core"
  * import { holds, ruleOf } from "@beep/d1/DrizzleCheck"
  *
  * const t = sqliteTable("items", { count: integer("count") })
- * const rule = O.getOrThrow(ruleOf(S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0)))))
+ * const rule = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.OptionFromNullOr, ruleOf, O.getOrThrow)
  * const condition = new SQLiteDialect().sqlToQuery(holds({ column: t.count, rule })).sql
- * condition.includes("IS NULL") // => true
+ * Str.includes("IS NULL")(condition) // => true
  * ```
  *
  * @category converting
@@ -753,6 +754,7 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  * **Example** (The unit of an item, from its `LiteralKit`)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as S from "effect/Schema"
  * import { getTableConfig, sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
@@ -761,7 +763,7 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  * const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
  *   ...derivedCheck({ name: checkName({ table: "item", column: "uom", rule: "known" }), column: t.uom, schema: Uom })
  * ])
- * getTableConfig(item).checks.map((check) => check.name) // => ["item_uom_known"]
+ * A.map(getTableConfig(item).checks, (check) => check.name) // => ["item_uom_known"]
  * ```
  *
  * @category constructors

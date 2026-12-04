@@ -341,7 +341,7 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  * import * as Effect from "effect/Effect"
  *
  * const program = Effect.gen(function* () {
- *   const read = yield* Csv.parse('SKU;Name\nBRK-040;"Bracket" 40 mm\n', CsvReadOptions.default)
+ *   const read = yield* Csv.parse('SKU;Name\nBRK-040;Brack"et\n', CsvReadOptions.default)
  *   return { records: read.table.records, delimiter: read.delimiter.delimiter, warnings: CsvRead.warnings(read).length }
  * })
  * const answer = Effect.runSync(program)
