@@ -3,8 +3,10 @@ import { describe, expect, it } from "@effect/vitest"
 import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
 
 const everything = { sortable: true, hideable: true, formats: true, groups: true }
+const still = { moveLeft: false, moveRight: false, pinnable: false, unpinnable: false }
 
-const facts = (fields: HeadingFacts.Encoded) => HeadingFacts.make(fields)
+const facts = (fields: Omit<HeadingFacts.Encoded, keyof typeof still> & Partial<HeadingFacts.Encoded>) =>
+  HeadingFacts.make({ ...still, ...fields })
 
 describe("a heading's menu", () => {
   it("lists Sort, Hide, Format and Group by on a column today's heading sorts", () => {

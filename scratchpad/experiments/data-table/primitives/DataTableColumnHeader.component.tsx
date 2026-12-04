@@ -145,7 +145,11 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
       sortable: props.canSort,
       hideable: props.canHide,
       formats: hasFormats(props.formats),
-      groups: props.grouping !== undefined
+      groups: props.grouping !== undefined,
+      moveLeft: false,
+      moveRight: false,
+      pinnable: false,
+      unpinnable: false
     })
   )
   const sorts = A.contains(entries, "Sort")
