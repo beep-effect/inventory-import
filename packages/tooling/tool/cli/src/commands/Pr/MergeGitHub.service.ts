@@ -3,8 +3,7 @@
  * and the `main` it tested, `main`'s last finished push run, a wait for a run, and the merge. Every call the gate makes
  * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
- * The one thing not to break: the merge is `--match-head-commit` and never `--auto`, so it lands now, on the head the
- * gate read, or not at all.
+ * The merge request uses `--match-head-commit` and never `--auto`. GitHub may land it or admit it to the queue.
  *
  * @packageDocumentation
  */
@@ -17,7 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -39,8 +38,11 @@ export interface MergeGitHubShape {
   readonly mainRun: Effect.Effect<MainRun, RepoError>
   /** Waits until a run has finished, whatever its end. */
   readonly watch: (runId: number) => Effect.Effect<void, RepoError>
-  /** Merges the pull request now, with a merge commit, if its head is still `head`. */
-  readonly merge: (merge: { readonly number: PrNumber; readonly head: string }) => Effect.Effect<void, RepoError>
+  /** Submits the checked head and reads the merge commit from GitHub. None means GitHub still shows the PR open. */
+  readonly merge: (merge: {
+    readonly number: PrNumber
+    readonly head: string
+  }) => Effect.Effect<O.Option<string>, RepoError>
 }
 
 /**
@@ -60,6 +62,14 @@ class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbo
     isDraft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
   }).pipe($I.annotate("TargetOnWire", { description: "A pull request as gh views it" }))
+) {}
+
+/** What GitHub reports after a merge request. */
+class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: S.String.annotateKey({ description: "GitHub's pull request state after submission" }),
+    mergeCommit: S.OptionFromNullOr(S.Struct({ oid: S.String.annotateKey({ description: "The actual merge commit" }) }))
+  }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
 
 /** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
@@ -207,11 +217,24 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
     const merge: MergeGitHubShape["merge"] = Effect.fn("MergeGitHub.merge")(function* (request: {
       readonly number: PrNumber
       readonly head: string
-    }): Effect.fn.Return<void, RepoError> {
+    }): Effect.fn.Return<O.Option<string>, RepoError> {
       yield* gh({
         step: `Merging #${request.number}`,
         args: ["pr", "merge", `${request.number}`, "--merge", "--match-head-commit", request.head],
         stdin: ""
+      })
+      const step = `Reading #${request.number} after submitting its merge request`
+      const said = yield* gh({
+        step,
+        args: ["pr", "view", `${request.number}`, "--json", "state,mergeCommit"],
+        stdin: ""
+      })
+      const readback = yield* decoded(MergeReadback, step)(said)
+      if (readback.state === "OPEN") return O.none()
+      if (readback.state === "MERGED" && O.isSome(readback.mergeCommit)) return O.some(readback.mergeCommit.value.oid)
+      return yield* RepoError.make({
+        path: "pr merge",
+        message: `GitHub returned ${readback.state} without confirming a merge commit for #${request.number}. Check the pull request before retrying.`
       })
     })
 

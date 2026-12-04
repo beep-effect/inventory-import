@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -86,21 +87,22 @@ export const itemsPage = shown(
         return Effect.never
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
-          api.items.page({
-            // The address as the person left it: its bounds are checked as the request is encoded, as before.
-            query: ItemQueryParams.make(
-              {
-                page: asked.page,
-                perPage: asked.perPage,
-                sort: A.map(asked.sorting, (sort) => ItemSort.make(sort, { disableChecks: true })),
-                filters: A.map(asked.filters, (filter) => ItemFilter.make(filter, { disableChecks: true })),
-                joinOperator: asked.joinOperator,
-                search: asked.globalFilter
-              },
-              { disableChecks: true }
-            )
-          })
+          Effect.gen(function* () {
+            const sort = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), { concurrency: 1 })
+            const filters = yield* Effect.forEach(asked.filters, (entry) => ItemFilter.makeEffect(entry), {
+              concurrency: 1
+            })
+            return yield* ItemQueryParams.makeEffect({
+              page: asked.page,
+              perPage: asked.perPage,
+              sort,
+              filters,
+              joinOperator: asked.joinOperator,
+              search: asked.globalFilter
+            })
+          }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
         ),
+        Effect.flatMap((query) => api.items.page({ query })),
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
       )
     },

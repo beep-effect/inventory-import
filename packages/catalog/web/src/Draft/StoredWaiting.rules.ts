@@ -34,18 +34,7 @@ const sideFrom = (stored: StoredSide): Side =>
   })
 
 const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): StoredSide =>
-  StoredSide.make(
-    {
-      decision,
-      madeOn,
-      dates,
-      seen,
-      here,
-      overtaken,
-      refused
-    },
-    { disableChecks: true }
-  )
+  StoredSide.make({ decision, madeOn, dates, seen, here, overtaken, refused })
 
 /** A side kept before every row carried a revision: the unchanged legacy revision zero lives here. */
 class LegacySide extends S.Opaque<LegacySide, { readonly brand: unique symbol }>()(
@@ -176,44 +165,33 @@ export const toStored: {
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
 } = dual(2, (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting =>
   O.map(waits, (entry) =>
-    WaitingEntry.make(
-      {
-        fileName,
-        confirms: O.some(entry.confirms),
-        seen: O.none(),
-        held: O.none(),
-        madeOn: {},
-        ...O.match(entry.leftOver, {
-          onSome: (named) => ({
-            leftOver: true,
-            rows: named.rows,
-            beside: O.some(named.beside),
-            theirs: O.some(named.theirs),
-            waits: O.none(),
-            lines: O.none()
-          }),
-          onNone: () => ({
-            leftOver: false,
-            rows: {},
-            beside: O.none(),
-            theirs: O.none(),
-            waits: O.some(R.map(entry.rows, sideTo)),
-            lines: O.some(
-              R.map(entry.lines, (line) =>
-                StoredLine.make(
-                  {
-                    sides: A.map(line.sides, sideTo),
-                    theirs: line.theirs
-                  },
-                  { disableChecks: true }
-                )
-              )
-            )
-          })
+    WaitingEntry.make({
+      fileName,
+      confirms: O.some(entry.confirms),
+      seen: O.none(),
+      held: O.none(),
+      madeOn: {},
+      ...O.match(entry.leftOver, {
+        onSome: (named) => ({
+          leftOver: true,
+          rows: named.rows,
+          beside: O.some(named.beside),
+          theirs: O.some(named.theirs),
+          waits: O.none(),
+          lines: O.none()
+        }),
+        onNone: () => ({
+          leftOver: false,
+          rows: {},
+          beside: O.none(),
+          theirs: O.none(),
+          waits: O.some(R.map(entry.rows, sideTo)),
+          lines: O.some(
+            R.map(entry.lines, (line) => StoredLine.make({ sides: A.map(line.sides, sideTo), theirs: line.theirs }))
+          )
         })
-      },
-      { disableChecks: true }
-    )
+      })
+    })
   )
 )
 

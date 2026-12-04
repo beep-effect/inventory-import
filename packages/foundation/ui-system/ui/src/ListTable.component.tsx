@@ -58,11 +58,10 @@ type ListTableProps<Row extends RowData> = {
   /** The rows shown are being asked for again (a return to the page, a change being saved): the search box says so. */
   readonly updating?: boolean
   /**
-   * Keep the search, the order, the filters and the page in the address, as Items does: a refresh or a copied link
-   * shows the same rows. Only for the one list that is the page (People); a list beside another on its page, or
-   * inside a step, keeps them in its own atoms, since two lists would write the same names.
+   * Keep search, order, filters and page in the address so a refresh or copied link shows the same rows.
+   * Pass a list name when several lists share one route, so their query parameters stay independent.
    */
-  readonly urlState?: boolean
+  readonly urlState?: boolean | string
 }
 
 /** How the list's runtime draws a column's heading and its cells: the held list's own cell components. */
@@ -80,7 +79,13 @@ export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFI
     // One scope serves every kind of row: inside it a row is whatever the columns read.
     <ListScope.Provider
       value={unsafeAssert<ListInput<RowData>>(
-        { columns: props.columns, rows: props.rows, maxWidth, draw: drawing },
+        {
+          columns: props.columns,
+          rows: props.rows,
+          maxWidth,
+          draw: drawing,
+          ...(P.isString(props.urlState) ? { addressId: props.urlState } : {})
+        },
         "This scope is paired with ListBody<Row>; ScopedAtom cannot preserve a component generic across its context."
       )}
     >
@@ -112,7 +117,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     getRowId: props.rowKey,
     globalFilterFn: everyWord<Row>,
     enableRowSelection: false,
-    urlState: props.urlState === true,
+    urlState: props.urlState === true || P.isString(props.urlState),
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
 

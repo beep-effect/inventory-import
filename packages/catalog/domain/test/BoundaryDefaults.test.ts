@@ -11,13 +11,17 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxPart, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import { StoredDecisions, noStoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { ExtraCell } from "@inventory/catalog-domain/Reading/values/ExtraCell.value"
@@ -27,6 +31,7 @@ import { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domai
 import { ActionNotice, ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { DateField } from "@inventory/catalog-domain/Review/values/DateField.value"
 import { RowPart } from "@inventory/catalog-domain/Review/values/RowPart.value"
+import { RedoneChange } from "@inventory/catalog-domain/values/Change.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
@@ -99,6 +104,62 @@ it.effect.each(R.keys(decisionsWire))("refuses saved decisions without %s", (mis
       expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
+)
+
+it("redo markers generate valid optional changes", () => {
+  new TestSchema.Asserts(S.Struct({ redoes: RedoneChange })).arbitrary().verifyGeneration()
+})
+
+it("review problems generate valid cases", () => {
+  new TestSchema.Asserts(Problem).arbitrary().verifyGeneration()
+})
+
+it.effect(
+  "preserves stored row counts with and without a redo marker",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const codec = new TestSchema.Asserts(ActCounted.Event)
+    const fields = {
+      change: 2,
+      step: "press",
+      label: "Row",
+      by: "ana",
+      actor: "ana",
+      flags: "",
+      madeOn: 0
+    }
+    const row = "row-2"
+    const ordinary = ActCounted.Event.make({ ...fields, row: RowKey.make(row), holds: O.none() })
+    const wire: ActCounted.Event.Encoded = { ...Struct.pick(ordinary, ["_tag"]), ...fields, row, holds: 0 }
+    const redo = ActCounted.Event.make({ ...ordinary, redoes: O.some(1) })
+    yield* codec.decoding().succeedEffect(wire, ordinary)
+    yield* codec.decoding().succeedEffect({ ...wire, redoes: undefined }, ordinary)
+    yield* codec.encoding().succeedEffect(ordinary, wire)
+    yield* codec.decoding().succeedEffect({ ...wire, redoes: 1 }, redo)
+    yield* codec.encoding().succeedEffect(redo, { ...wire, redoes: 1 })
+  })
+)
+
+it.effect(
+  "preserves stored group counts with and without a redo marker",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const asserts = new TestSchema.Asserts(GroupCounted.Event)
+    const ordinary = GroupCounted.Event.make({ change: 2, step: "press", rows: 2, label: "Group", by: "ana", top: 2 })
+    const wire: GroupCounted.Event.Encoded = {
+      ...Struct.pick(ordinary, ["_tag"]),
+      change: 2,
+      step: "press",
+      rows: 2,
+      label: "Group",
+      by: "ana",
+      top: 2
+    }
+    const redo = GroupCounted.Event.make({ ...ordinary, redoes: O.some(1) })
+    yield* asserts.decoding().succeedEffect(wire, ordinary)
+    yield* asserts.decoding().succeedEffect({ ...wire, redoes: undefined }, ordinary)
+    yield* asserts.encoding().succeedEffect(ordinary, wire)
+    yield* asserts.decoding().succeedEffect({ ...wire, redoes: 1 }, redo)
+    yield* asserts.encoding().succeedEffect(redo, { ...wire, redoes: 1 })
+  })
 )
 
 it.effect(
@@ -219,11 +280,9 @@ it.effect(
       kind: "Missing",
       to: "Copper Plate",
       by: "Rule",
-      suggestionId: O.none(),
-      lossless: false,
-      confidence: "Low",
       basis: ProposalEvidence.cases.Legacy.make({ text: "Description" }),
-      group: ""
+      group: ProposalGroup.cases.Legacy.make({ key: "" }),
+      reading: ProposalReading.cases.Question.make({})
     } as const
     const problem = {
       kind: "Missing",
@@ -234,9 +293,15 @@ it.effect(
     } as const
     const options = { choices: [], note: O.none(), proposal: O.none(), rivals: [] }
     const arrays = { alternatives: [], labels: [], targets: [] }
-    expect(Proposal.make(proposal)).toEqual({ ...proposal, ...arrays })
+    expect(Proposal.make(proposal)).toEqual(proposal)
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })
-    const proposalWire = { ...Struct.omit(proposal, ["suggestionId"]), ...arrays }
+    const proposalWire = {
+      ...Struct.omit(proposal, ["reading"]),
+      ...arrays,
+      group: "",
+      lossless: false,
+      confidence: "Low"
+    }
     const problemWire = { ...problem, ...options }
     const proposals = new TestSchema.Asserts(Proposal).decoding()
     const problems = new TestSchema.Asserts(Problem).decoding()

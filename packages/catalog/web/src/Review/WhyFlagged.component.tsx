@@ -18,6 +18,7 @@ import type { WordsShape } from "@beep/locale/Words"
 
 import { proposalEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { rowReasons } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
@@ -59,7 +60,8 @@ export function WhyFlagged(props: WhyFlaggedProps) {
               !O.exists(
                 problem.proposal,
                 (proposal) =>
-                  proposal.lossless && O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
+                  proposalTraits(proposal.reading).lossless &&
+                  O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
               )
           )
           return A.isReadonlyArrayEmpty(open) ? O.none() : O.some({ ...reviewed, problems: open })

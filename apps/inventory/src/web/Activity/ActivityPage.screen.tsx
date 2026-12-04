@@ -5,11 +5,12 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
@@ -25,12 +26,14 @@ import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Ac
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { location } from "@inventory/ui/Route.atoms"
+import { navigate } from "@inventory/ui/Route.browser"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Views } from "@inventory/ui/Views.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-import { chosenView, readerDecisionColumns } from "./ActivityPage.atoms.ts"
+import { readerDecisionColumns } from "./ActivityPage.atoms.ts"
 import { ActivityView } from "./values/ActivityView.value.ts"
 
 /** A table's columns as its skeleton draws them. */
@@ -51,8 +54,13 @@ type Shaped<A> = {
  * "Imports" lists every confirmed import, a clean file's too, each a link back to its result.
  */
 export function ActivityPage() {
-  const [chosen, choose] = useAtom(chosenView)
-  const setView = (view: ActivityView) => choose(O.some(view))
+  const { path, params } = useAtomValue(location)
+  const chosen = O.filter(O.fromNullOr(params.get("view")), S.is(ActivityView))
+  const setView = (view: ActivityView) => {
+    const next = new URLSearchParams(params)
+    next.set("view", view)
+    navigate(`${path}?${next.toString()}`, { replace: false })
+  }
   const changesRead = useAtomValue(importDecisions)
   const askChangesAgain = useAtomRefresh(importDecisions)
   const count = O.exists(chosen, ActivityView.is.Imports) ? confirmedImportCount : pastImportCount

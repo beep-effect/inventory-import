@@ -18,7 +18,6 @@ import * as Str from "effect/String"
 
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
@@ -26,6 +25,7 @@ import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import type { DraftDelta } from "@inventory/catalog-web/Draft/values/DraftDelta.value"
 import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -34,7 +34,7 @@ import type { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import type { RowChanges } from "@inventory/catalog-web/Draft/values/State.value"
 
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
-import { updateWorld } from "./draftWorld.ts"
+import { simulatedRows, updateWorld } from "./draftWorld.ts"
 
 /** A decision without its accept, as a match leaves it. */
 export const withoutAccept = (value: Value): Value => O.map(value, (decision) => ({ ...decision, accepted: [] }))
@@ -48,7 +48,7 @@ const isIn: {
   A.some(O.match(O.fromUndefinedOr(values), { onNone: A.empty, onSome: identity }), (other) => sameDecision(other, one))
 )
 
-export const rowsOf = (delta: DecisionDelta): RowChanges => ({
+export const rowsOf = (delta: DraftDelta): RowChanges => ({
   ...R.map(delta.set, (decision) => O.some(decision)),
   ...R.fromEntries(A.map(delta.clear, (row) => [row, O.none()] as const))
 })
@@ -320,7 +320,7 @@ const sees: {
   (decisions: SavedDecisions): (world: World) => void
   (world: World, decisions: SavedDecisions): void
 } = dual(2, (world: World, decisions: SavedDecisions): void => {
-  for (const row of ["A", "B", "C"]) {
+  for (const row of ["row-101", "row-102", "row-103"]) {
     updateWorld(world, {
       couldSee: R.set(world.current.couldSee, row, [
         ...O.match(R.get(world.current.couldSee, row), { onNone: A.empty, onSome: identity }),
@@ -844,4 +844,4 @@ export const pickOnAll: {
   )
 )
 
-export const rows = ["A", "B", "C"] as const
+export const rows = simulatedRows

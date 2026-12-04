@@ -893,9 +893,12 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   // A web package's is an entry: the spreadsheet reader's worker (the UI layers' batch of kinds).
   main: Kind.make({
-    declares: "a process's entry: it wires the Layers and runs",
-    heldBy: ["web", "ontology", "tool", "app"],
-    elsewhere: { web: "an entry: the spreadsheet reader's worker" },
+    declares: "a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts",
+    heldBy: ["web", "ontology", "tool", "app", "host"],
+    elsewhere: {
+      web: "an entry: the spreadsheet reader's worker",
+      host: "the host's single src/bin.main.ts, launched as a separate process"
+    },
     importedBy: everyone,
     uiHolds: O.some(UiHolds.Enum.Entry)
   }),
@@ -1192,6 +1195,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * with no ending is named for its module and is held, but in UI (the kit and the form package): there it takes an
  * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
+ * A host holds only its canonical process entry.
  *
  * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
@@ -1205,7 +1209,7 @@ export const place = ({
   readonly layer: Layer
   readonly ui: boolean
 }): Placement =>
-  Str.includes("/internal/")(file)
+  Str.includes("/internal/")(file) && !(layer === "host" && O.contains(endingOf(file), "main"))
     ? ui && !isUiIdentity(file)
       ? Placement.cases.Internal.make({})
       : Placement.cases.Held.make({})
@@ -1218,7 +1222,10 @@ export const place = ({
               O.match(R.get(kinds, ending), {
                 onNone: () => Placement.cases.Unknown.make({ ending }),
                 onSome: (kind) =>
-                  A.contains(kind.heldBy, layer)
+                  A.contains(kind.heldBy, layer) &&
+                  (layer !== "host" ||
+                    ending !== "main" ||
+                    /^(?:packages\/[^/]+\/host\/)?src\/bin\.main\.ts$/.test(file))
                     ? Placement.cases.Held.make({})
                     : Placement.cases.WrongLayer.make({ ending, heldBy: kind.heldBy })
               })

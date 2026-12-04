@@ -94,20 +94,21 @@ const closed: {
 const lineOfA = (sides: ReadonlyArray<Side>): Waiting =>
   Waiting.make({
     rows: {},
-    lines: { a: Line.make({ sides, theirs: O.none() }) },
+    lines: { "row-101": Line.make({ sides, theirs: O.none() }) },
     confirms: O.some(0),
     leftOver: O.none()
   })
 const takeUp = (kept: Waiting) => DraftState.Message.cases.TakenUp.make({ here: false, kept })
-const pick = (keep: Keep) => DraftState.Message.cases.Settled.make({ picks: [LinePick.make({ rowId: "a", keep })] })
+const pick = (keep: Keep) =>
+  DraftState.Message.cases.Settled.make({ picks: [LinePick.make({ rowId: "row-101", keep })] })
 type LineWords = { readonly text: string; readonly labels: ReadonlyArray<string> }
 
 const wordsOfA: {
   (canDecide: boolean): (draft: DraftState.State) => O.Option<LineWords>
   (draft: DraftState.State, canDecide: boolean): O.Option<LineWords>
 } = dual(2, (draft: DraftState.State, canDecide: boolean): O.Option<LineWords> =>
-  O.map(R.get(linesShown(draft), "a"), (line) => {
-    const { actions, text } = lineSentence({ rowId: "a", line, canDecide, words: englishWords })
+  O.map(R.get(linesShown(draft), "row-101"), (line) => {
+    const { actions, text } = lineSentence({ rowId: "row-101", line, canDecide, words: englishWords })
     return { text, labels: A.map(actions, (action) => action.label) }
   })
 )
@@ -115,15 +116,15 @@ const wordsOfA: {
 describe("a line while this tab's own decision of its row is on its way", () => {
   // This tab keeps row a (on its way); a closed tab had left it out; somebody else accepts a proposal on it meanwhile.
   const asking = play(at4({}), [
-    decide("a", O.some(kept)),
+    decide("row-101", O.some(kept)),
     takeUp(lineOfA([closed({ ...sideStart }, O.some(out))])),
-    view(5, { a: accepted })
+    view(5, { "row-101": accepted })
   ])
 
   it("offers no pick, and says they wait for its answer: none could be undone by it", () => {
     expect(wordsOfA(asking.state, true)).toEqual(
       O.some({
-        text: "Row a: saved now: accepted the proposal for Unit cost. This tab: kept over the other row with its SKU (being saved). Your closed tab: left out. What to keep can be picked once this tab's decision of it is saved.",
+        text: "Row 101: saved now: accepted the proposal for Unit cost. This tab: kept over the other row with its SKU (being saved). Your closed tab: left out. What to keep can be picked once this tab's decision of it is saved.",
         labels: []
       })
     )
@@ -136,7 +137,7 @@ describe("a line while this tab's own decision of its row is on its way", () => 
     const saved = DraftState.update(asking.state, answered(1, 6))
     expect(wordsOfA(saved.state, true)).toEqual(
       O.some({
-        text: "Row a: This tab: kept over the other row with its SKU. Your closed tab: left out.",
+        text: "Row 101: This tab: kept over the other row with its SKU. Your closed tab: left out.",
         labels: ["Keep this tab's", "Use the closed tab's"]
       })
     )
@@ -168,9 +169,9 @@ describe("a line while this tab's own decision of its row is on its way", () => 
 describe("a closed tab's refused decision of a row", () => {
   it("lets the confirm go once she has decided that row again and it is saved", () => {
     const refused = closed({ ...sideStart, refused: O.some("Your role was changed.") }, O.some(out))
-    const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("a", O.some(kept))])
+    const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("row-101", O.some(kept))])
     // While her decision is on its way the refused one is still on the line: she sees it as she decides.
-    expect(R.has(decided.state.lines, "a")).toBe(true)
+    expect(R.has(decided.state.lines, "row-101")).toBe(true)
     const saved = DraftState.update(decided.state, answered(1, 5))
     expect(saved.state.lines).toEqual({})
     expect(
@@ -183,12 +184,12 @@ describe("a closed tab's refused decision of a row", () => {
 
   it("decided again and refused in this tab too: both are on the line, nothing is sent, the confirm waits", () => {
     const refused = closed({ ...sideStart, refused: O.some("Your role was changed.") }, O.some(out))
-    const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("a", O.some(kept))])
+    const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("row-101", O.some(kept))])
     const again = DraftState.update(
       decided.state,
       DraftState.Message.cases.SaveRefused.make({ id: 1, reason: "Your role was changed." })
     )
-    expect(O.map(R.get(again.state.lines, "a"), (line) => A.map(line.sides, (side) => side.decision))).toEqual(
+    expect(O.map(R.get(again.state.lines, "row-101"), (line) => A.map(line.sides, (side) => side.decision))).toEqual(
       O.some([O.some(kept)])
     )
     expect(

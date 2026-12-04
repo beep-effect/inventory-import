@@ -49,15 +49,12 @@ export const holdingBack: {
     confirm: ConfirmPhase.Enum.Idle,
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
-    heldBack: HeldBack.makeOption(
-      {
-        read: false,
-        apart: before.apart,
-        accepts: [...before.accepts, ...why.accepts],
-        said: O.orElse(why.said, () => before.said)
-      },
-      { disableChecks: true }
-    )
+    heldBack: HeldBack.makeOption({
+      read: false,
+      apart: before.apart,
+      accepts: [...before.accepts, ...why.accepts],
+      said: O.orElse(why.said, () => before.said)
+    })
   })
 })
 
@@ -79,10 +76,7 @@ export const reached = (draft: State): State =>
       ).length
       return read === why.read && apart === why.apart
         ? draft
-        : State.make(
-            { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) },
-            { disableChecks: true }
-          )
+        : State.make({ ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }) })
     }
   })
 
@@ -113,45 +107,35 @@ export const confirming = (input: State): Stepped => {
   const draft = lined(input)
   if (!R.isEmptyReadonlyRecord(draft.lines)) {
     return only(
-      State.make(
-        { ...draft, confirm: ConfirmPhase.Enum.Idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
-        { disableChecks: true }
-      )
+      State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 })
     )
   }
-  if (O.isNone(draft.held))
-    return only(State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle }, { disableChecks: true }))
+  if (O.isNone(draft.held)) return only(State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle }))
   if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
-    const saved = sending(State.make({ ...draft, confirm: ConfirmPhase.Enum.Waiting }, { disableChecks: true }))
+    const saved = sending(State.make({ ...draft, confirm: ConfirmPhase.Enum.Waiting }))
     return O.isSome(saved.state.flight)
       ? saved
       : { ...saved, state: { ...saved.state, confirm: ConfirmPhase.Enum.Idle } }
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
-  return Stepped.make(
-    {
-      state: {
-        ...draft,
-        lastId: id,
-        flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
-        unsent: {},
-        confirm: ConfirmPhase.Enum.Out,
-        seenWhileWaiting: O.none(),
-        confirmOn: revision
-      },
-      intents: [
-        Intent.cases.Confirm.make(
-          {
-            id,
-            revision,
-            madeOn: R.map(draft.unsent, oldestOf),
-            delta: deltaOf(changesOf(draft.unsent))
-          },
-          { disableChecks: true }
-        )
-      ]
+  return Stepped.make({
+    state: {
+      ...draft,
+      lastId: id,
+      flight: O.some(Flight.make({ id, rows: draft.unsent })),
+      unsent: {},
+      confirm: ConfirmPhase.Enum.Out,
+      seenWhileWaiting: O.none(),
+      confirmOn: revision
     },
-    { disableChecks: true }
-  )
+    intents: [
+      Intent.cases.Confirm.make({
+        id,
+        revision,
+        madeOn: R.map(draft.unsent, oldestOf),
+        delta: deltaOf(changesOf(draft.unsent))
+      })
+    ]
+  })
 }

@@ -932,3 +932,41 @@ export const readScopedBlock = ({
  */
 export const fenceStretches = (raw: string): ReadonlyArray<readonly [number, number]> =>
   A.map(fencesOf({ lines: rawLines(raw), end: raw.length }), (fence) => fence.range)
+
+/**
+ * The exact source ranges of the Gotchas sections in a raw doc block, including their headings.
+ *
+ * @category getters
+ */
+export const docGotchas = (raw: string): ReadonlyArray<{ readonly start: number; readonly end: number }> => {
+  const written = rawLines(raw)
+  const code = markdownCodeRanges(written)
+  const tags = blockTags({ raw, lines: written, code })
+  const tagsStart = O.getOrElse(
+    O.map(A.head(tags), (tag) => tag.range[0]),
+    () => raw.length - 2
+  )
+  const isGotchas = (line: string): boolean => Str.toLowerCase(Str.trim(line)) === "**gotchas**"
+  const headings = A.filter(written, (line) => {
+    const [start] = line.range
+    const text = Str.trim(line.text)
+    return (
+      start < tagsStart &&
+      (isGotchas(text) || isStandardHeading(text) || exampleHeading.test(text)) &&
+      !A.some(code, ([first, last]) => first <= start && start < last)
+    )
+  })
+  return A.getSomes(
+    A.map(headings, (line, index) =>
+      isGotchas(line.text)
+        ? O.some({
+            start: line.range[0],
+            end: O.getOrElse(
+              O.map(A.get(headings, index + 1), (next) => next.range[0]),
+              () => tagsStart
+            )
+          })
+        : O.none()
+    )
+  )
+}

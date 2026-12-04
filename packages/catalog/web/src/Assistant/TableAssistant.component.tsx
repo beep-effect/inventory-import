@@ -33,7 +33,6 @@ import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { $I } from "../internal/identity.ts"
 import { answererName, conversationKey, lastAnsweredByRules } from "./Conversation.rules.ts"
 import type { LastLine } from "./TableAssistant.atoms.ts"
 import {
@@ -57,13 +56,7 @@ import { Entry } from "./values/Entry.value.ts"
 import { NewEntry, savedEntry } from "./values/NewEntry.value.ts"
 import type { ViewState } from "./values/ViewState.value.ts"
 
-/** What a submitted table request says after its surrounding spaces are removed. */
-const TablePrompt = S.Trim.check(S.isMinLength(1)).pipe(
-  $I.annotate("TablePrompt", {
-    description: "Words asking for a table view, with no surrounding spaces"
-  })
-)
-const readPrompt = S.decodeOption(TablePrompt)
+const readPrompt = S.decodeOption(ViewRequest.fields.prompt)
 
 /** For `lastLineOf`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */
 const bringNewest = (now: LastLine): void => {
@@ -139,11 +132,12 @@ export function TableAssistant(props: TableAssistantProps) {
       press({
         registry,
         write: askAssistant,
-        // The person's words, as typed: their bounds are checked as the request is encoded, as before.
-        value: ViewRequest.make(
-          { prompt: typed, table: props.name, columns: props.columns, searchable: props.searchable },
-          { disableChecks: true }
-        ),
+        value: ViewRequest.make({
+          prompt: typed,
+          table: props.name,
+          columns: props.columns,
+          searchable: props.searchable
+        }),
         ended: (exit) => {
           setOut(O.none())
           if (!stillAsked({ registry, table: props.name, asked })) {

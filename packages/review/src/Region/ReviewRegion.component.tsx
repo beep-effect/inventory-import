@@ -447,9 +447,11 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     setPicked(O.some("Needs"))
     setKind(O.some(kindId))
   }
+  const importBlocked = () => O.exists(standalone, (mode) => mode.onImportBlocked?.() === true)
   const pressMain = () =>
     Primary.$match(main, {
       Import: () => {
+        if (importBlocked()) return
         if (counts.needs + counts.cannot + counts.out > 0) setConfirmOpen(true)
         else onImport(result({ views, problemKinds, words }))
       },
@@ -476,7 +478,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   }
   const confirm = () => {
     setConfirmOpen(false)
-    onImport(result({ views, problemKinds, words }))
+    if (!importBlocked()) onImport(result({ views, problemKinds, words }))
   }
 
   const noun = props.noun[1]

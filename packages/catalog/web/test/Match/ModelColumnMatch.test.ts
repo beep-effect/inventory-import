@@ -214,6 +214,7 @@ describe("a model column match", () => {
         flags: '{"accepted":["sku"]}',
         madeOn: 1,
         label: "Accept SKU",
+        redoes: O.none(),
         notice: ""
       })
       yield* world.drain

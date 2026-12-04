@@ -16,6 +16,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
+import { witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential } from "./bucket.ts"
@@ -158,9 +159,16 @@ export const rebuildHandlers = (env: IngestBindings) => {
           Effect.andThen(
             Effect.tryPromise({
               try: () =>
-                bucket.put(`witness/${query.generation}/${query.table}/${query.partition}`, payload, {
-                  onlyIf: { etagDoesNotMatch: "*" }
-                }),
+                bucket.put(
+                  `${O.match(O.fromUndefinedOr(query.repository), {
+                    onNone: () => `witness/${query.generation}/`,
+                    onSome: (repository) => witnessRepositoryPrefix({ generation: query.generation, repository })
+                  })}${query.table}/${query.partition}`,
+                  payload,
+                  {
+                    onlyIf: { etagDoesNotMatch: "*" }
+                  }
+                ),
               catch: failed
             })
           ),

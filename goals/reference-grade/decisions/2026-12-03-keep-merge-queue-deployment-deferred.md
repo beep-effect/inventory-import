@@ -2,7 +2,7 @@
 type: Decision
 title: "Keep merge queue deployment deferred"
 date: 2026-12-03
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Authorize deployment now"
 recommended: "Keep deployment deferred (Recommended)"
 answer: "Keep deployment deferred (Recommended)"
+superseded_by:
+  - "goals/reference-grade/decisions/2026-12-03-deploy-the-merge-queue-after-local-proof"
 ---
 
 I chose **Keep deployment deferred (Recommended)**. The timing I chose on
