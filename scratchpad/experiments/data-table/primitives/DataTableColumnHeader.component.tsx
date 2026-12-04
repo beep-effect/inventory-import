@@ -1,21 +1,58 @@
 /**
  * Today's column heading (`data-table-column-header.tsx`), carried over the table's own query and view: a menu with
- * Asc, Desc and Hide, the sort mark beside the label. The heading only says what was chosen; the screen sorts with
- * today's rule (`sortFirst`: the column first, the other keys kept, its own direction again clears it).
+ * Asc, Desc and Hide, the sort mark beside the label, and after them a Format submenu listing Default and the column's
+ * format choices, each beside the column's first value drawn in it, then "Group by", ticked while the rows are grouped by
+ * the column (never on a column that may not group them). The heading only says what was chosen; the screen
+ * sorts with today's rule (`sortFirst`: the column first, the other keys kept, its own direction again clears it) and
+ * draws with the chosen format. No row reaches the heading: the screen hands it each preview as drawn.
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
 import { cn } from "cn"
-import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff } from "lucide-react"
+import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Type } from "lucide-react"
+import type * as React from "react"
 
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
+import { formatWords } from "./FormatWords.data.ts"
+import { groupWords } from "./GroupWords.data.ts"
+
+/**
+ * One choice of the Format submenu: its id, its words, and the column's first value drawn in it (none when that value
+ * could not be drawn in it).
+ *
+ * @category models
+ */
+export interface FormatOption {
+  readonly id: string
+  readonly words: string
+  readonly preview: O.Option<string>
+}
+
+/**
+ * The Format submenu of a heading: the column's choices, the one chosen (none: Default), the column's first value
+ * drawn as it opened, and what choosing does.
+ *
+ * @category models
+ */
+export interface HeadingFormats {
+  readonly options: ReadonlyArray<FormatOption>
+  readonly chosen: O.Option<string>
+  readonly defaultPreview: O.Option<React.ReactNode>
+  readonly onChoose: (id: O.Option<string>) => void
+}
 
 /**
  * What {@link DataTableColumnHeader} takes.
@@ -30,6 +67,10 @@ export interface DataTableColumnHeaderProps {
   readonly canHide: boolean
   readonly onSort: (direction: SortDirection) => void
   readonly onHide: () => void
+  /** The Format submenu; none (or no choices) gives the menu no Format entry. */
+  readonly formats?: HeadingFormats
+  /** "Group by": whether the rows are grouped by the column, and what ticking it does; none where it may not group. */
+  readonly grouping?: { readonly grouped: boolean; readonly onToggle: () => void }
   /** Today's `justify-end` for a column of numbers. */
   readonly className?: string
   /** Today's word overrides for the menu's three items. */
@@ -45,13 +86,54 @@ const menuItem = "[&_svg:not([class*='text-'])]:text-muted-foreground"
 
 const english = { ascending: "Asc", descending: "Desc", hide: "Hide" }
 
+// A choice's words, and beside them the column's first value drawn in it, in figures that line up.
+const OptionText = (props: { readonly words: string; readonly preview: O.Option<React.ReactNode> }) => (
+  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
+    <span className="whitespace-nowrap">{props.words}</span>
+    {O.match(props.preview, {
+      onNone: () => null,
+      onSome: (preview) => <span className="truncate text-muted-foreground tabular-nums">{preview}</span>
+    })}
+  </span>
+)
+
+// The Format submenu: Default first, ticked when nothing is chosen, then each choice, ticked when chosen.
+const FormatMenu = (props: { readonly formats: HeadingFormats }) => (
+  <DropdownMenuSub>
+    <DropdownMenuSubTrigger className={menuItem}>
+      <Type />
+      {formatWords.menu}
+    </DropdownMenuSubTrigger>
+    <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-56 overflow-y-auto">
+      <DropdownMenuCheckboxItem
+        checked={O.isNone(props.formats.chosen)}
+        onClick={() => props.formats.onChoose(O.none())}
+      >
+        <OptionText words={formatWords.default} preview={props.formats.defaultPreview} />
+      </DropdownMenuCheckboxItem>
+      {A.map(props.formats.options, (option) => (
+        <DropdownMenuCheckboxItem
+          key={option.id}
+          checked={O.contains(props.formats.chosen, option.id)}
+          onClick={() => props.formats.onChoose(O.some(option.id))}
+        >
+          <OptionText words={option.words} preview={option.preview} />
+        </DropdownMenuCheckboxItem>
+      ))}
+    </DropdownMenuSubContent>
+  </DropdownMenuSub>
+)
+
+const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingFormats =>
+  formats !== undefined && A.isReadonlyArrayNonEmpty(formats.options)
+
 /**
- * A column's heading: its label alone when it can neither sort nor hide, else today's menu.
+ * A column's heading: its label alone when it can neither sort, hide nor change its format, else today's menu.
  *
  * @category components
  */
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
-  !props.canSort && !props.canHide ? (
+  !props.canSort && !props.canHide && !hasFormats(props.formats) && props.grouping === undefined ? (
     <div className={cn("truncate", props.className)}>{props.label}</div>
   ) : (
     <DropdownMenu>
@@ -94,6 +176,17 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
           <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.onHide}>
             <EyeOff />
             {(props.labels ?? english).hide}
+          </DropdownMenuCheckboxItem>
+        )}
+        {hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
+        {props.grouping !== undefined && (
+          <DropdownMenuCheckboxItem
+            className={menuItem}
+            checked={props.grouping.grouped}
+            onClick={props.grouping.onToggle}
+          >
+            <ListTree />
+            {groupWords.groupBy}
           </DropdownMenuCheckboxItem>
         )}
       </DropdownMenuContent>

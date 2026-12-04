@@ -5,8 +5,12 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { Facet } from "./Facet.ts"
 import { FacetRequest } from "./Facet.ts"
 import { facetBounds, facetValues } from "./Facet.rules.ts"
@@ -14,7 +18,11 @@ import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { QueryRefused } from "./QueryRefused.ts"
+import { todayOf } from "./DayOnInstant.rules.ts"
+import { resolveWithin, withinFilter } from "./RelativeRange.rules.ts"
+import { summarize } from "./Summary.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
+import type { SummaryRequest, TableSummary } from "./Totals.ts"
 
 /**
  * A table's source of rows: the rows a query leaves, in its order, and the facets of its columns, or every reason the
@@ -23,8 +31,10 @@ import type { TableQuery } from "./TableQuery.ts"
  * **Details**
  *
  * A facet counts, for one column, the rows the query's search and its other conditions leave (`facetScope`): its
- * values with their counts and its blank rows, or its lowest and highest value. The summary of a column and the
- * coverage row are later steps of the experiment; they are not declared here until they are built.
+ * values with their counts and its blank rows, or its lowest and highest value. A column kept within a relative range
+ * ("Last 30 days") is kept within the days it covers today, read from the clock each time a query runs. A summary
+ * works out, over the rows the whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
+ * and, when the coverage line is on, how many rows hold a value in each column.
  *
  * @category models
  */
@@ -34,6 +44,7 @@ export interface TableSource<Row> {
     query: TableQuery,
     requests: A.NonEmptyReadonlyArray<FacetRequest>
   ) => Effect.Effect<ReadonlyArray<Facet>, QueryRefused>
+  readonly summary: (query: TableQuery, request: SummaryRequest) => Effect.Effect<TableSummary, QueryRefused>
 }
 
 /**
@@ -44,23 +55,46 @@ export interface TableSource<Row> {
 export const TableSource = {
   /**
    * A source over rows held in memory: each query is run by the experiment's own interpreter when the effect runs,
-   * each facet by its pure rules (`Facet.rules.ts`), and a refused one fails with `QueryRefused`.
+   * each facet by its pure rules (`Facet.rules.ts`), each summary by its own (`Summary.rules.ts`), and a refused one
+   * fails with `QueryRefused`.
    */
-  held: <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>): TableSource<Row> => ({
-    rows: (query) => Effect.suspend(() => Effect.fromResult(interpret(query, rows, metadata, options))),
-    facets: (query, requests) =>
-      Effect.suspend(() => {
-        const results = A.map(
-          requests,
-          FacetRequest.match({
-            Values: (request) => facetValues({ rows, metadata, options }, query, request),
-            Bounds: ({ property }) => facetBounds({ rows, metadata, options }, query, property)
+  held: <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>): TableSource<Row> => {
+    // The query with its relative ranges as days, worked out against today when it runs.
+    const resolved = (query: TableQuery) =>
+      Effect.map(DateTime.now, (now) => resolveWithin(query, metadata, todayOf(now)))
+    return {
+      rows: (query) =>
+        Effect.flatMap(resolved(query), (found) => Effect.fromResult(interpret(found, rows, metadata, options))),
+      // A facet reads the chips' own tree, so the ranges stay out of it: each is ANDed outside, the facet's own
+      // column's range left out as its own chips are.
+      facets: (query, requests) =>
+        Effect.map(DateTime.now, (now) => todayOf(now)).pipe(Effect.flatMap((today) => {
+          const heldFor = (property: PropertyApiName) => ({
+            rows,
+            metadata,
+            options,
+            within: O.getOrUndefined(withinFilter(query, metadata, today, O.some(property)))
           })
+          const results = A.map(
+            requests,
+            FacetRequest.match({
+              Values: (request) => facetValues(heldFor(request.property), query, request),
+              Bounds: ({ property }) => facetBounds(heldFor(property), query, property)
+            })
+          )
+          const refused = A.flatten(A.getFailures(results))
+          return A.isReadonlyArrayNonEmpty(refused)
+            ? Effect.fail(QueryRefused.make({ reasons: refused }))
+            : Effect.succeed(A.getSuccesses(results))
+        })),
+      summary: (query, request) =>
+        Effect.flatMap(resolved(query), (found) =>
+          Effect.fromResult(
+            Result.mapError(summarize({ rows, metadata, options }, found, request), (reasons) =>
+              QueryRefused.make({ reasons })
+            )
+          )
         )
-        const refused = A.flatten(A.getFailures(results))
-        return A.isReadonlyArrayNonEmpty(refused)
-          ? Effect.fail(QueryRefused.make({ reasons: refused }))
-          : Effect.succeed(A.getSuccesses(results))
-      })
-  })
+    }
+  }
 }

@@ -10,8 +10,8 @@ import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
-import { draftOf, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
-import { conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
+import { draftOf, menuFields, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
+import { conditionKindOf, conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 const table = Result.getOrThrow(itemsTable)
@@ -130,6 +130,15 @@ describe("the rows over the query", () => {
     ])
   })
 
+  // A row started from the query keeps its key when its value is cleared; a row made again must not take that key.
+  it("gives each row it starts again a key no row still being written holds", () => {
+    const applied = menuRows([], queryOfRows(TableQuery.empty, [steel], "And"))
+    const cleared = A.map(applied, (each) => rowFrom(column("name"), each.key, draft("name", "Contains", [])))
+    const query = setFacet(queryOfRows(TableQuery.empty, cleared, "And"), name("uom"), FacetChoice.make({ values: ["EA"], blank: false }))
+    const keys = A.map(menuRows(cleared, query), (each) => each.key)
+    expect([keys.length, A.dedupe(keys).length, A.contains(keys, "applied-0")]).toEqual([2, 2, true])
+  })
+
   it("says nothing it cannot write: a quick filter's value and Not set together", () => {
     const query = setFacet(TableQuery.empty, name("category"), FacetChoice.make({ values: ["Supplies"], blank: true }))
     const shown = menuRows([], query)
@@ -155,5 +164,17 @@ describe("the menu's join", () => {
     expect(menuJoin(one, "And")).toBe("Or")
     expect(joinOf(queryOfRows(one, [row("a", "quantityOnHand", "Lte", ["499"])], menuJoin(one, "And")))).toBe("Or")
     expect(menuJoin(TableQuery.make({}), "Or")).toBe("Or")
+  })
+})
+
+describe("the fields the menu offers", () => {
+  it("lists them in the table's column order, as the headings and the View list do", () => {
+    const names = A.map(table.columns, (found) => found.property.name)
+    const fields = A.map(
+      menuFields(table.columns, (found) => conditionKindOf(found.property.definition)),
+      (field) => field.column.property.name
+    )
+    expect(fields).toEqual(A.filter(names, (found) => A.contains(fields, found)))
+    expect(fields.indexOf("reorderPoint")).toBeLessThan(fields.indexOf("lotTracked"))
   })
 })

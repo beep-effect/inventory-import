@@ -6,8 +6,10 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -15,7 +17,16 @@ import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
+import { StringType } from "../core/DataType/index.ts"
+import { ArrayType, PropertyDefinition } from "../core/Property/Property.model.ts"
+import type { NumberFormat as NumberFormatType } from "../core/ValueFormat/index.ts"
+import {
+  NumberFormat,
+  PropertyOrConstant,
+  SiblingMissing,
+  SiblingNotText,
+  ValueFormat
+} from "../core/ValueFormat/index.ts"
 import { receivedDayType, unitCostType } from "../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "./CellValue.ts"
 import type { CellProps, Drawn, Entry } from "./Kit.ts"
@@ -28,6 +39,11 @@ import type { Sku } from "./Table.fixture.ts"
 import { catalogKit, CentsType, ItemRow, Money, SkuType, Text, testFloor } from "./Table.fixture.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
 import { ValueType, ValueTypes } from "./ValueType.ts"
+
+// What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
 
 // -----------------------------------------------------------------------------
 // What a test reads of a drawn cell
@@ -201,6 +217,31 @@ describe("a run-time table", () => {
     expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual({ _tag: "Blank" })
   })
 
+  it("draws a present empty text or empty list as Blank, an override's column too, so a card leaves the line off", () => {
+    const listed = ObjectType.make({
+      apiName: ObjectTypeApiName.make("Listed"),
+      displayName: "Listed",
+      primaryKey: PropertyApiName.make("sku"),
+      titleProperty: PropertyApiName.make("sku"),
+      properties: {
+        [PropertyApiName.make("sku")]: PropertyDefinition.make({ dataType: scalarPropertyType("String") }),
+        [PropertyApiName.make("note")]: PropertyDefinition.make({
+          dataType: scalarPropertyType("String"),
+          presence: "Optional"
+        }),
+        [PropertyApiName.make("tags")]: PropertyDefinition.make({
+          dataType: ArrayType.make({ elementType: StringType.make({}) }),
+          presence: "Optional"
+        })
+      }
+    })
+    const table = Table.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
+    const empty = { sku: "ABC-1234", note: "", tags: [] }
+    expect(columnOf(table.columns, "note").draw(empty)).toEqual({ _tag: "Blank" })
+    expect(columnOf(table.columns, "tags").draw(empty)).toEqual({ _tag: "Blank" })
+    expect(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] })._tag).toBe("Shown")
+  })
+
   it("holds an override's value to the column's data type before its cell receives it", () => {
     const counted = preview.column("quantity", { cell: () => "counted" })
     expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual({ _tag: "Mismatch", expected: "Integer" })
@@ -211,6 +252,19 @@ describe("a run-time table", () => {
     const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku", "quantty")
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
     expect(table.problems).toEqual([{ _tag: "NotAProperty", name: "quantty" }])
+  })
+
+  it("says a column named as one of the address's keys, and still makes it", () => {
+    const Grouped = S.Struct({ key: S.String, group: S.String, total: S.Int })
+    const metadata = Result.getOrThrow(
+      Metadata.fromSchema(Grouped, ValueTypes.empty, { primaryKey: "key", titleProperty: "key" })
+    )
+    const table = Table.of(metadata, catalogKit).columns("key", "group", "total")
+    expect(A.map(table.columns, (column) => column.property.name)).toEqual(["key", "group", "total"])
+    expect(table.problems).toEqual([
+      { _tag: "NameIsAKey", name: "group" },
+      { _tag: "NameIsAKey", name: "total" }
+    ])
   })
 
   it("says a name given twice, keeping the first, when the checker could not count the names", () => {
@@ -457,5 +511,86 @@ describe("a lazy draw", () => {
     expect([guarded, O.isSome(cellOf(drawn))]).toEqual([1, true])
     // The cell is an element's type, never called by the draw: a cell may use hooks.
     expect(celled).toBe(0)
+  })
+})
+
+// -----------------------------------------------------------------------------
+// (d) A column's own format, and a format chosen over it
+// -----------------------------------------------------------------------------
+
+describe("a column's own format", () => {
+  const asNumber = (format: NumberFormatType) => ValueFormat.cases.Number.make({ format })
+  const unitFrom = (sibling: string) =>
+    asNumber(
+      NumberFormat.cases.CustomUnit.make({
+        unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make(sibling) })
+      })
+    )
+  const text = (drawn: Drawn): string =>
+    O.match(shown(drawn), {
+      onNone: () => drawn._tag,
+      onSome: (element) => textOf(element)
+    })
+  const quantities = Table.of(itemMetadata, catalogKit).columns("sku", "quantityOnHand", "reorderPoint")
+
+  it("draws the value through it, the unit read from the row's sibling, with no cell and no problem", () => {
+    const table = quantities.column("quantityOnHand", { format: unitFrom("uom") })
+    const quantity = columnOf(table.columns, "quantityOnHand")
+    expect([text(quantity.draw(row)), quantity.from.cell, table.problems]).toEqual(["12 EA", "Property", []])
+  })
+
+  it("says absence as the column says it, whatever the format", () => {
+    const table = quantities.column("reorderPoint", { format: unitFrom("uom") })
+    expect(columnOf(table.columns, "reorderPoint").draw(row)).toEqual({ _tag: "Blank" })
+  })
+
+  it("refuses a sibling that is missing or not text, naming both fields", () => {
+    const missing = quantities.column("quantityOnHand", { format: unitFrom("unit") })
+    const notText = quantities.column("reorderPoint", { format: unitFrom("quantityOnHand") })
+    expect([missing.problems, notText.problems]).toEqual([
+      [
+        {
+          _tag: "FormatRefused",
+          name: "quantityOnHand",
+          violation: SiblingMissing.make({
+            property: PropertyApiName.make("quantityOnHand"),
+            sibling: PropertyApiName.make("unit")
+          })
+        }
+      ],
+      [
+        {
+          _tag: "FormatRefused",
+          name: "reorderPoint",
+          violation: SiblingNotText.make({
+            property: PropertyApiName.make("reorderPoint"),
+            sibling: PropertyApiName.make("quantityOnHand"),
+            siblingType: "Integer"
+          })
+        }
+      ]
+    ])
+  })
+
+  it("refuses an override that gives a cell and a format, and a format the data type does not admit", () => {
+    const both = quantities.column("quantityOnHand", { cell: onHand, format: unitFrom("uom") })
+    expect(A.map(both.problems, (problem) => problem._tag)).toEqual(["CellAndFormat"])
+    const words = ValueFormat.cases.Boolean.make({ valueIfTrue: "On", valueIfFalse: "Off" })
+    const wrong = quantities.column("quantityOnHand", { format: words })
+    expect(A.map(wrong.problems, (problem) => problem._tag)).toEqual(["FormatRefused"])
+  })
+
+  it("draws a chosen format over the column's own drawing, and says a value the format cannot print with why", () => {
+    const quantity = columnOf(quantities.column("quantityOnHand", { cell: onHand }).columns, "quantityOnHand")
+    const ratio = asNumber(NumberFormat.cases.Ratio.make({ ratioType: "Percentage" }))
+    expect(text(quantity.drawAs(row, ratio))).toBe("1,200%")
+    const bogus = asNumber(
+      NumberFormat.cases.Currency.make({
+        style: "Standard",
+        currencyCode: PropertyOrConstant.cases.Constant.make({ value: "US$" })
+      })
+    )
+    expect(quantity.drawAs(row, bogus)).toEqual({ _tag: "Refused", reason: "NotACurrencyCode", text: "US$" })
+    expect(text(quantity.draw(row))).toBe("12 pcs")
   })
 })

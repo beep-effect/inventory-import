@@ -27,7 +27,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Statement from "effect/sql/Statement"
 
-import { Column, is } from "drizzle-orm"
+import { Column, SQL, is } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as SQLiteD1Drizzle from "drizzle-orm/effect-d1"
 
@@ -118,8 +118,12 @@ const answeredBy = (built: unknown): ReadonlyArray<Answered> => {
   return []
 }
 
-/** A field D1 answers under its own key: a column whose stored name is the key. */
-const answersAsStored = ({ key, field }: Answered): boolean => is(field, Column) && field.name === key
+/**
+ * A field D1 answers under its own key: a column whose stored name is the key, or an expression named with `.as` by
+ * the key itself (drizzle writes `<expression> as "<key>"`, so a count or a minimum comes back under the key).
+ */
+const answersAsStored = ({ key, field }: Answered): boolean =>
+  (is(field, Column) && field.name === key) || (is(field, SQL.Aliased) && field.fieldAlias === key)
 
 /** The bridge on effect-d1's database: build, read the answer's fields and the bound values, then the statement. */
 const prepareOn = (db: Database & { readonly $client: D1Client.D1Client }) =>
@@ -200,8 +204,10 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
    *
    * `Result` decodes the rows as D1 answers them, not as Drizzle would map them: each keyed by its stored column name
    * and holding its stored value (an integer, not a boolean; text, not parsed JSON). So a RETURNING (or a select)
-   * answers columns under their own stored names only, as `.returning()` and `.returning({ id: t.id })` do; an alias
-   * (`{ itemId: t.id }`) or an expression is refused. `NoRows` decodes a write without RETURNING.
+   * answers columns under their own stored names, as `.returning()` and `.returning({ id: t.id })` do, and an
+   * expression only under the name its `.as` gives it, keyed by that name (`{ n: sql\`count(*)\`.as("n") }`); a
+   * column under another key (`{ itemId: t.id }`), or an expression without `.as` or under another key, is refused.
+   * `NoRows` decodes a write without RETURNING.
    */
   static readonly statement = Effect.fnUntraced(function* <
     Req extends S.Constraint,

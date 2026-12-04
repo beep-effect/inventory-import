@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: the answers on the rules slice 2 built as provisional (how chips join, what "is not" does with a blank, what the search reads, how a code sorts), then slice 3, "Counted" (facet lists with the rows the other filters leave, and the coverage row); the brief stays a draft until the five slices are done.
+next: the remaining rules built as provisional (plain headings, the Group button, the quick ranges' days, the median of an even count, Distinct of a list, and four smaller ones), each asked of Benjamin; then the virtual scrolling list, moving and resizing columns and keyboard movement; the brief is revised and put to him again before a goal is seeded.
 ---
 
 # Data table
@@ -50,12 +50,12 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 | [06 The live Signalt table, as seen](research/06-the-signalt-table-seen.md) | A column's menu sorts, filters, moves and hides; a filter is one column, one operator, one value; a totals row calculates count, filled, sum, average, min and max; it has no grouping and no facet counts. |
 | [07 Parity with today's table](research/07-parity-with-todays-table.md) | Today's table is 13 tablecn compositions in dt/ over shadcn parts that never touch TanStack. Each composition can be carried over with a narrow prop contract fed by tableQuery, the resolved columns and a view atom, smallest first: faceted filter, column header, frame, view options, toolbar, number and day filters, sort menu, filter menu, cards. The page footer and the engine files are dropped. |
 | [08 What each data type drives](research/08-what-each-data-type-drives.md) | The port's policy gives each of the 13 types its operators, order, metrics, groupings and decoded value, but has no table of which value formats a type admits. The experiment computes no metric, has no grouping, draws no ValueFormat rule (its formatters are fixed to en-US), and offers fewer filter conditions than the policy allows on every type but Boolean. |
-| [09 The parity checklist](research/09-parity-checklist.md) | After step C, of the plan's 70 rows and the critique's 12: 68 the same or the same with an addition, 8 missing (a Yes/No Boolean facet, the unit line, number and text quick boxes, date presets, a visible-columns search, keyboard movement, the held lists' cells), 2 removed by decision, 4 the Items goal's. |
+| [09 The parity checklist](research/09-parity-checklist.md) | The rework plan's 70 rows and the critique's 12, against the experiment as built, with the rows the second build added (formats, totals, groups, relative ranges, the catalog's day as an instant). With nothing chosen the derived Items table reads as today's in all 155 rows and 15 columns. Still missing: a number box with its unit and a text box as quick filters, the unit line under a label, keyboard movement through cells, and the held lists' cells and search rule, which wait for their goal. |
 
 ## What is decided
 
-Twenty-nine answers on 2026-12-04, in eight rounds, each a file in `decisions/` (six, which a person sees directly,
-in the root's `decisions/`):
+Forty-eight answers on 2026-12-04, each a file: 29 in this packet's `decisions/` and 19, which a person sees
+directly, in the root's `decisions/` (`bun run beep docs packet explorations/data-table` lists them all).
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
 - The experiment carries the table's core of the port only; Foundry's wire is no longer a constraint.
@@ -77,18 +77,44 @@ in the root's `decisions/`):
 - Integer is a safe integer held as a number; a row's primary key and title property are said in the adapter's
   options; the calendar day's brand stays local to the experiment; a value type's identity is checked at run time,
   with a test that a kit has no problems.
-- Only a property override's cell reads the rest of its row; a value nested in a list or a group keeps its value
-  type's identity and its column is reported, not drawn.
+- A value nested in a list or a group keeps its value type's identity and its column is reported, not drawn.
 - A calendar day reads as written, year-month-day; a fixed set of codes reads in its owner's words, and as stored
   where the owner gives none.
 - A row with a blank value sorts last, whichever way the sort runs; text sorts in the person's language, case and
   accents ignored and digits as numbers, in the lists held in the browser.
 - A derived object type's API name is the row schema's whole identifier, and its display name the last part.
+- Only a property override's cell reads the rest of its row, and a column's format may read the one sibling
+  field it names (a unit, a currency, a zone).
+- The new table carries today's components over an engine of our own: it looks the same and loses nothing, and
+  where Signalt's interactions differ from a control today's table has, today's is kept. The page footer is the one
+  part that goes.
+- Each of the thirteen data types drives its filters, its cell, every format that applies and its metrics. A
+  column's Format menu lists every rule its type admits, with the parameters its table declares.
+- "Is not" keeps a row with a blank; conditions join by one switch, all or any; the search reads the text columns
+  as shown; a code sorts by the words shown; under the any join a facet counts what ticking it would show.
+- A table may add a derived property, computed from the row, with a declared data type.
+- The totals row starts with nothing chosen and the row count under the first column. A calculation skips blank
+  values. Sum, Average, Min, Max and Median read "Mixed units" when the rows hold more than one unit. An average of
+  money is rounded to the column's own decimals.
+- Rows are not grouped by a list column; a quantity groups by its value and unit together.
+- The median and relative date ranges come back from the port; histograms and bucketed groups stay deferred.
 
 ## Open questions
 
-None blocks the experiment's first slice. The brief is a draft: it is revised with what the experiment teaches
-and put to Benjamin again before a goal is seeded.
+Built as provisional, each in one named rule of the experiment (its `NOTE.md` lists them with their places), and
+asked of Benjamin next:
+
+- Whether the six headings today's Items shows as plain labels gain a menu for Format and Group by.
+- How the Group button sits in the toolbar (built: an icon alone until rows are grouped).
+- Which days "Last 7 days", "This month" and "This year" cover.
+- The median of an even count; whether Distinct of a list counts elements or lists.
+- The decimals of an average of whole numbers; the digits of a Float or Double total; whether a quantity offers
+  Percent; the weekday in the Date preset; whether "Relative to today" is listed where no value is near today.
+- The zone a picked day is read in against a timestamp, the calendar's label, the text fold, and a number box that
+  reads "1,000".
+
+Read from the port and not asked: a Timestamp has no median; a format whose sibling is blank prints the value
+alone.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
@@ -132,3 +158,21 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   menu drive it. A hand-computed oracle of 22 queries on the messy sample agrees on screen. A table view is left
   to slices 4 and 5, where each of its fields is first used. Thirteen rules are built as provisional and wait for
   his answers.
+- 2026-12-04: a ninth round answered the four rules slice 2 had built as provisional. Slice 2 was then shown to
+  Benjamin, who rejected its controls: "This looks like a degradation & loss of features compared to our original
+  data-table", "It also isn't using canonical shadcn components", "It should look the same, have more features,
+  more specific filters, table cells, rendering options. It should support aggregation & more" (CAPTURE.md). Three
+  answers set the new course: today's components over our own engine, the thirteen types each driving formats and
+  metrics, the page footer the one part that goes. Two prior-art references he named were withdrawn the same day.
+- 2026-12-04: the parity rebuild. Reports 07 and 08 written; slice 2's own controls deleted and today's thirteen
+  compositions carried into the experiment with narrow contracts, over facets, a table view and an address codec;
+  a "Today's" tab holds the real table over the same rows for comparison and an "Every type" tab a column for each
+  data type (report 09). The first version of slice 2 had merged meanwhile as pull request 1055; the rebuild merged
+  as 1073, with four answers on facet counts and the totals row.
+- 2026-12-04: four answers (a derived property, a format that reads its named sibling, no grouping by a list, the
+  median and relative dates), then the second build on a new branch: Active and Discontinued back as derived
+  properties; a formats policy and a Format menu per column; a totals row with exact arithmetic per data type,
+  coverage and the median; nested exact groups with subtotals; relative date ranges. `main` changed the catalog's
+  day to an instant at midnight UTC meanwhile, and the table reads it as the day written, by the schema's identity.
+  Sixteen review comments on 1073 were fixed or answered. Four more answers settled the mixed-units rule, a money
+  average's decimals, a quantity's groups and the Format menu's choices.

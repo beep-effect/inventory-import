@@ -1,10 +1,13 @@
 /**
  * Today's day filter on the calendar (`data-table-date-filter.tsx`), carried over the table's own query: a button with
  * the column's name and the day or days chosen, a calendar with month and year lists, and Clear under it once a day is
- * chosen. Days are the column's own values (year-month-day), never times.
+ * chosen. Days are the column's own values (year-month-day), never times. Added above the calendar: quick choices of a
+ * range relative to today ("Last 30 days"), each a button that says whether it is chosen; the button names the one
+ * chosen, never its days, since they move with today.
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { CalendarIcon, XCircle } from "lucide-react"
@@ -39,8 +42,16 @@ export interface DataTableDateFilterProps {
   /** A first and a last day (today's `multiple`), or one day. */
   readonly multiple: boolean
   readonly value: O.Option<ChosenDays>
-  /** The days chosen next, or none when the calendar is cleared. */
+  /** The days chosen next, or none when the calendar is cleared (a quick choice is cleared with them). */
   readonly onChange: (days: O.Option<ChosenDays>) => void
+  /** Quick choices of a range relative to today, above the calendar; none gives the calendar alone, as today's. */
+  readonly quick?: {
+    readonly label: string
+    readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+    readonly chosen: O.Option<string>
+    /** The range chosen next, or none when the chosen one is pressed again. */
+    readonly onChoose: (value: O.Option<string>) => void
+  }
 }
 
 /**
@@ -48,7 +59,7 @@ export interface DataTableDateFilterProps {
  *
  * @category components
  */
-export const DataTableDateFilter = ({ title, multiple, value, onChange }: DataTableDateFilterProps) => {
+export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }: DataTableDateFilterProps) => {
   const dir = useDirection()
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
@@ -81,8 +92,19 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange }: DataTa
     onChange(O.none())
   }
 
-  const hasValue = O.isSome(value)
-  const dateText = O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to) })
+  // A quick choice is named by its words: the days it covers move with today.
+  const quickText = O.flatMap(O.fromUndefinedOr(quick), (found) =>
+    O.flatMap(found.chosen, (chosen) =>
+      O.map(
+        A.findFirst(found.options, (option) => option.value === chosen),
+        (option) => option.label
+      )
+    )
+  )
+  const hasValue = O.isSome(value) || O.isSome(quickText)
+  const dateText = O.getOrElse(quickText, () =>
+    O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to) })
+  )
 
   const label = (
     <span className="flex min-w-0 items-center gap-2">
@@ -115,6 +137,27 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange }: DataTa
         </Button>
       </PopoverTrigger>
       <PopoverContent aria-label={`${title} filter`} dir={dir} className="w-auto p-0" align="start">
+        {quick === undefined ? null : (
+          // Two a row, so the choices are never wider than the calendar under them, on a phone too.
+          <div role="group" aria-label={quick.label} className="grid grid-cols-2 gap-1 border-b p-2">
+            {A.map(quick.options, (option) => {
+              const pressed = O.contains(quick.chosen, option.value)
+              return (
+                // A ghost button's pressed tint is lost on the popover's own surface in the dark theme: the chosen
+                // one is filled as a secondary button.
+                <Button
+                  key={option.value}
+                  variant={pressed ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={pressed}
+                  onClick={() => quick.onChoose(pressed ? O.none() : O.some(option.value))}
+                >
+                  {option.label}
+                </Button>
+              )
+            })}
+          </div>
+        )}
         {multiple ? (
           <Calendar
             autoFocus

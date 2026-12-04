@@ -1,5 +1,6 @@
 /**
- * A derived table's menus over its query: today's Sort and Filter menus in the toolbar, and today's slider and
+ * A derived table's menus over its query and view: today's Sort and Filter menus in the toolbar, the Group menu after
+ * them (an addition: today's Items groups nothing), and today's slider and
  * calendar filters on the columns that take them, placed after the quick filters (today's Items shows neither: they
  * are additions, after today's controls). The screen loads this module lazily, behind stand-ins of the same size, as
  * today's toolbar loads its menus.
@@ -8,7 +9,9 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
@@ -16,29 +19,42 @@ import type { ScalarValue } from "./core/Value/Value.model.ts"
 import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
 import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
 import { DataTableFilterMenu } from "./primitives/DataTableFilterMenu.component.tsx"
+import { DataTableGroupMenu } from "./primitives/DataTableGroupMenu.component.tsx"
 import { DataTableSliderFilter } from "./primitives/DataTableSliderFilter.component.tsx"
 import type { SortMenuKey } from "./primitives/DataTableSortMenu.component.tsx"
 import { DataTableSortMenu } from "./primitives/DataTableSortMenu.component.tsx"
 import { FilterMenuScope } from "./primitives/FilterMenu.atoms.ts"
 import { operatorWord } from "./primitives/QueryWords.data.ts"
+import { relativeWords } from "./primitives/RelativeWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
+import { holdsInstants } from "./table/DayOnInstant.rules.ts"
 import { Facet } from "./table/Facet.ts"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
 import type { RowDraft } from "./table/FilterMenu.ts"
-import { replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
+import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
+import { groups } from "./table/Group.rules.ts"
+import type { ResolvedColumn } from "./table/Resolve.ts"
+import { groupRowsBy } from "./table/TableView.rules.ts"
+import type { TableView } from "./table/TableView.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import {
   chooseOrder,
   conditionKindOf,
   daysChosen,
+  instantDaysChosen,
   operandOf,
-  operatorsAs,
   orderShown,
   rangeChosen,
   setDays,
+  setInstantDays,
+  setWithin,
   setOrderBy,
-  setRange
+  setRangeOf,
+  withinChosen
 } from "./table/QueryEdit.rules.ts"
+import { RelativeRange } from "./table/RelativeRange.ts"
+
+const isRange = S.is(RelativeRange)
 
 const columnNamed = (table: MenuBinding, name: string): O.Option<MenuColumn> =>
   A.findFirst(table.columns, (column) => column.property.name === name)
@@ -104,18 +120,39 @@ export const SortMenu = (props: { readonly table: MenuBinding }) => {
 }
 
 // -----------------------------------------------------------------------------
+// The group menu
+// -----------------------------------------------------------------------------
+
+/**
+ * The Group menu over the view's grouping: the columns that may group rows (never a list nor a group of fields), in
+ * the table's order.
+ */
+export const GroupMenu = (props: {
+  readonly columns: ReadonlyArray<Pick<ResolvedColumn<never>, "property" | "label" | "groupings">>
+  readonly view: Atom.Writable<TableView>
+}) => {
+  const view = useAtomValue(props.view)
+  const setView = useAtomSet(props.view)
+  return (
+    <DataTableGroupMenu
+      columns={A.filterMap(props.columns, (column) =>
+        groups(column) ? Result.succeed({ id: column.property.name, label: column.label }) : Result.failVoid
+      )}
+      keys={view.groupBy}
+      align="end"
+      onChange={(keys) => setView(groupRowsBy(view, A.map(keys, (key) => PropertyApiName.make(key))))}
+    />
+  )
+}
+
+// -----------------------------------------------------------------------------
 // The filter menu
 // -----------------------------------------------------------------------------
 
-// The columns the menu offers: today's Items columns first in today's order, the additions after them.
-const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> => {
-  const ordered = A.appendAll(
-    A.filterMap(table.filterOrder, (name) => Result.fromOption(columnNamed(table, name), () => undefined)),
-    A.filter(table.columns, (column) => !A.contains(table.filterOrder, column.property.name))
-  )
-  return A.filterMap(ordered, (column) => {
-    const kind = kindOf(table, column)
-    const operators = A.filterMap(operatorsAs(column, kind), (operator) =>
+// The fields the menu offers, in the table's column order (`menuFields`), each comparison in today's words.
+const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> =>
+  A.filterMap(menuFields(table.columns, (column) => kindOf(table, column)), ({ column, kind, operators: offered }) => {
+    const operators = A.filterMap(offered, (operator) =>
       Result.fromOption(
         O.map(operatorWord(kind, operator), (label) => ({ value: operator, label })),
         () => undefined
@@ -133,7 +170,6 @@ const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): Readon
     })
     return Result.succeed({ id: column.property.name, label: column.label, kind, operators, options })
   })
-}
 
 /**
  * Today's Filter menu over the query's conditions.
@@ -210,19 +246,11 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
       unit={O.none()}
       bounds={bounds}
       value={O.map(rangeChosen(query, property), ([from, to]) => [Number(from), Number(to)] as const)}
+      // An end that is not one of the column's values keeps the range set (the box is marked); only Clear removes it.
       onChange={(range) =>
-        setQuery(
-          setRange(
-            query,
-            property,
-            O.flatMap(range, ([from, to]) =>
-              O.flatMap(operand(props.column, from), (start) =>
-                O.map(operand(props.column, to), (end) => [start, end] as const)
-              )
-            )
-          )
-        )
+        Result.match(setRangeOf(query, props.column, range), { onFailure: () => undefined, onSuccess: setQuery })
       }
+      readable={(value) => Result.isSuccess(operandOf(props.column, String(value)))}
     />
   )
 }
@@ -231,25 +259,40 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const property = PropertyApiName.make(props.column.property.name)
+  // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
+  const instants = holdsInstants(props.column)
   return (
     <DataTableDateFilter
       title={props.column.label}
       multiple
-      value={O.map(daysChosen(query, property), (days) => ({ from: String(days.from), to: O.map(days.to, String) }))}
+      value={
+        instants
+          ? instantDaysChosen(query, property)
+          : O.map(daysChosen(query, property), (days) => ({ from: String(days.from), to: O.map(days.to, String) }))
+      }
+      // Days picked replace a quick choice, and Clear clears both.
       onChange={(days) =>
         setQuery(
-          setDays(
-            query,
-            property,
-            O.flatMap(days, (chosen) =>
-              O.map(operand(props.column, chosen.from), (from) => ({
-                from,
-                to: O.flatMap(chosen.to, (last) => operand(props.column, last))
-              }))
-            )
-          )
+          instants
+            ? setInstantDays(setWithin(query, property, O.none()), property, days)
+            : setDays(
+                setWithin(query, property, O.none()),
+                property,
+                O.flatMap(days, (chosen) =>
+                  O.map(operand(props.column, chosen.from), (from) => ({
+                    from,
+                    to: O.flatMap(chosen.to, (last) => operand(props.column, last))
+                  }))
+                )
+              )
         )
       }
+      quick={{
+        label: relativeWords.group,
+        options: A.map(RelativeRange.literals, (range) => ({ value: range, label: relativeWords.ranges[range] })),
+        chosen: withinChosen(query, property),
+        onChoose: (range) => setQuery(setWithin(query, property, O.filter(range, isRange)))
+      }}
     />
   )
 }
