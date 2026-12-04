@@ -66,8 +66,8 @@ const importId = {
 }
 
 /**
- * Bringing a file in: stage it, read it back, confirm it. Reading needs membership of the organization; staging
- * and confirming need the editor role. The browser never sends an item: it sends the file's rows once, and the
+ * Bringing a file in: stage it, read it back, confirm it, and take it back. Reading needs membership of the organization.
+ * Every write needs the editor role. The browser never sends an item: it sends the file's rows once, and the
  * server works out what to write from them.
  */
 // literal-case: HttpApi accessor name

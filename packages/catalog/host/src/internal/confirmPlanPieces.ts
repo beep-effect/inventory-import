@@ -31,7 +31,7 @@ export declare namespace PieceKind {
   export type Encoded = "Rows" | "Replacements"
 }
 
-// The plan pieces store each row's optional author in its JSON representation.
+// The plan pieces store each planned change’s payload in JSON form.
 const changes = S.Array(S.Struct({ ...PlannedChange.fields, change: StoredJsonChange }))
 const rowCodec = S.Union([
   S.Struct({ ...PlannedRow.cases.Ready.fields, changes }),

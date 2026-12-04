@@ -30,6 +30,8 @@ const notDone = AuthStep.match({
  * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
  *
  * @example authSentence({ refused, step: "SignIn" }) // "The email or password is wrong. Check both, then sign in again."
+ *
+ * @category formatting
  */
 export const authSentence = ({
   refused,

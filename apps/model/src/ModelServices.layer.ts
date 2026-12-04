@@ -21,6 +21,8 @@ import { ModelObservability } from "./Telemetry.layer.ts"
 /**
  * The directory and the Catalog's stores, confirm plans among them, capture one deferred client; the sweep reads the
  * same stores the models write. Better Auth creates its Drizzle connection from the same binding for each execution.
+ *
+ * @category constructors
  */
 export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
   Layer.unwrap(

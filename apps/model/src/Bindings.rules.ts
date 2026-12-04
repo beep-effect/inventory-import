@@ -86,7 +86,7 @@ export const ModelWorkerName = Context.Reference<O.Option<string>>($I.id("ModelW
 /**
  * The Worker's props with the stack's bindings as its `env`, and the name the stack gives it, if any.
  *
- * @category behaviour
+ * @category constructors
  */
 export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(
   props: Props
@@ -108,7 +108,7 @@ const isD1Database = (binding: unknown): binding is D1Database =>
  * runs. A Worker the stack did not bind it to has none: a fault of the deploy, not of the request, so the call ends
  * as a 500.
  *
- * @category behaviour
+ * @category getters
  */
 export const boundDatabase = (env: Readonly<Record<string, unknown>>) =>
   Effect.suspend(() =>

@@ -79,6 +79,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
 
 /**
  * `CatalogStoresD1` over `database`: the model Worker's D1 client (`modelD1`), or a test database.
+ *
+ * @category constructors
  */
 export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))

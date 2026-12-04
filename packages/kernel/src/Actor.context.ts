@@ -37,7 +37,7 @@ export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShap
  * person whose own role allows the action, so its reason tells the person they can do it themselves.
  * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
- * @category predicates
+ * @category programs
  */
 export const requireRole = Effect.fn("Actor.requireRole")(function* (
   minimum: Role

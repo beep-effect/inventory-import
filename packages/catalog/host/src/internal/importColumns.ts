@@ -148,7 +148,7 @@ export const columnsOf = (
         const org = actor.organizationId
         // Worked out from the draft, its decisions and the stored items its review read, and written in one atomic batch
         // only while all of them are still as read: a save, a match or an item change that lands in between makes the
-        // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
+        // batch write nothing, and the match is worked out again, at most `draftTries` times (then `"Busy"`).
         const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
           ChoicesSaved,
           MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable

@@ -245,7 +245,7 @@ export declare namespace CsvTextLimit {
 /**
  * The name a person reads for each text cap, as the read options spell it ("the fieldLength cap of 2").
  *
- * @category utilities
+ * @category formatting
  */
 export const textLimitName = CsvTextLimit.match({
   Records: () => "records",
@@ -513,7 +513,7 @@ export declare namespace CsvFinding {
 /**
  * The sentence a finding is described by, with 1-based positions.
  *
- * @category utilities
+ * @category formatting
  */
 export const describeFinding = (finding: CsvFinding): string =>
   CsvFinding.match(finding, {

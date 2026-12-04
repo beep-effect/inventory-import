@@ -149,7 +149,7 @@ export declare namespace CsvRecordEnd {
 /**
  * The characters each record end stands for.
  *
- * @category utilities
+ * @category converting
  */
 export const recordEndText = CsvRecordEnd.match({
   Lf: () => "\n",
@@ -161,7 +161,7 @@ export const recordEndText = CsvRecordEnd.match({
 /**
  * The name a person reads for each record end, as editors print it ("LF", "CRLF").
  *
- * @category utilities
+ * @category formatting
  */
 export const recordEndName = CsvRecordEnd.match({
   Lf: () => "LF",

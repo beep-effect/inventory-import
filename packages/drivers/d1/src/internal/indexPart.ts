@@ -32,7 +32,7 @@ const bareName = /^[A-Za-z_][A-Za-z0-9_]*$/u
  * One index part read from its text: a trailing `ASC` or `DESC` is its order; then a column of the table, with a
  * trailing `COLLATE <name>` as its collation (left out when none), or else an expression in its written form.
  *
- * @category rules
+ * @category converting
  */
 export const partOf = ({ text, columns }: PartIn): IndexPart => {
   const written = sqlText(text, columns)

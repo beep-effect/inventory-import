@@ -96,7 +96,7 @@ export const watchOne = <A, E, R>(
   return Atom.readable(
     (get) => {
       if (get(forgotten)) {
-        // Let go by `forgetReads`: nothing is opened, not even for the same member, until the page's member changes.
+        // Let go by `forgetReads`: nothing is opened, not even for the same member, until the page's member changes or the key is refreshed.
         get.subscribe(memberKey, () => get.set(forgotten, false))
         return AsyncResult.initial()
       }

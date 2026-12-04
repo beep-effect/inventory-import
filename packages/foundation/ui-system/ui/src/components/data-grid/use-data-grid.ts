@@ -1124,7 +1124,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
     const isInDataGrid = dataGridElement.contains(target)
 
-    // Works from anywhere but text fields, editors and another grid, like an app's undo.
+    // Works from anywhere except text fields, editors, other grids, and areas of popovers outside toolbars, like an app's undo.
     const undoRedoKey = Str.toLowerCase(key)
     if (
       currentTable != null &&

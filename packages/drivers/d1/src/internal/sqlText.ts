@@ -111,10 +111,35 @@ const endsWith =
  * space, none at either end, after `(` or before `)` and `,`, one after `,`; a string literal kept exactly.
  * `"role" IN ('a','b')` and `role IN ( 'a', 'b' )` are both `role IN ('a', 'b')`.
  *
- * @category rules
+ * @category formatting
  */
 export const sqlText: {
+  /**
+   * Data-last. Capture the known columns before normalizing SQL.
+   *
+   * **Example** (Use the same column names across differently quoted predicates)
+   *
+   * ```ts
+   * import { sqlText } from "./sqlText.ts"
+   *
+   * const normalize = sqlText(["role"])
+   * normalize('"role" IS NULL') === normalize("role IS NULL")
+   * // => true
+   * ```
+   */
   (columns: ReadonlyArray<string>): (sql: string) => string
+  /**
+   * Data-first. Normalize the SQL with the known columns in one call.
+   *
+   * **Example** (Remove comments without changing a quoted literal)
+   *
+   * ```ts
+   * import { sqlText } from "./sqlText.ts"
+   *
+   * sqlText("role IN ('admin',  'a  b') -- a note", ["role"])
+   * // => "role IN ('admin', 'a  b')"
+   * ```
+   */
   (sql: string, columns: ReadonlyArray<string>): string
 } = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
   const out: Array<string> = []
@@ -174,9 +199,39 @@ const codeOnly = (read: ReadonlyArray<Read>): string =>
     ""
   )
 
-/** Whether the predicate mentions this column outside string literals and comments. */
+/** Whether the predicate mentions this column outside string literals and comments.
+ *
+ * @category predicates
+ */
 export const mentionsColumn: {
+  /**
+   * Data-last. Capture the column name before checking predicates.
+   *
+   * **Example** (Find a guarded column in several SQL spellings)
+   *
+   * ```ts
+   * import { mentionsColumn } from "./sqlText.ts"
+   *
+   * const guardsRole = mentionsColumn("role")
+   * guardsRole('"role" IS NULL')
+   * // => true
+   * guardsRole("label = 'role'")
+   * // => false
+   * ```
+   */
   (column: string): (predicate: string) => boolean
+  /**
+   * Data-first. Check the predicate and column together.
+   *
+   * **Example** (Distinguish a column from a comment)
+   *
+   * ```ts
+   * import { mentionsColumn } from "./sqlText.ts"
+   *
+   * mentionsColumn("count > 0 -- role", "role")
+   * // => false
+   * ```
+   */
   (predicate: string, column: string): boolean
 } = dual(2, (predicate: string, column: string): boolean => {
   const code = codeOnly(withoutComments(sqlText(predicate, [column])))
@@ -201,7 +256,7 @@ const constraintBefore = /\bCONSTRAINT\s+(\S+)\s*$/diu
  * Every `CHECK (...)` of a `CREATE TABLE` statement, a column's and the table's, in the order they are written: its
  * name when `CONSTRAINT <name>` stands just before it, unquoted, and its condition as written.
  *
- * @category rules
+ * @category getters
  */
 export const checksIn = (createTable: string): ReadonlyArray<CheckText> => {
   const read = withoutComments(createTable)
@@ -229,7 +284,7 @@ const onTable = /\bON\s+\S+?\s*\(/iu
  * The parts of the key of a `CREATE INDEX ... ON <table> (...)` statement, each as written (its collation and order
  * included), split at the commas that are not inside a literal or a parenthesis. The result is empty when the statement has no `ON <table> (...)` list.
  *
- * @category rules
+ * @category getters
  */
 export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
   const read = withoutComments(createIndex)

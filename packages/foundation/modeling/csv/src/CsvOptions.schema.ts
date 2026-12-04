@@ -48,7 +48,7 @@ export declare namespace CsvDelimiter {
 /**
  * The plural a person reads for each delimiter ("Columns are separated by semicolons").
  *
- * @category utilities
+ * @category formatting
  */
 export const delimiterName = CsvDelimiter.match({
   ",": () => "commas",
@@ -231,7 +231,7 @@ export declare namespace CsvQuoteRule {
 /**
  * How serious a quoting finding is under a rule: a warning when lenient, fatal when strict.
  *
- * @category utilities
+ * @category constructors
  */
 export const judgeQuote: {
   (finding: StrayQuote | TextAfterClosingQuote): (rule: CsvQuoteRule) => CsvDiagnostic
@@ -268,7 +268,7 @@ export declare namespace CsvRaggedRule {
 /**
  * How serious a ragged record is under a rule.
  *
- * @category utilities
+ * @category constructors
  */
 export const judgeRagged: {
   (finding: RaggedRecord): (rule: CsvRaggedRule) => CsvDiagnostic
@@ -326,7 +326,7 @@ export declare namespace CsvTrimRule {
 /**
  * A cell after the trim rule, given whether it was quoted.
  *
- * @category utilities
+ * @category converting
  */
 export const applyTrim: {
   (cell: string, quoted: boolean): (rule: CsvTrimRule) => string
@@ -539,7 +539,7 @@ const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
  * A cell after the formula guard: `Apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
  * carriage return.
  *
- * @category utilities
+ * @category formatting
  */
 export const applyFormulaGuard: {
   (cell: string): (guard: CsvFormulaGuard) => string

@@ -242,6 +242,8 @@ const isDecisionNumber = S.is(Ratification.fields.decision)
  * (`### 39 and 43.`) gives neither number, and an open decision, a table row, has no heading.
  *
  * @example decisionHeadings("### 97. A class with no gist parent (2026-11-22)\n### 39 and 43. ...") // HashSet(97)
+ *
+ * @category converting
  */
 export const decisionHeadings = (text: string): HashSet.HashSet<number> =>
   HashSet.fromIterable(
@@ -1073,6 +1075,8 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
  * and reads the decision numbers with {@link decisionHeadings}.
  *
  * @example coherenceFindings({ vocabulary, exceptions, decisions: decisionHeadings(text) }) // []
+ *
+ * @category getters
  */
 export const coherenceFindings = (input: CoherenceInput): ReadonlyArray<Finding> => {
   const { decisions, exceptions, vocabulary } = input

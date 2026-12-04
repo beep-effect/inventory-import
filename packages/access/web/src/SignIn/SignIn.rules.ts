@@ -29,6 +29,8 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
  * What to say under the form after an attempt failed, while nothing is on its way: the name box's sentence for a name
  * refused before it was sent, else the app's words for the failure (a refusal in its sentence, a defect as one on our
  * side with its reference, a client that did not load as a newer version), and nothing for an attempt let go.
+ *
+ * @category converting
  */
 export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option<Said> =>
   O.flatMap(failed(result), (cause) =>
@@ -45,10 +47,16 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
     })
   )
 
-/** Whether the failure is a piece of the page's code that did not load: Reload, not trying again, is the way on. */
+/** Whether the failure is a piece of the page's code that did not load: Reload, not trying again, is the way on.
+ *
+ * @category predicates
+ */
 export const reloadOffered = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
   O.exists(failed(result), (cause) => O.exists(Cause.findErrorOption(cause), S.is(ChunkNotLoaded)))
 
-/** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
+/** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)").
+ *
+ * @category formatting
+ */
 export const membershipsOf = (account: TestAccount) =>
   A.map(account.memberships, (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`)

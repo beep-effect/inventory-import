@@ -436,7 +436,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
   Effect.gen(function* () {
     const models = yield* Models
-    // Its span says what the call is for, and `refused` when the day's allowance is used up. `Span.outcome` goes
+    // Its span says what the call is for, and marks the outcome `refused` when the day's allowance is used up or the call could not be counted. `Span.outcome` goes
     // before `Effect.scoped`, so it reads the answer.
     const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(
       function* (purpose: ModelCallPurpose): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
@@ -702,7 +702,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command"))
       )
     })
-    // The import's last change as the model holds it, for a reopen; an import it has no record of is not found.
+    // The import's last change as the model holds it, for confirm and reopen; an import it has no record of is not found.
     const lastChange = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -723,7 +723,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return held.value.changes
     })
 
-    // The import as the model holds it now, for a bridge that compares it with D1; none where it has no record.
+    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
     const heldNow = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -739,7 +739,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
       )
     })
-    // BRIDGE (host-18): where the model and D1 disagree, D1's write goes ahead (Benjamin, 2026-11-30), and the log
+    // BRIDGE (host-18): where the model and D1 disagree, D1's write can go ahead (Benjamin, 2026-11-30), subject to the `NotOpen` checks for confirms, and the log
     // names what each holds: D1's as the endpoint counted it, the model's as it holds the import now.
     const disagreed = Effect.fnUntraced(function* ({
       importId,

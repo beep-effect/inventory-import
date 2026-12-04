@@ -220,7 +220,7 @@ export declare namespace AuthSessionAnswer {
  * The session a `getSession` answer names, or none for nobody: what every construction of Better Auth hands its host,
  * whichever Worker built it. A value that is no such answer fails with the schema's issue.
  *
- * @category behaviour
+ * @category converting
  */
 export const authSessionOf = (answer: unknown) => S.decodeUnknownEffect(AuthSessionAnswer)(answer)
 
@@ -332,7 +332,7 @@ export declare namespace AuthSecret {
  * The secret policy: a configured secret that meets the minimum length is used; none, or a shorter one, fails in
  * production and is `ephemeral` in development.
  *
- * @category behaviour
+ * @category constructors
  */
 export const resolveAuthSecret = (
   settings: Pick<BetterAuthSettings, "secret" | "production">

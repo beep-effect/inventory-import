@@ -73,8 +73,10 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
  * read judged by `sessions`, the one session lookup: the usage model and the catalog's (host-14), the access model's
  * at move 6. The platform, the lookup and the stores are built once and each model is built over them, so they share
  * one platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write
- * and read `catalogStores`: the stores on D1 in the Worker (`catalogStoresOn`), on a test database or their twins
+ * and read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins
  * in a test. This is what the Worker exports apart from its platform, so a test builds it whole on the memory host.
+ *
+ * @category constructors
  */
 export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
@@ -128,6 +130,8 @@ export const modelsWorker = Effect.gen(function* () {
  * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
+ *
+ * @category programs
  */
 export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>

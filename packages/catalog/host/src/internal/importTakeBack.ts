@@ -43,7 +43,7 @@ import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The members that take a confirm back and read what confirms and take-backs did. */
+/** The members that take a confirm back and read the history of confirms and take-backs and preview what a take-back would do now. */
 export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
   const { sql, batch, run, Scope, Ids, Count, TakeBackScope, findBatches } = deps
 
@@ -281,7 +281,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     )
   )
 
-  // What a take-back would do now: four reads in one batch, so they describe the same moment.
+  // What a take-back would do now: five state reads in one batch, so they describe the same moment.
   const inForce: {
     (id: string): (org: string) => Statement.Fragment
     (org: string, id: string): Statement.Fragment

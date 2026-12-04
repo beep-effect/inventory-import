@@ -803,7 +803,10 @@ class Run {
   }
 }
 
-/** Reads one chunk. */
+/** Reads one chunk.
+ *
+ * @category programs
+ */
 export const push: {
   (chunk: string, config: MachineConfig): (state: MachineState) => Step
   (state: MachineState, chunk: string, config: MachineConfig): Step
@@ -813,7 +816,10 @@ export const push: {
   return run.snapshot()
 })
 
-/** Flushes the last record at the end of the input. */
+/** Flushes the last record at the end of the input.
+ *
+ * @category programs
+ */
 export const end: {
   (config: MachineConfig): (state: MachineState) => Step
   (state: MachineState, config: MachineConfig): Step

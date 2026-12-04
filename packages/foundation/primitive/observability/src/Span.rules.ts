@@ -302,7 +302,7 @@ export const errorType = (error: unknown): string =>
  * What a cause says on a span: `Interrupted` when nothing but an interrupt ended the work, `Defect` when anything
  * died, and otherwise `Refused` with the first typed failure's name.
  *
- * @category getters
+ * @category converting
  */
 export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
   Cause.hasInterruptsOnly(cause)

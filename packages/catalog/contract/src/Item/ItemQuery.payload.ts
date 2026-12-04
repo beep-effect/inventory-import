@@ -82,7 +82,6 @@ const facetValue: {
   S.String.check(S.isPattern(new RegExp(`^(${A.join(values, "|")})$`))).annotateKey({ description })
 )
 
-// How many items have a value: one at least, since a value no item has is left out.
 const itemCount = S.Int.check(S.isBetween({ minimum: 1, maximum: maxCount })).annotateKey({
   description: "How many items have it: one at least, since a value no item has is left out"
 })

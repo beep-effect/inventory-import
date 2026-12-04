@@ -144,7 +144,7 @@ export const makeBetterAuthClient = <NotLoaded>(
  * Better Auth for the page: at /api/auth on its own origin, its client fetched the first time it is needed. The
  * module system keeps the one copy, so asking again costs nothing.
  *
- * @category instances
+ * @category constants
  */
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
   Effect.tryPromise({

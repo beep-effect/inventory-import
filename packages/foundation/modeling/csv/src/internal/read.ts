@@ -20,7 +20,10 @@ const SepLineMatch = S.Tuple([
   CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" })
 ]).pipe($I.annotate("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
 
-/** Recognizes a supported Excel separator hint at the start of the text. */
+/** Recognizes a supported Excel separator hint at the start of the text.
+ *
+ * @category getters
+ */
 export const readSepLine = flow(
   Str.match(/^sep=([^\r\n])(?:\r\n|\n|\r)/),
   O.flatMap(S.decodeUnknownOption(SepLineMatch))

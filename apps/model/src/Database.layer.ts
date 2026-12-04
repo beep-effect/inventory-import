@@ -41,6 +41,9 @@ import { D1 } from "@beep/d1/D1"
  * Layer.isLayer(client) // => true
  * opened // => false
  * ```
+ *
+ * @category constructors
+ * ```
  */
 export const modelD1 = <E>(database: SQL.D1DatabaseSource<E, RuntimeContext>) =>
   D1.layerFromClient.pipe(Layer.provideMerge(SQL.D1Layer(database)))

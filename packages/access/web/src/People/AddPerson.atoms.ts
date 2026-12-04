@@ -31,6 +31,8 @@ const drawnAddPerson = Atom.make<O.Option<OpenedForm["formId"]>>(O.none()).pipe(
  * Mounted by the dialog's form as it is drawn, by the id TanStack gave it: names it as the one drawn. A form drawn
  * later takes its place, and closing the dialog names none; a form the dialog closed on its own (an add that went
  * through) stays named until then, and resetting its submit lets go of nothing.
+ *
+ * @category constructors
  */
 export const drawnFormOf = perKey((formId: OpenedForm["formId"]) =>
   Atom.make((get) => {

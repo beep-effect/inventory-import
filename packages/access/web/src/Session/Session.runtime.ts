@@ -68,6 +68,8 @@ let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn:
 /**
  * Tells the session where it is asked and what to start for a signed-in member. Called once by the app, as its first
  * module loads. If this browser was signed in last time, the first screen is started at once.
+ *
+ * @category programs
  */
 export const configureSession = (options: SessionSetup): void => {
   setup = options
@@ -156,6 +158,8 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
 /**
  * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
  * only.
+ *
+ * @category programs
  */
 export const askSession = (
   received: (language: Shipped, zone: O.Option<DateTime.TimeZone.Named>) => void
@@ -191,6 +195,8 @@ export const askSession = (
 /**
  * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
  * Outside this file, for `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.

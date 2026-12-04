@@ -109,7 +109,7 @@ const sidebarInstance = Atom.family((instance: string) =>
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     }
     const setOpenMobile = (open: boolean) => registry.set(sidebarOpenMobile(instance), open)
-    // Helper to toggle the sidebar.
+    // At phone widths, toggles the mobile sheet. At wider widths, toggles the desktop sidebar and writes its new state to the sidebar cookie.
     const toggleSidebar = () =>
       registry.get(phoneWidth) ? setOpenMobile(!registry.get(sidebarOpenMobile(instance))) : setOpen((open) => !open)
     return { drawn, setOpen, setOpenMobile, toggleSidebar, keep: keepOne() }

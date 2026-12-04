@@ -55,7 +55,7 @@ export declare namespace CsvCell {
  * needsQuotes("Bolt", ",") // => false
  * ```
  *
- * @category utilities
+ * @category predicates
  */
 export const needsQuotes: {
   (delimiter: string): (cell: CsvCell) => boolean
@@ -94,7 +94,7 @@ export declare namespace CsvRecord {
 /**
  * Whether a record is a blank line's: exactly one empty cell.
  *
- * @category utilities
+ * @category predicates
  */
 export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && Str.isEmpty(record[0])
 

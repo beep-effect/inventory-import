@@ -60,7 +60,7 @@ export const confirmOf = (
   // -- The confirm ---------------------------------------------------------------------------------------
 
   // The confirm's own row is written first, and only while the import is open at the revision the confirm was
-  // made on; the import is closed next. Every statement after them checks that this confirm's row exists, so a
+  // made on; the import is closed after any unsaved decision changes are applied. Every statement after them checks that this confirm's row exists, so a
   // second confirm (a double click, a retry, another tab) finds the import closed, and a confirm made on a draft
   // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
   // since finds them otherwise: each writes no row of its own, and so nothing at all.
@@ -225,7 +225,7 @@ export const confirmOf = (
           outcome = excluded.outcome, reason = excluded.reason, reasonFormat = excluded.reasonFormat, decidedBy = excluded.decidedBy,
           decidedByName = excluded.decidedByName`
   })
-  // A changed value is recorded only for a row this confirm really created, and only once.
+  // A changed value is recorded only for a row this confirm created or replaced, and only once.
   const insertChanges = D1.statement({
     Request: S.Struct({ ...CommitScope.fields, changes: piece(ChangeInsert) }),
     Result: NoRows,
@@ -267,7 +267,7 @@ export const confirmOf = (
         FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch} AND ${thisConfirm(r.org, r.batch)}`
   })
 
-  // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
+  // What the span says: the import and the revision it was made on, the row counts by status in the plan (they
   // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
   // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
   const commitSpan: {

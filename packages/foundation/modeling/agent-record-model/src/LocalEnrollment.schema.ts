@@ -99,7 +99,7 @@ export declare namespace LocalEnrollmentFromJson {
 /**
  * What the machine sends of its enrollment: the person, the machine and the repositories' names, never the clones.
  *
- * @category combinators
+ * @category converting
  */
 export const toEnrollment = (self: LocalEnrollment): Enrollment =>
   Enrollment.make({

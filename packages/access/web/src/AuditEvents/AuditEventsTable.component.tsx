@@ -19,6 +19,8 @@ export type AuditEventsTableDetailCellProps = AuditTrail[number]
 /**
  * A line's detail. A confirm or take-back that failed on our side carries its reference, under its detail, for the
  * person to quote.
+ *
+ * @category constructors
  */
 export function AuditEventsTableDetailCell(event: AuditEventsTableDetailCellProps) {
   return (
@@ -39,7 +41,10 @@ function AuditEventsTableDate({ at }: AuditEventsTableDateProps) {
 /** What the when cell takes: its row, one line of the audit trail. */
 export type AuditEventsTableWhenCellProps = AuditTrail[number]
 
-/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike. */
+/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike.
+ *
+ * @category constructors
+ */
 export function AuditEventsTableWhenCell(event: AuditEventsTableWhenCellProps) {
   return <AuditEventsTableDate at={event.createdAt} />
 }

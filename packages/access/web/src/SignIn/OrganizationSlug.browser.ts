@@ -44,7 +44,10 @@ const OrganizationSlugStem = S.String.pipe(
 export const organizationSlugCodecs = { stem: OrganizationSlugStem }
 const readStem = S.decodeEffect(organizationSlugCodecs.stem)
 
-/** A slug the organization plugin requires: the name's words, plus a short random suffix. */
+/** A slug the organization plugin requires: the name's words, plus a short random suffix.
+ *
+ * @category constructors
+ */
 export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
   name: string
 ): Effect.fn.Return<string, never, SecureRandom.SecureRandom> {
@@ -59,7 +62,10 @@ export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
   return `${stem}-${Str.takeLeft(suffix, 6)}`
 })
 
-/** Generates a slug using the browser's Web Crypto at the auth boundary. */
+/** Generates a slug using the browser's Web Crypto at the auth boundary.
+ *
+ * @category constructors
+ */
 export const organizationSlug = Effect.fnUntraced(function* (
   name: string
 ): Effect.fn.Return<string, never, Scope.Scope> {

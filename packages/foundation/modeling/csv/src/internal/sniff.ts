@@ -54,6 +54,8 @@ const widthsWith: {
 
 /**
  * The detected delimiter, or none when no candidate splits the first records consistently into two or more cells.
+ *
+ * @category getters
  */
 export const sniffDelimiter = (input: {
   readonly sample: string

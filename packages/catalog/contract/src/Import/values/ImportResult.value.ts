@@ -17,7 +17,6 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
-// A count of rows: never negative.
 const RowCount = S.Natural
 
 /**

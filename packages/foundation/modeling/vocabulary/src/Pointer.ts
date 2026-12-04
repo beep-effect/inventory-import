@@ -75,6 +75,8 @@ export type TermMark<C extends string> = {
  * @example
  * const aboutClass = pointerFor<typeof LibraryClasses>()
  * S.Struct({ ... }).annotate({ description: "A book", ...aboutClass("lib:Book") })
+ *
+ * @category constructors
  */
 export const pointerFor =
   <const V extends VocabShape>() =>
@@ -133,6 +135,8 @@ export type PathMark<Path> = {
  * @example
  * const aboutPath = pathFor<LibraryClass, LibraryProperty, LibraryConcept>()
  * aboutPath([{ property: "lib:loanOf", reverse: true, node: "lib:Loan" }, { property: "lib:loanStatus" }])
+ *
+ * @category constructors
  */
 export const pathFor =
   <C extends string, P extends string, K extends string>() =>
@@ -167,6 +171,8 @@ export interface NoTermMaker<Slice extends string> {
  * const noTerm = noTermFor<"party">()
  * noTerm("Screen") // { noTerm: { reason: "Screen" } }
  * noTerm("Deferred", "party") // { noTerm: { reason: "Deferred", slice: "party" } }
+ *
+ * @category constructors
  */
 export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
   // The body writes what it was given and decides nothing: a call the overloads refuse, reached only past the type
@@ -968,6 +974,8 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
  * when the node has checks, else on the node, as `S.resolveAnnotations` reads them.
  *
  * @example readSchemaMark(Book.ast) // TermReading { term: "lib:Book" }
+ *
+ * @category getters
  */
 export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(SchemaAST.resolve(ast))
 
@@ -979,6 +987,8 @@ export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(Sch
  * `S.OptionFromOptionalKey` and its pointer mark on the outer field after it.
  *
  * @example readKeyMark(Book.fields.title.ast) // TermReading { term: "lib:title" }
+ *
+ * @category getters
  */
 export const readKeyMark = (ast: SchemaAST.AST): MarkReading => readStore(ast.context?.annotations)
 
@@ -996,6 +1006,8 @@ const classConstructorKey = "~constructor"
  * fields here, so it and `readMarks` agree on what a record's fields are.
  *
  * @example O.map(fieldsOf(Book.ast), A.map((field) => field.name)) // Some(["id", "title", ...])
+ *
+ * @category getters
  */
 export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.PropertySignature>> => {
   if (SchemaAST.isObjects(ast)) {
@@ -1018,6 +1030,8 @@ export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.P
  *
  * @example
  * readMarks(Book.ast) // SchemaMarks { mark: TermReading { term: "lib:Book" }, fields: Some([...]) }
+ *
+ * @category getters
  */
 export const readMarks = (ast: SchemaAST.AST): SchemaMarks =>
   SchemaMarks.make({

@@ -170,6 +170,25 @@ const validComment = (input: { readonly comment: LoopComment; readonly after: st
   )
 }
 
+const replacementText = (input: { readonly comment: LoopComment; readonly stretches: ReadonlyArray<Stretch> }) => {
+  const edited = spliced({ source: input.comment.text, stretches: input.stretches })
+  return input.comment.kind === "ProseComment" &&
+    Str.startsWith("//")(edited) &&
+    Str.isEmpty(Str.trim(Str.slice(2)(edited)))
+    ? ""
+    : edited
+}
+
+const resolvesCategory = (input: {
+  readonly before: string
+  readonly after: string
+  readonly edits: ReadonlyArray<ConfirmedCommentEdit>
+}): boolean => {
+  if (!A.some(input.edits, (edit) => edit.requiresCategoryChange === true)) return true
+  const category = readBlock(input.after).tags.category
+  return S.is(DocCategory)(category) && category !== readBlock(input.before).tags.category
+}
+
 const removal = (input: { readonly source: string; readonly comment: LoopComment }): Stretch => {
   const { source, comment } = input
   const prefix = Str.slice(0, comment.start)(source)
@@ -225,14 +244,11 @@ export const fixLoopComments = Effect.fn("Docs.fixLoopComments")(function* (inpu
         return yield* refuse(`Replacement leaves the finding at line ${target.line} unchanged`)
       stretches.push({ start: at.value, end, replacement })
     }
-    const after = spliced({ source: comment.text, stretches })
+    const after = replacementText({ comment, stretches })
     if (!validComment({ comment, after }))
       return yield* refuse(`Replacement changes a protected warning or comment boundary at line ${target.line}`)
-    if (A.some(group, (edit) => edit.requiresCategoryChange === true)) {
-      const category = readBlock(after).tags.category
-      if (!S.is(DocCategory)(category) || category === readBlock(comment.text).tags.category)
-        return yield* refuse(`Replacement leaves the category finding unresolved at line ${target.line}`)
-    }
+    if (!resolvesCategory({ before: comment.text, after, edits: group }))
+      return yield* refuse(`Replacement leaves the category finding unresolved at line ${target.line}`)
     replacements.push(
       Str.isEmpty(after) ? removal({ source, comment }) : { start: comment.start, end: comment.end, replacement: after }
     )

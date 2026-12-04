@@ -46,7 +46,10 @@ const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A
 /** What the name cell takes: the person, and whether they are the one signed in. */
 export type PeopleTableNameCellProps = { readonly person: Person; readonly you: boolean }
 
-/** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself. */
+/** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself.
+ *
+ * @category constructors
+ */
 export function PeopleTableNameCell({ person, you }: PeopleTableNameCellProps) {
   return you ? (
     <>
@@ -60,7 +63,10 @@ export function PeopleTableNameCell({ person, you }: PeopleTableNameCellProps) {
 /** What the email cell takes: its row. */
 export type PeopleTableEmailCellProps = PersonRow
 
-/** A person's email, or "Not set". */
+/** A person's email, or "Not set".
+ *
+ * @category constructors
+ */
 export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
   return O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: Redacted.value })
 }
@@ -73,7 +79,10 @@ export type PeopleTableRoleCellProps = {
   readonly onRole: (role: Role) => void
 }
 
-/** A person's role: a choice for an admin, of anyone with an email; its word for everyone else. */
+/** A person's role: a choice for an admin, of anyone with an email; its word for everyone else.
+ *
+ * @category constructors
+ */
 export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTableRoleCellProps) {
   return admin && O.isSome(person.email) ? (
     <NativeSelect
@@ -101,7 +110,10 @@ export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTab
 /** What the joined cell takes: its row. */
 export type PeopleTableJoinedCellProps = PersonRow
 
-/** When a person joined, or "Not set". */
+/** When a person joined, or "Not set".
+ *
+ * @category constructors
+ */
 export function PeopleTableJoinedCell({ person }: PeopleTableJoinedCellProps) {
   return O.match(person.joinedAt, { onNone: (): React.ReactNode => <NotSet />, onSome: when })
 }
@@ -113,7 +125,10 @@ export type PeopleTableRemoveCellProps = {
   readonly onRemove: (person: Person) => void
 }
 
-/** Remove, which asks first and names the organization the person leaves. */
+/** Remove, which asks first and names the organization the person leaves.
+ *
+ * @category constructors
+ */
 export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRemoveCellProps) {
   return (
     <AlertDialog>

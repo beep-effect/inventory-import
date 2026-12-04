@@ -253,7 +253,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
     // The grid and its header are measured from when the grid is attached, the footer from when it appears: each is
     // observed while it is on screen, where upstream measured them again when the footer or the row count changed.
     // While attached, the element fills this attachment's boxes with it and the virtualizers (upstream's layout
-    // effects), and both virtualizers measure again a frame after this table's columns, order, pinning, sizes,
+    // effects), and both virtualizers measure again a frame after this table's column filters, order, pinning, sizes,
     // visibility or sorting change, and once at once. Its cleanup empties only the boxes that still hold what it put.
     gridRefFor: (owner) => (node) => {
       if (node === null) return undefined

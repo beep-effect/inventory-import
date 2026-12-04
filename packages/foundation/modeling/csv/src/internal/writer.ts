@@ -34,7 +34,10 @@ const writeRecord: {
   )
 })
 
-/** The text of a table under the write options. */
+/** The text of a table under the write options.
+ *
+ * @category formatting
+ */
 export const writeTable = (input: {
   readonly table: { readonly records: ReadonlyArray<CsvRecord> }
   readonly options: WriteOptions

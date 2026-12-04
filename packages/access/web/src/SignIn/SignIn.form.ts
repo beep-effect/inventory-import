@@ -250,7 +250,10 @@ export declare namespace SignUpFieldRefused {
   }
 }
 
-/** A refusal of Better Auth's, of the step asked, in the person's sentence. */
+/** A refusal of Better Auth's, of the step asked, in the person's sentence.
+ *
+ * @category converting
+ */
 export const refusedOf =
   (step: AuthStep) =>
   (refused: BetterAuthRefused): SignInRefused =>
@@ -309,6 +312,8 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
  * The two forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
  * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
  * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
+ *
+ * @category constructors
  */
 export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient<ChunkNotLoaded>

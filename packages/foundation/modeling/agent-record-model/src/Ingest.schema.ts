@@ -91,7 +91,10 @@ export declare namespace WriterGrant {
   }
 }
 
-/** Construct an evidence key from a verified enrollment and the two validated request fields. */
+/** Construct an evidence key from a verified enrollment and the two validated request fields.
+ *
+ * @category constructors
+ */
 export const evidenceKey = (input: {
   readonly sender: Enrollment
   readonly run: RunName

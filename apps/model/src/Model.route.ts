@@ -35,6 +35,8 @@ export type HostedApis = { readonly [model in HostedModel]: ServedApis }
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
  * nothing about the models is said to a request that names none of them.
+ *
+ * @category programs
  */
 export const routeByModel = Effect.fnUntraced(function* (
   hosted: HostedApis

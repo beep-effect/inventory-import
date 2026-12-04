@@ -75,7 +75,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   //
   // What each statement of those three batches binds, for a file of any length:
   //
-  //   a piece put (putPiece)        8 = write, list, seq, piece, org, import, the revision and the saves it is put
+  //   a piece put (putListOf)        8 = write, list, seq, piece, org, import, the revision and the saves it is put
   //                                     at (each null when the piece holds at any)
   //   the guard (itemsAsRead)      20 = items under the keys 5 (org, keys 3, found), each item read 3, created rows
   //                                     counted 3 and each 3, suggestions counted 3 and each 3
@@ -85,7 +85,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   //   clearDecisions               28 = org, import, clears 3, sameChoices 23
   //   matchedLine                  30 = 6 of the line, org, import, revision, choices, the guard 20
   //   insertBatch                  29 = 6 of the confirm's row, org, import, revision, the guard 20
-  //   saveChoice 9, closeDraft 6, countBatch 10, importedLine 14, openRevision 2, dropLists 2
+  //   saveChoice 9, closeDraft 6, countBatch 10, importedLine 14, openRevision 2, touchDecisions 31, countSave 29, dropLists 2
   //   one per piece: rewriteDecisions 6, saveAtConfirm 10, clearAtConfirm 5, insertItems 9, keepReplaced 7,
   //     replaceItems 8, insertOutcomes 13, insertChanges 9; a read of stored items by key (findStored) 2
   //
@@ -94,7 +94,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // 50,000 created rows); texts long enough to pass `pieceBytes` a piece make more of them. Every other
   // statement here binds a fixed handful, its rows (if any) as one JSON value (a take-back's confirms, at most 10).
   //
-  // A list given a revision is put only while the draft is at it, before anything in the batch moves it: at another
+  // A guarded list is put only while the draft is in the expected state (revision and save count), before anything in the batch moves it: at another
   // one there is nothing to write from, so nothing of the save is written.
   type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
   const putListOf = <Name extends ListName>(list: Name) => {
@@ -310,7 +310,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     Request: S.Struct({ ...SaveWrite.fields, ...Acting.fields, at: D1Instant }),
     Result: NoRows,
     // The same decision sent again leaves the row (who made it, and the revision it was saved at) as it is. Saved at
-    // the revision this save moved the draft to, the statement before; a row new or changed moved it by one, so the
+    // the revision this save moved the draft to, as set by `bumpRevision`; a row new or changed moved it by one, so the
     // revision it was made on is one less.
     execute: (r) => sql`INSERT INTO importDecision (importId, organizationId, rowId, decisionJson, decidedById,
           decidedByName, updatedAt, savedRevision, lastSavedById, lastSavedRevision)
@@ -340,7 +340,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'`
   })
 
-  // The open draft's revision and choices, and whether the stored items the save's judgement read are still so.
+  // The open draft's revision, save count, and choices, and whether the stored items the save's judgement read are still so.
   const OpenChoices = S.Array(
     S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.BooleanFromBit })
   )

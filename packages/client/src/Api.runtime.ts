@@ -579,13 +579,13 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
               )
               const landedAt = registry.get(beside)
               // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
-              // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
+              // include): if the read is kept while unwatched, it is asked once more and any answer the screen gave stays visible until the follow-up answer lands, so the
               // screen never steps back to what the server held when this request left.
               const again = Keeping.is.Unwatched(keeping) && landedAt.newer !== start.newer
               later(registry, () => {
                 if (!registry.getNodes().has(asked)) return
                 if (again) return onceMore(registry)
-                // Nothing was given while it was out: an answer given before it left is older than its answer, and is
+                // A page-kept read also lets go of an answer given while the request was out, in addition to the usual case: an answer given before it left is older than its answer, and is
                 // let go. One given after it landed stays.
                 O.map(landedAt.given, (given) => takenUp(registry, given))
               })
@@ -664,7 +664,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         }
       })
     // The reads nobody looks at in each registry, by member, each kept by a hold this module has on it there for
-    // `keepUnwatched`: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
+    // the duration specified by the query's keeping mode: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
     const keptIn = Atom.readable((get): MutableHashMap.MutableHashMap<O.Option<MemberKey>, Keep> => {
       const kept = MutableHashMap.empty<O.Option<MemberKey>, Keep>()
       get.addFinalizer(

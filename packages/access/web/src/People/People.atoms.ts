@@ -85,7 +85,10 @@ export const remove = optimisticWrite({
   settled: O.some(accessKeys.activity)
 })
 
-/** Writes the selected person's role through the same registry as their table. */
+/** Writes the selected person's role through the same registry as their table.
+ *
+ * @category programs
+ */
 export const changeRole =
   (registry: AtomRegistry.AtomRegistry) =>
   (person: Person, role: Role): void =>

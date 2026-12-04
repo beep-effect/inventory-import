@@ -11,7 +11,10 @@ import * as O from "effect/Option"
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 import type { CsvEncodingFromBom } from "../CsvRead.schema.ts"
 
-/** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8. */
+/** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8.
+ *
+ * @category getters
+ */
 export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
   const length = bytes.length
   let i = 0
@@ -46,7 +49,10 @@ export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
   return O.none()
 }
 
-/** Which byte-order mark the bytes start with. */
+/** Which byte-order mark the bytes start with.
+ *
+ * @category getters
+ */
 export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"]> => {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return O.some("utf-8")
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return O.some("utf-16le")
@@ -54,11 +60,17 @@ export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"
   return O.none()
 }
 
-/** Decodes bytes in an encoding; a leading byte-order mark of that encoding is dropped. */
+/** Decodes bytes in an encoding; a leading byte-order mark of that encoding is dropped.
+ *
+ * @category converting
+ */
 export const decodeBytes = (input: { readonly bytes: Uint8Array; readonly encoding: CsvEncodingName }): string =>
   new TextDecoder(input.encoding).decode(input.bytes)
 
 const encoder = new TextEncoder()
 
-/** UTF-8 bytes of a text. */
+/** UTF-8 bytes of a text.
+ *
+ * @category converting
+ */
 export const encodeUtf8 = (text: string): Uint8Array => encoder.encode(text)

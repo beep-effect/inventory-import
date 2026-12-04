@@ -19,7 +19,7 @@ import type {
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+// Local change: the kit's Dates is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { readBrowserDateText } from "@inventory/ui/Dates.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

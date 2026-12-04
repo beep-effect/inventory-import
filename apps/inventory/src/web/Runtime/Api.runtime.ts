@@ -94,7 +94,6 @@ export const appRuntime = ManagedRuntime.make(
       Layer.effect(AccessClient, Effect.service(ApiClient)),
       Layer.effect(CatalogClient, Effect.service(ApiClient))
     ).pipe(Layer.provideMerge(ApiClient.layer)),
-    // The Usage and Catalog member clients share the browser runtime.
     UsageClientLive,
     CatalogClientLive,
     devToolsLayer

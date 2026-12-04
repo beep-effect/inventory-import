@@ -54,6 +54,8 @@ const flagText = S.encodeOption(StoredFlag)
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
+ *
+ * @category predicates
  */
 export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
 
@@ -61,6 +63,8 @@ export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
  * then drawn until the answer comes. Outside this file, for `Session.runtime.ts` only: the app reads who is signed in
  * through the atoms.
+ *
+ * @category programs
  */
 export const rememberSignedIn = (signedIn: boolean) =>
   O.match(O.flatten(flagText(signedIn)), {
@@ -71,6 +75,8 @@ export const rememberSignedIn = (signedIn: boolean) =>
 /**
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
  * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
+ *
+ * @category predicates
  */
 export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
 
@@ -84,6 +90,8 @@ const rememberSignedOut = (signedOut: boolean) =>
 /**
  * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for
  * `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const sayChanged = (): void => {
   // Storage refused: the other tabs ask again when they are next shown.
@@ -121,6 +129,8 @@ const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
 /**
  * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
  * they were, for them alone. Two lines: the member, and the address. Outside this file, for `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const rememberEnded = (who: O.Option<Member>) => {
   sayChanged()
@@ -132,12 +142,17 @@ export const rememberEnded = (who: O.Option<Member>) => {
   )
 }
 
-/** Whether this tab's last page was left because its member's session had ended. */
+/** Whether this tab's last page was left because its member's session had ended.
+ *
+ * @category predicates
+ */
 export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
 
 /**
  * Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first
  * screen. Outside this file, for `Session.runtime.ts` only.
+ *
+ * @category programs
  */
 export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   const kept = tabStorage.read(endedKey)
@@ -155,6 +170,8 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
  * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
  * browser that brings the page back as it was (its back button) loads it again instead. Outside this file, for
  * `Session.atoms.ts` only: the app leaves the page through `signOut`, `signInAs` or the atoms.
+ *
+ * @category programs
  */
 export const leavePage = (): void => {
   forgetReads()
@@ -186,6 +203,8 @@ const refusedAs =
  * nobody is signed in any more: the page lands signed out, and so do the other tabs (Benjamin, 2026-12-01, "a failed
  * sign in as lands signed out"). Only when both are refused is the first account still signed in, and the refusal is
  * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
+ *
+ * @category programs
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
   account: Pick<Credentials, "email" | "password"> & { readonly forgetProgress: Effect.Effect<void> }
@@ -251,6 +270,8 @@ export const signOut = signOutAfter(Effect.void)
 /**
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
+ *
+ * @category programs
  */
 export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
   account: Pick<Credentials, "email" | "password">

@@ -47,7 +47,7 @@ import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
  * again, so a session that ends, or a member removed from the organization, is noticed within a minute. A command and
  * a one-off read have no expiry, and setting it does nothing for them.
  *
- * @category behaviour
+ * @category programs
  */
 export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
   headers: Headers.Headers
@@ -64,7 +64,7 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
  * the call's span and on every span and log line inside it. A call with no session, or from a page opened for
  * somebody else, is refused `NotSignedIn` with the lookup's sentence before `self` runs.
  *
- * @category behaviour
+ * @category combinators
  */
 export const asSessionMember: {
   (
@@ -122,7 +122,7 @@ export const UsageSession = Layer.effect(
  * model's Worker is a person's own (a tool call acting for them is decision 50, open). A call with no session, or from
  * a page opened for somebody else, is refused `NotSignedIn` with the lookup's sentence before `self` runs.
  *
- * @category behaviour
+ * @category combinators
  */
 export const asCatalogMember: {
   (
@@ -183,7 +183,7 @@ export const CatalogSession = Layer.effect(
  * names it. With no header the member acts alone. A header that names no agent of the server is a defect of the
  * site's own code, never a refusal a person reads.
  *
- * @category behaviour
+ * @category combinators
  */
 export const asCatalogServerCall: {
   (

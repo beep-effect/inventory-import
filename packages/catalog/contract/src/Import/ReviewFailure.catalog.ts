@@ -60,7 +60,7 @@ export const details = {
   "es-MX": {}
 } satisfies Book<typeof Detail>
 
-/** The English for a refused review action or a write outcome. */
+/** Localized messages for refused review actions and write outcomes. */
 export const reviewFailures = {
   cases: ReviewFailure,
   en: {

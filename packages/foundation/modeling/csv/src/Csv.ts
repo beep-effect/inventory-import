@@ -349,7 +349,7 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  * answer.warnings > 0 // => true
  * ```
  *
- * @category utilities
+ * @category converting
  */
 export const parseResult: {
   (text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
@@ -361,7 +361,7 @@ export const parseResult: {
 /**
  * {@link parseResult} as an `Effect`, with its span.
  *
- * @category utilities
+ * @category programs
  */
 export const parse: {
   (text: string, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
@@ -374,7 +374,7 @@ export const parse: {
 /**
  * Reads CSV bytes, detecting or fixing the encoding; `source` says how.
  *
- * @category utilities
+ * @category converting
  */
 export const parseBytesResult: {
   (bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
@@ -386,7 +386,7 @@ export const parseBytesResult: {
 /**
  * {@link parseBytesResult} as an `Effect`, with its span.
  *
- * @category utilities
+ * @category programs
  */
 export const parseBytes: {
   (bytes: Uint8Array, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
@@ -412,7 +412,7 @@ interface Progress {
  * {@link parseBytesResult} read in pieces of `pieceChars` characters, telling `onPiece` after each how many records
  * and characters are done, so a screen can show progress. The result is that of reading at once.
  *
- * @category utilities
+ * @category converting
  */
 export const parseBytesInPiecesResult: {
   (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError>
@@ -426,7 +426,7 @@ export const parseBytesInPiecesResult: {
 /**
  * Writes a table as canonical CSV text. Total: every table has a spelling.
  *
- * @category utilities
+ * @category formatting
  */
 export const stringify: {
   (table: Pick<CsvTable, "records">, options: CsvWriteOptions): string
@@ -436,7 +436,7 @@ export const stringify: {
 /**
  * Writes a table as UTF-8 bytes.
  *
- * @category utilities
+ * @category converting
  */
 export const stringifyBytes: {
   (table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array
@@ -448,7 +448,7 @@ export const stringifyBytes: {
 /**
  * A `Codec<CsvTable, string>`: decode reads (warnings are dropped; call `parse` to see them), encode writes.
  *
- * @category schemas
+ * @category constructors
  */
 export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> =>
   S.String.pipe(
@@ -488,7 +488,7 @@ export declare namespace CsvFromString {
 /**
  * A `Codec<CsvTable, Uint8Array>`: bytes decode through the encoding rules, encode as UTF-8.
  *
- * @category schemas
+ * @category constructors
  */
 export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Array> =>
   S.Uint8Array.pipe(
@@ -509,7 +509,7 @@ export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Arra
  * A codec of rows keyed by the first record's headings. An empty or repeated heading fails the decode; a heading
  * named `__proto__` is an ordinary key.
  *
- * @category schemas
+ * @category constructors
  */
 export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArray<CsvHeaderRow>, string> =>
   S.String.pipe(
@@ -554,7 +554,7 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
 /**
  * Composes the header view with a target schema: `Csv.schema(S.Array(Row))`.
  *
- * @category schemas
+ * @category combinators
  */
 export const schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?: CsvCodecOptions) =>
   O.match(O.fromUndefinedOr(options), {
@@ -566,7 +566,7 @@ export const schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?:
 /**
  * Binds a target schema to the header view once, with its two directions.
  *
- * @category schemas
+ * @category combinators
  */
 export const bind: {
   <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>, options: CsvCodecOptions): CsvBoundCodec<T, RD, RE>
@@ -582,7 +582,7 @@ export const bind: {
 /**
  * The delimiter detected from a sample, or none.
  *
- * @category utilities
+ * @category getters
  */
 export const sniff: {
   (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter>

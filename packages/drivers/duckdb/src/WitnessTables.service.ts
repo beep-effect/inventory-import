@@ -42,7 +42,7 @@ const decode = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
 /**
  * Read closed UTC day intervals using the Hive partition in the Parquet glob.
  *
- * @category layers
+ * @category constructors
  */
 export const tableReaderLayer = (tables: string) => {
   const rows: TableReaderShape["rows"] = Effect.fn("TableReader.rows")((request) => {

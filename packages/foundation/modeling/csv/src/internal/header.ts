@@ -41,7 +41,10 @@ export const headerSchemas = { Heading, CsvWrittenCell }
 /** The schema's text for an omitted cell in either header projection. */
 export const emptyHeaderCell = CsvWrittenCell.make({}).text
 
-/** The table as objects keyed by its first record, or the fatal findings about the header. */
+/** The table as objects keyed by its first record, or the fatal findings about the header.
+ *
+ * @category converting
+ */
 export const toHeaderRows = (table: {
   readonly records: ReadonlyArray<CsvRecord>
 }): Result.Result<ReadonlyArray<CsvHeaderRow>, A.NonEmptyReadonlyArray<CsvFatal>> =>

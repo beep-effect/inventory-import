@@ -10,6 +10,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -240,6 +241,21 @@ ${categoryGuidance} If a function is marked as missing its written category, ver
 the proposed category and that the quoted excerpt can be used to add it safely.
 Use the original finding id verbatim and state the source-based reason for each decision.`
 
+const checkLensFindings = Effect.fn("DocLoop.checkLensFindings")(function* (input: {
+  readonly targets: ReadonlyArray<DocReviewTarget>
+  readonly payload: unknown
+}): Effect.fn.Return<ReadonlyArray<DocFinding>, RepoError> {
+  const findings = yield* validateDocFindings(input)
+  for (const target of input.targets) {
+    if (
+      target.categoryMissing === true &&
+      !A.some(findings, (finding) => finding.targetId === target.id && finding.kind === "WrongCategory")
+    )
+      return yield* unavailable(`The documentation lens omitted the missing category in ${target.file}:${target.line}.`)
+  }
+  return findings
+})
+
 /**
  * Reads editable targets with one tool-free documentation lens. Findings are proposals for verification.
  *
@@ -252,22 +268,25 @@ export const reviewDocTargets = Effect.fn("DocLoop.reviewTargets")(function* (in
   const targets = A.filter(input.targets, isDocReviewTarget)
   yield* validateDocFindings({ targets, payload: { findings: [] } })
   if (A.isReadonlyArrayEmpty(targets)) return []
-  const payload = yield* structuredReview({
-    cwd: input.cwd,
-    purpose: "documentation lens",
-    instruction: lensInstruction,
-    input: { targets: A.map(targets, reviewEvidence) },
-    output: S.Struct(DocLensReport.fields)
-  })
-  const findings = yield* validateDocFindings({ targets, payload })
-  for (const target of targets) {
-    if (
-      target.categoryMissing === true &&
-      !A.some(findings, (finding) => finding.targetId === target.id && finding.kind === "WrongCategory")
-    )
-      return yield* unavailable(`The documentation lens omitted the missing category in ${target.file}:${target.line}.`)
-  }
-  return findings
+  const evidence = A.map(targets, reviewEvidence)
+  const review = (failure: O.Option<RepoError>) =>
+    structuredReview({
+      cwd: input.cwd,
+      purpose: "documentation lens",
+      instruction: O.isSome(failure)
+        ? `${lensInstruction}\nThe previous result failed validation. Use the supplied diagnostic to return a complete, independently anchored report.`
+        : lensInstruction,
+      input: {
+        targets: evidence,
+        ...O.match(failure, { onNone: () => ({}), onSome: (error) => ({ diagnostic: error.message }) })
+      },
+      output: S.Struct(DocLensReport.fields)
+    })
+  const payload = yield* review(O.none())
+  const first = yield* Effect.result(checkLensFindings({ targets, payload }))
+  if (Result.isSuccess(first)) return first.success
+  const corrected = yield* review(O.some(first.failure))
+  return yield* checkLensFindings({ targets, payload: corrected })
 })
 
 /**

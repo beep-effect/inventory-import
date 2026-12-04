@@ -93,7 +93,7 @@ export declare namespace ApiSegment {
  * its last segment (decided by the rule on 2026-11-27, for Benjamin to overrule), so a path under it is the member's
  * too.
  *
- * @category behaviour
+ * @category formatting
  */
 export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.member}`
 
@@ -101,7 +101,7 @@ export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegm
  * Where the site's Worker reaches what only a server may send to `model` (`TakeCall` for usage), over the service
  * binding: `/usage/server`.
  *
- * @category behaviour
+ * @category formatting
  */
 export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`
 

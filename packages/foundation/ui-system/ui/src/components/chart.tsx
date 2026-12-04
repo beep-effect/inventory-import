@@ -314,7 +314,7 @@ function ChartLegendContent({
   )
 }
 
-// Helper to extract item config from a payload.
+// Use the first string found at `payload[key]` or `payload.payload[key]` as the config key, in that order. Use `key` if neither is a string or if the selected key is absent from the config.
 const getPayloadConfigFromPayload: {
   (payload: unknown, key: string): (config: ChartConfig) => ChartConfig[string] | undefined
   (config: ChartConfig, payload: unknown, key: string): ChartConfig[string] | undefined

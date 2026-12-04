@@ -29,7 +29,7 @@ export interface ViolationRule {
 /**
  * Include every union case when deriving a column's allowed values.
  *
- * @category rules
+ * @category converting
  */
 export const rowRules = (source: {
   readonly table: SQLiteTable

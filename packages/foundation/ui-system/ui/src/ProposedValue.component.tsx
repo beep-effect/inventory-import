@@ -18,7 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.ts
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
 
-/** What `ProposedValueSource` takes: the source the caller names, or none. */
+/** What `ProposedValueSource` takes: an optional source and overrides for the screen-reader text and hover tip. */
 export type ProposedValueSourceProps = {
   readonly source: ProposalSource | undefined
   readonly words?: { readonly hidden: string; readonly tip?: string } | undefined
@@ -26,8 +26,8 @@ export type ProposedValueSourceProps = {
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
- * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and nothing to see for a
- * fixed rule (its words are still read out). The words come from the source the caller passes, never assumed.
+ * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and screen-reader text alone for a
+ * fixed rule or a person's proposal. The caller can replace the default screen-reader text and optionally the hover tip.
  */
 export function ProposedValueSource(props: ProposedValueSourceProps) {
   const source = O.fromUndefinedOr(props.source)

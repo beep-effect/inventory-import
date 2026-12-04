@@ -88,6 +88,12 @@ describe("fixLoopComments", () => {
       const prose = { kind: "ProseComment", line: 2, text: target, evidence: target, replacement: "" } as const
       const next = yield* fixLoopComments({ file, source: program, edits: [prose] })
       expect(next).toBe('const label = "🍎"\nconst available = true\n')
+      const wordsOnly = yield* fixLoopComments({
+        file,
+        source: program,
+        edits: [{ ...prose, evidence: "Repeats the declaration" }]
+      })
+      expect(wordsOnly).toBe(next)
       for (const refused of ["// hazard: depletes stock", "// inside a string"]) {
         const attempted =
           refused === "// inside a string"

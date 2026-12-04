@@ -39,7 +39,7 @@ const grantKey = (digest: string) => `tokens/${digest}.json`
 /**
  * Verify the supplied credential without comparing variable-length secret strings.
  *
- * @category predicates
+ * @category programs
  */
 export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(function* (input: {
   readonly expected: Redacted.Redacted<string>

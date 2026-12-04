@@ -77,7 +77,7 @@ export const jsonPieces: {
     cut: PieceCut<Value, Wire>
   ): Effect.Effect<Pieces<Value>, S.SchemaError> =>
     Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) => {
-      // Built in place, value by value: a list of 50,000 is cut in one pass, never copied.
+      // Built in place, value by value: the loop appends values to the current piece and completed pieces to the result.
       const pieces: Array<A.NonEmptyArray<Value>> = []
       let current: Array<Value> = []
       let weight = emptyWeight

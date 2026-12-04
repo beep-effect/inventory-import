@@ -155,7 +155,7 @@ export declare namespace DocForm {
 /**
  * The word a refusal prints for a form, as it read before the members were PascalCase.
  *
- * @category models
+ * @category formatting
  */
 export const docFormWords: (form: DocForm) => string = DocForm.match({
   Class: () => "class",

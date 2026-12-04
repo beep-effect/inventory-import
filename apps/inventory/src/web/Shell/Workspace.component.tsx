@@ -134,7 +134,7 @@ export default function Workspace() {
   const { path, params } = useAtomValue(location)
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
-  // An address that names no page shows the first one, as before.
+  // An address that names no page shows the first one.
   const current = O.orElse(
     A.findFirst(appPages, (page) => page.path === path),
     () => A.head(appPages)

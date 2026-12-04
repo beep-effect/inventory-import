@@ -297,6 +297,7 @@ fixtures("docs loop through public command", (spec) => {
           const run = loop()
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
+          expect(yield* Ref.get(calls)).toBe(4)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 

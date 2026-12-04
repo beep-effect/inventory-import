@@ -3,6 +3,8 @@
  * with the type guard every typed column carries (TB-9), named `<table>_<column>_<rule>` (TB-10). Small and ours, beside
  * the tables, after beep-effect's `@beep/effect-drizzle`, and kept thin.
  *
+ * **Details**
+ *
  * - `ruleOf` reads a column's schema, on its encoded side, into a `ColumnRule`: a `LiteralKit` (any `S.Literals`) is a
  *   list of literals, `isInt` an integer, a bound of `isGreaterThan`, `isLessThan` or `isBetween` a range, a length
  *   filter a length, a NULL member (an `Option` stored as NULL) the NULL branch. A rule it cannot read (a pattern, a
@@ -133,7 +135,7 @@ export type WrittenCheckName<N extends string> = string extends N
  * checkName({ table: "item", column: "uom", rule: "known" }) // "item_uom_known"
  * ```
  *
- * @category rules
+ * @category constructors
  */
 export const checkName = <const T extends string, const C extends string, const R extends string>(parts: {
   readonly table: T & CheckSegment<T>
@@ -146,7 +148,7 @@ export const checkName = <const T extends string, const C extends string, const 
  * `CheckName`, one whose table is another table, or a duplicate, or one whose column is absent from the table or predicate. A table's test asserts
  * this is empty.
  *
- * @category rules
+ * @category getters
  */
 export const misnamedChecks = (table: SQLiteTable): ReadonlyArray<string> => {
   const { name, columns, checks } = getTableConfig(table)
@@ -469,7 +471,7 @@ const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.
  * O.map(rule, (value) => value.nullable) // => O.some(false)
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const ruleOf = (schema: S.Top): O.Option<ColumnRule> => read({ ast: SchemaAST.toEncoded(schema.ast), depth: 0 })
 
@@ -559,7 +561,7 @@ const affinityRules: ReadonlyArray<readonly [RegExp, Affinity]> = [
  * `CHAR`, `CLOB` or `TEXT` is TEXT; `BLOB` or no type is BLOB; `REAL`, `FLOA` or `DOUB` is REAL; any other (`date`,
  * `numeric`) is NUMERIC.
  *
- * @category rules
+ * @category getters
  */
 export const affinityOf = (column: AnySQLiteColumn): Affinity => {
   const declared = column.getSQLType()
@@ -632,7 +634,7 @@ const guardParts = (guard: {
  * BLOB column, `IN ('integer', 'real')` and whole). A TEXT column stores a bound number as text before its check reads
  * it; there the guard holds NULL out, and on a column of another type (`date`) a number too.
  *
- * @category rules
+ * @category constructors
  */
 export const typeGuard = (guard: {
   readonly column: AnySQLiteColumn
@@ -643,7 +645,7 @@ export const typeGuard = (guard: {
  * The column holds one of `literals` (a `LiteralKit`'s `.literals`): `column IN (…)`, each literal written as SQL text,
  * a string quoted with each `'` doubled.
  *
- * @category rules
+ * @category constructors
  */
 export const literalsIn = (list: {
   readonly column: AnySQLiteColumn
@@ -654,7 +656,7 @@ export const literalsIn = (list: {
  * The column's number lies in a range: `column >= minimum` (or `>`, an exclusive end) and `column <= maximum` (or
  * `<`). With neither end, it holds anything (`1`).
  *
- * @category rules
+ * @category constructors
  */
 export const range = (ends: {
   readonly column: AnySQLiteColumn
@@ -670,7 +672,7 @@ export const range = (ends: {
  * its code units). Both are exact for ASCII text with no NUL; beyond it the check says less. With neither end, it
  * holds anything (`1`).
  *
- * @category rules
+ * @category constructors
  */
 export const lengthWithin = (ends: {
   readonly column: AnySQLiteColumn
@@ -707,7 +709,7 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
  * condition.includes("IS NULL") // => true
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const holds = (written: { readonly column: AnySQLiteColumn; readonly rule: ColumnRule }): SQL => {
   const { column, rule } = written
@@ -729,7 +731,7 @@ export const holds = (written: { readonly column: AnySQLiteColumn; readonly rule
  * The SQL of the check a column's schema derives (`ruleOf`, then `holds`); `None` when the schema's encoded side is
  * not one the reader knows.
  *
- * @category rules
+ * @category converting
  */
 export const derived = (column: { readonly column: AnySQLiteColumn; readonly schema: S.Top }): O.Option<SQL> =>
   O.map(ruleOf(column.schema), (rule) => holds({ column: column.column, rule }))
@@ -738,7 +740,7 @@ export const derived = (column: { readonly column: AnySQLiteColumn; readonly sch
  * Several rules that must all hold, each in parentheses: a derived rule and a hand-written one folded into a column's
  * one named check.
  *
- * @category rules
+ * @category combinators
  */
 export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ each: rules, word: "AND", wrapped: true })
 
@@ -762,7 +764,7 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  * getTableConfig(item).checks.map((check) => check.name) // => ["item_uom_known"]
  * ```
  *
- * @category rules
+ * @category constructors
  */
 export const derivedCheck = <const N extends string>(named: {
   readonly name: N & WrittenCheckName<N>

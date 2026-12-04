@@ -277,7 +277,7 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
 
 // One of the listed categories, told by the category's own schema.
 const isCategory = S.is(Category)
-// A name as a model may propose it: no space before or after, and something in it.
+// A name as a model may propose it: non-empty, with no leading or trailing whitespace and at most 200 characters.
 const isProposableName = S.is(S.Trimmed.check(S.isNonEmpty(), S.isMaxLength(maxNameLength)))
 // A cell that holds nothing but spaces, or nothing at all.
 const isBlank = S.is(S.String.check(S.isPattern(/^\s*$/)))

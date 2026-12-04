@@ -24,7 +24,10 @@ import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 /** What the page takes: what to do once the organization is created, and how to sign out instead. */
 export type CreateOrganizationProps = { readonly onCreated: () => void; readonly onSignOut: () => void }
 
-/** Signed in, but in no organization yet (an account whose organization was not created): create one. */
+/** Signed in, but in no organization yet (an account whose organization was not created): create one.
+ *
+ * @category constructors
+ */
 export function CreateOrganization(props: CreateOrganizationProps) {
   const id = React.useId()
   const [name, setName] = useAtom(organizationName)

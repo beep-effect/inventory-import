@@ -169,7 +169,10 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
 /** The language selected for the signed-in reader. */
 export { readerLanguage } from "@inventory/client/Reader.atoms"
 
-/** Applies the same tag to the language selector and the document. */
+/** Applies the same tag to the language selector and the document.
+ *
+ * @category programs
+ */
 export const showLanguage = ({
   registry,
   tag
