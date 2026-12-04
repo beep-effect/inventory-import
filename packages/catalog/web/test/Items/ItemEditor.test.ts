@@ -222,7 +222,7 @@ const afterIdle = libraryTimePasses("80 millis")
 it.effect(
   "keeps the item save identifier and both encoded form snapshots",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("ItemSave")
+    expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("@inventory/catalog-web/ItemSave")
     const encoded = yield* S.encodeEffect(ItemSave)(save)
     expect(encoded).toEqual({
       base: yield* S.encodeEffect(StoredItem)(item),

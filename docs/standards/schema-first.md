@@ -233,8 +233,10 @@ export const describeChoice = DelimiterChoice.match({
 })
 ```
 
+[The switch law](no-switch.md) checks the syntax independently.
+
 `unions:check` (goals/schema-and-unions, step 3) refuses, outside its
-ledger, a `switch` (one on a `_tag` is `tags:check`'s), a discriminator (`kind`, `type`, `status`, `state`, `mode`,
+ledger, a discriminator (`kind`, `type`, `status`, `state`, `mode`,
 `variant`, `step` or `outcome`) compared by hand with a word some schema declares, and an `S.Union` with a struct or
 class member that no `S.toTaggedUnion` closes. A review finds no struct with two or more optional fields that are never
 present together; no parser can.

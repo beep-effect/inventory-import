@@ -7,7 +7,8 @@
  * - `hook bash`, before Bash: a pull request body written past the provenance footer, a push CLAUDE.md keeps for
  *   Benjamin, or a root script that has left `package.json`, answered with the command to run instead.
  * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws with
- *   `unions:check`, and the seven idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`).
+ *   `unions:check`, and the idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`). The idioms hook also
+ * suggests match APIs when the edit contains a switch statement.
  * - `hook schema-idiom`, after an edit: hints only, and always exits 0.
  *
  * The one thing not to break: `hook bash` runs before every Bash call, so a payload that names neither `gh` and `pr`,
@@ -117,10 +118,10 @@ export const hookShapesCommand = Command.make("shapes", {}, () => lawHook("shape
 /** `hook idioms`. */
 export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idioms")()).pipe(
   Command.withShortDescription(
-    "After an edit: run the seven idiom and failure laws on the code file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
+    "After an edit: run the idiom and failure laws on the code file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
   ),
   Command.withDescription(
-    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the seven idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program."
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, switch statements get an advisory match hint on standard output."
   ),
   example({ words: "< payload.json", does: "Runs the idiom and failure laws on the file a saved payload names" })
 )

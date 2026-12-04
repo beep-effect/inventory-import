@@ -221,7 +221,7 @@ package's `internal/` may hold. An owned workspace with declarations covered by 
 ## The vendored packages
 
 `@beep/schema`, `@beep/utils`, `@beep/types` and the kit's vendored components and hooks are read
-by the law and never edited here. A break in one is listed with `(vendored)` and belongs to the
+by the law. Record any local source adaptation to a package in the vendor sync inputs. A break in one is listed with `(vendored)` and belongs to the
 [upstream note](../upstream-internals-of-the-vendored-packages.md); it does not fail the check.
 
 ## What Effect does that we decline

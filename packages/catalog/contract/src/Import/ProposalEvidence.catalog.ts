@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
+import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "../internal/identity.ts"
 import { fieldLabels, fieldWords } from "../values/Field.value.ts"
@@ -23,7 +24,12 @@ const Quantity = S.TaggedUnion({
   Dates: { count: S.Natural },
   Peers: { count: S.Natural }
 }).pipe($I.annotate("Quantity", { description: "A count cited as evidence for a suggested change." }))
-const quantities = {
+/**
+ * Plural phrases for row counts and agreement in suggestion evidence.
+ *
+ * @category constants
+ */
+export const quantities = {
   cases: Quantity,
   en: {
     Rows: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} row}}\n* {{{$count} rows}}",
@@ -39,7 +45,57 @@ const quantities = {
     Peers:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} other row}}\n* {{{$count} other rows}}"
   },
-  es: {},
+  es: {
+    Rows: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} fila}}\n* {{{$count} filas}}",
+      sourceHash: "90c7a633cf79e4ad78f7e95bbdbb49cef6b5934a43dfb787c0284c32f0e3fd72",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Agreeing: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} fila dice}}\n* {{{$count} filas dicen}}",
+      sourceHash: "175da40059da8d34191cba5fd6c52f9ce2a6ea59a741cba872631c05d0200fc0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Writing: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} fila escribe}}\n* {{{$count} filas escriben}}",
+      sourceHash: "bc45a7e906c5801ef8c9c0206243de64e0c7fc9269536a9af8c128277b4c2419",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Rivals: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} otra fila ya tiene}}\n* {{{$count} otras filas ya tienen}}",
+      sourceHash: "c78977cbb0794cd4ae8dc70dbe4459a8de805cad45ccf627f47ebe7e35566cf0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Costs: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} coste}}\n* {{{$count} costes}}",
+      sourceHash: "b976b2a88cd8522bbc1152e2004c09ebddbfa8b083efd7c4f026c693be2cb713",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Dates: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} fecha en esta columna puede}}\n* {{{$count} fechas en esta columna pueden}}",
+      sourceHash: "5960a850d8e05cce9251cc2b8f7bbbf2e25122f7eb7f74a5402f4987cba8e83c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Peers: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} otra fila}}\n* {{{$count} otras filas}}",
+      sourceHash: "d381d7e2eeafb47376dcf5572ddbd7b55491f73aca53392d1ccb71433fe9c5e0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof Quantity>
 
@@ -94,7 +150,234 @@ export const proposalEvidence = {
       'No heading matched {$fieldLabel}; "{$heading}" has a value on {$filled} of {$rows}, such as {$examples}.',
     Legacy: "{$text}"
   },
-  es: {},
+  es: {
+    TrimSpaces: modelEntry({
+      text: "{$cell} tiene espacios alrededor en {$rows}; el texto en sí se conserva.",
+      sourceHash: "de9de06b3e02255057cf2375555db97d61ad12c549e1a4e1cedfad357e294cd2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    EquivalentSpelling: modelEntry({
+      text: "{$cell} en {$rows} equivale a {$to} escrito de otra manera; no admite otra lectura.",
+      sourceHash: "622dd0ff3025d8dd3e0ae15794b0b76316ddee23b12055f6b98eb8bba1a9d3a4",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OtherRowsSay: modelEntry({
+      text: "{$cell} en {$rows}; {$agreeing} {$to}.",
+      sourceHash: "d1dbdf58e54e102ec912870c7e7aa799a1603256c80370d5836a405a3a3768a9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DollarSign: modelEntry({
+      text: "{$cell} en {$rows} lleva un «$»; los costos ya están en dólares estadounidenses, y {$writing} solo los dígitos.",
+      sourceHash: "cc9dcd2deab73821eadc610bafe0c11b41805a59f9d5784dcefd82c75d3b1c7b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CanonicalTags: modelEntry({
+      text: "{$cell} en {$rows} pasa a ser {$quotedTo}: las etiquetas van en minúsculas y cada una aparece una sola vez.",
+      sourceHash: "a057222db0352b173cf8582e30450d5437ff31d2a7eb8316a494376543a4092f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CapitalSku: modelEntry({
+      text: "{$cell} es {$to} en mayúsculas, la forma que tiene un SKU.",
+      sourceHash: "674855c30633eca6ec0f4fecc02ac6db86bed67813158e7bdea7158bf371eae1",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CapitalSkuShared: modelEntry({
+      text: "{$cell} es {$to} en mayúsculas, la forma que tiene un SKU; {$rivals} {$to}, así que los dos compartirían ese valor.",
+      sourceHash: "d22955d4adb1a18ebe7946248938997c294e946e0521bceb8bb34130b90e1719",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NearCategory: modelEntry({
+      text: "{$cell} en {$rows} se parece a {$to}, una de las {$count} categorías; {$agreeing} {$to}.",
+      sourceHash: "0059890edadba4f233051e8812cfadb79b4b80c786d7c3ec51239e05a372819e",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    PossibleCommaReadings: modelEntry({
+      text: "{$cell} es {$digits} con una coma como separador de miles o {$decimal} con coma decimal; el archivo no indica cuál.",
+      sourceHash: "4ac5927ac93def957ab391a3dc68b2e727d91f86dddbb149c815c002794d775a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ThousandsCost: modelEntry({
+      text: "{$cell} se lee como {$clippedDigits} con una coma como separador de miles.",
+      sourceHash: "2cabe5b2bd91a2712867a65c16698b5f5a437984a694a97ba029510810f7e708",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DecimalCommaCost: modelEntry({
+      text: "{$cell} se lee como {$decimal} con coma decimal: una coma de separador de miles va seguida de tres dígitos. {$costs} de {$filled} en este archivo usan punto.",
+      sourceHash: "c2df9eaf9e7b862d56a03a87a4d2a5d669252604d08f5b06880a5d94f34299a9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ThousandsCount: modelEntry({
+      text: "{$cell} en {$rows} se lee como {$clippedDigits} con una coma entre miles: {$field} es un número entero, así que la coma no es decimal.",
+      sourceHash: "359f1b29971e86e7dcd5887e0560e622bb49db2b18e653e6e05f4a05b0b33c86",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+
+    DayFirst: modelEntry({
+      text: "{$dates} solo pueden ser con el día primero (como 13/04), y ninguna puede ser solo con el mes primero.",
+      sourceHash: "48978089fcba92d92baa25684168616dd9c76460f41d9ed1fde70cd74ca6b2c5",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MonthFirst: modelEntry({
+      text: "{$dates} solo pueden ser con el mes primero (como 04/13), y ninguna puede ser solo con el día primero.",
+      sourceHash: "af47364f9ff3adf66878d010fd257d2b86837779e070220d276a861323cee5c4",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AmbiguousDate: modelEntry({
+      text: "{$cell} es {$monthFirst} con el mes primero o {$dayFirst} con el día primero, y ninguna otra fecha de esta columna lo aclara.",
+      sourceHash: "a7bd88a5e57031c9d55592dc4c6360c8cd844959f87a7f629e33eb0284b1d0a9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+
+    DiscontinuedActive: modelEntry({
+      text: "La fila está descontinuada desde {$date} y activa; un artículo descontinuado no está activo. O bien no está activo, o no tiene fecha de descontinuación.",
+      sourceHash: "1010de55fee56f383b3592df0a2277f58ab5907c6cd23225e5e51029cde419a9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    PreferredChoice: modelEntry({
+      text: "{$count} proveedores están marcados como preferidos ({$names}); un artículo tiene como máximo uno.",
+      sourceHash: "d6c048d3c3cce8f4a9c1b068cec55fe83c58b3d7324384caa8b6860464ce5685",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MonthFirstLabel: modelEntry({
+      text: "{$date} (mes primero)",
+      sourceHash: "9692e27060ab2b7835655a27d81472c86078f7d449cd19db822d69ff51e569bd",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DayFirstLabel: modelEntry({
+      text: "{$date} (día primero)",
+      sourceHash: "fd4a46eb1897369dc01ced7dd93fd0656e638116054dad3e09833d7f511f7ef5",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NotActive: modelEntry({
+      text: "No activo",
+      sourceHash: "4505af92e2834d733471602e2db33b715b778d2a8355ae20f41a02b7a8fcdf6a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NoDiscontinuedDate: modelEntry({
+      text: "Sin fecha de descontinuación",
+      sourceHash: "105b1c0a0cf0fb200147484a6f10bc0c9eb58cabf4cfb6192317999da23cd51d",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    PreferredLabel: modelEntry({
+      text: "{$name} preferido",
+      sourceHash: "fc5fbcec7ad68ae6f990f319d5a338777353578b87f2a3323043f01efe24c476",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NameFirstWords: modelEntry({
+      text: 'El nombre está vacío en la fila {$row}; su descripción dice "{$description}" y el nombre son sus primeras palabras.',
+      sourceHash: "5430ed4115d35ccd7c41dbedc61d9bb933d51f419c1bb380f573535407fc2c0d",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NameFromDescription: modelEntry({
+      text: 'El nombre está vacío en la fila {$row}; su descripción dice "{$description}" y todas las palabras del nombre aparecen en ella.',
+      sourceHash: "5fc6a73748755b69fc56b9c33776dfb150d611392da073e45081b98d8a1bcacb",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NameOtherWords: modelEntry({
+      text: 'El nombre está vacío en la fila {$row}; su descripción dice "{$description}" y el nombre usa palabras que no aparecen en ella.',
+      sourceHash: "04f6e8ac0fdc866d7bcce240b6f370dee77821f15d17d6cc06778fa4d6f53d3f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CategoryNoPeers: modelEntry({
+      text: '"{$written}" de la fila {$row} no es una de las {$count} categorías, y el nombre de ninguna otra fila empieza por la misma palabra.',
+      sourceHash: "0816f1a6f78a08ca81361b342dc6d8cdef4400bb4407f5955aed0b64750dc30e",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CategoryPeers: modelEntry({
+      text: '.input {$agree :integer useGrouping=never}\n.match $agree\none {{"{$written}" de la fila {$row} no es una de las {$count} categorías; {$agree} de {$peers} cuyo nombre empieza por "{$first}" dice {$to}.}}\n* {{"{$written}" de la fila {$row} no es una de las {$count} categorías; {$agree} de {$peers} cuyo nombre empieza por "{$first}" dicen {$to}.}}',
+      sourceHash: "2b2d43401958f4c722b984e66d82f3adec97671cf9c0b356f6cc054d8aeabe13",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ColumnEvidence: modelEntry({
+      text: 'Ningún encabezado coincidió con {$fieldLabel}; "{$heading}" tiene un valor en {$filled} de {$rows}.',
+      sourceHash: "83e635e3b592d9246a97be1977f9c453976aa77f16106e8fc775ee38af05a66c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ColumnExamples: modelEntry({
+      text: 'Ningún encabezado coincidió con {$fieldLabel}; "{$heading}" tiene un valor en {$filled} de {$rows}, por ejemplo {$examples}.',
+      sourceHash: "0e076b62ba8f02137e53521b87ed9c447f2d9cd4cae3be2f9f07a45148923e27",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Legacy: modelEntry({
+      text: "{$text}",
+      sourceHash: "1c44a432614a750a42d55a8f0b8403d810c66207e5ece6e28cc1f6b03dbec397",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    UnknownBoolean: modelEntry({
+      text: "{$cell} en {$rows} no es ni true ni false; {$agreeing} true y {$falseCount} false. Solo tú sabes cuál es.",
+      sourceHash: "c17af09707d0f13fc9c1778b9f30b9cb9bb3891b0d595e51d57a0fd62bb44741",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DiscontinuedImplicit: modelEntry({
+      text: "La fila está descontinuada desde {$date} y no dice nada sobre Active, lo que significa true; un artículo descontinuado no está activo. O bien no está activo, o no tiene fecha de descontinuación.",
+      sourceHash: "2a72972835fcb7c79a5798c058c94871ef42e79fcd33234aa2fec73c589cbeb0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {},
   parameters: {
     rows: ({ value, say }) => say(Quantity.cases.Rows.make({ count: value }), quantities),

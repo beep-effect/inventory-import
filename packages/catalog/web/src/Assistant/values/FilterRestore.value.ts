@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ViewFilter } from "./ViewFilter.value.ts"
 
 /** Which filters an undo puts back, read from the stored patch (`Patch.value.ts`). */
@@ -13,7 +14,7 @@ export const FilterRestore = S.TaggedUnion({
   None: {},
   Column: { column: S.String, filters: S.Array(ViewFilter) },
   All: { filters: S.Array(ViewFilter) }
-}).annotate({ description: "Which filters an undo operation restores" })
+}).pipe($I.annotate("FilterRestore", { description: "Which filters an undo operation restores" }))
 /** The decoded value of `FilterRestore`. */
 export type FilterRestore = typeof FilterRestore.Type
 export declare namespace FilterRestore {

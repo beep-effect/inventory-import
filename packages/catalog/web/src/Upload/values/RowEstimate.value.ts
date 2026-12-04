@@ -1,0 +1,144 @@
+/**
+ * The total row count reported by the spreadsheet reader, while reading and when complete.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { ReaderProgress } from "../../Reading/values/ReaderProgress.value.ts"
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * Nothing yet, an estimate, or a count
+ *
+ * @category models
+ */
+export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).pipe(
+  $I.annotate("RowEstimateKind", {
+    description: "Nothing yet, an estimate, or a count"
+  })
+)
+export type RowEstimateKind = typeof RowEstimateKind.Type
+export declare namespace RowEstimateKind {
+  /**
+   * The word identifying the kind of total reported by the reader.
+   *
+   * @category models
+   */
+  export type Encoded = "Unknown" | "About" | "Counted"
+}
+
+/**
+ * Nobody can say yet: a workbook that is still being opened
+ *
+ * @category models
+ */
+export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Unknown") }).pipe(
+    $I.annotate("RowsUnknown", {
+      description: "Nobody can say yet: a workbook that is still being opened"
+    })
+  )
+) {}
+export declare namespace RowsUnknown {
+  /**
+   * A reader report that carries no row count yet.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: "Unknown"
+  }
+}
+
+/**
+ * An estimate: the screen says "about"
+ *
+ * @category models
+ */
+export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("About"),
+    n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
+  }).pipe($I.annotate("RowsAbout", { description: 'An estimate: the screen says "about"' }))
+) {}
+export declare namespace RowsAbout {
+  /**
+   * The estimated row count sent with a partial read.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: "About"
+    readonly n: number
+  }
+}
+
+/**
+ * A count
+ *
+ * @category models
+ */
+export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Counted"),
+    n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
+  }).pipe($I.annotate("RowsCounted", { description: "A count" }))
+) {}
+export declare namespace RowsCounted {
+  /**
+   * The exact number of rows reported by the reader.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: "Counted"
+    readonly n: number
+  }
+}
+
+/**
+ * How many rows a file has, as far as it is known
+ *
+ * @category models
+ */
+export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
+  $I.annotate("RowEstimate", { description: "How many rows a file has, as far as it is known" }),
+  S.toTaggedUnion("kind")
+)
+export type RowEstimate = typeof RowEstimate.Type
+export declare namespace RowEstimate {
+  /**
+   * The total as the reader reports it, including whether the count is approximate.
+   *
+   * @category models
+   */
+  export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
+}
+
+/**
+ * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
+ *
+ * **Example** (Recognizing an estimated total)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ *
+ * import { rowsOf } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
+ *
+ * rowsOf({ rowsAbout: O.some(49600), exact: false }).kind
+ * // => "About"
+ * ```
+ *
+ * @category getters
+ */
+export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
+  O.match(progress.rowsAbout, {
+    onNone: () => RowEstimate.cases.Unknown.make({}),
+    onSome: (n) => (progress.exact ? RowEstimate.cases.Counted.make({ n }) : RowEstimate.cases.About.make({ n }))
+  })

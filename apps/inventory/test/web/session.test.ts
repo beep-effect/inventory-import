@@ -585,7 +585,7 @@ describe("what is typed, chosen or open", () => {
     "is one member's: kept when the same member is asked again, and gone in another organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "Dana", organization: "Prairie" }))
-      const [addPerson, activity, uploading, assistant, machine] = yield* Effect.all(
+      const [addPerson, activity, uploading, assistant, UploadState] = yield* Effect.all(
         [
           Effect.promise(() => import("@inventory/access-web/People/People.atoms")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
@@ -612,7 +612,7 @@ describe("what is typed, chosen or open", () => {
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),
         held(
           uploading.uploadState,
-          machine.UploadState.cases.Failed.make({ fileName: "items.csv", step: "Save", message: "The network." })
+          UploadState.State.cases.Failed.make({ fileName: "items.csv", step: "Save", message: "The network." })
         )
       ]
       t.ask()

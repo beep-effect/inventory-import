@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Line } from "./values/Line.value.ts"
 import { Named } from "./values/Named.value.ts"
 import type { OlderHeld } from "./values/OlderHeld.value.ts"
@@ -51,7 +52,7 @@ class LegacySide extends S.Opaque<LegacySide, { readonly brand: unique symbol }>
   S.Struct({
     ...Side.fields,
     madeOn: Side.fields.madeOn.pipe(S.withConstructorDefault(Effect.succeed(0)))
-  }).annotate({ description: "A legacy side, whose missing row revision was read as zero" })
+  }).pipe($I.annotate("LegacySide", { description: "A legacy side, whose missing row revision was read as zero" }))
 ) {}
 
 /** A decision an older page kept, with its legacy starting values owned by the side's fields. */

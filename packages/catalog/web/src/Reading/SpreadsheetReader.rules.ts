@@ -28,6 +28,7 @@ import type { FileMoved } from "@inventory/client/File.browser"
 import { fileBytes } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "../internal/identity.ts"
 import { pieceChars } from "./Csv.data.ts"
 import type { ReaderProgress } from "./values/ReaderProgress.value.ts"
 
@@ -56,7 +57,7 @@ const Sniffed = S.TaggedUnion({
   Xlsx: {},
   Archive: {},
   Refuse: { error: FileProblem }
-}).annotate({ description: "The format recognized from an uploaded file's header, or its refusal" })
+}).pipe($I.annotate("Sniffed", { description: "The format recognized from an uploaded file's header, or its refusal" }))
 type Sniffed = typeof Sniffed.Type
 
 const startsWith: {
@@ -109,17 +110,25 @@ const refuse: {
 )
 
 /** Inspection text from the file header; it is never written back into a reviewed cell. */
-const FileHeader = S.Trim.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "A file header compared without surrounding spaces or letter case"
-})
+const FileHeader = S.Trim.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  $I.annotate("FileHeader", {
+    description: "A file header compared without surrounding spaces or letter case"
+  })
+)
 const readHeader = S.decodeOption(FileHeader)
-const FileExtension = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "The file extension compared without letter case"
-})
+const FileExtension = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  $I.annotate("FileExtension", {
+    description: "The file extension compared without letter case"
+  })
+)
 const readExtension = S.decodeOption(FileExtension)
-const PlainTextHeading = S.Trim.check(S.isMaxLength(60)).annotate({
-  description: "A plain text table heading, at most sixty characters without surrounding spaces"
-})
+const PlainTextHeading = S.Trim.check(S.isMaxLength(60)).pipe(
+  $I.annotate("PlainTextHeading", {
+    description: "A plain text table heading, at most sixty characters without surrounding spaces"
+  })
+)
 const readPlainTextHeading = S.decodeOption(PlainTextHeading)
 
 /**
@@ -233,7 +242,11 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
       S.decodeTo(S.ByteSize, SchemaTransformation.byteSizeFromNumber),
       S.annotateKey({ description: "The size provided by the browser in bytes" })
     )
-  }).annotate({ description: "Native file metadata used to admit a spreadsheet before reading its body" })
+  }).pipe(
+    $I.annotate("FileMetadata", {
+      description: "Native file metadata used to admit a spreadsheet before reading its body"
+    })
+  )
 ) {}
 
 /**

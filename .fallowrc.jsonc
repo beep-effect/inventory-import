@@ -94,8 +94,6 @@
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
-      "packages/foundation/modeling/identity-next/tsconfig.json",
-      "packages/foundation/modeling/identity-next/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",

@@ -15,21 +15,24 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Conversation } from "./Conversation.value.ts"
 import { Entry } from "./Entry.value.ts"
 
 // Version 1 kept who answered as a name: "Rules", or the model's id. Everything else is the same shape.
 class EntryV1 extends S.Opaque<EntryV1, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) }).annotate({
-    description: "One request and its answer as version 1 kept it, who answered as a name"
-  })
+  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) }).pipe(
+    $I.annotate("EntryV1", {
+      description: "One request and its answer as version 1 kept it, who answered as a name"
+    })
+  )
 ) {}
 class ConversationV1 extends S.Opaque<ConversationV1, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.tag(1),
     entries: S.Array(EntryV1),
     visibility: S.Record(S.String, S.Boolean)
-  }).annotate({ description: "The saved conversation as version 1 kept it" })
+  }).pipe($I.annotate("ConversationV1", { description: "The saved conversation as version 1 kept it" }))
 ) {}
 
 /** The full Rules attribution kept by a legacy entry, with its unchanged missing-note value on its field. */
@@ -37,7 +40,7 @@ class LegacyRules extends S.Opaque<LegacyRules, { readonly brand: unique symbol 
   S.Struct({
     ...AnsweredBy.cases.Rules.fields,
     reason: AnsweredBy.cases.Rules.fields.reason.pipe(S.withConstructorDefault(Effect.succeed("")))
-  }).annotate({ description: "Rules attribution recovered from a version 1 conversation" })
+  }).pipe($I.annotate("LegacyRules", { description: "Rules attribution recovered from a version 1 conversation" }))
 ) {}
 
 /**
@@ -71,5 +74,18 @@ export const ConversationFromV1 = ConversationV1.pipe(
   S.decodeTo(S.toType(Conversation), {
     decode: SchemaGetter.transform(fromV1),
     encode: SchemaGetter.forbidden(() => "A conversation is written as version 2, never as version 1")
-  })
+  }),
+  $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" })
 )
+
+/** A version 1 conversation decoded to the current conversation model. */
+export type ConversationFromV1 = typeof ConversationFromV1.Type
+
+export declare namespace ConversationFromV1 {
+  /** The version 1 conversation as saved before answer attribution had cases. */
+  export interface Encoded {
+    readonly version: 1
+    readonly entries: ReadonlyArray<Omit<Entry.Encoded, "answeredBy"> & { readonly answeredBy: string | null }>
+    readonly visibility: Readonly<Record<string, boolean>>
+  }
+}

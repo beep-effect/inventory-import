@@ -20,6 +20,7 @@ import { fieldCodec } from "@inventory/form/Form.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
 import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { $I } from "../internal/identity.ts"
 import { dimensionsCell } from "./CellDrafts.rules.ts"
 import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 
@@ -59,7 +60,11 @@ export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand:
       S.annotateKey({ description: "The unit chosen, cm or in" }),
       S.withConstructorDefault(Effect.succeed("cm" as const))
     )
-  }).annotate({ description: "The dimensions popover's boxes, each read as the import reads the cell" })
+  }).pipe(
+    $I.annotate("DimensionsBoxes", {
+      description: "The dimensions popover's boxes, each read as the import reads the cell"
+    })
+  )
 ) {}
 
 /** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
@@ -74,7 +79,10 @@ export declare namespace DimensionsBoxes {
 }
 
 /** The popover's boxes read into the item's dimensions, which the contract checks once more. */
-export const DimensionsForm = DimensionsBoxes.pipe(S.decodeTo(Dimensions))
+export const DimensionsForm = DimensionsBoxes.pipe(
+  S.decodeTo(Dimensions),
+  $I.annotate("DimensionsForm", { description: "The popover's boxes read into an item's checked dimensions" })
+)
 
 /** The item's dimensions the popover's boxes read into. */
 export type DimensionsForm = typeof DimensionsForm.Type

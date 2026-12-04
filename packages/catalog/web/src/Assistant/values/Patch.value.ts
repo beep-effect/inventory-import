@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { $I } from "../../internal/identity.ts"
 import { FilterRestore } from "./FilterRestore.value.ts"
 import { Sort } from "./Sort.value.ts"
 import { ViewFilter } from "./ViewFilter.value.ts"
@@ -46,7 +47,7 @@ class StoredPatch extends S.Opaque<StoredPatch, { readonly brand: unique symbol 
       S.withConstructorDefault(Effect.succeedNone)
     ),
     search: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
-  }).annotate({ description: "The previous table values restored when one change is undone" })
+  }).pipe($I.annotate("StoredPatch", { description: "The previous table values restored when one change is undone" }))
 ) {}
 class PatchModel extends S.Opaque<PatchModel, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -57,7 +58,7 @@ class PatchModel extends S.Opaque<PatchModel, { readonly brand: unique symbol }>
     ),
     visibility: StoredPatch.fields.visibility,
     search: StoredPatch.fields.search
-  }).annotate({ description: "The table state restored by undo" })
+  }).pipe($I.annotate("PatchModel", { description: "The table state restored by undo" }))
 ) {}
 
 /** Decodes historical filter combinations with the same precedence the undo operation always used. */
@@ -95,7 +96,8 @@ export const Patch = StoredPatch.pipe(
           })
         })
     })
-  )
+  ),
+  $I.annotate("Patch", { description: "A saved table change decoded with the historical undo precedence" })
 )
 export type Patch = typeof Patch.Type
 export declare namespace Patch {

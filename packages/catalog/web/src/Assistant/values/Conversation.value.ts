@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Entry } from "./Entry.value.ts"
 
 // Version 2 keeps who answered as its case.
@@ -18,7 +19,7 @@ export class Conversation extends S.Opaque<Conversation, { readonly brand: uniqu
     version: S.tag(2),
     entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
     visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
-  }).annotate({ description: "The saved conversation and current column visibility" })
+  }).pipe($I.annotate("Conversation", { description: "The saved conversation and current column visibility" }))
 ) {}
 export declare namespace Conversation {
   export interface Encoded {

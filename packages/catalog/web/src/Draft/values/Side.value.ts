@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** One decision of one row, the person's, that the server is not known to have. */
 export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -32,7 +34,7 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
     here: S.Boolean.annotateKey({ description: "Decided in this tab" }),
     overtaken: S.Boolean.annotateKey({ description: "Somebody decided the row since" }),
     refused: S.Option(S.String).annotateKey({ description: "The server's refusal sentence" })
-  }).annotate({ description: "One decision of the person's that the server is not known to hold" })
+  }).pipe($I.annotate("Side", { description: "One decision of the person's that the server is not known to hold" }))
 ) {
   /** Whether the server has left this side without a refusal. */
   static isGood(side: Side): boolean {

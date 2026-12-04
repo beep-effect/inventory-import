@@ -21,7 +21,7 @@ The fast triage questions:
 
 1. Can it fail? Typed tagged error in `Effect`. Can it be missing? `Option`.
 2. Is input external? Decode with `Schema` at the boundary; schema is the source of truth for data shapes.
-3. Touching arrays/objects/strings/booleans or branching on shape? Effect modules (`A`/`R`/`Str`/`Bool`), `Predicate`, `Match`, `A.match` — never native helpers or `switch`. Prefer the flattest equivalent form first. Before I keep an `O.match(...)`, can `O.map`/`O.flatMap`/`O.liftPredicate`/`O.getOrElse` express it more flatly?
+3. Touching arrays/objects/strings/booleans or branching on shape? Use Effect modules (`A`/`R`/`Str`/`Bool`) and `Predicate`. Use the owning union's matcher for variant dispatch and `effect/Match` for open values or additional predicates. Prefer the flattest equivalent form first. Before I keep an `O.match(...)`, can `O.map`/`O.flatMap`/`O.liftPredicate`/`O.getOrElse` express it more flatly?
 4. Defining services, schemas, unions, or Effect-returning functions? Identity composer + `Context.Service`/`Layer`, branded `S.Opaque` for data, `LiteralKit`/`S.toTaggedUnion`, named `Effect.fn`.
 5. At a runtime boundary? `Effect.run*` only at entrypoints/tests, `runMain` owns process exit, `Effect.tryPromise` for promises, `Effect.scoped`/`acquireUseRelease` for resources.
 6. Resilience/observability? `Effect.retry` + `Schedule`, `timeoutOption`/`timeoutOrElse`, explicit concurrency, spans + structured logs from the start, `Config`/`Redacted` for env + secrets.
@@ -47,14 +47,18 @@ Additional checks with no law counterpart below:
 5. No nullish leak in domain logic; convert nullish to `Option` at boundaries.
 6. No direct `typeof` checks when `effect/Predicate` covers the case.
 7. No native `Object/Map/Set/Date/String` helpers in domain logic.
-8. For typed errors, extend `S.TaggedError` from `effect/Schema` directly. Use a package `$I` composer for a distinct namespaced identifier; otherwise omit the identifier, and never pass a bare identifier equal to the tag. Cause-carrying errors declare `cause: S.Defect({ includeStack: true })` explicitly.
+8. For typed errors, extend `S.TaggedError` from `effect/Schema` directly. Pass `$I.id("ErrorName")` as the identifier and keep the short class name as the literal tag. Cause-carrying errors declare `cause: S.Defect({ includeStack: true })` explicitly.
 9. Exported APIs need JSDoc and docgen-clean examples.
 10. Do not finish with failing `check`, `lint`, `test`, or `docgen`.
 11. Do not suffix schema constants with `Schema`; use the domain name.
 12. For non-class schemas, export runtime type aliases with the same name: `export type X = typeof X.Type`.
-13. Do not use native `switch`; use `Match`. For empty/non-empty array branching, prefer `A.match` over manual length checks.
-14. All new schemas must be meaningfully annotated: `.pipe($I.annoteSchema("Name", { description }))` for non-class schemas (`LiteralKit` included), `$I.annote("Name", { description })` as a class's trailing argument. Never `.annotate($I.annote(...))`.
-15. Service identifiers must use package composer `.create(...)` and `$I\`MyService\``.
+13. The [switch law](../../../docs/standards/no-switch.md) rejects every native switch statement in code, tests and JSDoc examples in its scope.
+    - Use `.match` for `S.TaggedUnion` and `S.toTaggedUnion`. Use `.matchOrElse` for a deliberate shared fallback.
+    - Use the owning `Data.TaggedEnum`'s `$match`, or `$matchOrElse` if that union exposes it. The installed `Data.taggedEnum` provides `$match`.
+    - Use the `LiteralKit`'s own matcher for its literals. Use `effect/Match` for external values and predicate-based dispatch.
+    - Use `A.match` for empty/non-empty array branching.
+14. Name a non-class schema with `.pipe($I.annotate("Name", { description }))`, including a `LiteralKit`. Pass `$I.id("Name")` where a class constructor takes its identifier, with a plain record for the description. Use `$I.named("Name", { description })` for a domain block or the record passed to `S.annotateEncoded`.
+15. Use `$I.id("MyService")` for a service identifier. Import `$I` from the package's `src/internal/identity.ts` as specified by the [identity standard](../../../docs/standards/identity.md).
 16. If a schema has properties that are a union of literal strings, it should be a tagged union composed via `LiteralKit`, `.mapMembers`, and `Tuple.evolve`, then finalized with `S.toTaggedUnion`. Use `S.TaggedUnion` only for canonical `_tag` object-union construction.
 17. Reusable functions returning `Effect` should use named `Effect.fn("Namespace.name")` (or `Effect.fnUntraced` for hot/internal paths). Zero-arg effect values may stay `Effect.gen(...).pipe(Effect.withSpan("Name"))` when there is no exported/reused function to expose.
 18. Effect workflows should be observable with spans and structured logs from the start; add metrics (`effect/Metric` + `Effect.track*`) where the path is important enough to measure.
@@ -63,7 +67,7 @@ Additional checks with no law counterpart below:
 21. Exported helper utilities should expose dual data-first/data-last forms via `dual` from `effect/Function`.
 22. Never use `JSON.parse` / `JSON.stringify` in Effect-first code, tests, or fixtures; use `S.fromJsonString(S.Unknown)` / `S.fromJsonString` + `S.decodeUnknownEffect` / `S.encodeUnknownEffect` or explicit Result/Option codecs for non-throwing sync helpers.
 23. Do not use `S.decodeSync`, `S.decodeUnknownSync`, `S.encodeSync`, or `S.encodeUnknownSync` by default. Prefer Effect codecs, and map schema errors with `Effect.mapError(...)` before returning them across module, service, CLI, HTTP, or test-helper boundaries. If a legacy sync API must remain throwing, use Result codecs plus `Result.getOrThrowWith(...)` to preserve an `Error` or typed boundary error.
-24. Plain data schemas are `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema("X", {...}))) {}` (`S.TaggedStruct` for `_tag` data); construct with `X.make(...)`. Keep `S.Class` / `S.TaggedClass` / `S.Error` / `S.TaggedError` for errors, persisted entities, schemas with instance members, and `.extend` chains. Every schema class and Opaque carries `{ readonly brand: unique symbol }`; a `{}` brand needs a schema-first inventory exception. `S.Class` checks `instanceof`, so plain objects fail `S.is` and encoding against it.
+24. Plain data schemas are `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", {...}))) {}` (`S.TaggedStruct` for `_tag` data); construct with `X.make(...)`. Keep `S.Class` / `S.TaggedClass` / `S.Error` / `S.TaggedError` for errors, persisted entities, schemas with instance members, and `.extend` chains. Every schema class and Opaque carries `{ readonly brand: unique symbol }`; a `{}` brand needs a schema-first inventory exception. `S.Class` checks `instanceof`, so plain objects fail `S.is` and encoding against it.
 25. Only runtime boundaries (app entrypoints/tests) may call `Effect.runSync` / `Effect.runPromise` / `Effect.runFork`; libraries return `Effect`.
 26. Process entrypoints must not recover the root cause merely to set `process.exitCode` and print `Cause.pretty(...)`. Pass the failing root effect directly to `BunRuntime.runMain` / `NodeRuntime.runMain`; use `runMain(..., { teardown })` plus `Runtime.defaultTeardown` for custom terminal rendering.
 27. Promise-returning APIs must be lifted with `Effect.tryPromise` at boundaries.
@@ -91,7 +95,7 @@ Additional checks with no law counterpart below:
 49. Do not import `node:path` in production/tooling source. Use `Path.Path` service (`yield* Path.Path`) for `join`, `resolve`, `relative`, `basename`, etc.
 50. Do not use native `fetch` in production/tooling source. Use `HttpClient` from `effect/http/HttpClient` and provide platform client layers (Bun: `BunHttpClient.layer`).
 51. Named or reused domain constraints must be modeled as schemas first; prefer built-in schema constructors/checks before `S.makeFilter`, then derive guards with `S.is(...)`.
-52. Reusable `S.makeFilter`, `S.makeFilterGroup`, and reusable built-in check blocks must include `identifier`, `title`, and `description`; `message` stays user-facing.
+52. Describe reusable `S.makeFilter`, `S.makeFilterGroup` and built-in checks in a plain annotation record. Name the schema that uses a check. Keep the check's `message` in user-facing words.
 53. Use `LiteralKit` for named internal literal domains, especially when `.Enum`, `.is`, `.match`, `.matchOrElse`, `.toTaggedUnion`, or annotation-bearing schema values are part of the design; use `S.Literals` for anonymous inline unions never referenced by name.
 54. Prefer `P.isTagged("Tag")` over manual `_tag` guard helpers built from `P.hasProperty`, `P.isObject`, or inline `_tag` string checks.
 55. When a matcher is the function body or a reusable helper, prefer `Match.type<T>().pipe(...)` / `Match.tags(...)` over `Match.value(...)`.

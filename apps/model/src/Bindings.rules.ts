@@ -5,7 +5,7 @@
  * packages/infra"), which binds it to both Workers, so this app never declares it and never imports the stack: the
  * stack provides `ModelWorkerEnv` when it yields the Worker (`packages/infra/src/Inventory.stack.ts`). A Worker started
  * from its bundle reads its bindings from its own `env`, not from these props, so there the reference keeps its empty
- * default.
+ * default. The dedicated authentication trial also binds its uncached Hyperdrive connection as `AUTH_DATABASE`.
  *
  * The one thing not to break: the names here are the names the stack binds, and the names the Worker reads
  * (`boundDatabase` and `SignIn.layer.ts`'s settings). A name that differs reads nothing, and every call fails, so the stack
@@ -54,7 +54,9 @@ export const modelWorkerEnv = (bound: {
   readonly database: Cloudflare.WorkerBindingResource
   readonly secret: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
+  readonly authDatabase?: Cloudflare.Hyperdrive.Connection
 }): Cloudflare.WorkerBindingProps => ({
+  ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   [databaseBinding]: bound.database,
   [secretBinding]: bound.secret,
   [secureCookiesBinding]: bound.secureCookies ? "true" : "false"

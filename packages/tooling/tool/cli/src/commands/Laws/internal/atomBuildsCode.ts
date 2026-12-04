@@ -53,6 +53,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -366,15 +367,14 @@ const bindings: ReadonlyArray<string> = ["id", "params"]
  * The default values a binding holds, at any depth: `({ open = Atom.make(false) }) => …` builds at draw time, while the
  * names it binds are no value read.
  */
-const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
-  switch (binding.type) {
-    case "AssignmentPattern":
-      return [
-        ...A.getSomes([child(binding, "right")]),
-        ...O.match(child(binding, "left"), { onNone: () => [], onSome: defaultsIn })
-      ]
-    case "ObjectPattern":
-      return A.flatMap(nodes(binding["properties"]), (property) =>
+const defaultsIn = (binding: Node): ReadonlyArray<Node> =>
+  Match.value(binding.type).pipe(
+    Match.when("AssignmentPattern", () => [
+      ...A.getSomes([child(binding, "right")]),
+      ...O.match(child(binding, "left"), { onNone: () => [], onSome: defaultsIn })
+    ]),
+    Match.when("ObjectPattern", () =>
+      A.flatMap(nodes(binding["properties"]), (property) =>
         property.type === syntaxNodeTypes.Property
           ? [
               ...(property["computed"] === true ? A.getSomes([child(property, "key")]) : []),
@@ -382,16 +382,14 @@ const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
             ]
           : defaultsIn(property)
       )
-    case "ArrayPattern":
-      return A.flatMap(nodes(binding["elements"]), defaultsIn)
-    case "RestElement":
-      return O.match(child(binding, "argument"), { onNone: () => [], onSome: defaultsIn })
-    case "TSParameterProperty":
-      return O.match(child(binding, "parameter"), { onNone: () => [], onSome: defaultsIn })
-    default:
-      return []
-  }
-}
+    ),
+    Match.when("ArrayPattern", () => A.flatMap(nodes(binding["elements"]), defaultsIn)),
+    Match.when("RestElement", () => O.match(child(binding, "argument"), { onNone: () => [], onSome: defaultsIn })),
+    Match.when("TSParameterProperty", () =>
+      O.match(child(binding, "parameter"), { onNone: () => [], onSome: defaultsIn })
+    ),
+    Match.orElse((): ReadonlyArray<Node> => [])
+  )
 
 /** The children of a node that hold values the law reads: names, types and a member's own name left out. */
 const readChildren = (node: Node): ReadonlyArray<Node> => {

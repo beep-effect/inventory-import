@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -47,19 +48,13 @@ const isGlobalRead = (value: unknown): boolean => {
 const isNativeValue = (value: unknown): boolean => isNamed(bare(value), valueNames) || isGlobalRead(value)
 
 /** The operand a node uses the global through: a call's or a construction's callee, a member's object, `instanceof`'s right. */
-const operandOf = (node: Node): unknown => {
-  switch (node.type) {
-    case "NewExpression":
-    case "CallExpression":
-      return bare(node["callee"])
-    case "MemberExpression":
-      return bare(node["object"])
-    case "BinaryExpression":
-      return node["operator"] === "instanceof" ? bare(node["right"]) : undefined
-    default:
-      return undefined
-  }
-}
+const operandOf = (node: Node): unknown =>
+  Match.value(node.type).pipe(
+    Match.whenOr("NewExpression", "CallExpression", () => bare(node["callee"])),
+    Match.when("MemberExpression", () => bare(node["object"])),
+    Match.when("BinaryExpression", () => (node["operator"] === "instanceof" ? bare(node["right"]) : undefined)),
+    Match.orElse(() => undefined)
+  )
 
 /** A member of the global, `Map.groupBy`: said at the global; `new globalThis.Map()` is said once, by its call. */
 const memberPlace = (node: Node): ReadonlyArray<number> => {

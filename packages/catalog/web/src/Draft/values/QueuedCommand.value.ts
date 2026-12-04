@@ -11,13 +11,18 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The model command a queued press carries, closed so its users branch with its own guards. */
 export const QueuedCommand = S.Union([
   DecideRow.Command,
   UndoRowStep.Command,
   DecideGroup.Command,
   UndoGroup.Command
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  $I.annotate("QueuedCommand", { description: "The model command carried by a queued review press" }),
+  S.toTaggedUnion("_tag")
+)
 /** The decoded value of `QueuedCommand`. */
 export type QueuedCommand = typeof QueuedCommand.Type
 export declare namespace QueuedCommand {

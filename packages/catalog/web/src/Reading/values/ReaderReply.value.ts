@@ -13,6 +13,7 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 
+import { $I } from "../../internal/identity.ts"
 import type { ReaderProgress } from "./ReaderProgress.value.ts"
 import { StagedRows } from "./StagedRows.value.ts"
 import { ReaderWorkbook } from "./WorkbookDetails.value.ts"
@@ -44,7 +45,10 @@ export const ReaderReply = S.Union([
   S.TaggedStruct("Moved", { error: S.toEncoded(FileMoved) }),
   S.TaggedStruct("Outdated", { error: S.toEncoded(ChunkNotLoaded) }),
   S.TaggedStruct("Crashed", { message: S.String, cause: S.Json })
-]).pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  $I.annotate("ReaderReply", { description: "A reader worker reply as copied between browser threads" }),
+  S.toTaggedUnion("_tag")
+)
 
 export type ReaderReply = typeof ReaderReply.Type
 export declare namespace ReaderReply {

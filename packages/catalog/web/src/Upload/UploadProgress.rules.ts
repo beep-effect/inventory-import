@@ -8,7 +8,9 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { wholeNumber } from "../Import/ImportWords.rules.ts"
+import { progressOf } from "./Upload.rules.ts"
 import * as UploadState from "./Upload.state.ts"
+import { RowEstimate } from "./values/RowEstimate.value.ts"
 
 /** A number with its noun: "1 row", "1,200 rows". */
 export const count: {
@@ -17,16 +19,16 @@ export const count: {
 } = dual(2, (n: number, noun: string): string => `${wholeNumber.format(n)} ${noun}${n === 1 ? "" : "s"}`)
 
 /** Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows". */
-export const line = (state: UploadState.UploadState): string => {
-  const { done, total } = UploadState.progressOf({ state })
-  return UploadState.UploadState.matchOrElse(
+export const line = (state: UploadState.State): string => {
+  const { done, total } = progressOf({ state })
+  return UploadState.State.matchOrElse(
     state,
     {
       Reading: ({ rows }) =>
         O.match(total, {
           onNone: () => "Reading",
           onSome: (total) =>
-            `Reading ${wholeNumber.format(done)} of ${UploadState.RowEstimate.guards.Counted(rows) ? "" : "about "}${wholeNumber.format(total)} rows`
+            `Reading ${wholeNumber.format(done)} of ${RowEstimate.guards.Counted(rows) ? "" : "about "}${wholeNumber.format(total)} rows`
         }),
       Saving: ({ rows }) => `Saving ${wholeNumber.format(done)} of ${wholeNumber.format(rows)} rows`,
       Preparing: () => "Preparing the review",

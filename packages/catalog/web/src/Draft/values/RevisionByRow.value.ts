@@ -6,8 +6,12 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The server revision associated with each row of a review draft. */
-export const RevisionByRow = S.Record(S.String, S.Int)
+export const RevisionByRow = S.Record(S.String, S.Int).pipe(
+  $I.annotate("RevisionByRow", { description: "The server revision associated with each row of a review draft" })
+)
 /** The decoded row map. */
 export type RevisionByRow = typeof RevisionByRow.Type
 /** The row map on the wire. */

@@ -11,11 +11,11 @@ options:
   - "Hold step 1"
 recommended: "A new decision"
 answer: "A new decision"
-governs:
-  - packages/foundation/modeling/identity-next/src/Identity.ts
 supersedes:
   - "explorations/identity/decisions/2026-12-03-annotates-one-claim-is-an-unsafe-assert#the reason written as a placeholder, and no file named"
   - "explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason#the identity decision gains a line"
+superseded_by:
+  - "explorations/identity/decisions/2026-12-03-carry-the-composer-approval-to-its-final-path#the path of the staging composer"
 ---
 
 Raised by step 1 of [goals/identity](../../../goals/identity/SPEC.md). The assertion law lets a new approval in only

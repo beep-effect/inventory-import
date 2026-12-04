@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Problems } from "@inventory/form/values/Problems.value"
 
+import { $I } from "../../internal/identity.ts"
 import { ItemBoxes } from "../ItemEdit.form.ts"
 
 /** An editor is closed, or open on its base, typed boxes, and opening problems. */
@@ -22,7 +23,9 @@ export const EditorState = S.TaggedUnion({
     problems: S.Opaque<Problems>()(Problems.annotateKey({ description: "The refusal that the editor opens with" })),
     notice: S.Option(S.String).annotateKey({ description: "Why another person changed the item before this save" })
   }
-}).annotate({ description: "An item editor is closed, or open with its required item and typed form" })
+}).pipe(
+  $I.annotate("EditorState", { description: "An item editor is closed, or open with its required item and typed form" })
+)
 export type EditorState = typeof EditorState.Type
 export declare namespace EditorState {
   export type Closed = Extract<EditorState, { readonly _tag: "Closed" }>

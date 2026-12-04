@@ -10,6 +10,8 @@ options:
   - Remove the assertion
 recommended: Carry the approval forward
 answer: Carry the approval forward
+supersedes:
+  - explorations/identity/decisions/2026-12-03-the-one-claims-approval-names-its-file-and-reason#the path of the staging composer
 governs:
   - packages/foundation/modeling/identity/src/Identity.ts
 ---

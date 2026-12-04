@@ -33,6 +33,7 @@ import { across, fieldCodec } from "@inventory/form/Form.rules"
 
 import type { Client } from "../Catalog.runtime.ts"
 import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { $I } from "../internal/identity.ts"
 
 const count = new Intl.NumberFormat("en-US")
 
@@ -161,7 +162,7 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
-  }).annotate({ description: "The item editor's boxes, each read as the import reads a cell" })
+  }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
 ) {}
 
 /** What the item editor holds as typed: the text of each box and the choices as they are. */
@@ -183,10 +184,11 @@ export declare namespace ItemBoxes {
 
 /** The values an item has after an edit, without the revision it is made on: what the editor's boxes read into. */
 export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique symbol }>()(
-  ItemEdit.mapFields(Struct.omit(["revision"])).annotate({
-    identifier: "EditedItem",
-    description: "The plain values one item should have after an edit, read from the editor's boxes"
-  })
+  ItemEdit.mapFields(Struct.omit(["revision"])).pipe(
+    $I.annotate("EditedItem", {
+      description: "The plain values one item should have after an edit, read from the editor's boxes"
+    })
+  )
 ) {}
 
 /** `EditedItem` as it is encoded: the edit on the wire, without its revision. */
@@ -218,7 +220,11 @@ export const ItemEditForm = ItemBoxes.pipe(
       encode: ({ stocking, ...edited }: EditedItem) =>
         ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
     })
-  )
+  ),
+  $I.annotate("ItemEditForm", {
+    description:
+      "The item editor's boxes read into an edit, with the active flag and discontinued date combined into stocking"
+  })
 )
 
 /** The values the item editor's boxes read into. */
@@ -291,10 +297,11 @@ export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> 
 
 /** What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused. */
 export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique symbol }>()(
-  S.Struct({ edited: EditedItem, typed: S.toEncoded(ItemBoxes) }).annotate({
-    identifier: "ItemSaving",
-    description: "An edit read from the form and the exact boxes submitted"
-  })
+  S.Struct({ edited: EditedItem, typed: S.toEncoded(ItemBoxes) }).pipe(
+    $I.annotate("ItemSaving", {
+      description: "An edit read from the form and the exact boxes submitted"
+    })
+  )
 ) {}
 
 export declare namespace ItemSaving {

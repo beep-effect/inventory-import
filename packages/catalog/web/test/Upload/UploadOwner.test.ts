@@ -50,10 +50,12 @@ import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
-import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload/Upload.atoms"
-import { UploadFailureStep, UploadState } from "@inventory/catalog-web/Upload/Upload.state"
+import { cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload/Upload.atoms"
+import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+import { UploadEnd } from "@inventory/catalog-web/Upload/values/UploadEnd.value"
+import { UploadFailureStep } from "@inventory/catalog-web/Upload/values/UploadFailureStep.value"
 import { makeApi } from "@inventory/client/Call.runtime"
-import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import * as Chunk from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -266,8 +268,8 @@ const world = worldWith(false)
 describe("an upload", () => {
   it("keeps the schema names for the end of an upload and the step that failed", () => {
     expect([S.resolveAnnotations(UploadEnd)?.identifier, S.resolveAnnotations(UploadFailureStep)?.identifier]).toEqual([
-      "UploadEnd",
-      "UploadFailureStep"
+      "@inventory/catalog-web/UploadEnd",
+      "@inventory/catalog-web/UploadFailureStep"
     ])
   })
 
@@ -277,6 +279,13 @@ describe("an upload", () => {
       const t = yield* world
       yield* Effect.promise(() => vi.dynamicImportSettled())
       expect(loadedReview).not.toHaveBeenCalled()
+      const observed: Array<UploadState.State> = []
+      const prefetch = Chunk.prefetchChunk
+      const spy = vi.spyOn(Chunk, "prefetchChunk").mockImplementation((load) => {
+        observed.push(t.state())
+        prefetch(load)
+      })
+      yield* Effect.addFinalizer(() => Effect.sync(() => spy.mockRestore()))
       t.begin()
       yield* settle
       t.chunk(0)
@@ -285,6 +294,11 @@ describe("an upload", () => {
       expect(t.sent).toEqual(["begin", "chunk", "chunk"])
       expect(t.named).toEqual([true, true, true])
       yield* Effect.promise(() => vi.dynamicImportSettled())
+      expect(observed).toEqual(
+        A.map([0, 1, 2], (rowsSaved) =>
+          UploadState.State.cases.Saving.make({ fileName: "items.csv", uploadId, rows: 2, rowsSaved })
+        )
+      )
       expect(loadedReview).toHaveBeenCalledOnce()
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
@@ -364,7 +378,7 @@ describe("an upload", () => {
       // At once, whatever the reader reads next.
       expect([t.reader.ended.current, t.state(), browser.said]).toEqual([
         true,
-        UploadState.cases.Idle.make({}),
+        UploadState.State.cases.Idle.make({}),
         ["items.csv was not uploaded"]
       ])
       t.chunk(1)
@@ -386,7 +400,7 @@ describe("an upload", () => {
       yield* settle
       expect(A.last(t.sent)).toEqual(A.last(["finish"]))
       yield* t.switchOrganization()
-      expect(t.state()).toEqual(UploadState.cases.Idle.make({}))
+      expect(t.state()).toEqual(UploadState.State.cases.Idle.make({}))
       // Another file chosen here meanwhile is told to wait, not dropped without a word.
       t.registry.set(startUpload, { sheet: O.none(), onEnd: () => {}, file: new File(["b"], "more.csv") })
       yield* settle
@@ -405,9 +419,9 @@ describe("an upload", () => {
       const t = yield* world
       t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.', cause: [] }))
       yield* settle
-      expect(UploadState.guards.Failed(t.state())).toBe(true)
+      expect(UploadState.State.guards.Failed(t.state())).toBe(true)
       yield* t.switchOrganization()
-      expect(t.state()).toEqual(UploadState.cases.Idle.make({}))
+      expect(t.state()).toEqual(UploadState.State.cases.Idle.make({}))
     })
   )
 })
@@ -429,7 +443,7 @@ describe("an upload, when the person presses another organization", () => {
       // Done before the switch: nothing more is read or sent, and what was staged is deleted.
       expect([ended(switching), t.reader.ended.current, t.sent]).toEqual([true, true, ["begin", "chunk", "discard"]])
       expect([t.state(), browser.said, A.map(t.ended, UploadEnd.guards.Failed)]).toEqual([
-        UploadState.cases.Idle.make({}),
+        UploadState.State.cases.Idle.make({}),
         ["items.csv was not uploaded"],
         [true]
       ])
@@ -452,7 +466,7 @@ describe("an upload, when the person presses another organization", () => {
       expect([ended(switching), t.sent]).toEqual([false, ["begin", "chunk", "discard"]])
       yield* Deferred.succeed(t.deleted, undefined)
       yield* settle
-      expect([ended(switching), t.state()]).toEqual([true, UploadState.cases.Idle.make({})])
+      expect([ended(switching), t.state()]).toEqual([true, UploadState.State.cases.Idle.make({})])
     })
   )
 
@@ -537,7 +551,7 @@ describe("an upload whose reader failed", () => {
       expect(records[0]).toContain("The reader broke on a cell")
       expect(records[0]).toMatch(/\n\s+at /)
       expect(t.state()).toEqual(
-        UploadState.cases.Failed.make({
+        UploadState.State.cases.Failed.make({
           fileName: "items.csv",
           step: "Read",
           message: '"items.csv" could not be read.'
@@ -562,7 +576,7 @@ describe("an upload whose reader failed", () => {
       expect(records.length).toBe(1)
       expect(records[0]).toContain("a cell was not text (Reader.main.js:42)")
       expect(t.state()).toEqual(
-        UploadState.cases.Failed.make({
+        UploadState.State.cases.Failed.make({
           fileName: "items.csv",
           step: "Read",
           message: '"items.csv" could not be read. Reload the page and choose it again.'
@@ -579,7 +593,7 @@ describe("an upload whose reader failed", () => {
       const lines = yield* logged(
         Effect.sync(() => stops({ reader: t.reader, event: new Event("error") })).pipe(Effect.andThen(settle))
       )
-      expect(t.state()).toEqual(UploadState.cases.Outdated.make({ fileName: "items.csv" }))
+      expect(t.state()).toEqual(UploadState.State.cases.Outdated.make({ fileName: "items.csv" }))
       expect(A.map(t.ended, UploadEnd.guards.Outdated)).toEqual([true])
       expect(A.filter(lines, Str.includes("The file reader stopped"))).toEqual([])
       expect(A.filter(lines, Str.includes("The reader's code did not load")).length).toBe(1)
@@ -590,12 +604,14 @@ describe("an upload whose reader failed", () => {
     "a chunk of its code did not load: the same, from the worker's own word",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const error = yield* S.encodeEffect(ChunkNotLoaded)(
-        ChunkNotLoaded.make({ cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError") })
+      const error = yield* S.encodeEffect(Chunk.ChunkNotLoaded)(
+        Chunk.ChunkNotLoaded.make({
+          cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError")
+        })
       )
       t.says(ReadMessage.Outdated({ error }))
       yield* settle
-      expect(t.state()).toEqual(UploadState.cases.Outdated.make({ fileName: "items.csv" }))
+      expect(t.state()).toEqual(UploadState.State.cases.Outdated.make({ fileName: "items.csv" }))
     })
   )
 
@@ -609,7 +625,7 @@ describe("an upload whose reader failed", () => {
       t.says(ReadMessage.Moved({ error }))
       yield* settle
       expect(t.state()).toEqual(
-        UploadState.cases.Failed.make({
+        UploadState.State.cases.Failed.make({
           fileName: "items.csv",
           step: "Read",
           message: "The file was moved or changed, choose it again."
@@ -627,11 +643,11 @@ describe("Cancel upload", () => {
       const t = yield* worldWith(true)
       t.begin()
       yield* settle
-      expect(UploadState.guards.Saving(t.state())).toBe(true)
+      expect(UploadState.State.guards.Saving(t.state())).toBe(true)
       t.registry.set(cancelUpload, undefined)
       t.registry.set(cancelUpload, undefined)
       yield* settle
-      expect(UploadState.guards.Cancelling(t.state())).toBe(true)
+      expect(UploadState.State.guards.Cancelling(t.state())).toBe(true)
       t.registry.set(cancelUpload, undefined)
       yield* settle
       expect(t.reader.terminations.current).toBe(1)
@@ -639,7 +655,7 @@ describe("Cancel upload", () => {
       expect(browser.said).toEqual([])
       yield* Deferred.succeed(t.deleted, undefined)
       yield* settle
-      expect(UploadState.guards.Idle(t.state())).toBe(true)
+      expect(UploadState.State.guards.Idle(t.state())).toBe(true)
       expect(t.ended).toEqual([UploadEnd.cases.Cancelled.make({})])
       expect(t.discarded).toEqual([uploadId])
       expect(t.reader.terminations.current).toBe(1)
@@ -666,7 +682,7 @@ describe("Cancel upload", () => {
       )
       yield* settle
       expect(t.discarded).toEqual([uploadId])
-      expect(UploadState.guards.Idle(t.state())).toBe(true)
+      expect(UploadState.State.guards.Idle(t.state())).toBe(true)
       expect(browser.said).toEqual([
         "Cancelled, but the server could not be reached to delete what arrived. It is never imported and is deleted within the hour."
       ])
@@ -682,10 +698,10 @@ describe("Cancel upload", () => {
       t.chunk(1)
       t.says(ReadMessage.Done())
       yield* settle
-      expect(UploadState.guards.Preparing(t.state())).toBe(true)
+      expect(UploadState.State.guards.Preparing(t.state())).toBe(true)
       t.registry.set(cancelUpload, undefined)
       yield* settle
-      expect(UploadState.guards.Preparing(t.state())).toBe(true)
+      expect(UploadState.State.guards.Preparing(t.state())).toBe(true)
       expect(t.discarded).toEqual([])
       yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
       yield* settle
@@ -706,7 +722,7 @@ it.effect(
     const t = yield* world
     yield* settle
     expect(t.reader.terminations.current).toBe(1)
-    expect(UploadState.guards.Failed(t.state())).toBe(true)
+    expect(UploadState.State.guards.Failed(t.state())).toBe(true)
   })
 )
 

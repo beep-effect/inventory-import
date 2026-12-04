@@ -28,6 +28,8 @@ import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
  * on its assembled `Api` (a cross-site refusal, a problem document).
@@ -55,9 +57,7 @@ export interface CatalogClientShape {
 }
 
 /** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
-export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()(
-  "@inventory/catalog-web/Catalog.runtime/CatalogClient"
-) {}
+export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()($I.id("CatalogClient")) {}
 
 /** What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is. */
 export type CatalogBinding = Api<CatalogApiClient> & {
@@ -70,10 +70,9 @@ export type CatalogBinding = Api<CatalogApiClient> & {
 }
 
 /** A catalog call ran before the app bound the screens to its runtime (`configureCatalog`): the app's start is wrong. */
-export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>()(
-  "CatalogUnbound",
-  { message: S.String }
-) {}
+export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
+  $I.id("CatalogUnbound")
+)("CatalogUnbound", { message: S.String }, { description: "A catalog call ran before the app bound its runtime" }) {}
 /** `CatalogUnbound` encoded. */
 export declare namespace CatalogUnbound {
   export interface Encoded {

@@ -6,102 +6,22 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-import type { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
-
-/** What is known of how many rows a file has while it is read. */
-export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annotate({
-  description: "Nothing yet, an estimate, or a count"
-})
-export type RowEstimateKind = typeof RowEstimateKind.Type
-export declare namespace RowEstimateKind {
-  export type Encoded = "Unknown" | "About" | "Counted"
-}
-
-export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Unknown") }).annotate({
-    description: "Nobody can say yet: a workbook that is still being opened"
-  })
-) {}
-export declare namespace RowsUnknown {
-  export interface Encoded {
-    readonly kind: "Unknown"
-  }
-}
-
-export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("About"),
-    n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
-  }).annotate({ description: 'An estimate: the screen says "about"' })
-) {}
-export declare namespace RowsAbout {
-  export interface Encoded {
-    readonly kind: "About"
-    readonly n: number
-  }
-}
-
-export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("Counted"),
-    n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
-  }).annotate({ description: "A count" })
-) {}
-export declare namespace RowsCounted {
-  export interface Encoded {
-    readonly kind: "Counted"
-    readonly n: number
-  }
-}
-
-/** How many rows a file has, as far as it is known: not yet, about so many, or exactly so many. */
-export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
-  S.annotate({ description: "How many rows a file has, as far as it is known" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `RowEstimate`. */
-export type RowEstimate = typeof RowEstimate.Type
-export declare namespace RowEstimate {
-  export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
-}
+import { $I } from "../internal/identity.ts"
+import { RowEstimate } from "./values/RowEstimate.value.ts"
+import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
 /**
- * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
+ * Where one upload stands, as the screen shows it
  *
- * @example rowsOf({ rowsAbout: O.some(49600), exact: false }) // { kind: "About", n: 49600 }
+ * @category models
  */
-export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
-  O.match(progress.rowsAbout, {
-    onNone: () => RowEstimate.cases.Unknown.make({}),
-    onSome: (n) => (progress.exact ? RowEstimate.cases.Counted.make({ n }) : RowEstimate.cases.About.make({ n }))
-  })
-
-/** The step where an upload failed. */
-export const UploadFailureStep = LiteralKit(["Read", "Save"]).annotate({
-  identifier: "UploadFailureStep",
-  description: "Reading the file or saving its rows"
-})
-/** The decoded upload failure step. */
-export type UploadFailureStep = typeof UploadFailureStep.Type
-export declare namespace UploadFailureStep {
-  export type Encoded = "Read" | "Save"
-}
-
-/**
- * Where one upload stands, as the screen shows it. Each state carries only what is needed to say so in words and
- * numbers; `progressOf` turns it into a bar.
- */
-export const UploadState = S.TaggedUnion({
+export const State = S.TaggedUnion({
   /** Nothing chosen, or the last upload finished, failed or was cancelled. */
   Idle: {},
   Reading: {
@@ -132,18 +52,47 @@ export const UploadState = S.TaggedUnion({
     step: UploadFailureStep.annotateKey({ description: "Reading the file, or saving it" }),
     message: S.String.annotateKey({ description: "What happened and what to do, for the person" })
   }
-}).annotate({ description: "Where one upload stands, as the screen shows it" })
-/** The decoded value of `UploadState`: where one upload stands, as the screen shows it. */
-export type UploadState = typeof UploadState.Type
-export declare namespace UploadState {
-  export type Idle = Extract<UploadState, { readonly _tag: "Idle" }>
+}).pipe($I.annotate("UploadState", { description: "Where one upload stands, as the screen shows it" }))
+export type State = typeof State.Type
+export declare namespace State {
+  /**
+   * No file is being uploaded.
+   *
+   * @category models
+   */
+  export type Idle = Extract<State, { readonly _tag: "Idle" }>
+  /**
+   * The idle case has no progress or failure to encode.
+   *
+   * @category models
+   */
   export namespace Idle {
+    /**
+     * The idle tag alone identifies an upload with no file.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Idle"
     }
   }
-  export type Reading = Extract<UploadState, { readonly _tag: "Reading" }>
+  /**
+   * The reader is counting rows before they can be staged.
+   *
+   * @category models
+   */
+  export type Reading = Extract<State, { readonly _tag: "Reading" }>
+  /**
+   * The reading case records the filename, rows read and current estimate.
+   *
+   * @category models
+   */
   export namespace Reading {
+    /**
+     * The encoded reading progress carries the observed count and its estimate.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reading"
       readonly fileName: string
@@ -151,8 +100,23 @@ export declare namespace UploadState {
       readonly rows: RowEstimate.Encoded
     }
   }
-  export type Saving = Extract<UploadState, { readonly _tag: "Saving" }>
+  /**
+   * The server is receiving pieces of the chosen file.
+   *
+   * @category models
+   */
+  export type Saving = Extract<State, { readonly _tag: "Saving" }>
+  /**
+   * The saving case records the staging ID, acknowledged count and total.
+   *
+   * @category models
+   */
   export namespace Saving {
+    /**
+     * The encoded saving progress identifies the upload and both row counts.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Saving"
       readonly fileName: string
@@ -161,8 +125,23 @@ export declare namespace UploadState {
       readonly rows: number
     }
   }
-  export type Preparing = Extract<UploadState, { readonly _tag: "Preparing" }>
+  /**
+   * The server has all the pieces and is preparing the review.
+   *
+   * @category models
+   */
+  export type Preparing = Extract<State, { readonly _tag: "Preparing" }>
+  /**
+   * The preparing case identifies the completed upload and its row count.
+   *
+   * @category models
+   */
   export namespace Preparing {
+    /**
+     * The encoded preparation state carries the file, upload ID and total.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Preparing"
       readonly fileName: string
@@ -170,30 +149,90 @@ export declare namespace UploadState {
       readonly rows: number
     }
   }
-  export type Cancelling = Extract<UploadState, { readonly _tag: "Cancelling" }>
+  /**
+   * The reader is stopping and any staged rows are being discarded.
+   *
+   * @category models
+   */
+  export type Cancelling = Extract<State, { readonly _tag: "Cancelling" }>
+  /**
+   * The cancellation case identifies the file and any upload already started.
+   *
+   * @category models
+   */
   export namespace Cancelling {
+    /**
+     * The encoded cancellation state uses null until the server has assigned an upload ID.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Cancelling"
       readonly fileName: string
       readonly uploadId: string | null
     }
   }
-  export type Refused = Extract<UploadState, { readonly _tag: "Refused" }>
+  /**
+   * A problem with the file prevents this upload.
+   *
+   * @category models
+   */
+  export type Refused = Extract<State, { readonly _tag: "Refused" }>
+  /**
+   * The refusal case carries the reader or server’s explanation.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The encoded refusal preserves the file problem and its suggested remedy.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problem: FileProblem.Encoded
     }
   }
-  export type Outdated = Extract<UploadState, { readonly _tag: "Outdated" }>
+  /**
+   * A newer deployment replaced code the file reader needed.
+   *
+   * @category models
+   */
+  export type Outdated = Extract<State, { readonly _tag: "Outdated" }>
+  /**
+   * The outdated case identifies the file to continue after reload.
+   *
+   * @category models
+   */
   export namespace Outdated {
+    /**
+     * The encoded outdated state keeps the name of the file to retry.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Outdated"
       readonly fileName: string
     }
   }
-  export type Failed = Extract<UploadState, { readonly _tag: "Failed" }>
+  /**
+   * Reading the file or saving its rows failed.
+   *
+   * @category models
+   */
+  export type Failed = Extract<State, { readonly _tag: "Failed" }>
+  /**
+   * The failure case carries the filename, failed step and message for the person.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The encoded failure preserves the step that failed and the reported message.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly fileName: string
@@ -201,6 +240,11 @@ export declare namespace UploadState {
       readonly message: string
     }
   }
+  /**
+   * All encoded forms of upload progress or its outcome.
+   *
+   * @category models
+   */
   export type Encoded =
     | Idle.Encoded
     | Reading.Encoded
@@ -213,64 +257,461 @@ export declare namespace UploadState {
 }
 
 /**
- * How far an upload is, for a bar: `done` of `total`, where `total` is None while nobody can know it. `done` never
- * passes `total`: a CSV's estimate is raised to the rows already read, and saved rows are capped at the file's rows.
+ * An event reported by the upload reader, its requests or the person using the upload screen
  *
- * @example progressOf({ state: { _tag: "Reading", fileName: "items.csv", rowsRead: 52000, rows: rowsOf({ rowsAbout: O.some(50000), exact: false }) } })
- * // { done: 52000, total: O.some(52000) }
+ * @category models
  */
-class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique symbol }>()(
-  S.Struct({
-    done: S.Int.pipe(
-      S.annotateKey({ description: "Rows completed in the current step" }),
-      S.withConstructorDefault(Effect.succeed(0))
-    ),
-    total: S.Option(S.Int).pipe(
-      S.annotateKey({ description: "The total, while the reader knows it" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
-) {}
-
-export const progressOf = (input: { readonly state: UploadState }): UploadProgress =>
-  UploadState.matchOrElse(
-    input.state,
-    {
-      Reading: (state) =>
-        UploadProgress.make({
-          done: Math.max(0, state.rowsRead),
-          total: RowEstimate.match(state.rows, {
-            Unknown: () => O.none(),
-            About: ({ n }) => O.some(Math.max(n, state.rowsRead, 0)),
-            Counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
-          })
-        }),
-      Saving: (state) =>
-        UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),
-      Preparing: (state) => UploadProgress.make({ done: state.rows, total: O.some(state.rows) })
-    },
-    () => UploadProgress.make({})
-  )
+export const Message = S.TaggedUnion({
+  Started: { fileName: S.String },
+  ReadProgress: { fileName: S.String, rowsRead: State.cases.Reading.fields.rowsRead, rows: RowEstimate },
+  SavingStarted: { fileName: S.String, uploadId: ImportId, rows: State.cases.Saving.fields.rows },
+  PieceSaved: {
+    fileName: S.String,
+    uploadId: ImportId,
+    rowsSaved: State.cases.Saving.fields.rowsSaved,
+    rows: State.cases.Saving.fields.rows
+  },
+  LastSent: { fileName: S.String, uploadId: ImportId, rows: State.cases.Preparing.fields.rows },
+  CancelPressed: { fileName: S.String, uploadId: State.cases.Cancelling.fields.uploadId },
+  Refused: { problem: FileProblem },
+  Outdated: { fileName: S.String },
+  Failed: { fileName: S.String, step: UploadFailureStep, message: S.String },
+  Ended: {},
+  Dismissed: {}
+}).pipe(
+  $I.annotate("UploadMessage", {
+    description: "An event reported by the upload reader, its requests or the person using the upload screen"
+  })
+)
+export type Message = typeof Message.Type
+export declare namespace Message {
+  /**
+   * The person chose a file and reading is starting.
+   *
+   * @category models
+   */
+  export type Started = Extract<Message, { readonly _tag: "Started" }>
+  /**
+   * The start event identifies the chosen file.
+   *
+   * @category models
+   */
+  export namespace Started {
+    /**
+     * The encoded start event carries the filename before any rows have been read.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Started"
+      readonly fileName: string
+    }
+  }
+  /**
+   * The reader reported a new count or estimate.
+   *
+   * @category models
+   */
+  export type ReadProgress = Extract<Message, { readonly _tag: "ReadProgress" }>
+  /**
+   * The progress event carries the count observed and the current estimate.
+   *
+   * @category models
+   */
+  export namespace ReadProgress {
+    /**
+     * The encoded progress event preserves the reader’s estimate alongside the count.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "ReadProgress"
+      readonly fileName: string
+      readonly rowsRead: number
+      readonly rows: RowEstimate.Encoded
+    }
+  }
+  /**
+   * The server accepted the upload for staging.
+   *
+   * @category models
+   */
+  export type SavingStarted = Extract<Message, { readonly _tag: "SavingStarted" }>
+  /**
+   * The staging-start event identifies the upload and expected row count.
+   *
+   * @category models
+   */
+  export namespace SavingStarted {
+    /**
+     * The encoded staging-start event names the file, server upload ID and total.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "SavingStarted"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rows: number
+    }
+  }
+  /**
+   * The server acknowledged another piece of the upload.
+   *
+   * @category models
+   */
+  export type PieceSaved = Extract<Message, { readonly _tag: "PieceSaved" }>
+  /**
+   * The acknowledgement carries the cumulative number of rows saved.
+   *
+   * @category models
+   */
+  export namespace PieceSaved {
+    /**
+     * The encoded acknowledgement keeps both the saved count and the expected total.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "PieceSaved"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rowsSaved: number
+      readonly rows: number
+    }
+  }
+  /**
+   * All pieces arrived and preparation of the review can begin.
+   *
+   * @category models
+   */
+  export type LastSent = Extract<Message, { readonly _tag: "LastSent" }>
+  /**
+   * The final-piece event identifies the upload whose rows are ready.
+   *
+   * @category models
+   */
+  export namespace LastSent {
+    /**
+     * The encoded final-piece event carries the file, upload ID and row count.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "LastSent"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rows: number
+    }
+  }
+  /**
+   * The person asked to stop the upload.
+   *
+   * @category models
+   */
+  export type CancelPressed = Extract<Message, { readonly _tag: "CancelPressed" }>
+  /**
+   * The cancellation request identifies the file and any staging upload.
+   *
+   * @category models
+   */
+  export namespace CancelPressed {
+    /**
+     * The encoded cancellation request uses null when staging has not started.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "CancelPressed"
+      readonly fileName: string
+      readonly uploadId: string | null
+    }
+  }
+  /**
+   * The reader or server reported a problem with the file.
+   *
+   * @category models
+   */
+  export type Refused = Extract<Message, { readonly _tag: "Refused" }>
+  /**
+   * The refusal event carries the file problem shown to the person.
+   *
+   * @category models
+   */
+  export namespace Refused {
+    /**
+     * The encoded refusal event preserves the reason and suggested next action.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly problem: FileProblem.Encoded
+    }
+  }
+  /**
+   * The reader could not load code from this deployment.
+   *
+   * @category models
+   */
+  export type Outdated = Extract<Message, { readonly _tag: "Outdated" }>
+  /**
+   * The outdated event names the file to retain for another attempt.
+   *
+   * @category models
+   */
+  export namespace Outdated {
+    /**
+     * The encoded outdated event carries the filename needed after reload.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Outdated"
+      readonly fileName: string
+    }
+  }
+  /**
+   * A read or save failed with a message for the person.
+   *
+   * @category models
+   */
+  export type Failed = Extract<Message, { readonly _tag: "Failed" }>
+  /**
+   * The failure event identifies the file, failed step and message.
+   *
+   * @category models
+   */
+  export namespace Failed {
+    /**
+     * The encoded failure event carries the step and the original explanation.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly fileName: string
+      readonly step: UploadFailureStep.Encoded
+      readonly message: string
+    }
+  }
+  /**
+   * The upload run finished or its owner left the organization.
+   *
+   * @category models
+   */
+  export type Ended = Extract<Message, { readonly _tag: "Ended" }>
+  /**
+   * The end event clears the local upload state.
+   *
+   * @category models
+   */
+  export namespace Ended {
+    /**
+     * The encoded end event requires only its tag.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Ended"
+    }
+  }
+  /**
+   * The person dismissed the upload status.
+   *
+   * @category models
+   */
+  export type Dismissed = Extract<Message, { readonly _tag: "Dismissed" }>
+  /**
+   * The dismissal event clears the status the person has finished reading.
+   *
+   * @category models
+   */
+  export namespace Dismissed {
+    /**
+     * The encoded dismissal event requires only its tag.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Dismissed"
+    }
+  }
+  /**
+   * All encoded events that can change the local upload.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | Started.Encoded
+    | ReadProgress.Encoded
+    | SavingStarted.Encoded
+    | PieceSaved.Encoded
+    | LastSent.Encoded
+    | CancelPressed.Encoded
+    | Refused.Encoded
+    | Outdated.Encoded
+    | Failed.Encoded
+    | Ended.Encoded
+    | Dismissed.Encoded
+}
 
 /**
- * The file an upload is of, as its state names it; none while nothing is chosen.
+ * Work that follows publication of an upload state
  *
- * @example fileNameOf({ _tag: "Preparing", fileName: "items_messy.csv", uploadId, rows: 200 }) // "items_messy.csv"
+ * @category models
  */
-export const fileNameOf: (state: UploadState) => string = UploadState.match({
-  Idle: () => "",
-  Refused: (state) => state.problem.fileName,
-  Reading: (state) => state.fileName,
-  Saving: (state) => state.fileName,
-  Preparing: (state) => state.fileName,
-  Cancelling: (state) => state.fileName,
-  Outdated: (state) => state.fileName,
-  Failed: (state) => state.fileName
-})
+export const Intent = S.TaggedUnion({
+  MarkLast: {},
+  PrefetchReview: {}
+}).pipe($I.annotate("UploadIntent", { description: "Work that follows publication of an upload state" }))
+export type Intent = typeof Intent.Type
+export declare namespace Intent {
+  /**
+   * The runner must mark the live upload as past its last cancellable request.
+   *
+   * @category models
+   */
+  export type MarkLast = Extract<Intent, { readonly _tag: "MarkLast" }>
+  /**
+   * The marker applies to the current live upload.
+   *
+   * @category models
+   */
+  export namespace MarkLast {
+    /**
+     * The encoded marker carries no upload data.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "MarkLast"
+    }
+  }
+  /**
+   * The runner should start loading the review screen during saving.
+   *
+   * @category models
+   */
+  export type PrefetchReview = Extract<Intent, { readonly _tag: "PrefetchReview" }>
+  /**
+   * The prefetch intent requests review code after saving progress has been published.
+   *
+   * @category models
+   */
+  export namespace PrefetchReview {
+    /**
+     * The encoded prefetch request carries no file or row data.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "PrefetchReview"
+    }
+  }
+  /**
+   * All encoded requests for work produced by an upload transition.
+   *
+   * @category models
+   */
+  export type Encoded = MarkLast.Encoded | PrefetchReview.Encoded
+}
 
-/** True while Cancel still stops something: the file is being read or its rows saved. */
-export const isStoppable = UploadState.isAnyOf(["Reading", "Saving"])
+/**
+ * Before anyone chooses a file, nothing is uploading.
+ *
+ * @category constructors
+ */
+export const initial = State.cases.Idle.make({})
 
-/** True from the moment a file is chosen until its upload has ended: arrived, cancelled, failed, refused or outdated. */
-export const isBusy = (state: UploadState): boolean =>
-  !UploadState.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)
+type Stepped = { readonly state: State; readonly intents: ReadonlyArray<Intent> }
+
+/**
+ * The upload facts in a message determine the next screen and the work to run once it is published.
+ *
+ * @category combinators
+ */
+export const update: {
+  /**
+   * Data-last: supply the event to apply in a pipe.
+   *
+   * **Example** (Starting a chosen file in a pipe)
+   *
+   * ```ts
+   * import { strict as assert } from "node:assert"
+   * import { pipe } from "effect/Function"
+   * import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+   *
+   * const started = UploadState.Message.cases.Started.make({ fileName: "items.csv" })
+   * const next = pipe(UploadState.initial, UploadState.update(started))
+   * assert.equal(next.state._tag, "Reading")
+   * assert.deepEqual(next.intents, [])
+   * ```
+   */
+  (message: Message): (state: State) => Stepped
+  /**
+   * Data-first: supply the current upload state and the event together.
+   *
+   * **Example** (Dismissing a finished upload)
+   *
+   * ```ts
+   * import { strict as assert } from "node:assert"
+   * import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+   *
+   * const dismissed = UploadState.Message.cases.Dismissed.make({})
+   * const next = UploadState.update(UploadState.initial, dismissed)
+   * assert.equal(next.state._tag, "Idle")
+   * assert.deepEqual(next.intents, [])
+   * ```
+   */
+  (state: State, message: Message): Stepped
+} = dual(2, (_state: State, message: Message): Stepped =>
+  Message.match(message, {
+    Started: ({ fileName }) => ({
+      state: State.cases.Reading.make({ fileName, rowsRead: 0, rows: RowEstimate.cases.Unknown.make({}) }),
+      intents: []
+    }),
+    ReadProgress: ({ fileName, rowsRead, rows }) => ({
+      state: State.cases.Reading.make({ fileName, rowsRead, rows }),
+      intents: []
+    }),
+    SavingStarted: ({ fileName, uploadId, rows }) => ({
+      state: State.cases.Saving.make({ fileName, uploadId, rowsSaved: 0, rows }),
+      intents: [Intent.cases.PrefetchReview.make({})]
+    }),
+    PieceSaved: ({ fileName, uploadId, rowsSaved, rows }) => ({
+      state: State.cases.Saving.make({ fileName, uploadId, rowsSaved, rows }),
+      intents: [Intent.cases.PrefetchReview.make({})]
+    }),
+    LastSent: ({ fileName, uploadId, rows }) => ({
+      state: State.cases.Preparing.make({ fileName, uploadId, rows }),
+      intents: [Intent.cases.MarkLast.make({})]
+    }),
+    CancelPressed: ({ fileName, uploadId }) => ({
+      state: State.cases.Cancelling.make({ fileName, uploadId }),
+      intents: [Intent.cases.MarkLast.make({})]
+    }),
+    Refused: ({ problem }) => ({ state: State.cases.Refused.make({ problem }), intents: [] }),
+    Outdated: ({ fileName }) => ({ state: State.cases.Outdated.make({ fileName }), intents: [] }),
+    Failed: ({ fileName, step, message }) => ({
+      state: State.cases.Failed.make({ fileName, step, message }),
+      intents: []
+    }),
+    Ended: () => ({ state: initial, intents: [] }),
+    Dismissed: () => ({ state: initial, intents: [] })
+  })
+)
+
+/**
+ * True while Cancel still stops something: the file is being read or its rows saved.
+ *
+ * @category predicates
+ */
+export const isStoppable = State.isAnyOf(["Reading", "Saving"])
+
+/**
+ * True from the moment a file is chosen until its upload has ended: arrived, cancelled, failed, refused or outdated.
+ *
+ * @category predicates
+ */
+export const isBusy = (state: State): boolean => !State.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)

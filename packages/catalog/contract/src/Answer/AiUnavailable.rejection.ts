@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import type { Book, Catalog } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "../internal/identity.ts"
 import { AiTrouble } from "./values/AiTrouble.value.ts"
@@ -31,9 +32,55 @@ const englishTroubles = {
 } satisfies Catalog<typeof AiTrouble>
 
 /** The model troubles, rendered by the active reader. */
-export const modelTroubles = { cases: AiTrouble, en: englishTroubles, es: {}, "es-MX": {} } satisfies Book<
-  typeof AiTrouble
->
+export const modelTroubles = {
+  cases: AiTrouble,
+  en: englishTroubles,
+  es: {
+    NoKey: modelEntry({
+      text: "No hay una clave de IA configurada, así que no se consultó al modelo. Todo lo demás funciona sin ella.",
+      sourceHash: "557bb13edfcc230443001179861ab57f08d9b13daa76fa8492ac7490cdfb15f4",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Off: modelEntry({
+      text: "La IA está desactivada, así que no se consultó al modelo. Todo lo demás funciona sin ella.",
+      sourceHash: "f5e1cd52f7ca5fa9bb12fdc42d32cb33fd3a1944c75b941a276222ddb6fbc81a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Refused: modelEntry({
+      text: "La IA no está disponible en esta copia de la aplicación. Todo lo demás funciona sin ella.",
+      sourceHash: "7d16de3b2d2cf5e253965a174115d5456345ff74e6d258fd9b039b5b9b22e8b5",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Busy: modelEntry({
+      text: "El modelo está ocupado en este momento. Inténtalo de nuevo en un minuto.",
+      sourceHash: "05e0c2df1e2e339ed279d79be735d5eb81621ab9ecb1820ac3dffc99bd7c0243",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    BadAnswer: modelEntry({
+      text: "El modelo respondió, pero su respuesta no se pudo usar. No se conservó nada de lo que dijo; inténtalo de nuevo.",
+      sourceHash: "fbdcee426a5f627f3da321259de7c9dc433cb9475caf79747eeebd7faafa0540",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Down: modelEntry({
+      text: "El modelo no está respondiendo en este momento. Inténtalo más tarde.",
+      sourceHash: "ba18f1fb87bc362f64cbd271f225c5f4371fac561511078928de3f09037ca031",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
+  "es-MX": {}
+} satisfies Book<typeof AiTrouble>
 
 /** The same catalog words that the app supplies to its shared failure presenter. */
 export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))

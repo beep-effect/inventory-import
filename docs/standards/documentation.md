@@ -132,7 +132,7 @@ type-checks the module and its `test` task runs the example. A line `// =>` afte
 The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
 its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
 `imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
-`throw:check` also apply.
+`throw:check` and `switch:check` also apply.
 
 ````ts
 /**
@@ -222,8 +222,9 @@ For a schema, and for a block of the domain kit (an event, a command, a rejectio
 annotation's `description` is the only summary written by hand. A fixer writes it as the lead of the doc block, so
 hover still shows it, and a law refuses a lead that has drifted from it. The comparison reads each run of
 whitespace, including line breaks, as one space. Every other character must match, including a final period.
-The doc block keeps **When to use**, **Details**, **Gotchas** and the examples. Every exported schema has
-`.annotate({ description })`, and an API field a person can leave out, or whose name is unclear, has `annotateKey`.
+The doc block keeps **When to use**, **Details**, **Gotchas** and the examples. Describe every exported schema
+where the [identity standard](identity.md) puts its annotation. An API field a person can leave out, or whose name
+is unclear, has `annotateKey`.
 Functions, types and services have a doc block only. Use `bun run beep docs fix leads` to preview the edits.
 The OpenAPI document includes the description on each API schema.
 
@@ -240,7 +241,7 @@ The OpenAPI document includes the description on each API schema.
 export class ConfirmStillSaving extends Domain.Rejection(
   "ConfirmStillSaving",
   {},
-  { description: "The draft rows are still saving changes this confirm needs" }
+  $I.named("ConfirmStillSaving", { description: "The draft rows are still saving changes this confirm needs" })
 ) {}
 ```
 

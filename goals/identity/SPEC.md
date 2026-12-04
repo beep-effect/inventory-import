@@ -12,8 +12,8 @@ Every package names its declarations through one composer, `export const $I = Id
 `src/internal/identity.ts`, and a law holds that it does. The
 [brief](../../explorations/identity/BRIEF.md) holds the sketch and the rabbit holes;
 [research 08](../../explorations/identity/research/08-the-proof-round.md) holds what was measured on the design,
-and the design itself is tested code in `scratchpad/experiments/identity/` until step 1 moves it. [PLAN.md](PLAN.md)
-has the steps.
+and the owned implementation is in [Identity.ts](../../packages/foundation/modeling/identity/src/Identity.ts).
+[PLAN.md](PLAN.md) has the steps.
 
 ## Objective
 
@@ -140,8 +140,8 @@ Each finding prints the file, the line, the rule and the line to write instead.
       new API and on `@beep/utils/Defect`, each with its reason.
 - [ ] `docs/standards/identity.md` states the three verbs, the eight rules and the list of what the composer does
       not name, and no document or skill reference under `docs/`, `README.md` or `.agents/skills/` shows the old
-      composer or a literal key as the way to name a thing: `bun run beep docs check`, and the search above over
-      `docs README.md .agents/skills`.
+      composer or a literal key as the way to name a thing: `bun run beep docs check`, and a search of
+      `docs/`, `README.md` and the locally maintained skill references for the retired package and method names.
 - [ ] The scratchpad experiment is removed, as Benjamin asked: `scratchpad/experiments/identity/` does not exist,
       and `bun run beep scratch list` lists `identity` as graduated, not as open.
 
@@ -150,8 +150,7 @@ Each finding prints the file, the line, the rule and the line to write instead.
 - Merging steps 1, 2 and 30: each hands back its pull request's address and waits for him. The sweeps merge
   through the gate when green at the pushed head (`bun run beep pr merge <n> --wait --head <sha>`), as
   [he decided](../../explorations/identity/decisions/2026-12-03-sweeps-merge-through-the-gate.md).
-- Catalog-web's sweep waits for `goals/ui-grammar` step 12, which `goals/public-surface` holds catalog-web pull
-  requests for.
+- Benjamin released the catalog-web sweep for the [final identity pull request](../../explorations/identity/decisions/2026-12-03-complete-catalog-web-in-the-final-identity-pr.md).
 - Anything a sweep finds that no decision covers goes to him by dialog, and its answer is a decision file in the
   exploration's `decisions/`.
 

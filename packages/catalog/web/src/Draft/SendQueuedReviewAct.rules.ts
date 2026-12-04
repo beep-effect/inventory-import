@@ -15,6 +15,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 
+import { $I } from "../internal/identity.ts"
 import { outcomeOf } from "./ReviewActOutcome.rules.ts"
 import { Outcome } from "./values/Outcome.value.ts"
 import type { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
@@ -41,7 +42,9 @@ const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
 const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
 
 /** A model refusal with the disposition for the act that produced it. */
-export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>()(
+export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
+  $I.id("QueuedActRefused")
+)(
   "QueuedActRefused",
   {
     outcome: Outcome.annotateKey({ description: "What the queue does with the refused act" }),

@@ -7,6 +7,12 @@
  */
 
 interface Env {
+  /** Uncached PostgreSQL connection for the dedicated authentication trial. */
+  readonly AUTH_DATABASE?: Hyperdrive
+  /** Mail restricted to the integration stage's controlled recipient. */
+  readonly AUTH_EMAIL?: SendEmail
+  /** Approved sender on the integration stage's sending subdomain. */
+  readonly AUTH_EMAIL_FROM?: string
   readonly DB: D1Database
   /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */
   readonly ABUSE_LIMIT: RateLimit

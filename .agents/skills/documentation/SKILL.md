@@ -107,10 +107,9 @@ description in other words. Under the standard:
  *
  * @category models
  */
-export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).annotate({
-  identifier: "CatalogModelPurpose",
+export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).pipe($I.annotate("CatalogModelPurpose", {
   description: "What a model call of the catalog is for: a table view, or suggestions for an import"
-})
+}))
 export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
 export declare namespace CatalogModelPurpose {
   export type Encoded = "view" | "suggest"
@@ -132,7 +131,7 @@ A block of the domain kit works the same way. `ConfirmStillSaving` (`Confirm/Con
 export class ConfirmStillSaving extends Domain.Rejection(
   "ConfirmStillSaving",
   {},
-  { description: "The draft rows are still saving changes this confirm needs" }
+  $I.named("ConfirmStillSaving", { description: "The draft rows are still saving changes this confirm needs" })
 ) {}
 ```
 

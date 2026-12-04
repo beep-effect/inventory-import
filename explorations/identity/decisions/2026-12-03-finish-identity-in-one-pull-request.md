@@ -10,6 +10,8 @@ options:
   - Release the hold now
 recommended: After step 12 lands
 answer: After step 12 lands
+superseded_by:
+  - "explorations/identity/decisions/2026-12-03-complete-catalog-web-in-the-final-identity-pr#when catalog-web can be swept"
 ---
 
 Benjamin asked to finish the remaining sweeps and the close in one pull request.

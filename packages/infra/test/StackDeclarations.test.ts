@@ -23,6 +23,7 @@ import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
+import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import type { State } from "alchemy/State"
@@ -68,6 +69,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
       }))
     ),
     Layer.succeed(Cloudflare.Providers, collections),
+    Layer.succeed(Neon.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
     Path.layer,
@@ -459,6 +461,88 @@ for (const { name, env, variable } of [
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: { AUTH_INTEGRATION_ZONE: "example.test", AUTH_INTEGRATION_MAILBOX: "recipient@example.test" }
+  })
+)("auth integration inventory", (it) => {
+  it.effect(
+    "declares an isolated synthetic parent, uncached store, private model and site-only sender",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const outputs = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({ defaultBranchName: "synthetic-parent" })
+      const upstream = {
+        AuthTrialProject: { defaultBranchId: "br-synthetic-parent" },
+        AuthTrialBranch: { origin: "synthetic-postgres-origin" }
+      }
+      const branch = stack.resources.AuthTrialBranch
+      const connection = stack.resources.AuthDatabase
+      assertDefined(branch)
+      assertDefined(connection)
+      expect(branch.Props.project.LogicalId).toBe("AuthTrialProject")
+      expect(branch.Props.initSource).toBe("parent-data")
+      const parent = yield* Output.evaluate(branch.Props.parentBranch, upstream)
+      expect(parent).toEqual({ branchId: "br-synthetic-parent" })
+      const origin = yield* Output.evaluate(connection.Props.origin, upstream)
+      expect(origin).toBe("synthetic-postgres-origin")
+      expect(connection.Props.caching).toEqual({ disabled: true })
+      const bindings = { DB: { LogicalId: "Database" }, AUTH_DATABASE: { LogicalId: "AuthDatabase" } }
+      expect(resourceProps(stack, "ModelWorker")).toMatchObject({ workersDev: false, env: bindings })
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("domain")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL_FROM")
+      expect(resourceProps(stack, "AuthSender")).toMatchObject({
+        name: "mail.auth-integration.example.test",
+        previewEnabled: false
+      })
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        workersDev: false,
+        domain: { name: "auth-integration.example.test", zoneName: "example.test" },
+        env: {
+          ...bindings,
+          MODEL: { LogicalId: "ModelWorker" },
+          BETTER_AUTH_URL: "https://auth-integration.example.test",
+          AUTH_EMAIL_FROM: "noreply@mail.auth-integration.example.test",
+          AUTH_EMAIL: {
+            allowedSenderAddresses: ["noreply@mail.auth-integration.example.test"],
+            destinationAddress: "recipient@example.test"
+          }
+        }
+      })
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      expect(websiteEnv(stack)).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
+      const ready = yield* Output.evaluate(outputs.authSenderReady, { AuthSender: { enabled: false } })
+      expect(ready).toBe(false)
+    })
+  )
+})
+
+layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured auth integration", (it) => {
+  it.effect(
+    "requires the dedicated settings before declaring any resources",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const diagnostic = yield* Effect.match(inventoryForStage, {
+        onFailure: (error) => error.message,
+        onSuccess: () => "Stage declared"
+      })
+      expect(diagnostic).toContain("AUTH_INTEGRATION_ZONE")
+      const stack = yield* Alchemy.Stack
+      expect(R.keys(stack.resources)).toEqual([])
+    })
+  )
+})
+
 layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
   "production inventory",
   (it) => {
@@ -537,6 +621,12 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
+      expect(stack.resources).not.toHaveProperty("AuthTrialProject")
+      expect(stack.resources).not.toHaveProperty("AuthDatabase")
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      expect(websiteEnv(stack)).not.toHaveProperty("AUTH_DATABASE")
+      expect(websiteEnv(stack)).not.toHaveProperty("AUTH_EMAIL")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_DATABASE")
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
       expect(resourceProps(stack, "Website")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "Website")).toMatchObject({

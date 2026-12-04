@@ -443,9 +443,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
-                        import it, and it imports only `@beep/identity` and `effect`. Never edit
-                        the kit: each vendor.json
-                        records its beep-effect commit and file hashes, and `bun run beep vendor check` fails on a change.
+                        import it, and it imports only `@beep/identity` and `effect`. Each vendored package's vendor.json
+                        records its beep-effect commit, file hashes and local patches. Apply those patches through
+                        `bun run beep vendor sync` and check them with `bun run beep vendor check`.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.

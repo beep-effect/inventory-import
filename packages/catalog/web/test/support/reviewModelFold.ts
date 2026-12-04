@@ -106,6 +106,7 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
+import { $I } from "../../src/internal/identity.ts"
 import { modelWorld } from "./modelWorld.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
@@ -159,7 +160,7 @@ class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Author of the undo, empty before any undo" }),
       S.withConstructorDefault(Effect.succeed(""))
     )
-  }).annotate({ description: "A staged row's complete last-undo comparison" })
+  }).pipe($I.annotate("LastUndo", { description: "A staged row's complete last-undo comparison" }))
 ) {}
 
 /** One patch on a row's decision, as the model lays it. */
@@ -439,7 +440,7 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
       S.annotateKey({ description: "Reference reducer's stored flags, initially no decision" }),
       S.withConstructorDefault(Effect.succeed(NO_DECISION))
     )
-  }).annotate({ description: "A complete comparison of one row's independent decision texts" })
+  }).pipe($I.annotate("ComparedRow", { description: "A complete comparison of one row's independent decision texts" }))
 ) {}
 /** The region's decisions as the texts the server is sent. */
 export const regionTexts = (decisions: Readonly<Record<string, ReviewDecision>>) =>
@@ -450,7 +451,7 @@ export const Sent = S.TaggedUnion({
   Nothing: {},
   RowAct: { row: S.String, change: S.Int },
   GroupAct: { step: S.String, change: S.Int }
-}).annotate({ identifier: "Sent", description: "What a model press sent to the server" })
+}).pipe($I.annotate("Sent", { description: "What a model press sent to the server" }))
 export type Sent = typeof Sent.Type
 export declare namespace Sent {
   export type Encoded =
