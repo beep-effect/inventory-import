@@ -44,7 +44,7 @@ Their site-facing overload records are deferred.
   focused run, alongside the lead, category and refused-tag fixer fixtures.
 - All nine tracked catalog-domain documentation ledger shards contain `{}`. Root documentation ledger shards carry
   no catalog-domain entries. All seven package laws extracted zero findings after the final overload and
-  import corrections. The package type-check passed. The fast suite passed 1,052 tests across 169 files,
+  import corrections. The package type-check passed. The independent clean-checkout fast suite passed 1,051 tests across 168 files,
   including 391 generated documentation examples. See the [step 10 history](2026-12-03-step-10-catalog-domain.md).
 
 ## Generated documentation

@@ -20,7 +20,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
  *
  * `S.encodeEffect(StringList)(patterns).pipe(ownValue("ItemStore.page: the search patterns did not encode"))`
  *
- * **Example** (Naming an invalid row in the confirm digest)
+ * **Example** (Reporting an encoding defect for an invalid confirm row)
  *
  * ```ts
  * import * as Effect from "effect/Effect"
