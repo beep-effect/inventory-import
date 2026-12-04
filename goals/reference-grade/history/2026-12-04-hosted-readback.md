@@ -153,7 +153,9 @@ unit text is exactly `unit of stock`. GitHub confirms its head `db8026a717a9e1b7
 commit on `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The agent reported 498 of 498 successful tasks in the worker's
 `check:changed`. Its focused test showed that the proposal requires acceptance, that a row gains `EA` when
 accepted, and that `unit of stocks` receives no proposal. The first two cases failed when it set the implementation
-aside. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47331118195) was still running at readback.
+aside. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47331118195) passed on the exact
+trial head, including the [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47331118195/job/145039545800)
+and the [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47331118195/job/145037840063).
 
 The trial repeated the ineffective single-branch baseline fetch and the HTTPS username failure from Trial A.
 The defaults, tags and dual laws named the repair, and the PR hook gave the approved command. The first retry
