@@ -10,8 +10,8 @@
  * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 135 was changed
  * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
  *
- * Then Dana confirms the messy sample itself on the same fresh database, and the Items screen must count 155
- * (goals/drizzle, step 13: the stores moved under it, seen in a browser).
+ * Then Dana confirms the messy sample itself on the same fresh database, and the Items screen must count 155: the
+ * stores under sign-in, the review and the import, seen working in a browser.
  *
  * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
  * moved to the model, which took the later change with it.

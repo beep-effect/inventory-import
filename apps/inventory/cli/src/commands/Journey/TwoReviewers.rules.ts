@@ -127,7 +127,7 @@ export interface SignedIn {
 
 /**
  * The messy sample as it is, confirmed on the run's fresh database after the two reviewers are done: the review's
- * button, the confirm's action and what the Items screen then counts (goals/drizzle: 155 items stored).
+ * button, the confirm's action and what the Items screen then counts: 155 items stored.
  *
  * @category constants
  */
