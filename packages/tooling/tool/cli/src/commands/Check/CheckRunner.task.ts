@@ -21,6 +21,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import type { TurboCounts } from "./CheckRecord.schema.ts"
+import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckRecord.schema.ts"
+import { CurrentRecording } from "./CheckRecorder.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import { checkWidths, sharedWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
@@ -221,6 +224,30 @@ export const checkRun = Effect.fn("Check.run")(function* (
           })
   })
   const overlapped = O.filter(appeared, (records) => records.length > 1 && O.isNone(fresh))
+  // The run being recorded, when there is one, is told of this turbo run, a failing one too: its widths, the runs the
+  // budget counted, and turbo's counts from this run's own summary (none when no summary is this run's).
+  const recording = yield* CurrentRecording
+  if (O.isSome(recording) && command.value === "turbo") {
+    const counts = yield* O.match(fresh, {
+      onNone: () => Effect.succeed(O.none<TurboCounts>()),
+      onSome: (record) =>
+        repo
+          .json(TurboRunCounts)(record.path)
+          .pipe(
+            Effect.map((summary) => O.some(summary.execution)),
+            Effect.orElseSucceed(() => O.none<TurboCounts>())
+          )
+    })
+    yield* recording.value.note(
+      TurboNote.make({
+        words: noteWords(args),
+        turbo: O.map(widths, (chosen) => recordWidthOf(chosen.turbo)),
+        vitest: O.map(widths, (chosen) => recordWidthOf(chosen.vitest)),
+        runs: O.map(host, () => runs),
+        counts
+      })
+    )
+  }
   if (O.isSome(fresh)) {
     let output = repo.resolve(repo.root, structuredPath)
     if (LogChoice.guards.Latest(choice)) {
