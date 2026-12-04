@@ -144,6 +144,8 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
   - Both packages lint clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
     boundaries, comment paths, collections, hazards and format pass.
 - **Not checked here:** no suite ran locally. Hosted CI runs the Items slow tests, the d1 slow test and the
+  journeys.
+
 ## ImportBatchStore
 
 - **Moved:** every statement.
