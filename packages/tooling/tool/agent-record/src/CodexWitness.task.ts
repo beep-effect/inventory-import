@@ -84,7 +84,7 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         )
       return page
     },
-    sessionFields: (thread, evidence) => ({
+    sessionFields: ({ thread, evidence }) => ({
       session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
       file: `${thread.id}.codex-state.json`,
       startedAt: thread.created_at_ms,

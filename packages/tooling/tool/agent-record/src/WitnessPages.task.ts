@@ -10,8 +10,10 @@ import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 
 import type { Sha256 } from "@beep/agent-record-model/Common"
-import { Cursor, type Segment } from "@beep/agent-record-model/Evidence"
-import { WitnessSession, type WitnessUnread } from "@beep/agent-record-model/Witness"
+import type { Segment } from "@beep/agent-record-model/Evidence"
+import { Cursor } from "@beep/agent-record-model/Evidence"
+import type { WitnessUnread } from "@beep/agent-record-model/Witness"
+import { WitnessSession } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 
@@ -43,7 +45,10 @@ export const rebuildSessionPages = <Thread>({
   readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
   readonly unread: MutableList.MutableList<WitnessUnread>
   readonly readPage: (part: TranscriptPart) => O.Option<{ readonly thread: Thread }>
-  readonly sessionFields: (thread: Thread, evidence: A.NonEmptyReadonlyArray<Sha256>) => PageSession
+  readonly sessionFields: (page: {
+    readonly thread: Thread
+    readonly evidence: A.NonEmptyReadonlyArray<Sha256>
+  }) => PageSession
 }): DatedRows => {
   const first = A.headNonEmpty(parts).segment
   const pages = A.getSomes(
@@ -56,7 +61,7 @@ export const rebuildSessionPages = <Thread>({
       const { thread } = latestSessionPage(pages)
       const evidence = A.map(pages, (page) => page.segment.sha256)
       const row = WitnessSession.make({
-        ...sessionFields(thread, evidence),
+        ...sessionFields({ thread, evidence }),
         writer: first.writer,
         repository: first.source.repository,
         root: first.source.root

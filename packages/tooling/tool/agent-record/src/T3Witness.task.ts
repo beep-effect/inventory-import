@@ -67,7 +67,7 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
       }
       return page
     },
-    sessionFields: (thread, evidence) => ({
+    sessionFields: ({ thread, evidence }) => ({
       session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
       file: t3ThreadFile(thread.thread_id),
       startedAt: thread.created_at,
