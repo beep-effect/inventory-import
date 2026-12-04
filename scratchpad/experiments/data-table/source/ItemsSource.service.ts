@@ -15,9 +15,7 @@ export type ItemRow = Without<StoredItem, "stocking">
  * The items table's source of rows. The screen depends on this tag only: the held source is provided today, and a
  * source that asks the database replaces it without the screen changing.
  */
-export class ItemsSource extends Context.Service<ItemsSource, TableSource<ItemRow>>()(
-  "@inventory/scratchpad/experiments/data-table/source/ItemsSource.service/ItemsSource"
-) {}
+export class ItemsSource extends Context.Service<ItemsSource, TableSource<ItemRow>>()($I.id("ItemsSource")) {}
 
 /** The items' metadata could not be derived, so no source of rows was made: the fields it could not type. */
 export class ItemsMetadataRefused extends S.TaggedError<ItemsMetadataRefused, { readonly brand: unique symbol }>(
