@@ -30,4 +30,10 @@ that reason, which no check reads: an experiment is outside `bun run check`. Whe
 he discards his local copy of the folder, which would otherwise conflict on his next pull. Rejected: copying the
 schema package's additions too; waiting for him to commit both to a branch of his own.
 
-Reverse: he commits the port himself and the slice is rebased onto his branch.
+Correction, the same day: the question's premise was stale when it was asked. Benjamin had committed the port and
+the schema package's additions on a local branch of his own, `@experiment/data-table` (two commits titled
+"preparing to merge in main", not pushed). The answer stands as given: the slice's first commit holds the same 97
+files, copied. If his branch reaches `main` before the slice does, the slice is rebased onto it, so that the
+pruning is a deletion in history and no merge brings a pruned file back.
+
+Reverse: the slice is rebased onto his branch, and its first commit, then empty, is dropped.

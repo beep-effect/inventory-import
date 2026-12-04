@@ -12,7 +12,7 @@ next: slice 1 of the experiment (the port copied whole and pruned to the table's
 Benjamin wants a far more capable data table than the one in
 `packages/foundation/ui-system/ui/src/components/data-table`, derived from the model instead of written column by
 column. He has ported the core API of Palantir's `osdk-ts` to Effect Schema in the scratchpad experiment
-`scratchpad/experiments/data-table/core` (not yet committed: it is in his primary clone only). The aim is a typed
+`scratchpad/experiments/data-table/core` (on his local branch `@experiment/data-table`, not pushed). The aim is a typed
 matching mechanism: given the blocks of an `@alchemy.run/domain` model, derive a table's columns, cell values,
 faceted filters, sorting, aggregation and grouping, drawn by new React primitives. The Signalt table is the
 reference for look and feel. His words are in [CAPTURE.md](CAPTURE.md). Each decision is one file in `decisions/`,
