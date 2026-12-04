@@ -127,11 +127,14 @@ describe("the experiment's table", () => {
         ),
         (say) => say(value)
       )
-    expect([wordsOf("category", "RawMaterials"), wordsOf("category", 3), wordsOf("name", "Washer")]).toEqual([
-      O.some("raw-materials"),
-      O.none(),
-      O.none()
-    ])
+    // A text that is not one of the category's codes has no owner's words: it is said as typed, never "undefined".
+    expect([
+      wordsOf("category", "RawMaterials"),
+      wordsOf("category", 3),
+      wordsOf("category", "Foo"),
+      wordsOf("category", "raw-materials"),
+      wordsOf("name", "Washer")
+    ]).toEqual([O.some("raw-materials"), O.none(), O.none(), O.none(), O.none()])
   })
 
   it("names stocking as the one field it left out, and why", () => {

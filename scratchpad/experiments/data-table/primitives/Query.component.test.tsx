@@ -83,6 +83,16 @@ describe("the toolbar's sentences", () => {
     ])
   })
 
+  // A condition set elsewhere (a link, slice 5) may hold a text that is not one of a coded column's codes: the chip
+  // says it as written, never "undefined".
+  it("say a value with no owner's words as it was written", () => {
+    expect([
+      conditionSentence(column("category"), one("category", "Contains", "raw-materials")),
+      conditionSentence(column("category"), one("category", "Is", "Foo")),
+      conditionSentence(column("category"), one("category", "Is", "RawMaterials"))
+    ]).toEqual(["Category contains “raw-materials”", "Category is Foo", "Category is raw-materials"])
+  })
+
   it("say why a query was refused, naming the column and the value", () => {
     const labelOf = selectorLabel(table)
     expect([

@@ -213,9 +213,16 @@ export const resolveReader: {
   const lower = O.getOrElse(typeOffers, () => kit.offersByDataType(tag))
   const cell = override.cell
   const required = property.definition.presence === "Required"
+  // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
+  // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
+  // operand that is not a code ("Foo", "raw-materials") is not, and gets no owner's words.
   const ofItsType = isValueOf(property.definition.dataType)
-  // The reader gives `A` only for a value its data type admits, so a value the guard admits is read as `A` here.
-  const isOwn: P.Refinement<unknown, A> = (value): value is A => ofItsType(value)
+  // A list of codes holds codes only.
+  const isCode = (codes: ReadonlyArray<string>, value: unknown): boolean =>
+    A.isArray(value) ? A.every(value, (element) => isCode(codes, element)) : A.some(codes, (code) => code === value)
+  const isOwn: P.Refinement<unknown, A> = (value): value is A =>
+    ofItsType(value) &&
+    O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
   const words = O.map(
     O.fromUndefinedOr(override.words),
     (say) =>
@@ -227,7 +234,7 @@ export const resolveReader: {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
       onSome: (value) =>
         cell !== undefined
-          ? ofItsType(value)
+          ? isOwn(value)
             ? Drawn.Shown({ element: React.createElement(cell, { value, property, row }) })
             : Drawn.Mismatch({ expected: tag })
           : O.match(byType, {
