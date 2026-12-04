@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
@@ -19,6 +20,7 @@ import { FormatParameters } from "./FormatChoice.ts"
 import { formatChoicesFor } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
+import { QueryKey, ViewKey } from "./TableAddress.ts"
 
 type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
   infer Head extends string,
@@ -53,6 +55,11 @@ export type TableProblem = Data.TaggedEnum<{
   FormatRefused: { readonly name: string; readonly violation: FormatViolation }
   /** An override that gives both a cell and a format: the cell draws, and the format is never used. */
   CellAndFormat: { readonly name: string }
+  /**
+   * A column named as one of the address's own keys (`group`, `sort`): its filter would be read as the view or the
+   * query. The column is made; the name is said.
+   */
+  NameIsAKey: { readonly name: string }
 }>
 
 /**
@@ -160,6 +167,9 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
         })
 })
 
+// A name the address writes as a key of its own, so a column of that name could not keep its filter there.
+const isAddressKey = (name: string): boolean => S.is(QueryKey)(name) || S.is(ViewKey)(name)
+
 interface Named<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
   readonly problems: ReadonlyArray<TableProblem>
@@ -177,7 +187,7 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
             onNone: () => ({ columns: acc.columns, problems: A.append(acc.problems, TableProblem.NotAProperty({ name })) }),
             onSome: (reader) => ({
               columns: A.append(acc.columns, catalogued(metadata, resolveReader(kit, reader, {}), noParameters)),
-              problems: acc.problems
+              problems: isAddressKey(name) ? A.append(acc.problems, TableProblem.NameIsAKey({ name })) : acc.problems
             })
           }
         )

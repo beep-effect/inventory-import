@@ -248,6 +248,19 @@ describe("a run-time table", () => {
     expect(table.problems).toEqual([{ _tag: "NotAProperty", name: "quantty" }])
   })
 
+  it("says a column named as one of the address's keys, and still makes it", () => {
+    const Grouped = S.Struct({ key: S.String, group: S.String, total: S.Int })
+    const metadata = Result.getOrThrow(
+      Metadata.fromSchema(Grouped, ValueTypes.empty, { primaryKey: "key", titleProperty: "key" })
+    )
+    const table = Table.of(metadata, catalogKit).columns("key", "group", "total")
+    expect(A.map(table.columns, (column) => column.property.name)).toEqual(["key", "group", "total"])
+    expect(table.problems).toEqual([
+      { _tag: "NameIsAKey", name: "group" },
+      { _tag: "NameIsAKey", name: "total" }
+    ])
+  })
+
   it("says a name given twice, keeping the first, when the checker could not count the names", () => {
     // The checker refuses a repeat, and a list it cannot count; this cast stands in for names it never saw.
     const twice = ["sku", "sku"] as unknown as readonly ["sku"]

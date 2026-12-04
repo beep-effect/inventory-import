@@ -36,6 +36,7 @@ import type { PropertyDescription } from "./Metadata.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { AddressEntry } from "./TableAddress.ts"
+import { QueryKey, ViewKey } from "./TableAddress.ts"
 import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
@@ -107,9 +108,9 @@ export interface AddressRead<A> {
 const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
 
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
-const queryKeys = ["sort", "joinOperator", "search", "where", "within"] as const
+const queryKeys = QueryKey.literals
 /** The view's keys. */
-const viewKeys = ["hide", "show", "pin", "format", "total", "coverage", "group", "closed"] as const
+const viewKeys = ViewKey.literals
 
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
@@ -691,7 +692,7 @@ const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =
 // An empty list writes no key, so `?hide=` never stays in the address. Every column shown where the table opened with
 // some hidden is written as `show`, the columns shown that it opened hidden, so the view is still kept. No held column
 // where it opened with some held writes no key and reads back as opened (no control of the screen reaches it).
-const listKey = (prefix: string, key: (typeof viewKeys)[number], list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
+const listKey = (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
   A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
 
 /**
@@ -710,11 +711,15 @@ export const writeView: {
 } = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> => {
   const hidden = hiddenOf(view)
   const openedHidden = hiddenOf(options.base)
+  // While the view only shows columns the table opened hidden, it is written as `show`, those columns; once it hides
+  // one the table opened shown, as `hide`, every hidden column. The key depends on the view alone, never on which
+  // control changed it, so an address opened with `show` keeps `show`.
+  const onlyShows = A.every(hidden, (name) => A.contains(openedHidden, name))
   return A.appendAll(
     sameList(hidden, openedHidden)
       ? []
-      : A.isReadonlyArrayEmpty(hidden)
-        ? listKey(options.prefix, "show", openedHidden)
+      : onlyShows
+        ? listKey(options.prefix, "show", A.filter(openedHidden, (name) => !A.contains(hidden, name)))
         : listKey(options.prefix, "hide", hidden),
     A.appendAll(
       sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view)),
@@ -738,6 +743,11 @@ export const writeView: {
 })
 
 const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? [] : Str.split(text, ","))
+
+// Whether an earlier part of a `<column>.<choice>` list names the same column: a column has one format and one
+// calculation, so a second is refused and the first kept.
+const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string): boolean =>
+  A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
 
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
@@ -789,13 +799,15 @@ export const readView: {
       { onNone: () => [], onSome: (column) => column.choices }
     )
   const formats = O.map(at("format"), (text) =>
-    A.map(readList(text), (part): Result.Result<readonly [string, FormatChoiceId], string> => {
+    A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
       const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
       const name = dot > 0 ? Str.slice(0, dot)(part) : part
       const id = Str.slice(dot + 1)(part)
       return !known(name)
         ? Result.fail(`format: no column "${name}"`)
-        : O.match(
+        : namedBefore(readList(text), index, name)
+          ? Result.fail(`format: "${part}" is a second format of ${name}`)
+          : O.match(
             A.findFirst(choicesOf(name), (choice) => dot > 0 && choice === id),
             {
               onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
@@ -811,13 +823,15 @@ export const readView: {
       { onNone: () => [], onSome: (column) => column.calculations }
     )
   const totals = O.map(at("total"), (text) =>
-    A.map(namesOf(text), (part): Result.Result<readonly [string, Calculation], string> => {
+    A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
       const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
       const name = dot > 0 ? Str.slice(0, dot)(part) : part
       const calculation = Str.slice(dot + 1)(part)
       return !known(name)
         ? Result.fail(`total: no column "${name}"`)
-        : O.match(
+        : namedBefore(namesOf(text), index, name)
+          ? Result.fail(`total: "${part}" is a second calculation of ${name}`)
+          : O.match(
             A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
             {
               onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),

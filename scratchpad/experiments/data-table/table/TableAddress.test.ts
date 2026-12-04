@@ -260,6 +260,18 @@ describe("a table's view in the address", () => {
     ])
   })
 
+  it("keeps writing show while the view only shows columns it opened hidden, whichever control changed the view", () => {
+    // Opened at ?show=reorderPoint,firstReceivedOn, then a format chosen from a heading's menu.
+    const opened = readView([["show", "reorderPoint,firstReceivedOn"]], options)
+    expect(opened.refused).toEqual([])
+    const formatted = choose(opened.value, "quantityOnHand", O.some("Number.Scale.Thousands"))
+    expect(writeView(formatted, options)).toEqual([
+      ["show", "reorderPoint,firstReceivedOn"],
+      ["format", "quantityOnHand.Number.Scale.Thousands"]
+    ])
+    expect(readView(writeView(formatted, options), options).value).toEqual(formatted)
+  })
+
   it("writes no empty key: every column shown again is written as the columns shown that it opened hidden", () => {
     const shown = TableView.make({
       columns: A.map(base.columns, (column) => ColumnView.make({ ...column, hidden: false }))
@@ -415,6 +427,23 @@ describe("the totals row's choices in the address", () => {
       'coverage: "yes"'
     ])
     expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
+  })
+
+  it("refuses a second calculation for a column, keeping the first, and a second format too", () => {
+    const read = readView(
+      [
+        ["total", "unitCost.Avg,unitCost.Sum"],
+        ["format", "quantityOnHand.Number.Scale.Thousands,quantityOnHand.Number.Standard"]
+      ],
+      options
+    )
+    expect(read.refused).toEqual([
+      'format: "quantityOnHand.Number.Standard" is a second format of quantityOnHand',
+      'total: "unitCost.Sum" is a second calculation of unitCost'
+    ])
+    expect(O.flatMap(A.findFirst(read.value.columns, (column) => column.property === "unitCost"), (column) => column.total)).toEqual(
+      O.some("Avg")
+    )
   })
 })
 
