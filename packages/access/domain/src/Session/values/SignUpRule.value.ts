@@ -1,6 +1,5 @@
 /**
- * Who may make an account: anyone, or only the emails named in the SIGN_UP setting (Benjamin's decision "infra
- * I8"). A union and its two cases.
+ * The account-admission rule, either open or restricted to the email addresses named in `SIGN_UP`.
  *
  * @packageDocumentation
  */
@@ -29,8 +28,12 @@ import { SignUpEmail } from "./SignUpEmail.value.ts"
 export class SignUpOpen extends S.Opaque<SignUpOpen, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Open") }).pipe($I.annotate("SignUpOpen", { description: "Anyone may make an account" }))
 ) {}
-/** The encoded value of `SignUpOpen`, written out. */
 export declare namespace SignUpOpen {
+  /**
+   * An admission rule that allows every valid email.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Open"
   }
@@ -55,8 +58,12 @@ export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: uni
     )
   }).pipe($I.annotate("SignUpInvited", { description: "Only the named emails may make an account" }))
 ) {}
-/** The encoded value of `SignUpInvited`, written out. */
 export declare namespace SignUpInvited {
+  /**
+   * The invitation mode with the email addresses it admits.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Invited"
     readonly emails: ReadonlyArray<string>
@@ -89,13 +96,12 @@ export const SignUpRule = LiteralKit(["Open", "Invited"])
     }))
   )
 
-/**
- * Runtime type of {@link SignUpRule}.
- *
- * @category models
- */
 export type SignUpRule = typeof SignUpRule.Type
-/** The encoded value of `SignUpRule`, written out: one of its cases, `SignUpOpen` or `SignUpInvited`. */
 export declare namespace SignUpRule {
+  /**
+   * The account-admission rule in either open or invited mode.
+   *
+   * @category models
+   */
   export type Encoded = SignUpOpen.Encoded | SignUpInvited.Encoded
 }

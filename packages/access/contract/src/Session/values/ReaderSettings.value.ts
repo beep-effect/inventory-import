@@ -45,6 +45,11 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
   )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
+  /**
+   * The time-zone name written as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -110,6 +115,11 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
   }
 }
 export declare namespace ReaderSettings {
+  /**
+   * The selected language, default language and time zone. An unset setting is null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly language: Shipped.Encoded | null
     readonly defaultLanguage: Shipped.Encoded | null

@@ -24,8 +24,12 @@ export class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { r
   }).pipe($I.annotate("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
 ) {}
 
-/** `NormalizedFieldProblem` as it is encoded. */
 export declare namespace NormalizedFieldProblem {
+  /**
+   * The field path and the message that repairs it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly message: string

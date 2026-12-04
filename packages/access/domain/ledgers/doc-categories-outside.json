@@ -1,9 +1,0 @@
-{
-  "packages/access/domain/src/Access.handlers.ts": 1,
-  "packages/access/domain/src/Activity/Activity.handler.ts": 2,
-  "packages/access/domain/src/People/AddPerson.rules.ts": 2,
-  "packages/access/domain/src/People/LastAdmin.rules.ts": 2,
-  "packages/access/domain/src/People/People.handler.ts": 4,
-  "packages/access/domain/src/Session/Session.handler.ts": 3,
-  "packages/access/domain/src/Session/Session.rules.ts": 1
-}

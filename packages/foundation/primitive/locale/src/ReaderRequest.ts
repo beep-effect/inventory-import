@@ -6,10 +6,18 @@
 
 import { readerTags } from "./LocaleTag.schema.ts"
 
-/** A named zone from the browser, used when the account has no saved zone. */
+/**
+ * A named zone from the browser, used when the account has no saved zone.
+ *
+ * @category constants
+ */
 export const timeZoneHeader = "x-reader-time-zone"
 
-/** The explicit pseudo-locale preview. Only a development server reads this header. */
+/**
+ * The explicit pseudo-locale preview. Only a development server reads this header.
+ *
+ * @category constants
+ */
 export const previewHeader = "x-reader-preview"
 
 /** Resolve the IANA name of a zone. Intl rejects an unrecognised spelling.

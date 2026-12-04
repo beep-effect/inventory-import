@@ -30,8 +30,12 @@ export class SignedInUser extends S.Opaque<SignedInUser, { readonly brand: uniqu
     )
   }).pipe($I.annotate("SignedInUser", { description: "What a valid session says: whose it is, and where" }))
 ) {}
-/** The encoded value of `SignedInUser`, written out. */
 export declare namespace SignedInUser {
+  /**
+   * The account identifier, email and active organization resolved from the session.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly userId: UserId.Encoded
     readonly email: AccountEmail.Encoded

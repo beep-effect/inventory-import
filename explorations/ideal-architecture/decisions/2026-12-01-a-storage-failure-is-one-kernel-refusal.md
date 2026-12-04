@@ -4,6 +4,7 @@ title: "A storage failure is one refusal in the kernel, StorageUnavailable, and 
 date: 2026-12-01
 state: answered
 governs:
+  - packages/access/host/src/internal/storage.ts
   - packages/kernel/src/Storage.errors.ts#StorageUnavailable
 ---
 

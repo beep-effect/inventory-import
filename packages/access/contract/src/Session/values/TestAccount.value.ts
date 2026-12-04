@@ -42,8 +42,12 @@ export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique 
   )
 ) {}
 
-/** The encoded value of `TestAccount`, written out. */
 export declare namespace TestAccount {
+  /**
+   * The label, email and memberships of one test account shown in the sign-in chooser.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: AccountEmail.Encoded
     readonly name: DisplayName.Encoded

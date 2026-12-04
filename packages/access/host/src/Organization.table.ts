@@ -12,7 +12,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 /**
  * `organization`: one tenant.
  *
- * @category tables
+ * @category models
  */
 export const organization = sqliteTable(
   "organization",

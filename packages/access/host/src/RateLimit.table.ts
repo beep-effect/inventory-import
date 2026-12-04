@@ -13,7 +13,7 @@ import { bigint } from "@beep/d1/DrizzleColumn"
 /**
  * `rateLimit`: the count of one key's requests.
  *
- * @category tables
+ * @category models
  */
 export const rateLimit = sqliteTable("rateLimit", {
   id: text("id").primaryKey(),

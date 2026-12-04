@@ -11,7 +11,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 /**
  * `verification`: one value waiting to be proved.
  *
- * @category tables
+ * @category models
  */
 export const verification = sqliteTable(
   "verification",

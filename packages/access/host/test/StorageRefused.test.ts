@@ -1,6 +1,5 @@
 /**
- * The records not reached (decision of 2026-12-01, "a storage failure is one kernel refusal"): with a database that
- * fails every statement, each store method of the access context refuses `StorageUnavailable`, a read as "read" and
+ * With a database that fails every statement, each access store method returns `StorageUnavailable`: reads use "read" and
  * each batch as "write"; a session Better Auth cannot read refuses the same, and the `/api/v1` identity answers it as
  * a 503 whose body holds the step and nothing of the database's error.
  *

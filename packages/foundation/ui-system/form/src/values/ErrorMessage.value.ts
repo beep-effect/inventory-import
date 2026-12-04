@@ -47,10 +47,13 @@ export const ErrorMessage = S.Union([
   $I.annotate("ErrorMessage", { description: "An error TanStack can show as a sentence" })
 )
 
-/** The sentence an error carries. */
 export type ErrorMessage = typeof ErrorMessage.Type
 
-/** `ErrorMessage` as it is encoded: the error as TanStack holds it. */
 export declare namespace ErrorMessage {
+  /**
+   * The error representation as TanStack Form keeps it.
+   *
+   * @category models
+   */
   export type Encoded = string | { readonly message: string }
 }

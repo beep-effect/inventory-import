@@ -25,8 +25,12 @@ export class Account extends S.Opaque<Account, { readonly brand: unique symbol }
     $I.annotate("Account", { description: "A sign-in account: who it is and the name they signed up with" })
   )
 ) {}
-/** The encoded value of `Account`, written out. */
 export declare namespace Account {
+  /**
+   * The sign-in account details used to construct a membership.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly userId: UserId.Encoded
     readonly name: DisplayName.Encoded

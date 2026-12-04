@@ -13,7 +13,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 /**
  * `user`: one sign-in account.
  *
- * @category tables
+ * @category models
  */
 export const user = sqliteTable(
   "user",

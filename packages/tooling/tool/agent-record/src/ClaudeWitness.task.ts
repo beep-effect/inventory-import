@@ -362,7 +362,11 @@ const appendTools = ({
   }
 }
 
-/** Parse one transcript in capture offset order, resolving tool results by the harness call ID. */
+/**
+ * Parse one transcript in capture offset order, resolving tool results by the harness call ID.
+ *
+ * @category converting
+ */
 export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const first = A.headNonEmpty(parts).segment
   const parsed = A.map(parts, readPart)

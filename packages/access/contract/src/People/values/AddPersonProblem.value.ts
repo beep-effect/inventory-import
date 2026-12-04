@@ -27,14 +27,13 @@ export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).p
   })
 )
 
-/**
- * The decoded value of `AddPersonProblemKind`.
- *
- * @category models
- */
 export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
-/** The encoded value of `AddPersonProblemKind`, written out. */
 export declare namespace AddPersonProblemKind {
+  /**
+   * Whether the email has no account or the account is already a member.
+   *
+   * @category models
+   */
   export type Encoded = "NoAccount" | "AlreadyMember"
 }
 
@@ -65,8 +64,12 @@ export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly bran
     })
   )
 ) {}
-/** The encoded value of `AddPersonProblem`, written out. */
 export declare namespace AddPersonProblem {
+  /**
+   * A reason and an action for the add-person form, with the problem kind.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AddPersonProblem"
     readonly kind: AddPersonProblemKind.Encoded

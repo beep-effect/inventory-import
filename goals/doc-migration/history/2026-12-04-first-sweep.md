@@ -34,3 +34,14 @@ The [usage decisions](../../../explorations/alchemy-domain/DECISIONS.md) retain 
 daily reset, the fields kept on a call, who may read the allowance, and the required client middleware. The
 [decision on uncounted calls](../../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)
 now points back to the gateway sentence and answer type.
+
+The later package sweeps reconciled observability, schema, agent-record tooling, access contract and access domain
+to zero measured documentation findings. Access host retains three storage example tags. The CLI help package
+retains the legacy example on its failure-reporting constructor. These findings remain in their package ledgers.
+
+Both argument orders now have examples for the four observability duals, the four wire-shape helpers, and the
+six access-domain duals. The example generator produced 15 runnable observability examples, eight wire examples
+and 14 access-domain examples. Hosted CI owns type-check and execution evidence.
+
+The original account-admission and stage password choices remain in the
+[frozen infrastructure decisions](../../../explorations/ideal-architecture/DECISIONS.md).

@@ -55,12 +55,12 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
   }).pipe($I.annotate("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
-/**
- * `OrganizationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace OrganizationRow {
+  /**
+   * The organization columns as read from D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: OrganizationId.Encoded
     readonly name: string
@@ -96,12 +96,12 @@ export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symb
   }).pipe($I.annotate("MemberRow", { description: "One member row as D1 stores it" }))
 ) {}
 
-/**
- * `MemberRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace MemberRow {
+  /**
+   * The stored membership identifiers and role before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: MemberId.Encoded
     readonly organizationId: OrganizationId.Encoded
@@ -136,12 +136,12 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
 ) {}
 
-/**
- * `UserRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace UserRow {
+  /**
+   * The sign-in account row as D1 returns it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: UserId.Encoded
     readonly name: string
@@ -181,12 +181,12 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
   }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
 ) {}
 
-/**
- * `SessionRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace SessionRow {
+  /**
+   * The persisted session and active organization before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly expiresAt: D1Instant.Encoded
@@ -227,12 +227,12 @@ export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: u
   }).pipe($I.annotate("AuthAccountRow", { description: "One account row as D1 stores it" }))
 ) {}
 
-/**
- * `AuthAccountRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace AuthAccountRow {
+  /**
+   * The authentication account fields as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly accountId: string
@@ -270,12 +270,12 @@ export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand:
   }).pipe($I.annotate("VerificationRow", { description: "One verification row as D1 stores it" }))
 ) {}
 
-/**
- * `VerificationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace VerificationRow {
+  /**
+   * The verification record as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly identifier: string
@@ -308,12 +308,12 @@ export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: uni
   }).pipe($I.annotate("InvitationRow", { description: "One invitation row as D1 stores it" }))
 ) {}
 
-/**
- * `InvitationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace InvitationRow {
+  /**
+   * The invitation row as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: OrganizationId.Encoded
@@ -346,12 +346,12 @@ export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: uniqu
   }).pipe($I.annotate("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
 ) {}
 
-/**
- * `RateLimitRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace RateLimitRow {
+  /**
+   * The stored request-limit key, count and time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly key: string

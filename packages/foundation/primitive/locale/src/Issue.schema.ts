@@ -38,38 +38,163 @@ export const Issue = S.TaggedUnion({
 }).pipe($I.annotate("Issue", { description: "The schema check or leaf that failed" }))
 export type Issue = typeof Issue.Type
 export declare namespace Issue {
+  /**
+   * A value violated a schema check.
+   *
+   * @category models
+   */
   export type Check = Extract<Issue, { readonly _tag: "Check" }>
+  /**
+   * The wire representation of this Check issue.
+   *
+   * @category models
+   */
   export namespace Check {
+    /**
+     * The check identifier and diagnostic for the violated constraint.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "Check"; readonly id: string; readonly payload: S.Json }
   }
+  /**
+   * The input did not have the expected shape.
+   *
+   * @category models
+   */
   export type InvalidType = Extract<Issue, { readonly _tag: "InvalidType" }>
+  /**
+   * The wire representation of this InvalidType issue.
+   *
+   * @category models
+   */
   export namespace InvalidType {
+    /**
+     * The tag for a value with the wrong type.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidType" }
   }
+  /**
+   * The input had the expected type but an invalid value.
+   *
+   * @category models
+   */
   export type InvalidValue = Extract<Issue, { readonly _tag: "InvalidValue" }>
+  /**
+   * The wire representation of this InvalidValue issue.
+   *
+   * @category models
+   */
   export namespace InvalidValue {
+    /**
+     * The tag for a value the schema does not accept.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidValue" }
   }
+  /**
+   * A required property was missing.
+   *
+   * @category models
+   */
   export type MissingKey = Extract<Issue, { readonly _tag: "MissingKey" }>
+  /**
+   * The wire representation of this MissingKey issue.
+   *
+   * @category models
+   */
   export namespace MissingKey {
+    /**
+     * The tag for a required key that was not supplied.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "MissingKey" }
   }
+  /**
+   * An extra property was present.
+   *
+   * @category models
+   */
   export type UnexpectedKey = Extract<Issue, { readonly _tag: "UnexpectedKey" }>
+  /**
+   * The wire representation of this UnexpectedKey issue.
+   *
+   * @category models
+   */
   export namespace UnexpectedKey {
+    /**
+     * The tag for a supplied key the schema does not allow.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "UnexpectedKey" }
   }
+  /**
+   * A required decoding or encoding operation was unavailable.
+   *
+   * @category models
+   */
   export type Forbidden = Extract<Issue, { readonly _tag: "Forbidden" }>
+  /**
+   * The wire representation of this Forbidden issue.
+   *
+   * @category models
+   */
   export namespace Forbidden {
+    /**
+     * The tag for an operation the schema forbids.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "Forbidden" }
   }
+  /**
+   * The input did not select a single alternative.
+   *
+   * @category models
+   */
   export type OneOf = Extract<Issue, { readonly _tag: "OneOf" }>
+  /**
+   * The wire representation of this OneOf issue.
+   *
+   * @category models
+   */
   export namespace OneOf {
+    /**
+     * The tag for a failure to select exactly one alternative.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "OneOf" }
   }
+  /**
+   * The input could not be read by any alternative.
+   *
+   * @category models
+   */
   export type AnyOf = Extract<Issue, { readonly _tag: "AnyOf" }>
+  /**
+   * The wire representation of this AnyOf issue.
+   *
+   * @category models
+   */
   export namespace AnyOf {
+    /**
+     * The tag for a failure across all alternative schemas.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "AnyOf" }
   }
+  /**
+   * The tagged issue shape used at the request boundary.
+   *
+   * @category models
+   */
   export type Encoded =
     | Check.Encoded
     | InvalidType.Encoded
@@ -110,15 +235,28 @@ export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: uniqu
   }).pipe($I.annotate("LocatedIssue", { description: "One validation issue at the location of its value" }))
 ) {}
 export declare namespace LocatedIssue {
+  /**
+   * A request issue and the input path it applies to.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: ReadonlyArray<string | number>
     readonly issue: Issue.Encoded
   }
 }
 
-/** The maximum number of issues one rejection sends. */
+/**
+ * The maximum number of issues one rejection sends.
+ *
+ * @category constants
+ */
 export const maxRequestIssues = 32
-/** The maximum UTF-8 size in bytes of a request rejection body. */
+/**
+ * The maximum UTF-8 size in bytes of a request rejection body.
+ *
+ * @category constants
+ */
 export const maxRequestRejectionBytes = 8192
 
 const encodeIssue = S.encodeResult(S.fromJsonString(LocatedIssue))

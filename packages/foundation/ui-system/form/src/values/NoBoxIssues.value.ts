@@ -29,8 +29,12 @@ export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique 
   }).pipe($I.annotate("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
 ) {}
 
-/** `NoBoxIssues` as it is encoded. */
 export declare namespace NoBoxIssues {
+  /**
+   * Validator issues that have no path to an individual field.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly "": A.NonEmptyReadonlyArray<ErrorMessage.Encoded>
   }

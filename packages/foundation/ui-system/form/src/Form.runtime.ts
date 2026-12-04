@@ -3,11 +3,11 @@
  * into what is sent, and opened on a screen with `useForm`. TanStack owns the form's state; the submit goes through
  * the definition's atom.
  *
+ * **Details**
+ *
  * - TanStack Form validates with the codec as a Standard Schema, and puts each issue on its box.
  * - The submit is an atom: it decodes what was typed, once, and runs the Effect it was given.
  * - A refusal becomes `Problems`, put back on the form it was typed in, and focus goes to the first box it marks.
- *
- * Graduated from the scratchpad's `effect-tanstack-react-form` (goals/forms, step 2).
  *
  * @packageDocumentation
  */
@@ -133,8 +133,12 @@ export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: uniq
   { description: "A submission whose draft could not be read" }
 ) {}
 
-/** `Unreadable` as it is encoded. */
 export declare namespace Unreadable {
+  /**
+   * The error returned when submitted fields do not decode.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Unreadable"
     readonly problems: Problems.Encoded
@@ -160,8 +164,12 @@ export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: un
   { description: "A Save whose own submit rejected before it finished" }
 ) {}
 
-/** `SaveStopped` as it is encoded. */
 export declare namespace SaveStopped {
+  /**
+   * The failure reported when a form save cannot complete.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SaveStopped"
     readonly cause: S.Json
@@ -345,9 +353,9 @@ const define =
      * One atom for each opened form (`submitOf(form)`, kept by the id TanStack gave the form, made with `perKey`): two forms
      * of one definition saved at once each end with their own result, and neither interrupts the other. A second
      * write to one form's atom lets go of that form's first run, as `Atom.Reset` does, which a screen uses to let go of
-     * that form's attempt only. Never `{ concurrent: true }`: it would keep a run going past Reset
-     * (goals/quality-shortlist-build/decisions, "the shared form submit stays one run at a time"). The atom lives while
-     * the form is mounted; unmounted, its run is let go.
+     * that form's attempt only. Concurrent mode would keep a run going past Reset. The atom lives while the form is
+     * mounted. Unmounting releases its run.
+     * decision: 2026-12-01-the-shared-form-submit-stays-one-run-at-a-time
      */
     const submitById = perKey((_formId: OpenedForm["formId"]) =>
       Atom.fn<Submission<Values, A>>()((submission) =>
@@ -416,7 +424,11 @@ const define =
     return { spec, blank, read, refusal, run, submitOf, send, pressOf, onSubmit, options, validator, put: putProblems }
   }
 
-/** A defined form: everything about it that is not drawn. */
+/**
+ * A defined form: everything about it that is not drawn.
+ *
+ * @category models
+ */
 export type FormDefinition<Schema extends S.ConstraintDecoder<unknown>, A, E> = ReturnType<
   ReturnType<typeof define<Schema, A, E>>
 >

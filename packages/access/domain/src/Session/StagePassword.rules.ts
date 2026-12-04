@@ -1,11 +1,11 @@
 /**
- * The password the test accounts take on a deployed stage. Benjamin's decision "infra, the test accounts' password":
- * the password written in the repository opens the test accounts only on a developer's own machine. A deployed test
- * or preview stage is given one of its own (the `TEST_ACCOUNT_PASSWORD` setting, minted by its stack), and there the
- * repository's password is refused for every account.
+ * Choose what to verify for a local test account. The repository's test password applies on a developer's local
+ * machine. A deployed test or preview stage uses its own `TEST_ACCOUNT_PASSWORD` and refuses the repository password.
  *
- * The seeded rows hold the hash of the repository's password, so the rule answers with what to hold against the
- * stored hash: the stage's password stands in for the repository's, and the repository's own stands for nothing.
+ * **Details**
+ *
+ * The seeded rows still hold the repository password's hash. When the stage password matches, verify the value
+ * corresponding to that existing hash without accepting the repository password from the caller.
  *
  * @packageDocumentation
  */

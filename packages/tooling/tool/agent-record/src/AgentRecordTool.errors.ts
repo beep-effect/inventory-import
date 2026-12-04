@@ -40,8 +40,12 @@ export class EnrollmentUnreadable extends S.TaggedError<EnrollmentUnreadable, { 
   }
 }
 
-/** `EnrollmentUnreadable` on the wire. */
 export declare namespace EnrollmentUnreadable {
+  /**
+   * The enrollment file that failed to load and the reason.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EnrollmentUnreadable"
     readonly file: string
@@ -79,8 +83,12 @@ export class LedgerUnreadable extends S.TaggedError<LedgerUnreadable, { readonly
   }
 }
 
-/** `LedgerUnreadable` on the wire. */
 export declare namespace LedgerUnreadable {
+  /**
+   * The capture ledger that failed to load and the reason.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LedgerUnreadable"
     readonly file: string
@@ -118,8 +126,12 @@ export class OutboxUnwritable extends S.TaggedError<OutboxUnwritable, { readonly
   }
 }
 
-/** `OutboxUnwritable` on the wire. */
 export declare namespace OutboxUnwritable {
+  /**
+   * The outbox path that could not be written and the reason.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "OutboxUnwritable"
     readonly file: string
@@ -154,8 +166,12 @@ export class CaptureStopped extends S.TaggedError<CaptureStopped, { readonly bra
   }
 }
 
-/** `CaptureStopped` on the wire. */
 export declare namespace CaptureStopped {
+  /**
+   * The reason the command could not list a harness's source store.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CaptureStopped"
     readonly reason: string
@@ -180,8 +196,12 @@ export class CaptureInvariant extends S.TaggedError<CaptureInvariant, { readonly
   { description: "A broken invariant of the capture's values" }
 ) {}
 
-/** `CaptureInvariant` on the wire. */
 export declare namespace CaptureInvariant {
+  /**
+   * The violated capture invariant's diagnostic message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CaptureInvariant"
     readonly message: string
@@ -214,8 +234,12 @@ export class TransferStopped extends S.TaggedError<TransferStopped, { readonly b
   }
 }
 
-/** `TransferStopped` on the wire. */
 export declare namespace TransferStopped {
+  /**
+   * The reason an evidence transfer did not finish.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TransferStopped"
     readonly reason: string
@@ -249,8 +273,12 @@ export class RebuildStopped extends S.TaggedError<RebuildStopped, { readonly bra
   }
 }
 
-/** `RebuildStopped` on the wire. */
 export declare namespace RebuildStopped {
+  /**
+   * The reason the derived evidence tables could not be rebuilt.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RebuildStopped"
     readonly reason: string
@@ -276,8 +304,12 @@ export class ViewStopped extends S.TaggedError<ViewStopped, { readonly brand: un
   }
 }
 
-/** `ViewStopped` on the wire. */
 export declare namespace ViewStopped {
+  /**
+   * The reason the local evidence viewer could not start or display a trace.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ViewStopped"
     readonly reason: string

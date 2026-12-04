@@ -53,8 +53,12 @@ export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique sy
   }).pipe($I.annotate("ViewerSpan", { description: "A span as the local viewer reads it" }))
 ) {}
 
-/** A span as written in the OTLP payload. */
 export declare namespace ViewerSpan {
+  /**
+   * A span as written in the OTLP payload, with nanosecond time and display attributes.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly spanId: string
     readonly parentSpanId?: string
@@ -94,8 +98,12 @@ export class ViewerTrace extends S.Opaque<ViewerTrace, { readonly brand: unique 
   }).pipe($I.annotate("ViewerTrace", { description: "The local viewer's OTLP trace projection" }))
 ) {}
 
-/** Spans grouped by resource and instrumentation scope on the wire. */
 export declare namespace ViewerTrace {
+  /**
+   * Spans grouped by resource and instrumentation scope on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly resourceSpans: ReadonlyArray<{
       readonly scopeSpans: ReadonlyArray<{ readonly spans: ReadonlyArray<ViewerSpan.Encoded> }>

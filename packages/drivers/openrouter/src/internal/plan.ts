@@ -3,8 +3,10 @@
  * explicit transient predicate, a timeout per attempt inside it and a deadline around it, failures turned into
  * `ModelUnavailable` with sanitized provider detail logged once per failed attempt.
  *
+ * **Details**
+ *
  * One step is a rule, not a convenience: a step whose `while` answers false hands over to the NEXT step of an
- * ExecutionPlan (effect/src/internal/executionPlan.ts), so a second step would ask another model after a bad answer,
+ * execution plan, so a second step would ask another model after a bad answer,
  * which is a retry in all but name.
  *
  * @packageDocumentation
@@ -60,7 +62,11 @@ class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: un
   ).pipe($I.annotate("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
 ) {}
 
-/** Codecs for the provider's cost and HTTP error body. */
+/**
+ * Codecs for the provider's cost and HTTP error body.
+ *
+ * @category constants
+ */
 export const providerCodecs = { costUsd: ProviderCostUsd, errorBody: ProviderErrorBody }
 
 const warningDetail = (reason: AiError.AiError["reason"]): string => {
@@ -80,7 +86,11 @@ class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: u
   $I.id("AttemptTimedOut")
 )("AttemptTimedOut", {}, { description: "One model attempt exhausted its allotted time" }) {}
 
-/** Internal attempt error schemas used by the schema properties. */
+/**
+ * Internal attempt error schemas used by the schema properties.
+ *
+ * @category constants
+ */
 export const attemptCodecs = { timedOut: AttemptTimedOut }
 
 /**
@@ -183,7 +193,8 @@ export const ask = Effect.fnUntraced(
       outputTokens: response.usage.outputTokens.total
     }).pipe(
       // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
-      // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
+      // fit the caller's schema does.
+      // decision: 2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once
       Effect.catchTag("SchemaError", () =>
         Effect.fail(ModelUnavailable.make({ trouble: "BadAnswer", retryable: false }))
       )

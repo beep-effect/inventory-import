@@ -1,8 +1,8 @@
 /**
- * The access context's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a
- * storage failure is one kernel refusal"). Only the database failing is a refusal. A request the code encoded, or rows
+ * Turn an unavailable database into the shared `StorageUnavailable` refusal. A request the code encoded, or rows
  * our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver error's
  * tag and the storage operation. Driver messages and nested causes can include bound values.
+ * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
  * @packageDocumentation
  */
@@ -37,6 +37,8 @@ const unreachable = ({
  * and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right code rules both out.
  *
  * @example findAll(organization).pipe(readRefused("People.list"))
+ *
+ * @category combinators
  */
 export const readRefused =
   (query: string) =>
@@ -61,6 +63,8 @@ export const readRefused =
  * not encode or rows it could not decode die.
  *
  * @example batch([insert, line]).pipe(writeRefused("People.add"))
+ *
+ * @category combinators
  */
 export const writeRefused =
   (write: string) =>
@@ -78,6 +82,8 @@ export const writeRefused =
  * Better Auth's session lookup, which reads the session's row: its failing is "read".
  *
  * @example auth.session(headers).pipe(sessionRefused)
+ *
+ * @category combinators
  */
 export const sessionRefused = <A, R>(
   effect: Effect.Effect<A, BetterAuthError, R>

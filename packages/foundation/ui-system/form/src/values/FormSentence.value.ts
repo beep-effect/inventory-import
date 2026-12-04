@@ -16,7 +16,7 @@ import { $I } from "../internal/identity.ts"
  * **Details**
  *
  * What is said of a form as a whole: the sentence, and the reference of a failure on our side, the id a person quotes
- * (`docs/standards/errors.md`), drawn on a line of its own under it. A refusal has none.
+ * when reporting the failure. The form draws the reference below the sentence. A routine refusal carries no reference.
  *
  * @category models
  */
@@ -36,8 +36,12 @@ export class FormSentence extends S.Opaque<FormSentence, { readonly brand: uniqu
   static readonly is = S.is(FormSentence)
 }
 
-/** `FormSentence` as it is encoded. */
 export declare namespace FormSentence {
+  /**
+   * The form-level sentence and its optional reference.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sentence: string
     readonly reference: O.Option<string>

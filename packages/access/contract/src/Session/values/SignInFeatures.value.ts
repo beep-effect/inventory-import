@@ -28,14 +28,13 @@ export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
   $I.annotate("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
 )
 
-/**
- * Runtime type of {@link SignUpOffer}.
- *
- * @category models
- */
 export type SignUpOffer = typeof SignUpOffer.Type
-/** The encoded value of `SignUpOffer`, written out. */
 export declare namespace SignUpOffer {
+  /**
+   * The sign-up mode offered by the current server.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Invited" | "Closed"
 }
 
@@ -76,8 +75,12 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
   )
 ) {}
 
-/** The encoded value of `SignInFeatures`, written out. */
 export declare namespace SignInFeatures {
+  /**
+   * The sign-in and registration features available on the current server.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly testAccounts: TestAccountsOffer.Encoded | null
     readonly pwnedPasswordCheck: boolean

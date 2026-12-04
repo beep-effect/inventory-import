@@ -25,14 +25,13 @@ export const AuditTrail = S.Array(Activity.json)
   .check(S.isMaxLength(500))
   .pipe($I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }))
 
-/**
- * The decoded value of `AuditTrail`.
- *
- * @category models
- */
 export type AuditTrail = typeof AuditTrail.Type
-/** The encoded value of `AuditTrail`, written out: each line as the kernel's `Activity.json` writes it. */
 export declare namespace AuditTrail {
+  /**
+   * The organization audit entries in newest-first order, each encoded by the kernel's activity schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<{
     readonly id: ActivityId.Encoded
     readonly organizationId: OrganizationId.Encoded

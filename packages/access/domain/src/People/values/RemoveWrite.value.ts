@@ -21,34 +21,75 @@ export const RemoveWrite = S.TaggedUnion({ Removed: {}, LastAdmin: {}, Missing: 
   $I.annotate("RemoveWrite", { description: "What a removal wrote" })
 )
 
-/**
- * The decoded value of `RemoveWrite`.
- *
- * @category models
- */
 export type RemoveWrite = typeof RemoveWrite.Type
-/** Each case of `RemoveWrite`, and its encoded value written out. */
 export declare namespace RemoveWrite {
-  /** The member was removed. */
+  /**
+   * The member was removed.
+   *
+   * @category models
+   */
   export type removed = Extract<RemoveWrite, { readonly _tag: "Removed" }>
+  /**
+   * The serialized result of a successful removal.
+   *
+   * @category models
+   */
   export namespace removed {
+    /**
+     * The removal result returned after the store removed the member.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Removed"
     }
   }
-  /** Nothing was Removed: it would leave no admin. */
+  /**
+   * Nothing was Removed: it would leave no admin.
+   *
+   * @category models
+   */
   export type lastAdmin = Extract<RemoveWrite, { readonly _tag: "LastAdmin" }>
+  /**
+   * The serialized result when removal would leave no administrator.
+   *
+   * @category models
+   */
   export namespace lastAdmin {
+    /**
+     * The refusal returned when the final administrator would be removed.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LastAdmin"
     }
   }
-  /** Nothing was Removed: the member is gone. */
+  /**
+   * Nothing was Removed: the member is gone.
+   *
+   * @category models
+   */
   export type missing = Extract<RemoveWrite, { readonly _tag: "Missing" }>
+  /**
+   * The serialized result when the member could not be found.
+   *
+   * @category models
+   */
   export namespace missing {
+    /**
+     * The removal result for an absent member.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
     }
   }
+  /**
+   * The stored result of attempting to remove a member.
+   *
+   * @category models
+   */
   export type Encoded = removed.Encoded | lastAdmin.Encoded | missing.Encoded
 }

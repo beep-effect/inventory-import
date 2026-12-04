@@ -25,13 +25,12 @@ export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
   S.annotateEncoded($I.named("AccountEmail", { description: "The email an account signs in with" }))
 )
 
-/**
- * The decoded value of `AccountEmail`.
- *
- * @category models
- */
 export type AccountEmail = typeof AccountEmail.Type
-/** The encoded value of `AccountEmail`, written out. */
 export declare namespace AccountEmail {
+  /**
+   * The account email address as plain text at the contract boundary.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

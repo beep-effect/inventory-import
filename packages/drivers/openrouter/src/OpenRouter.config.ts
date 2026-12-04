@@ -71,12 +71,12 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
   }).pipe($I.annotate("OpenRouterSettings", { description: "The model settings: key, model, fallbacks, on or off" }))
 ) {}
 
-/**
- * `OpenRouterSettings` as the host gives them.
- *
- * @category schemas
- */
 export declare namespace OpenRouterSettings {
+  /**
+   * Environment-facing model configuration before the key and optional settings are decoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly enabled?: boolean
     readonly model: ModelId.Encoded
@@ -143,12 +143,12 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
     Schedule.exponential(policy.backoff).pipe(Schedule.jittered)
 }
 
-/**
- * `ModelPolicy` as it is given.
- *
- * @category schemas
- */
 export declare namespace ModelPolicy {
+  /**
+   * The attempt timeout, retry count, backoff and total deadline as configuration reads them.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly attemptTimeout?: Duration.Duration
     readonly retries?: number

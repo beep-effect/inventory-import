@@ -46,6 +46,11 @@ export interface ReaderPreferencesShape {
   }) => Effect.Effect<void, StorageUnavailable | NotSignedIn>
 }
 
+/**
+ * Read and save account-level language and time-zone preferences.
+ *
+ * @category services
+ */
 export class ReaderPreferences extends Context.Service<ReaderPreferences, ReaderPreferencesShape>()(
   $I.id("ReaderPreferences")
 ) {}

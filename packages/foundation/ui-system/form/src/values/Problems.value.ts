@@ -42,15 +42,23 @@ export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol
   static readonly hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || Problems.hasFields(problems)
 }
 
-/** `Problems` as it is encoded. */
 export declare namespace Problems {
+  /**
+   * The form-level problem and the problems recorded against field paths.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly form: O.Option<FormSentence.Encoded>
     readonly fields: { readonly [x: string]: string }
   }
 }
 
-/** A form with nothing wrong. */
+/**
+ * A form with nothing wrong.
+ *
+ * @category constructors
+ */
 export const noProblems: Problems = Problems.make({})
 
 /** A sentence about the form as a whole, with no reference, and no box.

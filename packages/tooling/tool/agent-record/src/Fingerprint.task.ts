@@ -21,7 +21,11 @@ export interface Fingerprint {
   readonly byteLength: number
 }
 
-/** Return the chunks touched by any matching window; consecutive calls can carry only the remaining suffix. */
+/**
+ * Return the chunks touched by any matching window; consecutive calls can carry only the remaining suffix.
+ *
+ * @category getters
+ */
 export const scanChunks = Effect.fn("erase.scanChunks")(function* (input: {
   readonly target: Fingerprint
   readonly chunks: ReadonlyArray<{ readonly bytes: Uint8Array; readonly key: string }>

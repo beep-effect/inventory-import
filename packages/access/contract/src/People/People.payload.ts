@@ -32,8 +32,12 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
     )
   }).pipe($I.annotate("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
 ) {}
-/** The encoded value of `AddPerson`, written out. */
 export declare namespace AddPerson {
+  /**
+   * The email and role an administrator submits when adding a person.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: EmailToFind.Encoded
     readonly role: Role.Encoded
@@ -55,8 +59,12 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
     )
   }).pipe($I.annotate("ChangeRole", { description: "Give a member this role" }))
 ) {}
-/** The encoded value of `ChangeRole`, written out. */
 export declare namespace ChangeRole {
+  /**
+   * The member's replacement role sent by an administrator.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly role: Role.Encoded
   }
@@ -86,13 +94,12 @@ export const AddPersonOutcome = S.Result(
   })
 )
 
-/**
- * The decoded value of `AddPersonOutcome`: the person added, or why not.
- *
- * @category models
- */
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
-/** The encoded value of `AddPersonOutcome`, written out. */
 export declare namespace AddPersonOutcome {
+  /**
+   * The person added or the problem the form should show beside the email.
+   *
+   * @category models
+   */
   export type Encoded = Result.Result<Person.Encoded, AddPersonProblem.Encoded>
 }

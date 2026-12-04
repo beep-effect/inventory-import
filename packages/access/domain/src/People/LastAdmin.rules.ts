@@ -31,8 +31,12 @@ export class AdminCandidate extends S.Opaque<AdminCandidate, { readonly brand: u
   )
 ) {}
 
-/** An admin candidate as represented at the schema boundary. */
 export declare namespace AdminCandidate {
+  /**
+   * The member and sign-in eligibility used to check whether an administrator remains.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly role: Role.Encoded
@@ -57,7 +61,7 @@ export declare namespace AdminCandidate {
  * keepsAnAdmin({ members: [candidate], member: dana, next: O.some("editor") }) // false
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const keepsAnAdmin = (change: {
   readonly members: ReadonlyArray<AdminCandidate>
@@ -76,12 +80,16 @@ export const keepsAnAdmin = (change: {
 /**
  * The sentence for a change that would leave the organization with no admin.
  *
- * @category sentences
+ * @category formatting
  */
 export const lastAdminSentence = (who: {
   readonly person: DisplayName
   readonly organization: DisplayName
 }): Sentence => `${who.person} is the only admin of ${who.organization}. Make someone else an admin first.`
 
-/** The sentence for a member the address names who is not in the organization. */
+/**
+ * The sentence for a member the address names who is not in the organization.
+ *
+ * @category constants
+ */
 export const personNotFoundSentence: Sentence = "That person is not a member of your organization."

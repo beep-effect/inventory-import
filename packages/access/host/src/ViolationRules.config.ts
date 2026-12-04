@@ -57,7 +57,7 @@ const structural = (field: {
 /**
  * Keep auth's structural checks separate so a count identifies the particular rule that refused the row.
  *
- * @category rules
+ * @category constructors
  */
 export const accessViolationRules = () => [
   ...A.flatMap(R.keys(rows), (name) => rowRules({ table: tables[name], row: rows[name] })),

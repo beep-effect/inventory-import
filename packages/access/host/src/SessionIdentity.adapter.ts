@@ -62,7 +62,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const who = SessionVerdict.annotations(verdict)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
-        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
+        // of the same failure, outside, finds it written and writes nothing.
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),

@@ -87,8 +87,12 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
   static readonly toAccount = (account: MemoryAccount): Account =>
     Account.make({ userId: account.userId, name: account.name })
 }
-/** The encoded value of `MemoryAccount`, written out: the account row as a seed gives it. */
 export declare namespace MemoryAccount {
+  /**
+   * The account row as a seed supplies it to an in-memory service.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly userId: UserId.Encoded
     readonly name: DisplayName.Encoded
@@ -117,10 +121,13 @@ export const SeedAccount = MemoryAccount.pipe(
   })
 )
 
-/** A decoded seed account with its derived lookup key. */
 export type SeedAccount = typeof SeedAccount.Type
-/** The encoded seed account fields supplied to the twin. */
 export declare namespace SeedAccount {
+  /**
+   * The supplied account fields before its email lookup key is derived.
+   *
+   * @category models
+   */
   export type Encoded = Pick<MemoryAccount.Encoded, "userId" | "name" | "email">
 }
 
@@ -142,11 +149,14 @@ export const MembershipLink = LiteralKit(["Linked", "Unlinked", "Removed"])
   })
   .pipe($I.annotate("MembershipLink", { description: "How a membership row stands to a sign-in account" }))
 
-/** How a membership row stands to a sign-in account. */
 export type MembershipLink = typeof MembershipLink.Type
 
-/** A membership row's link, written out. */
 export declare namespace MembershipLink {
+  /**
+   * The account link, no link, or retained history after a membership is removed.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly state: "Linked"; readonly userId: UserId.Encoded }
     | { readonly state: "Unlinked" }
@@ -183,7 +193,71 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
 
   /** The person the membership is, with the account's current name where it has one, its own name where not. */
   static readonly toPerson: {
+    /**
+     * Data-first. Read a membership with the account it resolved.
+     *
+     * **Example** (Keep the membership name when the account was not read)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * MemoryMembership.toPerson(row, O.none()).name
+     * // => "Dana"
+     * ```
+     */
     (row: MemoryMembership, account: O.Option<MemoryAccount>): Person
+    /**
+     * Data-last. Apply one optional account to a membership.
+     *
+     * **Example** (Read a page's member without inventing an email)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * const withoutAccount = MemoryMembership.toPerson(O.none())
+     *
+     * O.isNone(withoutAccount(row).email)
+     * // => true
+     * ```
+     */
     (account: O.Option<MemoryAccount>): (row: MemoryMembership) => Person
   } = dual(2, (row: MemoryMembership, account: O.Option<MemoryAccount>): Person =>
     Person.make({
@@ -205,7 +279,75 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
 
   /** Updates the role while keeping the membership and its account link. */
   static readonly withRole: {
+    /**
+     * Data-first. Supply the membership and the new role.
+     *
+     * **Example** (Make a new member value with the editor role)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * const changed = MemoryMembership.withRole(row, "editor")
+     *
+     * changed.member.role
+     * // => "editor"
+     * row.member.role
+     * // => "viewer"
+     * ```
+     */
     (row: MemoryMembership, role: Role): MemoryMembership
+    /**
+     * Data-last. Capture the role before it is applied.
+     *
+     * **Example** (Keep the account link when changing a role)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * const promote = MemoryMembership.withRole("editor")
+     *
+     * MemoryMembership.isLinkedTo(promote(row), userId)
+     * // => true
+     * ```
+     */
     (role: Role): (row: MemoryMembership) => MemoryMembership
   } = dual(2, (row: MemoryMembership, role: Role): MemoryMembership =>
     MemoryMembership.make({ ...row, member: Member.make({ ...row.member, role }) })
@@ -213,13 +355,145 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
 
   /** Whether the membership has a link to this account. */
   static readonly isLinkedTo: {
+    /**
+     * Data-first. Check a membership against a particular account.
+     *
+     * **Example** (Distinguish two sign-in accounts)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * MemoryMembership.isLinkedTo(row, UserId.make("usr_other"))
+     * // => false
+     * ```
+     */
     (row: MemoryMembership, userId: UserId): boolean
+    /**
+     * Data-last. Prepare a check for one account.
+     *
+     * **Example** (Exclude a retired membership from an account's current links)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * const linksAccount = MemoryMembership.isLinkedTo(userId)
+     *
+     * linksAccount(row)
+     * // => true
+     * linksAccount(MemoryMembership.retire(row))
+     * // => false
+     * ```
+     */
     (userId: UserId): (row: MemoryMembership) => boolean
   } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.contains(MemoryMembership.userOf(row), userId))
 
   /** Whether the membership is current in the given organization. */
   static readonly isCurrentIn: {
+    /**
+     * Data-first. Check a membership against its organization.
+     *
+     * **Example** (Distinguish memberships in different organizations)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * MemoryMembership.isCurrentIn(row, OrganizationId.make("org_valley"))
+     * // => false
+     * ```
+     */
     (row: MemoryMembership, organization: Member["organizationId"]): boolean
+    /**
+     * Data-last. Capture the organization before filtering memberships.
+     *
+     * **Example** (Exclude a retired membership from the organization)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+     * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+     * import { Member } from "@inventory/kernel/Member"
+     *
+     * const organizationId = OrganizationId.make("org_prairie")
+     * const userId = UserId.make("usr_dana")
+     * const row = MemoryMembership.make({
+     *   member: Member.make({
+     *     id: MemberId.make("mem_dana"),
+     *     name: "Dana",
+     *     role: "viewer",
+     *     organizationId,
+     *     organizationName: "Prairie"
+     *   }),
+     *   link: MembershipLink.cases.Linked.make({ userId }),
+     *   joinedAt: O.none()
+     * })
+     *
+     *
+     * const currentInPrairie = MemoryMembership.isCurrentIn(organizationId)
+     *
+     * currentInPrairie(row)
+     * // => true
+     * currentInPrairie(MemoryMembership.retire(row))
+     * // => false
+     * ```
+     */
     (organization: Member["organizationId"]): (row: MemoryMembership) => boolean
   } = dual(
     2,
@@ -227,8 +501,12 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
       !MembershipLink.guards.Removed(row.link) && row.member.organizationId === organization
   )
 }
-/** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {
+  /**
+   * The seed row for a membership with its account link and optional joining time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: Member.Encoded
     readonly link: MembershipLink.Encoded
@@ -236,7 +514,11 @@ export declare namespace MemoryMembership {
   }
 }
 
-/** An internal table starts empty when constructed or left out of a seed. */
+/**
+ * An internal table starts empty when constructed or left out of a seed.
+ *
+ * @category combinators
+ */
 export const emptyTable = <Schema extends S.Constraint>(row: Schema) =>
   S.Array(row).pipe(S.withConstructorDefault(Effect.succeed([])), S.withDecodingDefaultTypeKey(Effect.succeed([])))
 
@@ -256,8 +538,12 @@ export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly br
     lines: emptyTable(Activity.pipe(S.toType))
   }).pipe($I.annotate("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
 ) {}
-/** The encoded value of `AccessMemoryState`, written out: the tables as a seed gives them, a table left out empty. */
 export declare namespace AccessMemoryState {
+  /**
+   * The seed tables as supplied. An omitted table starts empty.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accounts?: ReadonlyArray<MemoryAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>

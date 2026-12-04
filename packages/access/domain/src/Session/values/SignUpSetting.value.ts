@@ -77,9 +77,12 @@ export const SignUpSetting = SignUpCodec.pipe(
   $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
 )
 
-/** The decoded value of `SignUpSetting`: a `SignUpRule`. */
 export type SignUpSetting = typeof SignUpSetting.Type
-/** The encoded value of `SignUpSetting`, written out: the setting's words as it holds them. */
 export declare namespace SignUpSetting {
+  /**
+   * The environment setting's written form before it is decoded to an admission rule.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

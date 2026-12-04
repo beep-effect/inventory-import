@@ -45,17 +45,22 @@ export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
   $I.annotate("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
 )
 
-/** The signed-in user a session names. */
 export type SignedInUserFromAuthSession = typeof SignedInUserFromAuthSession.Type
 
-/** The Better Auth session it is read from. */
 export declare namespace SignedInUserFromAuthSession {
+  /**
+   * The Better Auth session from which the signed-in user is decoded.
+   *
+   * @category models
+   */
   export type Encoded = AuthSession
 }
 
 /**
  * The signed-in user of a session, if any. A session whose ids the access context does not read is a fault of the
  * database, not of the request: it dies, as the brands' own constructors did.
+ *
+ * @category converting
  */
 export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option<SignedInUser>> =>
   Effect.transposeOption(O.map(session, S.decodeEffect(SignedInUserFromAuthSession))).pipe(
@@ -64,7 +69,11 @@ export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option
     )
   )
 
-/** A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes. */
+/**
+ * A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes.
+ *
+ * @category converting
+ */
 export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers => new Headers(headers)
 
 /**
@@ -75,9 +84,18 @@ export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers
 export interface RequestSessionShape {
   readonly session: O.Option<AuthSession>
 }
+/**
+ * Reuse the session resolved earlier in this request, including a signed-out result.
+ *
+ * @category services
+ */
 export class RequestSession extends Context.Service<RequestSession, RequestSessionShape>()($I.id("RequestSession")) {}
 
-/** Other entry points, including model calls, still resolve their own session. */
+/**
+ * Other entry points, including model calls, still resolve their own session.
+ *
+ * @category programs
+ */
 export const requestSession = (input: { readonly auth: BetterAuthShape; readonly headers: Headers }) =>
   Effect.flatMap(
     Effect.serviceOption(RequestSession),

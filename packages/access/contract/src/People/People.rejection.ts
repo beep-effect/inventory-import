@@ -33,13 +33,17 @@ export class PersonNotFound extends S.TaggedError<PersonNotFound, { readonly bra
     httpApiStatus: 404
   }
 ) {
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
 }
-/** The encoded value of `PersonNotFound`, written out. */
 export declare namespace PersonNotFound {
+  /**
+   * The refusal when the requested member is absent from the organization.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "PersonNotFound"
     readonly reason: Sentence.Encoded
@@ -59,13 +63,17 @@ export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
 }
-/** The encoded value of `LastAdmin`, written out. */
 export declare namespace LastAdmin {
+  /**
+   * The refusal that explains why an organization must keep its final administrator.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LastAdmin"
     readonly reason: Sentence.Encoded

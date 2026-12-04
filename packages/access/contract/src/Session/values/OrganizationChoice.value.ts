@@ -48,8 +48,12 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
   )
 ) {}
 
-/** The encoded value of `OrganizationChoice`, written out. */
 export declare namespace OrganizationChoice {
+  /**
+   * An organization the signed-in account can switch to.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: OrganizationId.Encoded
     readonly memberId?: MemberId.Encoded

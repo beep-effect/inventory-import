@@ -4,6 +4,8 @@
  * (`field.TextField`, `form.SubmitButton`). TanStack owns the form's state; each box reads its field from TanStack's
  * context.
  *
+ * **Details**
+ *
  * This is the one module that reads TanStack's store through its hook. The package's `.oxlintrc.json` makes the
  * exception for this file alone, and `docs/standards/forms.md` describes how the bridge works.
  *
@@ -44,7 +46,11 @@ const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-inva
 const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
-/** What a box of text is drawn with: see `FormTextField`. */
+/**
+ * What a box of text is drawn with: see `FormTextField`.
+ *
+ * @category models
+ */
 export type FormTextFieldProps = {
   readonly label: string
   readonly hint?: string
@@ -102,7 +108,11 @@ export const FormTextField = (props: FormTextFieldProps) => {
   )
 }
 
-/** What a box of longer text is drawn with: its label, and how many lines high it is. */
+/**
+ * What a box of longer text is drawn with: its label, and how many lines high it is.
+ *
+ * @category models
+ */
 export type FormLongTextFieldProps = { readonly label: string; readonly rows?: number }
 
 /** A box of longer text, `rows` lines high.
@@ -132,7 +142,11 @@ export const FormLongTextField = (props: FormLongTextFieldProps) => {
   )
 }
 
-/** What a choice is drawn with: see `FormChoiceField`. */
+/**
+ * What a choice is drawn with: see `FormChoiceField`.
+ *
+ * @category models
+ */
 export type FormChoiceFieldProps<Choice extends string> = {
   readonly label: string
   readonly choices: ReadonlyArray<Choice>
@@ -181,7 +195,11 @@ export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldPro
   )
 }
 
-/** What a switch is drawn with: its label. */
+/**
+ * What a switch is drawn with: its label.
+ *
+ * @category models
+ */
 export type FormSwitchFieldProps = { readonly label: string }
 
 /** A yes or a no.
@@ -210,7 +228,11 @@ export const FormSwitchField = (props: FormSwitchFieldProps) => {
   )
 }
 
-/** What the form's own problem is drawn with: an alert's title, or none for the sentence alone. */
+/**
+ * What the form's own problem is drawn with: an alert's title, or none for the sentence alone.
+ *
+ * @category models
+ */
 export type FormProblemProps = { readonly title?: string }
 
 /**
@@ -247,7 +269,11 @@ export const FormProblem = (props: FormProblemProps) => {
   })
 }
 
-/** What the form's button is drawn with: its words, and whether it waits or draws a spinner. */
+/**
+ * What the form's button is drawn with: its words, and whether it waits or draws a spinner.
+ *
+ * @category models
+ */
 export type FormSubmitButtonProps = {
   readonly children: string
   readonly waiting?: boolean

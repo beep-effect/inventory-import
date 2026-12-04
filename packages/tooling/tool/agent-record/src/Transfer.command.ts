@@ -62,7 +62,11 @@ const files = Effect.fn("agents.transferFiles")(function* (args: {
     data: path.join(home, ".local", "share", "agent-record")
   }
 })
-/** Validate an origin before attaching a private credential. */
+/**
+ * Validate an origin before attaching a private credential.
+ *
+ * @category predicates
+ */
 export const urlOf = (value: string | undefined) => {
   const url = value !== undefined && URL.canParse(value) ? new URL(value) : undefined
   const local =

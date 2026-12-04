@@ -75,7 +75,11 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
   }).pipe($I.annotate("ProgressLine", { description: "Child activity tied to its parent tool call" }))
 ) {}
 const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
-/** Read a child update separately from the conversation's turns. */
+/**
+ * Read a child update separately from the conversation's turns.
+ *
+ * @category converting
+ */
 export const readProgress = (input: string) => decodeProgress(input)
 /**
  * Child activity tied to its parent tool call
@@ -103,14 +107,22 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
     toolUseResult: S.optionalKey(S.Unknown)
   }).pipe($I.annotate("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
 ) {}
-/** The sender the harness recorded on a transcript line. */
+/**
+ * The sender the harness recorded on a transcript line.
+ *
+ * @category converting
+ */
 export const roleOf = (line: TranscriptLine) =>
   Role.match(line.type, {
     user: () => "Person" as const,
     assistant: () => "Agent" as const,
     system: () => "System" as const
   })
-/** An assistant message can carry a model call. */
+/**
+ * An assistant message can carry a model call.
+ *
+ * @category predicates
+ */
 export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
 
 /**
@@ -122,9 +134,21 @@ export type { TranscriptLine }
 const decodeLine = S.decodeOption(S.fromJsonString(TranscriptLine))
 const decodeUsage = S.decodeUnknownOption(RecordedUsage)
 const decodeSpawn = S.decodeUnknownOption(SpawnResult)
-/** Read a dated transcript record without retaining unrelated fields. */
+/**
+ * Read a dated transcript record without retaining unrelated fields.
+ *
+ * @category converting
+ */
 export const readTranscriptLine = (input: string) => decodeLine(input)
-/** A partial usage record leaves the call unread while its tool events remain usable. */
+/**
+ * A partial usage record leaves the call unread while its tool events remain usable.
+ *
+ * @category converting
+ */
 export const readUsage = (input: unknown) => decodeUsage(input)
-/** The tool result names the actual agent, whose ID can differ from the tool use ID. */
+/**
+ * The tool result names the actual agent, whose ID can differ from the tool use ID.
+ *
+ * @category converting
+ */
 export const readSpawn = (input: unknown) => decodeSpawn(input)

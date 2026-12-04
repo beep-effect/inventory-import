@@ -4,10 +4,10 @@
  * opens with, and problems put back on a mounted form. Nothing here renders and nothing holds state; the one
  * `makeForms` (`Form.runtime.ts`) is made from these.
  *
+ * **Details**
+ *
  * - A box's blank is its codec's constructor default, so a form opens from what differs.
  * - A refusal becomes `Problems`: the server's own paths, a tag the definition mapped, or the form's sentence.
- *
- * Graduated from the scratchpad's `effect-tanstack-react-form` (goals/forms, step 2).
  *
  * @packageDocumentation
  */
@@ -42,7 +42,11 @@ import { Problems, noProblems } from "./values/Problems.value.ts"
  */
 export const plainSentence = (sentence: string): FormSentence => FormSentence.make({ sentence })
 
-/** One issue as a schema or a server reports it: where, and what to do. Standard Schema's own issue. */
+/**
+ * One issue as a schema or a server reports it: where, and what to do. Standard Schema's own issue.
+ *
+ * @category models
+ */
 export type PathIssue = StandardSchemaV1Issue
 
 const segment = (key: PropertyKey | { readonly key: PropertyKey }): PropertyKey => (P.isObject(key) ? key.key : key)
@@ -137,12 +141,20 @@ export interface Words {
 
 type FieldProblemInput = S.Struct.MakeIn<typeof NormalizedFieldProblem.fields>
 
-/** A problem a definition puts on one field of its own form: the path is checked against the form's fields. */
+/**
+ * A problem a definition puts on one field of its own form: the path is checked against the form's fields.
+ *
+ * @category models
+ */
 export type FieldProblem<Values> = FieldProblemInput & { readonly path: DeepKeys<Values> }
 
 type Tagged = { readonly _tag: string }
 
-/** For each tagged failure of a submit, optionally, the fields it is about. A tag left out is the form's sentence. */
+/**
+ * For each tagged failure of a submit, optionally, the fields it is about. A tag left out is the form's sentence.
+ *
+ * @category models
+ */
 export type Refused<Values, E> = {
   readonly [Tag in Extract<E, Tagged>["_tag"]]?: (
     error: Extract<E, { readonly _tag: Tag }>
@@ -156,7 +168,51 @@ export type Refused<Values, E> = {
  * @category getters
  */
 export const mappedFields: {
+  /**
+   * Data-last. Capture a form's refusal mapping for the failures it receives.
+   *
+   * **Example** (Reuse the form's mapping when a refusal arrives)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { mappedFields, type Refused } from "@inventory/form/Form.rules"
+   *
+   * type Values = { readonly name: string }
+   * type Rejection = { readonly _tag: "NameInUse" }
+   * const refused: Refused<Values, Rejection> = {
+   *   NameInUse: () => [{ path: "name", message: "Use another name." }]
+   * }
+   *
+   *
+   * const fieldsFor = mappedFields<Values, Rejection>(refused)
+   *
+   * fieldsFor({ _tag: "NameInUse" })
+   * // => O.some([{ path: "name", message: "Use another name." }])
+   * ```
+   */
   <Values, E>(refused: Refused<Values, E>): (error: unknown) => O.Option<ReadonlyArray<FieldProblem<Values>>>
+  /**
+   * Data-first. Look up the refusal and its mapping in one call.
+   *
+   * **Example** (Leave an unmapped failure for the form-level message)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { mappedFields, type Refused } from "@inventory/form/Form.rules"
+   *
+   * type Values = { readonly name: string }
+   * type Rejection = { readonly _tag: "NameInUse" }
+   * const refused: Refused<Values, Rejection> = {
+   *   NameInUse: () => [{ path: "name", message: "Use another name." }]
+   * }
+   *
+   *
+   * mappedFields<Values, Rejection>({ _tag: "Offline" }, refused)
+   * // => O.none()
+   * ```
+   */
   <Values, E>(error: unknown, refused: Refused<Values, E>): O.Option<ReadonlyArray<FieldProblem<Values>>>
 } = dual(
   2,
@@ -179,6 +235,8 @@ type Typed<Field> = Field extends { readonly Encoded: infer Encoded } ? Encoded 
  * What a form is opened with: every field that has no blank of its own, and any other to open it on a value. Read
  * from the schema's typed side: a codec's `from` holds what is typed, and a struct's fields say which have a
  * constructor default. So a field given no blank and no value is a compile error, not an empty box.
+ *
+ * @category models
  */
 export type Opening<Schema> = Schema extends { readonly from: infer From }
   ? Opening<From>
@@ -194,7 +252,51 @@ export type Opening<Schema> = Schema extends { readonly from: infer From }
  * @category constructors
  */
 export const filled: {
+  /**
+   * Data-last. Fix the opening values before supplying their field schema.
+   *
+   * **Example** (Reuse the opening values for a form's field schema)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * import { filled } from "@inventory/form/Form.rules"
+   *
+   * const Inputs = S.Struct({
+   *   revision: S.Int,
+   *   name: S.NonEmptyString.pipe(S.withConstructorDefault(Effect.succeed("")))
+   * })
+   *
+   *
+   * const open = filled<typeof Inputs>({ revision: 4, name: "Rivets" })
+   *
+   * open(Inputs)
+   * // => { revision: 4, name: "Rivets" }
+   * ```
+   */
   <Schema extends S.ConstraintDecoder<unknown>>(initial: Opening<Schema>): (schema: Schema) => Schema["Encoded"]
+  /**
+   * Data-first. Read opening values and fallbacks from the schema now.
+   *
+   * **Example** (Open the invalid blank so the person can type)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * import { filled } from "@inventory/form/Form.rules"
+   *
+   * const Inputs = S.Struct({
+   *   revision: S.Int,
+   *   name: S.NonEmptyString.pipe(S.withConstructorDefault(Effect.succeed("")))
+   * })
+   *
+   *
+   * filled(Inputs, { revision: 4 })
+   * // => { revision: 4, name: "" }
+   * ```
+   */
   <Schema extends S.ConstraintDecoder<unknown>>(schema: Schema, initial: Opening<Schema>): Schema["Encoded"]
 } = dual(
   2,
@@ -213,6 +315,11 @@ export interface Across<Values> {
   readonly problem: (values: Values) => O.Option<string>
 }
 
+/**
+ * The field schema, validation rules and submission that define a form.
+ *
+ * @category models
+ */
 export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
   /**
    * Reads what was typed into what is sent, one codec for each field. Its encoded side is what the form holds, each
@@ -340,6 +447,8 @@ export interface ErrorsHolder {
 /**
  * Where a problem is put. `onServer` holds a refusal, from a submit just refused or a form opened again on one: kept
  * when a box is left, cleared as the form is corrected. `onSubmit` is cleared by TanStack on any check, a blur's too.
+ *
+ * @category models
  */
 // literal-case: TanStack Form's errorMap keys, which these must equal
 export type ProblemsKey = "onSubmit" | "onServer"
@@ -360,7 +469,46 @@ const drawsBox: {
  * @category converting
  */
 export const shownOn: {
+  /**
+   * Data-last. Prepare the problems before consulting a mounted form.
+   *
+   * **Example** (Keep the explanation when a field is absent)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { type ErrorsHolder, shownOn } from "@inventory/form/Form.rules"
+   * import { Problems } from "@inventory/form/values/Problems.value"
+   *
+   * const form: ErrorsHolder = { fieldInfo: { name: { instance: {} } }, setErrorMap: () => undefined }
+   * const problems = Problems.make({ fields: { name: "Check the name.", date: "Check the date." } })
+   *
+   *
+   * const display = shownOn(problems)
+   * const shown = display(form)
+   *
+   * O.map(shown.form, (said) => said.sentence)
+   * // => O.some("Check the date.")
+   * ```
+   */
   (problems: Problems): (form: ErrorsHolder) => Problems
+  /**
+   * Data-first. Consult the form and its problems together.
+   *
+   * **Example** (Keep a field problem when the form draws that field)
+   *
+   * ```ts
+   * import { type ErrorsHolder, shownOn } from "@inventory/form/Form.rules"
+   * import { Problems } from "@inventory/form/values/Problems.value"
+   *
+   * const form: ErrorsHolder = { fieldInfo: { name: { instance: {} } }, setErrorMap: () => undefined }
+   * const problems = Problems.make({ fields: { name: "Check the name.", date: "Check the date." } })
+   *
+   *
+   * shownOn(form, problems).fields
+   * // => { name: "Check the name." }
+   * ```
+   */
   (form: ErrorsHolder, problems: Problems): Problems
 } = dual(2, (form: ErrorsHolder, problems: Problems): Problems => {
   const [fields, absent] = R.partition(problems.fields, (sentence, path) =>
@@ -387,7 +535,58 @@ export const shownOn: {
  * @category programs
  */
 export const putProblems: {
+  /**
+   * Data-last. Prepare the error slot and the refusal before a form is available.
+   *
+   * **Example** (Put the server refusal back on a mounted form)
+   *
+   * ```ts
+   * import { type ErrorsHolder, putProblems } from "@inventory/form/Form.rules"
+   * import { Problems } from "@inventory/form/values/Problems.value"
+   *
+   * const recorded: Array<Parameters<ErrorsHolder["setErrorMap"]>[0]> = []
+   * const form: ErrorsHolder = {
+   *   fieldInfo: { name: { instance: {} } },
+   *   setErrorMap: (map) => {
+   *     recorded.push(map)
+   *   }
+   * }
+   * const problems = Problems.make({ fields: { name: "Check the name." } })
+   *
+   *
+   * const putRefusal = putProblems("onServer", problems)
+   * putRefusal(form)
+   *
+   * recorded[0]?.onServer?.fields
+   * // => { name: "Check the name." }
+   * ```
+   */
   (key: ProblemsKey, problems: Problems): (form: ErrorsHolder) => void
+  /**
+   * Data-first. Choose the form, error slot and problems together.
+   *
+   * **Example** (Write the validation problem into the submit slot)
+   *
+   * ```ts
+   * import { type ErrorsHolder, putProblems } from "@inventory/form/Form.rules"
+   * import { Problems } from "@inventory/form/values/Problems.value"
+   *
+   * const recorded: Array<Parameters<ErrorsHolder["setErrorMap"]>[0]> = []
+   * const form: ErrorsHolder = {
+   *   fieldInfo: { name: { instance: {} } },
+   *   setErrorMap: (map) => {
+   *     recorded.push(map)
+   *   }
+   * }
+   * const problems = Problems.make({ fields: { name: "Check the name." } })
+   *
+   *
+   * putProblems(form, "onSubmit", problems)
+   *
+   * recorded[0]?.onSubmit?.fields
+   * // => { name: "Check the name." }
+   * ```
+   */
   (form: ErrorsHolder, key: ProblemsKey, problems: Problems): void
 } = dual(3, (form: ErrorsHolder, key: ProblemsKey, problems: Problems): void => {
   const shown = shownOn(form, problems)

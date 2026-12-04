@@ -30,8 +30,12 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
   }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}
 
-/** `LedgerEntry` on the wire. */
 export declare namespace LedgerEntry {
+  /**
+   * The source root and file, their last cursor and the capture time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly root: string
     readonly file: string
@@ -55,8 +59,12 @@ export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: uni
   }).pipe($I.annotate("CaptureLedger", { description: "Where each file's last capture ended" }))
 ) {}
 
-/** `CaptureLedger` on the wire. */
 export declare namespace CaptureLedger {
+  /**
+   * The saved positions used to resume evidence capture.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entries: ReadonlyArray<LedgerEntry.Encoded>
   }
@@ -72,6 +80,11 @@ export const CaptureLedgerFromJson = S.fromJsonString(CaptureLedger).pipe(
 )
 export type CaptureLedgerFromJson = typeof CaptureLedgerFromJson.Type
 export declare namespace CaptureLedgerFromJson {
+  /**
+   * The capture ledger serialized as JSON text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

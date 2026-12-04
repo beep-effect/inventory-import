@@ -41,7 +41,12 @@ MemoryAccount, /**
  * @category models
  */
 MemoryMembership } from "./AccessState.memory.ts"
-export { AccessMemoryRef } from "./AccessState.memory.ts"
+export { /**
+ * The mutable access state shared by the in-memory service implementations.
+ *
+ * @category services
+ */
+AccessMemoryRef } from "./AccessState.memory.ts"
 
 /**
  * The twin seed boundary, normalizing account keys and filling absent tables
@@ -63,8 +68,12 @@ export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand:
   )
 ) {}
 
-/** The seed tables as supplied, with each table optional and lookup keys derived from email. */
 export declare namespace AccessSeedInput {
+  /**
+   * The optional seed tables supplied to the in-memory services. Email lookup keys are derived during decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
@@ -72,7 +81,11 @@ export declare namespace AccessSeedInput {
   }
 }
 
-/** The input to the in-memory twins. */
+/**
+ * The input to the in-memory twins.
+ *
+ * @category models
+ */
 export type AccessSeed = AccessSeedInput.Encoded
 
 /**

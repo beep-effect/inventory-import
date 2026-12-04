@@ -5,6 +5,8 @@
  * layer is not in the Worker bundle (its `build identity` command), and its Auth.slow.test.ts checks
  * the header changes nothing there.
  *
+ * **Details**
+ *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.
  *
  * @packageDocumentation
@@ -80,7 +82,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
         const who = Member.annotations(member)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
-        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
+        // of the same failure, outside, finds it written and writes nothing.
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member),
@@ -123,6 +125,8 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
 /**
  * The access ports in memory for a fast test that acts as one member whatever the header says: the directory
  * resolves every request to `member`, and the audit trail starts with `lines`.
+ *
+ * @category layers
  */
 export const actingAs = (options: { readonly member: Member; readonly lines: ReadonlyArray<Activity> }) =>
   Layer.effect(
@@ -158,6 +162,8 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
 /**
  * The directory on D1 where the header identity's lookup answers for whoever `current` names, so one database can
  * be used by several people in one test.
+ *
+ * @category layers
  */
 export const directoryFollowing = (current: () => MemberId) =>
   Layer.effect(

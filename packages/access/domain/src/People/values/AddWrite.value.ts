@@ -26,29 +26,56 @@ export const AddWrite = S.TaggedUnion({
   AlreadyMember: { existing: S.Option(Person) }
 }).pipe($I.annotate("AddWrite", { description: "What an add wrote: the person, or that they were already there" }))
 
-/**
- * The decoded value of `AddWrite`.
- *
- * @category models
- */
 export type AddWrite = typeof AddWrite.Type
-/** Each case of `AddWrite`, and its encoded value written out. */
 export declare namespace AddWrite {
-  /** The person was added. */
+  /**
+   * The person was added.
+   *
+   * @category models
+   */
   export type added = Extract<AddWrite, { readonly _tag: "Added" }>
+  /**
+   * The serialized result of adding a new member.
+   *
+   * @category models
+   */
   export namespace added {
+    /**
+     * The stored person returned after the add succeeded.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Added"
       readonly person: Person.Encoded
     }
   }
-  /** The account was already a member. */
+  /**
+   * The account was already a member.
+   *
+   * @category models
+   */
   export type alreadyMember = Extract<AddWrite, { readonly _tag: "AlreadyMember" }>
+  /**
+   * The serialized result when the account was already a member.
+   *
+   * @category models
+   */
   export namespace alreadyMember {
+    /**
+     * The overlapping-add result, including the existing member when it was read.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AlreadyMember"
       readonly existing: O.Option<Person.Encoded>
     }
   }
+  /**
+   * The result of the add operation before decoding.
+   *
+   * @category models
+   */
   export type Encoded = added.Encoded | alreadyMember.Encoded
 }

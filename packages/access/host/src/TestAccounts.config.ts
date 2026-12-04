@@ -1,10 +1,12 @@
 /**
  * LOCAL TEST ACCOUNTS. Five real accounts in the two seeded organizations, all three roles, and one person in both,
  * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database
- * (`bun run db:migrate` applies seeds/accounts.sql, which the app CLI's `db accounts` writes from the list
+ * (the migration applies the account seed that the app CLI's `db accounts` writes from the list
  * below), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development; off in a production
  * build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about signing in as one differs
  * from signing in as anyone else.
+ *
+ * **Details**
  *
  * The one thing not to break: the page offers only the accounts the database holds (`Members.testAccounts`), so a
  * database that was never seeded (a deployed one) offers none, whatever the setting says.
@@ -25,7 +27,11 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "./internal/identity.ts"
 
-/** The one password of every test account. Written in README.md; it opens nothing outside a local database. */
+/**
+ * The one password of every test account. Written in README.md; it opens nothing outside a local database.
+ *
+ * @category constants
+ */
 export const testAccountPassword = "local-test-password"
 
 const membershipKeys = {
@@ -50,21 +56,49 @@ export const MembershipAction = S.TaggedUnion({
   }
 }).pipe($I.annotate("MembershipAction", { description: "Link a seeded member or create one with a role" }))
 
-/** A decoded membership action. */
 export type MembershipAction = typeof MembershipAction.Type
 
-/** The tagged membership actions before conversion to the CLI row. */
 export declare namespace MembershipAction {
+  /**
+   * Link the local test account to a membership that is already seeded.
+   *
+   * @category models
+   */
   export type LinkExisting = Extract<MembershipAction, { readonly _tag: "LinkExisting" }>
+  /**
+   * The encoded members of a link-existing action.
+   *
+   * @category models
+   */
   export namespace LinkExisting {
+    /**
+     * The identifiers used to attach the test account to an existing membership.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LinkExisting"
       readonly memberId: MemberId.Encoded
       readonly organizationId: OrganizationId.Encoded
     }
   }
+  /**
+   * Create a membership for the local test account with the supplied role.
+   *
+   * @category models
+   */
   export type CreateMembership = Extract<MembershipAction, { readonly _tag: "CreateMembership" }>
+  /**
+   * The encoded members of a create-membership action.
+   *
+   * @category models
+   */
   export namespace CreateMembership {
+    /**
+     * The identifiers and role for the new test-account membership.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CreateMembership"
       readonly memberId: MemberId.Encoded
@@ -72,6 +106,11 @@ export declare namespace MembershipAction {
       readonly role: Role.Encoded
     }
   }
+  /**
+   * The tagged membership operation before conversion to the CLI row.
+   *
+   * @category models
+   */
   export type Encoded = LinkExisting.Encoded | CreateMembership.Encoded
 }
 
@@ -94,8 +133,12 @@ export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonl
   }).pipe($I.annotate("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
 ) {}
 
-/** The CLI membership row before its nullable role is decoded. */
 export declare namespace SeededMembershipRow {
+  /**
+   * The seed row's membership and organization identifiers, with a nullable role.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly organizationId: OrganizationId.Encoded
@@ -132,11 +175,14 @@ export const SeededMembership = SeededMembershipRow.pipe(
   $I.annotate("SeededMembership", { description: "A membership linked or created by the account seed" })
 )
 
-/** The membership action decoded from a CLI row. */
 export type SeededMembership = typeof SeededMembership.Type
 
-/** The CLI row used to encode a membership action. */
 export declare namespace SeededMembership {
+  /**
+   * The CLI row written for a seeded membership operation.
+   *
+   * @category models
+   */
   export type Encoded = SeededMembershipRow.Encoded
 }
 
@@ -158,8 +204,12 @@ export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: uni
   }).pipe($I.annotate("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
 ) {}
 
-/** The account record with its CLI membership rows. */
 export declare namespace SeededAccount {
+  /**
+   * The test account and its membership rows for the CLI seed.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly userId: UserId.Encoded
     readonly name: DisplayName.Encoded
@@ -181,15 +231,22 @@ export const SeedList = S.Array(SeededAccount).pipe(
   $I.annotate("SeedList", { description: "The local test accounts in sign-in order" })
 )
 
-/** The decoded local account seed. */
 export type SeedList = typeof SeedList.Type
 
-/** The local account seed as written for the CLI. */
 export declare namespace SeedList {
+  /**
+   * The local test account rows in sign-in order.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<SeededAccount.Encoded>
 }
 
-/** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
+/**
+ * The local test accounts in sign-in order, with each membership decoded to its seed operation.
+ *
+ * @category constants
+ */
 export const decodedSeededAccounts = S.decodeResult(SeedList)([
   {
     userId: "usr_dana",
@@ -226,7 +283,11 @@ export const decodedSeededAccounts = S.decodeResult(SeedList)([
   }
 ]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
 
-/** The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. */
+/**
+ * The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI.
+ *
+ * @category constants
+ */
 export const seededAccounts = S.encodeResult(SeedList)(decodedSeededAccounts).pipe(
   Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
 )

@@ -79,8 +79,12 @@ export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/** The encoded value of `Person`, written out: an absent email or joining time is null. */
 export declare namespace Person {
+  /**
+   * A person's membership details. An unknown email or joining time is represented by null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly name: DisplayName.Encoded

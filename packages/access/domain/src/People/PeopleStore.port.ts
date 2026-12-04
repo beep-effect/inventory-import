@@ -54,8 +54,12 @@ export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: u
   )
 ) {}
 
-/** An add write at the schema boundary. */
 export declare namespace AddPersonWrite {
+  /**
+   * The member, account, requested role and associated audit line at the write boundary.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: MemberId.Encoded
     readonly account: Account.Encoded
@@ -80,8 +84,12 @@ export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol
   }).pipe($I.annotate("RoleLine", { description: "The audit line of a role change from one stored role" }))
 ) {}
 
-/** A role line at the schema boundary. */
 export declare namespace RoleLine {
+  /**
+   * A stored role and the audit line to use if that role changes.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: Role.Encoded
     readonly audit: Activity
@@ -111,8 +119,12 @@ export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: uniqu
     A.headNonEmpty(write.lines).audit.organizationId
 }
 
-/** A role write at the schema boundary. */
 export declare namespace SetRoleWrite {
+  /**
+   * The requested role and the candidate audit lines for the roles the member could hold.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: MemberId.Encoded
     readonly role: Role.Encoded
@@ -120,9 +132,83 @@ export declare namespace SetRoleWrite {
   }
 }
 
-/** The line to record when the member's stored role is `stored`: none when that is the role asked for. */
+/**
+ * The line to record when the member's stored role is `stored`: none when that is the role asked for.
+ *
+ * @category getters
+ */
 export const lineFor: {
+  /**
+   * Data-last. Capture the stored role to read a pending write.
+   *
+   * **Example** (Choose the line that names the role actually replaced)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * import { RoleLine, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const audit = Activity.make({
+   *   id: ActivityId.make("00000000-0000-4000-8000-000000000200"),
+   *   organizationId: OrganizationId.make("org_prairie"),
+   *   actorId: MemberId.make("mem_admin"),
+   *   actorName: "Dana",
+   *   action: "ChangedRole",
+   *   detail: "Promoted the member from viewer to editor",
+   *   agent: O.none(),
+   *   createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00Z")
+   * })
+   * const write = SetRoleWrite.make({
+   *   member: MemberId.make("mem_ana"),
+   *   role: "editor",
+   *   lines: [RoleLine.make({ from: "viewer", audit })]
+   * })
+   *
+   *
+   * const recordedForViewer = lineFor("viewer")
+   *
+   * O.map(recordedForViewer(write), (line) => line.detail)
+   * // => O.some("Promoted the member from viewer to editor")
+   * ```
+   */
   (stored: Role): (write: SetRoleWrite) => O.Option<Activity>
+  /**
+   * Data-first. Compare a pending role with the stored role in one call.
+   *
+   * **Example** (Skip the line when the stored role already matches the request)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * import { RoleLine, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
+   * import { Activity } from "@inventory/kernel/Activity"
+   * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const audit = Activity.make({
+   *   id: ActivityId.make("00000000-0000-4000-8000-000000000200"),
+   *   organizationId: OrganizationId.make("org_prairie"),
+   *   actorId: MemberId.make("mem_admin"),
+   *   actorName: "Dana",
+   *   action: "ChangedRole",
+   *   detail: "Promoted the member from viewer to editor",
+   *   agent: O.none(),
+   *   createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00Z")
+   * })
+   * const write = SetRoleWrite.make({
+   *   member: MemberId.make("mem_ana"),
+   *   role: "editor",
+   *   lines: [RoleLine.make({ from: "viewer", audit })]
+   * })
+   *
+   *
+   * O.isNone(lineFor(write, "editor"))
+   * // => true
+   * ```
+   */
   (write: SetRoleWrite, stored: Role): O.Option<Activity>
 } = dual(2, (write: SetRoleWrite, stored: Role): O.Option<Activity> =>
   stored === write.role
@@ -148,8 +234,12 @@ export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly br
   )
 ) {}
 
-/** A removal write at the schema boundary. */
 export declare namespace RemovePersonWrite {
+  /**
+   * The target member and the audit information passed to the removal operation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: MemberId.Encoded
     readonly audit: Activity

@@ -13,6 +13,8 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
 /**
  * What the email to find is, in words: the limit is checked after the trim, so the document's own `maxLength` cannot
  * state it, and the sentence does.
+ *
+ * @category constants
  */
 export const emailDescription =
   "The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters"
@@ -37,13 +39,12 @@ export const EmailToFind = S.Trim.pipe(
   S.annotateEncoded({ description: emailDescription, examples: ["elena@sample-supply.test"] })
 )
 
-/**
- * The decoded value of `EmailToFind`.
- *
- * @category models
- */
 export type EmailToFind = typeof EmailToFind.Type
-/** The encoded value of `EmailToFind`, written out. */
 export declare namespace EmailToFind {
+  /**
+   * The submitted email text before the lookup normalizes it.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
