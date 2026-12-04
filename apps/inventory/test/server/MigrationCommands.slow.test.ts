@@ -41,8 +41,9 @@ const fixture = Effect.gen(function* () {
   const sources = yield* fs.glob(tableSources, { root: workspace })
   for (const file of [
     ...sources,
-    ...A.map(["cli/src", "src/build", "package.json", "migrations", "drizzle.config.ts"], (f) =>
-      path.join(inventory, f)
+    ...A.map(
+      ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
+      (f) => path.join(inventory, f)
     )
   ]) {
     const copy = path.join(root, file)

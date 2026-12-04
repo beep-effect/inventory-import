@@ -19,11 +19,8 @@ import * as Layer from "effect/Layer"
 
 import * as Pako from "pako"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
-
-const $I = $RepoCliId.create("commands/Alchemy/Deflate.service")
+import { $I } from "../../internal/identity.ts"
 
 /** What the compression does. */
 export interface DeflateShape {
@@ -41,7 +38,7 @@ const zlibSettings = { level: 6, memLevel: 8, windowBits: 15 } as const
  *
  * @category services
  */
-export class Deflate extends Context.Service<Deflate, DeflateShape>()($I`Deflate`) {
+export class Deflate extends Context.Service<Deflate, DeflateShape>()($I.id("Deflate")) {
   /** pako's deflate and inflate. */
   static readonly layer = Layer.sync(Deflate, () => {
     const deflateRaw: DeflateShape["deflateRaw"] = (raw) =>

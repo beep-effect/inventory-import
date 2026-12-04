@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
 
 /**
@@ -19,9 +20,12 @@ import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
  *
  * @category models
  */
-export const Columns = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(10_000)), columnsVocabulary)).annotate({
-  description: "Which column fills each field, as one text"
-})
+export const Columns = S.String.pipe(
+  S.decodeTo(S.String.check(S.isMaxLength(10_000)), columnsVocabulary),
+  $I.annotate("Columns", {
+    description: "Which column fills each field, as one text"
+  })
+)
 export type Columns = typeof Columns.Type
 export declare namespace Columns {
   /**

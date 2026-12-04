@@ -21,6 +21,8 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
+
 import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -41,8 +43,9 @@ import { Identity } from "@inventory/kernel/Identity"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { DisplayName } from "@inventory/kernel/Text"
+
+import { $I } from "../src/internal/identity.ts"
 
 const fileName = "items.csv"
 const id = ImportId.make("00000000-0000-4000-8000-000000000001")
@@ -70,6 +73,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
   handlers
     .handle("open", unexpected)
     .handle("past", unexpected)
+    .handle("confirmed", unexpected)
     .handle("changes", unexpected)
     .handle("beginUpload", ({ payload }) =>
       Effect.succeed(
@@ -83,6 +87,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("discardUpload", unexpected)
     .handle("get", unexpected)
     .handle("download", unexpected)
+    .handle("recordReviewDownload", unexpected)
     .handle("table", unexpected)
     .handle("match", unexpected)
     .handle("suggest", unexpected)
@@ -110,7 +115,7 @@ const acquireHandler = Effect.sync(() =>
     HttpApiBuilder.layer,
     Layer.provide(ImportsLive),
     Layer.provide(Layer.succeedContext(testIdentity)),
-    Layer.provide(RequestValidation.layer),
+    Layer.provide(RequestValidationLive),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(HttpServer.layerServices),
     HttpRouter.toWebHandler
@@ -337,12 +342,12 @@ describe("the parts a file problem names", () => {
       const part = new TestSchema.Asserts(LongPart).decoding()
       yield* part.succeedEffect("Cells")
       yield* part.succeedEffect("Headings")
-      yield* part.failEffect("rows", "Expected LongPart")
+      yield* part.failEffect("rows", `Expected ${$I.id("LongPart")}`)
       const how = new TestSchema.Asserts(Incompleteness).decoding()
       yield* how.succeedEffect("Missing")
       yield* how.succeedEffect("Order")
       yield* how.succeedEffect("Unsent")
-      yield* how.failEffect("late", "Expected Incompleteness")
+      yield* how.failEffect("late", `Expected ${$I.id("Incompleteness")}`)
     })
   )
 })

@@ -30,12 +30,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { ComponentNamesAt, NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -52,8 +51,6 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/ComponentNames.rules")
 
 /** The ledger's file, from the root. */
 export const componentNamesLedger = ledgerShard("component-names")
@@ -103,7 +100,7 @@ export const ComponentNamesFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("ComponentNamesFinding", {
+  $I.annotate("ComponentNamesFinding", {
     description:
       "A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place"
   })

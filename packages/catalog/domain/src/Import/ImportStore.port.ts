@@ -28,11 +28,12 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { Activity } from "@inventory/kernel/Activity"
-import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { CompareAtMatch } from "./Rematch.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
@@ -42,6 +43,7 @@ import type { Draft } from "./values/Draft.value.ts"
 import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
+import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
@@ -60,10 +62,11 @@ import type { Upload } from "./values/Upload.value.ts"
  * @category models
  */
 export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
-  S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
-    identifier: "ComparedAt",
-    description: "The draft revision and save count a waited save was compared at."
-  })
+  S.Struct({ revision: S.Natural, saves: S.Natural }).pipe(
+    $I.annotate("ComparedAt", {
+      description: "The draft revision and save count a waited save was compared at."
+    })
+  )
 ) {}
 export declare namespace ComparedAt {
   /**
@@ -96,10 +99,10 @@ export const draftTries = 6
  * @category services
  */
 export interface ImportStoreShape {
-  /** Records the exact file issued for this press while its result revision stands. */
+  /** Records the CSV digest for this press while its Review or Result revision stands. */
   readonly recordDownload: (write: {
     readonly audit: Activity
-    readonly fact: Extract<ActivityFact, { readonly _tag: "Downloaded" }>
+    readonly fact: DownloadFact
   }) => Effect.Effect<boolean, StorageUnavailable>
   /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key
@@ -729,7 +732,7 @@ export interface ImportStoreShape {
    * with how many items in the system came from it now, and how many such imports there are in all.
    */
   readonly listPast: (
-    query: ImportListQuery
+    query: PastImportListQuery
   ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }, StorageUnavailable>
   /**
    * Removes an import that has no item in force, with everything that hangs off it (its confirms and what they
@@ -1961,6 +1964,4 @@ export interface ImportStoreShape {
  *
  * @category services
  */
-export class ImportStore extends Context.Service<ImportStore, ImportStoreShape>()(
-  "@inventory/catalog-domain/Import/ImportStore.port/ImportStore"
-) {}
+export class ImportStore extends Context.Service<ImportStore, ImportStoreShape>()($I.id("ImportStore")) {}

@@ -4,7 +4,7 @@ title: Internationalization
 description: How every word a person or a developer reads here (screens, failures, the ontology's labels, schema and OpenAPI annotations) comes to be said in their language, and which libraries and services do it.
 status: graduated
 stage: graduated
-next: nothing here; the goal `locale-foundations` waits for Benjamin to start it
+next: See the completed locale-foundations goal for implementation and acceptance evidence.
 ---
 
 # Internationalization
@@ -29,8 +29,7 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The plan is [BRIEF.md](BRIEF.
 ## Open questions
 
 None. The brief is signed (`decisions/2026-12-03-the-i18n-brief-matches.md`) and the packet graduated to the goal
-[`locale-foundations`](../../goals/locale-foundations/SPEC.md), which came from the brief and waits for Benjamin's
-word to start. Deferred questions, each with its reason, are the brief's last section.
+[`locale-foundations`](../../goals/locale-foundations/SPEC.md); its [closing note](../../goals/locale-foundations/history/2026-12-03-close.md) records the acceptance evidence. Deferred questions, each with its reason, are the brief's last section.
 
 ## Trail
 
@@ -42,6 +41,7 @@ word to start. Deferred questions, each with its reason, are the brief's last se
   foundations and one screen in about eight pull requests. The brief written.
 - 2026-12-03: Benjamin signed the brief; graduated to the goal `locale-foundations`, seeded and not started. A note
   for Effect on its stale `SCHEMA.md` drafted for him to send.
+- 2026-12-03: Completed the eight-step locale foundations goal with the Spanish and en-XA Review screen, download receipts and the reader locale standard.
 
 ## Goals
 

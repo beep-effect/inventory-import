@@ -7,10 +7,8 @@
 import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import { $FormId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { ErrorMessage } from "./ErrorMessage.value.ts"
-
-const $I = $FormId.create("Form")
 
 /**
  * A form-level validator's issues as TanStack groups them: a record of issues by path, those of no box under the empty
@@ -20,9 +18,9 @@ const $I = $FormId.create("Form")
 export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique symbol }>()(
   S.Struct({
     "": S.NonEmptyArray(ErrorMessage).pipe(
-      $I.annoteKey("NoBoxIssues.noBox", { description: "The issues a form-level validator said of no box" })
+      S.annotateKey({ description: "The issues a form-level validator said of no box" })
     )
-  }).pipe($I.annoteSchema("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
+  }).pipe($I.annotate("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
 ) {}
 
 /** `NoBoxIssues` as it is encoded. */

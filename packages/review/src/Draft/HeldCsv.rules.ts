@@ -9,6 +9,7 @@
 
 import * as Csv from "@beep/csv/Csv"
 import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+import type { WordsShape } from "@beep/locale/Words"
 
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
@@ -34,4 +35,6 @@ export const heldCsv = (input: {
   readonly columns: ReadonlyArray<ReviewColumn>
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly words: ReviewWords
+  readonly headings?: readonly [row: string, reason: string] | undefined
+  readonly reader?: WordsShape | undefined
 }): string => Csv.stringify({ records: heldLines(input) }, heldCsvOptions)

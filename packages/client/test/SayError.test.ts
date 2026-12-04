@@ -33,7 +33,13 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
 import { Issue, LocatedIssue } from "@beep/locale/Issue"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { RequestRejected } from "@beep/locale/RequestValidation"
+import { wordsFor } from "@beep/locale/Words"
 
 import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved, fileBytes } from "@inventory/client/File.browser"
@@ -50,7 +56,6 @@ import { installRejectionSentences, installTroubleSentences } from "@inventory/c
 import { reloadAction, toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
-import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
@@ -393,6 +398,27 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       reference: O.none()
     })
     expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
+  })
+
+  it("renders the reload toast and located request errors in the reader's Spanish", () => {
+    const reader = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
+    toasted.length = 0
+    toastCause(Cause.fail(unloaded), { reader, lead: O.none() })
+    expect(toasted).toMatchObject([
+      {
+        title: "Ya hay una versión nueva disponible",
+        description: "Recargue la página para continuar.",
+        action: { label: "Recargar" }
+      }
+    ])
+    const error = RequestRejected.make({
+      errors: [LocatedIssue.make({ path: ["payload", "row-7", "cost"], issue: Issue.cases.MissingKey.make({}) })],
+      more: true
+    })
+    expect(sayError(error, { fields: { cost: "Costo" }, reader }).problems).toEqual([
+      "Costo en la fila 7 es obligatorio.",
+      "Hay más problemas de validación. Corríjalos primero e inténtelo de nuevo."
+    ])
   })
 
   it("toasts a chunk that did not load with the Reload button, which reloads only when pressed", () => {

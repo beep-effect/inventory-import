@@ -14,6 +14,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
@@ -33,13 +34,14 @@ import type { AccountEmail } from "@inventory/access-contract/values/AccountEmai
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
+import { readerLanguage, savedReaderZone } from "@inventory/client/Reader.atoms"
 import { failureOf } from "@inventory/client/SayError.rules"
 import type { Member } from "@inventory/kernel/Member"
 
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { leavePage, rememberEnded, sayChanged, wasSignedIn } from "./Session.browser.ts"
 import { changedKey } from "./Session.data.ts"
 import type { SessionFailure } from "./Session.runtime.ts"
@@ -47,8 +49,6 @@ import { askSession, settled } from "./Session.runtime.ts"
 import { OrganizationSwitch, SwitchStep } from "./values/OrganizationSwitch.value.ts"
 import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
-
-const $I = $AccessWebId.create("Session")
 
 /**
  * Set once the session's answer is not this page's member any more (Benjamin, 2026-11-29: a stale page says so before
@@ -104,7 +104,9 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   const before = O.flatMap(get.self<AsyncResult.AsyncResult<SessionState, SessionFailure>>(), AsyncResult.value)
   const had = O.flatMap(before, actorOfSession)
   let language = O.none<Shipped>()
-  return askSession((resolved) => {
+  let zone = O.none<DateTime.TimeZone.Named>()
+  return askSession((resolved, savedZone) => {
+    zone = savedZone
     language = O.some(resolved)
   }).pipe(
     Effect.flatMap((answer) => {
@@ -153,6 +155,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           switchingTo,
           O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.Answered(pending.step))
         )
+        get.registry.set(savedReaderZone, zone)
         if (get.registry.get(readerLanguage) !== readerTags.preview)
           O.map(language, (tag) => showLanguage({ registry: get.registry, tag }))
         if (SessionState.guards.SignedOut(answer)) sharedStorage.remove("reader-language")
@@ -163,16 +166,8 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   )
 }).pipe(Atom.keepAlive)
 
-declare global {
-  interface Window {
-    readonly initialReaderLanguage?: string
-  }
-}
-
-/** The language this page's reader sees. */
-export const readerLanguage = Atom.make<LocaleTag>(
-  O.getOrElse(S.decodeUnknownOption(Shipped)(globalThis.window?.initialReaderLanguage), () => Shipped.Enum.en)
-).pipe(Atom.keepAlive)
+/** The language selected for the signed-in reader. */
+export { readerLanguage } from "@inventory/client/Reader.atoms"
 
 /** Applies the same tag to the language selector and the document. */
 export const showLanguage = ({
@@ -208,7 +203,7 @@ export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
 
 const Some = S.Option(S.Unknown).pipe(
   S.refine(O.isSome),
-  $I.annoteSchema("Some", { description: "A present Option for the shell." })
+  $I.annotate("Some", { description: "A present Option for the shell." })
 )
 const some = <A>(value: A): O.Some<A> => {
   const present = O.some(value)
@@ -289,10 +284,12 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
  * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
  * code (`authSentence`), never Better Auth's own text.
  */
-export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>()(
+export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>(
+  $I.id("SwitchRefused")
+)(
   "SwitchRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "The app's sentence for the refusal" })) },
-  $I.annote("SwitchRefused", { description: "Better Auth refused a switch of organization." })
+  { description: "Better Auth refused a switch of organization." }
 ) {}
 /** `SwitchRefused` encoded. */
 export declare namespace SwitchRefused {

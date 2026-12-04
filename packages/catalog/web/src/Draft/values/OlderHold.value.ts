@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 
 const heldKind = <const Current extends string, const Legacy extends string>({
@@ -36,7 +37,7 @@ export const OlderHold = S.Union([
     thisTab: StoredDecision.pipe(S.OptionFromOptionalKey)
   })
 ]).pipe(
-  S.annotate({ description: "Why one of the person's rows was held, as an older page kept it" }),
+  $I.annotate("OlderHold", { description: "Why one of the person's rows was held, as an older page kept it" }),
   S.toTaggedUnion("kind")
 )
 /** The decoded value of `OlderHold`. */

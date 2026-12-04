@@ -485,7 +485,7 @@ describe("laws tags", () => {
           "packages/foundation/modeling/schema/vendor.json": "{}",
           "packages/foundation/modeling/schema/test/Schema.test.ts": byHand,
           "apps/inventory/src/server/App.layer.ts": byHand,
-          "apps/inventory/src/web/App.component.tsx": byHand
+          "apps/inventory/src/web/Shell/App.component.tsx": byHand
         },
         inRepository
       )
@@ -495,7 +495,7 @@ describe("laws tags", () => {
       )
       expect(files).toEqual([
         "apps/inventory/src/server/App.layer.ts",
-        "apps/inventory/src/web/App.component.tsx",
+        "apps/inventory/src/web/Shell/App.component.tsx",
         "apps/inventory/test/server/App.test.ts",
         "packages/catalog/domain/src/Rules.ts",
         "packages/catalog/domain/test/Rules.test.ts"

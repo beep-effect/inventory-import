@@ -12,6 +12,8 @@ import type { Activity } from "@inventory/kernel/Activity"
 import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * What the table assistant's log does: record one audit line.
  *
@@ -30,6 +32,4 @@ export interface AssistantLogShape {
  *
  * @category services
  */
-export class AssistantLog extends Context.Service<AssistantLog, AssistantLogShape>()(
-  "@inventory/catalog-domain/Assistant/AssistantLog.port/AssistantLog"
-) {}
+export class AssistantLog extends Context.Service<AssistantLog, AssistantLogShape>()($I.id("AssistantLog")) {}

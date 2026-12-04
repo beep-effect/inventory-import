@@ -16,15 +16,13 @@ import * as Neon from "@alchemy.run/neon"
 import { Email } from "@beep/schema/Email"
 
 import { Hostname } from "./Stage.schema.ts"
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("AuthIntegration")
+import { $I } from "./internal/identity.ts"
 
 // The longest name made below is mail.auth-integration.<zone>.
 const TrialZone = Hostname.check(
   S.isMaxLength(231),
   S.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/)
-).pipe($I.annoteSchema("TrialZone", { description: "The DNS zone containing the integration site and sender" }))
+).pipe($I.annotate("TrialZone", { description: "The DNS zone containing the integration site and sender" }))
 
 /**
  * Declare the resources once in the trial stage. The only public address is the site's custom hostname.

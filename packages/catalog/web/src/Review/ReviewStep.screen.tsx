@@ -5,12 +5,16 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
+
 import * as React from "react"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { readerWording } from "@inventory/client/Reader.atoms"
 
 import { ReviewBody } from "./ReviewBody.component.tsx"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { ReviewStepSkeleton } from "./ReviewStepSkeleton.component.tsx"
 
 /**
@@ -27,5 +31,11 @@ export type ReviewStepProps = {
 
 export function ReviewStep(props: ReviewStepProps) {
   const painted = React.useDeferredValue(true, false)
-  return painted ? <ReviewBody {...props} /> : <ReviewStepSkeleton title={`Review ${props.view.fileName}`} />
+  const say = useAtomValue(readerWording).say(reviewScreen)
+  const c = ReviewScreen.cases
+  return painted ? (
+    <ReviewBody {...props} />
+  ) : (
+    <ReviewStepSkeleton title={say(c.Title.make({ fileName: props.view.fileName }))} />
+  )
 }

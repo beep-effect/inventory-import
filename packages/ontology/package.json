@@ -29,7 +29,6 @@
   "dependencies": {
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/vocabulary": "workspace:*",
     "@effect/platform-bun": "catalog:",

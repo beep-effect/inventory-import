@@ -8,9 +8,7 @@
 import * as S from "effect/Schema"
 
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("SavedProgress")
+import { $I } from "../../internal/identity.ts"
 
 /** Rows the person unticked, keyed by the fix group they were unticked in. */
 export const UntickedRows = S.Record(
@@ -18,7 +16,7 @@ export const UntickedRows = S.Record(
   S.Array(RowKey.annotateKey({ description: "An unticked row's id" })).annotateKey({
     description: "The unticked rows in this fix group"
   })
-).pipe($I.annoteSchema("UntickedRows", { description: "Rows the person unticked in each fix group" }))
+).pipe($I.annotate("UntickedRows", { description: "Rows the person unticked in each fix group" }))
 /** The decoded unticked rows by fix group. */
 export type UntickedRows = typeof UntickedRows.Type
 /** Unticked rows as they are stored. */

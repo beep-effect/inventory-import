@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Which of an organization's imports a list asks for, and how many at most
  *
@@ -22,10 +24,11 @@ export class ImportListQuery extends S.Opaque<ImportListQuery, { readonly brand:
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization whose imports are listed" })),
     limit: S.Int.pipe(S.annotateKey({ description: "The most imports the list returns" }))
-  }).annotate({
-    identifier: "ImportListQuery",
-    description: "Which of an organization's imports a list asks for, and how many at most"
-  })
+  }).pipe(
+    $I.annotate("ImportListQuery", {
+      description: "Which of an organization's imports a list asks for, and how many at most"
+    })
+  )
 ) {}
 export declare namespace ImportListQuery {
   /**

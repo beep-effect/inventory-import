@@ -6,6 +6,8 @@
 
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The fields of an item that read as calendar dates.
  *
@@ -16,10 +18,9 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
  * @category models
  */
 // literal-case: These members mirror the stored item field names.
-export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"]).annotate({
-  identifier: "DateField",
-  description: "The fields of an item that read as calendar dates."
-})
+export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"]).pipe(
+  $I.annotate("DateField", { description: "The fields of an item that read as calendar dates." })
+)
 export type DateField = typeof DateField.Type
 export declare namespace DateField {
   /**

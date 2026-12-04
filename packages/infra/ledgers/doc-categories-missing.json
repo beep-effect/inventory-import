@@ -10,6 +10,5 @@
   "packages/infra/src/StagePlan.rules.ts": 19,
   "packages/infra/src/TurboCache.rules.ts": 3,
   "packages/infra/src/internal/deployment.ts": 13,
-  "packages/infra/src/internal/identity.ts": 1,
   "packages/infra/src/internal/secret.ts": 2
 }

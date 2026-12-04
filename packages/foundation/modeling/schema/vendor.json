@@ -33,15 +33,77 @@
     {
       "path": "src/LiteralKit/LiteralKit.errors.ts",
       "sourceSha256": "3cd64138419f7bc06abc42222af7a487be153977ceeb1ffe98805df767a634e4",
-      "sha256": "3cd64138419f7bc06abc42222af7a487be153977ceeb1ffe98805df767a634e4",
-      "rewrites": []
+      "sha256": "883af7f9f2031093fa0c94d44097918bdb1c2fdbe421c90eba993148912b45fc",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"LiteralKit/LiteralKit.errors\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": ">($I.make(\"LiteralKitTaggedUnionLiteralError\"))(\n -> >($I.id(\"LiteralKitTaggedUnionLiteralError\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<LiteralKitTaggedUnionLiteralError>(\"LiteralKitTaggedUnionLiteralError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"LiteralKit.toTaggedUnion only supports literals that can be used as object property keys.\",\n  })\n ->     description: \"LiteralKit.toTaggedUnion only supports literals that can be used as object property keys.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": ">($I.make(\"LiteralKitKeyCollisionError\"))(\n -> >($I.id(\"LiteralKitKeyCollisionError\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<LiteralKitKeyCollisionError>(\"LiteralKitKeyCollisionError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"Two distinct LiteralKit literals derived the same helper key.\",\n  })\n ->     description: \"Two distinct LiteralKit literals derived the same helper key.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": ">($I.make(\"LiteralKitUnhandledCaseError\"))(\n -> >($I.id(\"LiteralKitUnhandledCaseError\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<LiteralKitUnhandledCaseError>(\"LiteralKitUnhandledCaseError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"A LiteralKit match received a value that no case handles.\",\n  })\n ->     description: \"A LiteralKit match received a value that no case handles.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": ">($I.make(\"LiteralKitEmptySubsetError\"))(\n -> >($I.id(\"LiteralKitEmptySubsetError\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<LiteralKitEmptySubsetError>(\"LiteralKitEmptySubsetError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"LiteralKit.pick or LiteralKit.omit would leave the kit with no members.\",\n  })\n ->     description: \"LiteralKit.pick or LiteralKit.omit would leave the kit with no members.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
       "sourceSha256": "506d1b769dc877679a8de8114e46d42529e29733e344b4f35d8c264f7ec80ab8",
-      "sha256": "35b0c80e029c0c0615d91dd38ea5d1e869122310817d4488cadb9d35989fad60",
+      "sha256": "7525b46f9ad6059cc8b81d395c415bf79bc093b259232229cfced915fa008005",
       "rewrites": [],
       "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\n -> import { defect } from \"@beep/utils/Defect\";\n",
+          "reason": "The builder defect helper lives in the utilities package."
+        },
         {
           "change": "import { A } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";",
           "reason": "The @beep/utils root re-exports modules that name Node types (FileSystem, Path, NodeUrl), and Node's URL type clashes with the Workers one, so a Worker that imports LiteralKit failed to type-check. The subpath holds the same module. Unnecessary once beep-effect's LiteralKit imports @beep/utils/Array itself."
@@ -57,9 +119,13 @@
     {
       "path": "src/LiteralKit/internal/builders.ts",
       "sourceSha256": "83a370c850af449503e08e023d2f6a6619b9667338b49e9d2e967a8e0542fec8",
-      "sha256": "09f9c7a886a593a97797866be590bec1f82372ef0da6eb6f41c4f66ff368e35f",
+      "sha256": "1b240d44a019902d1b09f448e19a0f855c543638c03c29e7a158e30fd9ed81cd",
       "rewrites": [],
       "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\n -> import { defect } from \"@beep/utils/Defect\";\n",
+          "reason": "The builder defect helper lives in the utilities package."
+        },
         {
           "change": "import { A, R } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as R from \"@beep/utils/Record\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
@@ -69,15 +135,69 @@
     {
       "path": "src/LocalDate/LocalDate.calendarDay.ts",
       "sourceSha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
-      "sha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
-      "rewrites": []
+      "sha256": "01733453c11137ebc2b7853f68d4c57c672b5258cbf8c5d3b53ac08ec0e074a6",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"LocalDate\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"CalendarDayCheck\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    })\n ->     }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"CalendarDay\", {\n ->   $I.annotate(\"CalendarDay\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/LocalDate/LocalDate.schema.ts",
       "sourceSha256": "85bfb9ff8187aa405170a9f0e8637c9c1c4bcae7b79e63a65877838935a3b446",
-      "sha256": "d95c24e33c87e3f550b9ceb8b005d6d46c5ed2497e763bc5c31a7b86b417254d",
+      "sha256": "d7f31db17f1c78af33550cc18fda5a0e8538a5a0be0434ec6a6e959d65bd0de9",
       "rewrites": [],
       "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"LocalDate\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I`LocalDate`)(\n -> export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I.id(\"LocalDate\"))(\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      $I.annote(\"LocalDateOnTheCalendarCheck\", {\n ->       {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      })\n ->       }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"LocalDate\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      \"Stores year (1-9999), month (1-12), and a day that exists in that month as numbers.\\nEncoded as ISO 8601 date string (YYYY-MM-DD).\",\n  })\n ->       \"Stores year (1-9999), month (1-12), and a day that exists in that month as numbers.\\nEncoded as ISO 8601 date string (YYYY-MM-DD).\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"LocalDateFromString\", {\n ->   $I.annotate(\"LocalDateFromString\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
         {
           "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
@@ -99,8 +219,22 @@
     {
       "path": "src/SchemaUtils/defectDiagnostics.ts",
       "sourceSha256": "d3b0b6a2de8b7ff52d4f01c2dee7605ed5ce8978ebbcf3e04bb80ab8a98acbcf",
-      "sha256": "d3b0b6a2de8b7ff52d4f01c2dee7605ed5ce8978ebbcf3e04bb80ab8a98acbcf",
-      "rewrites": []
+      "sha256": "15b3511c9ea8a145b992471b24ed95cad5abecb27fd383f82628feca9af565c6",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SchemaUtils/defectDiagnostics\");\n -> ",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DefectDiagnostics\", {\n ->     $I.annotate(\"DefectDiagnostics\", {\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        }
+      ]
     },
     {
       "path": "src/SchemaUtils/index.ts",
@@ -111,8 +245,34 @@
     {
       "path": "src/SchemaUtils/internal/staticDescriptors.ts",
       "sourceSha256": "cdc1bfe159c47c3a7b5d6c4a6733583e422433ee1af253b98be4f07106b9af85",
-      "sha256": "cdc1bfe159c47c3a7b5d6c4a6733583e422433ee1af253b98be4f07106b9af85",
-      "rewrites": []
+      "sha256": "1ce57b915e53f0c9dca5a1235274c6a34efebf0bfef8a919479de99fd37a8f65",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { defect } from \"@beep/identity/Defect\";\n -> import { defect } from \"@beep/utils/Defect\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "import { $SchemaId } from \"../../internal/SchemaId.ts\";\n -> import { $I } from \"../../internal/identity.ts\";\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SchemaUtils/internal/staticDescriptors\");\n -> ",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": ">($I`StaticDescriptorRedefinitionError`)(\n -> >($I.id(\"StaticDescriptorRedefinitionError\"))(\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "  $I.annoteError<StaticDescriptorRedefinitionError>(\"StaticDescriptorRedefinitionError\", {\n ->   {\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        },
+        {
+          "change": "    description: \"Raised when schema statics would redefine a protected property with a different value.\",\n  })\n ->     description: \"Raised when schema statics would redefine a protected property with a different value.\",\n  }\n",
+          "reason": "Use the package composer and raise builder errors through the utilities package."
+        }
+      ]
     },
     {
       "path": "src/SchemaUtils/isCodecDataFirst.ts",
@@ -135,8 +295,30 @@
     {
       "path": "src/SchemaUtils/withKeyDefaults.ts",
       "sourceSha256": "43e13368d1e4e3b3acf09a23cab0100f0cbf6faa3c9e0884c2fdd0f7d76078a0",
-      "sha256": "43e13368d1e4e3b3acf09a23cab0100f0cbf6faa3c9e0884c2fdd0f7d76078a0",
-      "rewrites": []
+      "sha256": "2691c2ebf4be4369fd4f6339fd022d7c9b367bb23b50792d52774e159406b43b",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SchemaUtils/withKeyDefaults\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"BoolKeyDefaultFalse\", {\n ->   $I.annotate(\"BoolKeyDefaultFalse\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"BoolKeyDefaultTrue\", {\n ->   $I.annotate(\"BoolKeyDefaultTrue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ArrayKeyDefaultEmpty\", {\n ->     $I.annotate(\"ArrayKeyDefaultEmpty\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/SchemaUtils/withLiteralKitStatics.ts",
@@ -153,21 +335,45 @@
     {
       "path": "src/SchemaUtils/withStatics.ts",
       "sourceSha256": "8d3ed3ca46fc10a4d036a4585b054e51fdec38b38447a2ab74c35d7d682bc95b",
-      "sha256": "8d3ed3ca46fc10a4d036a4585b054e51fdec38b38447a2ab74c35d7d682bc95b",
-      "rewrites": []
-    },
-    {
-      "path": "src/internal/SchemaId.ts",
-      "sourceSha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
-      "sha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
-      "rewrites": []
+      "sha256": "9d07fd171a557dc538909b716b1d3557616f984bda6d69e3c95790d9fea5fbf0",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": " * import { $SchemaId } from \"@beep/identity/packages\"\n ->  * import * as Identity from \"@beep/identity/Identity\"\n",
+          "reason": "Show a package-local composer in the companion-statics example."
+        },
+        {
+          "change": " * const $I = $SchemaId.create(\"Docs\")\n ->  * const $I = Identity.make(\"@example/docs\")\n",
+          "reason": "Show a package-local composer in the companion-statics example."
+        },
+        {
+          "change": " *   $I.annoteSchema(\"MySchema\", {\n ->  *   $I.annotate(\"MySchema\", {\n",
+          "reason": "Show a package-local composer in the companion-statics example."
+        }
+      ]
     },
     {
       "path": "src/internal/email.ts",
       "sourceSha256": "9398b538bed18a93c6c47221ba0fb0cc9fee59c2ea88d3221713fa91a0d2d7b3",
-      "sha256": "c88ef53511b514fec488cc40b57855c3eeb9714b97c540882a4d9cdd2a95dc49",
+      "sha256": "8d9e92c3e47b26a9ca65542577bee8bd9bf54849f7da009dd79b2ba948d0810f",
       "rewrites": [],
       "patches": [
+        {
+          "change": "import { $SchemaId } from \"./SchemaId.ts\";\n -> import { $I } from \"./identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Email\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"EmailString\", {\n ->   $I.annotate(\"EmailString\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Email\", { description: \"RFC 5322 compliant email address\" })\n ->   $I.annotate(\"Email\", { description: \"RFC 5322 compliant email address\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
         {
           "change": "S.isPattern(emailRegex, { message: \"Invalid email format\" }) -> S.isPattern(emailRegex, { message: \"Invalid email format\", arbitraryConstraint: { patterns: [{ source: \"^[a-z]{1,32}@[a-z]{1,16}[.][a-z]{2,8}$\", flags: \"\" }] } })",
           "reason": "The email must be lowercase. Generating mixed-case addresses and filtering them exhausts Effect property tests. Generate lowercase addresses with bounded labels and apply the full email checks to each."
@@ -229,6 +435,7 @@
   ],
   "local": [
     "src/Wire.schema.ts",
+    "src/internal/identity.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",
     "test/support/fcRuns.ts"

@@ -10,9 +10,7 @@
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("Tool.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * One run of a tool: a program installed at the root (`node_modules/.bin/<tool>`), else one on the path (`bun`), with
@@ -20,7 +18,7 @@ const $I = $RepoCliId.create("Tool.schema")
  *
  * @category schemas
  */
-export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>($I`ToolRun`)(
+export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>($I.id("ToolRun"))(
   {
     tool: S.String.pipe(S.annotateKey({ description: "The program: installed at the root, else found on the path" })),
     args: S.Array(S.String).pipe(S.annotateKey({ description: "Its words, as the package.json line wrote them" })),
@@ -29,7 +27,7 @@ export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>
       S.annotateKey({ description: "Variables given beside the inherited environment" })
     )
   },
-  $I.annote("ToolRun", { description: "A tool a command runs, from a folder, its output the terminal's" })
+  { description: "A tool a command runs, from a folder, its output the terminal's" }
 ) {}
 /** The encoded value of `ToolRun`, written out. */
 export declare namespace ToolRun {
@@ -47,13 +45,13 @@ export declare namespace ToolRun {
  *
  * @category errors
  */
-export class ToolFailed extends S.TaggedError<ToolFailed, { readonly brand: unique symbol }>($I`ToolFailed`)(
+export class ToolFailed extends S.TaggedError<ToolFailed, { readonly brand: unique symbol }>($I.id("ToolFailed"))(
   "ToolFailed",
   {
     tool: S.String.pipe(S.annotateKey({ description: "The program that failed" })),
     code: S.Int.pipe(S.annotateKey({ description: "Its exit code" }))
   },
-  $I.annote("ToolFailed", { description: "A tool failed and said why: exit with its code" })
+  { description: "A tool failed and said why: exit with its code" }
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }

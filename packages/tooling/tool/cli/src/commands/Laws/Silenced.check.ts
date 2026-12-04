@@ -32,18 +32,15 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { ignore, ignoredLines, noCheck, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
 import type { Silencing } from "./internal/directives.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles } from "./internal/listed.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Silenced.rules")
 
 /** The folders the law reads, from the root, each with its closing slash. */
 export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
@@ -70,7 +67,7 @@ export const SilencedFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   }
 }).pipe(
-  $I.annoteSchema("SilencedFinding", {
+  $I.annotate("SilencedFinding", {
     description: "No comment turns a check off in code of ours, or a refusal and each place"
   })
 )

@@ -41,7 +41,7 @@ describe("what an HTTP status says", () => {
       yield* decoding.succeedEffect("TooMany")
       yield* decoding.succeedEffect("ServerFailed")
       yield* decoding.succeedEffect("Other")
-      yield* decoding.failEffect("server", "Expected @inventory/client/SayError/HttpStatusKind")
+      yield* decoding.failEffect("server", "Expected @inventory/client/HttpStatusKind")
       const encoding = asserts.encoding()
       yield* encoding.succeedEffect("ServerFailed")
     })

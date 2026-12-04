@@ -36,9 +36,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isTest } from "./idiomsCode.ts"
@@ -47,8 +47,6 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/waitsCode")
-
 /**
  * The kinds of place the law refuses: a real wait in a test (`Effect.sleep`), a real timer in a test (`setTimeout`),
  * and a read of the wall clock in source (`DateTime.nowUnsafe`).
@@ -56,7 +54,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/waitsCode")
  * @category schemas
  */
 export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
-  $I.annoteSchema("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
+  $I.annotate("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
 )
 
 /**

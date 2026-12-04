@@ -41,7 +41,7 @@ import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import { XlsxCodecOptions, XlsxFirstSheet, XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 import { XlsxRow, XlsxSheetInfo, XlsxSheetNameKey, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
-import { $XlsxId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { sheet, styles, workbook } from "./support/workbooks.ts"
 
 const runs = { arbitrary: { runs: 150 } }
@@ -357,7 +357,7 @@ describe("the codecs", () => {
         S.annotateKey({ description: "Whether the item is active, if recorded" })
       ),
       Counted: S.toType(XlsxDate).annotateKey({ description: "The date the item was counted" })
-    }).pipe($XlsxId.annoteSchema("TestItem", { description: "An inventory item under spreadsheet headings" }))
+    }).pipe($I.annotate("TestItem", { description: "An inventory item under spreadsheet headings" }))
   ) {}
 
   it.effect(

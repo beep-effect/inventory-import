@@ -13,13 +13,16 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import type { WordsShape } from "@beep/locale/Words"
+
+import { englishWords, rowReasons } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { fieldCodec } from "@inventory/form/Form.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
-import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
+import { $I } from "../internal/identity.ts"
 import { dimensionsCell } from "./CellDrafts.rules.ts"
 import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 
@@ -31,16 +34,18 @@ export const dimensionsText = (sizes: Dimensions): string =>
 const readingBoxes: DimensionsDraft.Encoded = { length: "1", width: "1", height: "1", unit: "cm" }
 
 /** The reader's sentence for the cell these boxes write, or none when it reads. */
-const sentenceOf = (boxes: DimensionsDraft.Encoded): O.Option<string> =>
-  Read.$match({ Ok: () => O.none<string>(), Bad: ({ reason }) => O.some(englishReason(reason)) })(
-    readDimensions(dimensionsCell(boxes))
-  )
+const sentenceOf =
+  (words: WordsShape) =>
+  (boxes: DimensionsDraft.Encoded): O.Option<string> =>
+    Read.$match({ Ok: () => O.none<string>(), Bad: ({ reason }) => O.some(words.say(reason, rowReasons)) })(
+      readDimensions(dimensionsCell(boxes))
+    )
 
 /** One measurement's box: read by `readDimensions` on the cell it writes, beside two boxes that read. */
-const measureBox = (key: "length" | "width" | "height") =>
+const measureBox = (words: WordsShape) => (key: "length" | "width" | "height") =>
   fieldCodec(S.Finite)({
     read: (text) =>
-      O.match(sentenceOf({ ...readingBoxes, [key]: text }), {
+      O.match(sentenceOf(words)({ ...readingBoxes, [key]: text }), {
         onSome: (sentence) => Result.fail(sentence),
         // The cell read, so the box held a number: the one the cell holds, as `numberOrText` wrote it (`Number` reads
         // past the spaces around it, as that trim does).
@@ -50,16 +55,24 @@ const measureBox = (key: "length" | "width" | "height") =>
   })
 
 /** The four boxes, each read into what the item stores. */
-export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
+const dimensionsBoxesFor = (words: WordsShape) =>
   S.Struct({
-    length: measureBox("length").annotateKey({ description: "The length as typed" }),
-    width: measureBox("width").annotateKey({ description: "The width as typed" }),
-    height: measureBox("height").annotateKey({ description: "The height as typed" }),
+    length: measureBox(words)("length").annotateKey({ description: "The length as typed" }),
+    width: measureBox(words)("width").annotateKey({ description: "The width as typed" }),
+    height: measureBox(words)("height").annotateKey({ description: "The height as typed" }),
     unit: Dimensions.fields.unit.pipe(
       S.annotateKey({ description: "The unit chosen, cm or in" }),
       S.withConstructorDefault(Effect.succeed("cm" as const))
     )
-  }).annotate({ description: "The dimensions popover's boxes, each read as the import reads the cell" })
+  })
+
+/** The dimensions popover's boxes, each read as the import reads the cell */
+export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
+  dimensionsBoxesFor(englishWords).pipe(
+    $I.annotate("DimensionsBoxes", {
+      description: "The dimensions popover's boxes, each read as the import reads the cell"
+    })
+  )
 ) {}
 
 /** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
@@ -73,8 +86,19 @@ export declare namespace DimensionsBoxes {
   }
 }
 
-/** The popover's boxes read into the item's dimensions, which the contract checks once more. */
-export const DimensionsForm = DimensionsBoxes.pipe(S.decodeTo(Dimensions))
+/**
+ * The popover's boxes read into an item's checked dimensions
+ *
+ * **Details**
+ *
+ * The contract checks the dimensions after the form decodes its boxes.
+ *
+ * @category models
+ */
+export const DimensionsForm = DimensionsBoxes.pipe(
+  S.decodeTo(Dimensions),
+  $I.annotate("DimensionsForm", { description: "The popover's boxes read into an item's checked dimensions" })
+)
 
 /** The item's dimensions the popover's boxes read into. */
 export type DimensionsForm = typeof DimensionsForm.Type
@@ -84,10 +108,18 @@ export declare namespace DimensionsForm {
   export type Encoded = DimensionsBoxes.Encoded
 }
 
-/** The dimensions popover's form: its submit gives the cell's JSON, which the popover's `save` writes. */
-export const dimensionsForm = catalogForms.make({
-  schema: DimensionsForm,
-  submit: dual(2, (sizes: DimensionsForm, _context: { readonly values: DimensionsForm.Encoded }) =>
-    Effect.succeed(dimensionsText(sizes))
-  )
-})
+/**
+ * The dimensions popover's form: its submit gives the cell's JSON, which the popover's `save` writes.
+ *
+ * @category constructors
+ */
+export const dimensionsFormFor = (words: WordsShape) =>
+  catalogFormsFor(words).make({
+    schema: dimensionsBoxesFor(words).pipe(S.decodeTo(Dimensions)),
+    submit: dual(2, (sizes: DimensionsForm, _context: { readonly values: DimensionsForm.Encoded }) =>
+      Effect.succeed(dimensionsText(sizes))
+    )
+  })
+
+/** The English form for editing a dimensions cell. */
+export const dimensionsForm = dimensionsFormFor(englishWords)

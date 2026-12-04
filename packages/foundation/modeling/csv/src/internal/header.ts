@@ -16,11 +16,10 @@ import * as S from "effect/Schema"
 
 import { CsvFatal, DuplicateHeader, EmptyHeader } from "../CsvDiagnostic.schema.ts"
 import type { CsvHeaderRow, CsvRecord } from "../CsvTable.schema.ts"
-import { $CsvId } from "./identity.ts"
+import { $I } from "./identity.ts"
 
-const $I = $CsvId.create("internal/header")
 /** A heading that can name a cell in the header view. */
-const Heading = S.NonEmptyString.pipe($I.annoteSchema("Heading", { description: "A nonempty CSV column heading" }))
+const Heading = S.NonEmptyString.pipe($I.annotate("Heading", { description: "A nonempty CSV column heading" }))
 const decodeHeading = S.decodeUnknownOption(Heading)
 
 const emptyCell = Effect.succeed("")
@@ -33,7 +32,7 @@ class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique s
       S.withConstructorDefault(emptyCell),
       S.withDecodingDefaultTypeKey(emptyCell)
     )
-  }).pipe($I.annoteSchema("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
+  }).pipe($I.annotate("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
 ) {}
 
 /** Schemas for heading validation and sparse written cells. */

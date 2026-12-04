@@ -1,6 +1,0 @@
-{
-  "apps/inventory/src/web/components/app/AppShell.component.tsx": 1,
-  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 1,
-  "apps/inventory/src/web/components/app/BrandMark.component.tsx": 1,
-  "apps/inventory/src/web/components/app/SignedIn.component.tsx": 1
-}

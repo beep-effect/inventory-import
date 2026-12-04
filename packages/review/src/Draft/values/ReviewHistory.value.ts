@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 import type * as Atom from "effect/reactivity/Atom"
 
+import { $I } from "../../internal/identity.ts"
 import type { HistoryPress } from "./HistoryStep.value.ts"
 import { HistoryStep } from "./HistoryStep.value.ts"
 
@@ -15,7 +16,7 @@ export class ReviewHistory extends S.Opaque<ReviewHistory, { readonly brand: uni
   S.Struct({
     undo: S.Array(HistoryStep).annotateKey({ description: "Steps that can be taken back" }),
     redo: S.Array(HistoryStep).annotateKey({ description: "Steps that can be brought back" })
-  }).annotate({ description: "The review's Undo and Redo offers" })
+  }).pipe($I.annotate("ReviewHistory", { description: "The review's Undo and Redo offers" }))
 ) {}
 
 export declare namespace ReviewHistory {

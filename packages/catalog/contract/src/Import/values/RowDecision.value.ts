@@ -18,6 +18,7 @@ import * as Tuple from "effect/Tuple"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { fields } from "../../values/Field.value.ts"
 import { RowPlace, RowPlaceKind, hasKeep } from "./RowPlace.value.ts"
 import { StoredChoice, StoredChoiceKind } from "./StoredChoice.value.ts"
@@ -107,11 +108,12 @@ export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly bran
       noEdits
     ),
     stored: storedFlag
-  }).annotate({
-    identifier: "RowDecision",
-    description:
-      "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
-  })
+  }).pipe(
+    $I.annotate("RowDecisionFlags", {
+      description:
+        "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
+    })
+  )
 ) {}
 /** A row's flags as they are written and sent: only the flags that say something. */
 export declare namespace RowDecisionFlags {
@@ -197,11 +199,17 @@ class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: uniq
     accepted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     reverted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     edits: editsByField.pipe(S.withConstructorDefault(Effect.succeed({})))
-  }).check(
-    S.makeFilter((parts) => A.isReadonlyArrayEmpty(A.intersection(parts.accepted, parts.reverted)), {
-      expected: "a decision with no field both accepted and undone"
-    })
-  )
+  })
+    .check(
+      S.makeFilter((parts) => A.isReadonlyArrayEmpty(A.intersection(parts.accepted, parts.reverted)), {
+        expected: "a decision with no field both accepted and undone"
+      })
+    )
+    .pipe(
+      $I.annotate("RowDecisionParts", {
+        description: "The parts of a row decision, with no field both accepted and undone."
+      })
+    )
 ) {}
 
 // What a generated decision is drawn from: its parts, with no check that a field is not both accepted and undone. The
@@ -209,7 +217,13 @@ class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: uniq
 // of fields drawn on their own often share one, and a save holds up to 50 decisions for each row that waited, so a
 // save drawn under the check alone was thrown away often enough to give up.
 class DrawnDecision extends S.Opaque<DrawnDecision, { readonly brand: unique symbol }>()(
-  S.Struct({ place: RowPlace, stored: StoredChoice, accepted: fieldList, reverted: fieldList, edits: editsByField })
+  S.Struct({
+    place: RowPlace,
+    stored: StoredChoice,
+    accepted: fieldList,
+    reverted: fieldList,
+    edits: editsByField
+  }).pipe($I.annotate("DrawnDecision", { description: "The inputs used to generate the parts of a row decision." }))
 ) {}
 
 // A decision's parts, read and checked by the parts' own schema, once: the declaration is there for what it generates.
@@ -219,9 +233,9 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
   ([parts]) => {
     const decodeParts = SchemaParser.decodeUnknownEffect(parts)
     return (input, _ast, options) => decodeParts(input, options)
-  },
-  {
-    identifier: "DecisionParts",
+  }
+).pipe(
+  $I.annotate("DecisionParts", {
     description: "A decision's parts, no field both accepted and undone",
     toEquivalence: ([parts]) => parts,
     toCodecArbitrary: () =>
@@ -232,13 +246,16 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
         ),
         encode: SchemaGetter.forbiddenEncoding
       })
-  }
+  })
 )
 
 /**
  * What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the
- * proposals accepted or undone by field, and the values typed by field. Stored and sent as the flags a draft has
- * always held (`RowDecisionFlags`), so a decision saved by an older build still reads.
+ * proposals accepted or undone by field, and the values typed by field.
+ *
+ * **Details**
+ *
+ * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
  */
 export const RowDecision = RowDecisionFlags.pipe(
   S.decodeTo(
@@ -247,7 +264,11 @@ export const RowDecision = RowDecisionFlags.pipe(
       decode: (flags): S.Struct.Encoded<typeof RowDecisionParts.fields> => partsOfFlags(flags),
       encode: flagsOf
     })
-  )
+  ),
+  $I.annotate("RowDecision", {
+    description:
+      "What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the proposals accepted or undone by field, and the values typed by field."
+  })
 )
 /** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type

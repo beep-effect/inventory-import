@@ -29,6 +29,7 @@ import {
   lawPackage,
   lawsOf
 } from "../../Turbo.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
@@ -77,7 +78,7 @@ class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol 
       S.annotateKey({ description: "The tasks, a root task as //#name, a package's as name#task" }),
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
-  }).annotate({ description: "The inputs each task of a turbo.json names" })
+  }).pipe($I.annotate("TurboInputs", { description: "The inputs each task of a turbo.json names" }))
 ) {}
 
 /** An input a task reads from the repository's root, and the task. */

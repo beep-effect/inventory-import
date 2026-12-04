@@ -35,6 +35,7 @@ import * as Base64 from "effect/encoding/Base64"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { docsPath } from "../api/v1/Api.contract.ts"
+import { $I } from "../internal/identity.ts"
 
 const headers: ReadonlyArray<readonly [string, string]> = [
   ["Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"],
@@ -89,10 +90,13 @@ const sha256Base64 = Effect.fnUntraced(function* (text: string): Effect.fn.Retur
 const inlineScripts = /<script>([\s\S]*?)<\/script>/g
 
 /** The API reference page could not be read to hash its scripts: its body failed as it was read. */
-export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>()(
+export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>(
+  $I.id("UnreadablePage")
+)(
   "UnreadablePage",
   // Server-side only: logged, never in a response, so its stack is kept.
-  { cause: S.Defect({ includeStack: true }) }
+  { cause: S.Defect({ includeStack: true }) },
+  { description: "The API reference page could not be read to hash its scripts: its body failed as it was read." }
 ) {}
 
 /** The encoded form of `UnreadablePage`. */
@@ -156,6 +160,10 @@ export const unsecuredAnswer = (): Response => secure(new Response(null, { statu
 const redirectBase = "https://this.invalid"
 
 /**
+ * A return target that resolves to a path on this site.
+ *
+ * **Details**
+ *
  * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
  * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
  */
@@ -176,7 +184,8 @@ export const SafeRedirectPath = S.String.check(
       )
     ),
     encode: SchemaGetter.passthrough()
-  })
+  }),
+  $I.annotate("SafeRedirectPath", { description: "A return target that resolves to a path on this site." })
 )
 
 /** The path {@link SafeRedirectPath} keeps. */

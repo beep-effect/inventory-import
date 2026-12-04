@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
+import { $I } from "../../internal/identity.ts"
 import { ConfirmPhase } from "./ConfirmPhase.value.ts"
 import { Flight } from "./Flight.value.ts"
 import { HeldBack } from "./HeldBack.value.ts"
@@ -149,7 +150,7 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
     sentBefore: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
       S.withConstructorDefault(Effect.succeed({}))
     )
-  }).annotate({ description: "The catalog review draft on one screen" })
+  }).pipe($I.annotate("State", { description: "The catalog review draft on one screen" }))
 ) {}
 export declare namespace State {
   /**

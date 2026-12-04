@@ -23,12 +23,10 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { readRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("AuditTrailStore")
 
 /** A historical literal line or a recorded fact, with its original actor and time. */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
@@ -36,7 +34,7 @@ export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: u
     ...Struct.omit(Activity.fields, ["actionLabel"]),
     fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
   }).pipe(
-    $I.annoteSchema("StoredActivity", {
+    $I.annotate("StoredActivity", {
       description: "The columns of an Activity line before wording it for the reader"
     })
   )
@@ -61,7 +59,7 @@ export declare namespace StoredActivity {
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
   S.Struct({
     n: S.Natural.pipe(S.annotateKey({ description: "The number of audit lines returned by COUNT(*)" }))
-  }).pipe($I.annoteSchema("ActivityCount", { description: "The total number of audit lines in one organization" }))
+  }).pipe($I.annotate("ActivityCount", { description: "The total number of audit lines in one organization" }))
 ) {}
 
 /**
@@ -75,11 +73,12 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     const sql = yield* SqlClient.SqlClient
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
-      Result: StoredActivity,
+      Result: S.Unknown,
       execute: (organizationId) =>
         sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt, fact FROM activity
           WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
     })
+    const decodeActivity = S.decodeUnknownEffect(S.Array(StoredActivity))
     const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
@@ -90,7 +89,14 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
       query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
-      const rows = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const recorded = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const rows = yield* decodeActivity(recorded).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.logWarning("Activities.recent: stored records could not be read").pipe(
+            Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
+          )
+        )
+      )
       const render = sayActivity(words)
       return A.map(rows, ({ fact, ...row }) =>
         Activity.make(

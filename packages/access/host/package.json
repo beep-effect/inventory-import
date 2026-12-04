@@ -56,7 +56,6 @@
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",

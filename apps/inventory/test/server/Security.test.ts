@@ -9,12 +9,12 @@ import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { Issue } from "@beep/locale/Issue"
+import { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
@@ -391,6 +391,18 @@ layer(App)("the API over HTTP", (it) => {
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
       expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
+      expect(spec.components.schemas["LeadDaysCount"]).toMatchObject({
+        description: "Days from order to delivery; null when not given",
+        examples: [54]
+      })
+      expect(spec.components.schemas["ReorderAtCount"]).toMatchObject({
+        description: "The stock level to reorder at; null for none",
+        examples: [402]
+      })
+      expect(spec.components.schemas["NewSavedDecisions"]).toMatchObject({
+        description: "Decisions that are new or different, by row id (`row-7`)",
+        examples: [{ "row-55": { accepted: ["unitCost"] }, "row-142": { edits: { name: "Steel Tube 1in" } } }]
+      })
       expect(R.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
       const operations = A.flatMap(R.values(spec.paths), (item) => R.toEntries(item))
       for (const [, operation] of operations) {

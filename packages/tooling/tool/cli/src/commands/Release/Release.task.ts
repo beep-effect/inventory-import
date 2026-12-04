@@ -33,7 +33,6 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -42,6 +41,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Compared } from "./ReleaseVersion.rules.ts"
 import type { Version } from "./ReleaseVersion.rules.ts"
 import {
@@ -67,8 +67,6 @@ import {
 // What the test and the command import from this path, which keeps serving them.
 export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
 
-const $I = $RepoCliId.create("commands/Release/Release.rules")
-
 /**
  * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
  *
@@ -77,7 +75,7 @@ const $I = $RepoCliId.create("commands/Release/Release.rules")
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
-).pipe($I.annoteSchema("CommitSha", { description: "A commit's full hash" }))
+).pipe($I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }))
 
 /** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
@@ -98,7 +96,7 @@ const originMain = "refs/remotes/origin/main"
  */
 // literal-case: typed on the command line (`beep release cut <kind>`)
 export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
-  $I.annoteSchema("ReleaseKind", { description: "Which part of the version a release moves" })
+  $I.annotate("ReleaseKind", { description: "Which part of the version a release moves" })
 )
 
 /**
@@ -188,7 +186,7 @@ export const ReleaseFinding = S.TaggedUnion({
     step: S.String.pipe(S.annotateKey({ description: "What git was asked to do" })),
     said: S.String.pipe(S.annotateKey({ description: "What git said" }))
   }
-}).pipe($I.annoteSchema("ReleaseFinding", { description: "The release made, or why none was" }))
+}).pipe($I.annotate("ReleaseFinding", { description: "The release made, or why none was" }))
 
 /**
  * The decoded value of `ReleaseFinding`.
@@ -399,7 +397,7 @@ export interface ReleaseCheckShape {
 }
 
 /** The check a release must pass on its source commit before anything is written. */
-export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I`ReleaseCheck`) {
+export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I.id("ReleaseCheck")) {
   /** Runs the full check from the repository root with both streams attached to the terminal. */
   static readonly layer = Layer.effect(
     ReleaseCheck,
@@ -429,11 +427,11 @@ export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShap
  * @category errors
  */
 export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly brand: unique symbol }>(
-  $I`ReleaseStopped`
+  $I.id("ReleaseStopped")
 )(
   "ReleaseStopped",
   { finding: ReleaseFinding.pipe(S.annotateKey({ description: "Why the release stopped" })) },
-  $I.annoteError<ReleaseStopped>("ReleaseStopped", { description: "A release that a guard stopped" })
+  { description: "A release that a guard stopped" }
 ) {}
 /** `ReleaseStopped` on the wire. */
 export declare namespace ReleaseStopped {
@@ -873,7 +871,7 @@ export const TagFinding = S.TaggedUnion({
     tag: S.String.pipe(S.annotateKey({ description: "The tag" })),
     said: S.String.pipe(S.annotateKey({ description: "What git was asked and what it said" }))
   }
-}).pipe($I.annoteSchema("TagFinding", { description: "Whether a tag may deploy production" }))
+}).pipe($I.annotate("TagFinding", { description: "Whether a tag may deploy production" }))
 
 /**
  * The decoded value of `TagFinding`.

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
@@ -27,7 +28,7 @@ export class Event extends Domain.Event(
     plan: S.String.annotateKey({ description: "The command id under which the confirm plan was staged" }),
     ...ItemWriteTotals.fields
   },
-  { description: "The items for the import's confirmed plan were written" }
+  $I.named("ItemsWritten", { description: "The items for the import's confirmed plan were written" })
 ) {}
 
 export declare namespace Event {

@@ -46,8 +46,8 @@ import {
   saveEditorOf,
   saveOutOf
 } from "@inventory/catalog-web/Items/ItemEditor.atoms"
+import * as ItemEditorState from "@inventory/catalog-web/Items/ItemEditor.state"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
-import { EditorState } from "@inventory/catalog-web/Items/values/EditorState.value"
 import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { noProblems } from "@inventory/form/values/Problems.value"
@@ -196,7 +196,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
 /** Opens the same form and connects the same submit and editor atoms as the dialog. */
 const openForm = (registry: AtomRegistry.AtomRegistry) => {
   const editor = registry.get(itemEditorOf(itemId))
-  assertTrue(EditorState.guards.Open(editor))
+  assertTrue(ItemEditorState.State.guards.Open(editor))
   const form = new FormApi({
     ...itemEditForm.options(editor.initial),
     ...itemEditForm.saving((submission) =>
@@ -222,7 +222,7 @@ const afterIdle = libraryTimePasses("80 millis")
 it.effect(
   "keeps the item save identifier and both encoded form snapshots",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("ItemSave")
+    expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("@inventory/catalog-web/ItemSave")
     const encoded = yield* S.encodeEffect(ItemSave)(save)
     expect(encoded).toEqual({
       base: yield* S.encodeEffect(StoredItem)(item),
@@ -259,7 +259,7 @@ describe("Save, Edit again, then Save", () => {
       yield* pending
       expect(registry.get(saveOutOf(itemId))).toBe(true)
       expect(shown()).toMatchObject({ value: { name: typed.name, revision: 3 } })
-      expect(EditorState.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
+      expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
 
       yield* Deferred.fail(
         out(),
@@ -302,7 +302,7 @@ describe("Save, Edit again, then Save", () => {
       yield* answered
       expect(registry.get(saveOutOf(itemId))).toBe(false)
       expect(shown()).toEqual(server.pipe(MutableRef.get, O.some))
-      expect(EditorState.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
+      expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
       // Each Save went as the browser keeps it when the page is left: one pressed just before leaving still lands.
       expect(keptAlive).toEqual([true, true])
     })
@@ -389,7 +389,7 @@ describe("a save of an item whose row has left the screen", () => {
       // And the editor is open on what they typed, for as long as it takes the row to be drawn.
       yield* afterIdle
       const editor = t.registry.get(itemEditorOf(itemId))
-      assertTrue(EditorState.guards.Open(editor))
+      assertTrue(ItemEditorState.State.guards.Open(editor))
       expect(editor.initial).toEqual(typed)
       expect(editor.base).toEqual(item)
     })
@@ -434,7 +434,7 @@ describe("a save of an item whose row has left the screen", () => {
       page.drawn = false
       expect(page.went).toEqual([])
       const editor = registry.get(itemEditorOf(itemId))
-      assertTrue(EditorState.guards.Open(editor))
+      assertTrue(ItemEditorState.State.guards.Open(editor))
       expect(editor.base).toEqual(theirs)
       expect(editor.opened).toEqual({ ...opened, quantityOnHand: "501" })
       expect(editor.notice).toEqual(
@@ -457,7 +457,7 @@ describe("a save of an item whose row has left the screen", () => {
       )
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
-      expect(EditorState.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
+      expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
     })
   )
 })
@@ -538,15 +538,17 @@ describe("an item edited again after its save has answered, before the table is 
       // The person opens the editor from that row, as the pencil does, and saves again on the editor's base.
       registry.set(
         itemEditorOf(itemId),
-        EditorState.cases.Open.make({
-          base: rowShown(),
-          opened,
-          initial: typed,
-          problems: noProblems,
-          notice: O.none()
+        ItemEditorState.Message.cases.Reopened.make({
+          editor: ItemEditorState.State.cases.Open.make({
+            base: rowShown(),
+            opened,
+            initial: typed,
+            problems: noProblems,
+            notice: O.none()
+          })
         })
       )
-      const base = yield* EditorState.match(registry.get(itemEditorOf(itemId)), {
+      const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(itemId)), {
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
@@ -602,34 +604,37 @@ describe("an open editor and the server's answers to the item saves", () => {
       registry.mount(itemEditorOf(itemId))
       registry.set(editItemOf(itemId), save)
       yield* settle
-      const editor = EditorState.cases.Open.make({
+      const editor = ItemEditorState.State.cases.Open.make({
         base: item,
         opened,
         initial: typed,
         problems: noProblems,
         notice: O.none()
       })
-      registry.set(itemEditorOf(itemId), editor)
+      registry.set(itemEditorOf(itemId), ItemEditorState.Message.cases.Reopened.make({ editor }))
       // Dana's save answered at revision 4: her editor opened on the row's revision 3 is on 4.
       expect(
         O.map(
-          O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditorOf(itemId))),
+          O.liftPredicate(ItemEditorState.State.guards.Open)(registry.get(itemEditorOf(itemId))),
           (editor) => editor.base.revision
         )
       ).toEqual(O.some(4))
       // The same member, as the session answers when it is asked again: everything stays.
       registry.set(who, member("mem_dana", "org_prairie"))
       expect(
-        O.map(O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditorOf(itemId))), (editor) => editor.initial)
+        O.map(
+          O.liftPredicate(ItemEditorState.State.guards.Open)(registry.get(itemEditorOf(itemId))),
+          (editor) => editor.initial
+        )
       ).toEqual(O.some(typed))
       // She switches to her other organization: no editor is open there, and nothing is typed in one.
       registry.set(who, member("mem_dana_northline", "org_northline"))
-      expect(registry.get(itemEditorOf(itemId))).toEqual(EditorState.cases.Closed.make({}))
+      expect(registry.get(itemEditorOf(itemId))).toEqual(ItemEditorState.State.cases.Closed.make({}))
       // Opened anew on the row's revision 3: the answer of the other organization's save is not taken for its base.
-      registry.set(itemEditorOf(itemId), editor)
+      registry.set(itemEditorOf(itemId), ItemEditorState.Message.cases.Reopened.make({ editor }))
       expect(
         O.map(
-          O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditorOf(itemId))),
+          O.liftPredicate(ItemEditorState.State.guards.Open)(registry.get(itemEditorOf(itemId))),
           (editor) => editor.base.revision
         )
       ).toEqual(O.some(3))
@@ -686,7 +691,7 @@ describe("an open editor and the server's answers to the item saves", () => {
       page.went.length = 0
       again.value()
       expect([
-        EditorState.guards.Open(registry.get(itemEditorOf(itemId))),
+        ItemEditorState.State.guards.Open(registry.get(itemEditorOf(itemId))),
         page.went,
         page.toasts[page.toasts.length - 1]?.title
       ]).toEqual([false, [], "Hex bolt M6 is not in this organization"])
@@ -736,18 +741,20 @@ describe("the answer of an item's last save", () => {
       registry.mount(itemEditorOf(itemId))
       registry.set(
         itemEditorOf(itemId),
-        EditorState.cases.Open.make({
-          base: item,
-          opened,
-          initial: typed,
-          problems: noProblems,
-          notice: O.none()
+        ItemEditorState.Message.cases.Reopened.make({
+          editor: ItemEditorState.State.cases.Open.make({
+            base: item,
+            opened,
+            initial: typed,
+            problems: noProblems,
+            notice: O.none()
+          })
         })
       )
       // Nothing of Prairie waited in memory while she was in Northline: the editor opens on the row's revision.
       expect(
         O.map(
-          O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditorOf(itemId))),
+          O.liftPredicate(ItemEditorState.State.guards.Open)(registry.get(itemEditorOf(itemId))),
           (editor) => editor.base.revision
         )
       ).toEqual(O.some(3))

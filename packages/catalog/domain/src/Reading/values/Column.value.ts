@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * A column of the table: where it is in the file, its header as found, and a unique label.
  *
@@ -27,9 +29,11 @@ export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>(
         "A name to show: the header trimmed, 'Column D' when it is empty, and 'Quantity (column E)' for the second of " +
         "two columns with the same name. Unique within the table."
     })
-  }).annotate({
-    description: "A column of the table: where it is in the file, its header as found, and a unique label."
-  })
+  }).pipe(
+    $I.annotate("Column", {
+      description: "A column of the table: where it is in the file, its header as found, and a unique label."
+    })
+  )
 ) {}
 export declare namespace Column {
   /**

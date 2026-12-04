@@ -23,9 +23,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { $AccessHostId } from "./internal/identity.ts"
-
-const $I = $AccessHostId.create("TestAccounts")
+import { $I } from "./internal/identity.ts"
 
 /** The one password of every test account. Written in README.md; it opens nothing outside a local database. */
 export const testAccountPassword = "local-test-password"
@@ -42,7 +40,7 @@ export const MembershipAction = S.TaggedUnion({
     ...membershipKeys,
     role: Role.pipe(S.annotateKey({ description: "The new member's role" }))
   }
-}).pipe($I.annoteSchema("MembershipAction", { description: "Link a seeded member or create one with a role" }))
+}).pipe($I.annotate("MembershipAction", { description: "Link a seeded member or create one with a role" }))
 
 /** A decoded membership action. */
 export type MembershipAction = typeof MembershipAction.Type
@@ -77,7 +75,7 @@ export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonl
       S.annotateKey({ description: "The new member's role, or null to link an existing member" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
+  }).pipe($I.annotate("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
 ) {}
 
 /** The CLI membership row before its nullable role is decoded. */
@@ -107,7 +105,7 @@ export const SeededMembership = SeededMembershipRow.pipe(
       })
     })
   ),
-  $I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" })
+  $I.annotate("SeededMembership", { description: "A membership linked or created by the account seed" })
 )
 
 /** The membership action decoded from a CLI row. */
@@ -125,7 +123,7 @@ export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: uni
     name: DisplayName.pipe(S.annotateKey({ description: "The account holder's display name" })),
     email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
     memberships: S.Array(SeededMembership).pipe(S.annotateKey({ description: "The organizations the account joins" }))
-  }).pipe($I.annoteSchema("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
+  }).pipe($I.annotate("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
 ) {}
 
 /** The account record with its CLI membership rows. */
@@ -140,7 +138,7 @@ export declare namespace SeededAccount {
 
 /** The local seed in sign-in order. */
 export const SeedList = S.Array(SeededAccount).pipe(
-  $I.annoteSchema("SeedList", { description: "The local test accounts in sign-in order" })
+  $I.annotate("SeedList", { description: "The local test accounts in sign-in order" })
 )
 
 /** The decoded local account seed. */

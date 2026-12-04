@@ -8,14 +8,12 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-const $I = $ReviewId.create("internal/CountStart")
-
+import { $I } from "../../internal/identity.ts"
 /** A count starts at zero before its first member is counted. */
 export class CountStart extends S.Opaque<CountStart, { readonly brand: unique symbol }>()(
   S.Struct({
     value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
-  }).pipe($I.annoteSchema("CountStart", { description: "A count before any member" }))
+  }).pipe($I.annotate("CountStart", { description: "A count before any member" }))
 ) {}
 /** `CountStart` as it is encoded. */
 export declare namespace CountStart {

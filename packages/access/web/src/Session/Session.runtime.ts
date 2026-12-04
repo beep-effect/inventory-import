@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -16,6 +17,7 @@ import * as HttpClientError from "effect/http/HttpClientError"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { Shipped } from "@beep/locale/LocaleTag"
+import { timeZoneHeader } from "@beep/locale/ReaderRequest"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -24,10 +26,8 @@ import { forgetEarly } from "@inventory/client/Early.browser"
 import { request } from "@inventory/client/Http.browser"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { rememberSignedIn, takeEnded, wasSignedIn } from "./Session.browser.ts"
-
-const $I = $AccessWebId.create("Session")
 
 let decoder: O.Option<Fiber.Fiber<typeof import("./SessionDecode.rules.ts"), SessionFailure>> = O.none()
 
@@ -78,11 +78,9 @@ export const configureSession = (options: SessionSetup): void => {
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
  */
-export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>()(
-  "SessionUnreadable",
-  {},
-  $I.annote("SessionUnreadable", { description: "The session answer could not be read." })
-) {}
+export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
+  $I.id("SessionUnreadable")
+)("SessionUnreadable", {}, { description: "The session answer could not be read." }) {}
 /** `SessionUnreadable` encoded. */
 export declare namespace SessionUnreadable {
   export interface Encoded {
@@ -151,7 +149,9 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
  * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
  * only.
  */
-export const askSession = (received: (language: Shipped) => void): Effect.Effect<SessionState, SessionFailure> =>
+export const askSession = (
+  received: (language: Shipped, zone: O.Option<DateTime.TimeZone.Named>) => void
+): Effect.Effect<SessionState, SessionFailure> =>
   Effect.suspend(() => {
     const reader = startDecoder()
     // Match the HTML fetch preload, including same-origin credentials and no application headers.
@@ -159,7 +159,8 @@ export const askSession = (received: (language: Shipped) => void): Effect.Effect
       Effect.flatMap((response) => {
         if (response.ok) {
           const language = S.decodeUnknownOption(Shipped)(response.headers.get("content-language"))
-          O.map(language, received)
+          const zone = S.decodeUnknownOption(S.TimeZoneNamedFromString)(response.headers.get(timeZoneHeader))
+          O.map(language, (tag) => received(tag, zone))
           return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })
         }
         const cancel = O.match(O.fromNullOr(response.body), {

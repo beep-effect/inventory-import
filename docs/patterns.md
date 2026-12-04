@@ -62,7 +62,7 @@ const load = Effect.fn("Items.load")(function* (actor: Member, codes: ReadonlyAr
 ```
 
 Put the `Activity` row in the same batch, so the audit trail cannot disagree with the data. When the rows have no
-natural key, the request does: the browser makes one id per Confirm (`newRequestId()` in `src/web/lib/Api.runtime.ts`), and
+natural key, the request does: the browser makes one id per Confirm (`newRequestId()` in `src/web/Runtime/Api.runtime.ts`), and
 each row's key is that id and its line number. Every statement goes through a Schema both ways: `D1.statement`,
 run with `run` or `batch` of the `D1` service (`@beep/d1/D1`), for a write; `SqlSchema` for a read.
 
@@ -276,7 +276,7 @@ ConfigProvider the Worker builds from its `env` (`worker.main.ts`). Nothing else
 - **A feature that needs a key is off without one, and says why**: `AiStatus.reason` is the model's example. A bad
   value stops the app with an error naming the variable and its valid values.
 - **Tests set settings the Worker's way**: `settingsLayer({ ... })` in `test/server/support/app.ts`.
-- **The browser reads only public `VITE_*` flags**, in one place: `publicSettings` in `src/web/lib/Settings.config.ts`.
+- **The browser reads only public `VITE_*` flags**, in one place: `publicSettings` in `src/web/Runtime/Settings.config.ts`.
   Vite compiles them into the bundle, so they are never secret.
 
 ## 10. Problems in a person's data: returned as data, all at once
@@ -376,7 +376,6 @@ and `Schema.annotateKey({ description })` on a field: write them for the person 
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
 transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
 
-A package not yet swept still uses the old composer.
 
 - **Every endpoint** has an `OpenApi.Summary` and an `OpenApi.Description`: what it does, what is safe to send
   again, what answers 200 with a problem as data, and the role a write needs ("Needs the editor role"). Every group

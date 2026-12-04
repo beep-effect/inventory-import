@@ -12,6 +12,8 @@
     "./English": "./src/English.ts",
     "./Issue": "./src/Issue.schema.ts",
     "./IssueWords": "./src/IssueWords.ts",
+    "./RequestValidation": "./src/RequestValidation.ts",
+    "./RequestValidationLayer": "./src/RequestValidationLayer.ts",
     "./Reader": "./src/Reader.schema.ts",
     "./ReaderRequest": "./src/ReaderRequest.ts",
     "./Entry": "./src/Entry.schema.ts",
@@ -40,7 +42,6 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@noble/hashes": "2.4.0",
     "effect": "catalog:",

@@ -1,16 +1,19 @@
 /**
- * The review step while its code or its rows are on their way, in the review's own bands. It imports the kit alone,
- * so the shell can show it before any review code loads.
+ * The review step while its code or its rows are on their way, in the review's own bands. The shell can show it
+ * before the review's rows, grid and decision logic load.
  *
  * @packageDocumentation
  */
 
 import { useAtomValue } from "@effect/atom-react"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { TableSkeletonGrid } from "@inventory/ui/TableSkeleton.component"
 import { loadingColumns } from "@inventory/ui/TableSkeleton.rules"
 import { Skeleton } from "@inventory/ui/components/skeleton"
+
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /** What `ReviewStepSkeleton` takes: the review's title when the page knows it. */
 export type ReviewStepSkeletonProps = { readonly title?: string }
@@ -21,6 +24,8 @@ export type ReviewStepSkeletonProps = { readonly title?: string }
  */
 export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
   const narrow = useAtomValue(isNarrow)
+  const say = useAtomValue(readerWording).say(reviewScreen)
+  const c = ReviewScreen.cases
   const gutter = "px-4 sm:px-9"
   const title =
     props.title === undefined ? (
@@ -29,7 +34,7 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
       <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{props.title}</h1>
     )
   return (
-    <section aria-busy="true" aria-label="The review, loading" className="flex h-full min-h-0 flex-col">
+    <section aria-busy="true" aria-label={say(c.ReviewLoading.make({}))} className="flex h-full min-h-0 flex-col">
       <div className={`flex h-12 flex-none items-center gap-3 ${gutter}`}>
         {title}
         <span className="flex-1" />
@@ -64,7 +69,12 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
             <span className="flex-1" />
             <Skeleton className="h-8 w-32" />
           </div>
-          <TableSkeletonGrid caption="Rows of the file" columns={loadingColumns(10)} rows={20} />
+          <TableSkeletonGrid
+            caption={say(c.RowsOfFile.make({}))}
+            loadingLabel={say(c.RowsOfFileLoading.make({}))}
+            columns={loadingColumns(10)}
+            rows={20}
+          />
         </>
       )}
       <div className={`flex h-16 flex-none items-center gap-2 ${gutter}`}>

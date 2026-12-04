@@ -15,12 +15,10 @@ import type * as HashSet from "effect/HashSet"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { LinkField } from "./DocumentType.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Corpus.schema")
 
 /**
  * A path from the repository's root: never empty, the root itself written `.`.
@@ -28,7 +26,7 @@ const $I = $RepoCliId.create("commands/Docs/Corpus.schema")
  * @category schemas
  */
 export const RootPath = S.NonEmptyString.pipe(
-  $I.annoteSchema("RootPath", { description: "A path from the repository's root, the root itself written ." })
+  $I.annotate("RootPath", { description: "A path from the repository's root, the root itself written ." })
 )
 
 /** The decoded value of `RootPath`. */
@@ -45,7 +43,7 @@ export declare namespace RootPath {
  * @category schemas
  */
 export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-  $I.annoteSchema("FileLine", { description: "A line of a file, counted from 1 at its top" })
+  $I.annotate("FileLine", { description: "A line of a file, counted from 1 at its top" })
 )
 
 /** The decoded value of `FileLine`. */
@@ -70,7 +68,7 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  */
 // literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
-  $I.annoteSchema("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
+  $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
 )
 
 /** The decoded value of `CorpusFolder`. */
@@ -87,7 +85,7 @@ export declare namespace CorpusFolder {
  * @category schemas
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
-  $I.annoteSchema("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
+  $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
 )
 
 /** The decoded value of `FrontmatterHolds`. */
@@ -128,7 +126,7 @@ export const Frontmatter = S.TaggedUnion({
       S.annotateKey({ description: "Why the block is no YAML mapping: the parser's words, or a key that is not text" })
     )
   }
-}).pipe($I.annoteSchema("Frontmatter", { description: "A document's frontmatter as YAML reads it" }))
+}).pipe($I.annotate("CorpusFrontmatter", { description: "A document's frontmatter as YAML reads it" }))
 
 /** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
@@ -180,7 +178,7 @@ export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
     text: S.String.pipe(
       S.annotateKey({ description: "The text after the frontmatter, the whole file when it has none" })
     )
-  }).pipe($I.annoteSchema("Body", { description: "A document's text after its frontmatter, and where it starts" }))
+  }).pipe($I.annotate("Body", { description: "A document's text after its frontmatter, and where it starts" }))
 ) {}
 
 /** The encoded value of `Body`, written out. */
@@ -201,7 +199,7 @@ export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique 
   S.Struct({
     line: lineKey,
     destination: S.String.pipe(S.annotateKey({ description: "The destination as written, escapes undone" }))
-  }).pipe($I.annoteSchema("WrittenLink", { description: "A link's destination as the body writes it" }))
+  }).pipe($I.annotate("WrittenLink", { description: "A link's destination as the body writes it" }))
 ) {}
 
 /** The encoded value of `WrittenLink`, written out. */
@@ -226,7 +224,7 @@ export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: u
       S.annotateKey({ description: "How many # open it, from 1 to 6" })
     ),
     text: S.String.pipe(S.annotateKey({ description: "Its words, trimmed, a closing run of # taken off" }))
-  }).pipe($I.annoteSchema("WrittenHeading", { description: "A heading of a body, outside code" }))
+  }).pipe($I.annotate("WrittenHeading", { description: "A heading of a body, outside code" }))
 ) {}
 
 /** The encoded value of `WrittenHeading`, written out. */
@@ -250,7 +248,7 @@ export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol
     headings: S.Array(WrittenHeading).pipe(
       S.annotateKey({ description: "Its headings outside code, a quote and a list item, in the order written" })
     )
-  }).pipe($I.annoteSchema("ReadBody", { description: "The links and the headings a body writes outside code" }))
+  }).pipe($I.annotate("ReadBody", { description: "The links and the headings a body writes outside code" }))
 ) {}
 
 /** The encoded value of `ReadBody`, written out. */
@@ -273,7 +271,7 @@ export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique sy
       S.annotateKey({ description: "Every file and every folder above one, from the root" })
     ),
     documents: S.HashSet(RootPath).pipe(S.annotateKey({ description: "The documents of the corpus, from the root" }))
-  }).pipe($I.annoteSchema("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
+  }).pipe($I.annotate("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
 ) {}
 
 /** The encoded value of `KnownPaths`, written out. */
@@ -310,7 +308,7 @@ export const LinkTarget = S.TaggedUnion({
   External: {
     url: S.NonEmptyString.pipe(S.annotateKey({ description: "The address, with its scheme" }))
   }
-}).pipe($I.annoteSchema("LinkTarget", { description: "What a link points at, resolved" }))
+}).pipe($I.annotate("LinkTarget", { description: "What a link points at, resolved" }))
 
 /** The decoded value of `LinkTarget`. */
 export type LinkTarget = typeof LinkTarget.Type
@@ -365,7 +363,7 @@ export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol
       })
     ),
     target: LinkTarget.pipe(S.annotateKey({ description: "What it points at, resolved against its file" }))
-  }).pipe($I.annoteSchema("BodyLink", { description: "A link of a document's body, resolved" }))
+  }).pipe($I.annotate("BodyLink", { description: "A link of a document's body, resolved" }))
 ) {}
 
 /** The encoded value of `BodyLink`, written out. */
@@ -398,7 +396,7 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
     headings: S.Array(WrittenHeading).pipe(
       S.annotateKey({ description: "The headings of its body, outside code, in the order written" })
     )
-  }).pipe($I.annoteSchema("Document", { description: "One document of the corpus, read" }))
+  }).pipe($I.annotate("Document", { description: "One document of the corpus, read" }))
 ) {}
 
 /** The encoded value of `Document`, written out. */
@@ -425,7 +423,7 @@ export const FieldTarget = S.TaggedUnion({
   WrongKind: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind the field actually names" })) },
   Ambiguous: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "The rows sharing a step number" })) },
   Legacy: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the frozen value stays a finding" })) }
-}).pipe($I.annoteSchema("FieldTarget", { description: "The target of a link field or its refusal" }))
+}).pipe($I.annotate("FieldTarget", { description: "The target of a link field or its refusal" }))
 
 /** The decoded value of `FieldTarget`. */
 export type FieldTarget = typeof FieldTarget.Type
@@ -491,7 +489,7 @@ export const Edge = S.TaggedUnion({
     line: lineKey,
     anchor: anchorKey
   }
-}).pipe($I.annoteSchema("Edge", { description: "One document pointing at another" }))
+}).pipe($I.annotate("Edge", { description: "One document pointing at another" }))
 
 /** The decoded value of `Edge`. */
 export type Edge = typeof Edge.Type
@@ -531,7 +529,7 @@ export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: u
   S.Struct({
     path: fileKey,
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
-  }).pipe($I.annoteSchema("UnreadDocument", { description: "A document of the corpus that could not be read" }))
+  }).pipe($I.annotate("UnreadDocument", { description: "A document of the corpus that could not be read" }))
 ) {}
 
 /** The encoded value of `UnreadDocument`, written out. */
@@ -555,7 +553,7 @@ export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: uni
     unread: S.Array(UnreadDocument).pipe(
       S.annotateKey({ description: "Each document git lists that could not be read, by its path" })
     )
-  }).pipe($I.annoteSchema("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
+  }).pipe($I.annotate("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
 ) {}
 
 /** The encoded value of `DocumentGraph`, written out. */

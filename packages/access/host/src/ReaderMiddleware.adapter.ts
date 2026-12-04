@@ -54,7 +54,16 @@ export const readerMiddleware = (build: { readonly development: boolean }) =>
           return yield* handler.pipe(
             Effect.provideService(RequestSession, RequestSession.of({ session })),
             Effect.provideService(ReaderLocale, ReaderLocale.of({ reader, formatters: Formatters.make(reader) })),
-            Effect.map(HttpServerResponse.setHeader("content-language", reader.tag))
+            Effect.map(HttpServerResponse.setHeader("content-language", reader.tag)),
+            Effect.map((response) =>
+              O.match(
+                O.flatMap(stored, (settings) => settings.timeZone),
+                {
+                  onNone: () => response,
+                  onSome: (zone) => HttpServerResponse.setHeader(response, timeZoneHeader, zone.id)
+                }
+              )
+            )
           )
         })
       )

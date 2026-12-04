@@ -19,10 +19,9 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("Specifier.schema")
+import { $I } from "./internal/identity.ts"
 
 const written = S.String.pipe(S.annotateKey({ description: "The text as it is written" }))
 
@@ -32,7 +31,7 @@ const written = S.String.pipe(S.annotateKey({ description: "The text as it is wr
  * @category schemas
  */
 export const ModuleSpecifierKind = LiteralKit(["Relative", "Builtin", "Alias", "Package", "Absolute"]).pipe(
-  $I.annoteSchema("ModuleSpecifierKind", { description: "What a module specifier names" })
+  $I.annotate("ModuleSpecifierKind", { description: "What a module specifier names" })
 )
 
 /** The decoded value of `ModuleSpecifierKind`. */
@@ -50,7 +49,7 @@ export declare namespace ModuleSpecifierKind {
  */
 // literal-case: the scheme of an import specifier as Node, Bun, Vite and Cloudflare write it (`node:fs`, `bun:test`)
 export const BuiltinScheme = LiteralKit(["node", "bun", "virtual", "cloudflare"]).pipe(
-  $I.annoteSchema("BuiltinScheme", { description: "The scheme of a runtime's built-in module" })
+  $I.annotate("BuiltinScheme", { description: "The scheme of a runtime's built-in module" })
 )
 
 /** The decoded value of `BuiltinScheme`. */
@@ -71,7 +70,7 @@ export class RelativeSpecifier extends S.Opaque<RelativeSpecifier, { readonly br
     kind: S.tag("Relative"),
     written,
     path: S.String.pipe(S.annotateKey({ description: "The path, without a leading !, a ?query or a #fragment" }))
-  }).pipe($I.annoteSchema("RelativeSpecifier", { description: "A path from the importing file" }))
+  }).pipe($I.annotate("RelativeSpecifier", { description: "A path from the importing file" }))
 ) {}
 
 /** The encoded value of `RelativeSpecifier`, written out. */
@@ -94,7 +93,7 @@ export class BuiltinSpecifier extends S.Opaque<BuiltinSpecifier, { readonly bran
     written,
     scheme: BuiltinScheme.pipe(S.annotateKey({ description: "The runtime's scheme" })),
     name: S.String.pipe(S.annotateKey({ description: "The module's name after the scheme" }))
-  }).pipe($I.annoteSchema("BuiltinSpecifier", { description: "A runtime's built-in module" }))
+  }).pipe($I.annotate("BuiltinSpecifier", { description: "A runtime's built-in module" }))
 ) {}
 
 /** The encoded value of `BuiltinSpecifier`, written out. */
@@ -119,7 +118,7 @@ export class AliasSpecifier extends S.Opaque<AliasSpecifier, { readonly brand: u
     path: S.String.pipe(
       S.annotateKey({ description: "The aliased path, without a leading !, a ?query or a #fragment" })
     )
-  }).pipe($I.annoteSchema("AliasSpecifier", { description: "A name the build maps to a path" }))
+  }).pipe($I.annotate("AliasSpecifier", { description: "A name the build maps to a path" }))
 ) {}
 
 /** The encoded value of `AliasSpecifier`, written out. */
@@ -144,7 +143,7 @@ export class PackageSpecifier extends S.Opaque<PackageSpecifier, { readonly bran
     subpath: S.Option(S.String).pipe(
       S.annotateKey({ description: "The path inside the package, without its leading slash" })
     )
-  }).pipe($I.annoteSchema("PackageSpecifier", { description: "A package and a path inside it" }))
+  }).pipe($I.annotate("PackageSpecifier", { description: "A package and a path inside it" }))
 ) {}
 
 /** The encoded value of `PackageSpecifier`, written out. */
@@ -167,9 +166,7 @@ export class AbsoluteSpecifier extends S.Opaque<AbsoluteSpecifier, { readonly br
     kind: S.tag("Absolute"),
     written,
     path: S.String.pipe(S.annotateKey({ description: "The text, without a leading !, a ?query or a #fragment" }))
-  }).pipe(
-    $I.annoteSchema("AbsoluteSpecifier", { description: "A specifier that is no path, built-in, alias or package" })
-  )
+  }).pipe($I.annotate("AbsoluteSpecifier", { description: "A specifier that is no path, built-in, alias or package" }))
 ) {}
 
 /** The encoded value of `AbsoluteSpecifier`, written out. */
@@ -190,7 +187,7 @@ export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
   Tuple.make(RelativeSpecifier, BuiltinSpecifier, AliasSpecifier, PackageSpecifier, AbsoluteSpecifier)
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ModuleSpecifierParts", { description: "What a module specifier names, with its parts" })
+  $I.annotate("ModuleSpecifierParts", { description: "What a module specifier names, with its parts" })
 )
 
 /** The decoded value of `ModuleSpecifierParts`. */
@@ -248,7 +245,7 @@ export const ModuleSpecifier = S.String.pipe(
     decode: SchemaGetter.transform(specifierPartsOf),
     encode: SchemaGetter.transform(({ written }: ModuleSpecifierParts.Encoded) => written)
   }),
-  $I.annoteSchema("ModuleSpecifier", { description: "A module specifier, read into what it names" })
+  $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" })
 )
 
 /** The decoded value of `ModuleSpecifier`. */
@@ -293,7 +290,7 @@ export const relativePathOf = (text: string): O.Option<string> =>
  * @category schemas
  */
 export const DependencySpecKind = LiteralKit(["Workspace", "Catalog", "Version", "Local", "Address", "Other"]).pipe(
-  $I.annoteSchema("DependencySpecKind", { description: "What a package.json dependency is written as" })
+  $I.annotate("DependencySpecKind", { description: "What a package.json dependency is written as" })
 )
 
 /** The decoded value of `DependencySpecKind`. */
@@ -311,7 +308,7 @@ export declare namespace DependencySpecKind {
  */
 // literal-case: the range marks of a semver version, as npm writes them
 export const VersionLead = LiteralKit(["^", "~"]).pipe(
-  $I.annoteSchema("VersionLead", { description: "The range mark before a version" })
+  $I.annotate("VersionLead", { description: "The range mark before a version" })
 )
 
 /** The decoded value of `VersionLead`. */
@@ -332,7 +329,7 @@ export class WorkspaceSpec extends S.Opaque<WorkspaceSpec, { readonly brand: uni
     kind: S.tag("Workspace"),
     written,
     range: S.String.pipe(S.annotateKey({ description: "What follows workspace:" }))
-  }).pipe($I.annoteSchema("WorkspaceSpec", { description: "A reference to a workspace package" }))
+  }).pipe($I.annotate("WorkspaceSpec", { description: "A reference to a workspace package" }))
 ) {}
 
 /** The encoded value of `WorkspaceSpec`, written out. */
@@ -354,7 +351,7 @@ export class CatalogSpec extends S.Opaque<CatalogSpec, { readonly brand: unique 
     kind: S.tag("Catalog"),
     written,
     name: S.Option(S.NonEmptyString).pipe(S.annotateKey({ description: "The named catalog, if one is named" }))
-  }).pipe($I.annoteSchema("CatalogSpec", { description: "A reference to the catalog" }))
+  }).pipe($I.annotate("CatalogSpec", { description: "A reference to the catalog" }))
 ) {}
 
 /** The encoded value of `CatalogSpec`, written out. */
@@ -377,7 +374,7 @@ export class VersionSpec extends S.Opaque<VersionSpec, { readonly brand: unique 
     written,
     lead: S.Option(VersionLead).pipe(S.annotateKey({ description: "The range mark, none for an exact version" })),
     version: S.String.pipe(S.annotateKey({ description: "The version after its lead" }))
-  }).pipe($I.annoteSchema("VersionSpec", { description: "One version, exact or led by ^ or ~" }))
+  }).pipe($I.annotate("VersionSpec", { description: "One version, exact or led by ^ or ~" }))
 ) {}
 
 /** The encoded value of `VersionSpec`, written out. */
@@ -400,7 +397,7 @@ export class LocalSpec extends S.Opaque<LocalSpec, { readonly brand: unique symb
     kind: S.tag("Local"),
     written,
     path: S.String.pipe(S.annotateKey({ description: "The path, without a file: or link: scheme" }))
-  }).pipe($I.annoteSchema("LocalSpec", { description: "A package on disk" }))
+  }).pipe($I.annotate("LocalSpec", { description: "A package on disk" }))
 ) {}
 
 /** The encoded value of `LocalSpec`, written out. */
@@ -419,7 +416,7 @@ export declare namespace LocalSpec {
  */
 export class AddressSpec extends S.Opaque<AddressSpec, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Address"), written }).pipe(
-    $I.annoteSchema("AddressSpec", { description: "A package fetched from an address" })
+    $I.annotate("AddressSpec", { description: "A package fetched from an address" })
   )
 ) {}
 
@@ -438,7 +435,7 @@ export declare namespace AddressSpec {
  */
 export class OtherSpec extends S.Opaque<OtherSpec, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Other"), written }).pipe(
-    $I.annoteSchema("OtherSpec", { description: "A tag, a range of several parts, or anything else" })
+    $I.annotate("OtherSpec", { description: "A tag, a range of several parts, or anything else" })
   )
 ) {}
 
@@ -459,7 +456,7 @@ export const DependencySpecParts = DependencySpecKind.mapMembers(() =>
   Tuple.make(WorkspaceSpec, CatalogSpec, VersionSpec, LocalSpec, AddressSpec, OtherSpec)
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("DependencySpecParts", { description: "What a dependency spec is, with its parts" })
+  $I.annotate("DependencySpecParts", { description: "What a dependency spec is, with its parts" })
 )
 
 /** The decoded value of `DependencySpecParts`. */
@@ -514,7 +511,7 @@ export const DependencySpec = S.String.pipe(
     decode: SchemaGetter.transform(specPartsOf),
     encode: SchemaGetter.transform(({ written }: DependencySpecParts.Encoded) => written)
   }),
-  $I.annoteSchema("DependencySpec", { description: "A package.json dependency spec, read into what it is" })
+  $I.annotate("DependencySpec", { description: "A package.json dependency spec, read into what it is" })
 )
 
 /** The decoded value of `DependencySpec`. */

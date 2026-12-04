@@ -1,6 +1,5 @@
 # Observability in this repository
 
-A package not yet swept still uses the old composer.
 
 How failures, logs and telemetry are written here, on top of the copied skill. The rules, each with its check, are in
 `docs/standards/errors.md` and `docs/standards/config-and-logs.md`; this file is the how-to. Its failure half is

@@ -20,14 +20,12 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
-import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { RecheckOutcome } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/MergeCheck.service")
 
 /**
  * What the merge gate checks on the workstation.
@@ -54,7 +52,7 @@ export interface MergeCheckShape {
  *
  * @category services
  */
-export class MergeCheck extends Context.Service<MergeCheck, MergeCheckShape>()($I`MergeCheck`) {}
+export class MergeCheck extends Context.Service<MergeCheck, MergeCheckShape>()($I.id("MergeCheck")) {}
 
 /**
  * The real workstation: git and bun from the repository's root, the check's output shown as it runs.

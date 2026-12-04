@@ -27,6 +27,7 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -37,6 +38,7 @@ import { Step } from "../../values/Step.value.ts"
 import type { ReviewRefusal } from "../Review.rejection.ts"
 import { openReview } from "../Review.rejection.ts"
 import { replyToGroup } from "../ReviewReply.rules.ts"
+import { ActionNoticeText, actionNoticeField } from "../values/ActionNotice.value.ts"
 import { GroupPatches } from "../values/GroupPatches.value.ts"
 import { GroupRows } from "../values/GroupRows.value.ts"
 
@@ -52,7 +54,7 @@ import { GroupRows } from "../values/GroupRows.value.ts"
 export class StepTaken extends Domain.Rejection(
   "StepTaken",
   {},
-  { description: "A group was already decided under this step" }
+  $I.named("StepTaken", { description: "A group was already decided under this step" })
 ) {}
 
 /**
@@ -80,6 +82,7 @@ export class Command extends Domain.Command(
       rows: Rows.pipe(commandText(GroupRows)),
       count: Size,
       label: Label,
+      notice: actionNoticeField,
       redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [GroupDecided.Event, GroupCounted.Event],
@@ -90,7 +93,9 @@ export class Command extends Domain.Command(
       )
     }
   },
-  { description: "Decide a group of rows as one act, from a screen that has every change of the import" }
+  $I.named("DecideGroup", {
+    description: "Decide a group of rows as one act, from a screen that has every change of the import"
+  })
 ) {}
 
 export declare namespace Command {
@@ -110,6 +115,7 @@ export declare namespace Command {
     readonly rows: string
     readonly count: number
     readonly label: string
+    readonly notice?: ActionNoticeText.Encoded
     readonly redoes?: number | undefined
   }
 }
@@ -247,6 +253,7 @@ export const decide: {
           count: cmd.count,
           madeOn: cmd.madeOn,
           label: cmd.label,
+          notice: cmd.notice,
           under: life.state.topGroup
         })
       ),

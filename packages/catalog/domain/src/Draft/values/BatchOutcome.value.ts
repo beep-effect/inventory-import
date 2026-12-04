@@ -11,6 +11,7 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
 const rowNumber = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" }))
@@ -39,7 +40,9 @@ export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: uniqu
       S.annotateKey({ description: "Why it was not created or replaced; empty when it was" })
     ),
     decidedBy: DecidedBy.pipe(S.annotateKey({ description: "Who left it out; nobody for every other row" }))
-  }).annotate({ description: "What became of one item of the file, counted from what is stored" })
+  }).pipe(
+    $I.annotate("BatchOutcome", { description: "What became of one item of the file, counted from what is stored" })
+  )
 ) {}
 export declare namespace BatchOutcome {
   /**

@@ -25,16 +25,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, syntaxNodeTypes } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/failuresCode")
 
 /** A plain member (`x.name`, `x?.name`) whose property is one of `names`. */
 const isMemberNamed: {
@@ -84,7 +82,7 @@ export const BrowserCode = S.String.check(
   S.makeFilter((file: string) => A.some(browserFolders, (folder) => folder.test(file)), {
     expected: "a file whose code runs in the browser"
   })
-).pipe($I.annoteSchema("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
+).pipe($I.annotate("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
 
 /** The decoded value of `BrowserCode`. */
 export type BrowserCode = typeof BrowserCode.Type
@@ -189,7 +187,7 @@ export const replacedLoggers: {
 /** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
 const SpanHelpers = S.String.check(
   S.isPattern(/^packages\/foundation\/primitive\/observability\/src\//, { expected: "a file of the span helpers" })
-).pipe($I.annoteSchema("SpanHelpers", { description: "A file of @beep/observability, where the span helpers live" }))
+).pipe($I.annotate("SpanHelpers", { description: "A file of @beep/observability, where the span helpers live" }))
 
 /** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
 const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
@@ -257,13 +255,13 @@ const metricMakers: ReadonlyArray<string> = [
 
 /** A file of the kind that declares instruments. */
 const MetricsFile = S.String.check(S.isPattern(/\.metrics\.ts$/, { expected: "a .metrics.ts file" })).pipe(
-  $I.annoteSchema("MetricsFile", { description: "A file of the kind that declares instruments" })
+  $I.annotate("MetricsFile", { description: "A file of the kind that declares instruments" })
 )
 
 /** The one module that labels a metric, under the allowed subset's type. */
 // literal-case: a path in the repository, compared with the paths git lists
 const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/Meter.rules.ts").pipe(
-  $I.annoteSchema("MeterHelpers", { description: "The one module that labels a metric" })
+  $I.annotate("MeterHelpers", { description: "The one module that labels a metric" })
 )
 
 /**
@@ -410,7 +408,7 @@ const literalOf = (value: unknown): O.Option<unknown> => {
 
 /** A refusal's status: a whole number from 400 to 499. */
 const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).pipe(
-  $I.annoteSchema("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
+  $I.annotate("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
 )
 
 /** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
@@ -444,7 +442,7 @@ const declaredLevel = (body: unknown): O.Option<string> =>
 
 /** The levels a refusal may declare under `[ErrorReporter.severity]`. */
 const ReportLevel = LiteralKit(["Warn", "Info"]).pipe(
-  $I.annoteSchema("ReportLevel", { description: "The level a refusal's status asks it to declare" })
+  $I.annotate("ReportLevel", { description: "The level a refusal's status asks it to declare" })
 )
 type ReportLevel = typeof ReportLevel.Type
 

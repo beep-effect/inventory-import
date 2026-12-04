@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 const FileName = S.String.annotateKey({ description: "The name of the file being imported" })
 const Sku = S.String.annotateKey({ description: "The SKU the decision refers to" })
 const Name = S.String.annotateKey({ description: "The affected item's name" })
@@ -23,6 +25,7 @@ export const ReviewFailure = S.TaggedUnion({
   MissingUpload: {},
   MovedConfirm: {},
   MovedDownload: {},
+  MovedReviewDownload: {},
   Ahead: {},
   BusyDraft: {},
   BusyItems: {},
@@ -45,7 +48,7 @@ export const ReviewFailure = S.TaggedUnion({
   OneFieldSeveralRows: { named: Named, rows: Rows },
   SeveralFieldsOneRow: { named: Named, rows: Rows },
   SeveralFieldsSeveralRows: { named: Named, rows: Rows }
-}).annotate({ identifier: "ReviewFailure", description: "Facts about an import refusal or write outcome" })
+}).pipe($I.annotate("ReviewFailure", { description: "Facts about an import refusal or write outcome" }))
 export type ReviewFailure = typeof ReviewFailure.Type
 export declare namespace ReviewFailure {
   export type MissingImport = Extract<ReviewFailure, { readonly _tag: "MissingImport" }>
@@ -189,6 +192,7 @@ export declare namespace ReviewFailure {
     | MissingUpload.Encoded
     | MovedConfirm.Encoded
     | { readonly _tag: "MovedDownload" }
+    | { readonly _tag: "MovedReviewDownload" }
     | Ahead.Encoded
     | BusyDraft.Encoded
     | BusyItems.Encoded

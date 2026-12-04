@@ -16,6 +16,7 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ItemNotFound } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
@@ -35,7 +36,7 @@ import * as ItemReplaced from "../events/ItemReplaced.event.ts"
 export class ChangedSince extends Domain.Rejection(
   "ChangedSince",
   { version: Version.pipe(S.annotateKey({ description: "The version the item has now" })) },
-  { description: "The item changed after the version this replace names", httpApiStatus: 409 }
+  $I.named("ChangedSince", { description: "The item changed after the version this replace names", httpApiStatus: 409 })
 ) {
   /**
    * A refusal: one Warn line naming who was refused what, with no stack (the error standard). A field, not a getter:
@@ -70,7 +71,9 @@ export class Command extends Domain.Command(
     events: [ItemReplaced.Event],
     rejects: [NotPermitted, ItemNotFound, ChangedSince]
   },
-  { description: "Replace a stored item with a confirmed import's row, only on the version the plan saw" }
+  $I.named("ReplaceItem", {
+    description: "Replace a stored item with a confirmed import's row, only on the version the plan saw"
+  })
 ) {}
 
 /**

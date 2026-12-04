@@ -1,6 +1,5 @@
 /**
- * `QueueEntry`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `QueueEntry`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -8,17 +7,15 @@
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Entry, EntryType } from "./Entry.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** A decision on a phone: a group or a row, never a heading. */
 export const QueueEntry = EntryType.pick(["Group", "Row"])
   .mapMembers(() => Tuple.make(Entry.cases.Group, Entry.cases.Row))
   .pipe(
     S.toTaggedUnion("type"),
-    $I.annoteSchema("QueueEntry", { description: "A decision on a phone: a group or a row, never a heading." })
+    $I.annotate("QueueEntry", { description: "A decision on a phone: a group or a row, never a heading." })
   )
 
 /** The decoded value of `QueueEntry`. */

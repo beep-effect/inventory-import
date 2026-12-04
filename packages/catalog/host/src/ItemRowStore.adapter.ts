@@ -35,6 +35,7 @@ import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy
 import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -46,13 +47,17 @@ class VersionsAsked extends S.Opaque<VersionsAsked, { readonly brand: unique sym
   S.Struct({
     organizationId: ItemRow.fields.organizationId,
     items: piece(ItemInstance).pipe(S.annotateKey({ description: "One piece of the items asked, as one bound value" }))
-  }).annotate({ description: "One organization and one piece of the items whose versions are read" })
+  }).pipe(
+    $I.annotate("VersionsAsked", { description: "One organization and one piece of the items whose versions are read" })
+  )
 ) {}
 
 class VersionRow extends S.Opaque<VersionRow, { readonly brand: unique symbol }>()(
-  S.Struct({ item: ItemRow.fields.item, version: ItemRow.fields.version }).annotate({
-    description: "An item's row and the version it is on"
-  })
+  S.Struct({ item: ItemRow.fields.item, version: ItemRow.fields.version }).pipe(
+    $I.annotate("VersionRow", {
+      description: "An item's row and the version it is on"
+    })
+  )
 ) {}
 
 /** The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */

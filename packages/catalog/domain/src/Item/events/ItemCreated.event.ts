@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
@@ -38,7 +39,7 @@ export class Event extends Domain.Event(
     fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The id of this create, which the record's version becomes" }))
   },
-  { description: "An import's confirm created the item" }
+  $I.named("ItemCreated", { description: "An import's confirm created the item" })
 ) {}
 
 /**

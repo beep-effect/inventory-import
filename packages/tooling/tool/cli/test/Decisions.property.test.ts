@@ -9,8 +9,9 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Agreement } from "@beep/agent-record-model/Outcome"
+
 import {
-  Agreement,
   Choice,
   ChoiceFinding,
   ChoiceKey,

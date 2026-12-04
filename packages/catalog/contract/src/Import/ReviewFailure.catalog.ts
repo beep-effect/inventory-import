@@ -10,11 +10,18 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
 import { fieldLabels, fields } from "../values/Field.value.ts"
 import { englishWords } from "./RowReason.catalog.ts"
 import { ReviewFailure } from "./values/ReviewFailure.value.ts"
 
-const Detail = S.TaggedUnion({ More: { count: S.Natural }, Columns: { first: S.String, last: S.String }, Column: {} })
+const Detail = S.TaggedUnion({
+  More: { count: S.Natural },
+  Columns: { first: S.String, last: S.String },
+  Column: {}
+}).pipe(
+  $I.annotate("Detail", { description: "The columns or the number of remaining failures named in a review message." })
+)
 /**
  * Phrases for the columns and additional issues named in a review failure.
  *
@@ -63,6 +70,7 @@ export const reviewFailures = {
     MissingUpload:
       "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again.",
     MovedDownload: "Open the current result and download its rows again.",
+    MovedReviewDownload: "Open the current review and download its rows again.",
     MovedConfirm:
       "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
     Ahead:
@@ -297,6 +305,13 @@ export const reviewFailures = {
       sourceHash: "d32f13f97132538119793ad160f2444a90df764726c6c8e728481ebb91170865",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    MovedReviewDownload: modelEntry({
+      text: "Abra la revisión actual y vuelva a descargar sus filas.",
+      sourceHash: "d37cface65e643feec734e236d0aec57c133f7ec6daa9fd3625080adfdb03fea",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
       reviewed: false
     })
   },

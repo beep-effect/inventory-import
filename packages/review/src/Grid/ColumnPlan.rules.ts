@@ -17,9 +17,7 @@ import type * as Ordering from "effect/Ordering"
 import * as S from "effect/Schema"
 
 import { ColumnSize } from "../Region/values/ColumnSize.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
-
-const $I = $ReviewId.create("sizing")
+import { $I } from "../internal/identity.ts"
 
 /** One column as the rule sees it, in table order. */
 class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol }>()(
@@ -31,7 +29,7 @@ class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol 
     ),
     priority: S.Finite.pipe(S.annotateKey({ description: "Columns with higher priority stay longer" })),
     keep: S.Boolean.pipe(S.annotateKey({ description: "Whether the column must stay in the table" }))
-  }).pipe($I.annoteSchema("SizedColumn", { description: "A measured column before table widths are assigned" }))
+  }).pipe($I.annotate("SizedColumn", { description: "A measured column before table widths are assigned" }))
 ) {}
 /** A column's measurements before planning. */
 export type SizedColumnInput = Parameters<typeof SizedColumn.make>[0]
@@ -44,7 +42,7 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
     folded: S.Array(S.String).pipe(S.annotateKey({ description: "Columns moved to the row detail, in table order" })),
     minWidth: S.Finite,
     scrolls: S.Boolean
-  }).pipe($I.annoteSchema("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
+  }).pipe($I.annotate("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
 ) {}
 
 /** Structural equality for published table plans. */

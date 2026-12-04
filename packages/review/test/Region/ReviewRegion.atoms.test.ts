@@ -3,6 +3,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -33,9 +34,14 @@ import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
 import { afterEach, beforeEach, onTestFinished, vi } from "vitest"
 
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { proposing, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { fromDraft, proposing, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
 import { choicesOf } from "@inventory/review/Draft/DraftWords.rules"
 import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
 import { Act } from "@inventory/review/Draft/values/Act.value"
@@ -55,6 +61,7 @@ import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
 import { Wanted } from "@inventory/review/Region/Moves.rules"
 import { preloadPhoneDrawer } from "@inventory/review/Region/PhoneDrawer.browser"
 import { regionLayout } from "@inventory/review/Region/RegionLayout.atoms"
+import type { RegionReader } from "@inventory/review/Region/RegionReader.atoms"
 import { regionTable as regionTableAtom } from "@inventory/review/Region/RegionTable.atoms"
 import {
   deciding,
@@ -162,7 +169,12 @@ const page = vi.hoisted(() => {
     HTMLElement: class {},
     requestAnimationFrame: (next: () => void) => frames.push(next)
   })
-  const toasts: Array<{ readonly id: number; readonly label: string; readonly undo: () => void }> = []
+  const toasts: Array<{
+    readonly id: number
+    readonly label: string
+    readonly actionLabel: string | undefined
+    readonly undo: () => void
+  }> = []
   const dismissed: Array<unknown> = []
   return {
     keys,
@@ -178,12 +190,12 @@ const page = vi.hoisted(() => {
 })
 vi.mock("sonner", () => ({
   toast: Object.assign(
-    (label: string, options?: { readonly action?: { readonly onClick: () => void } }) => {
+    (label: string, options?: { readonly action?: { readonly label: string; readonly onClick: () => void } }) => {
       const id = page.toasts.length + 1
-      page.toasts.push({ id, label, undo: () => options?.action?.onClick() })
+      page.toasts.push({ id, label, actionLabel: options?.action?.label, undo: () => options?.action?.onClick() })
       return id
     },
-    { dismiss: (id: unknown) => page.dismissed.push(id) }
+    { dismiss: (id: unknown) => page.dismissed.push(id), error: vi.fn(() => 1) }
   )
 }))
 
@@ -333,7 +345,8 @@ const makeWorld = (given: {
   // The hook hands the screen a copy of the table, made when it is first drawn: the region is given that.
   const table = { ...core, options: options() }
   // The region's table and its grid are atoms the screen keeps mounted while the region is drawn.
-  const tableAtom = regionTableAtom({ region, table })
+  const reader = Atom.make<RegionReader>(English)
+  const tableAtom = regionTableAtom({ region, table, reader })
   const keepTable = registry.mount(tableAtom)
   const regionTable = registry.get(tableAtom)
   draw()
@@ -366,6 +379,7 @@ const makeWorld = (given: {
     region,
     regionTable,
     grid,
+    reader,
     table,
     core,
     told,
@@ -547,8 +561,55 @@ describe("the review region's atoms", () => {
     expect(page.keys).toHaveLength(heard)
   })
 
+  for (const completion of ["Success", "Failure"] as const) {
+    it.effect(
+      `keeps the held download pending through delivery (${completion}) and accepts another press once finished`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const at = onPage(startWorld)
+        const started = yield* Deferred.make<void>()
+        const delivered = yield* Deferred.make<void>()
+        const cleared = yield* Deferred.make<void>()
+        const deliver = vi.fn(() =>
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(delivered)))
+        )
+        const request = { fileName: "not-imported.csv", reader: English.words, deliver }
+        const stop = at.registry.subscribe(at.region.downloading, (pending) => {
+          if (!pending) Deferred.doneUnsafe(cleared, Effect.void)
+        })
+        onTestFinished(stop)
+        at.region.saveNotImported(request)
+        expect(at.registry.get(at.region.downloading)).toBe(true)
+        at.region.saveNotImported(request)
+        yield* Deferred.await(started)
+        expect(at.registry.get(at.region.downloading)).toBe(true)
+        expect(deliver).toHaveBeenCalledOnce()
+        if (completion === "Success") yield* Deferred.succeed(delivered, undefined)
+        else yield* Deferred.die(delivered, new Error("The receipt did not arrive"))
+        yield* Deferred.await(cleared)
+        expect(at.registry.get(at.region.downloading)).toBe(false)
+        expect(deliver).toHaveBeenCalledOnce()
+
+        const again = yield* Deferred.make<void>()
+        const settledAgain = yield* Deferred.make<void>()
+        onTestFinished(
+          at.registry.subscribe(at.region.downloading, (pending) => {
+            if (!pending) Deferred.doneUnsafe(settledAgain, Effect.void)
+          })
+        )
+        at.region.saveNotImported({ ...request, deliver: () => Effect.asVoid(Deferred.succeed(again, undefined)) })
+        yield* Deferred.await(again)
+        yield* Deferred.await(settledAgain)
+        expect(at.registry.get(at.region.downloading)).toBe(false)
+      })
+    )
+  }
+
   it("undoes the latest bulk decision from its toast and restores the rows", () => {
     const at = onPage(startWorld)
+    const formatters = Formatters.make(
+      Reader.make({ tag: readerTags.spanish, zone: DateTime.zoneMakeNamedUnsafe("Europe/Madrid") })
+    )
+    at.registry.set(at.reader, { formatters, words: wordsFor(formatters) })
     const group = firstGroup(at)
     const statuses = () =>
       A.map(
@@ -559,9 +620,29 @@ describe("the review region's atoms", () => {
     expect(statuses()).toEqual(A.replicate("Ready", group.rowIds.length))
     const toast = A.last(page.toasts)
     assertTrue(O.isSome(toast))
+    expect(toast.value.actionLabel).toBe("Deshacer")
+    const accepted = `${group.rowIds.length} correcciones aceptadas`
+    expect(toast.value.label).toBe(accepted)
+    expect(at.registry.get(at.region.ui).said).toBe(accepted)
     toast.value.undo()
     expect(at.told).toHaveLength(2)
     expect(statuses()).toEqual(A.replicate("Needs", group.rowIds.length))
+    expect(at.registry.get(at.region.ui).said).toBe(`Deshecho: ${accepted}`)
+
+    const restored = fromDraft(toDraft(at.registry.get(at.held)))
+    at.registry.set(at.held, restored)
+    at.regionTable.run(Action.cases.Redo.make({}), O.none())
+    expect(at.registry.get(at.region.ui).said).toBe(`Rehecho: ${accepted}`)
+    expect(statuses()).toEqual(A.replicate("Ready", group.rowIds.length))
+
+    const state = at.registry.get(at.held)
+    const historical = 'Recorded before migration {"count":8}'
+    at.registry.set(at.held, {
+      ...state,
+      undo: A.map(state.undo, (step) => ({ ...step, notice: O.none(), label: historical }))
+    })
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
+    expect(at.registry.get(at.region.ui).said).toBe(`Deshecho: ${historical}`)
     passFrames()
   })
 

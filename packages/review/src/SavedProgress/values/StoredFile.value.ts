@@ -9,9 +9,7 @@ import type * as ByteSize from "effect/ByteSize"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("SavedProgress")
+import { $I } from "../../internal/identity.ts"
 
 // A file's size, stored as its number of bytes. A size as a File gives it is a safe integer, and a generated one is
 // drawn as one too: the decoded `ByteSize` admits more, which the stored number cannot hold. Only what is generated
@@ -35,7 +33,7 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
     sheet: S.OptionFromNullOr(S.String.check(S.isMinLength(1), S.isMaxLength(200))).pipe(
       S.annotateKey({ description: "The sheet the person picked; null for the first read" })
     )
-  }).pipe($I.annoteSchema("StoredFile", { description: "The file the person chose" }))
+  }).pipe($I.annotate("StoredFile", { description: "The file the person chose" }))
 ) {}
 /** `StoredFile` as it is stored. */
 export declare namespace StoredFile {

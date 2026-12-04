@@ -525,7 +525,6 @@ copied tests included, with no override.
 `console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
@@ -641,7 +640,7 @@ ledger part, so a base from before the marker is still a base.
   number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
   `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
 
-- **`laws direction-classes`** (`direction-classes:check`) reads the words law's house UI sources. In class props,
+- **`laws direction-classes`** (`direction-classes:check`, [reader locale](standards/locale.md)) reads the words law's house UI sources. In class props,
   class builders and named style or variant maps, it finds physical utilities including float, clear, scroll spacing
   and arbitrary physical CSS properties. Use the logical start or end equivalent. Runtime-generated class names and
   indirect class strings need review. Its fixtures are in `packages/tooling/tool/cli/test/LocaleLaws.test.ts`.
@@ -663,7 +662,7 @@ ledger part, so a base from before the marker is still a base.
   goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
-- **`laws locale-format`** (`locale-format:check`) finds Intl constructor calls, direct local constructor or namespace
+- **`laws locale-format`** (`locale-format:check`, [reader locale](standards/locale.md)) finds Intl constructor calls, direct local constructor or namespace
   bindings, locale methods and literal tags outside the locale package. Bare languages beyond English and Spanish
   need a tag, locale or language binding. Catalogs and translations use `satisfies` where their keys are visible,
   including spread contributors. Books supply parameter formatters. Money parameters enter MF2 as formatted text.
@@ -689,7 +688,7 @@ ledger part, so a base from before the marker is still a base.
   falls: a file's line comes off in the commit that moves it into its module. Its tests are
   `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
 
-- **`laws plural-helpers`** (`plural-helpers:check`) finds two word forms chosen by comparing a count with one,
+- **`laws plural-helpers`** (`plural-helpers:check`, [reader locale](standards/locale.md)) finds two word forms chosen by comparing a count with one,
   including conditional returns and an indexed literal pair. Move the words into the catalog. Layout utilities
   and numeric filename suffixes have no plural forms. The syntax of two arbitrary string parameters alone cannot
   establish their meaning. Review those choices in context. Repository tooling (`packages/tooling/`), deployment
@@ -709,7 +708,7 @@ ledger part, so a base from before the marker is still a base.
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
   components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
 
-- **`laws schema-messages`** (`schema-messages:check`) finds a `message` in annotation or filter options
+- **`laws schema-messages`** (`schema-messages:check`, [reader locale](standards/locale.md)) finds a `message` in annotation or filter options
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in
   the catalog. Wire fields and diagnostic objects may have a `message`. Imported receivers whose schema role is
   absent from their syntax, computed options and values assembled at runtime need review.
@@ -803,8 +802,7 @@ ledger part, so a base from before the marker is still a base.
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
 - **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
-  each workspace that uses the new maker in `src/internal/identity.ts`. A maker elsewhere in unswept source
-  gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
+  every owned workspace. A maker outside `src/internal/identity.ts` gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
   files. Before writing source, it checks all proposed names together. Declarations that would share a name
   stay for their author to distinguish. Both write modes check the resulting package source and report outstanding work. `--write --tests` converts
   old composer calls in the package's own `test/` and an app's `cli/test/`. Source comes from its `src/` and an app's `cli/src/` with the

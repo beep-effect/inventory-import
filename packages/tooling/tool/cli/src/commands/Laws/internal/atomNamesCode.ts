@@ -50,9 +50,9 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
@@ -61,8 +61,6 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
-
 /**
  * What is wrong with an exported name: a keyed atom that does not end in `Of`, a scoped one that does not end in
  * `Scope`, or a name that ends in `Atom`.
@@ -70,7 +68,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
  * @category schemas
  */
 export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
-  $I.annoteSchema("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
+  $I.annotate("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
 )
 
 /**
@@ -96,7 +94,7 @@ export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique sy
     name: S.String.pipe(S.annotateKey({ description: "The name as the file exports it" })),
     fault: AtomNameFault.pipe(S.annotateKey({ description: "What is wrong with it" })),
     instead: S.String.pipe(S.annotateKey({ description: "The name to write instead" }))
-  }).pipe($I.annoteSchema("AtomNameAt", { description: "One exported name of an atoms file that breaks the rule" }))
+  }).pipe($I.annotate("AtomNameAt", { description: "One exported name of an atoms file that breaks the rule" }))
 ) {}
 
 /** The encoded value of `AtomNameAt`, written out. */
@@ -135,7 +133,7 @@ const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"
  * @category schemas
  */
 export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
-  $I.annoteSchema("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
+  $I.annotate("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
 )
 
 /**

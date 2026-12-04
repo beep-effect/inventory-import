@@ -9,9 +9,15 @@ import * as S from "effect/Schema"
 import type * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 
-export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: unique symbol }>()("RenderFailed", {
-  cause: S.Defect({ includeStack: true })
-}) {}
+import { $I } from "../../src/internal/identity.ts"
+
+export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: unique symbol }>($I.id("RenderFailed"))(
+  "RenderFailed",
+  {
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "The server renderer failed before producing the HTML" }
+) {}
 
 export declare namespace RenderFailed {
   export interface Encoded {
@@ -20,11 +26,14 @@ export declare namespace RenderFailed {
   }
 }
 
-export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly brand: unique symbol }>()(
+export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly brand: unique symbol }>(
+  $I.id("RenderBodyFailed")
+)(
   "RenderBodyFailed",
   {
     cause: S.Defect({ includeStack: true })
-  }
+  },
+  { description: "The rendered HTML could not be read" }
 ) {}
 
 export declare namespace RenderBodyFailed {

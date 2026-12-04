@@ -8,12 +8,12 @@
 import * as S from "effect/Schema"
 
 import { ProblemKind } from "../../Region/values/ProblemKind.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 
 /** One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done. */
 export class WorkItem extends S.Opaque<WorkItem, { readonly brand: unique symbol }>()(
   S.Struct({ kind: ProblemKind, left: S.Natural, done: S.Boolean }).pipe(
-    $ReviewId.create("workList").annoteSchema("WorkItem", { description: "One problem kind and its work remaining" })
+    $I.annotate("WorkItem", { description: "One problem kind and its work remaining" })
   )
 ) {}
 /** `WorkItem` as it is encoded. */

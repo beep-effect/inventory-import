@@ -7,10 +7,27 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { StagedHead } from "./StagedHead.value.ts"
 
 /**
- * A staged head as the server stores it, beside its rows: `StagedHead` as JSON text. It reads every note a stored file
- * has, so a file staged before `maxNotes` still opens.
+ * A staged head as the server stores it, beside its rows: `StagedHead` as JSON text.
+ *
+ * **Details**
+ *
+ * It reads every note a stored file has, so a file staged before `maxNotes` still opens.
  */
-export const StagedHeadJson = S.fromJsonString(StagedHead)
+export const StagedHeadJson = S.fromJsonString(StagedHead).pipe(
+  $I.annotate("StagedHeadJson", {
+    description: "A staged head as the server stores it, beside its rows: `StagedHead` as JSON text."
+  })
+)
+export type StagedHeadJson = typeof StagedHeadJson.Type
+export declare namespace StagedHeadJson {
+  /**
+   * The staged head stored as JSON text.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}

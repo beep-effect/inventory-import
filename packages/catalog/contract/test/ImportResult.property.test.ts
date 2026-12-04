@@ -23,6 +23,8 @@ import { ImportResult, resultCounts } from "@inventory/catalog-contract/Import/v
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Instant } from "@inventory/kernel/Text"
 
+import { $I } from "../src/internal/identity.ts"
+
 const runs = { arbitrary: { runs: 200 } }
 
 const counts = ["created", "updated", "already", "notImported", "takenBack"] as const
@@ -66,7 +68,7 @@ describe("an import's result", () => {
       const decoding = new TestSchema.Asserts(ImportResult).decoding()
       const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, fixed: { ...wire.fixed, cells: 1 } }))
       assertInstanceOf(issue, SchemaIssue.InvalidType)
-      expect(SchemaAST.resolveIdentifier(issue.ast)).toBe("ImportResult")
+      expect(SchemaAST.resolveIdentifier(issue.ast)).toBe($I.id("ImportResult"))
       const decoded = yield* decoding.decodeUnknownEffect(wire)
       expect(decoded).toMatchObject({ ...expected, fixed: { rows: 2, cells: 2 } })
       expect(decoded.created + decoded.updated + decoded.already + decoded.notImported + decoded.takenBack).toBe(15)

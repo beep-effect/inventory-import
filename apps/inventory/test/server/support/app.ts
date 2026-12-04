@@ -44,6 +44,7 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import type { D1 } from "@beep/d1/D1"
 import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -82,7 +83,6 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -333,7 +333,7 @@ export const inMemoryHandlers = <E, R>({
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidation.layer),
+    Layer.provideMerge(RequestValidationLive),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
@@ -385,7 +385,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
     Layer.provideMerge(HeaderIdentity),
     Layer.provideMerge(readerMiddleware({ development: false })),
     Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidation.layer),
+    Layer.provideMerge(RequestValidationLive),
     Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),

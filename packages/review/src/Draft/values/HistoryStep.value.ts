@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+import { ReviewActionNotice, reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 
 /** One recorded step that can be taken back or brought back. */
 export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique symbol }>()(
@@ -12,9 +16,10 @@ export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique 
     step: S.NonEmptyString.annotateKey({ description: "The recorded step's identity" }),
     change: S.Natural.annotateKey({ description: "The change that recorded the original decision" }),
     label: S.String.annotateKey({ description: "What the step did, as recorded at the press" }),
+    notice: reviewActionNoticeField,
     kind: S.Literals(["Row", "Group"]).annotateKey({ description: "Whether the decision was on one row or a group" }),
     rows: S.Array(S.String).annotateKey({ description: "The rows the recorded decision named" })
-  }).annotate({ description: "A step in the review's Undo or Redo history" })
+  }).pipe($I.annotate("HistoryStep", { description: "A step in the review's Undo or Redo history" }))
 ) {}
 
 export declare namespace HistoryStep {
@@ -22,10 +27,20 @@ export declare namespace HistoryStep {
     readonly step: string
     readonly change: number
     readonly label: string
+    readonly notice?: ReviewActionNotice.Encoded
     readonly kind: "Row" | "Group"
     readonly rows: ReadonlyArray<string>
   }
 }
+
+const readActionNotice = S.decodeUnknownOption(ReviewActionNotice)
+
+/**
+ * Decode the message carried over the history transport.
+ *
+ * @category converting
+ */
+export const decodeActionNotice = (input: unknown): O.Option<ReviewActionNotice> => readActionNotice(input)
 
 /** The history press the caller should send. */
 export interface HistoryPress {

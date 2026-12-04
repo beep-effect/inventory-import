@@ -38,6 +38,7 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
+import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
@@ -55,10 +56,9 @@ import { storageRefused } from "./storage.ts"
 const OneValue = S.String.check(
   S.isMaxLength(maxChunkChars),
   S.makeFilter((json: string) => utf8Bytes(json) <= valueBytes, {
-    identifier: "WithinValueBytes",
     description: "No more bytes than D1 holds in one value"
   })
-).annotate({ identifier: "OneValue", description: "A JSON text that fits one D1 value" })
+).pipe($I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }))
 
 /** The guards a batch's writes share, and the upload's members. */
 export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">) => {

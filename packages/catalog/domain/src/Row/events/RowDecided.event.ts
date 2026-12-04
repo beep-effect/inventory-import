@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { CUT, MOST_BELOW } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
@@ -40,7 +41,7 @@ export class Event extends Domain.Event(
     madeOn: S.Int,
     label: Label
   },
-  { description: "A row's decision was recorded, over the one it replaces" }
+  $I.named("RowDecided", { description: "A row's decision was recorded, over the one it replaces" })
 ) {}
 
 /**

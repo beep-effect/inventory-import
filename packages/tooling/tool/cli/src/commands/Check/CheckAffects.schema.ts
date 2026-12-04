@@ -11,11 +11,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
-
-const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
 
 /** Everything the selection needs, read from git and the manifests. */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
@@ -26,7 +23,7 @@ export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: uniqu
     changedFiles: S.Array(S.String).pipe(
       S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
     )
-  }).pipe($I.annoteSchema("AffectsInput", { description: "A change and the job it may select" }))
+  }).pipe($I.annotate("AffectsInput", { description: "A change and the job it may select" }))
 ) {}
 
 /** The encoded value of `AffectsInput`, written out. */
@@ -44,7 +41,7 @@ export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: uniqu
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The changed path" })),
     why: S.String.pipe(S.annotateKey({ description: "The subject or shared file it reaches, in words" }))
-  }).pipe($I.annoteSchema("AffectsMatch", { description: "A changed file that reaches the job" }))
+  }).pipe($I.annotate("AffectsMatch", { description: "A changed file that reaches the job" }))
 ) {}
 
 /** The encoded value of `AffectsMatch`, written out. */
@@ -87,7 +84,7 @@ export const AffectsVerdict = S.TaggedUnion({
     changed: changedKey,
     since: sinceKey
   }
-}).pipe($I.annoteSchema("AffectsVerdict", { description: "Whether a change selects a job" }))
+}).pipe($I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }))
 
 /** The decoded value of `AffectsVerdict`. */
 export type AffectsVerdict = typeof AffectsVerdict.Type

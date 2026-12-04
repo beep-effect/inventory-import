@@ -2814,3 +2814,15 @@ On a fresh local database Dana chose a 30,000-row CSV. She saw Reading change to
 A clean CSV with 25 data rows reached Preparing the review. Dana switched organizations while the final request was held. The upload finished in its starting organization. The notice in the destination named the file, and switching back showed the file with its Continue action. These three cases ran before H2, on the H2 machine and again on the main revision containing #982.
 
 For the manual retry check, the browser interrupted four chunk requests. The gaps between attempts were 407, 807 and 1,609 milliseconds. The page showed “The file was not saved”. Dana pressed Continue once on the retained file. The new begin, chunk and finish requests all returned 200 and the review opened with that file's name.
+
+### Pull request H3, the item editor
+
+The editor handles opening an item, reopening a refused save, keeping a draft, saving and closing. When saving an open editor, it uses the latest accepted base revision, the form values at opening and the values submitted. Its atom writes the closed state before dispatching the save. A submit or a draft arriving after the editor closes sends no request.
+
+Six transition tests and ten integration tests passed. Eight deliberate changes to the transitions each failed the corresponding assertion. Restoring the implementation returned all sixteen tests to green.
+
+### The screen check of pull request H3
+
+After importing the 155 ready rows from the messy CSV, Dana changed Brass Washer M6 to supplies and saved. While that request was held, she opened Oak Sanding Disc and typed “Oak Sanding Disc H3 unsaved”. The washer request returned 200, its row showed supplies, and the second editor retained her draft. Back and Forward restored the typed name after the row unmounted. Explicitly closing the dialog discarded the draft.
+
+A second session saved a quantity of 2,456 for the washer. The first session submitted its description on the older revision and received 409. “Changed by someone else” offered “Edit again”. The reopened editor held both the typed description and the quantity of 2,456. The next save returned 200 and both values survived reload. At 390 pixels wide, Dana opened the washer from its card and saved a new description. Reopening after reload showed the new description and the same quantity. The editor walk recorded one console error during the conflict and zero uncaught page exceptions.

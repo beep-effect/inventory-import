@@ -30,6 +30,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
+import { $I } from "../internal/identity.ts"
 import { Allowance } from "./Allowance.aggregate.ts"
 import { AllowanceNotFound } from "./Allowance.rejection.ts"
 import { UtcDay } from "./Allowance.state.ts"
@@ -39,7 +40,11 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
   S.Struct({
     day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
     taken: S.Natural.pipe(S.annotateKey({ description: "How many calls that day took" }))
-  }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
+  }).pipe(
+    $I.annotate("AllowanceTodayState", {
+      description: "The day of an organization's last model call, and how many calls that day took"
+    })
+  )
 ) {
   /** Count one call on its event's UTC day. */
   static readonly countCallOn: {
@@ -76,7 +81,9 @@ export class AllowanceToday extends Domain.View(
     // (`View.ts:260-263`): `evolve`, `emit`, `keyOf`, `state`, or the events and sources it reads (`from`).
     version: 0
   },
-  { description: "How many of the day's model calls an organization has taken, on the day of its last call" }
+  $I.named("AllowanceToday", {
+    description: "How many of the day's model calls an organization has taken, on the day of its last call"
+  })
 ) {}
 
 /**

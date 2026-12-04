@@ -19,8 +19,8 @@ request.
 | 4 | Cases in D1 for reasons, `how`, `basis` and Activity; old rows read as written; the locale and catalog hash recorded at Confirm and download | 3 | done [storage checks](history/2026-12-03-step-4.md) |
 | 5 | The language setting on the user and the organization, the middleware, the switch, `html lang` | 1 | done [screen check](history/2026-12-03-step-5.md) |
 | 6 | `bun run beep i18n fill`, and the one comparison with General Translation written to `history/` | 3 | done [comparison](history/2026-12-03-step-6-spanish-comparison.md) |
-| 7 | The Review step in Spanish and `en-XA`, seen on screen from the sample file | 2, 4, 5, 6 | todo |
-| 8 | The standard in `docs/standards/`, the rows in `docs/laws.md`, the closing note | 7 | todo |
+| 7 | The Review step in Spanish and `en-XA`, seen on screen from the sample file | 2, 4, 5, 6 | done [browser check](history/2026-12-03-step-7-browser.md) |
+| 8 | The standard in `docs/standards/`, the rows in `docs/laws.md`, the closing note | 7 | done [acceptance evidence](history/2026-12-03-close.md) |
 
 ## Measurements
 

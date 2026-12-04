@@ -22,7 +22,7 @@
  *   others are data-last; with no arity written, one that answers a function is data-last. A dual whose signatures do
  *   not give one of each is published as a function and the overload law reports the missing form.
  * - A schema's annotation is read from the expression that makes it, outermost last, so a later annotation's field
- *   wins as it does at run time: a composer's call (`annoteSchema`, `annote`, `annoteError`), an `.annotate(…)` or
+ *   wins as it does at run time: a composer's `annotate` or `named` call, an `.annotate(…)` or
  *   `S.annotate(…)` given one record, the argument a schema class takes after its fields (second for `Class`, `Error`
  *   and a `Model.Class`, third for `TaggedClass` and `TaggedError`), and the third argument of a block of the domain kit; each of
  *   the last two is a record or a composer's call. An argument in any other place, such as a class's fields or the key
@@ -606,8 +606,6 @@ const over: {
   about: O.orElse(later.about, () => earlier.about)
 }))
 
-const annotationCalls: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "annotate"]
-
 const calleeName = (callee: ts.Expression): O.Option<string> => {
   const node = unwrapped(callee)
   if (ts.isIdentifier(node)) return O.some(node.text)
@@ -641,12 +639,7 @@ const stepAnnotation = (step: ts.Expression): O.Option<Written> => {
   if (!ts.isCallExpression(node)) return O.none()
   const callee = unwrapped(node.expression)
   const curried = ts.isCallExpression(callee) && composerMember("named")(callee.expression)
-  if (
-    !curried &&
-    !composerMember("named")(callee) &&
-    !O.exists(calleeName(callee), (name) => A.contains(annotationCalls, name))
-  )
-    return O.none()
+  if (!curried && !composerMember("named")(callee) && !O.contains(calleeName(callee), "annotate")) return O.none()
   return O.map(lastRecord(curried ? callee : node), (record) => {
     const written = writtenIn(record)
     const position = composerMember("annotate")(callee) && node.arguments.length === 3 ? 1 : 0

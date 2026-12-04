@@ -66,7 +66,7 @@ export const openImports = shown(
 
 /**
  * The imports confirmed at least once, last confirmed first, each with how many of its items are stored now: the way
- * back to a past import's result from the first screen and from Activity. The server counts the older ones.
+ * back to a past import's result from the first screen. The server counts the older ones.
  */
 export const pastImports = catalogApi.query((api) => api.imports.past(), {
   keep: "Unwatched",

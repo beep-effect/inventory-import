@@ -1,5 +1,5 @@
 {
-  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 13,
+  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 12,
   "packages/foundation/modeling/xlsx/src/XlsxAddress.schema.ts": 7,
   "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 4,
   "packages/foundation/modeling/xlsx/src/XlsxDiagnostic.schema.ts": 12,

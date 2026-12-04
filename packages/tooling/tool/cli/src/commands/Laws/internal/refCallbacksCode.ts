@@ -22,15 +22,12 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
@@ -337,7 +334,7 @@ export const Verdict = S.Union([
   S.Struct({ kind: S.tag("Refused"), why: S.String })
 ]).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
+  $I.annotate("RefCallbackVerdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
 /** The decoded value of `Verdict`. */
 export type Verdict = typeof Verdict.Type
@@ -957,7 +954,7 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
     as: S.String.pipe(S.annotateKey({ description: "The JSX attribute or hook receiving the value" })),
     verdict: Verdict
-  }).pipe($I.annoteSchema("Handed", { description: "A value handed to a ref, another attribute or a subscription" }))
+  }).pipe($I.annotate("Handed", { description: "A value handed to a ref, another attribute or a subscription" }))
 ) {}
 
 /**
@@ -973,7 +970,7 @@ export const ScreenRefs = S.TaggedUnion({
     ...scanSpent
   },
   Stopped: { ...scanStopped, ...scanSpent }
-}).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
+}).pipe($I.annotate("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
 /** The decoded value of `ScreenRefs`. */
 export type ScreenRefs = typeof ScreenRefs.Type

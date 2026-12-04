@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertNone, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -19,15 +19,18 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { FormApi } from "@tanstack/react-form"
 
-import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { englishReason, rowReasons } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { dimensionsCell } from "@inventory/catalog-web/Review/CellDrafts.rules"
+import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 
 import type { DimensionsForm } from "../../src/Review/Dimensions.form.ts"
-import { dimensionsForm, dimensionsText } from "../../src/Review/Dimensions.form.ts"
+import { dimensionsForm, dimensionsFormFor, dimensionsText } from "../../src/Review/Dimensions.form.ts"
 import type { SubmitFailed } from "../support/promised.ts"
 import { submitted } from "../support/promised.ts"
 
@@ -96,6 +99,19 @@ describe("the dimensions form against readDimensions, on the same typed boxes", 
 
 describe("the dimensions form's sentences", () => {
   const fields = (boxes: Partial<DimensionsForm.Encoded>) => formSaid({ ...good, ...boxes }).fields
+
+  it("keeps a rejected measurement on its box and explains it in the active reader's language", () => {
+    const registry = AtomRegistry.make()
+    registry.set(readerLanguage, readerTags.preview)
+    const words = registry.get(readerWording)
+    const boxes = { ...good, length: "0" }
+    const read = readDimensions(dimensionsCell(boxes))
+    const issues = dimensionsFormFor(words).read(boxes)
+    assertTrue(Read.$is("Bad")(read), "Expected a rejected length")
+    const text = words.say(read.reason, rowReasons)
+    expect(text).toMatch(/^\[/)
+    assertFailure(issues, { ...noProblems, fields: { length: text } })
+  })
 
   it("says what is wrong with each box alone, as the reader says it", () => {
     expect(fields({ length: "abc" })).toEqual({ length: cannotBeRead })

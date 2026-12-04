@@ -78,12 +78,12 @@ const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString)
 
 it("keeps descriptions on encoded optional fields, including a nested model", () => {
   expect(S.toJsonSchemaDocument(T3Thread).definitions).toMatchObject({
-    "@beep/repo-cli/commands/Pr/Sources.schema/T3Thread": {
+    "@beep/repo-cli/T3Thread": {
       properties: { title: { allOf: [{ description: "The thread's title" }] } }
     }
   })
   expect(S.toJsonSchemaDocument(ClaudeTranscriptLine).definitions).toMatchObject({
-    "@beep/repo-cli/commands/Pr/Sources.schema/ClaudeTranscriptLine": {
+    "@beep/repo-cli/ClaudeTranscriptLine": {
       properties: {
         message: {
           allOf: [{ description: "The message" }],

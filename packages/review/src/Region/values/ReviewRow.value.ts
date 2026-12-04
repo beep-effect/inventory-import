@@ -1,6 +1,5 @@
 /**
- * `ReviewRow`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ReviewRow`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -11,13 +10,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Cells } from "./Cells.value.ts"
 import { Fix } from "./Fix.value.ts"
 import { Problem } from "./Problem.value.ts"
 import { RowStanding } from "./RowStanding.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 const openStanding: RowStanding = { kind: "Open" }
 
@@ -67,7 +64,7 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.withDecodingDefaultTypeKey(Effect.succeed(openStanding)),
       S.withConstructorDefault(Effect.succeed(openStanding))
     )
-  }).pipe($I.annoteSchema("ReviewRow", { description: "One row of the file as the review shows it" }))
+  }).pipe($I.annotate("ReviewRow", { description: "One row of the file as the review shows it" }))
 ) {
   /** The supplied row label, or the decimal line number. */
   static readonly nameOf = (row: Pick<ReviewRow, "line" | "label">): string =>

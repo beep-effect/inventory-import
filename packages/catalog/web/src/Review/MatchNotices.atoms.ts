@@ -12,6 +12,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey.runtime"
+import type { WordsShape } from "@beep/locale/Words"
 
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -21,6 +22,7 @@ import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsA
 import { FieldColumn } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { member } from "@inventory/client/Member.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey } from "../Draft/Dismissals.rules.ts"
@@ -28,6 +30,7 @@ import { takeBackDismissalsOf } from "../Draft/Draft.atoms.ts"
 import { decidedAgain, inFileOrder, matchSentence } from "../Draft/LeftOver.rules.ts"
 import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
 // Match notice ids keep the suffix that existing browser dismissals use.
@@ -48,8 +51,9 @@ const matchNoticesOf = (input: {
   }
   readonly dismissed: ReadonlyArray<string>
   readonly canDecide: boolean
+  readonly words: WordsShape
 }): ReadonlyArray<{ readonly key: string; readonly text: string }> => {
-  const { review, dismissed, canDecide } = input
+  const { review, dismissed, canDecide, words } = input
   const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
   const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
   const groups = A.groupBy(
@@ -86,16 +90,19 @@ const matchNoticesOf = (input: {
       by,
       field: part.field,
       matched: movedTo,
-      reads: O.map(match, (entry) => FieldColumn.guards.Column(entry.columns[part.field]))
+      reads: O.map(match, (entry) => FieldColumn.guards.Column(entry.columns[part.field])),
+      words
     })
-    const words = takenPartsSentence({
+    const text = takenPartsSentence({
       lead,
       kind: part.kind,
       count: rows.length,
-      rows
+      rows,
+      words
     })
-    const after = canDecide ? "Each row shows what it reads now, to decide again." : "Each row shows what it reads now."
-    return [{ key, text: `${words} ${after}` }]
+    const c = ReviewScreen.cases
+    const after = words.say((canDecide ? c.MatchReadAgain : c.MatchReadNow).make({}), reviewScreen)
+    return [{ key, text: `${text} ${after}` }]
   })
 }
 
@@ -113,7 +120,8 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
             onNone: A.empty,
             onSome: (keys) => keys
           }),
-          canDecide: hasRole(actor.role, "editor")
+          canDecide: hasRole(actor.role, "editor"),
+          words: get(readerWording)
         })
     })
   })

@@ -12,10 +12,10 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@/components",
+    "components": "@/Shell",
     "utils": "cn",
     "ui": "@inventory/ui/components",
-    "lib": "@/lib",
+    "lib": "@/Runtime",
     "hooks": "@inventory/ui/hooks"
   },
   "registries": {

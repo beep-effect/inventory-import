@@ -130,9 +130,8 @@ and whole, under its own name, when the module is a namespace of operations (`im
 always mean the Effect module: a kit helper never takes `A`, `O`, `R`, `P`, `S` or `Str` in this repository's own
 code. No law reads it.
 
-In `src/internal/identity.ts`, use `import * as Identity from "@beep/identity-next/Identity"` and
+In `src/internal/identity.ts`, use `import * as Identity from "@beep/identity/Identity"` and
 `export const $I = Identity.make("<npm name>")` with the name in `package.json`.
-A package not yet swept still uses the old composer.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 

@@ -10,25 +10,28 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { cn } from "cn"
 import { CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
 
-import { sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
 
-import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueText, whyShown } from "../Draft/DraftWords.rules.ts"
+import { choicesOf, inSentence, shownWith, valueText, whyShown } from "../Draft/DraftWords.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
 import { RowView, decidedOf } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
 import type { GroupActions } from "../Region/RegionTable.runtime.ts"
+import { FixSource } from "../Region/values/FixSource.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { CellValue } from "../Row/CellValue.component.tsx"
 import { codeFace } from "../Row/CellValue.rules.ts"
@@ -61,6 +64,7 @@ export type GridBandDetailProps = { readonly view: RowView; readonly columns: Re
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
 export function GridBandDetail(props: GridBandDetailProps) {
+  const say = useControls()
   const { view } = props
   return (
     // Lined up with the row's name: past the expand button and the row number.
@@ -78,7 +82,7 @@ export function GridBandDetail(props: GridBandDetailProps) {
               mark={RowView.guards.Out(view) ? O.none() : R.get(view.marks, column.id)}
               accepted={O.contains(decidedOf(view), "Accepted")}
               empty={O.match(column.byDefault, {
-                onNone: () => <span className="text-muted-foreground">Not set</span>,
+                onNone: () => <span className="text-muted-foreground">{say(RegionControl.cases.Unset.make({}))}</span>,
                 onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
               })}
             />
@@ -103,6 +107,7 @@ export type GridBandKindProps = {
  * The work list beside the table picks the kind, so the heading no longer folds.
  */
 export function GridBandKind(props: GridBandKindProps) {
+  const say = useControls()
   const { kind, rowIds, safe } = props.entry
   return (
     <StickyTableBand span={props.span} data-kind-id={kind.id} aria-rowindex={props.index + 2}>
@@ -116,12 +121,12 @@ export function GridBandKind(props: GridBandKindProps) {
         </span>
         {props.readOnly || A.isReadonlyArrayEmpty(safe) ? null : (
           <Button variant="secondary" size="xs" onClick={() => props.actions.acceptRows(safe)}>
-            Accept {safe.length} safe {safe.length === 1 ? "fix" : "fixes"}
+            {say(RegionControl.cases.SafeFixes.make({ count: safe.length }))}
           </Button>
         )}
         {props.readOnly ? null : (
           <Button variant="quiet" size="xs" onClick={() => props.actions.leaveOut(rowIds)}>
-            Leave out {rowIds.length}
+            {say(RegionControl.cases.LeaveOut.make({ count: rowIds.length }))}
           </Button>
         )}
       </div>
@@ -159,6 +164,7 @@ export type GridBandGroupProps = {
  * accept, then the quieter ones, behind one "More" when the column has no room for them side by side.
  */
 export function GridBandGroup(props: GridBandGroupProps) {
+  const say = useControls()
   const { group } = props
   const rowIds = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
   const n = rowIds.length
@@ -167,8 +173,9 @@ export function GridBandGroup(props: GridBandGroupProps) {
     onNone: () => group.column,
     onSome: (label) => label
   })
-  const other = `Other ${inSentence(column)}`
-  const leaveOut = `Leave out ${n}`
+  const c = RegionControl.cases
+  const other = say(c.OtherField.make({ field: inSentence(column) }))
+  const leaveOut = say(RegionControl.cases.LeaveOut.make({ count: n }))
   // The quiet answers side by side when the column has room for both, else behind one button.
   const sideBySide = xsButton(other, false) + 4 + xsButton(leaveOut, false) + actionsChrome <= props.actionsWidth
   const typeOther = (close: () => void) => (
@@ -184,7 +191,7 @@ export function GridBandGroup(props: GridBandGroupProps) {
   )
   const answers: React.ReactNode = props.readOnly ? null : props.applied ? (
     <Button variant="outline" size="xs" onClick={() => props.actions.revert(group.id)}>
-      Undo {n} {n === 1 ? "fix" : "fixes"}
+      {say(RegionControl.cases.UndoFixes.make({ count: n }))}
     </Button>
   ) : (
     <span className="flex flex-col items-end gap-1">
@@ -197,14 +204,23 @@ export function GridBandGroup(props: GridBandGroupProps) {
             data-group-accept=""
             onClick={() => props.actions.accept(group.id)}
           >
-            {groupUse({ group, n, ticks: props.ticks })}
+            {say(
+              (props.ticks ? c.GroupButtonTicked : c.GroupButtonAll).make({
+                action: GroupHeading.match(group.heading, {
+                  Value: () => say(c.Use.make({ value: valueText(group, group.to) })),
+                  Labelled: ({ label }) => say(c.Use.make({ value: label })),
+                  Mixed: () => say(c.Accept.make({}))
+                }),
+                count: n
+              })
+            )}
           </Button>
         ),
         onSome: (present) => (
           // A guess: the person picks, so no choice is the filled button.
           // Three long answers side by side would run over the question beside them: they stack instead.
           <ButtonGroup
-            aria-label={`Choose for the ${n} ticked rows`}
+            aria-label={say(c.ChooseTicked.make({ count: n }))}
             orientation={present.length > 2 ? "vertical" : "horizontal"}
           >
             {A.map(present, (choice) => (
@@ -215,7 +231,7 @@ export function GridBandGroup(props: GridBandGroupProps) {
                 disabled={n === 0}
                 onClick={() => props.actions.choose(group.id, choice)}
               >
-                Use {valueText(group, choice)} for {n}
+                {say(RegionControl.cases.UseFor.make({ value: valueText(group, choice), count: n }))}
               </Button>
             ))}
           </ButtonGroup>
@@ -224,8 +240,8 @@ export function GridBandGroup(props: GridBandGroupProps) {
       {sideBySide ? (
         <span className="flex items-center gap-1">
           <Overlay
-            title={`${other} for ${rowsWord(n)}`}
-            about={`Type the ${column} these rows should have`}
+            title={say(c.GroupFieldTitle.make({ field: other, rows: say(c.Rows.make({ count: n })) }))}
+            about={say(c.TypeForGroup.make({ field: column }))}
             align="end"
             trigger={
               <Button variant="quiet" size="xs" disabled={n === 0}>
@@ -241,13 +257,13 @@ export function GridBandGroup(props: GridBandGroupProps) {
         </span>
       ) : (
         <Overlay
-          title={`Other answers for ${rowsWord(n)}`}
-          about={`Type the ${column} these rows should have, or leave them out`}
+          title={say(c.OtherGroupAnswers.make({ rows: say(c.Rows.make({ count: n })) }))}
+          about={say(c.TypeOrLeaveGroup.make({ field: column }))}
           align="end"
           className="w-72"
           trigger={
             <Button variant="quiet" size="xs" disabled={n === 0}>
-              More answers
+              {say(c.MoreAnswers.make({}))}
             </Button>
           }
         >
@@ -290,18 +306,24 @@ export function GridBandGroup(props: GridBandGroupProps) {
                 tone="Outline"
                 icon={O.contains(group.by, "Model") ? <SparklesIcon aria-hidden /> : <CircleHelpIcon aria-hidden />}
               >
-                Guess
+                {say(RegionControl.cases.Guess.make({}))}
               </StatusPill>
             )
           })}
           <GroupChange group={group} applied={props.applied} oneLine display={props.display} />
           <Badge variant="secondary" className="flex-none">
-            {rowsWord(group.rowIds.length)}
+            {say(RegionControl.cases.Rows.make({ count: group.rowIds.length }))}
           </Badge>
         </span>
         <span className="flex min-w-0 items-start gap-2 text-sm">
           <Badge variant="outline" className="mt-0.5 flex-none">
-            {sourceWordsFor(group.by).tag}
+            {O.match(group.by, {
+              onNone: () => say(RegionControl.cases.Suggested.make({})),
+              onSome: FixSource.match({
+                Rule: () => say(RegionControl.cases.FixedRule.make({})),
+                Model: () => say(RegionControl.cases.LanguageModel.make({}))
+              })
+            })}
           </Badge>
           <span className="min-w-0 text-muted-foreground">
             {whyShown(group.why).basis}
@@ -313,24 +335,28 @@ export function GridBandGroup(props: GridBandGroupProps) {
                   title={O.match(choices, {
                     onNone: () =>
                       GroupHeading.match(group.heading, {
-                        Mixed: () => "Why this change?",
-                        Labelled: ({ label }) => `Why ${label}?`,
-                        Value: () => `Why ${valueText(group, group.to)}?`
+                        Mixed: () => say(RegionControl.cases.WhyChange.make({})),
+                        Labelled: ({ label }) => say(RegionControl.cases.WhyValue.make({ value: label })),
+                        Value: () => say(RegionControl.cases.WhyValue.make({ value: valueText(group, group.to) }))
                       }),
                     onSome: (present) =>
-                      `Why ${A.join(
-                        A.map(present, (choice) => valueText(group, choice)),
-                        " or "
-                      )}?`
+                      say(
+                        c.WhyValue.make({
+                          value: A.reduce(present, "", (joined, choice) => {
+                            const value = valueText(group, choice)
+                            return Str.isEmpty(joined) ? value : say(c.OrChoice.make({ left: joined, right: value }))
+                          })
+                        })
+                      )
                   })}
                   card
-                  about="What the proposal is based on"
+                  about={say(RegionControl.cases.ProposalBasis.make({}))}
                   hover
                   side="top"
                   className="w-80"
                   trigger={
                     <Button variant="hint" size="xs">
-                      Why?
+                      {say(RegionControl.cases.WhyQuestion.make({}))}
                     </Button>
                   }
                 >
@@ -340,8 +366,8 @@ export function GridBandGroup(props: GridBandGroupProps) {
                   </p>
                   <p className="text-muted-foreground">
                     {props.applied
-                      ? `In force on ${rowsWord(group.rowIds.length)}. Undo it here, or on one row from its own Why?`
-                      : `Nothing changes on ${rowsWord(group.rowIds.length)} until you choose.`}
+                      ? say(c.InForce.make({ rows: say(c.Rows.make({ count: group.rowIds.length })) }))
+                      : say(c.GroupWaiting.make({ rows: say(c.Rows.make({ count: group.rowIds.length })) }))}
                   </p>
                 </Overlay>
               </>

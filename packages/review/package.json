@@ -40,7 +40,7 @@
     "@beep/browser": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
+    "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
     "@effect/atom-react": "catalog:",

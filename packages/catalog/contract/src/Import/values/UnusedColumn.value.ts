@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { StagedColumn } from "../../values/StagedColumn.value.ts"
 
 /** A file column no field reads, and how many rows hold a value in it: said on screen, never stored. */
@@ -14,10 +15,11 @@ export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: uniqu
   S.Struct({
     ...StagedColumn.fields,
     filled: S.Int.annotateKey({ description: "How many rows of the file hold a value in this column", examples: [20] })
-  }).annotate({
-    identifier: "UnusedColumn",
-    description: "A file column no field reads, and how many rows hold a value in it"
-  })
+  }).pipe(
+    $I.annotate("UnusedColumn", {
+      description: "A file column no field reads, and how many rows hold a value in it"
+    })
+  )
 ) {}
 /** `UnusedColumn` on the wire. */
 export declare namespace UnusedColumn {

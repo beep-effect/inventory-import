@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Side } from "./Side.value.ts"
 
 /**
@@ -19,7 +20,9 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
     sides: S.Array(Side),
     theirs: DecisionValue.pipe(S.Option, S.Option)
-  }).annotate({ description: "The decisions still alive for a row and any comparison with the server" })
+  }).pipe(
+    $I.annotate("Line", { description: "The decisions still alive for a row and any comparison with the server" })
+  )
 ) {}
 export declare namespace Line {
   export interface Encoded {

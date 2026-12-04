@@ -18,6 +18,7 @@ import { Role } from "@inventory/kernel/Role"
 
 import type { Actor } from "../Actor/Actor.context.ts"
 import { CurrentActor } from "../Actor/Actor.context.ts"
+import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import * as ImportState from "./Import.state.ts"
 
@@ -35,7 +36,7 @@ import * as ImportState from "./Import.state.ts"
 export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
   { required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this" })) },
-  { description: "The person's role is too low for this", httpApiStatus: 403 }
+  $I.named("NotPermitted", { description: "The person's role is too low for this", httpApiStatus: 403 })
 ) {
   /**
    * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
@@ -69,7 +70,10 @@ export class ImportNotFound extends Domain.Rejection(
       S.annotateKey({ description: "The missing-import case the reader words" })
     )
   },
-  { description: "No import with this id is in the person's organization", httpApiStatus: 404 }
+  $I.named("ImportNotFound", {
+    description: "No import with this id is in the person's organization",
+    httpApiStatus: 404
+  })
 ) {
   /**
    * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
@@ -86,7 +90,11 @@ export class ImportNotFound extends Domain.Rejection(
  *
  * @category errors
  */
-export class NotOpen extends Domain.Rejection("NotOpen", {}, { description: "The import is not open for review" }) {}
+export class NotOpen extends Domain.Rejection(
+  "NotOpen",
+  {},
+  $I.named("NotOpen", { description: "The import is not open for review" })
+) {}
 /**
  * The sender's screen has not received every change of the import
  *
@@ -99,7 +107,7 @@ export class NotOpen extends Domain.Rejection("NotOpen", {}, { description: "The
 export class ReviewMovedOn extends Domain.Rejection(
   "ReviewMovedOn",
   { last: Change },
-  { description: "The sender's screen has not received every change of the import" }
+  $I.named("ReviewMovedOn", { description: "The sender's screen has not received every change of the import" })
 ) {}
 /**
  * The import was confirmed after this was made
@@ -113,7 +121,7 @@ export class ReviewMovedOn extends Domain.Rejection(
 export class ConfirmedSince extends Domain.Rejection(
   "ConfirmedSince",
   {},
-  { description: "The import was confirmed after this was made" }
+  $I.named("ConfirmedSince", { description: "The import was confirmed after this was made" })
 ) {}
 /**
  * A column was matched again after this was made
@@ -127,7 +135,7 @@ export class ConfirmedSince extends Domain.Rejection(
 export class MatchedSince extends Domain.Rejection(
   "MatchedSince",
   { matching: S.Int },
-  { description: "A column was matched again after this was made" }
+  $I.named("MatchedSince", { description: "A column was matched again after this was made" })
 ) {}
 
 /**
@@ -143,7 +151,7 @@ export class MatchedSince extends Domain.Rejection(
 export class StillBeingTakenBack extends Domain.Rejection(
   "StillBeingTakenBack",
   {},
-  { description: "This import is still being taken back. Try again in a moment." }
+  $I.named("StillBeingTakenBack", { description: "This import is still being taken back. Try again in a moment." })
 ) {}
 
 /**
