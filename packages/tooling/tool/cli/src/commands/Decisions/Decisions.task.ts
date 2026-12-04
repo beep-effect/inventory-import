@@ -15,6 +15,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { Agreement } from "@beep/agent-record-model/Outcome"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -38,16 +40,7 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import {
-  Agreement,
-  ChoiceKey,
-  ChoiceRow,
-  DecisionState,
-  Frozen,
-  MoveFinding,
-  agreementOf,
-  isOffered
-} from "./Decisions.schema.ts"
+import { ChoiceKey, ChoiceRow, DecisionState, Frozen, MoveFinding, agreementOf, isOffered } from "./Decisions.schema.ts"
 import { freeze, freezeSentence } from "./Freeze.check.ts"
 import { linkedOf, stateOf } from "./Supersession.rules.ts"
 
