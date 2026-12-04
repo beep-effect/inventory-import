@@ -7,6 +7,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { itemsTable } from "../DataTable.data.tsx"
+import { everyTypeTable } from "../EveryType.data.tsx"
 import {
   BooleanType,
   ByteType,
@@ -170,6 +171,18 @@ describe("the filter menu's comparisons against the port's policy, one row a dat
 
     it("sorts as the ordering policy says", () => {
       expect(orderable[row.type]).toBe(row.orderable)
+    })
+
+    // The same row held to the resolved column Every type draws for this data type: what the table sorts and what
+    // its filter menu offers are read from the column the screen uses, not from the floor of the kit alone.
+    it("Every type's column of this type sorts and offers as the row says", () => {
+      const resolved = A.findFirst(
+        Result.getOrThrow(everyTypeTable).columns,
+        (candidate) => candidate.property.definition.dataType.type === row.type
+      )
+      expect(O.map(resolved, (found) => [found.sortable, operatorsFor(found)])).toEqual(
+        O.some([row.orderable, row.offered])
+      )
     })
   })
 

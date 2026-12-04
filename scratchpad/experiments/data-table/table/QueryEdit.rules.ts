@@ -31,6 +31,7 @@ import {
   TwoValueOperator
 } from "./Condition.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
+import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
@@ -341,17 +342,7 @@ export const clearAll = (query: TableQuery): TableQuery => withParts(query, { wh
 // The quick facets
 // -----------------------------------------------------------------------------
 
-/**
- * What a quick facet has ticked on one property: the values, and whether "Not set" is ticked.
- *
- * @category models
- */
-export interface FacetChoice {
-  readonly values: ReadonlyArray<ScalarValue>
-  readonly blank: boolean
-}
-
-const nothingChosen: FacetChoice = { values: [], blank: false }
+const nothingChosen = FacetChoice.make({ values: [], blank: false })
 
 const isOn = (property: PropertyApiName) => (filter: Filter.PropertyFilter): boolean =>
   O.contains(byName(filter), property)
@@ -364,16 +355,17 @@ const facetChoiceOf =
     const on = isOn(property)
     const leafChoice = (leaf: ObjectFilter): O.Option<FacetChoice> =>
       isIn(leaf) && on(leaf)
-        ? O.some({ values: leaf.value, blank: false })
+        ? O.some(FacetChoice.make({ values: leaf.value, blank: false }))
         : Filter.ObjectFilter.guards.IsNull(leaf) && leaf.value && on(leaf)
-          ? O.some({ values: [], blank: true })
+          ? O.some(FacetChoice.make({ values: [], blank: true }))
           : O.none()
     return Filter.ObjectFilter.guards.Or(filter) && filter.filters.length === 2
       ? pipe(
           O.zipWith(
             O.flatMap(A.get(filter.filters, 0), leafChoice),
             O.flatMap(A.get(filter.filters, 1), leafChoice),
-            (first, second) => ({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })
+            (first, second) =>
+              FacetChoice.make({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })
           ),
           O.filter((choice) => A.isReadonlyArrayNonEmpty(choice.values) && choice.blank)
         )

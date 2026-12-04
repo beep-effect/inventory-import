@@ -5,6 +5,7 @@ import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
 
 import { ThemeProvider } from "@inventory/ui/Theme.component"
+import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { itemsKeep } from "./DataTable.atoms.ts"
 import { DataTableScreen } from "./DataTable.screen.tsx"
@@ -19,7 +20,9 @@ if (root !== null) {
       {/* The items table keeps its query and view in the address, as today's Items page: a reload shows the same rows. */}
       <RegistryProvider initialValues={[[itemsKeep, TableKeep.cases.Address.make({ prefix: "" })]]}>
         <ThemeProvider>
-          <DataTableScreen />
+          <TooltipProvider>
+            <DataTableScreen />
+          </TooltipProvider>
         </ThemeProvider>
       </RegistryProvider>
     </React.StrictMode>

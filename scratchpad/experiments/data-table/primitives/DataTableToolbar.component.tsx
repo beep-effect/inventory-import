@@ -8,6 +8,7 @@ import { X } from "lucide-react"
 import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
+import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 
 /**
  * What {@link DataTableToolbar} takes.
@@ -34,7 +35,16 @@ export const DataTableToolbar = (props: DataTableToolbarProps) => (
     <div className="flex min-w-[min(100%,24rem)] flex-1 flex-wrap items-center gap-2">
       {props.search}
       {props.filtered && (
-        <Button aria-label="Reset filters" variant="outline" onClick={props.onReset}>
+        <Button
+          aria-label="Reset filters"
+          variant="outline"
+          onClick={(event) => {
+            // The button leaves with the filters: focus goes to the search box, not the body.
+            const toolbar = event.currentTarget.closest('[data-slot="data-table-toolbar"]')
+            props.onReset()
+            focusAfterDraw(toolbar, ["input"])
+          }}
+        >
           <X />
           Reset
         </Button>

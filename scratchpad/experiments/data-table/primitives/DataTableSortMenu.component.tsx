@@ -48,6 +48,7 @@ import {
 } from "@inventory/ui/components/sortable"
 
 import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
+import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 
 const SORT_SHORTCUT_KEY = "s"
 
@@ -173,8 +174,31 @@ export const DataTableSortMenu = ({
     onSortingChange(A.map(sorting, (sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)))
   }
 
+  // The popover's content, where focus goes once a Remove or "Reset sorting" has left it.
+  const contentId = `${id}-content`
+  const content = () => document.getElementById(contentId)
+
   function onSortRemove(sortId: string) {
-    onSortingChange(A.filter(sorting, (item) => item.id !== sortId))
+    const left = A.filter(sorting, (item) => item.id !== sortId)
+    // The next key's Remove (the one before when the last went), else "Add sort".
+    const after = A.findFirstIndex(sorting, (item) => item.id === sortId)
+    const next = O.orElse(
+      O.flatMap(after, (at) => A.get(left, at)),
+      () => A.last(left)
+    )
+    onSortingChange(left)
+    focusAfterDraw(
+      content(),
+      A.appendAll(
+        O.match(next, { onNone: () => [], onSome: (key) => [`[aria-label="Remove ${labelOf(key.id)} sort"]`] }),
+        ["[data-sort-add]"]
+      )
+    )
+  }
+
+  function onReset() {
+    onSortingReset()
+    focusAfterDraw(content(), ["[data-sort-add]"])
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
@@ -208,6 +232,8 @@ export const DataTableSortMenu = ({
           aria-describedby={descriptionId}
           className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
           align={align}
+          collisionPadding={16}
+          id={contentId}
         >
           <div className="flex flex-col gap-1">
             <h4 id={labelId} className="leading-none font-medium">
@@ -240,11 +266,11 @@ export const DataTableSortMenu = ({
             </SortableContent>
           )}
           <div className="flex w-full items-center gap-2">
-            <Button onClick={onSortAdd} disabled={A.isReadonlyArrayEmpty(columns)}>
+            <Button data-sort-add="" onClick={onSortAdd} disabled={A.isReadonlyArrayEmpty(columns)}>
               Add sort
             </Button>
             {A.isReadonlyArrayNonEmpty(sorting) && (
-              <Button variant="outline" onClick={onSortingReset}>
+              <Button variant="outline" onClick={onReset}>
                 Reset sorting
               </Button>
             )}

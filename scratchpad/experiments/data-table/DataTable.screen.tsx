@@ -19,7 +19,13 @@ import { ArrowDownUp, CirclePlus, ListFilter, Settings2 } from "lucide-react"
 import * as React from "react"
 
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
-import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 
@@ -51,10 +57,11 @@ import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
+import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyType } from "./core/Property/Property.model.ts"
-import { Facet } from "./table/Facet.ts"
+import { Facet, FacetChoice } from "./table/Facet.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -163,12 +170,16 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
   const onChange = (keys: ReadonlyArray<string>) =>
     setQuery(
-      setFacet(query, props.property, {
-        values: A.filterMap(values, (entry) =>
-          A.contains(keys, String(entry.value)) ? Result.succeed(entry.value) : Result.failVoid
-        ),
-        blank: A.contains(keys, notSetKey)
-      })
+      setFacet(
+        query,
+        props.property,
+        FacetChoice.make({
+          values: A.filterMap(values, (entry) =>
+            A.contains(keys, String(entry.value)) ? Result.succeed(entry.value) : Result.failVoid
+          ),
+          blank: A.contains(keys, notSetKey)
+        })
+      )
     )
   return (
     <DataTableFacetedFilter
@@ -592,6 +603,10 @@ export const DataTableScreen = () => {
               })
           })}
         </PageHeaderContent>
+        {/* Today's theme switch, as the app's shell draws it: light by default, dark by choice. */}
+        <PageHeaderActions>
+          <ThemeToggle />
+        </PageHeaderActions>
       </PageHeader>
       {/* The page header's own inline padding, so the switches and the table line up under the title. */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pb-3 sm:px-9">

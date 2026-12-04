@@ -19,6 +19,7 @@ import {
   SeveralValueOperator,
   TwoValueOperator
 } from "./Condition.ts"
+import { FacetChoice } from "./Facet.ts"
 import { interpret } from "./Interpret.rules.ts"
 import {
   DraftProblem,
@@ -374,37 +375,37 @@ describe("the quick facets", () => {
   const category = name("category")
 
   it("writes an In for the values ticked, an IsNull for Not set, an Or of both, and reads each back", () => {
-    const values = setFacet(TableQuery.empty, category, { values: ["Supplies", "Packaging"], blank: false })
-    const blank = setFacet(TableQuery.empty, category, { values: [], blank: true })
-    const both = setFacet(TableQuery.empty, category, { values: ["Supplies"], blank: true })
+    const values = setFacet(TableQuery.empty, category, FacetChoice.make({ values: ["Supplies", "Packaging"], blank: false }))
+    const blank = setFacet(TableQuery.empty, category, FacetChoice.make({ values: [], blank: true }))
+    const both = setFacet(TableQuery.empty, category, FacetChoice.make({ values: ["Supplies"], blank: true }))
     expect(A.map([values, blank, both], conditionsOf)).toEqual([
       [Filter.oneOf("category", ["Supplies", "Packaging"])],
       [Filter.isNull("category")],
       [Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])]
     ])
     expect(A.map([values, blank, both, TableQuery.empty], facetChosen(category))).toEqual([
-      { values: ["Supplies", "Packaging"], blank: false },
-      { values: [], blank: true },
-      { values: ["Supplies"], blank: true },
-      { values: [], blank: false }
+      FacetChoice.make({ values: ["Supplies", "Packaging"], blank: false }),
+      FacetChoice.make({ values: [], blank: true }),
+      FacetChoice.make({ values: ["Supplies"], blank: true }),
+      FacetChoice.make({ values: [], blank: false })
     ])
   })
 
   it("replaces its own condition in place, keeps the others and the join, and goes when nothing is ticked", () => {
     const start = pipe(TableQuery.empty, addCondition(underFiveHundred), setJoin("Or"))
-    const ticked = setFacet(start, category, { values: ["Supplies"], blank: false })
-    const changed = setFacet(addCondition(ticked, lotTracked), category, { values: ["Packaging"], blank: false })
+    const ticked = setFacet(start, category, FacetChoice.make({ values: ["Supplies"], blank: false }))
+    const changed = setFacet(addCondition(ticked, lotTracked), category, FacetChoice.make({ values: ["Packaging"], blank: false }))
     expect([conditionsOf(changed), joinOf(changed)]).toEqual([
       [underFiveHundred, Filter.oneOf("category", ["Packaging"]), lotTracked],
       "Or"
     ])
-    expect(conditionsOf(setFacet(changed, category, { values: [], blank: false }))).toEqual([underFiveHundred, lotTracked])
+    expect(conditionsOf(setFacet(changed, category, FacetChoice.make({ values: [], blank: false })))).toEqual([underFiveHundred, lotTracked])
   })
 
   it("leaves a condition on the property it did not write alone, and does not read it as ticked", () => {
     const noneOf = addCondition(TableQuery.empty, Filter.not(Filter.oneOf("category", ["Supplies"])))
-    expect(facetChosen(noneOf, category)).toEqual({ values: [], blank: false })
-    expect(conditionsOf(setFacet(noneOf, category, { values: ["Packaging"], blank: false }))).toEqual([
+    expect(facetChosen(noneOf, category)).toEqual(FacetChoice.make({ values: [], blank: false }))
+    expect(conditionsOf(setFacet(noneOf, category, FacetChoice.make({ values: ["Packaging"], blank: false })))).toEqual([
       Filter.not(Filter.oneOf("category", ["Supplies"])),
       Filter.oneOf("category", ["Packaging"])
     ])

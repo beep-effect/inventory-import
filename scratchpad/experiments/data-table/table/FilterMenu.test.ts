@@ -7,6 +7,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { itemsTable } from "../DataTable.data.tsx"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { FacetChoice } from "./Facet.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
 import { draftOf, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
@@ -119,7 +120,7 @@ describe("the rows over the query", () => {
 
   it("starts again from the query when a quick filter changed it, the rows still being written after", () => {
     const held = [steel, pending]
-    const query = setFacet(queryOfRows(TableQuery.empty, held, "And"), name("uom"), { values: ["EA"], blank: false })
+    const query = setFacet(queryOfRows(TableQuery.empty, held, "And"), name("uom"), FacetChoice.make({ values: ["EA"], blank: false }))
     const shown = menuRows(held, query)
     expect(A.map(shown, (each) => each._tag)).toEqual(["Applied", "Applied", "Pending"])
     expect(A.map(shown, (each) => O.map(draftOf(each), (read) => read.property))).toEqual([
@@ -130,7 +131,7 @@ describe("the rows over the query", () => {
   })
 
   it("says nothing it cannot write: a quick filter's value and Not set together", () => {
-    const query = setFacet(TableQuery.empty, name("category"), { values: ["Supplies"], blank: true })
+    const query = setFacet(TableQuery.empty, name("category"), FacetChoice.make({ values: ["Supplies"], blank: true }))
     const shown = menuRows([], query)
     expect([shown.length, A.map(shown, (each) => O.isNone(draftOf(each)))]).toEqual([1, [true]])
   })
@@ -146,10 +147,10 @@ describe("the menu's join", () => {
     const both = setFacet(
       queryOfRows(TableQuery.make({}), [row("a", "quantityOnHand", "Lte", ["499"])], "Or"),
       name("category"),
-      { values: ["Supplies"], blank: false }
+      FacetChoice.make({ values: ["Supplies"], blank: false })
     )
     expect(joinOf(both)).toBe("Or")
-    const one = setFacet(both, name("category"), { values: [], blank: false })
+    const one = setFacet(both, name("category"), FacetChoice.make({ values: [], blank: false }))
     expect(conditionsOf(one)).toHaveLength(1)
     expect(menuJoin(one, "And")).toBe("Or")
     expect(joinOf(queryOfRows(one, [row("a", "quantityOnHand", "Lte", ["499"])], menuJoin(one, "And")))).toBe("Or")

@@ -59,11 +59,14 @@ export const everyTypeQuickFacets = [PropertyApiName.make("flag")]
  */
 export const everyTypeRangeFilters: ReadonlyArray<string> = ["integer", "decimal", "day"]
 
-const everyTypeListed: A.NonEmptyReadonlyArray<PropertyApiName> = [
+export const everyTypeListed: A.NonEmptyReadonlyArray<PropertyApiName> = [
   PropertyApiName.make("flag"),
   PropertyApiName.make("byte"),
   PropertyApiName.make("name"),
-  PropertyApiName.make("day")
+  PropertyApiName.make("day"),
+  // The Array's elements, so "has any of", "has all of" and "has none of" list the values its cells hold, as Items'
+  // Tags does.
+  PropertyApiName.make("tags")
 ]
 const everyTypeBounded = [PropertyApiName.make("integer"), PropertyApiName.make("decimal")]
 

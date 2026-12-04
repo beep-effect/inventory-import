@@ -35,39 +35,87 @@ const ShortValue = S.Int.check(S.isBetween({ minimum: -32768, maximum: 32767 }))
 )
 const FloatValue = S.Finite.pipe($I.annotate("EveryTypeFloat", { description: "A number held in single precision" }))
 
-const Size = S.Struct({
-  width: S.Finite.pipe(S.annotateKey({ description: "How wide, in the unit" })),
-  unit: S.String.pipe(S.annotateKey({ description: "The unit it is measured in" }))
-}).pipe($I.annotate("EveryTypeSize", { description: "A width and its unit" }))
+/**
+ * The Struct column's value: a width and its unit.
+ *
+ * @category data
+ */
+export class Size extends S.Opaque<Size, { readonly brand: unique symbol }>()(
+  S.Struct({
+    width: S.Finite.pipe(S.annotateKey({ description: "How wide, in the unit" })),
+    unit: S.String.pipe(S.annotateKey({ description: "The unit it is measured in" }))
+  }).pipe($I.annotate("EveryTypeSize", { description: "A width and its unit" }))
+) {}
+
+/**
+ * Companion namespace for {@link Size}.
+ *
+ * @category type-level
+ */
+export declare namespace Size {
+  /**
+   * Encoded form of {@link Size}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly width: number
+    readonly unit: string
+  }
+}
 
 /**
  * The row: one field of each data type, every field but the key, the name and the tags blank on some rows.
  *
  * @category data
  */
-export const EveryTypeRow = S.Struct({
-  id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
-  name: S.String.pipe(S.annotateKey({ description: "A String" })),
-  flag: S.Boolean.pipe(S.annotateKey({ description: "A Boolean" }), S.OptionFromOptionalKey),
-  byte: ByteValue.pipe(S.annotateKey({ description: "A Byte" }), S.OptionFromOptionalKey),
-  short: ShortValue.pipe(S.annotateKey({ description: "A Short" }), S.OptionFromOptionalKey),
-  integer: S.Int.pipe(S.annotateKey({ description: "An Integer" }), S.OptionFromOptionalKey),
-  long: S.BigInt.pipe(S.annotateKey({ description: "A Long" }), S.OptionFromOptionalKey),
-  float: FloatValue.pipe(S.annotateKey({ description: "A Float" }), S.OptionFromOptionalKey),
-  double: S.Finite.pipe(S.annotateKey({ description: "A Double" }), S.OptionFromOptionalKey),
-  decimal: S.BigDecimal.pipe(S.annotateKey({ description: "A Decimal" }), S.OptionFromOptionalKey),
-  day: Day.pipe(S.annotateKey({ description: "A Date" }), S.OptionFromOptionalKey),
-  instant: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "A Timestamp" }), S.OptionFromOptionalKey),
-  tags: S.Array(S.String).pipe(S.annotateKey({ description: "An Array" })),
-  size: Size.pipe(S.annotateKey({ description: "A Struct" }), S.OptionFromOptionalKey)
-}).pipe($I.annotate("EveryTypeRow", { description: "A row with one field of each data type" }))
+export class EveryTypeRow extends S.Opaque<EveryTypeRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
+    name: S.String.pipe(S.annotateKey({ description: "A String" })),
+    flag: S.Boolean.pipe(S.annotateKey({ description: "A Boolean" }), S.OptionFromOptionalKey),
+    byte: ByteValue.pipe(S.annotateKey({ description: "A Byte" }), S.OptionFromOptionalKey),
+    short: ShortValue.pipe(S.annotateKey({ description: "A Short" }), S.OptionFromOptionalKey),
+    integer: S.Int.pipe(S.annotateKey({ description: "An Integer" }), S.OptionFromOptionalKey),
+    long: S.BigInt.pipe(S.annotateKey({ description: "A Long" }), S.OptionFromOptionalKey),
+    float: FloatValue.pipe(S.annotateKey({ description: "A Float" }), S.OptionFromOptionalKey),
+    double: S.Finite.pipe(S.annotateKey({ description: "A Double" }), S.OptionFromOptionalKey),
+    decimal: S.BigDecimal.pipe(S.annotateKey({ description: "A Decimal" }), S.OptionFromOptionalKey),
+    day: Day.pipe(S.annotateKey({ description: "A Date" }), S.OptionFromOptionalKey),
+    instant: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "A Timestamp" }), S.OptionFromOptionalKey),
+    tags: S.Array(S.String).pipe(S.annotateKey({ description: "An Array" })),
+    size: Size.pipe(S.annotateKey({ description: "A Struct" }), S.OptionFromOptionalKey)
+  }).pipe($I.annotate("EveryTypeRow", { description: "A row with one field of each data type" }))
+) {}
 
 /**
- * Runtime type of {@link EveryTypeRow}.
+ * Companion namespace for {@link EveryTypeRow}.
  *
- * @category data
+ * @category type-level
  */
-export type EveryTypeRow = typeof EveryTypeRow.Type
+export declare namespace EveryTypeRow {
+  /**
+   * Encoded form of {@link EveryTypeRow}: each blank field left out, the Date and Timestamp as text.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly name: string
+    readonly flag?: boolean
+    readonly byte?: number
+    readonly short?: number
+    readonly integer?: number
+    readonly long?: bigint
+    readonly float?: number
+    readonly double?: number
+    readonly decimal?: BigDecimal.BigDecimal
+    readonly day?: string
+    readonly instant?: string
+    readonly tags: ReadonlyArray<string>
+    readonly size?: Size.Encoded
+  }
+}
 
 /**
  * The floor made to know the three data types no schema names.
@@ -84,7 +132,7 @@ const tagPool = ["fragile", "heavy", "hazmat", "cold"] as const
 const units = ["mm", "cm", "in"] as const
 
 // Row `at`, generated: each field blank on its own rhythm, so every column has blanks on different rows.
-const generated = (at: number): typeof EveryTypeRow.Encoded => {
+const generated = (at: number): EveryTypeRow.Encoded => {
   const blank = (every: number) => at % every === every - 1
   const two = (n: number) => `${n < 10 ? "0" : ""}${n}`
   return {
@@ -203,3 +251,9 @@ export const everyTypeWords: ReadonlyArray<CodeWords> = Result.match(everyTypeTa
   onFailure: (): ReadonlyArray<CodeWords> => [],
   onSuccess: codeWordsOf
 })
+
+// The companion's Encoded is the schema's own: a change to either fails here.
+const encodedAgrees: [typeof EveryTypeRow.Encoded, EveryTypeRow.Encoded] extends [EveryTypeRow.Encoded, typeof EveryTypeRow.Encoded]
+  ? true
+  : never = true
+void encodedAgrees

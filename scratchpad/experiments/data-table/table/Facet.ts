@@ -134,3 +134,32 @@ export const Facet = S.TaggedUnion({
  * @category models
  */
 export type Facet = typeof Facet.Type
+
+/**
+ * What a quick facet has ticked on one property: the values, and whether "Not set" is ticked.
+ *
+ * @category models
+ */
+export class FacetChoice extends S.Opaque<FacetChoice, { readonly brand: unique symbol }>()(
+  S.Struct({
+    values: S.Array(ScalarValue).annotateKey({ description: "The values ticked, encoded as a condition holds them." }),
+    blank: S.Boolean.annotateKey({ description: "Whether 'Not set' is ticked." })
+  }).pipe($I.annotate("FacetChoice", { description: "What a quick facet has ticked on one property." }))
+) {}
+
+/**
+ * Companion namespace for {@link FacetChoice}.
+ *
+ * @category type-level
+ */
+export declare namespace FacetChoice {
+  /**
+   * Encoded form of {@link FacetChoice}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly values: ReadonlyArray<ScalarValue.Encoded>
+    readonly blank: boolean
+  }
+}

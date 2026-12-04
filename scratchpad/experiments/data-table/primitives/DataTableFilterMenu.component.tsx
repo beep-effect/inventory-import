@@ -221,6 +221,7 @@ export const DataTableFilterMenu = ({
           aria-labelledby={labelId}
           className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
           align={align}
+          collisionPadding={16}
         >
           <div className="flex flex-col gap-1">
             <h4 id={labelId} className="leading-none font-medium">
@@ -663,7 +664,9 @@ function BooleanFilterValue({ filterKey, draft, column, inputId, open, onOpenCha
     <Select
       open={open}
       onOpenChange={onOpenChange}
-      value={O.getOrUndefined(A.get(draft.texts, 0))}
+      // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
+      // until a value was chosen (React warned of the change).
+      value={O.getOrElse(A.get(draft.texts, 0), () => "")}
       onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: [value] })}
     >
       <SelectTrigger

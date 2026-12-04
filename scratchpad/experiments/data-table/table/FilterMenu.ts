@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
-import { ConditionOperator } from "./Condition.ts"
+import { ConditionOperator, Join } from "./Condition.ts"
 
 /**
  * The key one row of the filter menu is told apart by while it is dragged or edited, made as today's `generateId`
@@ -68,3 +68,35 @@ export type FilterMenuRow = typeof FilterMenuRow.Type
  * @category models
  */
 export type RowDraft = Omit<typeof FilterMenuRow.cases.Pending.Type, "_tag" | "key">
+
+/**
+ * What the filter menu shows and writes: its rows, the join between them and how many rows it has made (the next
+ * row's key).
+ *
+ * @category models
+ */
+export class FilterMenuState extends S.Opaque<FilterMenuState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.Array(FilterMenuRow).annotateKey({ description: "The menu's rows, complete or still being written." }),
+    join: Join.annotateKey({ description: "How the rows are joined: all of them, or any." }),
+    made: S.Int.annotateKey({ description: "How many rows the menu has made: the next row's key." })
+  }).pipe($I.annotate("FilterMenuState", { description: "What the filter menu shows and writes." }))
+) {}
+
+/**
+ * Companion namespace for {@link FilterMenuState}.
+ *
+ * @category type-level
+ */
+export declare namespace FilterMenuState {
+  /**
+   * Encoded form of {@link FilterMenuState}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly rows: ReadonlyArray<typeof FilterMenuRow.Encoded>
+    readonly join: Join
+    readonly made: number
+  }
+}
