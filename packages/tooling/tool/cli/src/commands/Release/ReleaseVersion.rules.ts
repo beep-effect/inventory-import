@@ -15,10 +15,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Release/ReleaseVersion.rules")
+import { $I } from "../../internal/identity.ts"
 
 /** The file that holds the app's version. */
 export const versionFile = "apps/inventory/package.json"
@@ -43,7 +42,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
     major: S.Natural.pipe(S.annotateKey({ description: "The major version component" })),
     minor: S.Natural.pipe(S.annotateKey({ description: "The minor version component" })),
     patch: S.Natural.pipe(S.annotateKey({ description: "The patch version component" }))
-  }).pipe($I.annoteSchema("Version", { description: "The numeric components of a release version" }))
+  }).pipe($I.annotate("ReleaseVersion", { description: "The numeric components of a release version" }))
 ) {}
 
 export type { Version }
@@ -72,7 +71,7 @@ const ReleaseTag = S.Trim.pipe(
       encode: written
     })
   ),
-  $I.annoteSchema("ReleaseTag", { description: "The version written in a release tag" })
+  $I.annotate("ReleaseTag", { description: "The version written in a release tag" })
 )
 
 /**
@@ -86,7 +85,7 @@ export const versionOf = (text: string): O.Option<Version> => S.decodeOption(Rel
 /** A release tag: its `v`, then the version. */
 const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that starts with v" })).pipe(
   S.decodeTo(ReleaseTag),
-  $I.annoteSchema("TagVersion", { description: "The version a release tag names, its v required" })
+  $I.annotate("TagVersion", { description: "The version a release tag names, its v required" })
 )
 
 /**
@@ -101,7 +100,7 @@ class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol 
   S.Struct({
     major: Version.fields.major,
     minor: Version.fields.minor
-  }).pipe($I.annoteSchema("ReleaseLine", { description: "The numeric components shared by a release line" }))
+  }).pipe($I.annotate("ReleaseLine", { description: "The numeric components shared by a release line" }))
 ) {}
 
 /** The branch a version is released from. */
@@ -119,7 +118,7 @@ const ReleaseBranch = S.String.pipe(
       encode: branchOf
     })
   ),
-  $I.annoteSchema("ReleaseBranch", { description: "The Git branch name for a release line" })
+  $I.annotate("ReleaseBranch", { description: "The Git branch name for a release line" })
 )
 
 /**
@@ -139,7 +138,7 @@ export const pickedTitle = "Picked with changes"
 /** The commit kinds the notes name, in the order they are listed. */
 // literal-case: the Conventional Commits types, as commit subjects write them
 const CommitType = LiteralKit(["feat", "fix", "perf", "refactor", "docs", "test", "chore"]).pipe(
-  $I.annoteSchema("CommitType", { description: "A conventional commit kind the release notes name" })
+  $I.annotate("CommitType", { description: "A conventional commit kind the release notes name" })
 )
 type CommitType = typeof CommitType.Type
 
@@ -182,7 +181,7 @@ class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbo
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultKey(Effect.succeed([]))
     )
-  }).pipe($I.annoteSchema("NotesRequest", { description: "The commits and heading for release notes" }))
+  }).pipe($I.annotate("NotesRequest", { description: "The commits and heading for release notes" }))
 ) {}
 
 /**
@@ -255,7 +254,7 @@ class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
   S.Struct({
     sha: S.String.pipe(S.annotateKey({ description: "The full commit hash as git wrote it" })),
     held: S.Boolean.pipe(S.annotateKey({ description: "Whether the same change is upstream" }))
-  }).pipe($I.annoteSchema("Compared", { description: "A commit in git cherry's output" }))
+  }).pipe($I.annotate("Compared", { description: "A commit in git cherry's output" }))
 ) {}
 
 export type { Compared }

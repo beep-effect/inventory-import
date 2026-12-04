@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../internal/identity.ts"
 import { RowNumber } from "../values/RowNumber.value.ts"
 import { StagedColumn } from "../values/StagedColumn.value.ts"
 import { StagedNote } from "./values/StagedNote.value.ts"
@@ -51,11 +52,12 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
     // Not bounded in count here: this is also how a stored file is read, and one staged before `maxNotes` may hold more.
     // What an upload sends is bounded (`UploadHead`).
     notes: S.Array(StagedNote).annotateKey({ description: "What the reader did, skipped or noticed" })
-  }).annotate({
-    identifier: "StagedTable",
-    description:
-      "An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the review needs"
-  })
+  }).pipe(
+    $I.annotate("StagedTable", {
+      description:
+        "An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the review needs"
+    })
+  )
 ) {}
 /** `StagedTable` on the wire. */
 export declare namespace StagedTable {

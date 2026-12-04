@@ -13,12 +13,10 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
-
-const $I = $RepoCliId.create("commands/Check/CheckReplay.schema")
 
 /** The name each job's check carries on a commit, as its workflow names it. */
 export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
@@ -48,7 +46,7 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
       S.annotateKey({ description: "When it ended, from the time GitHub writes; none while it runs" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("CheckRun", { description: "A check on a commit and how it ended" }))
+  }).pipe($I.annotate("CheckRun", { description: "A check on a commit and how it ended" }))
 ) {}
 
 /** The encoded value of `CheckRun`, written out. */
@@ -64,7 +62,7 @@ export declare namespace CheckRun {
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
-  }).pipe($I.annoteSchema("CheckRunsPage", { description: "A page of a commit's checks" }))
+  }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
 ) {}
 
 /** The encoded value of `CheckRunsPage`, written out. */
@@ -104,7 +102,7 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
       S.annotateKey({ description: "How the job last ended on that commit; none when it never ran there" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("ReplayRow", { description: "A job's past result beside today's profile" }))
+  }).pipe($I.annotate("ReplayRow", { description: "A job's past result beside today's profile" }))
 ) {}
 
 /** The encoded value of `ReplayRow`, written out. */
@@ -128,7 +126,7 @@ export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique sy
     skippedRed: S.Array(S.String).pipe(
       S.annotateKey({ description: "Each commit the profile would skip on which the job was red, as #pull@commit" })
     )
-  }).pipe($I.annoteSchema("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
+  }).pipe($I.annotate("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
 ) {}
 
 /** The encoded value of `ReplayLine`, written out. */

@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
  * (a closed tab's beside this tab's), each once; and, for a row decided since, what the import holds of it.
@@ -27,7 +29,11 @@ export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Decisions held by the import; none before that comparison was kept" }),
       S.withConstructorDefault(Effect.succeed({}))
     )
-  }).annotate({ description: "The person's decisions to name, with other sides and the decisions held by the import" })
+  }).pipe(
+    $I.annotate("Named", {
+      description: "The person's decisions to name, with other sides and the decisions held by the import"
+    })
+  )
 ) {}
 export declare namespace Named {
   export interface Encoded {

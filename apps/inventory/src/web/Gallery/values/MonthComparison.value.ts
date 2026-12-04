@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * Whitespace-insensitive comparison of a monthly stock cell
  *
@@ -15,9 +17,11 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const MonthComparison = S.Trim.annotate({
-  description: "Whitespace-insensitive comparison of a monthly stock cell"
-})
+export const MonthComparison = S.Trim.pipe(
+  $I.annotate("MonthComparison", {
+    description: "Whitespace-insensitive comparison of a monthly stock cell"
+  })
+)
 
 export type MonthComparison = typeof MonthComparison.Type
 

@@ -49,10 +49,9 @@ import {
 import type { Checker, Project, Type } from "typescript/unstable/async"
 import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 
 /** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
 export interface CheckedPlace {
@@ -79,16 +78,10 @@ type Asked<A> = Parameters<typeof Effect.promise<A>>[0]
 /** The words of TypeScript 7.0's failure on a tuple type, which is no Promise. */
 const tupleFailure = "not *checker.TupleType"
 
-const $I = $RepoCliId.create("commands/Laws/internal/promiseTypes")
-
 /** TypeScript 7.0's failure on a tuple type: the type it was asked about is no Promise. */
 class TupleTypeUnsupported extends S.TaggedError<TupleTypeUnsupported, { readonly brand: unique symbol }>(
-  $I`TupleTypeUnsupported`
-)(
-  "TupleTypeUnsupported",
-  {},
-  $I.annote("TupleTypeUnsupported", { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" })
-) {}
+  $I.id("TupleTypeUnsupported")
+)("TupleTypeUnsupported", {}, { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" }) {}
 
 /** The encoded value of `TupleTypeUnsupported`, written out. */
 declare namespace TupleTypeUnsupported {

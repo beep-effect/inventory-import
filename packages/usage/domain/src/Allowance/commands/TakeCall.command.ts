@@ -21,6 +21,7 @@ import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/Mod
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { IdText } from "../../values/IdText.value.ts"
 import { AllowanceNotFound } from "../Allowance.rejection.ts"
 import * as AllowanceState from "../Allowance.state.ts"
@@ -39,7 +40,10 @@ export class DayUsedUp extends Domain.Rejection(
       S.annotateKey({ description: "The UTC day whose calls are used, as days since 1970-01-01" })
     )
   },
-  { description: "The day's model calls are used; they come back at midnight UTC", httpApiStatus: 429 }
+  $I.named("DayUsedUp", {
+    description: "The day's model calls are used; they come back at midnight UTC",
+    httpApiStatus: 429
+  })
 ) {
   /**
    * A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
@@ -61,7 +65,7 @@ export class DayUsedUp extends Domain.Rejection(
 export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
   { required: Role.pipe(S.annotateKey({ description: "The lowest role that may take this call" })) },
-  { description: "The person's role is too low for this call", httpApiStatus: 403 }
+  $I.named("NotPermitted", { description: "The person's role is too low for this call", httpApiStatus: 403 })
 ) {
   /**
    * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
@@ -91,7 +95,9 @@ export class Command extends Domain.Command(
     events: [CallTaken.Event],
     rejects: [DayUsedUp, NotPermitted, AllowanceNotFound]
   },
-  { description: "Take one of the day's model calls for the asker's organization, before a model is asked" }
+  $I.named("TakeCall", {
+    description: "Take one of the day's model calls for the asker's organization, before a model is asked"
+  })
 ) {}
 
 /**

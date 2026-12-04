@@ -11,10 +11,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { aboutScheme } from "@inventory/kernel/TermsPointer"
 
-import { $UsageContractId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in ModelCall.payload.ts: the annotation reads "Allowance/ModelCall".
-const $I = $UsageContractId.create("Allowance/ModelCall")
 const purposeLiterals = ["View", "Check", "Suggest"] as const
 
 /** Each app purpose's stable concept notation in the inventory vocabulary. */
@@ -32,7 +31,7 @@ export const modelCallPurposeNotation = {
  * @category schemas
  */
 export const ModelCallPurpose = LiteralKit(purposeLiterals).pipe(
-  $I.annoteSchema("ModelCallPurpose", {
+  $I.annotate("ModelCallPurpose", {
     description:
       "What a model call is for: the table assistant reading a request, the check that the key works, or suggestions for an import",
     ...aboutScheme("inv:ModelCallPurposeScheme"),

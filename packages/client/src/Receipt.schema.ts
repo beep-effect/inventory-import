@@ -9,6 +9,8 @@
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * One write a command committed: the stream and its version after it. The library's `Receipt.commits` entry and its
  * `AtLeast` (node_modules/@alchemy.run/domain/src/Aggregate.ts, `Receipt`; Query.ts, `AtLeast`), by their shape: this
@@ -18,7 +20,9 @@ export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>(
   S.Struct({
     stream: S.String.annotateKey({ description: "The stream the command committed to, such as `Counter/c-1`" }),
     version: S.Finite.annotateKey({ description: "The stream's version after the command" })
-  }).annotate({ description: "A write a read can be asked to include, as a command's receipt names it" })
+  }).pipe(
+    $I.annotate("Commit", { description: "A write a read can be asked to include, as a command's receipt names it" })
+  )
 ) {
   /** Whether the view has applied this commit's stream through at least its version. */
   static readonly coveredBy: {
@@ -47,7 +51,7 @@ export declare namespace Commit {
 export class Committed extends S.Opaque<Committed, { readonly brand: unique symbol }>()(
   S.Struct({
     commits: S.Array(Commit).annotateKey({ description: "Every write the command committed" })
-  }).annotate({ description: "A model command's receipt, as far as the kit reads it" })
+  }).pipe($I.annotate("Committed", { description: "A model command's receipt, as far as the kit reads it" }))
 ) {}
 /** `Committed` on the wire. */
 export declare namespace Committed {

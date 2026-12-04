@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { Flags } from "../../values/Flags.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
@@ -24,9 +25,10 @@ import * as StepUndone from "./StepUndone.event.ts"
  *
  * @category models
  */
-export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event])
-  .annotate({ description: "An event a row folds: a decision, or its undo" })
-  .pipe(S.toTaggedUnion("_tag"))
+export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event]).pipe(
+  $I.annotate("RowEvent", { description: "An event a row folds: a decision, or its undo" }),
+  S.toTaggedUnion("_tag")
+)
 export type RowEvent = typeof RowEvent.Type
 export declare namespace RowEvent {
   /**

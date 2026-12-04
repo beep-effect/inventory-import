@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredSeveral } from "./StoredSeveral.value.ts"
 
@@ -16,7 +17,9 @@ export class OlderClosed extends S.Opaque<OlderClosed, { readonly brand: unique 
     madeOn: S.Int,
     seen: S.OptionFromNullOr(StoredSeveral),
     refused: S.OptionFromNullOr(S.String)
-  }).annotate({ description: "A closed tab's decision on a row's line, as an older page kept it" })
+  }).pipe(
+    $I.annotate("OlderClosed", { description: "A closed tab's decision on a row's line, as an older page kept it" })
+  )
 ) {}
 export declare namespace OlderClosed {
   export interface Encoded {

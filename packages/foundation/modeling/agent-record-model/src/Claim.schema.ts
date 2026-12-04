@@ -13,9 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepositoryName, Sha256, Writer } from "./Common.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("Claim")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A rule that makes claims or links, and its version: a better rule is a new version, and a rebuild says which one
@@ -27,7 +25,7 @@ export class Rule extends S.Opaque<Rule, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The rule's name" })),
     version: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The rule's version" }))
-  }).pipe($I.annoteSchema("Rule", { description: "A rule and its version" }))
+  }).pipe($I.annotate("Rule", { description: "A rule and its version" }))
 ) {}
 
 /** `Rule` on the wire. */
@@ -45,7 +43,7 @@ export declare namespace Rule {
  * @category models
  */
 export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
-  $I.annoteSchema("Trust", { description: "How far a claim's source is trusted" })
+  $I.annotate("Trust", { description: "How far a claim's source is trusted" })
 )
 export type Trust = typeof Trust.Type
 export declare namespace Trust {
@@ -53,7 +51,7 @@ export declare namespace Trust {
 }
 
 const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
-  $I.annoteSchema("ClaimKind", { description: "What a claim says of two witness records" })
+  $I.annotate("ClaimKind", { description: "What a claim says of two witness records" })
 )
 
 /** A source file observed by one sender, extended by successive captures. */
@@ -64,7 +62,7 @@ export class Observation extends S.Opaque<Observation, { readonly brand: unique 
     repository: RepositoryName,
     root: S.NonEmptyString,
     file: S.NonEmptyString
-  }).pipe($I.annoteSchema("Observation", { description: "A session observation in one sender's source file" }))
+  }).pipe($I.annotate("Observation", { description: "A session observation in one sender's source file" }))
 ) {}
 
 /** The observation endpoint on the wire. */
@@ -91,7 +89,7 @@ const trust = Trust.pipe(S.annotateKey({ description: "How far its source is tru
  */
 export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(ClaimKind.Enum.SameRun), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
-    $I.annoteSchema("SameRun", { description: "Two records are one run" })
+    $I.annotate("SameRun", { description: "Two records are one run" })
   )
 ) {}
 
@@ -114,7 +112,7 @@ export declare namespace SameRun {
  */
 export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(ClaimKind.Enum.PartOf), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
-    $I.annoteSchema("PartOf", { description: "One record is part of another" })
+    $I.annotate("PartOf", { description: "One record is part of another" })
   )
 ) {}
 
@@ -137,7 +135,7 @@ export declare namespace PartOf {
  */
 export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(ClaimKind.Enum.SpawnedBy), left, right, rule, trust, evidence: S.Array(Sha256) }).pipe(
-    $I.annoteSchema("SpawnedBy", { description: "One record was spawned by another" })
+    $I.annotate("SpawnedBy", { description: "One record was spawned by another" })
   )
 ) {}
 
@@ -160,7 +158,7 @@ export declare namespace SpawnedBy {
  */
 export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, SpawnedBy)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Claim", { description: "A claim about two witness records" })
+  $I.annotate("Claim", { description: "A claim about two witness records" })
 )
 export type Claim = typeof Claim.Type
 export declare namespace Claim {

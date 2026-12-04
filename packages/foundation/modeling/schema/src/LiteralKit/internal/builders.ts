@@ -12,7 +12,7 @@
  * @packageDocumentation
  */
 
-import { defect } from "@beep/identity/Defect";
+import { defect } from "@beep/utils/Defect";
 import * as A from "@beep/utils/Array";
 import * as R from "@beep/utils/Record";
 import { identity } from "effect/Function";

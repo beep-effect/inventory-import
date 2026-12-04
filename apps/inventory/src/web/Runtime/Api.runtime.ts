@@ -27,6 +27,7 @@ import { browserTelemetry } from "@/Telemetry/Telemetry.layer"
 
 import { Api } from "../../api/v1/Api.contract.ts"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
+import { $I } from "../../internal/identity.ts"
 import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 
@@ -59,9 +60,7 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
 /** The browser's client for all groups of the app's API. */
 export interface ApiClientShape extends Client {}
 
-class ApiClient extends Context.Service<ApiClient, ApiClientShape>()(
-  "@inventory/app/web/Runtime/Api.runtime/ApiClient"
-) {
+class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiClient")) {
   static readonly layer = Layer.effect(
     ApiClient,
     Effect.gen(function* () {

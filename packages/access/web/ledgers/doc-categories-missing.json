@@ -40,6 +40,5 @@
   "packages/access/web/src/SignIn/SignIn.rules.ts": 3,
   "packages/access/web/src/SignIn/SignIn.screen.tsx": 2,
   "packages/access/web/src/SignIn/values/OrganizationNameRefused.value.ts": 2,
-  "packages/access/web/src/SignIn/values/ShownForm.value.ts": 2,
-  "packages/access/web/src/internal/identity.ts": 1
+  "packages/access/web/src/SignIn/values/ShownForm.value.ts": 2
 }

@@ -35,17 +35,15 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/wordsCode")
 
 /**
  * The kinds of place the law refuses: a function named `...Words`, a value named `...Words` that is no table, a table
@@ -54,7 +52,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/wordsCode")
  * @category schemas
  */
 export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
-  $I.annoteSchema("WordsKind", { description: "What a name ending Words or Sentence breaks" })
+  $I.annotate("WordsKind", { description: "What a name ending Words or Sentence breaks" })
 )
 
 /**

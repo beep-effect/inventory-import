@@ -15,10 +15,10 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
-import type { Curie } from "@beep/identity/Vocab"
 import { ClassTerm, PropertyKey, Ratification, Vocabulary } from "@beep/vocabulary/Model"
 import type { RdfCurie, XsdTerm } from "@beep/vocabulary/Rdf"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
+import type { Curie } from "@beep/vocabulary/Vocab"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeStrict = S.decodeUnknownEffect(Vocabulary, strict)
@@ -168,7 +168,6 @@ describe("Vocabulary", () => {
             {},
             {
               annotations: {
-                identifier: "@beep/vocabulary/Model/PropertyKeyNotRdfKeyword",
                 title: "Local property key",
                 description: "Keeps reserved RDF keywords out of local property names"
               }

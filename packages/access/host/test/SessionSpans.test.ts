@@ -37,7 +37,7 @@ import type { MemberId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessHostId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
@@ -64,13 +64,11 @@ const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   )
 )
 
-const $I = $AccessHostId.create("SessionSpansTest")
-
 interface RecordedSpansShape {
   readonly spans: ReadonlyArray<Tracer.NativeSpan>
 }
 
-class RecordedSpans extends Context.Service<RecordedSpans, RecordedSpansShape>()($I`RecordedSpans`) {}
+class RecordedSpans extends Context.Service<RecordedSpans, RecordedSpansShape>()($I.id("RecordedSpans")) {}
 
 const Recording = Layer.effectContext(
   Effect.sync(() => {

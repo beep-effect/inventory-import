@@ -26,6 +26,7 @@ import * as Tuple from "effect/Tuple"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "../internal/identity.ts"
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import type { Version } from "./ItemText.schema.ts"
@@ -50,7 +51,7 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
     rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
     marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
-  }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
+  }).pipe($I.annotate("ItemRowsState", { description: "The item projection's in-memory records and write marks." }))
 ) {}
 export declare namespace ItemRowsState {
   /**
@@ -307,9 +308,7 @@ export interface ItemRowsMemoryShape {
  *
  * @category services
  */
-export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemoryShape>()(
-  "@inventory/catalog-domain/Item/ItemRowStore.memory/ItemRowsMemory"
-) {
+export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemoryShape>()($I.id("ItemRowsMemory")) {
   /** No rows, no copies, no marks. */
   static readonly layer: Layer.Layer<ItemRowsMemory> = Layer.effect(
     ItemRowsMemory,

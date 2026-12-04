@@ -25,6 +25,7 @@ import {
   whoIsSignedInAsked,
   whoIsSignedInAskedSource
 } from "./Member.atoms.ts"
+import { $I } from "./internal/identity.ts"
 
 /** The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`. */
 export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom.Atom<unknown>, unknown] =>
@@ -83,7 +84,9 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
  * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
  * not a defect"): nothing broke, and the person is told what to do.
  */
-export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>()(
+export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>(
+  $I.id("NotSentElsewhere")
+)(
   "NotSentElsewhere",
   {
     reason: S.String.pipe(

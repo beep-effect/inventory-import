@@ -37,6 +37,8 @@ import {
 import { RowId, rowIdPattern } from "@inventory/catalog-contract/values/RowId.id"
 import { RowPosition, RowPositionFromRowId } from "@inventory/catalog-contract/values/RowPosition.value"
 
+import { $I } from "../src/internal/identity.ts"
+
 describe("a row id read into where its item is", () => {
   it.effect(
     "reads a row of one item and an item of several, and writes each back as the same text",
@@ -86,7 +88,7 @@ describe("the review's five outcomes", () => {
       yield* decoding.succeedEffect("Cannot")
       yield* decoding.succeedEffect("Out")
       yield* decoding.succeedEffect("Already")
-      yield* decoding.failEffect("needs", "Expected RowOutcome")
+      yield* decoding.failEffect("needs", `Expected ${$I.id("ReviewOutcome")}`)
       yield* asserts.encoding().succeedEffect("Already")
     })
   )

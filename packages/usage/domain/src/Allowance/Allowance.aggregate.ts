@@ -17,6 +17,7 @@
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
 import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import {
@@ -60,5 +61,7 @@ export class Allowance extends Domain.Aggregate(
     decide: { TakeCall: TakeCall.decide },
     evolve: { CallTaken: CallTaken.evolve }
   },
-  { description: "One organization's model calls: forty a UTC day, back together at midnight UTC" }
+  $I.named("Allowance", {
+    description: "One organization's model calls: forty a UTC day, back together at midnight UTC"
+  })
 ) {}

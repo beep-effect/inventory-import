@@ -10,11 +10,14 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Who made a suggestion: a language model, or a fixed rule. */
-export const SuggestionByKind = LiteralKit(["Model", "Rule"]).annotate({
-  identifier: "SuggestionByKind",
-  description: "Who suggested it: a language model, or a rule"
-})
+export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
+  $I.annotate("SuggestionByKind", {
+    description: "Who suggested it: a language model, or a rule"
+  })
+)
 /** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
 /** The encoded value of `SuggestionByKind`, written out. */
@@ -31,20 +34,22 @@ class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: uniq
     model: S.String.check(S.isMinLength(1), S.isMaxLength(maxModelLength)).pipe(
       S.annotateKey({ description: "The model that suggested it, as the provider reported it" })
     )
-  }).annotate({ identifier: "SuggestedByModel", description: "A language model suggested it" })
+  }).pipe($I.annotate("SuggestedByModel", { description: "A language model suggested it" }))
 ) {}
 
 class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Rule") }).annotate({
-    identifier: "SuggestedByRule",
-    description: "A fixed rule suggested it"
-  })
+  S.Struct({ kind: S.tag("Rule") }).pipe(
+    $I.annotate("SuggestedByRule", {
+      description: "A fixed rule suggested it"
+    })
+  )
 ) {}
 
 /** Who made a suggestion: a model, named, or a rule. */
-export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule))
-  .annotate({ identifier: "SuggestionBy", description: "Who suggested it: a model, named, or a rule" })
-  .pipe(S.toTaggedUnion("kind"))
+export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
+  $I.annotate("SuggestionBy", { description: "Who suggested it: a model, named, or a rule" }),
+  S.toTaggedUnion("kind")
+)
 /** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
 /** `SuggestionBy` on the wire. */

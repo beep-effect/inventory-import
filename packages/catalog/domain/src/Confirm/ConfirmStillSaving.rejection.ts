@@ -6,6 +6,8 @@
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The draft rows are still saving changes this confirm needs
  *
@@ -18,5 +20,5 @@ import * as Domain from "@alchemy.run/domain"
 export class ConfirmStillSaving extends Domain.Rejection(
   "ConfirmStillSaving",
   {},
-  { description: "The draft rows are still saving changes this confirm needs" }
+  $I.named("ConfirmStillSaving", { description: "The draft rows are still saving changes this confirm needs" })
 ) {}

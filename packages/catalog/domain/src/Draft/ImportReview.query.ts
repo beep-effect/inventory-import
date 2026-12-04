@@ -54,6 +54,7 @@ import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
+import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Step } from "../values/Step.value.ts"
@@ -90,7 +91,11 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
     ),
     fixedCells: S.Natural.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
     rows: S.Natural.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
-  }).annotate({ description: "How far the review is: rows that needed the person at first, and now" })
+  }).pipe(
+    $I.annotate("ReviewProgress", {
+      description: "How far the review is: rows that needed the person at first, and now"
+    })
+  )
 ) {}
 export declare namespace ReviewProgress {
   /**
@@ -185,7 +190,7 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     suggestions: S.Array(Suggestion).pipe(
       S.annotateKey({ description: "The import's stored suggestions, each a proposal that waits on its row" })
     )
-  }).annotate({ description: "One import's review as it is stored, up to its place" })
+  }).pipe($I.annotate("ImportReviewRead", { description: "One import's review as it is stored, up to its place" }))
 ) {}
 export declare namespace ImportReviewRead {
   /**
@@ -257,10 +262,10 @@ export class ImportReview extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  {
+  $I.named("ImportReview", {
     description:
       "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force"
-  }
+  })
 ) {}
 
 /**

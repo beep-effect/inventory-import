@@ -15,9 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan, recordEndName } from "./CsvPosition.schema.ts"
 import { CsvCell, MAX_FIELDS } from "./CsvTable.schema.ts"
-import { $CsvId } from "./internal/identity.ts"
-
-const $I = $CsvId.create("CsvDiagnostic")
+import { $I } from "./internal/identity.ts"
 
 const at = CsvTextSpan.pipe(S.annotateKey({ description: "Where in the decoded text" }))
 const record = CsvIndex.pipe(S.annotateKey({ description: "0-based record number, blank lines counted" }))
@@ -31,7 +29,7 @@ const field = CsvIndex.pipe(S.annotateKey({ description: "0-based field within t
  */
 export class UnterminatedQuote extends S.Opaque<UnterminatedQuote, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("UnterminatedQuote"), at, record, field }).pipe(
-    $I.annoteSchema("UnterminatedQuote", { description: "A quote opened a field and the input ended" })
+    $I.annotate("UnterminatedQuote", { description: "A quote opened a field and the input ended" })
   )
 ) {}
 
@@ -52,7 +50,7 @@ export declare namespace UnterminatedQuote {
  */
 export class StrayQuote extends S.Opaque<StrayQuote, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("StrayQuote"), at, record, field }).pipe(
-    $I.annoteSchema("StrayQuote", { description: "A quote inside a field that did not start with one" })
+    $I.annotate("StrayQuote", { description: "A quote inside a field that did not start with one" })
   )
 ) {}
 
@@ -74,7 +72,7 @@ export declare namespace StrayQuote {
  */
 export class TextAfterClosingQuote extends S.Opaque<TextAfterClosingQuote, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("TextAfterClosingQuote"), at, record, field }).pipe(
-    $I.annoteSchema("TextAfterClosingQuote", {
+    $I.annotate("TextAfterClosingQuote", {
       description: "A closing quote followed by something other than a delimiter or a line break"
     })
   )
@@ -111,7 +109,7 @@ export class RaggedRecord extends S.Opaque<RaggedRecord, { readonly brand: uniqu
         expected: "a record whose width differs from the first record's"
       })
     )
-    .pipe($I.annoteSchema("RaggedRecord", { description: "A record wider or narrower than the first" }))
+    .pipe($I.annotate("RaggedRecord", { description: "A record wider or narrower than the first" }))
 ) {}
 
 /** `RaggedRecord` on the wire. */
@@ -141,7 +139,7 @@ export class MixedTerminators extends S.Opaque<MixedTerminators, { readonly bran
     other: lineBreak.pipe(S.annotateKey({ description: "The first different ending" }))
   })
     .check(S.makeFilter((mixed) => mixed.first !== mixed.other, { expected: "two different line breaks" }))
-    .pipe($I.annoteSchema("MixedTerminators", { description: "Records end in more than one way" }))
+    .pipe($I.annotate("MixedTerminators", { description: "Records end in more than one way" }))
 ) {}
 
 /** `MixedTerminators` on the wire. */
@@ -163,7 +161,7 @@ export class InvalidUtf8 extends S.Opaque<InvalidUtf8, { readonly brand: unique 
   S.Struct({
     kind: S.tag("InvalidUtf8"),
     byteOffset: CsvByteOffset.pipe(S.annotateKey({ description: "The first invalid byte" }))
-  }).pipe($I.annoteSchema("InvalidUtf8", { description: "Invalid UTF-8 where UTF-8 was chosen" }))
+  }).pipe($I.annotate("InvalidUtf8", { description: "Invalid UTF-8 where UTF-8 was chosen" }))
 ) {}
 
 /** `InvalidUtf8` on the wire. */
@@ -181,7 +179,7 @@ export declare namespace InvalidUtf8 {
  */
 export class EmptyHeader extends S.Opaque<EmptyHeader, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("EmptyHeader"), field }).pipe(
-    $I.annoteSchema("EmptyHeader", { description: "A heading with no text" })
+    $I.annotate("EmptyHeader", { description: "A heading with no text" })
   )
 ) {}
 
@@ -210,7 +208,7 @@ export class DuplicateHeader extends S.Opaque<DuplicateHeader, { readonly brand:
         expected: "a heading whose first use is to the left of this one"
       })
     )
-    .pipe($I.annoteSchema("DuplicateHeader", { description: "A heading used twice" }))
+    .pipe($I.annotate("DuplicateHeader", { description: "A heading used twice" }))
 ) {}
 
 /** `DuplicateHeader` on the wire. */
@@ -229,7 +227,7 @@ export declare namespace DuplicateHeader {
  * @category schemas
  */
 export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLength", "RecordLength"]).pipe(
-  $I.annoteSchema("CsvTextLimit", { description: "Which text cap a read ran into" })
+  $I.annotate("CsvTextLimit", { description: "Which text cap a read ran into" })
 )
 
 /**
@@ -267,7 +265,7 @@ export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: uni
     limit: CsvTextLimit.pipe(S.annotateKey({ description: "Which cap" })),
     maximum: CsvIndex.pipe(S.annotateKey({ description: "The cap's value" })),
     at
-  }).pipe($I.annoteSchema("LimitExceeded", { description: "The text went past one of its caps" }))
+  }).pipe($I.annotate("LimitExceeded", { description: "The text went past one of its caps" }))
 ) {}
 
 /** `LimitExceeded` on the wire. */
@@ -296,7 +294,7 @@ export class TooManyBytes extends S.Opaque<TooManyBytes, { readonly brand: uniqu
         expected: "an input larger than its cap"
       })
     )
-    .pipe($I.annoteSchema("TooManyBytes", { description: "The input had more bytes than its cap" }))
+    .pipe($I.annotate("TooManyBytes", { description: "The input had more bytes than its cap" }))
 ) {}
 
 /** `TooManyBytes` on the wire. */
@@ -315,7 +313,7 @@ export declare namespace TooManyBytes {
  */
 export const CsvWarningFinding = LiteralKit(["StrayQuote", "TextAfterClosingQuote", "RaggedRecord", "MixedTerminators"])
   .mapMembers(() => Tuple.make(StrayQuote, TextAfterClosingQuote, RaggedRecord, MixedTerminators))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvWarningFinding", { description: "What a read can go past" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvWarningFinding", { description: "What a read can go past" }))
 
 /**
  * Runtime type of {@link CsvWarningFinding}.
@@ -362,7 +360,7 @@ export const CsvFatalFinding = LiteralKit([
       TooManyBytes
     )
   )
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvFatalFinding", { description: "What stops a read" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvFatalFinding", { description: "What stops a read" }))
 
 /**
  * Runtime type of {@link CsvFatalFinding}.
@@ -394,7 +392,7 @@ export class CsvWarning extends S.Opaque<CsvWarning, { readonly brand: unique sy
   S.Struct({
     severity: S.tag("Warning"),
     finding: CsvWarningFinding.pipe(S.annotateKey({ description: "What was read past" }))
-  }).pipe($I.annoteSchema("CsvWarning", { description: "An oddity the read went past" }))
+  }).pipe($I.annotate("CsvWarning", { description: "An oddity the read went past" }))
 ) {}
 
 /** `CsvWarning` on the wire. */
@@ -414,7 +412,7 @@ export class CsvFatal extends S.Opaque<CsvFatal, { readonly brand: unique symbol
   S.Struct({
     severity: S.tag("Fatal"),
     finding: CsvFatalFinding.pipe(S.annotateKey({ description: "What stopped the read" }))
-  }).pipe($I.annoteSchema("CsvFatal", { description: "A problem that stopped the read" }))
+  }).pipe($I.annotate("CsvFatal", { description: "A problem that stopped the read" }))
 ) {}
 
 /** `CsvFatal` on the wire. */
@@ -443,7 +441,7 @@ export declare namespace CsvFatal {
  */
 export const CsvDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(CsvWarning, CsvFatal))
-  .pipe(S.toTaggedUnion("severity"), $I.annoteSchema("CsvDiagnostic", { description: "One finding and how serious" }))
+  .pipe(S.toTaggedUnion("severity"), $I.annotate("CsvDiagnostic", { description: "One finding and how serious" }))
 
 /**
  * Runtime type of {@link CsvDiagnostic}.
@@ -488,7 +486,7 @@ export const CsvFinding = LiteralKit([
       TooManyBytes
     )
   )
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvFinding", { description: "Any finding a read can make" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvFinding", { description: "Any finding a read can make" }))
 
 /**
  * Runtime type of {@link CsvFinding}.

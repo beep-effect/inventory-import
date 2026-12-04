@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { MemberKeyOrEmpty } from "@inventory/kernel/Member"
 
+import { $I } from "./internal/identity.ts"
+
 /** A completed press and the member key it was sent under. */
 export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -15,7 +17,7 @@ export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique sy
     member: MemberKeyOrEmpty.annotateKey({
       description: "The member key at the time of the press, empty when signed out"
     })
-  }).annotate({ description: "A saved optimistic press awaiting reconciliation" })
+  }).pipe($I.annotate("SavedPress", { description: "A saved optimistic press awaiting reconciliation" }))
 ) {}
 
 export declare namespace SavedPress {

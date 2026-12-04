@@ -38,14 +38,13 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
 import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { KeptScript } from "../RootScripts/RootScripts.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 import {
@@ -56,8 +55,6 @@ import {
   scriptLines,
   workflowPlaces
 } from "./internal/scriptsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/commands-only.md"
@@ -93,13 +90,13 @@ const isExcepted =
 /** A workflow, by its path from the root. */
 const WorkflowFile = S.String.check(
   S.isPattern(/^\.github\/workflows\/[^/]+\.ya?ml$/, { expected: "a workflow of .github/workflows" })
-).pipe($I.annoteSchema("WorkflowFile", { description: "A workflow, by its path from the root" }))
+).pipe($I.annotate("WorkflowFile", { description: "A workflow, by its path from the root" }))
 
 const isWorkflow = (file: string): boolean => S.is(WorkflowFile)(file)
 
 /** A `package.json`, wherever it is. */
 const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expected: "a package.json" })).pipe(
-  $I.annoteSchema("ManifestFile", { description: "A package.json, wherever it is" })
+  $I.annotate("ManifestFile", { description: "A package.json, wherever it is" })
 )
 
 const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
@@ -134,7 +131,7 @@ export const ScriptsFinding = S.TaggedUnion({
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of script file it would be" }))
   }
 }).pipe(
-  $I.annoteSchema("ScriptsFinding", {
+  $I.annotate("ScriptsFinding", {
     description: "Every runnable thing is a command, or a refusal and each place that runs a script instead"
   })
 )
@@ -313,7 +310,7 @@ export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly bran
     tool_input: S.Struct({
       file_path: S.String.pipe(S.annotateKey({ description: "The file it is about to write, absolute" }))
     }).pipe(S.annotateKey({ description: "The arguments of the Write call" }))
-  }).pipe($I.annoteSchema("ScriptsHookInput", { description: "A PreToolUse payload for a Write call: its file" }))
+  }).pipe($I.annotate("ScriptsHookInput", { description: "A PreToolUse payload for a Write call: its file" }))
 ) {}
 
 /**

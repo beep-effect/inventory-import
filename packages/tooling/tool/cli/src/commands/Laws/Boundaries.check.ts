@@ -75,8 +75,6 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { ContextLayer, FamilyName, UiSystemLayer, scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -85,28 +83,27 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier, relativePathOf } from "../../Specifier.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
+import { $I } from "../../internal/identity.ts"
 import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
-
 /** A TypeScript module the boundaries law reads in a package's `src/` and `test/`: `.ts`, `.mts` or `.tsx`. */
 const ModuleFile = S.String.check(S.isPattern(/\.(m?ts|tsx)$/, { expected: "a .ts, .mts or .tsx file" })).pipe(
-  $I.annoteSchema("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" })
+  $I.annotate("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" })
 )
 
 /** A code file at the repository's root: JavaScript or TypeScript, of any module kind. */
 const RootCodeFile = S.String.check(
   S.isPattern(/\.(c?m?[jt]s|tsx)$/, { expected: "a JavaScript or TypeScript file" })
-).pipe($I.annoteSchema("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
+).pipe($I.annotate("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
 
 /** A code file of a package read beside its `src/` and `test/` modules: JavaScript or TypeScript, of any module kind. */
 const BesideCodeFile = S.String.check(
   S.isPattern(/\.(c?m?[jt]sx?)$/, { expected: "a JavaScript or TypeScript file" })
 ).pipe(
-  $I.annoteSchema("BesideCodeFile", { description: "A code file of a package outside what is read as src/ and test/" })
+  $I.annotate("BesideCodeFile", { description: "A code file of a package outside what is read as src/ and test/" })
 )
 
 /**
@@ -220,9 +217,7 @@ export const BoundariesFinding = S.TaggedUnion({
     word: S.Option(S.String).pipe(S.annotateKey({ description: "The layer it names, or none when it names none" })),
     accepted: S.Array(S.String).pipe(S.annotateKey({ description: "The layers its family takes, none for most" }))
   }
-}).pipe(
-  $I.annoteSchema("BoundariesFinding", { description: "Every workspace within its row, or each import against it" })
-)
+}).pipe($I.annotate("BoundariesFinding", { description: "Every workspace within its row, or each import against it" }))
 
 /**
  * The decoded value of `BoundariesFinding`.
@@ -580,7 +575,7 @@ const WorkspaceKind = S.TaggedUnion({
   Plain: {
     family: PlainFamily.pipe(S.annotateKey({ description: "Its family" }))
   }
-}).pipe($I.annoteSchema("WorkspaceKind", { description: "What a workspace is, for the boundaries table" }))
+}).pipe($I.annotate("WorkspaceKind", { description: "What a workspace is, for the boundaries table" }))
 
 /** The decoded value of `WorkspaceKind`. */
 type WorkspaceKind = typeof WorkspaceKind.Type
@@ -877,7 +872,7 @@ class ImportsMap extends S.Opaque<ImportsMap, { readonly brand: unique symbol }>
       S.annotateKey({ description: "The package's # aliases, each to its target" }),
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("ImportsMap", { description: "The imports map of a package.json" }))
+  }).pipe($I.annotate("ImportsMap", { description: "The imports map of a package.json" }))
 ) {}
 
 /** The folders of a workspace the law does not read: installed packages, hidden folders, and a build's output. */
@@ -950,7 +945,7 @@ class KeyPattern extends S.Opaque<KeyPattern, { readonly brand: unique symbol }>
   S.Struct({
     prefix: S.String.pipe(S.annotateKey({ description: "What the key holds before its *" })),
     suffix: S.String.pipe(S.annotateKey({ description: "What the key holds after its *" }))
-  }).pipe($I.annoteSchema("KeyPattern", { description: "A pattern key of exports, split at its one *" }))
+  }).pipe($I.annotate("KeyPattern", { description: "A pattern key of exports, split at its one *" }))
 ) {}
 /** `KeyPattern` as it is written. */
 declare namespace KeyPattern {
@@ -1066,7 +1061,11 @@ export const keysAgainstKinds = ({
 const Declared = S.Record(S.String, S.String).pipe(S.withDecodingDefaultKey(Effect.succeed({})))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
 class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbol }>()(
-  S.Struct({ dependencies: Declared, devDependencies: Declared })
+  S.Struct({ dependencies: Declared, devDependencies: Declared }).pipe(
+    $I.annotate("RootDeclared", {
+      description: "The part of the root manifest this rule reads: what it declares for every workspace."
+    })
+  )
 ) {}
 
 /**

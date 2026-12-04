@@ -6,13 +6,15 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /** The short tag, accessible words and tooltip for one attribution source. */
 export class SourceWords extends S.Opaque<SourceWords, { readonly brand: unique symbol }>()(
   S.Struct({
     tag: S.String.annotateKey({ description: "The short tag shown beside a proposal" }),
     hidden: S.String.annotateKey({ description: "Attribution read aloud beside a proposal" }),
     tip: S.String.annotateKey({ description: "Attribution shown on hover" })
-  }).annotate({ description: "The words for one proposal source." })
+  }).pipe($I.annotate("SourceWords", { description: "The words for one proposal source." }))
 ) {}
 
 export declare namespace SourceWords {

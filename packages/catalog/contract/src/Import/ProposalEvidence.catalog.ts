@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
 import { Field, fieldWords } from "../values/Field.value.ts"
 import { englishWords, excerpt, fieldBook } from "./RowReason.catalog.ts"
 import { ProposalEvidence } from "./values/ProposalEvidence.value.ts"
@@ -140,7 +141,7 @@ const Quantity = S.TaggedUnion({
   Costs: { count: S.Natural },
   Dates: { count: S.Natural },
   Peers: { count: S.Natural }
-})
+}).pipe($I.annotate("Quantity", { description: "A count cited as evidence for a suggested change." }))
 /**
  * Plural phrases for row counts and agreement in suggestion evidence.
  *

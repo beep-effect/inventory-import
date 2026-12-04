@@ -21,12 +21,10 @@ import * as S from "effect/Schema"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { Sentence } from "@inventory/kernel/Text"
 
-import { $UsageContractId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { dailyModelCalls } from "./ModelCall.payload.ts"
 import type { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
 import type { ModelCallPurpose } from "./values/ModelCallPurpose.value.ts"
-
-const $I = $UsageContractId.create("Allowance/ModelAllowance")
 
 /** The words for an allowance that is used up, the start of every sentence that says so. */
 export const usedUpWords = `The day's ${dailyModelCalls} AI calls are used`
@@ -55,14 +53,14 @@ export const uncountedSentence = Sentence.make(
  * @category errors
  */
 export class ModelCallsUncounted extends S.TaggedError<ModelCallsUncounted, { readonly brand: unique symbol }>(
-  $I`ModelCallsUncounted`
+  $I.id("ModelCallsUncounted")
 )(
   "ModelCallsUncounted",
   { reason: Sentence.pipe(S.annotateKey({ description: "What happened, in words for the person." })) },
-  $I.annoteError<ModelCallsUncounted>("ModelCallsUncounted", {
+  {
     description: "The day's model calls could not be counted: the model was not asked.",
     httpApiStatus: 503
-  })
+  }
 ) {
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -88,14 +86,14 @@ export declare namespace ModelCallsUncounted {
  * @category errors
  */
 export class ModelCallsUsedUp extends S.TaggedError<ModelCallsUsedUp, { readonly brand: unique symbol }>(
-  $I`ModelCallsUsedUp`
+  $I.id("ModelCallsUsedUp")
 )(
   "ModelCallsUsedUp",
   { reason: Sentence.pipe(S.annotateKey({ description: "What happened, in words for the person." })) },
-  $I.annoteError<ModelCallsUsedUp>("ModelCallsUsedUp", {
+  {
     description: "The day's model calls are used: the model was not asked.",
     httpApiStatus: 429
-  })
+  }
 ) {
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -133,5 +131,5 @@ export interface ModelAllowanceGatewayShape {
  * @category services
  */
 export class ModelAllowanceGateway extends Context.Service<ModelAllowanceGateway, ModelAllowanceGatewayShape>()(
-  $I`ModelAllowanceGateway`
+  $I.id("ModelAllowanceGateway")
 ) {}

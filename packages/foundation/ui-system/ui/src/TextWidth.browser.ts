@@ -13,12 +13,13 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { fontFamilyWithDefault } from "./FontFamily.rules.ts"
+import { $I } from "./internal/identity.ts"
 
 class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbol }>()(
   S.Struct({
     sans: fontFamilyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
     mono: fontFamilyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
-  }).annotate({ description: "Font stacks used when measuring a table cell." })
+  }).pipe($I.annotate("FontFamilies", { description: "Font stacks used when measuring a table cell." }))
 ) {}
 const readFamilies = S.decodeOption(FontFamilies)
 

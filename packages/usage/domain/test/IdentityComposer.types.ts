@@ -1,5 +1,5 @@
 /**
- * What the type-checker holds of `@beep/identity-next`'s composer where that package cannot look: a `LiteralKit`'s
+ * What the type-checker holds of `@beep/identity`'s composer where that package cannot look: a `LiteralKit`'s
  * statics kept in the type, and the ontology pointer's keys (`term`, `path`, `noTerm`, declared to Effect's
  * annotations by `@beep/vocabulary`'s `Pointer.ts`) accepted in a record, a misspelt one still refused; and the
  * record `named` makes, typed `Identity.Annotation`, handed to a block maker and to a wire side, a misspelt key of the
@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 import { expectTypeOf } from "vitest"
 
-import type * as Identity from "@beep/identity-next/Identity"
+import type * as Identity from "@beep/identity/Identity"
 
 import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
 

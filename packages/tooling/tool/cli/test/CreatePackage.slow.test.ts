@@ -8,7 +8,7 @@
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
- * app with its two screen lists, and a link to this repository's root install, so `effect` and `@beep/identity-next`
+ * app with its two screen lists, and a link to this repository's root install, so `effect` and `@beep/identity`
  * resolve as they do for a real package. The install is a stand-in: a real `bun install` there would write through
  * the link into this repository's `node_modules`. Nothing is written in this repository's tree.
  *
@@ -80,6 +80,7 @@ const laws = [
   "exports",
   "fallow-projects",
   "fn-return",
+  "identity",
   "imports",
   "keys",
   "module-folders",

@@ -42,9 +42,7 @@ import {
   previewAccessVariable,
   signUpVariable
 } from "./Stage.schema.ts"
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("StagePlan")
+import { $I } from "./internal/identity.ts"
 
 export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
 
@@ -53,10 +51,10 @@ export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.s
  *
  * @category errors
  */
-export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: unique symbol }>($I`UnknownStage`)(
+export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: unique symbol }>($I.id("UnknownStage"))(
   "UnknownStage",
   { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
-  $I.annoteError<UnknownStage>("UnknownStage", { description: "A stage name that is none of the six kinds" })
+  { description: "A stage name that is none of the six kinds" }
 ) {
   /** What to do about it. */
   override get message(): string {
@@ -128,7 +126,7 @@ export const anyPreviewStage = "pr-<number>"
  */
 // literal-case: the shared preview stage name used to report deploy settings
 export const EveryPreview = S.Literal(anyPreviewStage).pipe(
-  $I.annoteSchema("EveryPreview", {
+  $I.annotate("EveryPreview", {
     description: "Every preview, as the repository's stack writes their shared settings"
   })
 )
@@ -157,7 +155,7 @@ export declare namespace EveryPreview {
  * @category schemas
  */
 export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
-  $I.annoteSchema("PreviewSettingStage", { description: "One stage, or every preview at once" })
+  $I.annotate("PreviewSettingStage", { description: "One stage, or every preview at once" })
 )
 
 /**
@@ -182,16 +180,16 @@ export declare namespace PreviewSettingStage {
  * @category errors
  */
 export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword, { readonly brand: unique symbol }>(
-  $I`MissingPreviewPassword`
+  $I.id("MissingPreviewPassword")
 )(
   "MissingPreviewPassword",
   {
     stage: PreviewSettingStage.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the password" }))
   },
-  $I.annoteError<MissingPreviewPassword>("MissingPreviewPassword", {
+  {
     description: "A preview deployed without the one password its test accounts take"
-  })
+  }
 ) {
   /** What is missing and where its reference is written. */
   override get message(): string {
@@ -291,13 +289,13 @@ export const localWorkerName = (input: {
  * @category errors
  */
 export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readonly brand: unique symbol }>(
-  $I`MissingSignUpList`
+  $I.id("MissingSignUpList")
 )(
   "MissingSignUpList",
   { variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the list" })) },
-  $I.annoteError<MissingSignUpList>("MissingSignUpList", {
+  {
     description: "The repository's stack deployed without production's sign-up list"
-  })
+  }
 ) {
   /** What is missing and where its reference is written. */
   override get message(): string {
@@ -338,7 +336,7 @@ export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List
  * @category schemas
  */
 export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
-  $I.annoteSchema("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
+  $I.annotate("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
 )
 
 /**
@@ -364,7 +362,7 @@ export declare namespace AccessRefusal {
  * @category errors
  */
 export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { readonly brand: unique symbol }>(
-  $I`MissingPreviewAccess`
+  $I.id("MissingPreviewAccess")
 )(
   "MissingPreviewAccess",
   {
@@ -374,9 +372,9 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
       S.annotateKey({ description: "Whether the variable was unset, or held something that is no list of emails" })
     )
   },
-  $I.annoteError<MissingPreviewAccess>("MissingPreviewAccess", {
+  {
     description: "A preview deployed without a readable list of the emails that may open it"
-  })
+  }
 ) {
   override get message(): string {
     const what = AccessRefusal.match(this.reason, {
@@ -470,16 +468,16 @@ export const givenPreviewAccess = (
  * @category errors
  */
 export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { readonly brand: unique symbol }>(
-  $I`UnreadableCollector`
+  $I.id("UnreadableCollector")
 )(
   "UnreadableCollector",
   {
     stage: StageName.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that holds the address" }))
   },
-  $I.annoteError<UnreadableCollector>("UnreadableCollector", {
+  {
     description: "A collector address that is not an https address"
-  })
+  }
 ) {
   override get message(): string {
     return (
@@ -586,13 +584,13 @@ export const previewAccountVariable = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
  * @category errors
  */
 export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { readonly brand: unique symbol }>(
-  $I`MissingPreviewToken`
+  $I.id("MissingPreviewToken")
 )(
   "MissingPreviewToken",
   { variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the token" })) },
-  $I.annoteError<MissingPreviewToken>("MissingPreviewToken", {
+  {
     description: "The repository's stack deployed without the Cloudflare token previews and staging deploy with"
-  })
+  }
 ) {
   /** What is missing and where its reference is written. */
   override get message(): string {
@@ -642,16 +640,16 @@ export const withoutModelKeyFlag = "DEPLOY_WITHOUT_MODEL_KEY"
  * @category errors
  */
 export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly brand: unique symbol }>(
-  $I`MissingModelKey`
+  $I.id("MissingModelKey")
 )(
   "MissingModelKey",
   {
     stage: StageName.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the key" }))
   },
-  $I.annoteError<MissingModelKey>("MissingModelKey", {
+  {
     description: "A stage whose plan names a model key, deployed with none and without the flag that means it"
-  })
+  }
 ) {
   /** What is missing, where it is written, and the way to deploy without it on purpose. */
   override get message(): string {

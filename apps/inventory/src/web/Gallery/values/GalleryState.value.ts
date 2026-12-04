@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * A case of the review gallery
  *
@@ -27,7 +29,7 @@ export const GalleryState = LiteralKit([
   "parent",
   "months",
   "weak"
-]).annotate({ description: "A case of the review gallery" })
+]).pipe($I.annotate("GalleryState", { description: "A case of the review gallery" }))
 
 export type GalleryState = typeof GalleryState.Type
 

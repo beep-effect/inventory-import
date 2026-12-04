@@ -41,6 +41,7 @@ import {
   findSheetByName
 } from "./XlsxWorkbook.schema.ts"
 import { bodiesOf, sniffContainer, stop } from "./internal/container.ts"
+import { $I } from "./internal/identity.ts"
 import { eventsOf } from "./internal/ooxml.ts"
 import type { ReadRow } from "./internal/sheet.ts"
 import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
@@ -259,9 +260,13 @@ const issue: {
 const isWorkbook = S.is(S.toType(XlsxWorkbook))
 
 /** The runtime could not deflate: what `stringify` says, with the way to write the file anyway. */
-class NoDeflate extends S.TaggedError<NoDeflate, { readonly brand: unique symbol }>()("NoDeflate", {
-  message: S.String
-}) {}
+class NoDeflate extends S.TaggedError<NoDeflate, { readonly brand: unique symbol }>($I.id("NoDeflate"))(
+  "NoDeflate",
+  {
+    message: S.String
+  },
+  { description: "The runtime could not compress a workbook entry" }
+) {}
 
 /**
  * Whether the runtime can deflate, asked once before a deflated write: Effect's zip writer dies when no
@@ -648,11 +653,28 @@ export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Arr
   )
 
 /**
- * `fromBytes` with the starting options.
+ * A workbook encoded as XLSX bytes with the default workbook options.
  *
- * @category codecs
+ * **Details**
+ *
+ * Uses the default options of {@link fromBytes}.
+ *
+ * @category models
  */
-export const XlsxFromBytes: S.Codec<XlsxWorkbook, Uint8Array> = fromBytes(XlsxCodecOptions.default)
+export const XlsxFromBytes: S.Codec<XlsxWorkbook, Uint8Array> = fromBytes(XlsxCodecOptions.default).pipe(
+  $I.annotate("XlsxFromBytes", { description: "A workbook encoded as XLSX bytes with the default workbook options." })
+)
+
+export type XlsxFromBytes = typeof XlsxFromBytes.Type
+
+export declare namespace XlsxFromBytes {
+  /**
+   * The workbook file bytes.
+   *
+   * @category models
+   */
+  export type Encoded = Uint8Array
+}
 
 /**
  * One sheet as records under the headings of its first row, each heading an own property and each value what the

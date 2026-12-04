@@ -17,16 +17,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
 import { CiJob, MainRun, MergeTarget, PrRun } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/MergeGitHub.service")
 
 /**
  * What the merge gate asks GitHub.
@@ -51,7 +48,7 @@ export interface MergeGitHubShape {
  *
  * @category services
  */
-export class MergeGitHub extends Context.Service<MergeGitHub, MergeGitHubShape>()($I`MergeGitHub`) {}
+export class MergeGitHub extends Context.Service<MergeGitHub, MergeGitHubShape>()($I.id("MergeGitHub")) {}
 
 /** A pull request as `gh pr view --json number,headRefOid,body,state,isDraft,baseRefName` gives it. */
 class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbol }>()(
@@ -62,7 +59,7 @@ class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbo
     state: S.String.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
     isDraft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
-  }).pipe($I.annoteSchema("TargetOnWire", { description: "A pull request as gh views it" }))
+  }).pipe($I.annotate("TargetOnWire", { description: "A pull request as gh views it" }))
 ) {}
 
 /** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
@@ -71,13 +68,13 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
     databaseId: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
     headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
     conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" }))
-  }).pipe($I.annoteSchema("RunOnWire", { description: "A workflow run as gh lists it" }))
+  }).pipe($I.annotate("MergeRunOnWire", { description: "A workflow run as gh lists it" }))
 ) {}
 
 /** A step of a job, by name. */
 class StepOnWire extends S.Opaque<StepOnWire, { readonly brand: unique symbol }>()(
   S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The step's name, as the run shows it" })) }).pipe(
-    $I.annoteSchema("StepOnWire", { description: "A step of a job as gh views it" })
+    $I.annotate("StepOnWire", { description: "A step of a job as gh views it" })
   )
 ) {}
 
@@ -88,13 +85,13 @@ class JobOnWire extends S.Opaque<JobOnWire, { readonly brand: unique symbol }>()
     status: S.String.pipe(S.annotateKey({ description: "queued, in_progress or completed" })),
     conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" })),
     steps: S.Array(StepOnWire).pipe(S.annotateKey({ description: "Its steps" }))
-  }).pipe($I.annoteSchema("JobOnWire", { description: "A job of a run as gh views it" }))
+  }).pipe($I.annotate("JobOnWire", { description: "A job of a run as gh views it" }))
 ) {}
 
 /** A run's jobs, as `gh run view --json jobs` gives them. */
 class JobsOnWire extends S.Opaque<JobsOnWire, { readonly brand: unique symbol }>()(
   S.Struct({ jobs: S.Array(JobOnWire).pipe(S.annotateKey({ description: "The run's jobs" })) }).pipe(
-    $I.annoteSchema("JobsOnWire", { description: "A run's jobs as gh views them" })
+    $I.annotate("JobsOnWire", { description: "A run's jobs as gh views them" })
   )
 ) {}
 

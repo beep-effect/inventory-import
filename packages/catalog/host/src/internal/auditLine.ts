@@ -19,6 +19,8 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 
+import { $I } from "./identity.ts"
+
 /** One audit line as the activity table holds it. */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -31,7 +33,7 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     agent: S.OptionFromNullOr(S.String),
     reference: S.OptionFromNullOr(TraceId),
     at: D1Instant
-  }).annotate({ description: "One audit line as the activity table holds it" })
+  }).pipe($I.annotate("Line", { description: "One audit line as the activity table holds it" }))
 ) {}
 /** `Line` as the statement sends it. */
 export declare namespace Line {
@@ -82,7 +84,7 @@ const activityOf = (line: Line): Activity =>
  */
 export const ActivityLine = Line.pipe(
   S.decodeTo(S.toType(Activity), SchemaTransformation.transform({ decode: activityOf, encode: lineOf })),
-  S.annotate({ identifier: "ActivityLine", description: "An activity as the activity table holds it" })
+  $I.annotate("ActivityLine", { description: "An activity as the activity table holds it" })
 )
 
 /** The decoded value of `ActivityLine`. */

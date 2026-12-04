@@ -61,19 +61,19 @@ const said = (schema: S.Top): { readonly identifier: string | undefined; readonl
 describe("the draft's shapes", () => {
   it("the lines above the review keep their names and descriptions", () => {
     expect(said(LineAction)).toEqual({
-      identifier: "LineAction",
+      identifier: "@inventory/catalog-web/LineAction",
       description: "The choice and button label for one decision line"
     })
     expect(said(LinesAction)).toEqual({
-      identifier: "LinesAction",
+      identifier: "@inventory/catalog-web/LinesAction",
       description: "A button label and the picks that settle multiple decision lines"
     })
     expect(said(LineGroup)).toEqual({
-      identifier: "LineGroup",
+      identifier: "@inventory/catalog-web/LineGroup",
       description: "Decision lines that ask the same question and their bulk choices"
     })
     expect(said(LineGroup.fields.asked)).toEqual({
-      identifier: "Asked",
+      identifier: "@inventory/catalog-web/Asked",
       description: "The question a group of decision lines asks"
     })
   })
@@ -115,7 +115,7 @@ describe("the draft's shapes", () => {
     expect(said(TakenBackAt).description).toBe("The match revision and rows whose decisions it took back")
     expect(said(MemberRef).description).toBe("A member of one organization, whom records in this browser are kept for")
     expect(said(ConfirmPhase)).toEqual({
-      identifier: "ConfirmPhase",
+      identifier: "@inventory/catalog-web/ConfirmPhase",
       description: "No confirm, waiting for a save, or a confirm sent to the server"
     })
     expect(said(Said).description).toBe("What a draft transition tells the person")
@@ -124,7 +124,12 @@ describe("the draft's shapes", () => {
       said(DraftState.Message).identifier,
       said(DraftState.Intent).identifier,
       said(Stepped).identifier
-    ]).toEqual([undefined, undefined, undefined, undefined])
+    ]).toEqual([
+      "@inventory/catalog-web/State",
+      "@inventory/catalog-web/Message",
+      "@inventory/catalog-web/Intent",
+      "@inventory/catalog-web/Stepped"
+    ])
     expect(said(DraftState.State).description).toBe("The catalog review draft on one screen")
     expect(said(DraftState.Message).description).toBe("An event received by the review draft")
     expect(said(DraftState.Intent).description).toBe("Work a draft transition asks its caller to perform")
@@ -200,7 +205,10 @@ describe("the draft's shapes", () => {
   })
 
   it("the queue of review acts keeps its names and descriptions", () => {
-    expect(said(QueuedCommand)).toEqual({ identifier: undefined, description: undefined })
+    expect(said(QueuedCommand)).toEqual({
+      identifier: "@inventory/catalog-web/QueuedCommand",
+      description: "The model command carried by a queued review press"
+    })
     expect(said(QueuedReviewAct).description).toBe("A review act with its original command id and model input")
     expect(said(ReviewActState).description).toBe("The progress of a review act through its tab's queue")
     expect(said(ActWaiting).description).toBe("A review act waiting its turn to be sent")
@@ -210,15 +218,15 @@ describe("the draft's shapes", () => {
     expect(said(ReviewActEntry).description).toBe("One entry of the tab's review queue")
     expect(said(StoredReviewQueue).description).toBe("A tab's staged review acts in order, or no saved entry")
     expect(said(ReviewActSend)).toEqual({
-      identifier: "ReviewActSend",
+      identifier: "@inventory/catalog-web/ReviewActSend",
       description: "A claimed act and the queue with that act marked sent"
     })
     expect(said(ReviewQueueNotKept)).toEqual({
-      identifier: "ReviewQueueNotKept",
+      identifier: "@inventory/catalog-web/ReviewQueueNotKept",
       description: "The browser refused to save a review act before sending it"
     })
     expect(said(QueuedActRefused)).toEqual({
-      identifier: "QueuedActRefused",
+      identifier: "@inventory/catalog-web/QueuedActRefused",
       description: "A refused review act and its queue disposition"
     })
     expect(said(Outcome).description).toBe("The queue's disposition for a review command refusal")

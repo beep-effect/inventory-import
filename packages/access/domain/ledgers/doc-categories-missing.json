@@ -15,6 +15,5 @@
   "packages/access/domain/src/Session/values/SignUpRule.value.ts": 5,
   "packages/access/domain/src/Session/values/SignUpSetting.value.ts": 2,
   "packages/access/domain/src/Session/values/SignedInUser.value.ts": 1,
-  "packages/access/domain/src/internal/identity.ts": 1,
   "packages/access/domain/src/internal/peopleAudit.ts": 7
 }

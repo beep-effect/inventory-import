@@ -21,17 +21,14 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { FileSpec, PatchedManifest, patchKeyText, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
 import type { PatchSet, Refused } from "./PatchesRead.task.ts"
 import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesCarry.rules")
 
 const from = S.String.pipe(S.annotateKey({ description: "The kept file the patches were made for" }))
 const to = S.String.pipe(S.annotateKey({ description: "The kept file the package is redirected to now" }))
@@ -56,7 +53,7 @@ export const PatchesCarryFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "What git said" }))
   },
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) }
-}).pipe($I.annoteSchema("PatchesCarryFinding", { description: "A package's patches carried to its new kept file" }))
+}).pipe($I.annotate("PatchesCarryFinding", { description: "A package's patches carried to its new kept file" }))
 
 /**
  * The decoded value of `PatchesCarryFinding`.

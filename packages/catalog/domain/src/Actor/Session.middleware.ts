@@ -12,6 +12,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import { CurrentActor } from "./Actor.context.ts"
 
 /**
@@ -20,7 +21,6 @@ import { CurrentActor } from "./Actor.context.ts"
  *
  * @category services
  */
-export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()(
-  "@inventory/catalog-domain/Actor/Session",
-  { error: S.Union([NotSignedIn, StorageUnavailable]) }
-) {}
+export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()($I.id("Session"), {
+  error: S.Union([NotSignedIn, StorageUnavailable])
+}) {}

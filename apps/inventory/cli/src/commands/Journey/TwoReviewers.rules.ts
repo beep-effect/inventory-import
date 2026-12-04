@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 
 /**
@@ -22,9 +23,11 @@ import { JourneyFailed } from "./Journey.errors.ts"
  * @category schemas
  */
 // literal-case: the --expect command-line values.
-export const Expectation = LiteralKit(["chosen", "former"]).annotate({
-  description: "What both screens must show after the reload"
-})
+export const Expectation = LiteralKit(["chosen", "former"]).pipe(
+  $I.annotate("Expectation", {
+    description: "What both screens must show after the reload"
+  })
+)
 
 /** One expectation of {@link Expectation}. */
 export type Expectation = typeof Expectation.Type

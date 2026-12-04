@@ -8,16 +8,14 @@ import * as S from "effect/Schema"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("People")
+import { $I } from "../../internal/identity.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */
 export class PersonRow extends S.Opaque<PersonRow, { readonly brand: unique symbol }>()(
   S.Struct({
     person: Person,
     saving: S.Boolean.pipe(S.annotateKey({ description: "Whether this row's role write is pending." }))
-  }).pipe($I.annoteSchema("PersonRow", { description: "A person and whether their role is being saved." }))
+  }).pipe($I.annotate("PersonRow", { description: "A person and whether their role is being saved." }))
 ) {}
 
 /** The encoded table row. */

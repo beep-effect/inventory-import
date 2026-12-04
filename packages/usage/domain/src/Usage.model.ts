@@ -14,6 +14,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Allowance } from "./Allowance/Allowance.aggregate.ts"
 import { AllowanceToday } from "./Allowance/AllowanceToday.view.ts"
+import { $I } from "./internal/identity.ts"
 
 /** The usage model: one allowance of model calls per organization, and its count for the day. */
 export class Usage extends Domain.Model(
@@ -25,5 +26,5 @@ export class Usage extends Domain.Model(
       ACallCanBeTaken: (all) => A.some(all.Allowance, (allowance) => A.isReadonlyArrayNonEmpty(allowance.events))
     }
   },
-  { description: "Each organization's model calls: forty a UTC day, back together at midnight UTC" }
+  $I.named("Usage", { description: "Each organization's model calls: forty a UTC day, back together at midnight UTC" })
 ) {}

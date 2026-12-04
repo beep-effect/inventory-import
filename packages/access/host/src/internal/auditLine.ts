@@ -21,16 +21,14 @@ import { MemberId } from "@inventory/kernel/Ids"
 
 import { activity } from "../Activity.table.ts"
 import { member } from "../Member.table.ts"
-import { $AccessHostId } from "./identity.ts"
-
-const $I = $AccessHostId.create("AuditLine")
+import { $I } from "./identity.ts"
 
 /** An audit line and the member its change is about, for the guard. */
 class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
   S.Struct({
     line: Activity.annotateKey({ description: "The line to record if the guard holds" }),
     member: MemberId.pipe(S.annotateKey({ description: "The member the change and guard apply to" }))
-  }).pipe($I.annoteSchema("Guarded", { description: "An audit line and the member whose change it records" }))
+  }).pipe($I.annotate("Guarded", { description: "An audit line and the member whose change it records" }))
 ) {}
 
 /**

@@ -10,10 +10,9 @@
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Forward/Forward.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A CLI `beep` forwards to, named by the group a call starts with: the app's (`apps/inventory/cli`) or the ontology's
@@ -23,7 +22,7 @@ const $I = $RepoCliId.create("commands/Forward/Forward.schema")
  */
 // literal-case: typed on the command line: the group word of `bun run beep agents|app|ontology`
 export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
-  $I.annoteSchema("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
+  $I.annotate("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )
 /** The decoded value of `Forwarded`. */
 export type Forwarded = typeof Forwarded.Type
@@ -38,13 +37,13 @@ export declare namespace Forwarded {
  *
  * @category schemas
  */
-export class ForwardTarget extends S.Class<ForwardTarget, { readonly brand: unique symbol }>($I`ForwardTarget`)(
+export class ForwardTarget extends S.Class<ForwardTarget, { readonly brand: unique symbol }>($I.id("ForwardTarget"))(
   {
     folder: S.String.pipe(S.annotateKey({ description: "The CLI's package folder, from the root; the run's folder" })),
     entry: S.String.pipe(S.annotateKey({ description: "The CLI's bin.main.ts, from its package folder" })),
     description: S.String.pipe(S.annotateKey({ description: "What `beep --help` says of the group" }))
   },
-  $I.annote("ForwardTarget", { description: "Where a CLI beep forwards to lives, and how its group is described" })
+  { description: "Where a CLI beep forwards to lives, and how its group is described" }
 ) {}
 /** The encoded value of `ForwardTarget`, written out. */
 export declare namespace ForwardTarget {
@@ -61,13 +60,15 @@ export declare namespace ForwardTarget {
  *
  * @category errors
  */
-export class ForwardFailed extends S.TaggedError<ForwardFailed, { readonly brand: unique symbol }>($I`ForwardFailed`)(
+export class ForwardFailed extends S.TaggedError<ForwardFailed, { readonly brand: unique symbol }>(
+  $I.id("ForwardFailed")
+)(
   "ForwardFailed",
   {
     cli: Forwarded.pipe(S.annotateKey({ description: "The CLI the call was forwarded to" })),
     code: S.Int.pipe(S.annotateKey({ description: "Its exit code" }))
   },
-  $I.annote("ForwardFailed", { description: "A forwarded CLI failed and said why: exit with its code" })
+  { description: "A forwarded CLI failed and said why: exit with its code" }
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }

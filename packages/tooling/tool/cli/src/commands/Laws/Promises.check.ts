@@ -59,13 +59,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
@@ -73,8 +72,6 @@ import { oxlintReport } from "./internal/oxlintReport.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
 import { checkedPromises } from "./internal/promiseTypes.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
@@ -137,7 +134,7 @@ const Profile = S.fromJsonString(
       // literal-case: oxlint configuration value
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
-  }).pipe($I.annoteSchema("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
+  }).pipe($I.annotate("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
 )
 
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
@@ -193,7 +190,7 @@ export const PromiseFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("PromiseFinding", {
+  $I.annotate("PromiseFinding", {
     description: "No Promise is written, or a refusal and each place one is, or why that could not be told"
   })
 )

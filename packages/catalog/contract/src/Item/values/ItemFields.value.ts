@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Category } from "../../values/Category.value.ts"
 import { Count } from "./Count.value.ts"
 import { Dimensions } from "./Dimensions.value.ts"
@@ -35,7 +36,6 @@ export const maxNameLength = 120
 const Tag = S.String.check(
   S.isMinLength(1),
   S.isLowercased({
-    identifier: "LowerCaseTag",
     expected: "a tag in lower case",
     arbitraryConstraint: { patterns: [{ source: "^[a-z0-9]+(?:[ -][a-z0-9]+)*$", flags: "" }] }
   })
@@ -65,11 +65,14 @@ export const onePreferredAtMost = S.makeFilter(
   (item: { readonly vendors: ReadonlyArray<Vendor> }) =>
     A.length(A.filter(item.vendors, (vendor) => vendor.isPreferred)) <= 1,
   {
-    identifier: "OnePreferredAtMost",
     title: "One preferred vendor at most",
     description: "No more than one of an item's vendors is preferred.",
     expected: "at most one preferred vendor"
   }
+)
+
+const ReorderAtCount = Count.pipe(
+  $I.annotate("ReorderAtCount", { description: "The stock level to reorder at; null for none", examples: [402] })
 )
 
 /**
@@ -115,7 +118,7 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       description: "How many are in stock; 0 when the file gives none",
       examples: [3845]
     }),
-    reorderPoint: Count.annotate({ description: "The stock level to reorder at; null for none", examples: [402] }).pipe(
+    reorderPoint: ReorderAtCount.pipe(
       nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" })
     ),
     // Whether the item is in use; active when the file does not say.
@@ -146,7 +149,7 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
     vendors: S.Array(Vendor).check(S.isMaxLength(3)).annotate({ description: "Up to three vendors" }).annotateKey({
       description: "Who the item can be bought from: up to three, at most one of them preferred; empty for none"
     })
-  }).annotate({ identifier: "ItemFields", description: "What one item needs before it can be stored" })
+  }).pipe($I.annotate("ItemFields", { description: "What one item needs before it can be stored" }))
 ) {
   /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
   static readonly toWrite = ItemFields.check(onePreferredAtMost)

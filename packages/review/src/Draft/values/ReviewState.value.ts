@@ -1,6 +1,5 @@
 /**
- * `ReviewState`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ReviewState`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,12 +8,10 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { UndoStep } from "./UndoStep.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
 export const ReviewState = S.Struct({
@@ -31,7 +28,7 @@ export const ReviewState = S.Struct({
     }),
     S.withConstructorDefault(Effect.succeed([]))
   )
-}).pipe($I.annoteSchema("ReviewState", { description: "The person's decisions and the history behind them" }))
+}).pipe($I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }))
 
 /** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type

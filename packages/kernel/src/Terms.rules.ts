@@ -8,8 +8,8 @@
  * @packageDocumentation
  */
 
-import type { Curie } from "@beep/identity/Vocab"
 import { noTermFor, pathFor, pointerFor } from "@beep/vocabulary/Pointer"
+import type { Curie } from "@beep/vocabulary/Vocab"
 
 import type { InvClassVocab, InvConceptCurie, InvPropertyVocab, InvSchemeVocab } from "./Terms.vocab.ts"
 

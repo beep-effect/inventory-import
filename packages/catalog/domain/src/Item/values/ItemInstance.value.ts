@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $I } from "../../internal/identity.ts"
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 
 /**
@@ -20,9 +21,11 @@ import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
  *
  * @category models
  */
-export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).annotate({
-  description: "An item's instance: its organization's id and its SKU's key, with a `/` between"
-})
+export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).pipe(
+  $I.annotate("ItemInstance", {
+    description: "An item's instance: its organization's id and its SKU's key, with a `/` between"
+  })
+)
 export type ItemInstance = typeof ItemInstance.Type
 export declare namespace ItemInstance {
   /**
@@ -47,10 +50,11 @@ export const ItemInstanceId = S.TemplateLiteralParser([
   OrganizationKey.check(S.isPattern(/^[^/]+$/, { expected: "an organization's id with no /" })),
   "/",
   SkuKey
-]).annotate({
-  identifier: "ItemInstanceId",
-  description: "An item's instance read into its organization's id and its SKU's key"
-})
+]).pipe(
+  $I.annotate("ItemInstanceId", {
+    description: "An item's instance read into its organization's id and its SKU's key"
+  })
+)
 export type ItemInstanceId = typeof ItemInstanceId.Type
 export declare namespace ItemInstanceId {
   /**

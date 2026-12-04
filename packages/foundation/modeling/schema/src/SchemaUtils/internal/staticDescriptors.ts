@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/internal/staticDescriptors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/internal/staticDescriptors.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Shared descriptor installation for schema companion statics.
  *
@@ -6,12 +6,11 @@
  * @since 0.0.0
  */
 
-import { defect } from "@beep/identity/Defect";
+import { defect } from "@beep/utils/Defect";
 import * as R from "effect/Record";
 import * as S from "effect/Schema";
-import { $SchemaId } from "../../internal/SchemaId.ts";
+import { $I } from "../../internal/identity.ts";
 
-const $I = $SchemaId.create("SchemaUtils/internal/staticDescriptors");
 
 type WithStatics<Target extends object, Statics extends Record<string, unknown>> = Target & Statics;
 type ExistingStaticPreserver = (key: string) => boolean;
@@ -19,15 +18,15 @@ type ExistingStaticPreserver = (key: string) => boolean;
 class StaticDescriptorRedefinitionError extends S.TaggedError<
   StaticDescriptorRedefinitionError,
   { readonly brand: unique symbol }
->($I`StaticDescriptorRedefinitionError`)(
+>($I.id("StaticDescriptorRedefinitionError"))(
   "StaticDescriptorRedefinitionError",
   {
     key: S.String,
     message: S.String,
   },
-  $I.annoteError<StaticDescriptorRedefinitionError>("StaticDescriptorRedefinitionError", {
+  {
     description: "Raised when schema statics would redefine a protected property with a different value.",
-  })
+  }
 ) {}
 
 const descriptorValue = (source: object, key: string, descriptor: PropertyDescriptor): unknown =>

@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import { LocatedIssue, maxRequestIssues } from "./Issue.schema.ts"
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("RequestValidation")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The request contains values that do not satisfy the schema
@@ -20,7 +18,7 @@ const $I = $LocaleId.create("RequestValidation")
  * @category errors
  */
 export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>(
-  $I`RequestRejected`
+  $I.id("RequestRejected")
 )(
   "RequestRejected",
   {
@@ -53,6 +51,6 @@ export declare namespace RequestRejected {
  *
  * @category services
  */
-export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()($LocaleId`RequestValidation`, {
+export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()($I.id("RequestValidation"), {
   error: RequestRejected
 }) {}

@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * The path of one of the workspace's pages
  *
@@ -16,9 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * @category models
  */
 // literal-case: the application URL paths.
-export const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
-  description: "The path of one of the workspace's pages"
-})
+export const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).pipe(
+  $I.annotate("AppPath", {
+    description: "The path of one of the workspace's pages"
+  })
+)
 
 export type AppPath = typeof AppPath.Type
 

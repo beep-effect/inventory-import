@@ -35,13 +35,6 @@
       // beep-effect's kit, vendored with its file hashes (`bun run beep vendor check`): the fix goes to beep-effect first,
       // and is then vendored again.
       "files": [
-        "packages/foundation/modeling/identity/src/Fibered.ts",
-        "packages/foundation/modeling/identity/src/Id.ts",
-        "packages/foundation/modeling/identity/src/internal/schemaStatics.ts",
-        "packages/foundation/modeling/identity/test/Identity.test.ts",
-        "packages/foundation/modeling/identity/test/OntologyEntrypoints.test.ts",
-        "packages/foundation/modeling/identity/test/PnLocal.test.ts",
-        "packages/foundation/modeling/identity/test/TemplateGuards.test.ts",
         "packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts",
         "packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts",
         "packages/foundation/modeling/schema/src/SchemaUtils/internal/staticDescriptors.ts",

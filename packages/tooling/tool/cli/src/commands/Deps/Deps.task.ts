@@ -42,7 +42,6 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -54,11 +53,10 @@ import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
-
-const $I = $RepoCliId.create("commands/Deps/Deps.rules")
 
 /**
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
@@ -95,7 +93,7 @@ const HoldLabel = S.String.pipe(
  *
  * @category schemas
  */
-export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I`SyncpackFile`)(
+export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("DepsSyncpackFile"))(
   {
     updateGroups: S.Array(
       S.Struct({
@@ -118,7 +116,7 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
       S.withDecodingDefaultKey(Effect.succeed([]))
     )
   },
-  $I.annote("SyncpackFile", { description: "The dependencies .syncpackrc.json holds back, each group with its reason" })
+  { description: "The dependencies .syncpackrc.json holds back, each group with its reason" }
 ) {}
 
 /** `SyncpackFile` on the wire. */
@@ -139,7 +137,7 @@ class Hold extends S.Opaque<Hold, { readonly brand: unique symbol }>()(
     reason: S.String.pipe(S.annotateKey({ description: "Why updates hold this group" })),
     move: S.Option(S.String).pipe(S.annotateKey({ description: "How to move the held group by hand, when given" })),
     group: S.Int.pipe(S.annotateKey({ description: "The group index used to print a reason once" }))
-  }).pipe($I.annoteSchema("Hold", { description: "One dependency hold and its reason" }))
+  }).pipe($I.annotate("Hold", { description: "One dependency hold and its reason" }))
 ) {}
 
 /** One place a package.json asks for a dependency. */
@@ -149,7 +147,7 @@ class Ask extends S.Opaque<Ask, { readonly brand: unique symbol }>()(
     name: S.String.pipe(S.annotateKey({ description: "The dependency being requested" })),
     spec: syncSpan.string,
     line: S.Int.pipe(S.annotateKey({ description: "The line of the requested version" }))
-  }).pipe($I.annoteSchema("Ask", { description: "One manifest’s request for a dependency" }))
+  }).pipe($I.annotate("Ask", { description: "One manifest’s request for a dependency" }))
 ) {}
 
 const versionNumber = S.declare(
@@ -161,13 +159,11 @@ const versionNumber = S.declare(
         encode: SchemaGetter.forbiddenEncoding
       })
   }
-).pipe(
-  $I.annoteSchema("VersionNumber", { description: "An integer from a digit sequence, including numeric overflow" })
-)
+).pipe($I.annotate("VersionNumber", { description: "An integer from a digit sequence, including numeric overflow" }))
 
 const prereleasePattern = /[0-9A-Za-z.-]+/
 const Prerelease = S.String.check(S.isPattern(new RegExp(`^${prereleasePattern.source}$`))).pipe(
-  $I.annoteSchema("Prerelease", {
+  $I.annotate("Prerelease", {
     description: "A nonempty prerelease suffix made of ASCII letters, digits, dots and hyphens"
   })
 )
@@ -180,7 +176,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
     ),
     pre: S.Option(Prerelease).pipe(S.annotateKey({ description: "The prerelease text after the first hyphen" }))
   }).pipe(
-    $I.annoteSchema("Version", { description: "The comparable numeric and prerelease parts of a dependency version" })
+    $I.annotate("Version", { description: "The comparable numeric and prerelease parts of a dependency version" })
   )
 ) {}
 
@@ -216,7 +212,10 @@ const DependencyVersion = VersionText.pipe(
           () => ""
         )}`
     })
-  )
+  ),
+  $I.annotate("DependencyVersion", {
+    description: "A version string split into its numeric parts and optional pre-release suffix."
+  })
 )
 
 /** Dependency version codecs for comparable parts and the text accepted in manifests. */
@@ -224,7 +223,7 @@ export const dependencyVersion = { parts: Version, fromString: DependencyVersion
 
 /** An identifier of a pre-release that is all digits. */
 const NumericIdentifier = S.String.check(S.isPattern(/^\d+$/)).pipe(
-  $I.annoteSchema("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
+  $I.annotate("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
 )
 
 /** One identifier of a pre-release, read once: a number when it is all digits, its text otherwise. */
@@ -375,7 +374,7 @@ export const DepsFinding = S.TaggedUnion({
   Synced: {
     line: Line.pipe(S.annotateKey({ description: "A line version-sync printed after the move" }))
   }
-}).pipe($I.annoteSchema("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }))
+}).pipe($I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }))
 
 /**
  * The decoded value of `DepsFinding`.
@@ -507,7 +506,7 @@ class PatchedDependency extends S.Opaque<PatchedDependency, { readonly brand: un
     name: S.String.pipe(S.annotateKey({ description: "The package patched by the repository" })),
     appliesTo: S.String.pipe(S.annotateKey({ description: "The version the patch applies to" })),
     folder: S.String.pipe(S.annotateKey({ description: "The folder holding the patches" }))
-  }).pipe($I.annoteSchema("PatchedDependency", { description: "A dependency with a patch that holds its version" }))
+  }).pipe($I.annotate("PatchedDependency", { description: "A dependency with a patch that holds its version" }))
 ) {}
 
 /** What the plan is made from, with no file or network left to read. */
@@ -527,7 +526,7 @@ class DepsInput extends S.Opaque<DepsInput, { readonly brand: unique symbol }>()
     ),
     latest: S.Record(S.String, S.String).pipe(S.annotateKey({ description: "Newest version by dependency name" })),
     written: S.Boolean.pipe(S.annotateKey({ description: "Whether selected moves will be written" }))
-  }).pipe($I.annoteSchema("DepsInput", { description: "The inputs to the dependency update planner" }))
+  }).pipe($I.annotate("DepsInput", { description: "The inputs to the dependency update planner" }))
 ) {}
 
 /** What `deps update` planned: what it says, and each place to rewrite. */
@@ -535,7 +534,7 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     findings: S.Array(DepsFinding).pipe(S.annotateKey({ description: "The findings in their display order" })),
     drifts: S.Array(Drift).pipe(S.annotateKey({ description: "The text edits for the selected moves" }))
-  }).pipe($I.annoteSchema("DepsPlan", { description: "The dependency update findings and edits" }))
+  }).pipe($I.annotate("DepsPlan", { description: "The dependency update findings and edits" }))
 ) {}
 
 export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }

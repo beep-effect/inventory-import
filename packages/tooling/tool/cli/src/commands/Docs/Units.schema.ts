@@ -8,9 +8,8 @@ import * as S from "effect/Schema"
 
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { CommitId, UnitOfWork } from "@beep/agent-record-model/Outcome"
-import { $RepoCliId } from "@beep/identity/packages"
 
-const $I = $RepoCliId.create("commands/Docs/Units")
+import { $I } from "../../internal/identity.ts"
 
 /** Maps each supported document address to the unit kind chosen by the repository. */
 export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symbol }>()(
@@ -18,7 +17,7 @@ export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symb
     Exploration: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for exploration packets" })),
     Goal: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for goal specifications" })),
     Step: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for numbered plan steps" }))
-  }).pipe($I.annoteSchema("UnitKinds", { description: "Repository names for graph address kinds" }))
+  }).pipe($I.annotate("UnitKinds", { description: "Repository names for graph address kinds" }))
 ) {}
 
 export declare namespace UnitKinds {
@@ -42,7 +41,7 @@ export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: uniqu
       S.annotateKey({ description: "Unit identifiers observed on either side of the diff" })
     )
   }).pipe(
-    $I.annoteSchema("UnitSnapshot", { description: "Units present at a commit and touched by its first-parent diff" })
+    $I.annotate("UnitSnapshot", { description: "Units present at a commit and touched by its first-parent diff" })
   )
 ) {}
 

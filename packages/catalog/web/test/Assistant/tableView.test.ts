@@ -327,7 +327,8 @@ it.effect(
 
 it("describes the three optional arrays in the encoded patch schema", () => {
   const document = S.toJsonSchemaDocument(Patch)
-  expect(document.schema).toMatchObject({
+  expect(document.schema).toEqual({ $ref: "#/$defs/@inventory~1catalog-web~1StoredPatch" })
+  expect(document.definitions["@inventory/catalog-web/StoredPatch"]).toMatchObject({
     properties: {
       sorting: { allOf: [{ description: "The previous order of the table" }] },
       columnFilters: { allOf: [{ description: "The previous filters on the column named by this patch" }] },

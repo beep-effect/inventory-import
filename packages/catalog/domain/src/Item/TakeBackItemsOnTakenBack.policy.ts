@@ -13,6 +13,7 @@ import type { TriggerOf } from "@alchemy.run/domain/Policy"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
+import { $I } from "../internal/identity.ts"
 import { TakeBackItems } from "./TakeBackItems.saga.ts"
 
 /**
@@ -27,7 +28,7 @@ import { TakeBackItems } from "./TakeBackItems.saga.ts"
 export class TakeBackItemsOnTakenBack extends Domain.Policy(
   "TakeBackItemsOnTakenBack",
   { from: Import, on: [ImportTakenBack.Event] },
-  { description: "Start walking the items of a committed take-back" }
+  $I.named("TakeBackItemsOnTakenBack", { description: "Start walking the items of a committed take-back" })
 ) {}
 
 /**

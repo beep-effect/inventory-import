@@ -6,14 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * The development sign-in: not wanted or ended, failed, or on its way
  *
  * @category models
  */
-export const DevelopmentSignIn = LiteralKit(["Idle", "Failed", "SigningIn"]).annotate({
-  description: "The development sign-in: not wanted or ended, failed, or on its way"
-})
+export const DevelopmentSignIn = LiteralKit(["Idle", "Failed", "SigningIn"]).pipe(
+  $I.annotate("DevelopmentSignIn", {
+    description: "The development sign-in: not wanted or ended, failed, or on its way"
+  })
+)
 
 export type DevelopmentSignIn = typeof DevelopmentSignIn.Type
 

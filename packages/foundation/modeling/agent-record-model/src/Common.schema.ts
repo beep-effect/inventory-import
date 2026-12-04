@@ -11,10 +11,8 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $AgentRecordModelId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
-
-const $I = $AgentRecordModelId.create("Common")
 
 /**
  * A SHA-256 digest as 64 lower-case hex digits: the name of a segment's bytes, and the fingerprint of an erased
@@ -24,7 +22,7 @@ const $I = $AgentRecordModelId.create("Common")
  */
 export const Sha256 = S.String.check(
   S.isPattern(/^[0-9a-f]{64}$/, { expected: "a SHA-256 digest as 64 lower-case hex digits" })
-).pipe(S.brand("Sha256"), $I.annoteSchema("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
+).pipe(S.brand("Sha256"), $I.annotate("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
 export type Sha256 = typeof Sha256.Type
 export declare namespace Sha256 {
   export type Encoded = string
@@ -45,7 +43,7 @@ export const Harness = LiteralKit([
   "Cursor",
   "Antigravity",
   "OpenCode"
-]).pipe($I.annoteSchema("Harness", { description: "A coding-agent harness whose own files the record holds" }))
+]).pipe($I.annotate("Harness", { description: "A coding-agent harness whose own files the record holds" }))
 export type Harness = typeof Harness.Type
 export declare namespace Harness {
   export type Encoded = Harness
@@ -84,8 +82,10 @@ const EarlierHarness = S.Literals(earlierHarnessWords).transform([
   "Antigravity",
   "OpenCode"
 ])
-/** Reads harness names from current and earlier records. */
-export const StoredHarness = S.Union([Harness, EarlierHarness])
+/** A harness name from a current or earlier record. */
+export const StoredHarness = S.Union([Harness, EarlierHarness]).pipe(
+  $I.annotate("StoredHarness", { description: "A harness name from a current or earlier record." })
+)
 export type StoredHarness = typeof StoredHarness.Type
 export declare namespace StoredHarness {
   export type Encoded = Harness | (typeof earlierHarnessWords)[number]
@@ -99,7 +99,7 @@ export declare namespace StoredHarness {
  */
 export const RepositoryName = S.String.check(
   S.isPattern(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, { expected: "a repository as owner/name" })
-).pipe(S.brand("RepositoryName"), $I.annoteSchema("RepositoryName", { description: "A repository as owner/name" }))
+).pipe(S.brand("RepositoryName"), $I.annotate("RepositoryName", { description: "A repository as owner/name" }))
 export type RepositoryName = typeof RepositoryName.Type
 export declare namespace RepositoryName {
   export type Encoded = string
@@ -112,7 +112,7 @@ export declare namespace RepositoryName {
  */
 export const GitHubLogin = S.String.check(
   S.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, { expected: "a GitHub login" })
-).pipe(S.brand("GitHubLogin"), $I.annoteSchema("GitHubLogin", { description: "A person, as their GitHub login" }))
+).pipe(S.brand("GitHubLogin"), $I.annotate("GitHubLogin", { description: "A person, as their GitHub login" }))
 export type GitHubLogin = typeof GitHubLogin.Type
 export declare namespace GitHubLogin {
   export type Encoded = string
@@ -125,14 +125,14 @@ export declare namespace GitHubLogin {
  */
 export const MachineName = S.String.check(
   S.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/, { expected: "a machine name of small letters, digits and hyphens" })
-).pipe(S.brand("MachineName"), $I.annoteSchema("MachineName", { description: "A machine, as it enrolled" }))
+).pipe(S.brand("MachineName"), $I.annotate("MachineName", { description: "A machine, as it enrolled" }))
 export type MachineName = typeof MachineName.Type
 export declare namespace MachineName {
   export type Encoded = string
 }
 
 const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
-  $I.annoteSchema("SettingKind", { description: "Whether the harness recorded the setting" })
+  $I.annotate("SettingKind", { description: "Whether the harness recorded the setting" })
 )
 
 /**
@@ -142,7 +142,7 @@ const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
  */
 export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: unique symbol }>()(
   S.Struct({ kind: storedTag(SettingKind.Enum.Unknown)("unknown") }).pipe(
-    $I.annoteSchema("UnknownSetting", { description: "A setting the harness did not record" })
+    $I.annotate("UnknownSetting", { description: "A setting the harness did not record" })
   )
 ) {}
 
@@ -162,7 +162,7 @@ export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symb
   S.Struct({
     kind: storedTag(SettingKind.Enum.Known)("known"),
     value: S.NonEmptyString.pipe(S.annotateKey({ description: "The value, as the harness wrote it" }))
-  }).pipe($I.annoteSchema("KnownText", { description: "A text setting the harness recorded" }))
+  }).pipe($I.annotate("KnownText", { description: "A text setting the harness recorded" }))
 ) {}
 
 /** `KnownText` on the wire. */
@@ -180,7 +180,7 @@ export declare namespace KnownText {
  */
 export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, UnknownSetting)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("TextSetting", { description: "A text setting, recorded or unknown" })
+  $I.annotate("TextSetting", { description: "A text setting, recorded or unknown" })
 )
 export type TextSetting = typeof TextSetting.Type
 export declare namespace TextSetting {
@@ -196,7 +196,7 @@ export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symb
   S.Struct({
     kind: storedTag(SettingKind.Enum.Known)("known"),
     value: S.Boolean.pipe(S.annotateKey({ description: "Whether it was on" }))
-  }).pipe($I.annoteSchema("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
+  }).pipe($I.annotate("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
 ) {}
 
 /** `KnownFlag` on the wire. */
@@ -214,7 +214,7 @@ export declare namespace KnownFlag {
  */
 export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, UnknownSetting)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("FlagSetting", { description: "An on-or-off setting, recorded or unknown" })
+  $I.annotate("FlagSetting", { description: "An on-or-off setting, recorded or unknown" })
 )
 export type FlagSetting = typeof FlagSetting.Type
 export declare namespace FlagSetting {
@@ -232,7 +232,7 @@ export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>(
     person: GitHubLogin.pipe(S.annotateKey({ description: "The person, as the ingest token names them" })),
     machine: MachineName.pipe(S.annotateKey({ description: "The machine the record came from" })),
     account: TextSetting.pipe(S.annotateKey({ description: "The harness account, when the harness records it" }))
-  }).pipe($I.annoteSchema("Writer", { description: "The person, machine and account behind a record" }))
+  }).pipe($I.annotate("Writer", { description: "The person, machine and account behind a record" }))
 ) {}
 
 /** `Writer` on the wire. */

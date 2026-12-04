@@ -22,7 +22,7 @@ import * as S from "effect/Schema"
 import * as oxigraph from "oxigraph"
 
 import { Triple } from "../../src/Graph.schema.ts"
-import { $OntologyId } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 
 /** A query Oxigraph does not run, or a result that is not the kind the runner answers with. */
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(
@@ -40,15 +40,13 @@ export declare namespace NotAsked {
   }
 }
 
-const $I = $OntologyId.create("Ask")
-
 /** A term a solution binds, as SPARQL Results JSON writes it: only its value is read. */
 class Bound extends S.Opaque<Bound, { readonly brand: unique symbol }>()(
   S.Struct({
     value: S.String.pipe(
       S.annotateKey({ description: "The term's value: an IRI, a literal's text or a blank node's label" })
     )
-  }).pipe($I.annoteSchema("Bound", { description: "A term a solution binds" }))
+  }).pipe($I.annotate("Bound", { description: "A term a solution binds" }))
 ) {}
 
 /** A SELECT's answer: its solutions, each binding the variables it binds. */
@@ -59,14 +57,14 @@ class Table extends S.Opaque<Table, { readonly brand: unique symbol }>()(
         S.annotateKey({ description: "The solutions, each by the variables it binds" })
       )
     }).pipe(S.annotateKey({ description: "What the SELECT found" }))
-  }).pipe($I.annoteSchema("Table", { description: "The solutions a SELECT returns" }))
+  }).pipe($I.annotate("Table", { description: "The solutions a SELECT returns" }))
 ) {}
 
 /** An ASK's answer. */
 class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
   S.Struct({
     boolean: S.Boolean.pipe(S.annotateKey({ description: "Whether the ASK's pattern has a solution" }))
-  }).pipe($I.annoteSchema("Answer", { description: "The boolean an ASK returns" }))
+  }).pipe($I.annotate("Answer", { description: "The boolean an ASK returns" }))
 ) {}
 
 /** What Oxigraph writes for a SELECT or an ASK, as SPARQL Results JSON. */

@@ -11,15 +11,23 @@ import * as S from "effect/Schema"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
+import { $I } from "../../src/internal/identity.ts"
+
 /**
  * The command could not do its work. `message` is the whole sentence for the person; the CLI prints it on standard
  * error and exits with 1.
  *
  * @category errors
  */
-export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand: unique symbol }>()("CommandFailed", {
-  message: S.String.pipe(S.annotateKey({ description: "The sentence for the person, naming what failed" }))
-}) {
+export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand: unique symbol }>(
+  $I.id("CommandFailed")
+)(
+  "CommandFailed",
+  {
+    message: S.String.pipe(S.annotateKey({ description: "The sentence for the person, naming what failed" }))
+  },
+  { description: "The command could not do its work." }
+) {
   /** Preserve the schema constructor's options when formatting the diagnostic fields. */
   static override make(
     ...[fields, options]: [
@@ -49,10 +57,14 @@ export declare namespace CommandFailed {
  *
  * @category errors
  */
-export class ToolExited extends S.TaggedError<ToolExited, { readonly brand: unique symbol }>()("ToolExited", {
-  tool: S.String.pipe(S.annotateKey({ description: "The tool that ended, as it was started" })),
-  code: S.Int.pipe(S.annotateKey({ description: "Its exit code, which becomes the CLI's own" }))
-}) {
+export class ToolExited extends S.TaggedError<ToolExited, { readonly brand: unique symbol }>($I.id("ToolExited"))(
+  "ToolExited",
+  {
+    tool: S.String.pipe(S.annotateKey({ description: "The tool that ended, as it was started" })),
+    code: S.Int.pipe(S.annotateKey({ description: "Its exit code, which becomes the CLI's own" }))
+  },
+  { description: "A tool the command ran ended with a code other than 0." }
+) {
   override readonly [Runtime.errorExitCode] = this.code
 }
 
@@ -75,10 +87,16 @@ export declare namespace ToolExited {
  *
  * @category errors
  */
-export class ToolUnstarted extends S.TaggedError<ToolUnstarted, { readonly brand: unique symbol }>()("ToolUnstarted", {
-  tool: S.String.pipe(S.annotateKey({ description: "The tool that could not be started" })),
-  reason: S.String.pipe(S.annotateKey({ description: "Why, as the system said it" }))
-}) {}
+export class ToolUnstarted extends S.TaggedError<ToolUnstarted, { readonly brand: unique symbol }>(
+  $I.id("ToolUnstarted")
+)(
+  "ToolUnstarted",
+  {
+    tool: S.String.pipe(S.annotateKey({ description: "The tool that could not be started" })),
+    reason: S.String.pipe(S.annotateKey({ description: "Why, as the system said it" }))
+  },
+  { description: "A tool the command needs could not be started." }
+) {}
 
 /**
  * `ToolUnstarted` as it is written.
@@ -98,7 +116,11 @@ export declare namespace ToolUnstarted {
  *
  * @category errors
  */
-export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>()("CheckFailed", {}) {}
+export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>($I.id("CheckFailed"))(
+  "CheckFailed",
+  {},
+  { description: "A check found what it looks for." }
+) {}
 
 /**
  * `CheckFailed` as it is written.

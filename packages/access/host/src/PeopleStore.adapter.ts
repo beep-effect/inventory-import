@@ -41,21 +41,19 @@ import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { user } from "./User.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("PeopleStore")
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({
     org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the member is looked up" })),
     id: MemberId.pipe(S.annotateKey({ description: "The member to find in the tenant" }))
-  }).pipe($I.annoteSchema("Scope", { description: "One member of one organization, by id" }))
+  }).pipe($I.annotate("Scope", { description: "One member of one organization, by id" }))
 ) {}
 const Ids = S.Array(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The id reported by the write" })) })
-).pipe($I.annoteSchema("Ids", { description: "The ids a write returned" }))
+).pipe($I.annotate("Ids", { description: "The ids a write returned" }))
 
 /** Another admin of the organization, in the subquery that looks for one. */
 const admin = alias(member, "admin")

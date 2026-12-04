@@ -25,6 +25,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { Draft } from "./Import/values/Draft.value.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The in-memory upload record.
@@ -44,7 +45,7 @@ export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symb
     chunkCount: S.Finite,
     createdAt: S.DateTimeUtc,
     chunks: S.Array(S.Struct({ seq: S.Finite, rows: S.Array(StagedRow) }))
-  }).annotate({ identifier: "MemUpload", description: "The in-memory upload record." })
+  }).pipe($I.annotate("MemUpload", { description: "The in-memory upload record." }))
 ) {}
 export declare namespace MemUpload {
   /**
@@ -82,7 +83,7 @@ export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique 
     savedAt: S.Finite,
     lastSavedBy: S.String,
     lastSavedOn: S.Finite
-  }).annotate({ identifier: "MemDecision", description: "The in-memory decision record." })
+  }).pipe($I.annotate("MemDecision", { description: "The in-memory decision record." }))
 ) {}
 export declare namespace MemDecision {
   /**
@@ -121,7 +122,7 @@ export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol
     rows: S.Array(StagedRow),
     decisions: S.Array(MemDecision),
     saves: S.Finite
-  }).annotate({ identifier: "MemDraft", description: "The in-memory draft record." })
+  }).pipe($I.annotate("MemDraft", { description: "The in-memory draft record." }))
 ) {}
 export declare namespace MemDraft {
   /**
@@ -145,10 +146,11 @@ export declare namespace MemDraft {
  * @category models
  */
 export class MemUpdate extends S.Opaque<MemUpdate, { readonly brand: unique symbol }>()(
-  S.Struct({ by: S.String, at: S.DateTimeUtc }).annotate({
-    identifier: "MemUpdate",
-    description: "Who last changed an in-memory item, and when."
-  })
+  S.Struct({ by: S.String, at: S.DateTimeUtc }).pipe(
+    $I.annotate("MemUpdate", {
+      description: "Who last changed an in-memory item, and when."
+    })
+  )
 ) {}
 export declare namespace MemUpdate {
   /**
@@ -176,7 +178,7 @@ export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }
     rowNumber: S.Finite,
     part: S.Finite,
     updated: S.Option(MemUpdate)
-  }).annotate({ identifier: "MemItem", description: "The in-memory item record." })
+  }).pipe($I.annotate("MemItem", { description: "The in-memory item record." }))
 ) {}
 export declare namespace MemItem {
   /**
@@ -209,7 +211,7 @@ export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique 
     removed: S.Natural,
     restored: S.Natural,
     kept: S.Natural
-  }).annotate({ identifier: "MemTakeBack", description: "The take-back of an in-memory confirm, with its counts." })
+  }).pipe($I.annotate("MemTakeBack", { description: "The take-back of an in-memory confirm, with its counts." }))
 ) {}
 export declare namespace MemTakeBack {
   /**
@@ -244,7 +246,7 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     already: S.Natural,
     notImported: S.Natural,
     takeBack: S.Option(MemTakeBack)
-  }).annotate({ identifier: "MemConfirm", description: "The in-memory confirm record." })
+  }).pipe($I.annotate("MemConfirm", { description: "The in-memory confirm record." }))
 ) {}
 export declare namespace MemConfirm {
   /**
@@ -282,7 +284,7 @@ export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique sy
     outcome: OutcomeKind,
     reason: S.Union([S.String, OutcomeReason]),
     decidedBy: DecidedBy
-  }).annotate({ identifier: "MemOutcome", description: "The in-memory outcome record." })
+  }).pipe($I.annotate("MemOutcome", { description: "The in-memory outcome record." }))
 ) {}
 export declare namespace MemOutcome {
   /**
@@ -319,7 +321,7 @@ export class MemChange extends S.Opaque<MemChange, { readonly brand: unique symb
     change: Change,
     decidedByName: S.Option(S.String),
     createdAt: S.DateTimeUtc
-  }).annotate({ identifier: "MemChange", description: "The in-memory change record." })
+  }).pipe($I.annotate("MemChange", { description: "The in-memory change record." }))
 ) {}
 export declare namespace MemChange {
   /**
@@ -357,7 +359,7 @@ export class MemReplaced extends S.Opaque<MemReplaced, { readonly brand: unique 
     before: MemItem,
     revisionAfter: S.Finite,
     restored: S.Boolean
-  }).annotate({ identifier: "MemReplaced", description: "The in-memory replaced record." })
+  }).pipe($I.annotate("MemReplaced", { description: "The in-memory replaced record." }))
 ) {}
 export declare namespace MemReplaced {
   /**
@@ -388,7 +390,7 @@ export class MemSuggestion extends S.Opaque<MemSuggestion, { readonly brand: uni
     organizationId: OrganizationId,
     importId: ImportId,
     suggestion: Suggestion
-  }).annotate({ identifier: "MemSuggestion", description: "The in-memory suggestion record." })
+  }).pipe($I.annotate("MemSuggestion", { description: "The in-memory suggestion record." }))
 ) {}
 export declare namespace MemSuggestion {
   /**

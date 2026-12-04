@@ -27,13 +27,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { Layer } from "./Kinds.schema.ts"
 import {
   Standing,
@@ -46,8 +45,6 @@ import {
 } from "./internal/ledger.ts"
 import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/PatternKeys.check")
 
 /** The ledger's file, in each package that has one. */
 export const patternKeysLedger = ledgerShard("pattern-keys")
@@ -102,7 +99,7 @@ export const PatternKeysFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   }
 }).pipe(
-  $I.annoteSchema("PatternKeysFinding", {
+  $I.annotate("PatternKeysFinding", {
     description:
       "Every UI package exports a pattern key for each kind it opens, or a refusal and each key that does not"
   })

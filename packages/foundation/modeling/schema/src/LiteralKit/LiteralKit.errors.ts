@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.errors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.errors.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Typed errors raised by {@link LiteralKit} construction, derivation and
  * dispatch.
@@ -8,9 +8,8 @@
  */
 
 import * as S from "effect/Schema";
-import { $SchemaId } from "../internal/SchemaId.ts";
+import { $I } from "../internal/identity.ts";
 
-const $I = $SchemaId.create("LiteralKit/LiteralKit.errors");
 
 const LiteralValueSchema = S.Union([S.String, S.BigInt, S.Boolean, S.Finite]);
 
@@ -35,15 +34,15 @@ const LiteralValueSchema = S.Union([S.String, S.BigInt, S.Boolean, S.Finite]);
 export class LiteralKitTaggedUnionLiteralError extends S.TaggedError<
   LiteralKitTaggedUnionLiteralError,
   { readonly brand: unique symbol }
->($I.make("LiteralKitTaggedUnionLiteralError"))(
+>($I.id("LiteralKitTaggedUnionLiteralError"))(
   "LiteralKitTaggedUnionLiteralError",
   {
     literal: LiteralValueSchema,
   },
-  $I.annoteError<LiteralKitTaggedUnionLiteralError>("LiteralKitTaggedUnionLiteralError", {
+  {
     title: "LiteralKit Tagged Union Literal Error",
     description: "LiteralKit.toTaggedUnion only supports literals that can be used as object property keys.",
-  })
+  }
 ) {}
 
 /**
@@ -76,17 +75,17 @@ export class LiteralKitTaggedUnionLiteralError extends S.TaggedError<
 export class LiteralKitKeyCollisionError extends S.TaggedError<
   LiteralKitKeyCollisionError,
   { readonly brand: unique symbol }
->($I.make("LiteralKitKeyCollisionError"))(
+>($I.id("LiteralKitKeyCollisionError"))(
   "LiteralKitKeyCollisionError",
   {
     key: S.String,
     existing: LiteralValueSchema,
     incoming: LiteralValueSchema,
   },
-  $I.annoteError<LiteralKitKeyCollisionError>("LiteralKitKeyCollisionError", {
+  {
     title: "LiteralKit Key Collision Error",
     description: "Two distinct LiteralKit literals derived the same helper key.",
-  })
+  }
 ) {}
 
 /**
@@ -122,17 +121,17 @@ export class LiteralKitKeyCollisionError extends S.TaggedError<
 export class LiteralKitUnhandledCaseError extends S.TaggedError<
   LiteralKitUnhandledCaseError,
   { readonly brand: unique symbol }
->($I.make("LiteralKitUnhandledCaseError"))(
+>($I.id("LiteralKitUnhandledCaseError"))(
   "LiteralKitUnhandledCaseError",
   {
     key: S.String,
     value: S.Unknown,
     literals: S.Array(LiteralValueSchema),
   },
-  $I.annoteError<LiteralKitUnhandledCaseError>("LiteralKitUnhandledCaseError", {
+  {
     title: "LiteralKit Unhandled Case Error",
     description: "A LiteralKit match received a value that no case handles.",
-  })
+  }
 ) {}
 
 /**
@@ -164,15 +163,15 @@ export class LiteralKitUnhandledCaseError extends S.TaggedError<
 export class LiteralKitEmptySubsetError extends S.TaggedError<
   LiteralKitEmptySubsetError,
   { readonly brand: unique symbol }
->($I.make("LiteralKitEmptySubsetError"))(
+>($I.id("LiteralKitEmptySubsetError"))(
   "LiteralKitEmptySubsetError",
   {
     operation: S.Literals(["pick", "omit"]),
     literals: S.Array(LiteralValueSchema),
     argument: S.Array(S.Unknown),
   },
-  $I.annoteError<LiteralKitEmptySubsetError>("LiteralKitEmptySubsetError", {
+  {
     title: "LiteralKit Empty Subset Error",
     description: "LiteralKit.pick or LiteralKit.omit would leave the kit with no members.",
-  })
+  }
 ) {}

@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LocalDate/LocalDate.calendarDay.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LocalDate/LocalDate.calendarDay.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * A day on the calendar, written year-month-day, as one pattern and as a plain
  * string schema drawn from it.
@@ -15,10 +15,9 @@
 
 import * as S from "effect/Schema";
 import * as Str from "effect/String";
-import { $SchemaId } from "../internal/SchemaId.ts";
+import { $I } from "../internal/identity.ts";
 import type * as O from "effect/Option";
 
-const $I = $SchemaId.create("LocalDate");
 
 const yearDigits = "(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})";
 const leapYearOfNoCentury = "[0-9]{2}(?:0[48]|[2468][048]|[13579][26])";
@@ -81,14 +80,14 @@ export const calendarDayPattern = new RegExp(`^(?:${yearDigits}-${monthDayOfEver
 export const CalendarDay = S.String.check(
   S.isPattern(
     calendarDayPattern,
-    $I.annote("CalendarDayCheck", {
+    {
       title: "Calendar Day",
       description: "A year-month-day string naming a day the Gregorian calendar has, from year 0001 to 9999.",
       expected: "a day on the calendar, written year-month-day",
-    })
+    }
   )
 ).pipe(
-  $I.annoteSchema("CalendarDay", {
+  $I.annotate("CalendarDay", {
     description: "A day on the calendar, written year-month-day (YYYY-MM-DD), from 0001-01-01 to 9999-12-31.",
   })
 );

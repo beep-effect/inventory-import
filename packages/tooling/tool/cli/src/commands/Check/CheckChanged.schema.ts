@@ -10,17 +10,15 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
-
-const $I = $RepoCliId.create("commands/Check/CheckChanged.schema")
 
 /** The workspace facts the planner needs: a workspace as the profile reads it, without its folder. */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
   ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
-    $I.annoteSchema("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
+    $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
   )
 ) {}
 /** `CheckPackage` on the wire. */
@@ -40,7 +38,7 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     packages: S.Array(CheckPackage).pipe(S.annotateKey({ description: "Every workspace's manifest facts" })),
     rootTasks: S.Array(S.String).pipe(S.annotateKey({ description: "The //# words from the root check script" })),
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
-  }).pipe($I.annoteSchema("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
+  }).pipe($I.annotate("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
 ) {}
 /** `ChangedCheckInput` on the wire. */
 export declare namespace ChangedCheckInput {
@@ -58,7 +56,7 @@ export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly bran
   S.Struct({
     words: S.Array(S.String).pipe(S.annotateKey({ description: "Executable and arguments for the shared runner" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
-  }).pipe($I.annoteSchema("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
+  }).pipe($I.annotate("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
 ) {}
 /** `ChangedCheckPlan` on the wire. */
 export declare namespace ChangedCheckPlan {
@@ -127,7 +125,7 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
         S.annotateKey({ description: "Selected workspaces" })
       )
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
-  }).pipe($I.annoteSchema("TurboPackages", { description: "The selected package names from turbo ls" }))
+  }).pipe($I.annotate("TurboPackages", { description: "The selected package names from turbo ls" }))
 ) {}
 /** `TurboPackages` on the wire. */
 export declare namespace TurboPackages {

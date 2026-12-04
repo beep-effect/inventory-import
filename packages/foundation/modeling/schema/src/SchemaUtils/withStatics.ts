@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/withStatics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/withStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Attach helper statics to schema objects.
  *
@@ -67,16 +67,16 @@ const attachStatics = <S extends object, M extends Record<string, unknown>>(
  * **Example** (Attach companion empty static)
  *
  * ```ts import.meta.vitest name="Attach companion empty static"
- * import { $SchemaId } from "@beep/identity/packages"
+ * import * as Identity from "@beep/identity/Identity"
  * import * as S from "effect/Schema"
  * import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
  *
- * const $I = $SchemaId.create("Docs")
+ * const $I = Identity.make("@example/docs")
  * const MySchema = S.String.pipe(
  *   withStatics(() => ({
  *     empty: ""
  *   })),
- *   $I.annoteSchema("MySchema", {
+ *   $I.annotate("MySchema", {
  *     description: "A string schema with companion statics."
  *   })
  * )

@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The id the screen gives one act at the press; the rows of a group act share it
  *
@@ -15,9 +17,11 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "The id the screen gives one act at the press; the rows of a group act share it"
-})
+export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("Step", {
+    description: "The id the screen gives one act at the press; the rows of a group act share it"
+  })
+)
 export type Step = typeof Step.Type
 export declare namespace Step {
   /**

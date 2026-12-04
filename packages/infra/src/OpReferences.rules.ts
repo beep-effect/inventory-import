@@ -20,16 +20,14 @@ import * as Str from "effect/String"
 
 import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { previewPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("OpReferences")
+import { $I } from "./internal/identity.ts"
 
 /** One `NAME=value` line of an env file, read as its name and what follows the first `=`. */
 export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isPattern(/^[^=]*$/)).pipe(S.annotateKey({ description: "What is left of the first =" })),
     value: S.String.pipe(S.annotateKey({ description: "What is right of the first =" }))
-  }).pipe($I.annoteSchema("EnvAssignment", { description: "An env-file line's name and value" }))
+  }).pipe($I.annotate("EnvAssignment", { description: "An env-file line's name and value" }))
 ) {}
 
 /**
@@ -59,7 +57,7 @@ export const EnvLine = S.Trim.pipe(
       encode: ({ name, value }) => `${name}=${value}`
     })
   ),
-  $I.annoteSchema("EnvLine", { description: "An env-file line read as its name and value" })
+  $I.annotate("EnvLine", { description: "An env-file line read as its name and value" })
 )
 
 /**
@@ -89,7 +87,7 @@ export const ownEnvFile = "env/op.env.local"
 
 /** A 1Password reference written bare in an env file. */
 const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)).pipe(
-  $I.annoteSchema("BareReference", { description: "op://vault/item/field, without spaces or quotes" })
+  $I.annotate("BareReference", { description: "op://vault/item/field, without spaces or quotes" })
 )
 
 /**
@@ -101,7 +99,7 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
     S.String.check(S.isPattern(/^op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+$/)),
     SchemaTransformation.transform({ decode: Str.slice(1, -1), encode: (value: string) => `"${value}"` })
   ),
-  $I.annoteSchema("QuotedReference", { description: '"op://vault/item/field", in double quotes' })
+  $I.annotate("QuotedReference", { description: '"op://vault/item/field", in double quotes' })
 )
 
 /**
@@ -110,7 +108,7 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
  * @category schemas
  */
 export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
-  $I.annoteSchema("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
+  $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
 )
 
 /**

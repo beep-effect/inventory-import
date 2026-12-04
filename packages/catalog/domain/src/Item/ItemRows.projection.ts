@@ -20,6 +20,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
@@ -58,7 +59,9 @@ export class ItemRows extends Domain.Projection(
     keyOf: { Item: ({ source }) => organizationOfItem(source.id) },
     on: [ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]
   },
-  { description: "Every item's stored row and the copies its replaces put aside, written from the item's events" }
+  $I.named("ItemRows", {
+    description: "Every item's stored row and the copies its replaces put aside, written from the item's events"
+  })
 ) {}
 
 /**

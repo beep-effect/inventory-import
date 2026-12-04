@@ -22,6 +22,7 @@ import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.po
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 
+import { $I } from "./internal/identity.ts"
 import { ownValue } from "./internal/ownValue.ts"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
@@ -29,10 +30,11 @@ type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
 
 const aiAnswer = <A>(codec: S.Codec<A, Record<string, unknown>>) => {
   class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
-    S.Struct({ value: S.toType(codec), answeredBy: AnsweredBy.cases.Model }).annotate({
-      identifier: "AiAnswer",
-      description: "A structured answer and the model that gave it"
-    })
+    S.Struct({ value: S.toType(codec), answeredBy: AnsweredBy.cases.Model }).pipe(
+      $I.annotate("Answer", {
+        description: "A structured answer and the model that gave it"
+      })
+    )
   ) {}
   return Answer
 }

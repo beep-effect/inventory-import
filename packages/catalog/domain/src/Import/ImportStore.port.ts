@@ -33,6 +33,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { CompareAtMatch } from "./Rematch.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
@@ -61,10 +62,11 @@ import type { Upload } from "./values/Upload.value.ts"
  * @category models
  */
 export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
-  S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
-    identifier: "ComparedAt",
-    description: "The draft revision and save count a waited save was compared at."
-  })
+  S.Struct({ revision: S.Natural, saves: S.Natural }).pipe(
+    $I.annotate("ComparedAt", {
+      description: "The draft revision and save count a waited save was compared at."
+    })
+  )
 ) {}
 export declare namespace ComparedAt {
   /**
@@ -1962,6 +1964,4 @@ export interface ImportStoreShape {
  *
  * @category services
  */
-export class ImportStore extends Context.Service<ImportStore, ImportStoreShape>()(
-  "@inventory/catalog-domain/Import/ImportStore.port/ImportStore"
-) {}
+export class ImportStore extends Context.Service<ImportStore, ImportStoreShape>()($I.id("ImportStore")) {}

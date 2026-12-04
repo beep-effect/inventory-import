@@ -25,14 +25,11 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { FolderPath } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 import { Layer, layerOf } from "../Kinds.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/uiPackages")
 
 /** The kit's folder, from the root. */
 export const kitFolder = "packages/foundation/ui-system/ui"
@@ -51,7 +48,7 @@ export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: uniqu
   S.Struct({
     dir: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root, with no closing slash" })),
     kinds: S.Array(S.String).pipe(S.annotateKey({ description: "The kinds it opens, by name" }))
-  }).pipe($I.annoteSchema("PackageOpens", { description: "The kinds one UI package opens to other packages" }))
+  }).pipe($I.annotate("PackageOpens", { description: "The kinds one UI package opens to other packages" }))
 ) {}
 
 /** The encoded value of `PackageOpens`, written out. */
@@ -142,7 +139,7 @@ export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symb
           "Where its UI files are, from the root, with its closing slash: a package's folder, an app's src/web/"
       })
     )
-  }).pipe($I.annoteSchema("UiPackage", { description: "A workspace whose files are UI, and where they are" }))
+  }).pipe($I.annotate("UiPackage", { description: "A workspace whose files are UI, and where they are" }))
 ) {}
 
 /** The encoded value of `UiPackage`, written out. */

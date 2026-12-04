@@ -17,6 +17,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
+import { $I } from "../internal/identity.ts"
 import { CreateItems } from "./CreateItems.saga.ts"
 
 /**
@@ -31,7 +32,7 @@ import { CreateItems } from "./CreateItems.saga.ts"
 export class WriteOnConfirm extends Domain.Policy(
   "WriteOnConfirm",
   { from: Import, on: [ImportConfirmed.Event] },
-  { description: "Start writing the items of a committed confirm" }
+  $I.named("WriteOnConfirm", { description: "Start writing the items of a committed confirm" })
 ) {}
 
 /**

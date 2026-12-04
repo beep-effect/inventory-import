@@ -15,6 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import { Row } from "../Row/Row.aggregate.ts"
+import { $I } from "../internal/identity.ts"
 import {
   ARowsUndoSawTheLastGroupAct,
   ARowsUndoSaysNoLaterGroupCoversIt,
@@ -97,5 +98,5 @@ export class Undoing extends Domain.Decision(
       AViewerChangesNoRow
     }
   },
-  { description: "The undo of one act, recorded on the import and on the row, or on neither" }
+  $I.named("Undoing", { description: "The undo of one act, recorded on the import and on the row, or on neither" })
 ) {}

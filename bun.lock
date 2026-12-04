@@ -34,7 +34,7 @@
         "@beep/cli-help": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
@@ -138,7 +138,7 @@
         "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
@@ -165,7 +165,7 @@
       "name": "@inventory/taxonomy",
       "version": "0.0.0",
       "dependencies": {
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/vocabulary": "workspace:*",
         "@inventory/ui": "workspace:*",
         "effect": "catalog:",
@@ -183,7 +183,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
@@ -200,7 +199,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/access-contract": "workspace:*",
@@ -220,7 +218,6 @@
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@better-auth/drizzle-adapter": "catalog:",
@@ -247,7 +244,6 @@
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/atom-react": "catalog:",
@@ -278,7 +274,7 @@
       "name": "@inventory/catalog-contract",
       "version": "0.0.0",
       "dependencies": {
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
@@ -297,7 +293,7 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/csv": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -320,7 +316,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/d1": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
@@ -345,7 +341,7 @@
       "dependencies": {
         "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
@@ -386,7 +382,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/browser": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
@@ -413,7 +409,6 @@
       "dependencies": {
         "@beep/agent-record-model": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "effect": "catalog:",
       },
@@ -428,7 +423,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -447,7 +441,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
@@ -493,7 +486,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/ai-openrouter": "catalog:",
@@ -510,7 +502,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -525,7 +516,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
@@ -540,7 +530,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
@@ -553,20 +542,6 @@
     },
     "packages/foundation/modeling/identity": {
       "name": "@beep/identity",
-      "version": "0.1.1",
-      "dependencies": {
-        "@beep/types": "workspace:*",
-        "effect": "catalog:",
-        "type-fest": "catalog:",
-      },
-      "devDependencies": {
-        "@effect/vitest": "catalog:",
-        "@types/node": "catalog:",
-        "vitest": "catalog:",
-      },
-    },
-    "packages/foundation/modeling/identity-next": {
-      "name": "@beep/identity-next",
       "version": "0.0.0",
       "dependencies": {
         "@beep/unsafe-assert": "workspace:*",
@@ -615,7 +590,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
@@ -630,7 +604,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
@@ -647,7 +620,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
@@ -662,7 +634,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@noble/hashes": "2.4.0",
         "effect": "catalog:",
@@ -679,7 +650,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
@@ -714,7 +684,6 @@
       "dependencies": {
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/ui": "workspace:*",
         "@tanstack/react-form": "1.33.6",
@@ -742,7 +711,7 @@
       "dependencies": {
         "@base-ui/react": "catalog:",
         "@beep/browser": "workspace:*",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
         "@dnd-kit/core": "catalog:",
@@ -797,7 +766,6 @@
         "@alchemy.run/github": "2.0.0-beta.88-3b8fa1b",
         "@alchemy.run/neon": "2.0.0-beta.88-3b8fa1b",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/utils": "workspace:*",
         "@inventory/model-app": "workspace:*",
@@ -815,7 +783,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -834,7 +801,6 @@
       "dependencies": {
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
         "@effect/platform-bun": "catalog:",
@@ -879,7 +845,6 @@
         "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
@@ -921,7 +886,6 @@
         "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@duckdb/node-api": "catalog:",
@@ -947,7 +911,6 @@
         "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "commonmark": "0.31.2",
@@ -975,7 +938,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
-        "@beep/identity-next": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
@@ -991,7 +953,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
-        "@beep/identity-next": "workspace:*",
+        "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
@@ -1158,8 +1120,6 @@
     "@beep/duckdb": ["@beep/duckdb@workspace:packages/drivers/duckdb"],
 
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
-
-    "@beep/identity-next": ["@beep/identity-next@workspace:packages/foundation/modeling/identity-next"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
 

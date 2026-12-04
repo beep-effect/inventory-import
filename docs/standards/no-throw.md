@@ -73,9 +73,6 @@ Each by name in the law (`throwLeftOut`) and in the line it prints each time it 
 - **`.agents/`** and **`scratchpad/`**, as for [no try statement](no-try.md).
 - **`packages/foundation/ui-system/ui/src/components/`** and **`packages/foundation/ui-system/ui/src/hooks/`**, the vendored kit: their throws (`useX must be used within <Provider>`) fire only on a mistake the first render
   shows.
-- **`packages/foundation/modeling/identity/src/Defect.ts`**, the one throw of the four packages vendored from
-  beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`): the defect the kit's builders raise
-  when misused while a module is being defined, a misuse no type can refuse. beep-effect owns it and it is not edited
-  here. Every other vendored file is read, so a throw a later `bun run beep vendor sync` brings in is refused
+- **`packages/foundation/modeling/utils/src/Defect.ts`**, the local helper that raises a tagged error when a kit builder receives an invalid declaration. Every other vendored file is read, so a throw a later `bun run beep vendor sync` brings in is refused
   (explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md).
 - **`packages/foundation/testing/test-throw/src/throwInTest.ts`**, the helper's file, which holds the one throw.

@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { BrowserFile } from "./BrowserFile.value.ts"
 
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
@@ -16,7 +17,7 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
     sheet: S.OptionFromNullOr(S.String).annotateKey({
       description: "Chosen sheet, or null on the wire for the first read"
     })
-  }).annotate({ description: "A file and sheet crossing to the reader worker" })
+  }).pipe($I.annotate("ReadRequest", { description: "A file and sheet crossing to the reader worker" }))
 ) {}
 export declare namespace ReadRequest {
   export interface Encoded {

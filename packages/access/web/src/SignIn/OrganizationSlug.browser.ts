@@ -18,9 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { $AccessWebId } from "../internal/identity.ts"
-
-const $I = $AccessWebId.create("OrganizationSlug")
+import { $I } from "../internal/identity.ts"
 
 /**
  * The words of an organization's slug, read from its name: lowercase letters and digits joined by hyphens, forty
@@ -38,7 +36,7 @@ const OrganizationSlugStem = S.String.pipe(
       encode: identity
     })
   ),
-  $I.annoteSchema("OrganizationSlugStem", {
+  $I.annotate("OrganizationSlugStem", {
     description: "The words of an organization's slug, read from the name the person typed."
   })
 )

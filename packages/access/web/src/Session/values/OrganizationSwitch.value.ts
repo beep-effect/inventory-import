@@ -9,16 +9,14 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Session")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Where a switch is: the organization left still ending its work (`ending`: an upload's last request goes as its
  * member), Better Auth asked (`asked`), or Better Auth answered and the session asked again (`answered`).
  */
 export const SwitchStep = LiteralKit(["Ending", "Asked", "Answered"]).pipe(
-  $I.annoteSchema("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
+  $I.annotate("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
 )
 
 /** One step of a switch. */
@@ -37,7 +35,7 @@ export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly 
     ),
     to: S.String.pipe(S.annotateKey({ description: "The organization the person chose" })),
     step: SwitchStep.pipe(S.annotateKey({ description: "How far the switch is" }))
-  }).pipe($I.annoteSchema("OrganizationSwitch", { description: "A switch of organization under way in this tab." }))
+  }).pipe($I.annotate("OrganizationSwitch", { description: "A switch of organization under way in this tab." }))
 ) {}
 
 /** `OrganizationSwitch` as written. */

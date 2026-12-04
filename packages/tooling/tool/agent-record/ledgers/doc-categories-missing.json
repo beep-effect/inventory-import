@@ -24,6 +24,5 @@
   "packages/tooling/tool/agent-record/src/View.command.ts": 1,
   "packages/tooling/tool/agent-record/src/Viewer.schema.ts": 4,
   "packages/tooling/tool/agent-record/src/Viewer.task.ts": 1,
-  "packages/tooling/tool/agent-record/src/ViewerPage.rules.ts": 1,
-  "packages/tooling/tool/agent-record/src/internal/identity.ts": 1
+  "packages/tooling/tool/agent-record/src/ViewerPage.rules.ts": 1
 }

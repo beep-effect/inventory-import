@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * Whether a model can be asked now: on, noKey (no key is set) or off (AI is turned off)
  *
@@ -16,10 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const ModelAvailability = LiteralKit(["On", "NoKey", "Off"]).annotate({
-  identifier: "ModelAvailability",
-  description: "Whether a model can be asked now: on, noKey (no key is set) or off (AI is turned off)"
-})
+export const ModelAvailability = LiteralKit(["On", "NoKey", "Off"]).pipe(
+  $I.annotate("ModelAvailability", {
+    description: "Whether a model can be asked now: on, noKey (no key is set) or off (AI is turned off)"
+  })
+)
 export type ModelAvailability = typeof ModelAvailability.Type
 export declare namespace ModelAvailability {
   /**

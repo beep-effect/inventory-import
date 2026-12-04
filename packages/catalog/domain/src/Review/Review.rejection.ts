@@ -19,6 +19,7 @@ import { ConfirmedSince, ImportNotFound, NoImportThere, openImport } from "../Im
 import type * as ImportState from "../Import/Import.state.ts"
 import type { Row } from "../Row/Row.aggregate.ts"
 import * as RowState from "../Row/Row.state.ts"
+import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 
@@ -47,8 +48,14 @@ export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(functio
  * @category models
  */
 export const whose = {
-  by: S.String.pipe(S.annotateKey({ description: "The member whose act it is" })),
-  change: Change.pipe(S.annotateKey({ description: "The change that recorded it" }))
+  by: S.String.pipe(
+    $I.annotate("ReviewBy", { description: "The member whose act it is" }),
+    S.annotateKey({ description: "The member whose act it is" })
+  ),
+  change: Change.pipe(
+    $I.annotate("ReviewChange", { description: "The change that recorded it" }),
+    S.annotateKey({ description: "The change that recorded it" })
+  )
 }
 
 /**
@@ -64,7 +71,9 @@ export const whose = {
 export class GroupedSince extends Domain.Rejection(
   "GroupedSince",
   {},
-  { description: "An act on a group of rows landed that the sender's screen had not received" }
+  $I.named("GroupedSince", {
+    description: "An act on a group of rows landed that the sender's screen had not received"
+  })
 ) {}
 
 /**
@@ -83,7 +92,9 @@ export class GroupedSince extends Domain.Rejection(
 export class GroupedAfter extends Domain.Rejection(
   "GroupedAfter",
   { last: Change },
-  { description: "A later act on a group is still in force: the number of the import's last group in force" }
+  $I.named("GroupedAfter", {
+    description: "A later act on a group is still in force: the number of the import's last group in force"
+  })
 ) {}
 
 /**
@@ -97,9 +108,13 @@ export class GroupedAfter extends Domain.Rejection(
  *
  * @category errors
  */
-export class UndoneSince extends Domain.Rejection("UndoneSince", whose, {
-  description: "An undo landed on the row that the sender's screen had not received: whose, and of which change"
-}) {}
+export class UndoneSince extends Domain.Rejection(
+  "UndoneSince",
+  whose,
+  $I.named("UndoneSince", {
+    description: "An undo landed on the row that the sender's screen had not received: whose, and of which change"
+  })
+) {}
 
 /**
  * The named row or group step is unavailable to the sender for undo
@@ -120,7 +135,7 @@ export class NotYourStep extends Domain.Rejection(
       S.annotateKey({ description: "True when someone else made the named decision and it still stands" })
     )
   },
-  { description: "The named row or group step is unavailable to the sender for undo" }
+  $I.named("NotYourStep", { description: "The named row or group step is unavailable to the sender for undo" })
 ) {}
 
 /**
@@ -136,7 +151,9 @@ export class NotYourStep extends Domain.Rejection(
 export class DecidedBeforeTheConfirm extends Domain.Rejection(
   "DecidedBeforeTheConfirm",
   {},
-  { description: "The decision was made before a confirm that stands, so it is not undone here" }
+  $I.named("DecidedBeforeTheConfirm", {
+    description: "The decision was made before a confirm that stands, so it is not undone here"
+  })
 ) {}
 
 /**

@@ -41,9 +41,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
@@ -52,15 +52,13 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/uiComponentsCode")
-
 /**
  * How deep a module is read for components: its top-level statements only, or every function's body too.
  *
  * @category schemas
  */
 export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
-  $I.annoteSchema("ComponentDepth", { description: "How deep a module is read for components" })
+  $I.annotate("ComponentDepth", { description: "How deep a module is read for components" })
 )
 
 /**
@@ -87,7 +85,7 @@ type Wrapper = typeof Wrapper.Type
  * @category schemas
  */
 export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "Const", "Value"]).pipe(
-  $I.annoteSchema("ComponentDeclared", { description: "How a component is declared" })
+  $I.annotate("ComponentDeclared", { description: "How a component is declared" })
 )
 
 /**
@@ -110,7 +108,7 @@ export declare namespace ComponentDeclared {
 export const ComponentExport = S.TaggedUnion({
   Named: { as: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })) },
   Default: {}
-}).pipe($I.annoteSchema("ComponentExport", { description: "One way a component is exported" }))
+}).pipe($I.annotate("ComponentExport", { description: "One way a component is exported" }))
 
 /**
  * The decoded value of `ComponentExport`.
@@ -156,7 +154,7 @@ export const PropsType = S.TaggedUnion({
     written: S.String.pipe(S.annotateKey({ description: "The type as written: an intersection, a union, ..." }))
   },
   None: {}
-}).pipe($I.annoteSchema("PropsType", { description: "The type a component's props are given, as written" }))
+}).pipe($I.annotate("PropsType", { description: "The type a component's props are given, as written" }))
 
 /**
  * The decoded value of `PropsType`.
@@ -216,7 +214,7 @@ export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique 
     ),
     line: S.Int.pipe(S.annotateKey({ description: "The line its declaration starts on, from one" })),
     props: PropsType.pipe(S.annotateKey({ description: "Its first parameter's type, as written" }))
-  }).pipe($I.annoteSchema("UiComponent", { description: "One component a .tsx file declares" }))
+  }).pipe($I.annotate("UiComponent", { description: "One component a .tsx file declares" }))
 ) {}
 
 /** The encoded value of `UiComponent`, written out. */
@@ -239,7 +237,7 @@ const wrappers = Wrapper.literals
  * @category schemas
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
-  $I.annoteSchema("CapitalName", { description: "A name that starts with a capital letter" })
+  $I.annotate("CapitalName", { description: "A name that starts with a capital letter" })
 )
 export type CapitalName = typeof CapitalName.Type
 export declare namespace CapitalName {

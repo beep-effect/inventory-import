@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The position and source label of an item within a multi-item row.
  *
@@ -18,10 +20,11 @@ import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
  * @category models
  */
 export class RowPart extends S.Opaque<RowPart, { readonly brand: unique symbol }>()(
-  S.Struct({ number: S.Int.check(S.isBetween({ minimum: 1, maximum: maxPart })), label: S.String }).annotate({
-    identifier: "RowPart",
-    description: "The position and source label of an item within a multi-item row."
-  })
+  S.Struct({ number: S.Int.check(S.isBetween({ minimum: 1, maximum: maxPart })), label: S.String }).pipe(
+    $I.annotate("RowPart", {
+      description: "The position and source label of an item within a multi-item row."
+    })
+  )
 ) {}
 export declare namespace RowPart {
   /**

@@ -19,17 +19,20 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "./internal/identity.ts"
+
 /**
  * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
  *
  * @category schemas
  */
 // literal-case: the model's first URL path segment
-export const HostedModel = LiteralKit(["usage", "catalog"]).annotate({
-  identifier: "@inventory/model-app/HostedModel/HostedModel",
-  description: "A model the model's Worker hosts, by the name its addresses carry",
-  examples: ["usage", "catalog"]
-})
+export const HostedModel = LiteralKit(["usage", "catalog"]).pipe(
+  $I.annotate("HostedModel", {
+    description: "A model the model's Worker hosts, by the name its addresses carry",
+    examples: ["usage", "catalog"]
+  })
+)
 
 /**
  * One model the Worker hosts.
@@ -54,9 +57,11 @@ export declare namespace HostedModel {
  * @category schemas
  */
 // literal-case: the model's second URL path segment
-export const ApiSegment = LiteralKit(["member", "server"]).annotate({
-  description: "The member or server segment of a hosted model's address"
-})
+export const ApiSegment = LiteralKit(["member", "server"]).pipe(
+  $I.annotate("ApiSegment", {
+    description: "The member or server segment of a hosted model's address"
+  })
+)
 
 /**
  * One segment selecting a hosted model's API.
@@ -97,10 +102,11 @@ export class ModelAddressParts extends S.Opaque<ModelAddressParts, { readonly br
   S.Struct({
     model: HostedModel.pipe(S.annotateKey({ description: "The model the path's first segment names" })),
     api: ApiSegment.pipe(S.annotateKey({ description: "The Api the path's second segment names" }))
-  }).annotate({
-    identifier: "@inventory/model-app/HostedModel/ModelAddressParts",
-    description: "A hosted model and one of its Apis"
-  })
+  }).pipe(
+    $I.annotate("ModelAddressParts", {
+      description: "A hosted model and one of its Apis"
+    })
+  )
 ) {}
 
 /** `ModelAddressParts` on the wire. */
@@ -137,11 +143,11 @@ export const ModelAddress = S.String.pipe(
       },
       encode: ({ model, api }: ModelAddressParts.Encoded) => Effect.succeed(`/${model}/${api}`)
     })
-  )
-).annotate({
-  identifier: "@inventory/model-app/HostedModel/ModelAddress",
-  description: "A request path read as the hosted model and Api it names"
-})
+  ),
+  $I.annotate("ModelAddress", {
+    description: "A request path read as the hosted model and Api it names"
+  })
+)
 
 /** The decoded value of `ModelAddress`. */
 export type ModelAddress = typeof ModelAddress.Type

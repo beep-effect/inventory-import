@@ -31,17 +31,14 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { MainBase } from "./AgainstMain.schema.ts"
 import { againstMain } from "./AgainstMain.task.ts"
 import { planTables } from "./PlanStatus.check.ts"
-
-const $I = $RepoCliId.create("commands/Docs/PlanChanges.check")
 
 const file = S.String.pipe(S.annotateKey({ description: "The plan, from the repository's root" }))
 const line = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the plan as it is now" }))
@@ -81,7 +78,7 @@ export const PlanChangesFinding = S.TaggedUnion({
     plans: S.Int.pipe(S.annotateKey({ description: "How many plans main holds that the branch changed" }))
   }
 }).pipe(
-  $I.annoteSchema("PlanChangesFinding", {
+  $I.annotate("PlanChangesFinding", {
     description: "A plan that differs from main beyond its status cells and new rows, or that every plan holds"
   })
 )

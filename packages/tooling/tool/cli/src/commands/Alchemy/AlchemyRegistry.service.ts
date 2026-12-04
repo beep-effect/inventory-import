@@ -27,13 +27,10 @@ import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
+import { $I } from "../../internal/identity.ts"
 import { NpmPackument } from "./AlchemyCeiling.schema.ts"
 import { addressSha256, registry } from "./AlchemyPin.rules.ts"
-
-const $I = $RepoCliId.create("commands/Alchemy/AlchemyRegistry.service")
 
 /** npm's registry, where the library publishes its releases. */
 export const npmRegistry = "https://registry.npmjs.org"
@@ -144,7 +141,9 @@ const stopped = ({ address, message }: { readonly address: string; readonly mess
  *
  * @category services
  */
-export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyRegistryShape>()($I`AlchemyRegistry`) {
+export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyRegistryShape>()(
+  $I.id("AlchemyRegistry")
+) {
   /** Asks `https://pkg.alchemy.run`; a commit's address is asked without following its redirect. */
   static readonly layer = Layer.effect(
     AlchemyRegistry,

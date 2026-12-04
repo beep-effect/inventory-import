@@ -24,6 +24,7 @@
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import * as ImportState from "./Import.state.ts"
 import {
@@ -179,5 +180,5 @@ export class Import extends Domain.Aggregate(
       ImportRemoved: ImportRemoved.evolve
     }
   },
-  { description: "One import's lifecycle, which numbers every change of its review" }
+  $I.named("Import", { description: "One import's lifecycle, which numbers every change of its review" })
 ) {}

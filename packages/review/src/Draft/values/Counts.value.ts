@@ -1,6 +1,5 @@
 /**
- * `Counts`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Counts`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,10 +8,8 @@ import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Count } from "./Count.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 const CountsData = S.Struct({
   total: Count.pipe(S.annotateKey({ description: "The rows in the file" })),
@@ -46,17 +43,14 @@ const CountsData = S.Struct({
   applied: Count.pipe(S.annotateKey({ description: "Rule fixes in force." }))
 }).check(
   S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
-    identifier: "CountsTotal",
     title: "Review outcome total",
     description: "The five outcome counts add up to the file's total"
   }),
   S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
-    identifier: "CountsBlocked",
     title: "Fixable blockers",
     description: "Rows with a fixable blocker are a subset of rows that cannot import"
   }),
   S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
-    identifier: "CountsKinds",
     title: "Review problem-kind subtotal",
     description: "The kind counts add up to the rows that need a decision"
   })
@@ -94,7 +88,7 @@ export const Counts = CountsData.pipe(
         )
     })
   ),
-  $I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" })
+  $I.annotate("Counts", { description: "How many rows stand where; the statuses add up to the total" })
 )
 
 /** Rows from the file that this import will skip, including rows already stored. */

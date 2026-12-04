@@ -18,9 +18,7 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { failureOf, formIssuesOfRequest, sayCause } from "@inventory/client/SayError.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
 
-import { $AccessWebId } from "../internal/identity.ts"
-
-const $I = $AccessWebId.create("Forms")
+import { $I } from "../internal/identity.ts"
 
 /** The `make` of every form of the access screens. */
 export const accessFormsFor = (words: WordsShape) =>
@@ -42,10 +40,12 @@ export const accessFormsFor = (words: WordsShape) =>
 
 const formPressFailedTag = "FormPressFailed"
 
-class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: unique symbol }>()(
-  formPressFailedTag,
+class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: unique symbol }>(
+  $I.id("FormPressFailed")
+)(
+  "FormPressFailed",
   { cause: S.Defect({ includeStack: true }) },
-  $I.annote(formPressFailedTag, { description: "TanStack could not finish handling a form press." })
+  { description: "TanStack could not finish handling a form press." }
 ) {}
 
 /** A form press can reject independently of the submit atom's typed refusal. */

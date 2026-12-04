@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
 /**
@@ -20,7 +21,7 @@ export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
     rows: S.Array(S.String.annotateKey({ description: "A row's id" })).annotateKey({
       description: "The rows that got the patch"
     })
-  }).annotate({ description: "Some rows of a group and the one patch each of them got" })
+  }).pipe($I.annotate("Part", { description: "Some rows of a group and the one patch each of them got" }))
 ) {}
 export declare namespace Part {
   /**

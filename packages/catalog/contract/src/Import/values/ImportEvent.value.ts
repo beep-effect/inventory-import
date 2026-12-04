@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
+import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**
@@ -46,7 +47,7 @@ export const ImportEvent = S.TaggedUnion({
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
     })
   }
-}).annotate({ identifier: "ImportEvent", description: "A confirm of an import, or the take-back of one" })
+}).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
 /** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
 export type ImportEvent = typeof ImportEvent.Type
 /** `ImportEvent` on the wire. */

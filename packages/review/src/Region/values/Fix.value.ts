@@ -1,6 +1,5 @@
 /**
- * `Fix`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Fix`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,12 +9,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { FixSource } from "./FixSource.value.ts"
 import { Why } from "./Why.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept. */
 export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
@@ -67,7 +64,7 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
     ),
     why: Why
   }).pipe(
-    $I.annoteSchema("Fix", {
+    $I.annotate("Fix", {
       description:
         "A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept."
     })

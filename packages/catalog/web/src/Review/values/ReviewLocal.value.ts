@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 
+import { $I } from "../../internal/identity.ts"
+
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
 const HeldReviewState = ReviewState.pipe(
   S.decodeTo(
@@ -29,7 +31,7 @@ export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique 
   S.Struct({
     state: S.Option(HeldReviewState).pipe(S.withConstructorDefault(Effect.succeedNone)),
     suggested: S.Option(SuggestOutcome).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).annotate({ description: "The review's local history and the last suggestions" })
+  }).pipe($I.annotate("ReviewLocal", { description: "The review's local history and the last suggestions" }))
 ) {}
 export declare namespace ReviewLocal {
   export interface Encoded {

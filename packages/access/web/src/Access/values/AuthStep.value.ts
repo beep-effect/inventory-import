@@ -7,16 +7,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Access")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What was asked of Better Auth: signing in (or in as a test account, from the menu) or out, making an account or an
  * organization, or switching to one.
  */
 export const AuthStep = LiteralKit(["SignIn", "SignInAs", "SignUp", "SignOut", "CreateOrganization", "Switch"]).pipe(
-  $I.annoteSchema("AuthStep", { description: "What was asked of Better Auth when it refused" })
+  $I.annotate("AuthStep", { description: "What was asked of Better Auth when it refused" })
 )
 
 /** One step asked of Better Auth. */
