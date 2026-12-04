@@ -34,6 +34,8 @@ import type { ObservedFile } from "./Claims.rules.ts"
 import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
+import { codexThreadOf } from "./CodexCapture.schema.ts"
+import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -70,10 +72,31 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
     segment.source.root,
     file
   ])
+const evidenceAdapter = HarnessKind.matchOrElse(
+  {
+    T3Code: () =>
+      O.some({
+        parsedBy: t3ParserVersion,
+        sessionFile: (file: string) => t3ThreadFile(t3ThreadOf(file)),
+        parse: parseT3
+      }),
+    Codex: () =>
+      O.some({
+        parsedBy: codexParserVersion,
+        sessionFile: (file: string) => `${codexThreadOf(file)}.codex-state.json`,
+        parse: parseCodex
+      })
+  },
+  () => O.none()
+)
+
 const fileKey = ({ segment }: Located) =>
   sourceFile({
     segment,
-    file: segment.source.harness === "T3Code" ? t3ThreadFile(t3ThreadOf(segment.file)) : segment.file
+    file: evidenceAdapter(segment.source.harness).pipe(
+      O.map((adapter) => adapter.sessionFile(segment.file)),
+      O.getOrElse(() => segment.file)
+    )
   })
 
 const captureDay = ({
@@ -111,7 +134,7 @@ const expectsManifest = ({
   return !idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries)
 }
 
-const t3ReceiptNotices = ({
+const receiptNotices = ({
   receipts,
   run
 }: {
@@ -122,11 +145,11 @@ const t3ReceiptNotices = ({
     A.map(
       O.getOrElse(receipts, () => A.empty<Receipt>()),
       ({ source, coverage }) =>
-        source.harness === "T3Code" && Coverage.guards.Unparsed(coverage)
-          ? O.some(
+        Coverage.guards.Unparsed(coverage)
+          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
               WitnessUnread.make({
-                parsedBy: t3ParserVersion,
-                harness: "T3Code",
+                parsedBy,
+                harness: source.harness,
                 file: `${run}/receipts.json`,
                 evidence: [],
                 reason: coverage.reason
@@ -170,7 +193,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
-  MutableList.appendAll(rows, t3ReceiptNotices({ receipts, run }))
+  MutableList.appendAll(rows, receiptNotices({ receipts, run }))
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
@@ -319,9 +342,12 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     if (A.isArrayNonEmpty(loaded)) {
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
-      const isT3 = location.segment.source.harness === "T3Code"
-      const batch = isT3 ? parseT3(loaded) : parseTranscript(loaded)
-      if (!isT3)
+      const adapter = evidenceAdapter(location.segment.source.harness)
+      const batch = O.match(adapter, {
+        onNone: () => parseTranscript(loaded),
+        onSome: (reader) => reader.parse(loaded)
+      })
+      if (O.isNone(adapter))
         observations.push(
           observeFile({
             key,

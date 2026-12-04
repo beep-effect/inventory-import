@@ -18,6 +18,7 @@ import type { Segment } from "@beep/agent-record-model/Evidence"
 import { ErasedSession, EvidenceSender, Manifest, ObjectKey, Tombstone } from "@beep/agent-record-model/Evidence"
 import type { RunName } from "@beep/agent-record-model/Ingest"
 
+import { CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import { T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
 
 /** Partition a manifest by the selected session’s source paths. */
@@ -35,7 +36,9 @@ export const sessionErasePlan = (input: {
         sessionId !== ".." &&
         (file === `${sessionId}.jsonl` || Str.startsWith(file, `${sessionId}/`)),
       T3Code: () => (file: string) =>
-        S.is(T3ThreadId)(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file)
+        S.is(T3ThreadId)(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file),
+      Codex: () => (file: string) =>
+        S.is(CodexThreadId)(sessionId) && file !== sessionId && codexThreadOf(file) === sessionId
     },
     () => () => false
   )
