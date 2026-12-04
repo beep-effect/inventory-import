@@ -337,7 +337,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         const identities = yield* Effect.promise(() =>
           connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
         )
-        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@1"]])
+        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
       }
       const stale = `${url}/rebuild/current?generation=${generation}`
       strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)

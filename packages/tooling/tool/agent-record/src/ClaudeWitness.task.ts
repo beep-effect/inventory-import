@@ -12,11 +12,14 @@ import * as HashSet from "effect/HashSet"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { BriefingSubject, SessionBriefingReads } from "@beep/agent-record-model/Briefing"
 import type { Sha256 } from "@beep/agent-record-model/Common"
 import { KnownFlag, KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
+import { Cursor } from "@beep/agent-record-model/Evidence"
 import type { WitnessRow } from "@beep/agent-record-model/Witness"
 import {
   ParserVersion,
@@ -44,7 +47,7 @@ import {
   roleOf
 } from "./ClaudeTranscript.schema.ts"
 
-const parsedBy = ParserVersion.make("claude-code@1")
+const parsedBy = ParserVersion.make("claude-code@2")
 const unknown = UnknownSetting.make({})
 const text = (value: string | undefined) => (value === undefined ? unknown : KnownText.make({ value }))
 const flag = (value: boolean | undefined) => (value === undefined ? unknown : KnownFlag.make({ value }))
@@ -146,6 +149,32 @@ const indexCalls = (entries: ReadonlyArray<Entry>) => {
     }
   }
   return { results, modelCalls, calls }
+}
+
+const briefingsRead = (input: {
+  readonly entries: ReadonlyArray<Entry>
+  readonly results: ReturnType<typeof indexCalls>["results"]
+  readonly complete: boolean
+}) => {
+  let complete = input.complete
+  const subjects = A.empty<BriefingSubject>()
+  const briefing = S.decodeUnknownOption(BriefingSubject)
+  for (const { line } of input.entries) {
+    if (!isAssistant(line)) continue
+    for (const block of blocks(line)) {
+      if (block.type !== "tool_use" || block.name !== "mcp__agent-briefings__get_briefing") continue
+      const result = O.flatMap(O.fromUndefinedOr(block.id), (id) => HashMap.get(input.results, id))
+      if (O.isNone(result)) {
+        complete = false
+        continue
+      }
+      if (result.value.failed === true) continue
+      const subject = briefing(block.input)
+      if (O.isNone(subject)) complete = false
+      else subjects.push(subject.value)
+    }
+  }
+  return SessionBriefingReads.make({ subjects: A.dedupeWith(subjects, S.toEquivalence(BriefingSubject)), complete })
 }
 
 const describeSession = ({
@@ -327,7 +356,8 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
   const first = A.headNonEmpty(parts).segment
   const parsed = A.map(parts, readPart)
   const rows = MutableList.make<WitnessRow>()
-  for (const part of parsed) MutableList.appendAll(rows, MutableList.takeAll(part.rows))
+  const unreadParts = A.flatMap(parsed, (part) => MutableList.takeAll(part.rows))
+  MutableList.appendAll(rows, unreadParts)
   const entries = A.flatMap(parsed, (p) => MutableList.takeAll(p.entries))
   const updates = A.flatMap(parsed, (part) => MutableList.takeAll(part.progress))
   const { results, modelCalls, calls } = indexCalls(entries)
@@ -345,7 +375,19 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
   const children = A.groupBy(updates, (update) => update.line.parentToolUseID)
   if (!A.isArrayNonEmpty(entries))
     return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: MutableList.takeAll(rows) }
-  const sessionRow = describeSession({ entries, parts })
+  const gap = A.reduce(parts, O.some(0), (next, { segment }) =>
+    Cursor.guards.Bytes(segment.cursor) && O.contains(segment.cursor.from)(next) ? O.some(segment.cursor.to) : O.none()
+  )
+  const sessionRow = WitnessSession.make({
+    ...describeSession({ entries, parts }),
+    briefingReads: O.some(
+      briefingsRead({
+        entries,
+        results,
+        complete: O.isSome(gap) && A.isReadonlyArrayEmpty(unreadParts)
+      })
+    )
+  })
   const { session, startedAt } = sessionRow
   MutableList.append(rows, sessionRow)
   for (const [turn, { line, segment }] of indexed(entries)) {

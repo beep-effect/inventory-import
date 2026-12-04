@@ -52,6 +52,36 @@ export declare namespace BriefingSubject {
 }
 
 /**
+ * Subjects read in the session and coverage of its recorded tool calls
+ *
+ * @category models
+ */
+export class SessionBriefingReads extends S.Opaque<SessionBriefingReads, { readonly brand: unique symbol }>()(
+  S.Struct({
+    subjects: S.Array(BriefingSubject.pipe(S.annotateKey({ description: "A successfully read briefing" }))).pipe(
+      S.annotateKey({ description: "The subjects confirmed by the session's recorded calls" })
+    ),
+    complete: S.Boolean.pipe(S.annotateKey({ description: "Whether the available call evidence was readable" }))
+  }).pipe(
+    $I.annotate("SessionBriefingReads", {
+      description: "Subjects read in the session and coverage of its recorded tool calls"
+    })
+  )
+) {}
+
+export declare namespace SessionBriefingReads {
+  /**
+   * The subjects and coverage recorded on disk.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly subjects: ReadonlyArray<BriefingSubject.Encoded>
+    readonly complete: boolean
+  }
+}
+
+/**
  * A dated outcome with an evidence reference
  *
  * @category models

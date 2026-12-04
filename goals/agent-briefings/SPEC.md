@@ -64,7 +64,7 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
       unread, merges with no link). A test shows an event with only an inferred link left out.
 - [x] Step 2: a test builds a briefing from a session holding a planted marker and shows it is written only under
       the private store's prefix; `git grep <marker>` on the branch finds nothing.
-- [ ] Step 3: a command prints, for a session, the briefings it read, taken from its tool calls; over a day it
+- [x] Step 3: a command prints, for a session, the briefings it read, taken from its tool calls; over a day it
       prints how many sessions it could read tool calls for and how many it could not.
 - [x] Step 4: `bun run beep agents view <session>` starts a viewer locally, sends it the session as OpenTelemetry
       spans, and the session's turns, model calls and tool calls are seen in the viewer; nothing stays running

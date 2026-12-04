@@ -15,7 +15,7 @@ import type { DuckDBConnection } from "@duckdb/node-api"
 import { DuckDBInstance } from "@duckdb/node-api"
 
 import type { WitnessTable } from "@beep/agent-record-model/Witness"
-import { WitnessRow } from "@beep/agent-record-model/Witness"
+import { WitnessRow, WitnessSession } from "@beep/agent-record-model/Witness"
 
 import { RebuildStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 
@@ -43,6 +43,7 @@ const columns = {
     file: string,
     worktree: setting,
     branch: setting,
+    briefingReads: { subjects: [{ kind: string, name: string }], complete: "BOOLEAN" },
     settings: {
       modelAsked: setting,
       modelAnswered: setting,
@@ -118,6 +119,42 @@ export const writePartition = (args: {
   )
 
 const decodeRow = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
+
+/**
+ * Read session coverage rows by exact session ID or partition day.
+ *
+ * @category programs
+ */
+export const readBriefingSessions = Effect.fn("Witness.readBriefingSessions")(function* (input: {
+  readonly tables: string
+  readonly selection: { readonly session: string } | { readonly day: string }
+}): Effect.fn.Return<ReadonlyArray<WitnessSession>, ViewStopped, Scope.Scope> {
+  const unavailable = () =>
+    ViewStopped.make({ reason: "Could not read briefing coverage from the local Witness tables." })
+  const db = yield* openParquet().pipe(Effect.mapError(unavailable))
+  const directory = pipe(input.tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
+  const glob = directory + "/session/date=*/*.parquet"
+  const files = yield* Effect.tryPromise({
+    try: () => db.runAndReadAll("SELECT file FROM glob(?) LIMIT 1", [glob]),
+    catch: unavailable
+  })
+  if (files.currentRowCount === 0) return []
+  const { selection } = input
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      db.runAndReadAll(
+        "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, hive_partitioning=true) p WHERE " +
+          ("day" in selection ? "CAST(p.date AS VARCHAR) = ?" : "p.session.sessionId = ?"),
+        [glob, "day" in selection ? selection.day : selection.session]
+      ),
+    catch: unavailable
+  })
+  return yield* Effect.forEach(
+    result.getRows(),
+    (row) => S.decodeUnknownEffect(S.fromJsonString(WitnessSession))(row[0]).pipe(Effect.mapError(unavailable)),
+    { concurrency: 1 }
+  )
+})
 
 /** Read the four tables the viewer needs, filtering by exact session ID in DuckDB. */
 export const readSessionWitness = Effect.fn("Witness.readSession")(function* (input: {

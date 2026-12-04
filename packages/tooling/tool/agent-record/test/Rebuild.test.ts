@@ -61,6 +61,54 @@ const part = Effect.fnUntraced(function* (input: {
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("Witness rebuild", (it) => {
   it.effect(
+    "counts completed briefing reads and marks partial call evidence unread",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const timestamp = "2031-01-02T00:00:05Z"
+      const makeRead = (input: { readonly id: string; readonly name: string }) => ({
+        type: "tool_use",
+        id: input.id,
+        name: "mcp__agent-briefings__get_briefing",
+        input: { kind: "Package", name: input.name }
+      })
+      const requests = {
+        type: "assistant",
+        timestamp,
+        message: {
+          content: [
+            makeRead({ id: "confirmed", name: "@example/confirmed" }),
+            makeRead({ id: "failed", name: "@example/failed" }),
+            makeRead({ id: "missing", name: "@example/unknown" })
+          ]
+        }
+      }
+      const results = {
+        type: "user",
+        timestamp,
+        message: {
+          content: [
+            { type: "tool_result", tool_use_id: "confirmed" },
+            { type: "tool_result", tool_use_id: "failed", is_error: true }
+          ]
+        }
+      }
+      const encoded = yield* Effect.forEach(
+        [requests, results],
+        (record) => S.encodeEffect(S.fromJsonString(S.Unknown))(record),
+        {
+          concurrency: 1
+        }
+      )
+      const { segment, bytes } = yield* part({ file: "reads.jsonl", text: A.join(encoded, "\n"), from: 0 })
+      const parsed = parseTranscript([{ segment, bytes: O.some(bytes) }])
+      const sessions = A.filter(parsed.rows, WitnessRow.guards.session)
+      assertEquals(
+        A.map(sessions, (row) => O.getOrUndefined(row.briefingReads)),
+        [{ subjects: [{ kind: "Package", name: "@example/confirmed" }], complete: false }]
+      )
+    })
+  )
+
+  it.effect(
     "keeps unread evidence and ignores cached child progress on a transcript with no turns",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const cached =
@@ -84,7 +132,7 @@ layer(services)("Witness rebuild", (it) => {
       const { segment, bytes } = yield* part({ file: "sample.jsonl", text: A.join(lines, "\n"), from: 0 })
       const { day, rows } = parseTranscript([{ segment, bytes: O.some(bytes) }])
       assertEquals(day, "2031-01-01")
-      assertTrue(A.every(rows, (row) => row.parsedBy === "claude-code@1"))
+      assertTrue(A.every(rows, (row) => row.parsedBy === "claude-code@2"))
       for (const kind of WitnessTable.literals)
         assertTrue(
           A.some(rows, (row) => row.kind === kind),
