@@ -23,6 +23,8 @@ import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import { Metadata } from "./table/Metadata.ts"
+import type { CodeWords } from "./table/Order.rules.ts"
+import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table as DataTable } from "./table/Table.ts"
@@ -238,4 +240,15 @@ export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(items
 export const itemsSearch: ReadonlyArray<SearchColumn<ItemRow>> = Result.match(itemsTable, {
   onFailure: (): ReadonlyArray<SearchColumn<ItemRow>> => [],
   onSuccess: searchColumnsOf
+})
+
+/**
+ * The owner's words the sort reads for the items table's columns of codes: the category, ordered as it reads
+ * ("raw-materials"), not as it is stored (decision a-code-sorts-by-the-words-shown).
+ *
+ * @category data
+ */
+export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
+  onFailure: (): ReadonlyArray<CodeWords> => [],
+  onSuccess: codeWordsOf
 })

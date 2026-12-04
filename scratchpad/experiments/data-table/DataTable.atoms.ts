@@ -12,7 +12,7 @@ import { intlLocaleOf } from "@beep/locale/LocaleTag"
 
 import { readerLanguage } from "@inventory/client/Reader.atoms"
 
-import { itemsMetadata, itemsQuickFacets, itemsSearch } from "./DataTable.data.tsx"
+import { itemsMetadata, itemsQuickFacets, itemsSearch, itemsWords } from "./DataTable.data.tsx"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -47,7 +47,7 @@ const heldSource = runtime.atom(
     const metadata = yield* Effect.fromResult(
       Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))
     )
-    return ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch }))
+    return ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: itemsWords }))
   })
 )
 

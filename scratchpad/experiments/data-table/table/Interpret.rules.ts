@@ -14,6 +14,7 @@ import { compileFilter } from "./Evaluate.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { orderFor, sortRows } from "./Order.rules.ts"
 import { QueryRefused } from "./QueryRefused.ts"
+import type { CodeWords } from "./Order.rules.ts"
 import type { SearchColumn } from "./Search.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
@@ -30,14 +31,16 @@ export interface TableRows<Row> {
 }
 
 /**
- * What the interpreter needs besides the query and the rows: the person's language (text order and matching) and the
- * columns the search box reads, as the person reads them.
+ * What the interpreter needs besides the query and the rows: the person's language (text order and matching), the
+ * columns the search box reads, as the person reads them, and the owner's words of each column of codes (the sort
+ * orders a code by them).
  *
  * @category models
  */
 export interface HeldOptions<Row> {
   readonly locale: string
   readonly search: ReadonlyArray<SearchColumn<Row>>
+  readonly words?: ReadonlyArray<CodeWords> | undefined
 }
 
 /**
@@ -76,7 +79,7 @@ export const interpret: {
     const kept = A.filter(rows, (row) => keep(row) && searched(row))
     const ordered = A.isReadonlyArrayEmpty(query.orderBy)
       ? kept
-      : sortRows(kept, orderFor(metadata, query.orderBy, options.locale))
+      : sortRows(kept, orderFor(metadata, query.orderBy, options))
     return { rows: ordered, matching: ordered.length, held: rows.length }
   }
   return Result.match(filter, {
