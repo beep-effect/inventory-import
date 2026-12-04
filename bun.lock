@@ -994,6 +994,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/warehouse-bin/contract": {
+      "name": "@inventory/warehouse-bin-contract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
   },
   "trustedDependencies": [
     "esbuild",
@@ -1514,6 +1527,8 @@
     "@inventory/usage-contract": ["@inventory/usage-contract@workspace:packages/usage/contract"],
 
     "@inventory/usage-domain": ["@inventory/usage-domain@workspace:packages/usage/domain"],
+
+    "@inventory/warehouse-bin-contract": ["@inventory/warehouse-bin-contract@workspace:packages/warehouse-bin/contract"],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 

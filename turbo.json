@@ -78,7 +78,8 @@
         "@inventory/taxonomy#doc-findings",
         "@inventory/ui#doc-findings",
         "@inventory/usage-contract#doc-findings",
-        "@inventory/usage-domain#doc-findings"
+        "@inventory/usage-domain#doc-findings",
+        "@inventory/warehouse-bin-contract#doc-findings"
       ],
       "cache": false
     },
@@ -236,7 +237,8 @@
         "@inventory/taxonomy#docs:model",
         "@inventory/ui#docs:model",
         "@inventory/usage-contract#docs:model",
-        "@inventory/usage-domain#docs:model"
+        "@inventory/usage-domain#docs:model",
+        "@inventory/warehouse-bin-contract#docs:model"
       ],
       "inputs": ["package.json"],
       "outputs": [".data/docs/doc-links.json"]

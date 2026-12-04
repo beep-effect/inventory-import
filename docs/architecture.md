@@ -394,6 +394,9 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/warehouse-bin/  The warehouse-bin context, so far as one package: contract/ (@inventory/warehouse-bin-contract,
+                        the shell `bun run beep create-package` made: its identity composer and first test; it holds no
+                        schema or API group yet, and nothing imports it).
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
