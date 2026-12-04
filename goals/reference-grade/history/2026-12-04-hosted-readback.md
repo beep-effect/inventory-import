@@ -303,7 +303,8 @@ named what to change. The [first hosted run](https://github.com/beep-effect/inve
 still gave only partial guidance for a fallback, migration column order and documentation twins. The agent also
 resolved a conflict with the Drizzle item-row move before resubmitting. The
 [third hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47419570566) passed at
-`d36a636adc691acf1a5ef68d8f2928f4574dac68`. GitHub still showed the draft open when the run was verified.
+`d36a636adc691acf1a5ef68d8f2928f4574dac68`. The orchestrator closed the draft unmerged after the resumed
+trial session exited successfully at 21:20:14 UTC.
 The trial used hosted validation only. Its D1 and form tests exercised saving and clearing the label. The trial
 agent did not see the change in a browser or apply the new migration to a deployed database.
 

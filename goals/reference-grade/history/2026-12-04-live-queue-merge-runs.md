@@ -392,3 +392,18 @@ Their first-parent order after #1097 is `4eec2c9675086abc03f7bb2f03377b596a6c416
 [5581141175](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581141175).
 The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47423392686) on the second commit
 was pending at readback.
+
+The first post-merge runs for [#1099](https://github.com/beep-effect/inventory-import/actions/runs/47422759097),
+[#1097](https://github.com/beep-effect/inventory-import/actions/runs/47423106735) and the
+[#1102 and #1101 batch](https://github.com/beep-effect/inventory-import/actions/runs/47423392686) all passed on
+their first attempt, bringing the streak to nine. Three more queue merges followed `c6a6f4e4` in first-parent
+order. Their timelines record removal for reason `merged` and their first main push runs all passed.
+
+| Pull request | Queue removal (UTC) | Merge commit | Passing merge-group CI | Passing ruleset receipt | Passing main CI |
+| --- | --- | --- | --- | --- | --- |
+| [#1104](https://github.com/beep-effect/inventory-import/pull/1104) | 21:00:28 | `d029007fde2bb4c93ecb7e9480232eb034098963` | [47422592144](https://github.com/beep-effect/inventory-import/actions/runs/47422592144) | [5581169537](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581169537) | [47424284624](https://github.com/beep-effect/inventory-import/actions/runs/47424284624) |
+| [#1100](https://github.com/beep-effect/inventory-import/pull/1100) | 21:02:34 | `10cc2293922e9c10ad6799d11fc4a7c194357d16` | [47423150836](https://github.com/beep-effect/inventory-import/actions/runs/47423150836) | [5581236656](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581236656) | [47424646758](https://github.com/beep-effect/inventory-import/actions/runs/47424646758) |
+| [#1103](https://github.com/beep-effect/inventory-import/pull/1103) | 21:05:59 | `4cdef4d18280ead7237cdadafbf87ee07808e45d` | [47423677598](https://github.com/beep-effect/inventory-import/actions/runs/47423677598) | [5581302899](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581302899) | [47425216981](https://github.com/beep-effect/inventory-import/actions/runs/47425216981) |
+
+This brings the streak to twelve. [Rule suite 5581727395](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581727395)
+records the advance to `4cdef4d1`, which the remote `reference` matched at readback.
