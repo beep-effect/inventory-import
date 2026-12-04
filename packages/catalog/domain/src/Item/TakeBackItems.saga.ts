@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -42,7 +41,7 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
-import { ItemRows } from "./ItemRows.projection.ts"
+import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -314,14 +313,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* Effect.forEach(
-          A.filterMap(
-            sent,
-            Filter.fromPredicateOption(([, one]) => one.receipt)
-          ),
-          (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
-          { concurrency: sendsAtOnce, discard: true }
-        ).pipe(
+        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
+          concurrency: sendsAtOnce,
+          discard: true
+        }).pipe(
           stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
         )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)

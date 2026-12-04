@@ -64,3 +64,9 @@ The publication integration uses `d2e7466f6` as its branch base. The base has 3,
 ## Verification
 
 The changed-file gate on the first integrated base passed all 579 tasks, including 69 cache replays. The dedicated edit-hook suite passed all 11 tests, the draft suite passed all 286 tests, and the second witness integration passed all 29 agent-record tests. On the publication base, 578 of 580 changed-file tasks passed. Six agent-record tests and one CLI release test exceeded the 30-second limit. The fresh publication clone used Node 22.23.4 and Bun 1.4.4 and passed the documentation and root-law stages. Local publication checks were stopped at the workstation owner’s request and the remaining verification moved to hosted CI. The local run has a partial receipt. The pull request records the tested head, base and tree.
+
+## Hosted review follow-up
+
+Fallow reported four duplication locations and three complexity warnings on the first published patch. The item write and take-back sagas now share the projection receipt reader. The identity checker and fixer share declaration-name extraction, while each still controls its own rules for default exports and type-only specifiers. The identity checker uses a predicate for its annotation-step selection. The edit hook now reads bindings, guarded returns, directory prefixes and index-sensitive callbacks in separate functions. Census counts above describe the audited patch before these review edits.
+
+Preview stopped before deployment because the shared Cloudflare state store was already at v10 and this branch's Alchemy pin supports v9. The dependency update in [PR 1046](https://github.com/beep-effect/inventory-import/pull/1046) logged the upgrade from v9 to v10. The [Preview refusal](https://github.com/beep-effect/inventory-import/actions/runs/47293125017/job/144906077736) protected the newer store. The security scan reported zero candidates on changed lines.

@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -37,7 +36,7 @@ import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { Item } from "./Item.aggregate.ts"
-import { ItemRows } from "./ItemRows.projection.ts"
+import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
@@ -204,14 +203,12 @@ export const CreateItemsLive = CreateItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(bySkuSent)
-        yield* Effect.forEach(
-          A.filterMap(
-            sent,
-            Filter.fromPredicateOption(([, one]) => one.receipt)
-          ),
-          (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
-          { concurrency: sendsAtOnce, discard: true }
-        ).pipe(stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" }))
+        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
+          concurrency: sendsAtOnce,
+          discard: true
+        }).pipe(
+          stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" })
+        )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(

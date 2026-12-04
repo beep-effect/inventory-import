@@ -11,7 +11,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { Argument, Expression, Statement } from "oxc-parser"
+import type { Argument, CallExpression, Expression, Statement } from "oxc-parser"
 import { Visitor } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
@@ -41,49 +41,69 @@ const namespaceOf =
       : undefined
   }
 
+const readBinding = (statement: Statement | undefined): string | undefined => {
+  if (statement?.type !== "VariableDeclaration") return undefined
+  const binding = statement.declarations[0]
+  return binding?.id.type === syntaxNodeTypes.Identifier && binding.init?.type === "CallExpression"
+    ? binding.id.name
+    : undefined
+}
+
+const endsInReturn = (arm: Statement): boolean =>
+  arm.type === "ReturnStatement" ||
+  (arm.type === "BlockStatement" && O.exists(A.last(arm.body), (end) => end.type === "ReturnStatement"))
+
+const usesValueOf =
+  (binding: string) =>
+  (arm: Statement): boolean =>
+    isNode(arm) &&
+    A.isReadonlyArrayNonEmpty(
+      nodesIn({
+        program: arm,
+        pick: (node) =>
+          node.type === "MemberExpression" &&
+          node["computed"] === false &&
+          O.exists(child(node, "object"), (object) => nameOf(object) === binding) &&
+          O.exists(child(node, "property"), (property) => nameOf(property) === "value")
+            ? O.some(true)
+            : O.none()
+      })
+    )
+
+const checkedBinding =
+  (options: ReadonlyArray<string>) =>
+  (test: Expression): string | undefined => {
+    if (test.type !== "CallExpression" || !A.contains(options, namespaceOf("isSome")(test) ?? "")) return undefined
+    const name = test.arguments[0]
+    return name?.type === syntaxNodeTypes.Identifier ? name.name : undefined
+  }
+
 /** Whether two consecutive statements read a value and return early when it is present. */
 const returnsReading =
-  (optionNames: ReadonlyArray<string>) =>
+  (options: ReadonlyArray<string>) =>
   (body: ReadonlyArray<Statement>, at: number): boolean => {
-    const declaration = body[at]
+    const binding = readBinding(body[at])
     const branch = body[at + 1]
-    if (declaration?.type !== "VariableDeclaration" || branch?.type !== "IfStatement" || branch.alternate !== null)
-      return false
-    const binding = declaration.declarations[0]
-    const test = branch.test
-    if (
-      binding?.id.type !== syntaxNodeTypes.Identifier ||
-      binding.init?.type !== "CallExpression" ||
-      test.type !== "CallExpression"
-    )
-      return false
-    const name = test.arguments[0]
-    if (
-      !A.contains(optionNames, namespaceOf("isSome")(test) ?? "") ||
-      name?.type !== syntaxNodeTypes.Identifier ||
-      name.name !== binding.id.name
-    )
-      return false
-    const arm = branch.consequent
-    const returns =
-      arm.type === "ReturnStatement" ||
-      (arm.type === "BlockStatement" && O.exists(A.last(arm.body), (end) => end.type === "ReturnStatement"))
+    if (binding === undefined || branch?.type !== "IfStatement" || branch.alternate !== null) return false
     return (
-      returns &&
-      isNode(arm) &&
-      A.isReadonlyArrayNonEmpty(
-        nodesIn({
-          program: arm,
-          pick: (node) =>
-            node.type === "MemberExpression" &&
-            node["computed"] === false &&
-            O.exists(child(node, "object"), (object) => nameOf(object) === name.name) &&
-            O.exists(child(node, "property"), (property) => nameOf(property) === "value")
-              ? O.some(true)
-              : O.none()
-        })
-      )
+      checkedBinding(options)(branch.test) === binding &&
+      endsInReturn(branch.consequent) &&
+      usesValueOf(binding)(branch.consequent)
     )
+  }
+
+const isDirectoryLiteral = (arg: Argument | undefined): boolean =>
+  arg?.type === syntaxNodeTypes.Literal && P.isString(arg.value) && Str.endsWith("/")(arg.value)
+
+const prefixTarget =
+  (strings: ReadonlyArray<string>) =>
+  (call: CallExpression): string | undefined => {
+    const target = call.arguments[0]
+    const prefix = call.callee
+    if (target?.type !== syntaxNodeTypes.Identifier || prefix.type !== "CallExpression") return undefined
+    return A.contains(strings, namespaceOf("startsWith")(prefix) ?? "") && isDirectoryLiteral(prefix.arguments[0])
+      ? target.name
+      : undefined
   }
 
 /** The path variable in an exclusion written as a negated, curried directory-prefix test. */
@@ -92,20 +112,13 @@ const excludedRoot =
   (node: Expression): string | undefined => {
     if (node.type !== "UnaryExpression" || node.operator !== "!" || node.argument.type !== "CallExpression")
       return undefined
-    const call = node.argument
-    const target = call.arguments[0]
-    const prefix = call.callee
-    if (
-      target?.type !== syntaxNodeTypes.Identifier ||
-      prefix.type !== "CallExpression" ||
-      !A.contains(strings, namespaceOf("startsWith")(prefix) ?? "")
-    )
-      return undefined
-    const literal = prefix.arguments[0]
-    return literal?.type === syntaxNodeTypes.Literal && P.isString(literal.value) && Str.endsWith("/")(literal.value)
-      ? target.name
-      : undefined
+    return prefixTarget(strings)(node.argument)
   }
+
+/** A function expression can also consume the index through its arguments object. */
+const mayUseIndex = (reader: Argument | undefined): boolean =>
+  reader?.type === "FunctionExpression" ||
+  (reader?.type === "ArrowFunctionExpression" && (reader.params.length > 1 || reader.params[0]?.type === "RestElement"))
 
 /**
  * Suggestions for one edited TypeScript file. An import determines which module a namespace names.
@@ -144,13 +157,7 @@ export const filterIdiomHints = (input: { readonly file: string; readonly source
       const module = namespaceOf("getSomes")(call)
       const inner = call.arguments[0]
       if (inner?.type !== "CallExpression") return
-      const reader = inner.arguments[1]
-      if (
-        reader?.type === "FunctionExpression" ||
-        (reader?.type === "ArrowFunctionExpression" &&
-          (reader.params.length > 1 || reader.params[0]?.type === "RestElement"))
-      )
-        return
+      if (mayUseIndex(inner.arguments[1])) return
       if (module !== undefined && A.contains(arrays, module) && namespaceOf("map")(inner) === module)
         hints.push(collectionHint)
     },

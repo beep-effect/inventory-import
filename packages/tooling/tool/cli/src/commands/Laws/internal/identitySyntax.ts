@@ -40,14 +40,6 @@ export const list: {
   return A.isArray(value) ? A.filter(value, isNode) : []
 })
 
-/** Collect the values returned by a unary Option reader. */
-export const keepSome: {
-  <X, Y>(f: (value: X) => O.Option<Y>): (values: ReadonlyArray<X>) => Array<Y>
-  <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y>
-} = dual(2, <X, Y>(values: ReadonlyArray<X>, f: (value: X) => O.Option<Y>): Array<Y> =>
-  A.filterMap(values, Filter.fromPredicateOption(f))
-)
-
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
@@ -83,6 +75,15 @@ export const identifierOf = (node: Node): O.Option<string> =>
   (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") && P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
+
+/** Local names introduced by a declaration in a named export. */
+export const declaredNames = (declaration: Node): ReadonlyArray<string> =>
+  declaration.type === "VariableDeclaration"
+    ? A.filterMap(
+        list(declaration, "declarations"),
+        Filter.fromPredicateOption((declarator) => O.flatMap(field(declarator, "id"), identifierOf))
+      )
+    : A.fromOption(O.flatMap(field(declaration, "id"), identifierOf))
 
 /** The text a node writes out: a string, or a template with nothing put into it. */
 export const textOf = (node: Node): O.Option<string> => {

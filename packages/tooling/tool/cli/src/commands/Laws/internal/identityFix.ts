@@ -45,6 +45,7 @@ import {
   bindingsOf,
   chainRoot,
   children,
+  declaredNames,
   field,
   identifierOf,
   importsOf,
@@ -1159,16 +1160,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     A.flatMap(body, (statement): ReadonlyArray<string> => {
       if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
       if (O.isSome(field(statement, "source"))) return []
-      const declared = O.match(field(statement, "declaration"), {
-        onNone: () => [],
-        onSome: (declaration): ReadonlyArray<string> =>
-          declaration.type === "VariableDeclaration"
-            ? A.filterMap(
-                list(declaration, "declarations"),
-                Filter.fromPredicateOption((d) => O.flatMap(field(d, "id"), identifierOf))
-              )
-            : A.getSomes([O.flatMap(field(declaration, "id"), identifierOf)])
-      })
+      const declared = O.match(field(statement, "declaration"), { onNone: () => [], onSome: declaredNames })
       const listed = A.filterMap(
         list(statement, "specifiers"),
         Filter.fromPredicateOption((s) => O.flatMap(field(s, "local"), identifierOf))
