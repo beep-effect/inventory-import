@@ -241,6 +241,37 @@ describe("the check runs the host counts", () => {
       expect(after).toEqual([`${process.pid}-other`])
     })
   )
+
+  it.effect(
+    "counts the runs of other processes without joining or counting its own, and removes a dead one's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { others, after } = yield* inTree(
+        {
+          [`.cache/beep/host-runs/${process.ppid}-parent`]: "",
+          [`.cache/beep/host-runs/${process.pid}-own`]: "",
+          ".cache/beep/host-runs/2147483646-gone": ""
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const built = yield* Layer.build(HostBudget.layer)
+          const host = Context.get(built, HostBudget)
+          const others = yield* host.others.pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root }))
+          )
+          const files = yield* repo.entries(repo.join(repo.root, ".cache/beep/host-runs"))
+          return {
+            others,
+            after: A.sort(
+              A.map(files, (file) => file.name),
+              Str.Order
+            )
+          }
+        })
+      )
+      expect(others).toBe(1)
+      expect(after).toEqual(A.sort([`${process.pid}-own`, `${process.ppid}-parent`], Str.Order))
+    })
+  )
 })
 
 describe("the host's readings", () => {
@@ -343,7 +374,11 @@ const dispatched = (input: {
             ),
             Effect.provideService(
               HostBudget,
-              HostBudget.of({ readings: Effect.succeed(input.host), joined: Effect.succeed(input.runs ?? 1) })
+              HostBudget.of({
+                readings: Effect.succeed(input.host),
+                joined: Effect.succeed(input.runs ?? 1),
+                others: Effect.succeed(0)
+              })
             )
           ),
         () =>

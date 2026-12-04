@@ -1,0 +1,143 @@
+/**
+ * A fixture `/proc` for a test of the process table and the meter: the text the kernel writes for one process's stat,
+ * status and command line, and for the host's memory and load, and a folder of them written where a test says.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import * as R from "effect/Record"
+
+/** One fixture process: what its stat, status and command line say. */
+export interface FixtureProcess {
+  readonly pid: number
+  readonly name: string
+  readonly ppid: number
+  readonly group?: number
+  readonly utime?: number
+  readonly stime?: number
+  readonly cutime?: number
+  readonly cstime?: number
+  readonly threads?: number
+  readonly start?: number
+  /** KiB; none writes a status with no Rss lines, as a kernel thread's. */
+  readonly memory?: { readonly anon: number; readonly resident: number; readonly peak: number }
+  readonly cmdline?: ReadonlyArray<string>
+}
+
+/** A process's `/proc/<pid>/stat` line, fields 1 to 24, as the kernel writes it. */
+export const statLine = (process: FixtureProcess): string =>
+  A.join(
+    [
+      `${process.pid} (${process.name}) S`,
+      `${process.ppid} ${process.group ?? process.pid}`,
+      "0 0 -1 4194304 10 0 0 0",
+      `${process.utime ?? 0} ${process.stime ?? 0} ${process.cutime ?? 0} ${process.cstime ?? 0}`,
+      `20 0 ${process.threads ?? 1} 0 ${process.start ?? 1000}`,
+      "1048576 256"
+    ],
+    " "
+  )
+
+/** A process's `/proc/<pid>/status`: its memory lines, or none of them for a kernel thread. */
+export const statusText = (process: FixtureProcess): string =>
+  A.join(
+    [
+      `Name:\t${process.name}`,
+      "State:\tS (sleeping)",
+      `Pid:\t${process.pid}`,
+      `PPid:\t${process.ppid}`,
+      ...(process.memory === undefined
+        ? []
+        : [
+            `VmHWM:\t${process.memory.peak} kB`,
+            `VmRSS:\t${process.memory.resident} kB`,
+            `RssAnon:\t${process.memory.anon} kB`,
+            "RssFile:\t100 kB"
+          ]),
+      `Threads:\t${process.threads ?? 1}`,
+      ""
+    ],
+    "\n"
+  )
+
+/** `/proc/meminfo` with the four lines read, in KiB. */
+export const meminfoText = (host: {
+  readonly total: number
+  readonly available: number
+  readonly swapTotal: number
+  readonly swapFree: number
+}): string =>
+  A.join(
+    [
+      `MemTotal:       ${host.total} kB`,
+      "MemFree:          123 kB",
+      `MemAvailable:   ${host.available} kB`,
+      "Buffers:           12 kB",
+      `SwapTotal:      ${host.swapTotal} kB`,
+      `SwapFree:       ${host.swapFree} kB`,
+      ""
+    ],
+    "\n"
+  )
+
+/** `/proc/pressure/memory` with `some avg10` at `avg10`. */
+export const pressureText = (avg10: number): string =>
+  `some avg10=${avg10.toFixed(2)} avg60=0.00 avg300=0.00 total=12\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=3\n`
+
+/** A host for the fixture: 64 GiB, 40 GiB available, 8 GiB of swap with 6 free, a load of 3.5 and some pressure. */
+export const fixtureHost = {
+  meminfo: meminfoText({ total: 67108864, available: 41943040, swapTotal: 8388608, swapFree: 6291456 }),
+  loadavg: "3.50 2.00 1.00 2/900 41\n",
+  pressure: O.some(pressureText(1.25))
+}
+
+/** The files of a fixture `/proc` by path from its root. */
+export const procFiles = (input: {
+  readonly processes: ReadonlyArray<FixtureProcess>
+  readonly host?: { readonly meminfo: string; readonly loadavg: string; readonly pressure: O.Option<string> }
+}): Readonly<Record<string, string>> => {
+  const host = input.host ?? fixtureHost
+  return R.fromEntries([
+    ["meminfo", host.meminfo],
+    ["loadavg", host.loadavg],
+    ...O.match(host.pressure, {
+      onNone: (): ReadonlyArray<readonly [string, string]> => [],
+      onSome: (text): ReadonlyArray<readonly [string, string]> => [["pressure/memory", text]]
+    }),
+    ...A.flatMap(input.processes, (process): ReadonlyArray<readonly [string, string]> => [
+      [`${process.pid}/stat`, statLine(process)],
+      [`${process.pid}/status`, statusText(process)],
+      [
+        `${process.pid}/cmdline`,
+        A.join(
+          A.map(process.cmdline ?? [process.name], (word) => `${word}\u0000`),
+          ""
+        )
+      ]
+    ])
+  ])
+}
+
+/** Writes `files` under `root`, replacing what is there, so a test can change the table between two samples. */
+export const writeProc = Effect.fnUntraced(function* (input: {
+  readonly root: string
+  readonly files: Readonly<Record<string, string>>
+}): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  yield* fs.remove(input.root, { recursive: true, force: true })
+  yield* Effect.forEach(
+    R.toEntries(input.files),
+    ([file, text]) =>
+      fs
+        .makeDirectory(path.dirname(path.join(input.root, file)), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(path.join(input.root, file), text))),
+    { concurrency: 1, discard: true }
+  )
+})

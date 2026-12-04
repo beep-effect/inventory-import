@@ -50,6 +50,11 @@ export interface HostBudgetShape {
    * It is 1 when the runs cannot be counted.
    */
   readonly joined: Effect.Effect<number, never, Scope.Scope>
+  /**
+   * The check runs of other processes on the host that still count, by the rule `joined` counts by, without counting
+   * this one. It is 0 when the runs cannot be counted.
+   */
+  readonly others: Effect.Effect<number>
 }
 
 /** How long a run's file counts when its process is still alive: no check runs this long. */
@@ -152,10 +157,16 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         return counted
       })
 
+      /** The folder of the host's run files, under `$HOME`; none without a home. */
+      const runsFolder = Effect.map(
+        given("HOME"),
+        O.map((home) => path.join(home, ".cache", "beep", "host-runs"))
+      )
+
       const joined: HostBudgetShape["joined"] = Effect.gen(function* () {
-        const home = yield* given("HOME")
-        if (O.isNone(home)) return 1
-        const folder = path.join(home.value, ".cache", "beep", "host-runs")
+        const where = yield* runsFolder
+        if (O.isNone(where)) return 1
+        const folder = where.value
         const random = yield* Random.nextIntBetween(0, 2_147_483_647)
         const own = `${Process.pid}-${random.toString(36)}`
         yield* Effect.acquireRelease(
@@ -181,7 +192,23 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         return Math.max(1, runs.length)
       }).pipe(Effect.withSpan("HostBudget.joined"))
 
-      return HostBudget.of({ readings, joined })
+      const others: HostBudgetShape["others"] = Effect.gen(function* () {
+        const where = yield* runsFolder
+        if (O.isNone(where)) return 0
+        const folder = where.value
+        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
+        const own = `${Process.pid}-`
+        const started = yield* DateTime.now
+        const now = DateTime.toEpochMillis(started)
+        const runs = yield* Effect.filter(
+          A.filter(names, (name) => !Str.startsWith(own)(name)),
+          (name) => going({ folder, name, now }),
+          { concurrency: 1 }
+        )
+        return runs.length
+      }).pipe(Effect.withSpan("HostBudget.others"))
+
+      return HostBudget.of({ readings, joined, others })
     })
   )
 
@@ -193,6 +220,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
     Layer.sync(HostBudget, () => {
       const readings: HostBudgetShape["readings"] = Effect.succeed(host)
       const joined: HostBudgetShape["joined"] = Effect.succeed(1)
-      return HostBudget.of({ readings, joined })
+      const others: HostBudgetShape["others"] = Effect.succeed(0)
+      return HostBudget.of({ readings, joined, others })
     })
 }
