@@ -549,6 +549,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
 | `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |
+| `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 
 ## `bun run beep app`
 

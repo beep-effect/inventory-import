@@ -68,7 +68,7 @@ number: the rework rate and the red-`main` rate by model and effort, each with w
 - [x] Step 4: a command of `bun run beep agents` (its name to be made) prints coverage, the share of merges that
       reach a session, before any other figure; every link it writes carries its evidence (git facts, the footer
       as a claim) and a confidence.
-- [ ] Step 5: one command prints the rework rate and the red-`main` rate by model and effort, two figures never
+- [x] Step 5: one command prints the rework rate and the red-`main` rate by model and effort, two figures never
       added together, each with how many merges it could judge and how many it could not.
 - [ ] Step 6: for each decision, the agreement `decisions-frozen` 2 computes (agree, against or unknown) is read
       into an outcome row; this goal does not compute it again, and a decision without it is "unknown".
@@ -80,8 +80,7 @@ number: the rework rate and the red-`main` rate by model and effort, each with w
 From the brief's Deferred, each asked when its step is reached:
 
 - Step 4 settled the footer question in [Keep the current pull request footer](../../explorations/agent-metrics/decisions/2026-12-03-keep-the-current-pull-request-footer.md).
-- Whether the quality loop writes its rounds where they last, so a review finding can be an outcome: asked once
-  step 5 has printed its number, before step 6 starts.
+- Before step 6, Benjamin chose [to keep private quality review round receipts](../../explorations/agent-metrics/decisions/2026-12-03-keep-private-quality-round-receipts.md).
 
 ## Decisions
 

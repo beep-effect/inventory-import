@@ -31,7 +31,7 @@ const json = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
 
 layer(NodeServices.layer)("session merge links", (it) => {
   it.effect(
-    "reports witnessed coverage first and keeps an opener-only claim distinct from corroboration",
+    "reports coverage before rates and keeps opener-only claims out of the denominators",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Config.ConfigError | PlatformError.PlatformError | S.SchemaError,
@@ -64,15 +64,38 @@ layer(NodeServices.layer)("session merge links", (it) => {
       const git = (...args: Array<string>) => run(remote)("git")(args)
       const cli = (...args: Array<string>) => run(checkout)("bun")(["run", "beep", "agents", ...args])
       yield* run(root)("git")(["init", "-b", "main", remote])
-      yield* git("commit", "--allow-empty", "-m", "root")
-      yield* git("commit", "--allow-empty", "-m", "change one")
+      const kinds = yield* json({ Exploration: "exploration", Goal: "goal", Step: "step" })
+      yield* fs.writeFileString(path.join(remote, "agent-record.units.json"), kinds)
+      yield* git("add", "agent-record.units.json")
+      yield* git("commit", "-m", "root")
+      yield* fs.writeFileString(path.join(remote, "limit.txt"), "minimum=-1\n")
+      yield* git("add", "limit.txt")
+      yield* git("commit", "-m", "change one")
       const one = yield* git("rev-parse", "HEAD")
-      yield* git("commit", "--allow-empty", "-m", "change two")
+      yield* fs.writeFileString(path.join(remote, "limit.txt"), "minimum=0\n")
+      yield* git("commit", "-am", "change two")
       const two = yield* git("rev-parse", "HEAD")
+      yield* git("commit", "--allow-empty", "-m", "change three")
+      const three = yield* git("rev-parse", "HEAD")
+      yield* git("commit", "--allow-empty", "-m", "change four")
+      const four = yield* git("rev-parse", "HEAD")
       yield* run(root)("git")(["clone", remote, clone])
       const origin = "https://github.com/invented/widgets.git"
       yield* run(clone)("git")(["remote", "set-url", "origin", origin])
-      yield* run(clone)("git")(["config", "url.file://" + remote + ".insteadOf", origin])
+      const gitExecutable = yield* run(root)("which")(["git"])
+      const gitStub = path.join(root, "git")
+      // Redirect fetch to the fixture without rewriting the origin that the rework reader verifies.
+      yield* fs.writeFileString(
+        gitStub,
+        `#!/bin/sh
+if [ "$1" = fetch ]; then
+  shift 3
+  exec "${gitExecutable}" fetch --no-tags "file://${remote}" "$@"
+fi
+exec "${gitExecutable}" "$@"
+`
+      )
+      yield* fs.chmod(gitStub, 0o700)
       const local = yield* json({
         person: "octocat",
         machine: "sample",
@@ -83,6 +106,8 @@ layer(NodeServices.layer)("session merge links", (it) => {
       yield* fs.makeDirectory(folder, { recursive: true })
       for (const [id, branch] of [
         ["worker", "build/forms"],
+        ["other-worker", "build/items"],
+        ["unknown-settings", "build/catalog"],
         ["opener", "different"]
       ] as const) {
         const record = yield* json({
@@ -91,7 +116,11 @@ layer(NodeServices.layer)("session merge links", (it) => {
           timestamp: "2001-01-01T00:00:00Z",
           cwd: clone,
           gitBranch: branch,
-          message: { content: "invented-private-body" }
+          ...(id === "unknown-settings" ? {} : { effort: "medium" }),
+          message: {
+            content: "invented-private-body",
+            ...(id === "unknown-settings" ? {} : { model: "example-model" })
+          }
         })
         yield* fs.writeFileString(path.join(folder, id + ".jsonl"), record + "\n")
       }
@@ -116,19 +145,38 @@ layer(NodeServices.layer)("session merge links", (it) => {
       const body = "<!-- pr-provenance:start -->\n<!-- pr-provenance\n" + twin + "\n-->\n<!-- pr-provenance:end -->"
       const reply = yield* json([
         [one, "invented/widgets", "build/forms", ""],
-        [two, "invented/widgets", "claim", body]
+        [two, "invented/widgets", "claim", body],
+        [three, "invented/widgets", "build/items", ""],
+        [four, "invented/widgets", "build/catalog", ""]
       ])
       const gh = path.join(root, "gh")
       yield* fs.writeFileString(path.join(root, "response"), reply)
-      yield* fs.writeFileString(gh, '#!/bin/sh\ncat "$HOME/response"\n')
+      yield* fs.writeFileString(
+        gh,
+        `#!/bin/sh
+case "$6" in
+  *${one}/check-runs*) echo '[{"name":"test","conclusion":"Failure"}]' ;;
+  *${three}/check-runs*) echo '[{"name":"test","conclusion":"Success"}]' ;;
+  */check-runs*) exit 1 ;;
+  *) cat "$HOME/response" ;;
+esac
+`
+      )
       yield* fs.chmod(gh, 0o700)
       const output = yield* cli("links", "invented/widgets", "--data", data, "--enrollment", enrollment)
       const [first, ...links] = Str.split(output, "\n")
-      expect(first).toContain("1/3 first-parent commits have session Git evidence; 1 additional commits")
-      expect(links).toHaveLength(2)
+      expect(first).toContain("3/5 first-parent commits have session Git evidence; 1 additional commits")
+      expect(links).toHaveLength(4)
       expect(A.join(links, "\n")).toContain('"kind":"GitFact"')
       expect(A.join(links, "\n")).toContain('"kind":"Footer"')
       expect(output).not.toContain("invented-private-body")
+      const rates = yield* cli("rates", "invented/widgets", "--data", data, "--enrollment", enrollment)
+      expect(Str.split(rates, "\n")).toEqual([
+        first,
+        "Attribution: 3 commits have one Claude Code session with Git evidence; 2 have no unique attribution.",
+        'Model "example-model" · effort "medium": rework 100.0% (1 of 1 judged, 1 unknown) · red main 50.0% (1 of 2 judged, 0 unknown)',
+        "Model unknown · effort unknown: rework unknown (0 of 0 judged, 1 unknown) · red main unknown (0 of 0 judged, 1 unknown)"
+      ])
     }),
     30000
   )
