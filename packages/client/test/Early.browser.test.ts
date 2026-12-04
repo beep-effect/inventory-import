@@ -17,7 +17,7 @@ import type * as Scope from "effect/Scope"
 
 import { afterEach, vi } from "vitest"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { early, forgetEarly, takeEarly } from "@inventory/client/Early.browser"
 
@@ -83,8 +83,8 @@ describe("an early GET", () => {
       const runtime = ManagedRuntime.make(
         Layer.mergeAll(
           Logger.layer([
-            Logger.make(({ logLevel, message }) => {
-              logs.push({ logLevel, message })
+            Logger.map(Logger.formatStructured, ({ level, message, annotations }) => {
+              logs.push({ level, message, errorType: annotations["error.type"] })
             })
           ]),
           Layer.succeed(References.MinimumLogLevel, "Debug")
@@ -103,7 +103,7 @@ describe("an early GET", () => {
       yield* settle
       forgetEarly()
       yield* settle
-      const expected = [{ logLevel: "Debug", message: ["Discarded a failed early request", "TransportError"] }]
+      const expected = [{ level: "DEBUG", message: "Discarded a failed early request", errorType: "TransportError" }]
       expect(logs).toEqual(expected)
       vi.unstubAllGlobals()
 

@@ -19,8 +19,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { query } from "@beep/browser/Dom.browser"
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { query } from "@beep/browser/Dom"
+import { perKey } from "@beep/browser/PerKey"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"

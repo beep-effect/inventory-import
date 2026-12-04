@@ -47,7 +47,7 @@ import * as React from "react"
 
 // Local change: run validation on the page runtime from the stepper events.
 // Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 const ROOT_NAME = "Stepper"
 const LIST_NAME = "StepperList"
@@ -450,9 +450,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
           }
           return (isValid ?? true) && latest
         })
-        return checked.pipe(
-          Effect.catch((failure) => Effect.as(Effect.logDebug("Stepper validation failed", failure), false))
-        )
+        return checked.pipe(Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false)))
       })
     ),
     hasValidation: () => callbacks().onValidate !== undefined

@@ -22,9 +22,9 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
-import { sharedStorage } from "@beep/browser/Storage.browser"
-import { browserLocks } from "@beep/browser/Window.browser"
+import { perKey } from "@beep/browser/PerKey"
+import { sharedStorage } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -51,9 +51,11 @@ import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.va
 import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
+import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
@@ -111,7 +113,7 @@ type Queue = ReadonlyArray<ReviewActEntry>
 /** An entry the model refused: held for a choice, or not saved. */
 const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
 const empty: Queue = []
-const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
+const queueStorage = progressStorage(sharedStorage)
 const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
 
@@ -126,7 +128,7 @@ const queueKey = perKey((id: ImportId) =>
 const keptQueue = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.match(
-      O.flatMap(get(queueKey(id)), (key) => get(tabQueue(key))),
+      O.flatMap(get(queueKey(id)), (key) => get(tabQueueOf(key))),
       { onNone: () => empty, onSome: (queue) => queue }
     )
   )
@@ -134,7 +136,7 @@ const keptQueue = perKey((id: ImportId) =>
 
 /** The queue must be loaded under this member's tab before it can accept a press. */
 export const liveReviewReadyOf = perKey((id: ImportId) =>
-  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueue(key)))))
+  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueueOf(key)))))
 )
 
 /** A pending or refused act must be settled before the displayed review can be confirmed. */
@@ -382,7 +384,7 @@ const remember = ({
   readonly key: string
   readonly queue: Queue
 }): void => {
-  registry.set(tabQueue(key), O.some(queue))
+  registry.set(tabQueueOf(key), O.some(queue))
   rememberReviewWaiting({ registry, key, waiting: A.isReadonlyArrayNonEmpty(queue) })
 }
 
@@ -395,7 +397,7 @@ const keep = Effect.fnUntraced(function* ({
   readonly queue: Queue
   readonly registry: Registry
 }): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError> {
-  if (!(yield* saveReviewQueue({ key, queue: O.some(queue), storage: sharedStorage }))) {
+  if (!(yield* saveReviewQueue({ key, queue: O.some(queue), storage: queueStorage }))) {
     return yield* ReviewQueueNotKept.make({})
   }
   remember({ registry, key, queue })
@@ -405,7 +407,7 @@ const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: Rev
   A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
 
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
-  O.match(registry.get(tabQueue(key)), { onNone: () => empty, onSome: (queue) => queue })
+  O.match(registry.get(tabQueueOf(key)), { onNone: () => empty, onSome: (queue) => queue })
 
 const takeUp = Effect.fnUntraced(function* ({
   key,
@@ -421,13 +423,13 @@ const takeUp = Effect.fnUntraced(function* ({
   const available = browserLocks()
   if (O.isNone(available)) return
   const locks = available.value
-  for (const other of otherReviewQueues({ key, tab, storage: sharedStorage })) {
+  for (const other of otherReviewQueues({ key, tab, storage: queueStorage })) {
     yield* Effect.gen(function* () {
       // A tab reloading under the old id waits for this lock before it opens its own queue.
       if (!(yield* holdLock({ locks, name: takingOf(other.tab), options: { ifAvailable: true } }))) return
       const held = yield* heldLocks(locks)
       if (A.contains(held, lockOf(other.tab)) || !stillHere()) return
-      const found = yield* restoreReviewQueue({ key: other.key, storage: sharedStorage })
+      const found = yield* restoreReviewQueue({ key: other.key, storage: queueStorage })
       if (O.isNone(found)) return
       const own = queueIn({ registry, key })
       const adopted = A.filter(
@@ -436,7 +438,7 @@ const takeUp = Effect.fnUntraced(function* ({
       )
       // Save the command ids here first. If erasing the old entry fails, replaying either copy uses the same ids.
       yield* keep({ key, registry, queue: A.appendAll(own, adopted) })
-      sharedStorage.remove(other.key)
+      queueStorage.remove(other.key)
     }).pipe(
       Effect.scoped,
       Effect.catchTag("LockRefused", () => Effect.void)
@@ -498,8 +500,8 @@ const runQueue = apiRuntime.fn<Input>()(
       if (!stillHere()) return
       yield* lock.withPermit(
         Effect.gen(function* () {
-          if (O.isSome(registry.get(tabQueue(key)))) return
-          const stored = yield* restoreReviewQueue({ key, storage: sharedStorage })
+          if (O.isSome(registry.get(tabQueueOf(key)))) return
+          const stored = yield* restoreReviewQueue({ key, storage: queueStorage })
           remember({ registry, key, queue: O.match(stored, { onNone: () => empty, onSome: resumeActs }) })
           yield* takeUp({ key, tab: input.tab, registry, stillHere })
         })
@@ -621,8 +623,8 @@ const runQueue = apiRuntime.fn<Input>()(
       while (stillHere()) {
         const next = yield* lock.withPermit(
           Effect.gen(function* () {
-            const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: sharedStorage })
-            O.map(next, ({ queue }) => registry.set(tabQueue(key), O.some(queue)))
+            const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: queueStorage })
+            O.map(next, ({ queue }) => registry.set(tabQueueOf(key), O.some(queue)))
             return next
           })
         )

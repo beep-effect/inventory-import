@@ -15,7 +15,7 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as HttpClientError from "effect/http/HttpClientError"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import { request } from "./Http.browser.ts"
@@ -50,18 +50,20 @@ const discard = (response: Started["response"]): Effect.Effect<void> =>
             onNone: () => Effect.void,
             onSome: (body) =>
               Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
-                Effect.catch((error) => Effect.logDebug("Could not cancel the early response body", error))
+                Effect.catch(() => Effect.logDebug("Could not cancel the early response body"))
               )
           })
         : Cause.hasInterruptsOnly(exit.cause)
           ? Effect.void
-          : Effect.logDebug(
-              "Discarded a failed early request",
-              O.match(Cause.findErrorOption(exit.cause), {
-                onNone: () => "Defect",
-                onSome: (error) =>
-                  error.reason instanceof HttpClientError.TransportError ? "TransportError" : "HttpClientError"
-              })
+          : Effect.logDebug("Discarded a failed early request").pipe(
+              Effect.annotateLogs(
+                "error.type",
+                O.match(Cause.findErrorOption(exit.cause), {
+                  onNone: () => "Defect",
+                  onSome: (error) =>
+                    error.reason instanceof HttpClientError.TransportError ? "TransportError" : "HttpClientError"
+                })
+              )
             )
     )
   )

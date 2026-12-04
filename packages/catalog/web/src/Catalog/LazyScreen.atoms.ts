@@ -9,15 +9,14 @@
  * @packageDocumentation
  */
 
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
@@ -34,7 +33,9 @@ export const screenOf = perKey(<P>(screen: Effect.Effect<React.ComponentType<P>,
     .pipe(Layer.effectContext, Atom.runtime)
     .atom(
       screen.pipe(
-        Effect.tapError((unloaded) => Effect.logWarning("A screen's code did not load", Cause.fail(unloaded)))
+        Effect.tapError(() =>
+          Effect.logWarning("A screen's code did not load").pipe(Effect.annotateLogs("error.type", "ChunkNotLoaded"))
+        )
       )
     )
     .pipe(Atom.keepAlive)

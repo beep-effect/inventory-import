@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
-import { portalTarget } from "@beep/browser/Dom.browser"
+import { portalTarget } from "@beep/browser/Dom"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"

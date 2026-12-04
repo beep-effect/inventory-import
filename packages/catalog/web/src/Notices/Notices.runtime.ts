@@ -21,10 +21,11 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage.browser"
+import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage"
 
 import { apiNow } from "@inventory/client/Api.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import type { MemberRef } from "../Draft/values/MemberRef.value.ts"
@@ -61,6 +62,8 @@ const bounding: {
   })
 })
 
+const noticeStorage = progressStorage(sharedStorage)
+
 /**
  * Leaves a notice for one tab of a member's: this tab says it at once, another when it loads again. Another tab's is
  * written to the browser's storage now, inside the claim that took its rows, so the tab finds it once it has its id.
@@ -78,7 +81,7 @@ const leave = (input: {
   const here = O.exists(registry.get(thisTab), (own) => own === tab)
   if (here) registry.set(noticesOf(key), withNotice(registry.get(noticesOf(key)), notice))
   // Storage refused (full, or turned off): the decisions are with the tab that took them up, and only this is not said.
-  sharedStorage.attempt((storage) => {
+  noticeStorage.attempt((storage) => {
     if (!here) {
       const text = pipe(storageText(key)(storage), noticesFromText, withNotice(notice), noticesText)
       O.map(text, (kept) => storage.setItem(key, kept))

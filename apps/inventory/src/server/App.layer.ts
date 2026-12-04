@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -149,7 +150,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
  * `http` is how it reaches the collector, so a test can answer for it without the network.
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
-  readonly database: Layer.Layer<D1 | SqlClient.SqlClient, E, R>
+  readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
   readonly identity: Layer.Layer<Identity, IE, IR>
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
   readonly production: boolean
@@ -201,8 +202,8 @@ export type Served = {
  */
 const secured = (request: Request) => (response: Response) =>
   withSecurityHeaders(response, request).pipe(
-    Effect.catch((cause) =>
-      Effect.logError("The response could not be given its security headers", cause).pipe(Effect.as(unsecuredAnswer()))
+    Effect.catch(() =>
+      Effect.logError("The response could not be given its security headers").pipe(Effect.as(unsecuredAnswer()))
     )
   )
 

@@ -118,7 +118,11 @@ it("offers every value a facet column has, a value such as __proto__ included, w
  * A whole `ListTable` drawn in a fresh registry on a window at `address`, `width` pixels wide, as the names of the rows
  * it shows in order and whether it offers the Sort menu (DECISIONS.md "Known wrong or missing", line 2).
  */
-const listShown = (input: { readonly address: string; readonly width: number; readonly urlState: boolean }) => {
+const listShown = (input: {
+  readonly address: string
+  readonly width: number
+  readonly urlState: boolean | string
+}) => {
   vi.stubGlobal("window", Object.assign(new HistoryWindow(input.address), { innerWidth: input.width }))
   const registry = AtomRegistry.make()
   const markup = ReactDOMServer.renderToStaticMarkup(
@@ -165,4 +169,10 @@ it("reads its search and order from the address when it is the page, so a refres
 it("offers the Sort menu over its cards on a phone, where there are no headings to sort by", () => {
   expect(listShown({ address: "https://inventory.test/people", width: 390, urlState: true }).sortMenu).toBe(true)
   expect(listShown({ address: "https://inventory.test/people", width: 1440, urlState: true }).sortMenu).toBe(false)
+})
+
+it("reads only the search and order for the list's name", () => {
+  const address = "https://inventory.test/activity?imports.search=a&imports.sort=name.desc&events.search=b"
+  expect(listShown({ address, width: 1440, urlState: "imports" }).names).toEqual(["Cara", "Ada"])
+  expect(listShown({ address, width: 1440, urlState: "events" }).names).toEqual(["Bob"])
 })

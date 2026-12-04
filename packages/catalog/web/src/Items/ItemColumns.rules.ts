@@ -45,7 +45,7 @@ import {
   ItemCellVendors
 } from "./ItemCell.component.tsx"
 import type { ColumnId } from "./ItemColumnLayout.data.ts"
-import { aroundTable, columnIds, editWidth, labels, unchecked, widths } from "./ItemColumnLayout.data.ts"
+import { aroundTable, columnIds, editWidth, labels, widths } from "./ItemColumnLayout.data.ts"
 import { dimensionsText } from "./ItemText.rules.ts"
 
 /**
@@ -104,18 +104,15 @@ const catalogColumn: {
       readonly values: ReadonlyArray<string>
     }
   ): CatalogColumn =>
-    CatalogColumn.make(
-      {
-        id,
-        label,
-        type,
-        sortable: options.sortable,
-        hideable: options.hideable,
-        operators: options.filterable ? operatorsFor[type] : [],
-        values: options.values
-      },
-      unchecked
-    )
+    CatalogColumn.make({
+      id,
+      label,
+      type,
+      sortable: options.sortable,
+      hideable: options.hideable,
+      operators: options.filterable ? operatorsFor[type] : [],
+      values: options.values
+    })
 )
 /** One facet's entries, as the facets read decodes them. */
 type Counted = O.Option<ItemFacets["category"]>

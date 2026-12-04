@@ -21,8 +21,8 @@ import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 
 const workflows = [
-  ["ci.yml", "b3cd5451b8366413c178f60599b0f7f68d95bec85c2e1ad8dc33c040b313f8c0"],
-  ["deploy.yml", "5df340a0fee45f785a4a185cc0b965bf5e4a42585f26d00094ea71175c4f3e96"],
+  ["ci.yml", "9530066b08e28b36f20c58ff355248e9e34f5ebfec4d2038dae8a985e1b08b7b"],
+  ["deploy.yml", "aa84deec112730c44fa2f51871217bda6fed44c2d5d772855f4c4b4bcaa69cbe"],
   ["fallow.yml", "2e7dcf01e7ced2692d85a95b467e1bbaa6d3f61aa805bacad6e39f9bec52b30f"],
   ["proofs-nightly.yml", "0c041cecc6f428cd34c6f5c62ef8cae119e59119bb3d523d9148e77a4c18012f"],
   ["reference.yml", "efb6fd7848fba23468535c95a7eba4f8d78c640475132795991c954d87638721"]
@@ -279,7 +279,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   if (selected.fallow.run) yield* Console.log("HOSTED ONLY: Fallow annotations and PR comments")
   if (selected.preview.run)
     yield* Console.log(
-      "HOSTED ONLY: Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
+      "HOSTED ONLY: Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"
     )
   return A.flatMap(groups, ([selected, steps]) => (selected ? steps : []))
 })

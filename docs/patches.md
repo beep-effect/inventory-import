@@ -52,9 +52,6 @@ packages/patches/
     05-a-structs-defaults.patch
     06-a-found-sequence-keeps-its-time.patch
   alchemy-domain.patch                         what bun reads: built from the folder, never edited
-  alchemy-cloudflare/
-    01-local-dev-binds-no-retiring-class.patch `alchemy dev` binds no retiring class it never had, as the deploy
-  alchemy-cloudflare.patch
   cloudflare/
     01-one-file-from-path-options.patch        a type the SDK's shims declare twice (fallow's type-aware pass)
   cloudflare.patch
@@ -64,8 +61,6 @@ packages/patches/
   test/alchemy-domain/
     01-computed-instance-id/                   each patch's test, and the small code it runs
     03-a-schemas-own-guards/                   with `mutants.json`: the wrong readings its test must notice
-  test/alchemy-cloudflare/
-    01-local-dev-binds-no-retiring-class/
   test/cloudflare/
     01-one-file-from-path-options/
   test/types-compression/

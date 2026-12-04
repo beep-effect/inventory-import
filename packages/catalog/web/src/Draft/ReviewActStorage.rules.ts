@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { BrowserStorage } from "@beep/browser/Storage.browser"
+import type { BrowserStorage } from "@beep/browser/Storage"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RequestId } from "@inventory/kernel/Ids"
@@ -62,6 +62,13 @@ const QueueText = S.String.pipe(
   S.decodeTo(S.fromJsonString(StoredReviewQueue))
 )
 const decodeQueue = S.decodeOption(QueueText)
+
+/**
+ * Review acts still awaiting settlement under a stored queue key.
+ *
+ * @category converting
+ */
+export const pendingReviewActs = (text: string): O.Option<ReadonlyArray<ReviewActEntry>> => O.flatten(decodeQueue(text))
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>

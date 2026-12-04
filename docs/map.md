@@ -58,11 +58,11 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.singleton.ts` | what a host runs once across its nodes | host | none yet | `block-files`, `boundaries` |
 | `.cli.ts` | an Api as commands of a terminal | host | none yet | `block-files`, `boundaries` |
 | `.toolkit.ts` | an Api as tools of an assistant | host | none yet | `block-files`, `boundaries` |
-| `.mcp.ts` | an Api served over MCP | host | none yet | `block-files`, `boundaries` |
+| `.mcp.ts` | an Api served over MCP | host | [`packages/agent-briefings/host/src/Witness.mcp.ts`](../packages/agent-briefings/host/src/Witness.mcp.ts) | `block-files`, `boundaries` |
 | `.route.ts` | one HTTP route outside an Api | host, app | [`apps/model/src/Model.route.ts`](../apps/model/src/Model.route.ts) | `block-files`, `boundaries` |
 | `.config.ts` | settings read through Effect Config, named for their subject | host, app, driver | [`apps/inventory/src/server/Settings.config.ts`](../apps/inventory/src/server/Settings.config.ts) | `block-files`, `boundaries`, `defaults` |
-| `.table.ts` | one Drizzle table, the file named in PascalCase for it, its const exported under the SQL table name, with its indexes and checks | host | none yet | `block-files`, `boundaries` |
-| `.relations.ts` | the Drizzle relations of a context's tables, which a query reads | host | none yet | `block-files`, `boundaries` |
+| `.table.ts` | one Drizzle table, the file named in PascalCase for it, its const exported under the SQL table name, with its indexes and checks | host | [`packages/catalog/host/src/Item.table.ts`](../packages/catalog/host/src/Item.table.ts) | `block-files`, `boundaries` |
+| `.relations.ts` | the Drizzle relations of a context's tables, which a query reads | host | [`packages/access/host/src/Auth.relations.ts`](../packages/access/host/src/Auth.relations.ts) | `block-files`, `boundaries` |
 | `.screen.tsx` | one component, the screen, which places components and reads atoms: no other component, no atom built | web, app | [`packages/access/web/src/People/PeoplePage.screen.tsx`](../packages/access/web/src/People/PeoplePage.screen.tsx) | `block-files`, `boundaries`, `pattern-keys`, `component-names`, `fast-refresh`, `ref-callbacks`, `screens` |
 | `.atoms.ts` | atoms, write atoms and functions that answer an atom | web, client, review, app, library | [`packages/access/web/src/People/People.atoms.ts`](../packages/access/web/src/People/People.atoms.ts) | `block-files`, `boundaries`, `atom-names`, `atom-builds` |
 | `.runtime.ts` | the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry | web, client, review, app, library | [`packages/access/web/src/Access.runtime.ts`](../packages/access/web/src/Access.runtime.ts) | `block-files`, `boundaries`, `atom-builds`, `runs` |
@@ -70,7 +70,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.service.ts` | one Context.Service and the Layer that makes it | kernel, driver, infra, ontology, tool, app | [`packages/tooling/tool/cli/src/Repo.service.ts`](../packages/tooling/tool/cli/src/Repo.service.ts) | `block-files`, `boundaries`, `service-shape` |
 | `.errors.ts` | the tagged errors a package fails with | kernel, driver, tool, library | [`packages/tooling/tool/cli/src/Cli.errors.ts`](../packages/tooling/tool/cli/src/Cli.errors.ts) | `block-files`, `boundaries`, `reporting`, `die` |
 | `.layer.ts` | one Layer that provides what others ask for, named for what it provides | app | [`apps/inventory/src/server/App.layer.ts`](../apps/inventory/src/server/App.layer.ts) | `block-files`, `boundaries`, `loggers` |
-| `.main.ts` | a process's entry: it wires the Layers and runs | web, ontology, tool, app | [`packages/tooling/tool/cli/src/bin.main.ts`](../packages/tooling/tool/cli/src/bin.main.ts) | `block-files`, `boundaries`, `scripts` |
+| `.main.ts` | a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts | web, ontology, tool, app, host | [`packages/tooling/tool/cli/src/bin.main.ts`](../packages/tooling/tool/cli/src/bin.main.ts) | `block-files`, `boundaries`, `scripts` |
 | `.stack.ts` | one Alchemy stack, or an entry of one | infra | [`packages/infra/src/Inventory.stack.ts`](../packages/infra/src/Inventory.stack.ts) | `block-files`, `boundaries` |
 | `.data.ts` | a table of constants | web, review, ontology, tool, app, library | [`packages/access/web/src/Access.data.ts`](../packages/access/web/src/Access.data.ts) | `block-files`, `boundaries`, `words` |
 | `.vocab.ts` | a vocabulary, as one registry value | kernel, library | [`packages/foundation/primitive/observability/src/Keys.vocab.ts`](../packages/foundation/primitive/observability/src/Keys.vocab.ts) | `block-files`, `boundaries`, `ontology-terms` |
@@ -128,12 +128,13 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
 | `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
-| `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
+| `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
+| `logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
 | `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |

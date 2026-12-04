@@ -60,6 +60,7 @@
     "hazards:check": "bun src/bin.main.ts laws hazards",
     "identity:check": "bun src/bin.main.ts laws identity",
     "imports:check": "bun src/bin.main.ts laws imports",
+    "internals:check": "bun src/bin.main.ts laws internals",
     "keys:check": "bun src/bin.main.ts laws keys",
     "lint": "oxlint --quiet src test",
     "literal-aliases:check": "bun src/bin.main.ts laws literal-aliases",
@@ -67,6 +68,7 @@
     "locale-format:check": "bun src/bin.main.ts laws locale-format",
     "lockfile:check": "bun src/bin.main.ts deps lockfile",
     "loggers:check": "bun src/bin.main.ts laws loggers",
+    "logging-privacy:check": "bun src/bin.main.ts laws logging-privacy",
     "metrics:check": "bun src/bin.main.ts laws metrics",
     "model-inputs:check": "bun src/bin.main.ts laws model-inputs",
     "module-folders:check": "bun src/bin.main.ts laws module-folders",
@@ -123,6 +125,7 @@
     "@beep/agent-record-model": "workspace:*",
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "commonmark": "0.31.2",
@@ -135,7 +138,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/domain": "2.0.0-beta.88-0346630",
     "@beep/test-throw": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",

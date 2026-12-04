@@ -108,7 +108,7 @@ most of it is research.
 - [ ] **`main` is green.** Twenty push runs of CI on `main` in a row pass, each merge in that stretch made by the
       merge queue and none by the admin bypass: `gh run list --branch main --workflow CI --event push`, and the plan
       names the runs.
-- [ ] **The queue holds.** `main`'s ruleset has the merge queue, the required checks run for the queue's own event,
+- [x] **The queue holds.** `main`'s ruleset has the merge queue, the required checks run for the queue's own event,
       and a planted pair of pull requests that each pass and fail together is refused by it: the stack's test, and
       the pair's run.
 - [ ] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and

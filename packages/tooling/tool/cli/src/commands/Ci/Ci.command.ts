@@ -32,6 +32,7 @@ import * as Flag from "effect/cli/Flag"
 import { example } from "../../Door.data.ts"
 import {
   ledgerBaseStep,
+  maskDeployEmails,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
@@ -47,15 +48,20 @@ import { RunnerLive } from "./Runner.service.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
 
+const ciMaskDeployEmailsCommand = Command.make("mask-deploy-emails", {}, () => maskDeployEmails()).pipe(
+  Command.withDescription("Registers the emails in PREVIEW_ACCESS and SIGN_UP as masks in the Actions deploy job."),
+  example({ does: "Registers deploy allowlist emails with the Actions runner before showing a plan" })
+)
+
 /** `ci ledger-base`. */
 export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerBaseStep()).pipe(
   Command.withShortDescription(
-    "On a push: the last passing push of the branch (on main, then the push's BEFORE) that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
+    "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. The candidates are the branch's last passing push (`gh run list`) and, on main, the push's `BEFORE`; the first that holds every ledger and that HEAD holds is taken, else where one meets HEAD when that holds them, else none, and the laws take their own base. A `gh` that fails is a `::warning::`, not a failure."
+    "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
   ),
-  example({ does: "Writes the step's ledger_base: the last passing push that holds every ledger" })
+  example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
 
 /** `ci shared-cache`. */
@@ -227,6 +233,7 @@ const ciPreflightCommand = Command.make(
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
+  ciMaskDeployEmailsCommand,
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,

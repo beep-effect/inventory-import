@@ -41,7 +41,6 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
-import { authIntegration } from "./AuthIntegration.stack.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
@@ -58,6 +57,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
+import { authIntegration } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -296,10 +296,11 @@ export const inventory = Effect.gen(function* () {
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
-      onNone: () => ({ enabled: true, headSamplingRate }),
+      onNone: () => ({ enabled: true, headSamplingRate, redactQueryString: true }),
       onSome: (to) => ({
         enabled: true,
         headSamplingRate,
+        redactQueryString: true,
         traces: { enabled: true, headSamplingRate, destinations: [to.traces] },
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })

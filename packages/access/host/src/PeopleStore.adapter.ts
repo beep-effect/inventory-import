@@ -7,17 +7,21 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
+
+import type { SQL } from "drizzle-orm"
+import { and, eq, exists, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
+import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 
 import { D1, NoRows } from "@beep/d1/D1"
+import type { DrizzleReads } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -33,8 +37,12 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
+import { activity } from "./Activity.table.ts"
+import { member } from "./Member.table.ts"
+import { user } from "./User.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
@@ -47,35 +55,89 @@ const Ids = S.Array(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The id reported by the write" })) })
 ).pipe($I.annotate("Ids", { description: "The ids a write returned" }))
 
+/** Another admin of the organization, in the subquery that looks for one. */
+const admin = alias(member, "admin")
+
+/** One member of one organization, as a write's guard names it. */
+interface Scoped {
+  readonly org: string
+  readonly member: string
+}
+
+/** True while the organization would still have an admin other than this member. */
+const anotherAdmin = ({ org, member: memberId }: Scoped): SQL =>
+  exists(
+    new QueryBuilder()
+      .select({ one: sql`1` })
+      .from(admin)
+      .where(
+        and(eq(admin.organizationId, org), eq(admin.role, "admin"), ne(admin.id, memberId), isNotNull(admin.userId))
+      )
+  )
+
+/** A current member of the organization: a removal that lands first leaves nothing to change or record. */
+const current = ({ org, member: memberId }: Scoped): SQL | undefined =>
+  and(eq(member.organizationId, org), eq(member.id, memberId), isNull(member.removedAt))
+
+/** The role may be given unless it takes the last admin's away; the change and its line share it. */
+const keepsAnAdmin = (r: Scoped & { readonly role: string }): SQL | undefined =>
+  r.role === "admin" ? undefined : or(ne(member.role, "admin"), anotherAdmin(r))
+
+/** A member may be removed while they are not the last admin: the audit line and the removal share it. */
+const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.role, "admin"), anotherAdmin(r)))
+
 /**
- * `PeopleStore` over `member` and `user`, each write one atomic batch with its audit line.
+ * `PeopleStore` over `member` and `user`, read through Drizzle; each write is built with Drizzle and sent as one
+ * atomic batch with its audit line.
  *
  * @category layers
  */
-export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient | D1> = Layer.effect(
+export const PeopleStoreD1: Layer.Layer<PeopleStore, never, D1 | D1Client.D1Client> = Layer.effect(
   PeopleStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
     const { batch } = yield* D1
 
-    const select = sql`SELECT m.id AS memberId, COALESCE(u.name, m.name) AS name, u.email AS email, m.role AS role,
-        m.createdAt AS joinedAt
-      FROM member m LEFT JOIN user u ON u.id = m.userId`
+    const people = (db: DrizzleReads) =>
+      db
+        .select({
+          memberId: member.id,
+          name: sql<string>`coalesce(${user.name}, ${member.name})`,
+          email: user.email,
+          role: member.role,
+          joinedAt: member.createdAt
+        })
+        .from(member)
+        .leftJoin(user, eq(user.id, member.userId))
     const findAll = SqlSchema.findAll({
       Request: OrganizationId,
       Result: Person,
-      execute: (org) => sql`${select} WHERE m.organizationId = ${org} AND m.removedAt IS NULL ORDER BY name, m.id`
+      execute: (org) =>
+        query((db) =>
+          people(db)
+            .where(and(eq(member.organizationId, org), isNull(member.removedAt)))
+            .orderBy(sql`coalesce(${user.name}, ${member.name})`, member.id)
+        )
     })
     const findOne = SqlSchema.findOneOption({
       Request: Scope,
       Result: Person,
-      execute: ({ org, id }) => sql`${select} WHERE m.organizationId = ${org} AND m.id = ${id} AND m.removedAt IS NULL`
+      execute: ({ org, id }) =>
+        query((db) =>
+          people(db).where(and(eq(member.organizationId, org), eq(member.id, id), isNull(member.removedAt)))
+        )
     })
     // Matched whatever its case, through the index on lower(email) (part 5 of the migration).
     const findUser = SqlSchema.findOneOption({
       Request: AccountEmail,
       Result: Account,
-      execute: (email) => sql`SELECT id AS userId, name FROM user WHERE lower(email) = ${email}`
+      execute: (email) =>
+        query((db) =>
+          db
+            .select({ userId: user.id, name: user.name })
+            .from(user)
+            .where(eq(sql`lower(${user.email})`, email))
+        )
     })
     const findMembership = SqlSchema.findOneOption({
       Request: S.Struct({
@@ -84,21 +146,12 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       }),
       Result: Person,
       execute: ({ org, userId }) =>
-        sql`${select} WHERE m.organizationId = ${org} AND m.userId = ${userId} AND m.removedAt IS NULL`
+        query((db) =>
+          people(db).where(and(eq(member.organizationId, org), eq(member.userId, userId), isNull(member.removedAt)))
+        )
     })
 
-    // True while the organization would still have an admin other than this member.
-    const anotherAdmin: {
-      (memberId: string): (org: string) => Statement.Fragment
-      (org: string, memberId: string): Statement.Fragment
-    } = dual(
-      2,
-      (org: string, memberId: string): Statement.Fragment =>
-        sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${org} AND role = 'admin' AND id != ${memberId}
-        AND userId IS NOT NULL)`
-    )
-
-    const insertMember = D1.statement({
+    const insertMember = yield* Drizzle.statement({
       Request: S.Struct({
         org: OrganizationId.pipe(S.annotateKey({ description: "The tenant the new member joins" })),
         id: MemberId.pipe(S.annotateKey({ description: "The ID assigned to the new membership" })),
@@ -108,37 +161,34 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         at: Instant.pipe(S.annotateKey({ description: "The time the new membership was created" }))
       }),
       Result: Ids,
-      execute: (r) => sql`INSERT INTO member (id, organizationId, userId, name, role, createdAt)
-        VALUES (${r.id}, ${r.org}, ${r.userId}, ${r.name}, ${r.role}, ${r.at})
-        ON CONFLICT (organizationId, userId) DO NOTHING RETURNING id`
+      build: ({ request: r, db }) =>
+        db
+          .insert(member)
+          .values({ id: r.id, organizationId: r.org, userId: r.userId, name: r.name, role: r.role, createdAt: r.at })
+          .onConflictDoNothing({ target: [member.organizationId, member.userId] })
+          .returning({ id: member.id })
     })
-    const addedLine = auditLine({
-      tag: "PersonAdded",
-      sql,
-      guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member})`
-    })
-
-    // A current member of the organization: a removal that lands first leaves nothing to change or record.
-    const current = (r: { readonly org: string; readonly member: string }) =>
-      sql`organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL`
-    // The role may be given unless it takes the last admin's away; the change and its line share it.
-    const keepsAnAdmin = (r: { readonly org: string; readonly member: string; readonly role: Role }) =>
-      sql`(role != 'admin' OR ${r.role === "admin" ? sql`1 = 1` : anotherAdmin(r.org, r.member)})`
+    const addedLine = yield* auditLine({ tag: "PersonAdded" })
 
     const roleChange = {
       org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the role changes" })),
       member: MemberId.pipe(S.annotateKey({ description: "The member whose role changes" })),
       role: Role.pipe(S.annotateKey({ description: "The role granted by this update" }))
     }
-    const updateRole = D1.statement({
+    const updateRole = yield* Drizzle.statement({
       Request: S.Struct(roleChange),
       Result: Ids,
-      execute: (r) => sql`UPDATE member SET role = ${r.role} WHERE ${current(r)} AND ${keepsAnAdmin(r)} RETURNING id`
+      build: ({ request: r, db }) =>
+        db
+          .update(member)
+          .set({ role: r.role })
+          .where(and(current(r), keepsAnAdmin(r)))
+          .returning({ id: member.id })
     })
     // Sent before the update, so each guard reads the role as stored when the batch lands: the line whose `from` is
     // that role is written, and none when it is already the role asked for. Two requests for the same change record
     // it once, and a change made in between is named by the role it really replaced.
-    const roleLines = D1.statement({
+    const roleLines = yield* Drizzle.statement({
       Request: S.Struct({
         ...roleChange,
         lines: S.NonEmptyArray(
@@ -149,40 +199,40 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         ).pipe(S.annotateKey({ description: "One line for each role the member may hold as the batch lands" }))
       }),
       Result: NoRows,
-      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        ${sql.join(
-          " UNION ALL ",
-          false
-        )(
-          A.map(
-            r.lines,
-            ({ from, line }) => sql`SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName},
-              'RoleChanged', '', ${line.createdAt}, json_object('_tag', 'RoleChanged', 'name', name, 'from', role, 'to', ${r.role})
-            FROM member WHERE ${current(r)} AND role = ${from} AND ${from} != ${r.role}
-              AND ${keepsAnAdmin(r)}`
-          )
-        )}`
+      build: ({ request: r, db }) => {
+        const [first, ...rest] = A.map(r.lines, ({ from, line }) =>
+          db
+            .select({
+              id: sql<string>`${line.id}`.as("id"),
+              organizationId: sql<string>`${line.organizationId}`.as("organizationId"),
+              actorId: sql<string>`${line.actorId}`.as("actorId"),
+              actorName: sql<string>`${line.actorName}`.as("actorName"),
+              action: sql<string>`'RoleChanged'`.as("action"),
+              detail: sql<string>`''`.as("detail"),
+              createdAt: sql<string>`${line.createdAt}`.as("createdAt"),
+              fact: sql<string>`json_object('_tag', 'RoleChanged', 'name', ${member.name}, 'from', ${member.role}, 'to', ${r.role})`.as(
+                "fact"
+              )
+            })
+            .from(member)
+            .where(and(current(r), eq(member.role, from), sql`${from} != ${r.role}`, keepsAnAdmin(r)))
+            .$dynamic()
+        )
+        return db.insert(activity).select(A.reduce(rest, first, (all, next) => all.unionAll(next).$dynamic()))
+      }
     })
 
-    // A member may be removed while they are not the last admin: the audit line and the removal share it.
-    const removable = (r: { readonly org: string; readonly member: string }) =>
-      sql`organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL
-        AND (role != 'admin' OR ${anotherAdmin(r.org, r.member)})`
-    const removedLine = auditLine({
-      tag: "PersonRemoved",
-      sql,
-      guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE ${removable(r)})`
-    })
-    const unlinkMember = D1.statement({
+    // The audit line first, under the same condition as the removal, so it is written only if the removal is.
+    const removedLine = yield* auditLine({ tag: "PersonRemoved", guard: removable })
+    const unlinkMember = yield* Drizzle.statement({
       Request: S.Struct({
         org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the membership ends" })),
         member: MemberId.pipe(S.annotateKey({ description: "The member whose account is unlinked" })),
         at: Instant.pipe(S.annotateKey({ description: "The time the membership ended" }))
       }),
       Result: Ids,
-      execute: (r) => sql`UPDATE member SET userId = NULL, removedAt = ${r.at}
-        WHERE ${removable(r)}
-        RETURNING id`
+      build: ({ request: r, db }) =>
+        db.update(member).set({ userId: null, removedAt: r.at }).where(removable(r)).returning({ id: member.id })
     })
 
     const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope: {
@@ -266,4 +316,4 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
     })
     return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))

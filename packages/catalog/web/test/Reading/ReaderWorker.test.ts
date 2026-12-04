@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -161,18 +161,66 @@ describe("the reader worker", () => {
   )
 
   it.effect(
-    "reports the failing chunk encoder without including the cell in the crash",
+    "tells the person to shorten an oversized cell without posting any rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const text = Str.repeat(32_767)("x")
+      const csv = (description: string) => new File([`SKU,Item\nBRK-040,${description}\n`], "items.csv")
+      const accepted = yield* readIn({ csv: "Built", file: csv(text) })
+      expect(accepted).toHaveLength(3)
+      expect(ReadMessage.$is("Head")(accepted[0])).toBe(true)
+      expect(ReadMessage.$is("Chunk")(accepted[1])).toBe(true)
+      expect(ReadMessage.$is("Done")(accepted[2])).toBe(true)
+
+      const said = yield* readIn({ csv: "Built", file: csv(`${text}x`) })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has cells too long to store.',
+        todo: "Shorten the longest descriptions and choose it again."
+      })
+    })
+  )
+
+  it.effect(
+    "tells the person to shorten an oversized heading without posting any rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const heading = Str.repeat(32_767)("x")
+      const csv = (label: string) => new File([`SKU,${label}\nBRK-040,Steel bracket\n`], "items.csv")
+      const accepted = yield* readIn({ csv: "Built", file: csv(heading) })
+      expect(accepted).toHaveLength(3)
+      expect(ReadMessage.$is("Head")(accepted[0])).toBe(true)
+      expect(ReadMessage.$is("Chunk")(accepted[1])).toBe(true)
+      expect(ReadMessage.$is("Done")(accepted[2])).toBe(true)
+
+      const said = yield* readIn({ csv: "Built", file: csv(`${heading}x`) })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has notes or headings too long to store.',
+        todo: "Shorten the column names and choose it again."
+      })
+    })
+  )
+
+  it.effect(
+    "keeps the headings and rows when a duplicate-heading warning abbreviates a name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const text = Str.repeat(3_000)("private text")
-      const file = new File([`SKU,Item\nBRK-040,${text}\n`], "items.csv")
-      const said = yield* readIn({ csv: "Built", file })
-      const crashed = onlyOne({ said, tag: "Crashed" })
-      const cause = yield* S.decodeEffect(ReaderCause)(crashed.cause)
-      expect(Cause.hasDies(cause)).toBe(true)
-      expect(Cause.pretty(cause)).toContain("Could not encode staged chunk 0")
-      expect(Cause.pretty(cause)).not.toContain("private text")
-      expect(crashed.message).toBe(
-        '"items.csv" could not be read. Try again, and reload the page if it keeps happening.'
+      const heading = Str.repeat(4100)("x")
+      const file = new File([`SKU,${heading},${heading}\nBRK-040,Steel bracket,One\n`], "items.csv")
+      const [headMessage, chunkMessage, done] = yield* readIn({ csv: "Built", file })
+      assertTrue(ReadMessage.$is("Head")(headMessage), "expected the staged head")
+      expect(ReadMessage.$is("Chunk")(chunkMessage)).toBe(true)
+      expect(ReadMessage.$is("Done")(done)).toBe(true)
+
+      const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
+      expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", heading, `${heading} (column C)`])
+      const duplicate = A.findFirst(head.notes, (note) => note.kind === "DuplicateHeader")
+      assertSome(
+        O.map(duplicate, ({ message }) => [
+          Str.includes('..." (columns B and C)')(message),
+          Str.includes(heading)(message)
+        ]),
+        [true, false]
       )
     })
   )

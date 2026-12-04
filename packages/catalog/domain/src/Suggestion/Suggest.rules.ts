@@ -20,6 +20,7 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ProblemKindId } from "@inventory/catalog-contract/Import/values/ProblemKindId.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -80,7 +81,7 @@ const open: {
 } = dual(3, (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean =>
   A.some(
     row.problems,
-    (problem) => problem.kind === kind && O.contains(problem.field, field) && O.isNone(problem.proposal)
+    (problem) => ProblemKindId.is[kind](problem.kind) && O.contains(problem.field, field) && O.isNone(problem.proposal)
   )
 )
 

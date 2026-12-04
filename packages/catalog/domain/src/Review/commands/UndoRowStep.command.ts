@@ -304,7 +304,7 @@ export const decide: {
     if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })
     // What a standing confirm wrote is taken back with the import, not here.
     if (row.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
-    if (row.state.under.change === -1) return yield* HistoryEnds.make({})
+    if (row.state.under.change < 0) return yield* HistoryEnds.make({})
     // What goes under the decision put back must be what was under it, to the letter; nothing, when nothing was, and
     // a level let go when the rest was let go.
     const kept = Str.isNonEmpty(row.state.below) && row.state.below !== CUT
@@ -330,13 +330,14 @@ export const decide: {
           row: cmd.row,
           label: UNDO_LABEL,
           notice: noActionNotice,
-          // The decision put back, or none when nothing was under the one taken back.
-          holds: under.change === 0 ? O.none() : O.some(under.change),
+          // Only a positive change names a decision the row can hold.
+          holds: under.change > 0 ? O.some(under.change) : O.none(),
           by: under.by,
           actor: actor.memberId,
           actorName: O.some(actor.name),
           flags: under.flags,
-          madeOn: under.madeOn
+          madeOn: under.madeOn,
+          redoes: O.none()
         })
       )
     ]

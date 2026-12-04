@@ -9,6 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./AgentRecord": "./src/AgentRecord.errors.ts",
+    "./Briefing": "./src/Briefing.schema.ts",
     "./Claim": "./src/Claim.schema.ts",
     "./Common": "./src/Common.schema.ts",
     "./Evidence": "./src/Evidence.schema.ts",
@@ -20,6 +21,8 @@
     "./Redactor": "./src/Redactor.ts",
     "./SourceReader": "./src/SourceReader.ts",
     "./TableReader": "./src/TableReader.ts",
+    "./WitnessReadApi": "./src/WitnessReadApi.ts",
+    "./WitnessSql": "./src/WitnessSql.ts",
     "./Witness": "./src/Witness.schema.ts",
     "./Ingest": "./src/Ingest.schema.ts",
     "./EraseApi": "./src/EraseApi.ts",

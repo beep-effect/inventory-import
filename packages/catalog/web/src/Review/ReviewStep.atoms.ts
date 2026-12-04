@@ -10,7 +10,7 @@ import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
@@ -128,7 +128,7 @@ export const liveColumnsOf = perKey((id: ImportId) =>
 export const modelBackedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const view = AsyncResult.value(get(importViewOf(id)))
-    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => O.isSome(read.press))
+    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => !read.legacyReview)
   })
 )
 

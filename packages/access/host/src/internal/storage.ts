@@ -1,8 +1,8 @@
 /**
  * The access context's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a
  * storage failure is one kernel refusal"). Only the database failing is a refusal. A request the code encoded, or rows
- * our own tables hold, that a Schema refuses is a defect: right code rules it out. The driver's error is logged at
- * Warn beside the refusal's own line, for whoever reads the log; it never reaches the wire.
+ * our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver error's
+ * tag and the storage operation. Driver messages and nested causes can include bound values.
  *
  * @packageDocumentation
  */
@@ -14,35 +14,47 @@ import type * as SqlError from "effect/sql/SqlError"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-/** The refusal for a failed read, its driver error logged first. */
+/** The refusal for a failed read or write, with a bounded driver diagnostic. */
 const unreachable = ({
   during,
   failure
 }: {
   readonly during: StorageUnavailable["during"]
-  readonly failure: unknown
+  readonly failure: SqlError.SqlError | D1Error | BetterAuthError
 }) =>
-  Effect.logWarning("The records could not be reached", failure).pipe(
+  Effect.logWarning("The records could not be reached").pipe(
+    Effect.annotateLogs({ "error.type": Span.errorType(failure), "app.storage.during": during }),
     Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
   )
 
 /**
- * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies.
+ * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies,
+ * and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right code rules both out.
  *
  * @example findAll(organization).pipe(readRefused("People.list"))
  */
 export const readRefused =
   (query: string) =>
-  <A, R>(effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError, R>): Effect.Effect<A, StorageUnavailable, R> =>
-    Effect.catchTags(effect, {
-      SchemaError: () =>
-        Effect.die(Invariant.make({ message: `${query}: its request or the stored rows failed their own Schema` })),
-      SqlError: (failure) => unreachable({ during: "Read", failure })
+  <A, R>(
+    effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError | D1Error, R>
+  ): Effect.Effect<A, StorageUnavailable, R> => {
+    const defect = (why: string) => Effect.die(Invariant.make({ message: `${query}: ${why}` }))
+    return Effect.catchTags(effect, {
+      SchemaError: () => defect("its request or the stored rows failed their own Schema"),
+      SqlError: (failure) => unreachable({ during: "Read", failure }),
+      D1Error: (failure) =>
+        D1Stage.match(failure.stage, {
+          Execute: () => unreachable({ during: "Read", failure }),
+          Encode: () => defect(failure.message),
+          Decode: () => defect(failure.message)
+        })
     })
+  }
 
 /**
  * One D1 batch, run as one transaction: its SQL failing is "write", so nothing of it was saved; a statement it could

@@ -17,9 +17,9 @@ import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
-import { tabStorage } from "@beep/browser/Storage.browser"
-import { browserLocks } from "@beep/browser/Window.browser"
+import { pageRuntime } from "@beep/browser/PageRuntime"
+import { tabStorage } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
 
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
@@ -76,7 +76,7 @@ export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Optio
     ownId({ locks: available.value, first }).pipe(
       Effect.catchTag("LockRefused", () =>
         Effect.logWarning("The browser refused a tab lock.").pipe(
-          Effect.annotateLogs("errorTag", "LockRefused"),
+          Effect.annotateLogs("error.type", "LockRefused"),
           Effect.as(first)
         )
       ),

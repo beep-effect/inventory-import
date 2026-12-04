@@ -318,24 +318,30 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       }
       const last = yield* keys("witness/")
       assertTrue(A.every(earlier, (key) => key === "witness/current" || !A.contains(last, key)))
-      const partitions = A.filter(last, (key) => Str.includes("/session/date=")(key))
-      const physical = path.join(home, "*.parquet")
-      for (const [index, part] of partitions.entries()) {
-        const parquet = yield* Effect.promise(() => bucket.get(part))
-        assertTrue(parquet !== null)
-        const data = yield* Effect.promise(() => parquet.arrayBuffer())
-        yield* fs.writeFile(path.join(home, `${index}.parquet`), new Uint8Array(data))
-      }
-      const rows = yield* Effect.promise(() =>
-        connection.runAndReadAll(
-          "SELECT session.sessionId, writer.machine, root, file FROM read_parquet(?) ORDER BY 1",
-          [physical]
+      for (const scope of ["shared", "repository"]) {
+        const partitions = A.filter(
+          last,
+          (key) => Str.includes("/session/date=")(key) && Str.includes("/reader/")(key) === (scope === "repository")
         )
-      )
-      deepStrictEqual(rows.getRows(), [
-        ["keep", "one", "/invented", "keep.jsonl"],
-        ["session", "two", "/invented", "session.jsonl"]
-      ])
+        const folder = path.join(home, scope)
+        yield* fs.makeDirectory(folder)
+        for (const [index, part] of partitions.entries()) {
+          const parquet = yield* Effect.promise(() => bucket.get(part))
+          assertTrue(parquet !== null)
+          const data = yield* Effect.promise(() => parquet.arrayBuffer())
+          yield* fs.writeFile(path.join(folder, `${index}.parquet`), new Uint8Array(data))
+        }
+        const rows = yield* Effect.promise(() =>
+          connection.runAndReadAll(
+            "SELECT session.sessionId, writer.machine, root, file FROM read_parquet(?) ORDER BY 1",
+            [path.join(folder, "*.parquet")]
+          )
+        )
+        deepStrictEqual(rows.getRows(), [
+          ["keep", "one", "/invented", "keep.jsonl"],
+          ["session", "two", "/invented", "session.jsonl"]
+        ])
+      }
       strictEqual((yield* keys("erase/tombstones/")).length, 2)
     }),
     120_000

@@ -64,13 +64,10 @@ export const failing: {
   O.match(outWith(draft, id), {
     onNone: () => only(withoutStray(draft, id)),
     onSome: (rows) =>
-      Stepped.make(
-        {
-          state: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.Idle },
-          intents: [Intent.cases.Say.make({ what: said })]
-        },
-        { disableChecks: true }
-      )
+      Stepped.make({
+        state: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.Idle },
+        intents: [Intent.cases.Say.make({ what: said })]
+      })
   })
 )
 
@@ -219,13 +216,10 @@ export const answeringStray: {
       // and of those somebody decided since, so a line it draws still stands over what is known until then.
       return O.isNone(next.held) || event.revision <= heldAt(next)
         ? only(next)
-        : Stepped.make(
-            {
-              state: landing(next, { ...stored, ...decided }, event.revision),
-              intents: [Intent.cases.Ask.make({})]
-            },
-            { disableChecks: true }
-          )
+        : Stepped.make({
+            state: landing(next, { ...stored, ...decided }, event.revision),
+            intents: [Intent.cases.Ask.make({})]
+          })
     }
   })
 )
@@ -248,7 +242,7 @@ export const answering: {
   )
   const proved: RowChanges = { ...storedOf(changesOf(sent), event), ...decided }
   // What the person decided of the same rows since they were sent stands over what the server now holds of each.
-  const answered = editing(State.make({ ...draft, flight: O.none() }, { disableChecks: true }), (book) => {
+  const answered = editing(State.make({ ...draft, flight: O.none() }), (book) => {
     for (const [rowId, side] of R.toEntries(sent)) {
       if (R.has(since, rowId)) {
         const asks: Side = {
@@ -296,10 +290,7 @@ export const answering: {
   const moved = O.match(answered.held, {
     // No picture to move on: the rows wait over whatever is read next.
     onNone: (): Stepped =>
-      Stepped.make(
-        { state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] },
-        { disableChecks: true }
-      ),
+      Stepped.make({ state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] }),
     onSome: (held): Stepped => {
       // A picture read after the save is already held: the rows are in it.
       if (revision <= held.revision) return only(answered)
@@ -313,21 +304,15 @@ export const answering: {
           proved,
           (change, rowId) => !(R.has(decided, rowId) && sameDecision(change, R.get(held.decisions, rowId)))
         )
-        const picture = Picture.make({ revision, decisions: over(held.decisions, moves) }, { disableChecks: true })
-        return Stepped.make(
-          {
-            state: { ...answered, held: O.some(picture) },
-            intents: [Intent.cases.Put.make(picture, { disableChecks: true })]
-          },
-          { disableChecks: true }
-        )
+        const picture = Picture.make({ revision, decisions: over(held.decisions, moves) })
+        return Stepped.make({
+          state: { ...answered, held: O.some(picture) },
+          intents: [Intent.cases.Put.make(picture)]
+        })
       }
       // Somebody else saved in between, or the save changed nothing and the draft is further on than the picture held:
       // that picture is behind. The rows stay on screen over it, and the import is asked again, at once.
-      return Stepped.make(
-        { state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] },
-        { disableChecks: true }
-      )
+      return Stepped.make({ state: landing(answered, proved, revision), intents: [Intent.cases.Ask.make({})] })
     }
   })
   // A SKU the person typed may belong to an item that is already there: ask the server which are, once it has the
@@ -347,10 +332,7 @@ export const answering: {
   ]
   const next = lined({ ...moved.state, typed })
   if (next.confirm !== ConfirmPhase.Enum.Waiting)
-    return thenStep(
-      thenStep(Stepped.make({ state: next, intents: effects }, { disableChecks: true }), sending),
-      (after) => only(letGo(after))
-    )
+    return thenStep(thenStep(Stepped.make({ state: next, intents: effects }), sending), (after) => only(letGo(after)))
   // The confirm that waited for this save goes now, on the picture the save left, when that picture is the person's
   // own doing: moved on by this save alone, or not moved at all, and no picture later than the save's own came while
   // it waited. Otherwise the import changed in between, and the confirm is held back: read already when the later
@@ -358,18 +340,14 @@ export const answering: {
   const later = O.exists(next.seenWhileWaiting, (seen) => seen > revision)
   const own = O.isNone(next.landed) && !A.isReadonlyArrayNonEmpty(notApplied) && !later
   if (own || !R.isEmptyReadonlyRecord(next.lines)) {
-    return thenStep(
-      thenStep(Stepped.make({ state: next, intents: effects }, { disableChecks: true }), confirming),
-      (after) => (after.confirm === ConfirmPhase.Enum.Idle ? sending(after) : only(after))
+    return thenStep(thenStep(Stepped.make({ state: next, intents: effects }), confirming), (after) =>
+      after.confirm === ConfirmPhase.Enum.Idle ? sending(after) : only(after)
     )
   }
   const heldBack = holdingBack(next, { until: revision, accepts: notApplied, said: O.none() })
   const read = O.exists(heldBack.heldBack, (why) => why.read)
   return thenStep(
-    Stepped.make(
-      { state: heldBack, intents: read ? effects : [...effects, Intent.cases.Ask.make({})] },
-      { disableChecks: true }
-    ),
+    Stepped.make({ state: heldBack, intents: read ? effects : [...effects, Intent.cases.Ask.make({})] }),
     sending
   )
 })

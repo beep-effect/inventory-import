@@ -77,6 +77,7 @@ import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { literalCase, literalCaseSentence } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
+import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { orDie, orDieSentence } from "./OrDie.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
@@ -122,7 +123,7 @@ import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 import type { ListedSpec } from "./internal/listed.ts"
-import { listedLaw, listedSentence } from "./internal/listed.ts"
+import { listedLaw, listedLawOf, listedSentence } from "./internal/listed.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
 const write = Flag.Boolean("write").pipe(
@@ -524,7 +525,7 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
 
 /**
  * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
- * goals/public-surface: it reports and refuses nothing until that goal's step 13.
+ * goals/public-surface: it refuses each break in an owned file.
  */
 export const internalsCommand = Command.make(
   "internals",
@@ -549,7 +550,7 @@ export const internalsCommand = Command.make(
     )
 ).pipe(
   Command.withDescription(
-    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report"
+    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check"
   ),
   examples([
     { does: "Reports each place a workspace breaks the public-surface standard" },
@@ -574,6 +575,25 @@ export const loggersCommand = Command.make("loggers", { files }, (flags) =>
     "No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span"
   ),
   example({ does: "Checks that no server Logger.layer drops Logger.tracerLogger" })
+)
+
+/**
+ * Checks diagnostics for input that could be printed.
+ *
+ * @category programs
+ */
+export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, ({ files }) =>
+  Effect.flatMap(
+    Effect.forEach(
+      [logPayloadsSpec, logKeysSpec, redactedOpeningsSpec, schemaReportInputSpec],
+      (spec) => Effect.map(listedLawOf({ spec, only: files }), A.map(listedSentence(spec))),
+      { concurrency: 1 }
+    ),
+    (lines) => emit((line: Line) => line)(A.flatten(lines))
+  )
+).pipe(
+  Command.withDescription("Check log arguments and keys, Redacted openings and schema diagnostics"),
+  example({ does: "Checks that logs, spans and schema diagnostics follow the privacy rules" })
 )
 
 /** `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7). */
@@ -1421,6 +1441,7 @@ export const lawsCommand = Command.make("laws").pipe(
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),
     loggersCommand.pipe(withReach("offered to beep-effect")),
+    loggingPrivacyCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
     modelInputsCommand.pipe(withReach("own")),

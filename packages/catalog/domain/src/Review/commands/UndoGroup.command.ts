@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -233,7 +234,8 @@ export const decide: {
           rows: group.state.count,
           label: UNDO_LABEL,
           by: actor.memberId,
-          top: group.state.under
+          top: group.state.under,
+          redoes: O.none()
         })
       )
     ]

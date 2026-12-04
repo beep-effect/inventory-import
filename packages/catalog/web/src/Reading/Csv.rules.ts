@@ -30,9 +30,7 @@ import type { SpreadsheetTable } from "@inventory/catalog-domain/values/Spreadsh
 import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 
 const textCell = (text: string): Cell =>
-  Str.isEmpty(text)
-    ? Cell.make({ type: "Empty", text: "" }, { disableChecks: true })
-    : Cell.make({ type: "Text", text }, { disableChecks: true })
+  Str.isEmpty(text) ? Cell.make({ type: "Empty", text: "" }) : Cell.make({ type: "Text", text })
 
 /** Reads a CSV the person chose into a table. `bytes` are the whole file. */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
@@ -73,15 +71,12 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   const notes: Array<Note> = [...input.notes]
   if (delimiter !== ",") {
     notes.push(
-      Note.make(
-        {
-          kind: "Delimiter",
-          level: "Info",
-          message: `Columns are separated by ${delimiterName(delimiter)}.`,
-          rows: []
-        },
-        { disableChecks: true }
-      )
+      Note.make({
+        kind: "Delimiter",
+        level: "Info",
+        message: `Columns are separated by ${delimiterName(delimiter)}.`,
+        rows: []
+      })
     )
   }
   if (encoding === "windows-1252") {
@@ -90,19 +85,16 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       (row) => row.rowNumber
     )
     notes.push(
-      Note.make(
-        {
-          kind: "NotUtf8",
-          level: "Warning",
-          message:
-            'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
-            (A.isReadonlyArrayEmpty(rows)
-              ? "No accented letters or symbols were found."
-              : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
-          rows
-        },
-        { disableChecks: true }
-      )
+      Note.make({
+        kind: "NotUtf8",
+        level: "Warning",
+        message:
+          'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
+          (A.isReadonlyArrayEmpty(rows)
+            ? "No accented letters or symbols were found."
+            : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
+        rows
+      })
     )
   }
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
@@ -114,15 +106,12 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   )
   if (A.isReadonlyArrayNonEmpty(stray)) {
     notes.push(
-      Note.make(
-        {
-          kind: "StrayQuote",
-          level: "Warning",
-          message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
-          rows: stray
-        },
-        { disableChecks: true }
-      )
+      Note.make({
+        kind: "StrayQuote",
+        level: "Warning",
+        message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
+        rows: stray
+      })
     )
   }
   return yield* describeCsv({

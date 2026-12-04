@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { Claim } from "@beep/agent-record-model/Claim"
-import type { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
+import type { GitHubLogin, Harness, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
 import { Harness as HarnessKind, Sha256, TextSetting, Writer, harnessNames } from "@beep/agent-record-model/Common"
 import { Segment } from "@beep/agent-record-model/Evidence"
 import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
@@ -34,6 +34,9 @@ import type { ObservedFile } from "./Claims.rules.ts"
 import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
+import { codexThreadOf } from "./CodexCapture.schema.ts"
+import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
+import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -51,6 +54,7 @@ const offset = ({ segment }: Located) =>
     Whole: () => 0
   })
 const byOffset = Order.mapInput(Num.Order, offset)
+type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
 const manifestJson = S.fromJsonString(Manifest)
 const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
 const rowsJson = WitnessRow.pipe(S.Array, S.fromJsonString)
@@ -70,10 +74,37 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
     segment.source.root,
     file
   ])
+const evidenceAdapter = HarnessKind.matchOrElse(
+  {
+    T3Code: () =>
+      O.some({
+        parsedBy: t3ParserVersion,
+        sessionFile: (file: string) => t3ThreadFile(t3ThreadOf(file)),
+        parse: parseT3
+      }),
+    Codex: () =>
+      O.some({
+        parsedBy: codexParserVersion,
+        sessionFile: (file: string) => `${codexThreadOf(file)}.codex-state.json`,
+        parse: parseCodex
+      }),
+    Grok: () =>
+      O.some({
+        parsedBy: grokParserVersion,
+        sessionFile: (file: string) => `${grokSessionOf(file)}/summary.json`,
+        parse: parseGrok
+      })
+  },
+  () => O.none()
+)
+
 const fileKey = ({ segment }: Located) =>
   sourceFile({
     segment,
-    file: segment.source.harness === "T3Code" ? t3ThreadFile(t3ThreadOf(segment.file)) : segment.file
+    file: evidenceAdapter(segment.source.harness).pipe(
+      O.map((adapter) => adapter.sessionFile(segment.file)),
+      O.getOrElse(() => segment.file)
+    )
   })
 
 const captureDay = ({
@@ -111,7 +142,7 @@ const expectsManifest = ({
   return !idle || A.contains(names, "manifest.json") || A.isReadonlyArrayNonEmpty(entries)
 }
 
-const t3ReceiptNotices = ({
+const receiptNotices = ({
   receipts,
   run
 }: {
@@ -122,11 +153,11 @@ const t3ReceiptNotices = ({
     A.map(
       O.getOrElse(receipts, () => A.empty<Receipt>()),
       ({ source, coverage }) =>
-        source.harness === "T3Code" && Coverage.guards.Unparsed(coverage)
-          ? O.some(
+        Coverage.guards.Unparsed(coverage)
+          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
               WitnessUnread.make({
-                parsedBy: t3ParserVersion,
-                harness: "T3Code",
+                parsedBy,
+                harness: source.harness,
                 file: `${run}/receipts.json`,
                 evidence: [],
                 reason: coverage.reason
@@ -140,6 +171,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
   readonly sender: O.Option<{ readonly person: GitHubLogin; readonly machine: MachineName }>
+  readonly observeUnread: ObserveUnread | undefined
 }): Effect.fn.Return<
   { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
   PlatformError.PlatformError,
@@ -170,7 +202,12 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
-  MutableList.appendAll(rows, t3ReceiptNotices({ receipts, run }))
+  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
+    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
+    const { repository, harness, root } = receipt.source
+    input.observeUnread?.({ repository, source: encodeKey([run, harness, root]) })
+  }
+  MutableList.appendAll(rows, receiptNotices({ receipts, run }))
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
@@ -201,11 +238,19 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
 
 interface RebuildInput {
   readonly data: string
+  readonly observeUnread?: ObserveUnread
+  readonly publishRepositoryPartition?: (input: {
+    readonly repository: RepositoryName
+    readonly table: WitnessTable
+    readonly partition: string
+    readonly file: string
+  }) => Effect.Effect<void, Failure>
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
 }
 const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   data,
-  senders
+  senders,
+  observeUnread
 }: RebuildInput): Effect.fn.Return<
   { readonly segments: MutableList.MutableList<Located>; readonly notices: MutableList.MutableList<DatedRows> },
   PlatformError.PlatformError,
@@ -227,15 +272,15 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
     const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
     const sent = path.join(data, "sent", run)
     const evidence = (yield* fs.exists(sent))
-      ? yield* runEvidence({ folder: sent, run, sender })
-      : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender }).pipe(
+      ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
+      : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
           Effect.result,
           Effect.flatMap((attempt) =>
             fs
               .exists(sent)
               .pipe(
                 Effect.flatMap((moved) =>
-                  moved ? runEvidence({ folder: sent, run, sender }) : Effect.fromResult(attempt)
+                  moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
                 )
               )
           )
@@ -252,7 +297,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data } = input
+  const { data, publishRepositoryPartition, observeUnread } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const { segments, notices } = yield* collectEvidence(input)
@@ -267,9 +312,16 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const write = Effect.fnUntraced(function* (input: {
     readonly key: string
     readonly batch: DatedRows
+    readonly repository?: RepositoryName
   }): Effect.fn.Return<void, Failure> {
     const { batch, key } = input
+    const publication = O.all({
+      repository: O.fromUndefinedOr(input.repository),
+      publish: O.fromUndefinedOr(publishRepositoryPartition)
+    })
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
+    if (input.repository !== undefined && grouped.unread !== undefined)
+      observeUnread?.({ repository: input.repository, source: key })
     for (const row of grouped.session ?? []) {
       if (WitnessRow.guards.session(row)) witnessedHarnesses = HashSet.add(witnessedHarnesses, row.session.harness)
     }
@@ -288,6 +340,11 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const suffix = yield* hash(new TextEncoder().encode(encodeKey([key, json])))
       const file = path.join(directory, `part-${suffix}.parquet`)
       yield* writePartition({ connection, table, json, file })
+      yield* O.match(publication, {
+        onNone: () => Effect.void,
+        onSome: ({ repository, publish }) =>
+          publish({ repository, table, partition: `date=${batch.day}/${path.basename(file)}`, file })
+      })
       counts[table] += rows.length
     }
   })
@@ -319,9 +376,12 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     if (A.isArrayNonEmpty(loaded)) {
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
-      const isT3 = location.segment.source.harness === "T3Code"
-      const batch = isT3 ? parseT3(loaded) : parseTranscript(loaded)
-      if (!isT3)
+      const adapter = evidenceAdapter(location.segment.source.harness)
+      const batch = O.match(adapter, {
+        onNone: () => parseTranscript(loaded),
+        onSome: (reader) => reader.parse(loaded)
+      })
+      if (O.isNone(adapter))
         observations.push(
           observeFile({
             key,
@@ -332,7 +392,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
         )
       if (A.some(batch.rows, WitnessRow.guards.session)) {
         sessionDays = HashMap.set(sessionDays, key, batch.day)
-        yield* write({ key, batch })
+        yield* write({ key, batch, repository: location.segment.source.repository })
       } else MutableList.append(unreadFiles, { segment: location.segment, batch })
     }
   }
@@ -342,6 +402,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     const sessionDay = A.findFirst(owners, (file) => HashMap.get(sessionDays, sourceFile({ segment, file })))
     yield* write({
       key: sourceFile({ segment, file: segment.file }),
+      repository: segment.source.repository,
       batch: { ...batch, day: O.isSome(sessionDay) ? sessionDay.value : batch.day }
     })
   }

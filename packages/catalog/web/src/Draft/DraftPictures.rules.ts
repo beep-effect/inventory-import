@@ -57,13 +57,10 @@ export const letGo = (draft: State): State =>
 const restarting = (input: { readonly before: State; readonly after: State; readonly announce: boolean }): Stepped =>
   Eq.equals(shown(input.before), shown(input.after))
     ? only(input.after)
-    : Stepped.make(
-        {
-          state: { ...input.after, epoch: input.after.epoch + 1 },
-          intents: [Intent.cases.Restart.make({ announce: input.announce })]
-        },
-        { disableChecks: true }
-      )
+    : Stepped.make({
+        state: { ...input.after, epoch: input.after.epoch + 1 },
+        intents: [Intent.cases.Restart.make({ announce: input.announce })]
+      })
 
 /**
  * The import can no longer be decided (somebody confirmed it, or it was taken back): the draft ends, and nothing is
@@ -74,7 +71,7 @@ export const closing: {
   (draft: State, picture: Picture): Stepped
   (picture: Picture): (draft: State) => Stepped
 } = dual(2, (draft: State, picture: Picture): Stepped => {
-  const alive = O.map(waiting(State.make({ ...draft, ended: false }, { disableChecks: true })), decisionsIn)
+  const alive = O.map(waiting(State.make({ ...draft, ended: false })), decisionsIn)
   const ended = startAgain(draft)
   // The save that is out becomes a stray. Each of its rows is named here, or stands under a later decision of hers that
   // is, but one the picture holds as sent: that one is owed its answer.
@@ -82,42 +79,34 @@ export const closing: {
     onNone: () => ended.strays,
     onSome: (flight): State["strays"] => ({
       ...ended.strays,
-      [flight.id]: Stray.make(
-        {
-          rows: flight.rows,
-          owed: A.filter(
-            R.keys(flight.rows),
-            (rowId) =>
-              O.isNone(latest(draft, rowId)) &&
-              O.exists(R.get(flight.rows, rowId), (sent) =>
-                sameDecision(R.get(picture.decisions, rowId), sent.decision)
-              )
-          ),
-          closedAt: picture.revision
-        },
-        { disableChecks: true }
-      )
+      [flight.id]: Stray.make({
+        rows: flight.rows,
+        owed: A.filter(
+          R.keys(flight.rows),
+          (rowId) =>
+            O.isNone(latest(draft, rowId)) &&
+            O.exists(R.get(flight.rows, rowId), (sent) => sameDecision(R.get(picture.decisions, rowId), sent.decision))
+        ),
+        closedAt: picture.revision
+      })
     })
   })
-  return Stepped.make(
-    {
-      state: {
-        ...ended,
-        strays,
-        onScreen: draft.onScreen,
-        screens: draft.screens,
-        leftOver: leaving(
-          draft,
-          O.flatMap(alive, (named) => againstImport(named, picture.decisions))
-        ),
-        saidByClose: joined([draft.saidByClose, O.flatMap(alive, (named) => saidByImport(named, picture.decisions))]),
-        ended: true,
-        endedOn: picture.decisions
-      },
-      intents: [Intent.cases.Restart.make({ announce: false })]
+  return Stepped.make({
+    state: {
+      ...ended,
+      strays,
+      onScreen: draft.onScreen,
+      screens: draft.screens,
+      leftOver: leaving(
+        draft,
+        O.flatMap(alive, (named) => againstImport(named, picture.decisions))
+      ),
+      saidByClose: joined([draft.saidByClose, O.flatMap(alive, (named) => saidByImport(named, picture.decisions))]),
+      ended: true,
+      endedOn: picture.decisions
     },
-    { disableChecks: true }
-  )
+    intents: [Intent.cases.Restart.make({ announce: false })]
+  })
 })
 
 /** A picture of an import that can still be decided: the draft follows it. */
@@ -129,7 +118,7 @@ const following: {
     // The first picture seen is where the region starts.
     onNone: () => {
       const landed = O.filter(draft.landed, (rows) => rows.at > picture.revision)
-      const after = State.make({ ...draft, held: O.some(picture), landed }, { disableChecks: true })
+      const after = State.make({ ...draft, held: O.some(picture), landed })
       return only({ ...after, typed: typedSkus(known(after)) })
     },
     onSome: (held) => {
@@ -175,7 +164,7 @@ export const arriving: {
   (event: Message.ViewArrived): (draft: State) => Stepped
 } = dual(2, (draft: State, event: Message.ViewArrived): Stepped => {
   const { confirms, decisions, revision } = event
-  const picture = Picture.make({ revision, decisions }, { disableChecks: true })
+  const picture = Picture.make({ revision, decisions })
   // A picture older than what an answer has said already is late: the import was opened again since, or it says
   // nothing new.
   const knownAt = Math.max(heldAt(draft), O.match(draft.landed, { onNone: () => 0, onSome: (landed) => landed.at }))
@@ -183,16 +172,13 @@ export const arriving: {
   // The confirm that is out is this screen's own: its answer says whether it is the one that closed the import.
   if (!event.open) {
     return draft.confirm === ConfirmPhase.Enum.Out
-      ? only(State.make({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) }, { disableChecks: true }))
+      ? only(State.make({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) }))
       : closing(draft, picture)
   }
   // Open again after it had ended (reopened to review again): what was left over is said now, unless the result has
   // named it already, and is not sent into the reopened import.
   const reopened: State = draft.ended
-    ? State.make(
-        { ...draft, ended: false, endedOn: {}, leftOver: O.none(), saidByClose: O.none() },
-        { disableChecks: true }
-      )
+    ? State.make({ ...draft, ended: false, endedOn: {}, leftOver: O.none(), saidByClose: O.none() })
     : draft
   // What the closed picture already said of hers, and the reopened import says otherwise, is named with it: had that
   // picture not come first, it would be named as outlived below. A closed picture that arrives late then decides
@@ -205,10 +191,7 @@ export const arriving: {
   const confirmedSince = O.exists(reopened.confirms, (before) => confirms > before)
   const { lines, unsent: rows } = reopened
   const outlived = confirmedSince
-    ? againstImport(
-        decisionsIn(Waiting.make({ rows, lines, confirms: O.none(), leftOver: O.none() }, { disableChecks: true })),
-        decisions
-      )
+    ? againstImport(decisionsIn(Waiting.make({ rows, lines, confirms: O.none(), leftOver: O.none() })), decisions)
     : O.none<Named>()
   const isAnswer = event.waiting !== true
   // Naming decisions after a confirm lets them go, but an earlier send may still have stored them after that
@@ -246,7 +229,7 @@ export const arriving: {
   const named: ReadonlyArray<Intent> = A.map(A.getSomes([unnamed, outlived]), (what) =>
     Intent.cases.Say.make({ what: Said.cases.Outlived.make(what) })
   )
-  const arrived = then(Stepped.make({ state: followed, intents: named }, { disableChecks: true }), (now) =>
+  const arrived = then(Stepped.make({ state: followed, intents: named }), (now) =>
     following(now, picture, event.takenBack)
   )
   // An answer of the server's: it can be reached, so what waits goes. The view the tab holds, given while it is asked

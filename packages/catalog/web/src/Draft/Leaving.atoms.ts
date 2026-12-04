@@ -10,8 +10,8 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
-import { browserWindow } from "@beep/browser/Window.browser"
+import { sharedStorage } from "@beep/browser/Storage"
+import { browserWindow } from "@beep/browser/Window"
 
 import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
@@ -26,8 +26,7 @@ import { MemberRef } from "./values/MemberRef.value.ts"
  * The browser asks before the page is left while any import has rows still to be sent, wherever the person is in the
  * app: kept for the page by the workspace. Rows left over by a closed import are only to be named, and never sent,
  * so they ask nothing; nor do rows of an import removed meanwhile. A page the app leaves on purpose (a sign-out, a
- * sign-in as somebody else) asks nothing either: the session is ended by then, and the rows stay kept in this browser
- * for that person's next visit. This tab's rows are counted once its id is its own (a copied tab counts none of the
+ * sign-in as somebody else) asks nothing again. The shell handles confirmation and cleanup before leaving on purpose. This tab's rows are counted once its id is its own (a copied tab counts none of the
  * original's), and again when somebody else is signed in: what the last one's entries still have to send stays counted.
  */
 export const askBeforeLeaving = Atom.readable((get) => {

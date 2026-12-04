@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpClientError from "effect/http/HttpClientError"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import { Shipped } from "@beep/locale/LocaleTag"
 import { timeZoneHeader } from "@beep/locale/ReaderRequest"
 
@@ -59,6 +59,8 @@ type SessionSetup = {
    * so it is on its way before the session answer is decoded. Safe to call more than once.
    */
   readonly onSignedIn: () => void
+  /** Starts workspace state only after the page has a member. */
+  readonly onSettledMember?: () => void
 }
 
 let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn: () => {} }
@@ -187,6 +189,7 @@ export const askSession = (
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
   if (!SessionState.guards.Ready(answer)) return forgetEarly()
+  setup.onSettledMember?.()
   O.map(takeEnded(actorOfSession(answer)), (at) => navigate(at, { replace: true }))
   // Signed in: the workspace's code and the first screen's data, if the hint did not start them.
   setup.onSignedIn()
