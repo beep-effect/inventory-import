@@ -71,7 +71,6 @@ import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { $I } from "../internal/identity.ts"
 import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
-import { rowsOf } from "./values/RowEstimate.value.ts"
 import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
@@ -227,7 +226,7 @@ const program: {
           )
           send(
             registry,
-            UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) })
+            UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: read.rowsRead, rows: read.rows })
           )
         }),
         Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
