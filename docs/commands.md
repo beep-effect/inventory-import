@@ -442,6 +442,7 @@ Pull requests with a provenance footer naming the session that owns them
 | `bun run beep pr body` | Replace pull request `<n>`'s body with the file's, keeping its provenance footer, stamped for this session, and any text a bot added after it. The Bash hook refuses `gh pr edit` with `--body`, `--body-file`, `-b` or `-F` and suggests this line; `gh pr edit` with no body flag (a title, a label) still runs |
 | `bun run beep pr footer` | Print the provenance footer this session would write for the branch checked out, with a sentence for each lookup that failed. Writes nothing, reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers |
 | `bun run beep pr merge` | Merge pull request `<n>` into `main` through the gate, now or not at all (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it merges at once; otherwise it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
+| `bun run beep pr opener-claims` | Read the merged pull request head references and opener claims used by the local agents links command. |
 
 ### `bun run beep quality`
 
@@ -530,6 +531,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
+| `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |
 
 ## `bun run beep app`
 
