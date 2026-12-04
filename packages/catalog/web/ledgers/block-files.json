@@ -1,6 +1,1 @@
-{
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 3,
-  "packages/catalog/web/src/Upload/Upload.state.ts": 5,
-  "packages/catalog/web/test/Upload/UploadMachine.test.ts": 1,
-  "packages/catalog/web/test/Upload/UploadOwner.test.ts": 1
-}
+{}
