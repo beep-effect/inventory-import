@@ -19,6 +19,7 @@ export const cellWords = {
   item: "item",
   items: "items",
   notShown: "not shown",
+  missing: "Missing, and it is required",
   /** What a value of each data type is, as "Not <words>" reads it. */
   kinds: {
     Boolean: "yes or no",
@@ -41,5 +42,6 @@ export const cellWords = {
   readonly item: string
   readonly items: string
   readonly notShown: string
+  readonly missing: string
   readonly kinds: { readonly [T in PropertyTypeKind]: string }
 }

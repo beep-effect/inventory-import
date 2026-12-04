@@ -6,6 +6,7 @@
  * @since 0.0.0
  */
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as O from "effect/Option"
 
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
@@ -23,17 +24,42 @@ type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> 
   : never
 
 /**
- * The names, each one that appears twice replaced by a sentence the checker prints: "sku is named twice".
+ * The names, each one that appears twice replaced by a sentence the checker prints: "sku is named twice". A list
+ * whose length the checker cannot see (an array, not the names written out) is refused: its repeats cannot be read.
  *
  * @category type-level
  * @since 0.0.0
  */
-export type Once<Names extends ReadonlyArray<string>> = {
-  readonly [I in keyof Names]: Names[I] extends Repeated<Names> ? `${Names[I]} is named twice` : Names[I]
-}
+export type Once<Names extends ReadonlyArray<string>> = number extends Names["length"]
+  ? A.NonEmptyReadonlyArray<"the columns are named one by one, in the call">
+  : { readonly [I in keyof Names]: Names[I] extends Repeated<Names> ? `${Names[I]} is named twice` : Names[I] }
 
 /**
- * A table: the metadata, the kit, and its columns resolved in the order named. A plain value.
+ * What a table could not do as asked. Every table on a screen is tested to have none.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type TableProblem = Data.TaggedEnum<{
+  /** A name the metadata has no property of: no column was made for it. */
+  NotAProperty: { readonly name: string }
+  /** A name given again: the first stays, and the later one is dropped. */
+  NamedTwice: { readonly name: string }
+  /** An override of a name the table does not show: nothing changed. */
+  NotAColumn: { readonly name: string }
+}>
+
+/**
+ * Constructors and matchers of {@link TableProblem}.
+ *
+ * @category constructors
+ * @since 0.0.0
+ */
+export const TableProblem = Data.taggedEnum<TableProblem>()
+
+/**
+ * A table: the metadata, the kit, and its columns resolved in the order named. A plain value. `shows` takes a name,
+ * so a table never stands in for one of more names: `column` can only refine a name the table was given.
  *
  * @category models
  * @since 0.0.0
@@ -41,9 +67,13 @@ export type Once<Names extends ReadonlyArray<string>> = {
 export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
   readonly metadata: Metadata<Row>
   readonly kit: Kit
+  /** Whether a name is among the table's columns. */
+  readonly shows: (name: Names[number]) => boolean
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
-  /** Refines one named column on this screen; its cell receives `Row[K]` with absence removed. */
-  readonly column: <K extends Names[number]>(name: K, override: Override<Present<Row[K]>>) => Table<Row, Names>
+  /** What the run time refused of the names: a name the metadata lacks, a name given twice, an override of none. */
+  readonly problems: ReadonlyArray<TableProblem>
+  /** Refines one named column on this screen; its cell receives `Row[K]` with absence removed, and the row. */
+  readonly column: <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>) => Table<Row, Names>
 }
 
 /**
@@ -62,31 +92,45 @@ export interface TableSource<Row> {
 const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
   metadata: Metadata<Row>,
   kit: Kit,
-  columns: ReadonlyArray<ResolvedColumn<Row>>
+  named: Named<Row>
 ): Table<Row, Names> => ({
   metadata,
   kit,
-  columns,
+  shows: (name) => A.some(named.columns, (column) => column.property.name === name),
+  columns: named.columns,
+  problems: named.problems,
   column: (name, override) =>
-    makeTable(
-      metadata,
-      kit,
-      A.map(columns, (column) => (column.property.name === name ? resolve(kit, metadata, name, override) : column))
-    )
+    A.some(named.columns, (column) => column.property.name === name)
+      ? makeTable(metadata, kit, {
+          columns: A.map(named.columns, (column) =>
+            column.property.name === name ? resolve(kit, metadata, name, override) : column
+          ),
+          problems: named.problems
+        })
+      : makeTable(metadata, kit, {
+          columns: named.columns,
+          problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
+        })
 })
 
-const resolveNamed = <Row>(
-  metadata: Metadata<Row>,
-  kit: Kit,
-  names: ReadonlyArray<string>
-): Array<ResolvedColumn<Row>> =>
-  A.flatMap(names, (name) =>
-    O.toArray(
-      O.map(
-        A.findFirst(metadata.ordered, (reader) => reader.name === name),
-        (reader) => resolveReader(kit, reader, {})
-      )
-    )
+interface Named<Row> {
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+  readonly problems: ReadonlyArray<TableProblem>
+}
+
+// The columns of the names, in order. A name the metadata lacks, or a name given before, makes no column and is said
+// as a problem: a column is never dropped without a word.
+const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArray<string>): Named<Row> =>
+  A.reduce(names, { columns: [], problems: [] }, (acc: Named<Row>, name): Named<Row> =>
+    A.some(acc.columns, (column) => column.property.name === name)
+      ? { columns: acc.columns, problems: A.append(acc.problems, TableProblem.NamedTwice({ name })) }
+      : O.match(
+          A.findFirst(metadata.ordered, (reader) => reader.name === name),
+          {
+            onNone: () => ({ columns: acc.columns, problems: A.append(acc.problems, TableProblem.NotAProperty({ name })) }),
+            onSome: (reader) => ({ columns: A.append(acc.columns, resolveReader(kit, reader, {})), problems: acc.problems })
+          }
+        )
   )
 
 /**

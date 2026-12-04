@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -26,10 +27,10 @@ import {
 } from "../DataType/DataType.model.ts"
 import { SharedValueKind } from "../DataType/DataType.values.ts"
 import type { PropertyApiName, StructFieldApiName } from "../Identifier/Identifier.model.ts"
-import { sharedCodec } from "../Value/Value.behavior.ts"
+import { isValue, sharedCodec } from "../Value/Value.behavior.ts"
 import { ScalarValue } from "../Value/Value.model.ts"
 import { structCodec } from "../internal/ProjectedCodec.ts"
-import type { PropertyDefinition } from "./Property.model.ts"
+import type { PropertyDefinition, StructFieldType } from "./Property.model.ts"
 import { PropertySelector, PropertyType } from "./Property.model.ts"
 
 /**
@@ -245,3 +246,52 @@ export const selectedType: {
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
   ): O.Option<O.Option<PropertyType>> => selectIn(properties)(selector)
 )
+
+// A struct field's value: a field that may be absent may be missing, null or `None`, and an `Option` is read through;
+// a required field is held to its type as it stands.
+const fieldConforms = (field: StructFieldType, raw: unknown): boolean =>
+  field.presence === "Required"
+    ? isValueOf(field.dataType)(raw)
+    : O.match(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), {
+        onNone: () => true,
+        onSome: isValueOf(field.dataType)
+      })
+
+/**
+ * Whether a value is of a property type all the way down: a scalar by its tag's guard, an array when every element
+ * is of the element type, a struct when every field is of its own type and present where it is required.
+ *
+ * **Example** (Hold a list and a group of fields to their element and field types)
+ *
+ * ```ts import.meta.vitest name="Hold a list and a group of fields to their element and field types"
+ * import { DoubleType } from "../DataType/index.ts"
+ * import { StructFieldApiName } from "../Identifier/index.ts"
+ * import { ArrayType, StructFieldType, StructType } from "./index.ts"
+ * import { isValueOf } from "./index.ts"
+ *
+ * const lengths = ArrayType.make({ elementType: DoubleType.make({}) })
+ * const box = StructType.make({
+ *   fields: [StructFieldType.make({ apiName: StructFieldApiName.make("length"), dataType: DoubleType.make({}) })]
+ * })
+ * const verdicts = [isValueOf(lengths)([1, 2]), isValueOf(lengths)([null, 1]), isValueOf(box)({ length: "long" })]
+ * verdicts // => [true, false, false]
+ * ```
+ *
+ * @category guards
+ * @since 0.0.0
+ */
+export const isValueOf = (type: PropertyType): P.Predicate<unknown> =>
+  PropertyType.matchOrElse(
+    type,
+    {
+      Array: ({ elementType }): P.Predicate<unknown> => {
+        const element = isValueOf(elementType)
+        return (input) => isValue.Array(input) && A.every(input, element)
+      },
+      Struct:
+        ({ fields }): P.Predicate<unknown> =>
+        (input) =>
+          isValue.Struct(input) && A.every(fields, (field) => fieldConforms(field, input[field.apiName]))
+    },
+    (leaf): P.Predicate<unknown> => isValue[leaf.type]
+  )

@@ -109,7 +109,8 @@ export const Header = <Row,>(props: HeaderProps<Row>) => (
   </TableHeader>
 )
 
-// A cell's classes: numbers on the right in figures that line up, the title in semibold, a refused value tinted red.
+// A cell's classes: numbers on the right in figures that line up, the title in semibold, a refused value or a missing
+// required one tinted red.
 const cellClass = (numeric: boolean, title: boolean, refused: boolean): string =>
   pipe(
     [
@@ -124,6 +125,7 @@ const cellClass = (numeric: boolean, title: boolean, refused: boolean): string =
 const drawnCell = (drawn: Drawn): React.ReactNode =>
   Drawn.$match(drawn, {
     Blank: () => <Cell.Blank />,
+    Missing: () => <Cell.Missing />,
     Shown: ({ element }) => element,
     Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />
   })
@@ -152,7 +154,7 @@ export const Row = <Row,>(props: RowProps<Row>) => (
       const className = cellClass(
         alignsRight(column.property.definition.dataType),
         column.property.name === props.table.metadata.objectType.titleProperty,
-        Drawn.$is("Mismatch")(drawn)
+        Drawn.$is("Mismatch")(drawn) || Drawn.$is("Missing")(drawn)
       )
       return (
         <TableCell key={column.property.name} {...(Str.isNonEmpty(className) ? { className } : {})}>

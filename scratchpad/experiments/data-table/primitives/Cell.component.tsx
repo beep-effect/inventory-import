@@ -85,6 +85,9 @@ const MoneyCell = (props: CellProps<UnitCost>) => formatMoney(props.value)
 
 const BlankCell = () => <NotSet />
 
+// A required value that is missing: the reason, in ink, on the red-tinted cell the row draws.
+const MissingCell = () => cellWords.missing
+
 /**
  * What the mismatch cell takes: what the column expected.
  *
@@ -108,6 +111,7 @@ export {
   DecimalCell as Decimal,
   FieldsCell as Fields,
   MismatchCell as Mismatch,
+  MissingCell as Missing,
   MoneyCell as Money,
   NumberCell as Number,
   TagCell as Tag,

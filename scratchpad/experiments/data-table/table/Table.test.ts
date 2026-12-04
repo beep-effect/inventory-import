@@ -3,9 +3,11 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type { ReactElement } from "react"
+
+import type * as React from "react"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -16,15 +18,16 @@ import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { receivedDayType, unitCostType } from "../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "./CellValue.ts"
-import type { CellProps, Drawn } from "./Kit.ts"
+import type { CellProps, Drawn, Entry } from "./Kit.ts"
 import { Kit } from "./Kit.ts"
 import { Metadata } from "./Metadata.ts"
 import { filterInputsFor } from "./Offers.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { Table } from "./Table.ts"
+import type { Sku } from "./Table.fixture.ts"
 import { catalogKit, CentsType, ItemRow, Money, SkuType, Text, testFloor } from "./Table.fixture.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
-import { ValueType } from "./ValueType.ts"
+import { ValueType, ValueTypes } from "./ValueType.ts"
 
 // -----------------------------------------------------------------------------
 // What a test reads of a drawn cell
@@ -37,13 +40,17 @@ const refusals = <A>(
 ): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
   O.getOrElse(Result.getFailure(result), (): ReadonlyArray<UntypedField> => [])
 
-const shown = (drawn: Drawn): O.Option<ReactElement> => (drawn._tag === "Shown" ? O.some(drawn.element) : O.none())
+const shown = (drawn: Drawn): O.Option<React.ReactElement> => (drawn._tag === "Shown" ? O.some(drawn.element) : O.none())
 
 /** The value a drawn cell received, read from its element's props. */
 const received = (drawn: Drawn): O.Option<unknown> =>
   O.flatMap(shown(drawn), (element) =>
     P.hasProperty(element.props, "value") ? O.some(element.props.value) : O.none()
   )
+
+/** The row an override's cell received, read from its element's props. */
+const receivedRow = (drawn: Drawn): O.Option<unknown> =>
+  O.flatMap(shown(drawn), (element) => (P.hasProperty(element.props, "row") ? O.some(element.props.row) : O.none()))
 
 /** The component a drawn cell's element will render. */
 const cellOf = (drawn: Drawn): O.Option<unknown> => O.map(shown(drawn), (element) => element.type)
@@ -111,13 +118,20 @@ describe("resolution, most specific first", () => {
     expect([unitCost.filters, unitCost.metrics, unitCost.groupings]).toEqual([["Range"], ["Sum", "Avg"], []])
   })
 
-  it("draws an override's cell with the present value, relabelled, its offers removed", () => {
+  it("draws an override's cell with the present value and the row, relabelled, its offers removed", () => {
     const quantity = columnOf(items.columns, "quantityOnHand")
     expect(quantity.from).toEqual({ cell: "Property", offers: "Property" })
     expect(quantity.label).toBe("On hand")
     expect(cellOf(quantity.draw(row))).toEqual(O.some(onHand))
     expect(received(quantity.draw(row))).toEqual(O.some(12))
+    expect(receivedRow(quantity.draw(row))).toEqual(O.some(row))
     expect(quantity.metrics).toEqual(["Sum", "Min", "Max"])
+  })
+
+  it("names exactly the row's fields less the ones left out, so every property reads a field the row has", () => {
+    const fields = A.filter(R.keys(ItemRow.fields), (name) => name !== "stocking")
+    expect(R.keys(itemMetadata.properties)).toEqual(fields)
+    expect(A.map(itemMetadata.ordered, (reader) => reader.name)).toEqual(fields)
   })
 
   it("draws an absent optional key and an absent Option as Blank", () => {
@@ -181,6 +195,41 @@ describe("a run-time table", () => {
     expect(columnOf(preview.columns, "sku").draw({ sku: "abc" })).toEqual({ _tag: "Mismatch", expected: skuIdentity })
   })
 
+  it("draws an absent required value as Missing, and an absent optional one as Blank", () => {
+    expect(columnOf(preview.columns, "sku").draw({})).toEqual({ _tag: "Missing" })
+    expect(columnOf(preview.columns, "sku").draw({ sku: null })).toEqual({ _tag: "Missing" })
+    expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual({ _tag: "Blank" })
+  })
+
+  it("holds an override's value to the column's data type before its cell receives it", () => {
+    const counted = preview.column("quantity", { cell: () => "counted" })
+    expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual({ _tag: "Mismatch", expected: "Integer" })
+    expect(O.isSome(cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 })))).toBe(true)
+  })
+
+  it("says a name the metadata lacks, and makes no column of it", () => {
+    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku", "quantty")
+    expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
+    expect(table.problems).toEqual([{ _tag: "NotAProperty", name: "quantty" }])
+  })
+
+  it("says a name given twice, keeping the first, when the checker could not count the names", () => {
+    // The checker refuses a repeat, and a list it cannot count; this cast stands in for names it never saw.
+    const twice = ["sku", "sku"] as unknown as readonly ["sku"]
+    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns(...twice)
+    expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
+    expect(table.problems).toEqual([{ _tag: "NamedTwice", name: "sku" }])
+  })
+
+  it("says an override of a name the table does not show, and changes nothing", () => {
+    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku")
+    // The checker refuses this name (Table.types.ts, F8); the cast stands in for a name it never saw.
+    const column = table.column as (name: string, override: { readonly label: string }) => typeof table
+    const overridden = column("quantity", { label: "Quantity!" })
+    expect(A.map(overridden.columns, (column) => column.label)).toEqual(["SKU"])
+    expect(overridden.problems).toEqual([{ _tag: "NotAColumn", name: "quantity" }])
+  })
+
   it("reads a raw value by its data type, or None", () => {
     expect(cellValue(quantity, "12 pcs")).toEqual(O.none())
     expect(cellValue(quantity, 12)).toEqual(O.some({ _tag: "Integer", value: 12 }))
@@ -193,6 +242,52 @@ describe("a run-time table", () => {
 // -----------------------------------------------------------------------------
 
 describe("what only the run time refuses", () => {
+  it("F1: drops an entry's offers outside its data type's policy row, and lists them as a kit problem", () => {
+    // The checker refuses this entry (Table.types.ts, F1b); the cast stands in for one built where it cannot see.
+    const smuggled = {
+      cell: Text,
+      filters: ["Range", "Contains", "Facet"],
+      metrics: ["Sum", "ExactDistinct"],
+      groupings: ["Exact"]
+    } as unknown as Entry<Sku, "String">
+    const kit = Kit.byValueType(testFloor, [Kit.valueType(SkuType, smuggled)])
+    expect(kit.problems).toEqual([
+      { _tag: "OffersOutsidePolicy", identity: SkuType.identity, dataType: "String", offers: ["Contains", "Sum"] }
+    ])
+    const metadata = succeeded(
+      Metadata.fromSchema(ItemRow, kit.valueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] })
+    )
+    const sku = columnOf(Table.of(metadata, kit).columns("sku").columns, "sku")
+    expect([sku.filters, sku.metrics, sku.groupings]).toEqual([["Range", "Facet"], ["ExactDistinct"], ["Exact"]])
+  })
+
+  describe("F10: a list or a group of fields held to its own type all the way down", () => {
+    const Listed = S.Struct({
+      id: S.String,
+      tags: S.Array(S.Finite),
+      box: S.Struct({ length: S.Finite, width: S.optionalKey(S.Finite) })
+    })
+    const listed = succeeded(Metadata.fromSchema(Listed, ValueTypes.empty, { primaryKey: "id", titleProperty: "id" }))
+    const table = Table.fromMetadata(listed.objectType, testFloor)
+    const tags = columnOf(table.columns, "tags")
+    const box = columnOf(table.columns, "box")
+
+    it("draws a list of its elements, and a group of its fields", () => {
+      expect(tags.draw({ tags: [1, 2] })._tag).toBe("Shown")
+      expect(box.draw({ box: { length: 2 } })._tag).toBe("Shown")
+    })
+
+    it("draws a list holding a wrong element as a Mismatch, never as a count", () => {
+      expect(tags.draw({ tags: [null, 1] })).toEqual({ _tag: "Mismatch", expected: "Array" })
+      expect(tags.draw({ tags: ["x", { a: 1 }] })).toEqual({ _tag: "Mismatch", expected: "Array" })
+    })
+
+    it("draws a group holding a wrong field, or missing a required one, as a Mismatch", () => {
+      expect(box.draw({ box: { length: "not a number", width: null } })).toEqual({ _tag: "Mismatch", expected: "Struct" })
+      expect(box.draw({ box: { width: 2 } })).toEqual({ _tag: "Mismatch", expected: "Struct" })
+    })
+  })
+
   // V6: a number schema carrying the SKU's identifier compiles, since an identifier is not in a schema's type.
   const FakeSku = S.Int.annotate({ identifier: skuIdentity })
   const withFake = Kit.byValueType(catalogKit, [
@@ -286,6 +381,35 @@ describe("the catalog's kit", () => {
       ["tags", "Tags", "DataType"]
     ])
     expect(A.flatMap(table.columns, (column) => column.problems)).toEqual([])
+  })
+})
+
+describe("F18: a value inside a list or a group of fields", () => {
+  const Cost = (props: CellProps<UnitCost>) => BigDecimal.format(props.value)
+  const kit = Kit.byValueType(testFloor, [
+    Kit.valueType(unitCostType, { cell: Cost, filters: ["Range"], metrics: ["Sum"], groupings: [] }),
+    Kit.valueType(receivedDayType)
+  ])
+  const metadata = succeeded(
+    Metadata.fromSchema(StoredItem, kit.valueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] })
+  )
+
+  it("keeps a nested value type's identity in the metadata: a vendor's unit cost is still a unit cost", () => {
+    const vendors = metadata.properties.vendors.definition.dataType
+    const element = vendors.type === "Array" ? O.some(vendors.elementType) : O.none()
+    const unitCost = O.flatMap(element, (type) =>
+      type.type === "Struct" ? A.findFirst(type.fields, (field) => field.apiName === "unitCost") : O.none()
+    )
+    expect(O.flatMap(unitCost, (field) => field.valueTypeApiName)).toEqual(unitCostType.identity)
+  })
+
+  it("says a column whose nested values the floor cannot draw as their own, and none for one it can", () => {
+    const table = Table.of(metadata, kit).columns("vendors", "tags", "dimensions")
+    expect(A.map(table.columns, (column) => [column.property.name, column.problems])).toEqual([
+      ["vendors", [{ _tag: "NestedNotDrawn", path: ["vendors", "[]"] }]],
+      ["tags", []],
+      ["dimensions", []]
+    ])
   })
 })
 

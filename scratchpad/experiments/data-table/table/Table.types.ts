@@ -2,13 +2,14 @@
  * What the compiler refuses: the judged sketch's usage and its three judges' attacks, on the real modules. Never run;
  * `bun run beep scratch check` type-checks it, and an `@ts-expect-error` whose error is gone fails that check (TS2578).
  *
- * 37 load-bearing `@ts-expect-error` lines: 29 attacks (V = soundness on values, T = on types, E = on effect, A = a
- * screen author, R = reach) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
+ * 43 load-bearing `@ts-expect-error` lines: 35 attacks (V = soundness on values, T = on types, E = on effect, A = a
+ * screen author, R = reach, F = a reviewer's finding) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
  * left open and what refuses it at run time (`Table.test.ts`). A line marked HOLDS is a control that compiles.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
+import type * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -30,7 +31,7 @@ import { Drawn, Kit } from "./Kit.ts"
 import type { DynamicRow } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
 import { Table } from "./Table.ts"
-import type { Cents } from "./Table.fixture.ts"
+import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
 import {
   catalogKit,
   CentsType,
@@ -50,6 +51,10 @@ declare const kit: Kit
 declare const wide: Entry<unknown, PropertyTypeKind>
 declare const intEntry: Entry<number, "Integer">
 declare const previewType: ObjectType
+declare const skuOnly: Metadata<{ readonly sku: SkuValue }>
+declare const someKind: "String" | "Date"
+declare const tableOfSku: Table<ItemRow, readonly ["sku"]>
+declare const namesAsList: A.NonEmptyReadonlyArray<"sku" | "name">
 
 /**
  * The attacks, each under its probe's name. Returns every value so none is an unused local, whose own error would
@@ -136,9 +141,10 @@ export const attacks = () => {
 
   // --- Cross-row metadata ------------------------------------------------------------------------------------------
 
-  const Narrow = S.Struct({ sku: S.Finite })
-  // @ts-expect-error V1/T1/E1: one row's metadata is never another row's (Property.get takes Row: invariant)
-  const v1: Metadata<typeof Narrow.Type> = metadata
+  // @ts-expect-error V1/T1/E1: one row's metadata is never another row's, even one whose fields it has (invariant)
+  const v1: Metadata<{ readonly sku: SkuValue }> = metadata
+  // @ts-expect-error V1b: nor the other way round, a row of fewer fields standing in for a wider one
+  const v1b: Metadata<ItemRow> = skuOnly
 
   // --- Optional keys -----------------------------------------------------------------------------------------------
 
@@ -178,6 +184,14 @@ export const attacks = () => {
 
   // @ts-expect-error A5: a SKU cannot rest on Integer
   const a5 = ValueType.of(Sku, { dataType: "Integer" })
+
+  // @ts-expect-error F1a: a value type rests on one data type, never a union of two
+  const f1a = ValueType.of(Sku, { dataType: someKind })
+
+  // F1b: a value type may be upcast to a wider data type (its fields are read-only, so the checker allows it)...
+  const widened: ValueType<SkuValue, PropertyTypeKind> = SkuType
+  // @ts-expect-error F1b: ...but no entry can be given to it, so its offers are never bounded by every policy row
+  const f1b = Kit.valueType(widened, { cell: Text, filters: ["Range", "Contains"], metrics: ["Sum"], groupings: [] })
 
   // OPEN V6/T4/E4: a number schema carrying the SKU's identifier compiles, since an identifier is not in a schema's
   // type. At run time it cannot take over the SKU column: the kit keeps the first value type of an identity and lists
@@ -283,6 +297,12 @@ export const attacks = () => {
   // @ts-expect-error V16/T14: a table with no columns (usage's noColumns)
   const v16 = Table.of(metadata, kit).columns()
 
+  // @ts-expect-error F4: names spread from a list the checker cannot count, whose repeats it cannot see
+  const f4 = Table.of(metadata, kit).columns(...namesAsList)
+
+  // @ts-expect-error F8: a table of some columns never stands in for a table of others, whose override would miss
+  const f8: Table<ItemRow, readonly ["name"]> = tableOfSku
+
   // @ts-expect-error A3: an override whose cell takes text, on a column of cents (usage's wrongOverride)
   const a3 = Table.of(metadata, kit).columns("unitCost").column("unitCost", { cell: Text })
 
@@ -352,6 +372,7 @@ export const attacks = () => {
     omittedKey,
     notARow,
     v1,
+    v1b,
     v2,
     v2b,
     v3,
@@ -361,6 +382,9 @@ export const attacks = () => {
     v12,
     v5,
     a5,
+    f1a,
+    widened,
+    f1b,
     v6,
     v7,
     v9,
@@ -381,6 +405,8 @@ export const attacks = () => {
     a1,
     v15,
     v16,
+    f4,
+    f8,
     a3,
     t8,
     t12,
