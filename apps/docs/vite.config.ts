@@ -77,10 +77,9 @@ const emitReference = (origin: string): Plugin => ({
           emit({ fileName: `${Str.slice(1)(page.path)}index.md`, source: markdownOf({ page, hrefs: reference.hrefs }) })
         )
       },
-      Effect.scoped,
-      Effect.provide(NodeFileSystem.layer)
+      Effect.scoped
     )
-    return Effect.runPromise(render())
+    return Effect.runPromise(render().pipe(Effect.provide(NodeFileSystem.layer)))
   }
 })
 
