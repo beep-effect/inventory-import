@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: slice 2 of the experiment, "Asked" (TableQuery, TableView and the interpreter's filter and ordering; sorting on several columns, a filter from a column's menu, chips joined by and/or, the search box); the brief stays a draft until the five slices are done.
+next: the answers on the rules slice 2 built as provisional (how chips join, what "is not" does with a blank, what the search reads, how a code sorts), then slice 3, "Counted" (facet lists with the rows the other filters leave, and the coverage row); the brief stays a draft until the five slices are done.
 ---
 
 # Data table
@@ -123,3 +123,9 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   draw on the scratch screen (155 and 25 rows). Three reviewers' findings fixed; a seventh round answered.
 - 2026-12-04: slice 1 published as pull request 1047, migrated to the redesigned identity composer after the
   rebase. An eighth round answered for slice 2: blanks sort last, text in the person's language.
+- 2026-12-04: slice 2, "Asked", built: the port gained three text leaves and an ordering policy; a table query
+  (the port's tree, its orderings and a search text) is run over held rows by an interpreter of our own, held to
+  the port's policy and refused with every reason. A toolbar, a column's menu, a filter popup, chips and a sort
+  menu drive it. A hand-computed oracle of 22 queries on the messy sample agrees on screen. A table view is left
+  to slices 4 and 5, where each of its fields is first used. Thirteen rules are built as provisional and wait for
+  his answers.
