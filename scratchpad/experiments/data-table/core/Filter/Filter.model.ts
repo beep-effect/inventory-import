@@ -287,6 +287,126 @@ export declare namespace Contains {
   }
 }
 
+/**
+ * Matches objects whose text property contains a value, ignoring case and accents.
+ *
+ * **Details**
+ *
+ * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
+ * language. Only a text property admits it.
+ *
+ * @category models
+ */
+export class ContainsText extends S.Opaque<ContainsText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("ContainsText"),
+    property: PropertySelector,
+    value: ScalarValue.annotateKey({ description: "Text the property is matched against." })
+  }).pipe(
+    $I.annotate("ContainsText", {
+      description: "Matches objects whose text property contains a value, ignoring case and accents."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link ContainsText}.
+ *
+ * @category type-level
+ */
+export declare namespace ContainsText {
+  /**
+   * Encoded form of {@link ContainsText}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "ContainsText"
+    readonly property: PropertySelector.Encoded
+    readonly value: ScalarValue.Encoded
+  }
+}
+
+/**
+ * Matches objects whose text property starts with a value, ignoring case and accents.
+ *
+ * **Details**
+ *
+ * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
+ * language. Only a text property admits it.
+ *
+ * @category models
+ */
+export class StartsWith extends S.Opaque<StartsWith, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("StartsWith"),
+    property: PropertySelector,
+    value: ScalarValue.annotateKey({ description: "Text the property is matched against." })
+  }).pipe(
+    $I.annotate("StartsWith", {
+      description: "Matches objects whose text property starts with a value, ignoring case and accents."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link StartsWith}.
+ *
+ * @category type-level
+ */
+export declare namespace StartsWith {
+  /**
+   * Encoded form of {@link StartsWith}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "StartsWith"
+    readonly property: PropertySelector.Encoded
+    readonly value: ScalarValue.Encoded
+  }
+}
+
+/**
+ * Matches objects whose text property ends with a value, ignoring case and accents.
+ *
+ * **Details**
+ *
+ * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
+ * language. Only a text property admits it.
+ *
+ * @category models
+ */
+export class EndsWith extends S.Opaque<EndsWith, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("EndsWith"),
+    property: PropertySelector,
+    value: ScalarValue.annotateKey({ description: "Text the property is matched against." })
+  }).pipe(
+    $I.annotate("EndsWith", {
+      description: "Matches objects whose text property ends with a value, ignoring case and accents."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link EndsWith}.
+ *
+ * @category type-level
+ */
+export declare namespace EndsWith {
+  /**
+   * Encoded form of {@link EndsWith}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "EndsWith"
+    readonly property: PropertySelector.Encoded
+    readonly value: ScalarValue.Encoded
+  }
+}
+
 const suspendedObjectFilter = S.suspend((): S.Codec<ObjectFilter, ObjectFilter.Encoded> => ObjectFilter)
 
 /**
@@ -393,7 +513,22 @@ export declare namespace Not {
 // The filter unions
 // -----------------------------------------------------------------------------
 
-const ObjectFilterKind = LiteralKit(["Lt", "Gt", "Lte", "Gte", "Eq", "In", "IsNull", "Contains", "And", "Or", "Not"])
+const ObjectFilterKind = LiteralKit([
+  "Lt",
+  "Gt",
+  "Lte",
+  "Gte",
+  "Eq",
+  "In",
+  "IsNull",
+  "Contains",
+  "ContainsText",
+  "StartsWith",
+  "EndsWith",
+  "And",
+  "Or",
+  "Not"
+])
 
 const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
 
@@ -411,14 +546,26 @@ const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
  * const older = GreaterThan.make({ property: PropertyByName.make({ apiName: PropertyApiName.make("age") }), value: 21 })
  * const isLeaf = S.is(PropertyFilter)
  * const facts = [isLeaf(older), isLeaf(And.make({ filters: [older] })), older.property.type, PropertyFilter.discriminants.length]
- * facts // => [true, false, "Property", 8]
+ * facts // => [true, false, "Property", 11]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
 export const PropertyFilter = PropertyFilterKind.mapMembers(() =>
-  Tuple.make(LessThan, GreaterThan, LessThanOrEqual, GreaterThanOrEqual, Equals, OneOf, IsNull, Contains)
+  Tuple.make(
+    LessThan,
+    GreaterThan,
+    LessThanOrEqual,
+    GreaterThanOrEqual,
+    Equals,
+    OneOf,
+    IsNull,
+    Contains,
+    ContainsText,
+    StartsWith,
+    EndsWith
+  )
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("PropertyFilter", {
@@ -456,6 +603,9 @@ export declare namespace PropertyFilter {
     | OneOf.Encoded
     | IsNull.Encoded
     | Contains.Encoded
+    | ContainsText.Encoded
+    | StartsWith.Encoded
+    | EndsWith.Encoded
 }
 
 /**
@@ -465,7 +615,22 @@ export declare namespace PropertyFilter {
  * @since 0.0.0
  */
 export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
-  Tuple.make(LessThan, GreaterThan, LessThanOrEqual, GreaterThanOrEqual, Equals, OneOf, IsNull, Contains, And, Or, Not)
+  Tuple.make(
+    LessThan,
+    GreaterThan,
+    LessThanOrEqual,
+    GreaterThanOrEqual,
+    Equals,
+    OneOf,
+    IsNull,
+    Contains,
+    ContainsText,
+    StartsWith,
+    EndsWith,
+    And,
+    Or,
+    Not
+  )
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("ObjectFilter", {

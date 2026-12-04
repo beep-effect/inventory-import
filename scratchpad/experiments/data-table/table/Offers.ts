@@ -14,14 +14,20 @@ import type { OperatorOf, PropertyOperator } from "../core/Filter/Filter.policy.
 import { allowedOperators } from "../core/Filter/Filter.policy.ts"
 import { $I } from "../internal/identity.ts"
 
-// The text input (ContainsText, StartsWith, EndsWith) is not here: its three leaves come with the filter, in the
-// port's Filter model, in the slice that builds filtering.
 /**
  * A control that writes filter leaves for one column.
  *
  * @category models
  */
-export const FilterInput = LiteralKit(["Facet", "Range", "DateRange", "Toggle", "Blank", "Contains"]).pipe(
+export const FilterInput = LiteralKit([
+  "Facet",
+  "Range",
+  "DateRange",
+  "Toggle",
+  "Blank",
+  "Contains",
+  "Text"
+]).pipe(
   $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
 )
 
@@ -57,7 +63,8 @@ export const inputOperators = {
   DateRange: ["Gte", "Lte"],
   Toggle: ["Eq"],
   Blank: ["IsNull"],
-  Contains: ["Contains"]
+  Contains: ["Contains"],
+  Text: ["ContainsText", "StartsWith", "EndsWith"]
 } as const satisfies { readonly [I in FilterInput]: A.NonEmptyReadonlyArray<PropertyOperator> }
 
 /**
@@ -77,8 +84,8 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * ```ts import.meta.vitest name="List the inputs of two data types"
  * import { filterInputsFor } from "./Offers.ts"
  *
- * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array")]
- * inputs // => [["Facet", "Toggle", "Blank"], ["Blank", "Contains"]]
+ * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("String")]
+ * inputs // => [["Facet", "Toggle", "Blank"], ["Blank", "Contains"], ["Facet", "Range", "Blank", "Text"]]
  * ```
  *
  * @category policies
