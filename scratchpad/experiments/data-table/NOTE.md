@@ -419,7 +419,9 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - A column's own format (`Override.format`): Qty on hand and Reorder point are a custom unit read from the row's UoM,
   and their hand-written cells are gone. "3,911 BX" is checked row by row against the old cell's text, on both samples.
 - Format choices (`table/FormatChoice.ts`, `FormatChoice.rules.ts`): each rule a column's type admits, with the
-  parameters its table declares (PROVISIONAL PF2). Items declares Unit cost in USD and the quantities in their UoM;
+  parameters its table declares (PROVISIONAL PF2). A blank sibling gives no text, so the rule prints the value alone,
+  and an instant's fixed zone falls back to the reader's (PROVISIONAL PF1, `siblingText` in
+  `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in USD and the quantities in their UoM;
   Every type declares one of each parametric rule, so every number format, every preset and a yes or no's words are
   reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
   `format=<column>.<id>` only where it differs from the opened view, and refuses a column or an id it does not know.
@@ -434,7 +436,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   Percent 245,500%, Per mille 2,455,000‰, Basis points 24,550,000 bp, With its unit 2,455 BX. Thousands: row 1 reads
   2.5K and the address `?format=quantityOnHand.Number.Scale.Thousands`; a reload keeps it; Default gives 2,455 BX
   back and the key goes.
-- Unit cost > Currency, short (USD): $27, $24, $312, $3.4. Currency (USD) keeps $3.3756 and $18.2055 whole. First
+- Unit cost > Currency, short (USD): $27, $24, $312, $3.4. Currency (USD) keeps $3.3756 and $18.2055 whole (since the
+  third review Default is that reading and Currency (USD) is not listed beside it). First
   received > Date: "Wed, Sep 11, 2024". An address naming no column or a format its column lacks is refused above
   the table with why.
 - Every type: String, Array and Struct have no Format entry; each other column lists its choices; Timestamp > "Time, in
@@ -662,7 +665,8 @@ the next part keeps the order.
   items", "0 KG", "0 L", "0 M". `?total=quantityOnHand.ExactDistinct&group=quantityOnHand`: "Distinct 130", 130 groups.
 - Every type: Float Sum "763.4", Float Median "21.45", Double Median "2.714286"; the Array menu lists None, Count,
   Filled, Distinct. Date > Format lists "Relative to today, within a day". Float > Format lists fifteen choices, each
-  parameter one included (its first value is 0, so each preview reads 0).
+  parameter one included (its first value is 0, so each preview reads 0); since the third review fourteen, Number being
+  what Default writes.
 - First row's cells: hover titles "components", "BX", "$26.99", "2,455 BX", "Yes", as Today's tab carries them; SKU
   and a "Not set" carry none on either tab.
 
@@ -745,7 +749,8 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   are the value alone, on one line.
 - A Timestamp's Format menu lists "<format>, in <zone>" only for a format the zone changes (`readsTheZone`): ISO 8601
   prints the instant in UTC whatever the zone, so it is listed once. A test reads every choice of every Every type
-  column over every row of the fixture and one at the moment it runs, and finds no two that read the same.
+  column over every row of the fixture and one at the moment it runs, and finds no two that read the same (since the
+  third review it reads Default too, and the Items table over the messy sample).
 - A day cell (First received, Discontinued) sets no hover title and lines its figures up, as today's Items day cells;
   the Name cell says its title on hover once.
 
@@ -776,3 +781,72 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   point, First received, Discontinued or Vendors line), as the Items page's cards.
 - Not seen on screen: the Group stand-in (it shows only while the menu's code loads), the calendar on a column of
   instants (no table puts one there), and the light theme at 390x844.
+
+## The third review's fixes
+
+### What changed
+
+- A kit entry may say the format rule its cell writes (`Entry.writes` in `table/Kit.ts`): the floor's number cells
+  write Number (every digit, thousands separators), its instant cell Date and time, short, in the reader's zone (today's
+  `when`), and the catalog's money cell Currency in US dollars with every decimal (`kit/ExperimentKit.data.ts`). A
+  column's `writes` is its own format, else that rule where no override's cell draws it (`table/Resolve.ts`), and its
+  Format menu leaves out a choice of that rule (`catalogued` in `table/Table.ts`). So Unit cost no longer lists
+  "Currency (USD)" beside Default (both read "$26.99" in all 155 rows), Every type's seven number columns no longer
+  list Number, and its Timestamp no longer lists "Date and time, short" (its Asia/Tokyo variant stays). Qty on hand and
+  Reorder point keep Number: their Default carries the unit.
+- The test that reads every choice now reads Default too, on Every type and on the Items table over the messy sample,
+  each with one more row received, discontinued and added at the moment it runs (`table/FormatChoice.matrix.test.ts`).
+  What it holds: no two entries of a menu read the same for every value a column can hold. It does not hold for the
+  Items data alone: no day there is within a day of today, so "Relative to today, within a day" reads as Date on First
+  received and Discontinued, and as Date and time on Added, in all 155 rows.
+- "Relative to today, within a day" is listed whatever the column holds and comes last among the presets on a day and
+  an instant alike, before the patterns (PROVISIONAL PF3, `relativeLast` in `table/FormatChoice.rules.ts`). Its preview
+  still shows that it falls back to the date.
+- The calendar's days on a column of instants are tested against the filter menu's own row (`rowFrom`, `queryOfRows`)
+  on Every type's instant, and against the rows whose local day the platform's clock puts there
+  (`table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
+  or transparent not read, instead of class names. Today's columns moved to `reference/TodaysColumns.data.tsx`, where a
+  test holds that Added sorts by time (Jan 2 before Jan 10) and that a card leaves off exactly what Derived draws as
+  blank, row by row. The other four fixes of the second review (the Today's header's count, its skeleton and failed
+  read, the filter menu's value box keyed by field and operator, its one-value list controlled) have no test: they were
+  seen on screen.
+- Every effectful test runs `Effect.fnUntraced`, never `Effect.gen` inside an arrow. The IsoDate bridge and
+  `Kit.byValueType` point to PROVISIONAL P1 and P4 ("this rests on ...") instead of opening as the rule.
+
+### Provisional readings of this pass
+
+- PF1, a blank sibling (`siblingText`, `core/ValueFormat/ValueFormat.behavior.ts`): the value printed alone, an
+  instant's fixed zone falling back to the reader's. Asked.
+- PF3, the relative choice (`relativeLast`, `table/FormatChoice.rules.ts`): listed always, last among the presets.
+  Asked.
+
+### Kept as they are
+
+- Reset filters leaves the focus where the browser puts it, as today's `onFiltersReset` in
+  `packages/foundation/ui-system/ui/src/components/data-table/data-table-filter-menu.tsx` moves none (rework rule 1,
+  today's wins; CodeRabbit #5).
+- The View menu's search matches a column's id, not its label ("on hand" does not find Qty on hand), as today's
+  `data-table-view-options.tsx` gives each item `value={column.id}` and no keywords (rework rule 1; CodeRabbit #8).
+- Today's tab's header counts the rows the reference table holds, not the rows its own search or quick filters leave:
+  `ListTable` (`@inventory/ui/ListTable.component`) gives the page no count of the rows it shows, and nothing under
+  `packages/` is edited. Typing "sanding" in its search leaves "155 items" above 5 rows. A known difference of the
+  reference tab.
+- On Every type at 1440 the end-pinned Blanks column still covers the last 12 px of Decimal at rest (Decimal ends at
+  x=1327, Blanks starts at 1315; the region scrolls 1998 px in 1366). Today's held cell sets no border or shadow
+  (`getCellClassName` in today's `data-table.tsx`), and rework rule 1 keeps its classes exactly.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-fix3-*`)
+
+- Derived, Unit cost > Format: Default $26.99, Number 26.99, Thousands 0.027K, Millions, Billions, Percent 2,699%, Per
+  mille, Basis points, Currency, short (USD) $27; no "Currency (USD)".
+- First received > Format: Default 2024-09-11, Date, Month and year, Relative to today, within a day (last, reading Wed,
+  Sep 11, 2024). Added > Format: Default, Date, Month and year, Date and time, Date and time, short, Time, ISO 8601,
+  then Relative to today, within a day (last; it was second before).
+- Every type, Integer > Format: Default -900, then Thousands -0.9K and the rest; no Number. Timestamp > Format: Default
+  Dec 31, 2023, 6:30 PM, then Date, Date in Asia/Tokyo, ..., "Date and time, short, in Asia/Tokyo" with no plain
+  "Date and time, short", ISO 8601, the two relative choices, then the two patterns.
+- Today's tab after the move of its columns: the same fifteen headings and first row as before ("Fiberglass Crate",
+  "XRR-0266", ..., "Dec 31, 2025 · Sample import").
+- Today's tab, "sanding" typed in its search: 5 rows, the header still "155 items" (kept, above).
+- Not seen: the dark theme and 390 wide; no colour or layout changed.
+

@@ -122,7 +122,7 @@ Build 2 step A (derived properties and formats), seen at 1440x900 and 390x844 on
 | A3 | Qty on hand and Reorder point with their unit | Same | Now a format that reads the row's UoM, not a hand-written cell. Checked row by row against the old cell's text on both samples. Seen: "2,455 BX". |
 | A4 | A column's Format in the heading menu | Same, plus | An addition: after Asc, Desc and Hide, Default and each choice beside the column's first value drawn in it. Seen on Qty on hand, Unit cost, First received and every Every type column. Plain headings (Active, Lot tracked, Tags, Discontinued, Dimensions, Vendors) have none, as asked (PH1). After the review a choice whose rule is the column's own is not listed beside Default (Qty on hand no longer lists "With its unit"), and Millions and Billions never read a non-zero value as 0 ("0.0025M"). Seen. |
 | A5 | The chosen format kept | Same, plus | An addition: `format=<column>.<id>` in the address, written only when it differs from the opened view. A reload keeps it, and Default removes the key. Seen. |
-| A6 | Money never rounded | Same | Currency (USD) keeps $3.3756 whole. Seen. "Currency, short" rounds by what it is. |
+| A6 | Money never rounded | Same | Currency (USD) keeps $3.3756 whole. Seen. "Currency, short" rounds by what it is. Since the third review Default is that reading and Currency (USD) is not listed beside it (T1). |
 
 ## Rows build 2 step B adds or changes
 
@@ -189,3 +189,15 @@ Seen at 1440x900 light and dark and 390x844 dark on 2026-12-04.
 | S3 | Day cells' hover | Same | First received and Discontinued set no title and line their figures up, as today's Items; Name carries one title. Seen. |
 | S4 | The slider's boxes | Same | An end the column cannot hold (21.5 on Qty on hand) marks the box and keeps the range set. Seen. |
 | S5 | The held Blanks column on Every type | Same | At rest it covers the end of the Decimal values: today's sticky behaviour, so nothing changed. |
+
+## Rows the third review's fixes change
+
+Seen at 1440x900 light on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| T1 | No Format choice reads as Default | Same, plus | A choice of the rule a column's cell already writes is not listed: Unit cost has no "Currency (USD)", Every type's numbers no "Number", its Timestamp no plain "Date and time, short". Held by a test that reads Default and every choice over Every type and over the messy sample, each with one row at the moment it runs. Seen. |
+| T2 | Two choices that read the same | Same, plus | No two entries of a menu read the same for every value a column can hold. Over the Items data alone, "Relative to today, within a day" reads as Date (First received, Discontinued) and as Date and time (Added) in all 155 rows: no day there is within a day of today. Whether to list it then is asked (PROVISIONAL PF3); it is listed, last among the presets on a day and an instant alike. Seen. |
+| T3 | Reset filters and the View search | Same | Reset leaves the focus where the browser puts it, and View's search matches the column id, as today's components do. Kept. |
+| T4 | Today's tab header | Changed | Counts the rows the reference table holds, not what its own search leaves ("155 items" above 5 rows for "sanding"): `ListTable` gives no shown count. A difference of the reference tab only. Seen. |
+
