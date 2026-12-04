@@ -118,7 +118,7 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
 export const DataTable = (props: DataTableProps) => (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
-    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&>[data-slot=table-container]]:overflow-visible"
+    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
       style={scrollPadding(props.columns)}
     >
       <Table
@@ -277,7 +277,8 @@ export interface DataTableFootCellProps {
  */
 export const DataTableFootCell = (props: DataTableFootCellProps) => (
   <TableCell
-    className={cn(placeClass(props.column), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
+    className={cn(placeClass(props.column), "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
   >
     {props.children}

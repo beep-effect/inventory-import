@@ -603,6 +603,8 @@ const DerivedTable = <Row,>(props: {
   const count = rowCount(props.rows.length, binding.words.noun)
   // The totals row: under each column of the row its calculation's menu and result; the row count under the first
   // column while nothing is chosen there; nothing under a column the screen draws.
+  // Two lines high once any column of the row has a calculation chosen: its name on the line above its result.
+  const twoLines = A.some(slots, (slot) => slot.kind === "Property" && O.isSome(chosenOf(slot.column)))
   const foot = A.map(slots, (slot, index) => (
     <DataTableFootCell key={slot.id} column={place(slot)}>
       {slot.kind === "Display" ? (
@@ -621,6 +623,7 @@ const DerivedTable = <Row,>(props: {
               })
           })}
           end={alignsRight(slot.column.property.definition.dataType)}
+          twoLines={twoLines}
           onChoose={(calculation) =>
             setView(chooseTotal(view, PropertyApiName.make(slot.column.property.name), calculation))
           }
