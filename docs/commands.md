@@ -43,6 +43,7 @@ says the same, with its flags and an example.
 | `bun run lint:fix` | `bun run beep lint fix`: Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
 | `bun run lint` | Runs `turbo run lint @beep/repo-cli#cycles:check` |
 | `bun run prepare` | Runs `effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install` |
+| `bun run purge` | `bun run beep purge`: Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
 | `bun run start` | Runs `bun run --cwd apps/inventory preview` |
 | `bun run test` | Runs `turbo run test prove verify test:slow test:live` |
 | `bun run version-sync` | `bun run beep version-sync`: Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
@@ -109,6 +110,7 @@ ledger rises once for a new rule").
 | `locale-format:check` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `lockfile:check` | Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
 | `loggers:check` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `logging-privacy:check` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `metrics:check` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
 | `model-inputs:check` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
 | `module-folders:check` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
@@ -184,6 +186,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
+| `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
 | `bun run beep quality` | What a package's strictness is measured against |
 | `bun run beep release` | Releases: cut one, and check the tag a production deploy starts from |
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
@@ -217,6 +220,7 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | Command | What it does |
 | --- | --- |
 | `bun run beep ci ledger-base` | `ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. The candidates are the branch's last passing push (`gh run list`) and, on main, the push's `BEFORE`; the first that holds every ledger and that HEAD holds is taken, else where one meets HEAD when that holds them, else none, and the laws take their own base. A `gh` that fails is a `::warning::`, not a failure. |
+| `bun run beep ci mask-deploy-emails` | Registers the emails in PREVIEW_ACCESS and SIGN_UP as masks in the Actions deploy job. |
 | `bun run beep ci tested-main` | `ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, "The main this run tested, <sha>", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job. |
 | `bun run beep ci shared-cache` | `ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty. |
 | `bun run beep ci robot-pin` | `ci.yml`, job `reason`: reads the reasoner's pin, `packages/ontology/robot.lock.json`, with a schema of its own, refuses a `release`, `sha256` or `javaMajor` that is not plain letters, digits and dots, and writes `XDG_CACHE_HOME` for the job and `java`, `sha256` and `folder` as the step's outputs, for the steps that set up Java and keep the jar. |
@@ -372,6 +376,7 @@ The repository's rules over its own source
 | `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
 | `bun run beep laws locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
 | `bun run beep laws loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `bun run beep laws logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
 | `bun run beep laws model-inputs` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
@@ -542,7 +547,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code events into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code and Codex records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
 | `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 | `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |

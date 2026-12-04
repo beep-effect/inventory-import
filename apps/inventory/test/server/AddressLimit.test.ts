@@ -4,12 +4,13 @@ import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -196,16 +197,23 @@ layer(AddressLimit.counting(() => Effect.fail(CounterFailed.make({ cause: "the b
   "a count that fails",
   (it) => {
     it.effect(
-      "lets the request on, and logs that the count failed with its cause",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AddressLimit> {
-        const within = yield* taken
-        const lines = yield* TestConsole.logLines
+      "lets the request on and logs the failure type",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AddressLimit | Scope.Scope> {
+        const lines: Array<string> = []
+        const logging = yield* Layer.build(
+          Logger.layer([
+            Logger.map(Logger.formatJson, (line) => {
+              lines.push(line)
+            })
+          ])
+        )
+        const within = yield* taken.pipe(Effect.provideContext(logging))
+        const log = A.join(lines, "\n")
         expect(within).toBe(true)
-        expect(A.drop(lines, 1)).toEqual([
-          "The address limit could not be counted; the request went on",
-          "the binding is down"
-        ])
-      })
+        expect(log).toContain("The address limit could not be counted; the request went on")
+        expect(log).toContain('"error.type":"CounterFailed"')
+        expect(log).not.toContain("the binding is down")
+      }, Effect.scoped)
     )
   }
 )

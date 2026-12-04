@@ -144,7 +144,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, D1Client.D1C
       execute: (userId) =>
         query((db) =>
           db
-            .select({ id: organization.id, name: organization.name })
+            .select({ id: organization.id, name: organization.name, memberId: member.id })
             .from(member)
             .innerJoin(organization, eq(organization.id, member.organizationId))
             .where(eq(member.userId, userId))

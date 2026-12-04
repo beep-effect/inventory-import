@@ -202,8 +202,8 @@ export type Served = {
  */
 const secured = (request: Request) => (response: Response) =>
   withSecurityHeaders(response, request).pipe(
-    Effect.catch((cause) =>
-      Effect.logError("The response could not be given its security headers", cause).pipe(Effect.as(unsecuredAnswer()))
+    Effect.catch(() =>
+      Effect.logError("The response could not be given its security headers").pipe(Effect.as(unsecuredAnswer()))
     )
   )
 

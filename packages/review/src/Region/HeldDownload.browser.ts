@@ -95,8 +95,9 @@ export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
           })
       })
     ),
-    Effect.catchTag("HeldWriterNotLoaded", (notLoaded) =>
-      Effect.logWarning("The not-imported rows' writer did not load: a newer version is out", notLoaded).pipe(
+    Effect.catchTag("HeldWriterNotLoaded", () =>
+      Effect.logWarning("The not-imported rows' writer did not load: a newer version is out").pipe(
+        Effect.annotateLogs("error.type", "HeldWriterNotLoaded"),
         Effect.andThen(
           Effect.sync(() => {
             toast.error(say(c.DownloadReloadTitle.make({})), {
@@ -110,7 +111,8 @@ export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.void
-        : Effect.logError("The not-imported rows could not be saved", cause).pipe(
+        : Effect.logError("The not-imported rows could not be saved").pipe(
+            Effect.annotateLogs("error.kind", Cause.hasDies(cause) ? "defect" : "failure"),
             Effect.andThen(
               Effect.sync(() => {
                 toast.error(say(c.DownloadFailureTitle.make({})), {

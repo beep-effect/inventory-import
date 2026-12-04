@@ -95,7 +95,7 @@ export const asSessionMember: {
         })
       ),
       Span.under(who),
-      Effect.annotateLogs(who)
+      Span.logAnnotations(who)
     )
   })
 )
@@ -155,7 +155,7 @@ export const asCatalogMember: {
         })
       ),
       Span.under(who),
-      Effect.annotateLogs(who)
+      Span.logAnnotations(who)
     )
   })
 )

@@ -12,6 +12,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -20,12 +21,18 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Terminal from "effect/Terminal"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
+import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
+import * as Plan from "alchemy/Plan"
+import type { ProviderService } from "alchemy/Provider"
+import { Cli } from "alchemy/Report"
 import type { State } from "alchemy/State"
 
 import { github } from "@beep/infra/GitHub"
@@ -55,6 +62,10 @@ const randomProvider = Context.Service<Alchemy.Provider<Alchemy.Random>, { reado
   Alchemy.Random.Type
 )
 
+const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, ProviderService>()(
+  Cloudflare.Worker.Type
+)
+
 const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
   Layer.mergeAll(
     Layer.succeed(Alchemy.Stage, stage),
@@ -72,6 +83,8 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     Layer.succeed(Neon.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
+    Layer.mock(workerProvider, {}),
+    TestConsole.layer,
     Path.layer,
     ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
     Alchemy.inMemoryState()
@@ -494,7 +507,11 @@ layer(
       expect(origin).toBe("synthetic-postgres-origin")
       expect(connection.Props.caching).toEqual({ disabled: true })
       const bindings = { DB: { LogicalId: "Database" }, AUTH_DATABASE: { LogicalId: "AuthDatabase" } }
-      expect(resourceProps(stack, "ModelWorker")).toMatchObject({ workersDev: false, env: bindings })
+      expect(resourceProps(stack, "ModelWorker")).toMatchObject({
+        workersDev: false,
+        env: bindings,
+        observability: { enabled: true, redactQueryString: true, logs: { enabled: true, invocationLogs: true } }
+      })
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL_FROM")
@@ -653,6 +670,75 @@ layer(
       })
     })
   )
+
+  it.effect(
+    "the plain plan omits the allowlist and the apply renderer shows the provider's failure text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      | Effect.Services<typeof inventoryForStage>
+      | Alchemy.Stack
+      | State
+      | Effect.Services<typeof workerProvider>
+      | TestConsole.TestConsole
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const website = stack.resources.Website
+      assertDefined(website)
+      const empty = yield* Plan.make({ ...stack, resources: {}, bindings: {}, output: undefined })
+      const provider = yield* workerProvider
+      const plan: Plan.Plan = {
+        ...empty,
+        resources: {
+          Website: {
+            action: "create",
+            resource: website,
+            provider,
+            mode: undefined,
+            state: undefined,
+            downstream: [],
+            bindings: [],
+            props: website.Props
+          }
+        }
+      }
+      const plain = A.join(formatPlanLines(plan), "\n")
+      const detailed = A.join(formatPlanLines(plan, { detailed: true }), "\n")
+      expect(plain).toContain("Website")
+      expect(plain).not.toContain("@example.test")
+      expect(detailed).toContain("ben@example.test")
+      const renderer = LoggingCli.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Path.layer,
+            FileSystem.layerNoop({}),
+            Layer.mock(Terminal.Terminal, { "~effect/Terminal": "~effect/Terminal" })
+          )
+        )
+      )
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const context = yield* Layer.build(renderer)
+          const cli = Context.get(context, Cli)
+          const session = yield* cli.startApplySession(plan)
+          yield* session.emit({
+            type: "apply.resource.status",
+            id: "Website",
+            fqn: website.FQN,
+            resourceType: website.Type,
+            status: "fail",
+            message: "Access rejected ben@example.test"
+          })
+          yield* session.done("failure")
+        })
+      )
+      const lines = yield* TestConsole.logLines
+      const applyOutput = A.join(A.filter(lines, Str.isString), "\n")
+      expect(applyOutput).toContain("Access rejected ben@example.test")
+      expect(applyOutput).toContain("1 failed")
+    })
+  )
 })
 
 const collectorSettings = {
@@ -693,7 +779,11 @@ layer(
       )
       const website = resourceProps(stack, "Website")
       expect(website).toMatchObject({
-        observability: { traces: { enabled: true }, logs: { enabled: true, invocationLogs: true } }
+        observability: {
+          redactQueryString: true,
+          traces: { enabled: true },
+          logs: { enabled: true, invocationLogs: true }
+        }
       })
       const site = stack.resources.Website
       assertDefined(site)
@@ -727,7 +817,9 @@ layer(declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD:
         const stack = yield* Alchemy.Stack
         expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
         expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
-        expect(resourceProps(stack, "Website")).not.toHaveProperty("observability.traces")
+        const website = resourceProps(stack, "Website")
+        expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
+        expect(website).not.toHaveProperty("observability.traces")
         expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
         yield* expectWebsitePassword(sharedPassword)(stack)
         const shown = yield* Output.evaluate(result.testAccountPassword, upstream)

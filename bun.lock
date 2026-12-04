@@ -911,6 +911,7 @@
         "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "commonmark": "0.31.2",
