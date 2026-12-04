@@ -15,7 +15,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { expect, it, vi } from "vitest"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataChangeDetails } from "@inventory/ui/components/data-grid/data-grid-types"
