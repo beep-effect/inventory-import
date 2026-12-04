@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -12,11 +13,13 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
+
+import { and, asc, eq, lt, notExists, sql } from "drizzle-orm"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
-import type { D1Error } from "@beep/d1/D1Error"
+import { D1Error } from "@beep/d1/D1Error"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -31,6 +34,8 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { confirmPlan } from "./ConfirmPlan.table.ts"
+import { confirmPlanPiece } from "./ConfirmPlanPiece.table.ts"
 import type { PieceSchemas } from "./internal/confirmPlanPieces.ts"
 import { PieceKind, piecePayloads, pieceSchemas } from "./internal/confirmPlanPieces.ts"
 import { $I } from "./internal/identity.ts"
@@ -58,53 +63,99 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
 ) {}
 
 /** First-write-wins confirm plans over the D1 binding. */
-export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlClient.SqlClient> = Layer.effect(
+export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Client.D1Client> = Layer.effect(
   ConfirmPlanStore,
   Effect.gen(function* () {
     const { batch } = yield* D1
-    const sql = yield* SqlClient.SqlClient
 
-    const readHeader = D1.statement({
+    // One plan's row, both keys named.
+    const isPlan = ({ organizationId, commandId }: { readonly organizationId: string; readonly commandId: string }) =>
+      and(eq(confirmPlan.organizationId, organizationId), eq(confirmPlan.commandId, commandId))
+
+    const readHeader = yield* Drizzle.statement({
       Request: PlanKey,
       Result: S.Array(PlanHeader),
-      execute: ({ organizationId, commandId }) => sql`
-        SELECT organizationId, commandId, importId, seen, shown, planAt, digest
-        FROM confirmPlan WHERE organizationId = ${organizationId} AND commandId = ${commandId}`
+      build: ({ request, db }) =>
+        db
+          .select({
+            organizationId: confirmPlan.organizationId,
+            commandId: confirmPlan.commandId,
+            importId: confirmPlan.importId,
+            seen: confirmPlan.seen,
+            shown: confirmPlan.shown,
+            planAt: confirmPlan.planAt,
+            digest: confirmPlan.digest
+          })
+          .from(confirmPlan)
+          .where(isPlan(request))
     })
     const piecesFor = <K extends PieceKind>(kind: K) => {
       const of = pieceSchemas[kind]
       const payload = piecePayloads[kind]
-      const read = D1.statement({
+      const reading = Drizzle.statement({
         Request: PlanKey,
         Result: S.Array(S.Struct({ payload })),
-        execute: ({ organizationId, commandId }) => sql`
-          SELECT payload FROM confirmPlanPiece
-          WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
-          ORDER BY position`
+        build: ({ request: { organizationId, commandId }, db }) =>
+          db
+            .select({ payload: confirmPlanPiece.payload })
+            .from(confirmPlanPiece)
+            .where(
+              and(
+                eq(confirmPlanPiece.organizationId, organizationId),
+                eq(confirmPlanPiece.commandId, commandId),
+                eq(confirmPlanPiece.kind, kind)
+              )
+            )
+            .orderBy(asc(confirmPlanPiece.position))
       })
-      type Values = ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>
-      const write: {
-        (values: Values): (key: PlanKey) => ReadonlyArray<Pending<NoRows>>
-        (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>>
-      } = dual(2, (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>> =>
-        A.map(values, (value, position) =>
-          D1.statement({
-            Request: payload,
-            Result: NoRows,
-            execute: (text) => sql`
-              INSERT INTO confirmPlanPiece (organizationId, commandId, kind, position, payload)
-              SELECT ${key.organizationId}, ${key.commandId}, ${kind}, ${position}, ${text}
-              WHERE NOT EXISTS (SELECT 1 FROM confirmPlan WHERE organizationId = ${key.organizationId}
-                AND commandId = ${key.commandId})`
-          })(value)
+      // A piece is written only while its plan is not sealed: a second stage of one command writes nothing.
+      const inserting = Drizzle.statement({
+        Request: S.Struct({ ...PlanKey.fields, position: S.Int, payload: S.String }),
+        Result: NoRows,
+        build: ({ request: r, db }) =>
+          db.insert(confirmPlanPiece).select(
+            db
+              .select({
+                organizationId: sql`${r.organizationId}`.as("organizationId"),
+                commandId: sql`${r.commandId}`.as("commandId"),
+                kind: sql`${kind}`.as("kind"),
+                position: sql`${r.position}`.as("position"),
+                payload: sql`${r.payload}`.as("payload")
+              })
+              // One row to select from: the condition below alone decides whether it is written.
+              .from(sql`(SELECT 1)`)
+              .where(
+                notExists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(confirmPlan)
+                    .where(isPlan(r))
+                )
+              )
+          )
+      })
+      return Effect.map(Effect.all({ read: reading, insert: inserting }, { concurrency: 1 }), ({ read, insert }) => {
+        const encodePiece = S.encodeEffect(payload)
+        type Values = ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>
+        const write: {
+          (values: Values): (key: PlanKey) => ReadonlyArray<Pending<NoRows>>
+          (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>>
+        } = dual(2, (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>> =>
+          A.map(values, (value, position) =>
+            // The piece's JSON is written before the statement is built, so one it cannot write is refused at encode.
+            encodePiece(value).pipe(
+              Effect.mapError(D1Error.during("Encode", 0)),
+              Effect.flatMap((text) => insert({ ...key, position, payload: text }))
+            )
+          )
         )
-      )
-      return { read, cut: jsonPieces({ of, most: 500 }), write }
+        return { read, cut: jsonPieces({ of, most: 500 }), write }
+      })
     }
-    const rowPieces = piecesFor(PieceKind.Enum.Rows)
-    const replacementPieces = piecesFor(PieceKind.Enum.Replacements)
+    const rowPieces = yield* piecesFor(PieceKind.Enum.Rows)
+    const replacementPieces = yield* piecesFor(PieceKind.Enum.Replacements)
 
-    const seal = D1.statement({
+    const seal = yield* Drizzle.statement({
       Request: S.Struct({
         ...PlanHeader.fields,
         stagedAt: S.Natural.pipe(
@@ -113,40 +164,70 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
         )
       }),
       Result: NoRows,
-      execute: (header) => sql`
-        INSERT INTO confirmPlan (organizationId, commandId, importId, stagedAt, seen, shown, planAt, digest)
-        VALUES (${header.organizationId}, ${header.commandId}, ${header.importId}, ${header.stagedAt},
-          ${header.seen}, ${header.shown}, ${header.planAt}, ${header.digest})
-        ON CONFLICT (organizationId, commandId) DO NOTHING`
+      build: ({ request: header, db }) =>
+        db
+          .insert(confirmPlan)
+          .values({
+            organizationId: header.organizationId,
+            commandId: header.commandId,
+            importId: header.importId,
+            stagedAt: header.stagedAt,
+            seen: header.seen,
+            shown: header.shown,
+            planAt: header.planAt,
+            digest: header.digest
+          })
+          .onConflictDoNothing({ target: [confirmPlan.organizationId, confirmPlan.commandId] })
     })
 
-    const listOld = D1.statement({
+    const listOld = yield* Drizzle.statement({
       Request: ConfirmPlanExpiryPage,
       Result: S.Array(ExpiringConfirmPlan),
-      execute: ({ before, after, take }) => {
-        const cursor = O.match(O.fromUndefinedOr(after), {
-          onNone: () => sql``,
-          onSome: ({ organizationId, stagedAt, commandId }) =>
-            sql`AND (organizationId, stagedAt, commandId) > (${organizationId}, ${stagedAt}, ${commandId})`
-        })
-        return sql`SELECT organizationId, commandId, importId, stagedAt, generation
-          FROM confirmPlan WHERE kept = 0 AND stagedAt < ${before} ${cursor}
-          ORDER BY organizationId, stagedAt, commandId LIMIT ${take}`
-      }
+      build: ({ request: { before, after, take }, db }) =>
+        db
+          .select({
+            organizationId: confirmPlan.organizationId,
+            commandId: confirmPlan.commandId,
+            importId: confirmPlan.importId,
+            stagedAt: confirmPlan.stagedAt,
+            generation: confirmPlan.generation
+          })
+          .from(confirmPlan)
+          .where(
+            and(
+              eq(confirmPlan.kept, 0),
+              lt(confirmPlan.stagedAt, before),
+              // After the last plan of the page before, in the page's order: a row value, which no builder writes.
+              ...A.fromOption(
+                O.map(
+                  O.fromUndefinedOr(after),
+                  ({ organizationId, stagedAt, commandId }) =>
+                    sql`(${confirmPlan.organizationId}, ${confirmPlan.stagedAt}, ${confirmPlan.commandId}) > (${organizationId}, ${stagedAt}, ${commandId})`
+                )
+              )
+            )
+          )
+          .orderBy(asc(confirmPlan.organizationId), asc(confirmPlan.stagedAt), asc(confirmPlan.commandId))
+          .limit(take)
     })
-    const keepGeneration = D1.statement({
+    // The one generation of a plan the sweep read, every column of it named.
+    const isGeneration = ({ organizationId, commandId, importId, stagedAt, generation }: ExpiringConfirmPlan.Encoded) =>
+      and(
+        eq(confirmPlan.organizationId, organizationId),
+        eq(confirmPlan.commandId, commandId),
+        eq(confirmPlan.importId, importId),
+        eq(confirmPlan.stagedAt, stagedAt),
+        eq(confirmPlan.generation, generation)
+      )
+    const keepGeneration = yield* Drizzle.statement({
       Request: ExpiringConfirmPlan,
       Result: NoRows,
-      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
-        UPDATE confirmPlan SET kept = 1 WHERE organizationId = ${organizationId} AND commandId = ${commandId}
-          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+      build: ({ request, db }) => db.update(confirmPlan).set({ kept: 1 }).where(isGeneration(request))
     })
-    const removeGeneration = D1.statement({
+    const removeGeneration = yield* Drizzle.statement({
       Request: ExpiringConfirmPlan,
       Result: NoRows,
-      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
-        DELETE FROM confirmPlan WHERE kept = 0 AND organizationId = ${organizationId} AND commandId = ${commandId}
-          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+      build: ({ request, db }) => db.delete(confirmPlan).where(and(eq(confirmPlan.kept, 0), isGeneration(request)))
     })
 
     const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(
@@ -216,4 +297,4 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
     )
     return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))
