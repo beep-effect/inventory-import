@@ -23,8 +23,8 @@ import { TableQuery } from "./table/TableQuery.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 
-// PROVISIONAL: the search reads the name, the SKU, the category in the catalog's words, the unit and the tags: the
-// items table's text columns, as `itemsSearch` derives them from the table.
+// The search reads the items table's text columns as shown (the name, the SKU, the category in the catalog's words, the
+// unit and the tags), as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
 const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const key = (property: string, direction: "Asc" | "Desc") =>

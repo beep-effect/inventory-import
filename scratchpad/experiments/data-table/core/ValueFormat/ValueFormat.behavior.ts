@@ -195,8 +195,8 @@ export interface FormatContext {
 // Text a rule reads
 // -----------------------------------------------------------------------------
 
-// PROVISIONAL PF1 (asked of Benjamin: what a blank sibling reads): a sibling that holds no text (absent, or empty)
-// gives none, and the rule prints the value alone, as the port says of a property lookup that is null: no unit, no
+// PF1, the port's rule and not asked: a sibling that holds no text (absent, or empty) gives none, and the rule prints
+// the value alone, as the port says of a property lookup that is null: no unit, no
 // currency symbol, no affix; an instant's fixed zone falls back to the reader's. Items' UoM is a required code, so no
 // row of the samples meets this today.
 /**
