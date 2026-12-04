@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
 import { itemsDerived } from "../ItemsDerived.data.ts"
@@ -15,6 +16,10 @@ import { ItemsSource } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { interpret } from "./Interpret.rules.ts"
+import { Metadata } from "./Metadata.ts"
+import type { Calculation } from "./Totals.ts"
+import { SummaryRequest, TotalRequest, TotalValue } from "./Totals.ts"
+import { ValueTypes } from "./ValueType.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { TableSource } from "./TableSource.ts"
 
@@ -65,6 +70,44 @@ layer(scratchItemsLayer)("the held table source", (it) => {
       expect([refused._tag, A.map(refused.reasons, (reason) => reason.type)]).toEqual([
         "QueryRefused",
         ["OperandUnreadable", "NotOrderable"]
+      ])
+    })
+  )
+})
+
+// A list of whole numbers: the port's `metricsFor` reads it by its element, but a list is summed by nothing.
+const Scored = S.Struct({ key: S.String, scores: S.Array(S.Int) })
+const scoredMetadata = Result.getOrThrow(
+  Metadata.fromSchema(Scored, ValueTypes.empty, { primaryKey: "key", titleProperty: "key" })
+)
+
+layer(scratchItemsLayer)("a summary of a list of numbers", (it) => {
+  it.effect(
+    "refuses Sum, Average, Min, Max and the median by the column's own type, and counts Filled and Distinct",
+    Effect.fnUntraced(function* () {
+      const source = TableSource.held(
+        [
+          { key: "a", scores: [1, 2] },
+          { key: "b", scores: [3] }
+        ],
+        scoredMetadata,
+        { locale: "en", search: [] }
+      )
+      const scores = PropertyApiName.make("scores")
+      const ask = (calculation: Calculation) =>
+        source.summary(
+          TableQuery.empty,
+          SummaryRequest.make({ totals: [TotalRequest.make({ property: scores, calculation })], coverage: [] })
+        )
+      for (const calculation of ["Sum", "Avg", "Min", "Max", "Median"] as const) {
+        const refused = yield* Effect.flip(ask(calculation))
+        expect(A.map(refused.reasons, (reason) => reason.type)).toEqual(["MetricNotAllowed"])
+      }
+      const filled = yield* ask("Filled")
+      expect(A.map(filled.totals, (total) => total.result._tag)).toEqual(["Counted"])
+      const distinct = yield* ask("ExactDistinct")
+      expect(A.map(distinct.totals, (total) => total.result)).toEqual([
+        TotalValue.cases.Counted.make({ count: 3, of: O.none() })
       ])
     })
   )

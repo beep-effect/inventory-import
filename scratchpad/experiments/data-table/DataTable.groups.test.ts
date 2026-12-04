@@ -49,7 +49,8 @@ const written = (result: TotalValue): string =>
       }${O.match(unit, { onNone: () => "", onSome: (found) => ` ${found}` })}`,
     NotSet: () => "NOT SET",
     MixedUnits: ({ units }) => `MIXED ${A.join(units, ",")}`,
-    OutOfRange: () => "OUT OF RANGE"
+    OutOfRange: () => "OUT OF RANGE",
+    NotNumbers: () => "NOT NUMBERS"
   })
 
 // A group as the oracle writes it: its key, its count, then each subtotal in the request's order.

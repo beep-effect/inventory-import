@@ -129,7 +129,8 @@ const written = (result: TotalValue): string =>
           : `${value}`,
     NotSet: () => "NOT SET",
     MixedUnits: ({ units }) => `MIXED ${A.join(units, ",")}`,
-    OutOfRange: () => "OUT OF RANGE"
+    OutOfRange: () => "OUT OF RANGE",
+    NotNumbers: () => "NOT NUMBERS"
   })
 
 // Every column shown with one calculation chosen under it: the ones it does not offer are left out of the request.

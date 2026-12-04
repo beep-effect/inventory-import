@@ -149,11 +149,16 @@ const sumOf = (
   const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
   const outOfRange = (as: PropertyTypeKind) => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as })
   if (isFloatKind(tag)) {
+    const numbers = A.filter(values, P.isNumber)
+    if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
     // Added in the order the rows are held, whatever the sort, so a sort never changes the total.
-    const total = A.reduce(values, 0, (sum, found) => (P.isNumber(found) ? sum + found : sum))
+    const total = A.reduce(numbers, 0, (sum, found) => sum + found)
     return Number.isFinite(total) ? value(total, "Double") : outOfRange("Double")
   }
-  const total = BigDecimal.sumAll(A.getSomes(A.map(values, exact)))
+  const decimals = A.getSomes(A.map(values, exact))
+  // A value that is not a number this arithmetic reads (a list) is never added as 0.
+  if (A.isReadonlyArrayEmpty(decimals)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
+  const total = BigDecimal.sumAll(decimals)
   if (isWholeKind(tag)) {
     const whole = total.value * 10n ** BigInt(Math.max(-total.scale, 0))
     return whole >= BigInt(Number.MIN_SAFE_INTEGER) && whole <= BigInt(Number.MAX_SAFE_INTEGER)
@@ -181,12 +186,19 @@ const halfEven = (numerator: bigint, divisor: bigint): bigint => {
 const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
-    const mean = A.reduce(numbers, 0, (sum, found) => sum + found) / numbers.length
+    if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
+    const total = A.reduce(numbers, 0, (sum, found) => sum + found)
+    // A sum past the double's range still has a mean within it: each value is divided first, then added.
+    const mean = Number.isFinite(total)
+      ? total / numbers.length
+      : A.reduce(numbers, 0, (sum, found) => sum + found / numbers.length)
     return Number.isFinite(mean)
       ? TotalValue.cases.Value.make({ value: mean, as: "Double", unit })
       : TotalValue.cases.OutOfRange.make({ calculation: "Avg", as: "Double" })
   }
   const decimals = A.getSomes(A.map(values, exact))
+  // No number to divide (a list): refused, never a division by none.
+  if (A.isReadonlyArrayEmpty(decimals)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
   const scale = Math.max(0, ...A.map(decimals, (found) => found.scale)) + 2
   const total = A.reduce(decimals, 0n, (sum, found) => sum + unitsAt(found, scale))
   return TotalValue.cases.Value.make({

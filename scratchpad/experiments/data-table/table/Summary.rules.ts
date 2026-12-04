@@ -14,9 +14,9 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
-import type { Aggregation } from "../core/Aggregation/Aggregation.model.ts"
+import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
-import { checkAggregation } from "../core/Aggregation/Aggregation.policy.ts"
+import { MetricNotAllowed, allowedMetrics, checkAggregation } from "../core/Aggregation/Aggregation.policy.ts"
 import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
@@ -70,14 +70,30 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
   O.match(readerOf(held, request.property), {
     onNone: () => Result.fail(unknownProperty(request.property)),
     onSome: (reader) => {
+      const type = reader.definition.dataType
       const refused = O.match(metricOf(request.calculation, request.property), {
         onNone: A.empty<Refusal>,
-        onSome: (metric) =>
-          A.map(
+        onSome: (metric) => {
+          const checked = A.map(
             checkAggregation(AggregateRequest.make({ aggregations: [metric] }), held.metadata.objectType.properties),
             (violation): Refusal =>
               violation.type === "MetricNotAllowed" ? violation : unknownProperty(request.property)[0]
           )
+          // The port's check reads a list by its element (a list of numbers admits Sum); a column's calculation is
+          // held to the policy row of the column's own type, as a grouping is, so a list admits Filled and Distinct.
+          const allowed: ReadonlyArray<PropertyMetricKind> = allowedMetrics[type.type]
+          const kind = metric.type
+          return A.isReadonlyArrayNonEmpty(checked) || kind === "Count" || A.contains(allowed, kind)
+            ? checked
+            : A.of<Refusal>(
+                MetricNotAllowed.make({
+                  metric: kind,
+                  property: PropertyByName.make({ apiName: request.property }),
+                  propertyType: type.type,
+                  allowed
+                })
+              )
+        }
       })
       const unitReader = O.flatMap(request.unit, (unit) => readerOf(held, unit))
       if (A.isReadonlyArrayNonEmpty(refused)) return Result.fail(refused)
@@ -91,7 +107,7 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
       )
       const result = calculate(
         cells,
-        { type: reader.definition.dataType, readsUnit: O.isSome(unitReader), locale: held.options.locale },
+        { type, readsUnit: O.isSome(unitReader), locale: held.options.locale },
         request.calculation
       )
       return Result.succeed(

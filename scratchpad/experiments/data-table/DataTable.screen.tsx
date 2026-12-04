@@ -267,7 +267,8 @@ const totalContent = <Row,>(column: ResolvedColumn<Row>, result: TotalValue): Re
         {totalsWords.mixedUnits}
       </span>
     ),
-    OutOfRange: () => <span className="text-muted-foreground">{totalsWords.outOfRange}</span>
+    OutOfRange: () => <span className="text-muted-foreground">{totalsWords.outOfRange}</span>,
+    NotNumbers: () => <span className="text-muted-foreground">{totalsWords.notNumbers}</span>
   })
 
 // The row count as the totals row says it under the first column: "155 items", "1 item".

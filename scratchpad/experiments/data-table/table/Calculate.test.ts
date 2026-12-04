@@ -39,6 +39,31 @@ const digitsOf = (result: TotalValue): string => {
   return BigDecimal.isBigDecimal(value) ? value.pipe(BigDecimal.normalize, BigDecimal.format) : String(value)
 }
 
+describe("a calculation over values that are not numbers", () => {
+  const scores = ArrayType.make({ elementType: IntegerType.make({}) })
+
+  it("refuses a sum and an average of lists rather than reading 0 or dividing by none", () => {
+    const lists = cells([[1, 2], [3]])
+    expect(calculate(lists, column(scores), "Sum")).toEqual(TotalValue.cases.NotNumbers.make({ calculation: "Sum" }))
+    expect(calculate(lists, column(scores), "Avg")).toEqual(TotalValue.cases.NotNumbers.make({ calculation: "Avg" }))
+  })
+})
+
+describe("an average of doubles near the end of their range", () => {
+  it("divides first when the sum would leave the range, so the mean of two largest doubles is the largest", () => {
+    const mean = calculate(cells([Number.MAX_VALUE, Number.MAX_VALUE]), column(DoubleType.make({})), "Avg")
+    expect(TotalValue.guards.Value(mean) && mean.value).toBe(Number.MAX_VALUE)
+    const below = calculate(cells([-Number.MAX_VALUE, -Number.MAX_VALUE]), column(DoubleType.make({})), "Avg")
+    expect(TotalValue.guards.Value(below) && below.value).toBe(-Number.MAX_VALUE)
+  })
+
+  it("still refuses a sum past the range, said as out of range", () => {
+    expect(calculate(cells([Number.MAX_VALUE, Number.MAX_VALUE]), column(DoubleType.make({})), "Sum")).toEqual(
+      TotalValue.cases.OutOfRange.make({ calculation: "Sum", as: "Double" })
+    )
+  })
+})
+
 describe("a sum, exact for its data type", () => {
   it("adds decimals from their digits: 0.1 + 0.2 is 0.3, and 1.005 stays 1.005", () => {
     const sum = calculate(cells([decimal("0.1"), decimal("0.2"), decimal("1.005")]), column(DecimalType.make({})), "Sum")

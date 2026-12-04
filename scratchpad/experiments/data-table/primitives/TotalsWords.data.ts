@@ -35,8 +35,10 @@ export const totalsWords = {
   notSet: "Not set",
   /** The rows with a value hold more than one unit. */
   mixedUnits: "Mixed units",
-  /** The result left its data type's range. */
-  outOfRange: "Too large to show",
+  /** The result left its data type's range, above or below. */
+  outOfRange: "Out of range",
+  /** The values are not numbers the calculation works out (a list). */
+  notNumbers: "Not numbers",
   /** Between a count and the rows it was counted among: "133 of 155". */
   of: "of",
   /** The View menu's switch for the coverage line under the headings. */

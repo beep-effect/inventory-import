@@ -79,7 +79,8 @@ const counted = RowCount.annotateKey({ description: "How many." })
  * - `NotSet`: every row was blank: nothing to work out.
  * - `MixedUnits`: the rows with a value hold more than one unit, so no number is shown (decision
  *   a-total-adds-only-like-with-like); `units` the units found, `withoutUnit` whether some row had none.
- * - `OutOfRange`: the result leaves its type's range, so no number is shown rather than a wrong one.
+ * - `OutOfRange`: the result leaves its type's range, above or below, so no number is shown rather than a wrong one.
+ * - `NotNumbers`: the values are not numbers the calculation adds (a list), so no number is shown rather than 0.
  *
  * @category models
  */
@@ -105,6 +106,9 @@ export const TotalValue = S.TaggedUnion({
   OutOfRange: {
     calculation: Calculation.annotateKey({ description: "The calculation whose result left the range." }),
     as: PropertyTypeKind.annotateKey({ description: "The data type whose range it left." })
+  },
+  NotNumbers: {
+    calculation: Calculation.annotateKey({ description: "The calculation that found no number to work out." })
   }
 }).pipe($I.annotate("TotalValue", { description: "The result of one calculation over a column's rows." }))
 
