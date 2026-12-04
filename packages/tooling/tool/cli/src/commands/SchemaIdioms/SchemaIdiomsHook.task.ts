@@ -66,9 +66,13 @@ export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
  * exactly once in the edited file. With a state file, each hint is shown once per `(session, file, field, kind)` key.
  * The rest of the behaviour is {@link idiomHookOutput}'s.
  *
- * @param self - The raw hook payload.
- * @param statePath - The file that remembers hints already shown, if any.
- * @returns The JSON line to print, or none.
+ * `self` — The raw hook payload.
+ *
+ * `statePath` — The file that remembers hints already shown, if any.
+ *
+ * Returns the JSON line to print, or none.
+ *
+ *
  * @category use-cases
  */
 export const schemaIdiomHookOutput: {

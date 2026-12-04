@@ -141,8 +141,13 @@ const moduleFileOf: {
  * Shorten checker type text: drop `import("…")` qualifiers down to the module
  * name and collapse whitespace.
  *
- * @param text - Type text printed by the TypeScript checker.
- * @returns The text with module-qualified names and single spaces.
+ * **Details**
+ *
+ * `text` — Type text printed by the TypeScript checker.
+ *
+ * Returns the text with module-qualified names and single spaces.
+ *
+ *
  * @category formatting
  */
 export const normalizeTypeText: (text: string) => string = flow(
@@ -159,8 +164,11 @@ export const normalizeTypeText: (text: string) => string = flow(
  * Paragraphs that open a section (`**Details**`, `**Example** (…)`) are
  * skipped. A description with no prose paragraph has no summary.
  *
- * @param description - JSDoc description text without its block tags.
- * @returns The summary sentence, or none when no paragraph is prose.
+ * `description` — JSDoc description text without its block tags.
+ *
+ * Returns the summary sentence, or none when no paragraph is prose.
+ *
+ *
  * @category parsing
  */
 export const jsDocSummary = (description: string): O.Option<string> =>
@@ -342,8 +350,11 @@ const readSourceDocs: {
  * it is given) a combinator. Entries are sorted by name and carry no paths, so
  * the output depends only on the installed effect.
  *
- * @param repoRoot - Absolute repository root whose `node_modules/effect` is indexed.
- * @returns The sorted index and the installed effect version.
+ * `repoRoot` — Absolute repository root whose `node_modules/effect` is indexed.
+ *
+ * Returns the sorted index and the installed effect version.
+ *
+ *
  * @category use-cases
  */
 export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(function* (

@@ -35,7 +35,14 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
 /**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
  *
- * @example jobStateOf({ status: "completed", conclusion: "skipped" }) // "Passed"
+ * **Example** (Treating a skipped job as complete)
+ *
+ * ```ts
+ * import { jobStateOf } from "./PrMerge.rules.ts"
+ *
+ * jobStateOf({ status: "completed", conclusion: "skipped" }) // => "Passed"
+ * ```
+ *
  * @category rules
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
@@ -57,7 +64,14 @@ export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string>
  * The jobs of `main` a pull request's body says it mends: each line `Mends main: <job>`, the job's name as the run
  * shows it.
  *
- * @example mendsOf("Fixes the fold.\nMends main: The model's proofs") // ["The model's proofs"]
+ * **Example** (Reading the named repairs from a PR description)
+ *
+ * ```ts
+ * import { mendsOf } from "./PrMerge.rules.ts"
+ *
+ * mendsOf("Fixes the fold.\nMends main: The model's proofs") // => ["The model's proofs"]
+ * ```
+ *
  * @category rules
  */
 export const mendsOf = (body: string): ReadonlyArray<string> =>

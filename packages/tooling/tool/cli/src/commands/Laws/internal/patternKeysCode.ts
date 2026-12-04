@@ -312,7 +312,13 @@ const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(
 /**
  * The path from the repository root to the file named by a package export.
  *
- * @example targetFile({ dir: "example/", target: "./entry" }) // "example/entry"
+ * **Example** (The path from the repository root to the file named by a package export)
+ *
+ * ```ts
+ * import { targetFile } from "./patternKeysCode.ts"
+ *
+ * targetFile({ dir: "example/", target: "./entry" }) // => "example/entry"
+ * ```
  */
 export const targetFile = ({ dir, target }: { readonly dir: string; readonly target: string }): string =>
   `${bareFolder(dir)}/${Str.startsWith("./")(target) ? Str.slice(2)(target) : target}`
@@ -364,7 +370,13 @@ export const readKey = ({
 /**
  * The kinds a layer opens, by name, in the registry's order.
  *
- * @example openedBy("web") // ["state", "rules", "screen", "atoms", "runtime", "data", "component"]
+ * **Example** (The kinds a layer opens, by name, in the registry's order)
+ *
+ * ```ts
+ * import { openedBy } from "./patternKeysCode.ts"
+ *
+ * openedBy("web") // => ["state", "rules", "screen", "atoms", "runtime", "data", "component"]
+ * ```
  */
 export const openedBy = (layer: Layer): ReadonlyArray<string> =>
   A.map(
@@ -387,7 +399,13 @@ export const ownRow = (dir: string): O.Option<ReadonlyArray<string>> =>
  * The kinds the package in `dir`, of layer `layer`, opens, in the registry's order: its layer's, narrowed to its own
  * row where it has one. A row never opens a kind its layer does not.
  *
- * @example openedIn({ dir: "packages/foundation/ui-system/form", layer: "library" }) // ["value", "rules", "atoms", "runtime", "browser"]
+ * **Example** (Listing public module kinds for a UI library)
+ *
+ * ```ts
+ * import { openedIn } from "./patternKeysCode.ts"
+ *
+ * openedIn({ dir: "packages/foundation/ui-system/form", layer: "library" }) // => ["value", "rules", "atoms", "runtime", "browser"]
+ * ```
  */
 export const openedIn = ({ dir, layer }: { readonly dir: string; readonly layer: Layer }): ReadonlyArray<string> =>
   O.match(ownRow(dir), {
@@ -399,7 +417,13 @@ export const openedIn = ({ dir, layer }: { readonly dir: string; readonly layer:
  * Who opens a package's kinds, in words, and where that is written: the package itself by its row of `libraryOpens`,
  * else every package of its layer by the registry's `exportedBy`.
  *
- * @example openerOf({ dir: "packages/catalog/web", layer: "web" }) // { who: "a web package", source: "Kinds.schema.ts, exportedBy" }
+ * **Example** (Identifying the export rules for a web package)
+ *
+ * ```ts
+ * import { openerOf } from "./patternKeysCode.ts"
+ *
+ * openerOf({ dir: "packages/catalog/web", layer: "web" }) // => { who: "a web package", source: "Kinds.schema.ts, exportedBy" }
+ * ```
  */
 export const openerOf = ({
   dir,
@@ -416,7 +440,14 @@ export const openerOf = ({
  * What to write instead of an exact key whose target is `target`, in the package in `dir`, of layer `layer`: the
  * pattern key of the kind its ending names when the package opens it; otherwise why no key may name it.
  *
- * @example exactAdvice({ target: "./src/Example.atoms.ts", dir: "example", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
+ * **Example** (Suggesting the export key for an atoms file)
+ *
+ * ```ts
+ * import { exactAdvice } from "./patternKeysCode.ts"
+ *
+ * exactAdvice({ target: "./src/Example.atoms.ts", dir: "example", layer: "web" }) // => 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
+ * ```
+ *
  * @category rules
  */
 export const exactAdvice = ({
@@ -445,7 +476,13 @@ export const exactAdvice = ({
 /**
  * The line of `text` (a `package.json`) that writes the key `key`, counted from 1; 0 when no line does.
  *
- * @example keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // 3
+ * **Example** (Locating an export key in a manifest)
+ *
+ * ```ts
+ * import { keyLine } from "./patternKeysCode.ts"
+ *
+ * keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // => 3
+ * ```
  */
 export const keyLine: {
   (key: string): (text: string) => number

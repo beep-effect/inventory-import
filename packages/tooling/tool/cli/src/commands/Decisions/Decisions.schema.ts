@@ -120,8 +120,16 @@ export declare namespace DecisionState {
  * A decision's identifier: its path from the repository's root without `.md`. The check resolves it by adding `.md`;
  * that a decision is there is the check's, not the schema's.
  *
- * @example S.is(DecisionId)("decisions/2026-11-29-a") // true
- * @example S.is(DecisionId)("decisions/2026-11-29-a.md") // false
+ * **Example** (A decision's path from the repository's root, without .md)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { DecisionId } from "./Decisions.schema.ts"
+ *
+ * S.is(DecisionId)("decisions/2026-11-29-a") // => true
+ * S.is(DecisionId)("decisions/2026-11-29-a.md") // => false
+ * ```
+ *
  * @category models
  */
 export const DecisionId = S.String.check(
@@ -179,8 +187,16 @@ export declare namespace ConfirmedDecisions {
  * The name of one part of a decision, in the writer's words: a decision has no anchors, so any words do, but not none
  * and not only white space.
  *
- * @example S.is(PartName)("the second clause") // true
- * @example S.is(PartName)("   ") // false
+ * **Example** (The name of one part of a decision, in the writer's words)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { PartName } from "./Decisions.schema.ts"
+ *
+ * S.is(PartName)("the second clause") // => true
+ * S.is(PartName)("   ") // => false
+ * ```
+ *
  * @category models
  */
 export const PartName = S.String.check(
@@ -354,7 +370,15 @@ export declare namespace UnfrozenKey {
  *
  * Who chose a decision's answer: `benjamin`, or the `orchestrator` when he delegated the choice.
  *
- * @example S.is(WhoChose)("benjamin") // true
+ * **Example** (Who chose the answer: benjamin, or the orchestrator under delegation)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { WhoChose } from "./Decisions.schema.ts"
+ *
+ * S.is(WhoChose)("benjamin") // => true
+ * ```
+ *
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -381,7 +405,15 @@ export declare namespace WhoChose {
  * How a decision's question was put: through the harness's ask tool (`dialog`), in a message (`chat`), or not put to
  * the owner at all because the choice was left to the orchestrator (`delegated`).
  *
- * @example S.is(HowAsked)("dialog") // true
+ * **Example** (How the question was put: dialog, chat or delegated)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { HowAsked } from "./Decisions.schema.ts"
+ *
+ * S.is(HowAsked)("dialog") // => true
+ * ```
+ *
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -432,8 +464,16 @@ export declare namespace ChoiceKey {
  *
  * One option's label, or an answer in words: text that is not blank.
  *
- * @example S.is(ChoiceText)("Fields, required on new decisions") // true
- * @example S.is(ChoiceText)("  ") // false
+ * **Example** (An option's label or an answer: text that is not blank)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ChoiceText } from "./Decisions.schema.ts"
+ *
+ * S.is(ChoiceText)("Fields, required on new decisions") // => true
+ * S.is(ChoiceText)("  ") // => false
+ * ```
+ *
  * @category models
  */
 export const ChoiceText = S.String.pipe(
@@ -465,8 +505,16 @@ export declare namespace ChoiceText {
  * The labels of the options offered, as a YAML list: one label or more, no two the same, so `recommended:` and
  * `answer:` name one of them.
  *
- * @example S.is(OfferedOptions)(["Fields", "A sentence"]) // true
- * @example S.is(OfferedOptions)(["Fields", "Fields"]) // false
+ * **Example** (The labels of the options offered, each different)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { OfferedOptions } from "./Decisions.schema.ts"
+ *
+ * S.is(OfferedOptions)(["Fields", "A sentence"]) // => true
+ * S.is(OfferedOptions)(["Fields", "Fields"]) // => false
+ * ```
+ *
  * @category models
  */
 export const OfferedOptions = S.NonEmptyArray(
@@ -529,9 +577,17 @@ export declare namespace Choice {
  * Whether a decision's answer is its recommendation: the one place agreement is computed. `agree` when both are
  * given and equal, `against` when both are given and differ, `unknown` when either is missing.
  *
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // "Agree"
- * @example agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // "Against"
- * @example agreementOf({ recommended: O.none(), answer: O.none() }) // "Unknown"
+ * **Example** (Recognizing a decision that followed the recommendation)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { agreementOf } from "./Decisions.schema.ts"
+ *
+ * agreementOf({ recommended: O.some("Fields"), answer: O.some("Fields") }) // => "Agree"
+ * agreementOf({ recommended: O.some("Fields"), answer: O.some("Neither, a sentence") }) // => "Against"
+ * agreementOf({ recommended: O.none(), answer: O.none() }) // => "Unknown"
+ * ```
+ *
  * @category rules
  */
 export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agreement =>
@@ -1516,8 +1572,16 @@ export declare namespace Frozen {
  * A file of a `decisions/` folder, from the root: any Markdown file there but its `index.md`, which Open Knowledge
  * Format reserves for the folder's index and which is no decision.
  *
- * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
- * @example S.is(DecisionFile)("decisions/index.md") // false
+ * **Example** (A decision's file of a decisions/ folder, from the root)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { DecisionFile } from "./Decisions.schema.ts"
+ *
+ * S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // => true
+ * S.is(DecisionFile)("decisions/index.md") // => false
+ * ```
+ *
  * @category models
  */
 export const DecisionFile = S.String.check(
@@ -1537,8 +1601,16 @@ export declare namespace DecisionFile {
 /**
  * A decision file's name: `<date>-<slug>.md`
  *
- * @example S.is(DecisionFileName)("2026-12-01-a-choice.md") // true
- * @example S.is(DecisionFileName)("choice.md") // false
+ * **Example** (A decision file's name: <date>-<slug>.md)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { DecisionFileName } from "./Decisions.schema.ts"
+ *
+ * S.is(DecisionFileName)("2026-12-01-a-choice.md") // => true
+ * S.is(DecisionFileName)("choice.md") // => false
+ * ```
+ *
  * @category models
  */
 export const DecisionFileName = S.String.check(

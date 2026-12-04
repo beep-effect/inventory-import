@@ -834,7 +834,14 @@ export const kinds: Readonly<Record<string, Kind>> = kindRecords
  * then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`. A name the registry
  * does not know takes `ts`.
  *
- * @example patternKey("component") // ["./*.component", "./src/*.component.tsx"]
+ * **Example** (Mapping component modules to their export pattern)
+ *
+ * ```ts
+ * import { patternKey } from "./Kinds.schema.ts"
+ *
+ * patternKey("component") // => ["./*.component", "./src/*.component.tsx"]
+ * ```
+ *
  * @category rules
  */
 export const patternKey = (kind: string): readonly [key: string, target: string] => [
@@ -1054,8 +1061,15 @@ export const endingOf = (file: string): O.Option<string> =>
  * at `src/internal/identity.ts` (explorations/ideal-architecture/decisions/
  * 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md).
  *
- * @example isUiIdentity("packages/review/src/internal/identity.ts") // true
- * @example isUiIdentity("packages/review/src/Notices/internal/identity.ts") // false
+ * **Example** (Identifying the identity module inside a UI package)
+ *
+ * ```ts
+ * import { isUiIdentity } from "./Kinds.schema.ts"
+ *
+ * isUiIdentity("packages/review/src/internal/identity.ts") // => true
+ * isUiIdentity("packages/review/src/Notices/internal/identity.ts") // => false
+ * ```
+ *
  * @category rules
  */
 export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/identity\.ts$/.test(file)

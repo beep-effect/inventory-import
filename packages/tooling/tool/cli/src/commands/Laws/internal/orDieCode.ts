@@ -66,7 +66,13 @@ const byLine: Order.Order<number> = Order.Number
 /**
  * Every `Effect.orDie` and `Effect.orDieWith` in `source`, or where and why it was not read.
  *
- * @example readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // [1]
+ * **Example** (Locating a failure converted into a defect)
+ *
+ * ```ts
+ * import { readOrDie } from "./orDieCode.ts"
+ *
+ * readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // => [1]
+ * ```
  */
 export const readOrDie = (input: { readonly file: string; readonly source: string }): OrDieRead => {
   const { file, source } = input

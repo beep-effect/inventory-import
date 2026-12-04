@@ -78,9 +78,15 @@ const exclusionOf =
  * Join the installed modules with the curated tables into the module index,
  * or fail naming every module the tables do not place exactly once.
  *
- * @param installed - The extracted modules, sorted by specifier.
- * @param tables - The curated tables, normally {@link EFFECT_MODULE_TABLES}.
- * @returns The index, keeping the installed order.
+ * **Details**
+ *
+ * `installed` — The extracted modules, sorted by specifier.
+ *
+ * `tables` — The curated tables, normally {@link EFFECT_MODULE_TABLES}.
+ *
+ * Returns the index, keeping the installed order.
+ *
+ *
  * @category use-cases
  */
 export const classifyEffectModules: {
@@ -121,8 +127,13 @@ export const classifyEffectModules: {
 /**
  * Extract the installed modules, classify them and render the index files.
  *
- * @param repoRoot - Absolute repository root.
- * @returns The twenty-two need slices and the README.
+ * **Details**
+ *
+ * `repoRoot` — Absolute repository root.
+ *
+ * Returns the twenty-two need slices and the README.
+ *
+ *
  * @category use-cases
  */
 export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEffectModuleIndexFiles")(function* (
@@ -137,9 +148,15 @@ export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEf
 /**
  * Compare the committed module index directory against generated files.
  *
- * @param self - Absolute repository root.
- * @param files - The files the installed packages generate.
- * @returns Every drift, sorted by file name; empty when the directory is current.
+ * **Details**
+ *
+ * `self` — Absolute repository root.
+ *
+ * `files` — The files the installed packages generate.
+ *
+ * Returns every drift, sorted by file name; empty when the directory is current.
+ *
+ *
  * @category use-cases
  */
 export const diffEffectModuleIndexFiles: {
@@ -151,9 +168,15 @@ export const diffEffectModuleIndexFiles: {
  * Write the generated files into the module index directory and delete
  * committed Markdown files nothing generates.
  *
- * @param self - Absolute repository root.
- * @param files - The files to write.
- * @returns The drift that was repaired.
+ * **Details**
+ *
+ * `self` — Absolute repository root.
+ *
+ * `files` — The files to write.
+ *
+ * Returns the drift that was repaired.
+ *
+ *
  * @category use-cases
  */
 export const writeEffectModuleIndexFiles: {
@@ -166,9 +189,15 @@ export const writeEffectModuleIndexFiles: {
 /**
  * Read the committed slice of one need.
  *
- * @param self - Absolute repository root.
- * @param need - The need whose slice to read.
- * @returns The slice's Markdown text.
+ * **Details**
+ *
+ * `self` — Absolute repository root.
+ *
+ * `need` — The need whose slice to read.
+ *
+ * Returns the slice's Markdown text.
+ *
+ *
  * @category use-cases
  */
 export const readEffectModuleIndexSlice: {

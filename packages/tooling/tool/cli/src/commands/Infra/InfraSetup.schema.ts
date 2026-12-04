@@ -395,7 +395,16 @@ export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.sp
 /**
  * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
  *
- * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // "A=1"
+ * **Example** (Env file lines as the file's text: each as written, one a line)
+ *
+ * ```ts
+ * import * as Redacted from "effect/Redacted"
+ * import { EnvLine } from "./InfraSetup.schema.ts"
+ * import { envTextOf } from "./InfraSetup.schema.ts"
+ *
+ * envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // => "A=1"
+ * ```
+ *
  * @category readers
  */
 export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>

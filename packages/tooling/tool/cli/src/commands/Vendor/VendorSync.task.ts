@@ -120,8 +120,13 @@ const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
  * The names of the root's `catalog`, read from its package.json's text: the dependencies whose version is written
  * once, there. None when the root has no catalog.
  *
- * @example
- * cataloguedIn('{ "catalog": { "effect": "4.1.5" } }') // ["effect"]
+ * **Example** (Reading the names managed by the dependency catalog)
+ *
+ * ```ts
+ * import { cataloguedIn } from "./VendorSync.task.ts"
+ *
+ * cataloguedIn('{ "catalog": { "effect": "4.1.5" } }') // => ["effect"]
+ * ```
  *
  * @category rules
  */
@@ -135,9 +140,14 @@ export const cataloguedIn = (rootPackage: string): ReadonlyArray<string> =>
  * What a vendored package's package.json asks for a dependency: `catalog:` when the root's catalog names it, so the
  * version stays written once, and otherwise the version given.
  *
- * @example
- * vendoredSpec(["effect"])("effect", "4.1.5") // "catalog:"
- * vendoredSpec(["effect"])("yaml", "^2.9.1") // "^2.9.1"
+ * **Example** (Using a catalog reference for a vendored dependency)
+ *
+ * ```ts
+ * import { vendoredSpec } from "./VendorSync.task.ts"
+ *
+ * vendoredSpec(["effect"])("effect", "4.1.5") // => "catalog:"
+ * vendoredSpec(["effect"])("yaml", "^2.9.1") // => "^2.9.1"
+ * ```
  *
  * @category rules
  */

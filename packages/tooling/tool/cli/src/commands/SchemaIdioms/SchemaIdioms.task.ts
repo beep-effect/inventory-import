@@ -37,8 +37,13 @@ const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
 /**
  * Extract the index from the installed effect and render its files.
  *
- * @param repoRoot - Absolute repository root.
- * @returns The eight slices and the README.
+ * **Details**
+ *
+ * `repoRoot` — Absolute repository root.
+ *
+ * Returns the eight slices and the README.
+ *
+ *
  * @category use-cases
  */
 export const generateSchemaIndexFiles = Effect.fn("SchemaIdioms.generateSchemaIndexFiles")(function* (
@@ -68,9 +73,15 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
 /**
  * Compare the committed index directory against generated files.
  *
- * @param repoRoot - Absolute repository root.
- * @param files - The files the installed effect generates.
- * @returns Every drift, sorted by file name; empty when the directory is current.
+ * **Details**
+ *
+ * `repoRoot` — Absolute repository root.
+ *
+ * `files` — The files the installed effect generates.
+ *
+ * Returns every drift, sorted by file name; empty when the directory is current.
+ *
+ *
  * @category use-cases
  */
 export const diffSchemaIndexFiles: {
@@ -94,9 +105,15 @@ export const diffSchemaIndexFiles: {
  * Write the generated files into the index directory and delete committed
  * Markdown files nothing generates.
  *
- * @param repoRoot - Absolute repository root.
- * @param files - The files to write.
- * @returns The drift that was repaired.
+ * **Details**
+ *
+ * `repoRoot` — Absolute repository root.
+ *
+ * `files` — The files to write.
+ *
+ * Returns the drift that was repaired.
+ *
+ *
  * @category use-cases
  */
 export const writeSchemaIndexFiles: {
@@ -119,9 +136,15 @@ export const writeSchemaIndexFiles: {
 /**
  * Read the committed slice a lookup topic names.
  *
- * @param repoRoot - Absolute repository root.
- * @param topic - The wire type or role topic.
- * @returns The slice's Markdown text.
+ * **Details**
+ *
+ * `repoRoot` — Absolute repository root.
+ *
+ * `topic` — The wire type or role topic.
+ *
+ * Returns the slice's Markdown text.
+ *
+ *
  * @category use-cases
  */
 export const readSchemaIndexSlice: {
@@ -153,8 +176,13 @@ export const readSchemaIndexSlice: {
 /**
  * Read one file and render its name-tell hints as the advisory message.
  *
- * @param file - Path of the TypeScript file, absolute or relative to the working directory.
- * @returns The message, or none when the file has no hints.
+ * **Details**
+ *
+ * `file` — Path of the TypeScript file, absolute or relative to the working directory.
+ *
+ * Returns the message, or none when the file has no hints.
+ *
+ *
  * @category use-cases
  */
 export const hintSchemaIdiomsFile = Effect.fn("SchemaIdioms.hintSchemaIdiomsFile")(function* (

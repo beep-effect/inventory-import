@@ -24,9 +24,15 @@ import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
  * and its part when the row holds several items. A row that is one item (no part, or part 0) is "row-56", as it
  * always was; the second item of row 8 is "row-8.2", well inside the 40 characters a decision's key may have.
  *
- * @example
- * rowId({ rowNumber: 56, part: O.none() }) // "row-56"
- * rowId({ rowNumber: 8, part: O.some(2) }) // "row-8.2"
+ * **Example** (Identifying whole rows and split row parts)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+ *
+ * rowId({ rowNumber: 56, part: O.none() }) // => "row-56"
+ * rowId({ rowNumber: 8, part: O.some(2) }) // => "row-8.2"
+ * ```
  */
 export const rowId = (input: { readonly rowNumber: number; readonly part: O.Option<number> }): RowId =>
   RowId.make(

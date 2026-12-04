@@ -98,7 +98,13 @@ export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (fold
 /**
  * Whether a file, from the root, is in the kit's vendored folders.
  *
- * @example isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // true
+ * **Example** (Whether a file, from the root, is in the kit's vendored folders)
+ *
+ * ```ts
+ * import { isVendoredUi } from "./uiPackages.ts"
+ *
+ * isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // => true
+ * ```
  */
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 
@@ -184,7 +190,14 @@ export const uiPackageOf = (workspace: {
 /**
  * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
  *
- * @example sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // "packages/review/src/"
+ * **Example** (Resolving a review package’s source root)
+ *
+ * ```ts
+ * import { UiPackage } from "./uiPackages.ts"
+ * import { sourceRootOf } from "./uiPackages.ts"
+ *
+ * sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // => "packages/review/src/"
+ * ```
  */
 export const sourceRootOf = (ui: UiPackage): string => (Layer.is.app(ui.layer) ? ui.folder : `${ui.dir}src/`)
 

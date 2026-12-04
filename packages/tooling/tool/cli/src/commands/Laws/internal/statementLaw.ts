@@ -25,7 +25,13 @@ import type { StatementAt, StatementsRead } from "./tryCode.ts"
 /**
  * Whether `file`, from the root, is one of `leftOut`: a folder by its closing slash, a file by its whole path.
  *
- * @example isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // true
+ * **Example** (Matching an excluded directory and an exact file)
+ *
+ * ```ts
+ * import { isLeftOutBy } from "./statementLaw.ts"
+ *
+ * isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // => true
+ * ```
  */
 export const isLeftOutBy =
   (leftOut: ReadonlyArray<string>) =>
@@ -35,7 +41,13 @@ export const isLeftOutBy =
 /**
  * The paths not read, as a law's output names them each time.
  *
- * @example notReadOf([".agents/", "a/b.ts"]) // ".agents/ and a/b.ts are not read"
+ * **Example** (The paths not read, as a law's output names them each time)
+ *
+ * ```ts
+ * import { notReadOf } from "./statementLaw.ts"
+ *
+ * notReadOf([".agents/", "a/b.ts"]) // => ".agents/ and a/b.ts are not read"
+ * ```
  */
 export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
   `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`

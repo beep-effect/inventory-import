@@ -48,8 +48,15 @@ import { linkedOf, stateOf } from "./Supersession.rules.ts"
 /**
  * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
  *
- * @example decisionsFolderOf("explorations/knowledge-format") // "explorations/knowledge-format/decisions"
- * @example decisionsFolderOf("decisions") // "decisions"
+ * **Example** (Locating an exploration’s decision directory)
+ *
+ * ```ts
+ * import { decisionsFolderOf } from "./Decisions.task.ts"
+ *
+ * decisionsFolderOf("explorations/knowledge-format") // => "explorations/knowledge-format/decisions"
+ * decisionsFolderOf("decisions") // => "decisions"
+ * ```
+ *
  * @category rules
  */
 export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)

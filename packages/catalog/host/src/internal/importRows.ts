@@ -276,7 +276,13 @@ export declare namespace OutcomeReason {
  * Text cut to at most `max` UTF-16 units, the last of them "…" when anything was cut; never a character cut in two,
  * so a pair of surrogates is kept whole or left out.
  *
- * @example clipped("Packaging crates", 10) // "Packaging…"
+ * **Example** (Fitting a long label into ten characters)
+ *
+ * ```ts
+ * import { clipped } from "./importRows.ts"
+ *
+ * clipped("Packaging crates", 10) // => "Packaging…"
+ * ```
  */
 export const clipped: {
   (max: number): (text: string) => string

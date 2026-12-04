@@ -20,7 +20,13 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  * empty credit is not "try again", since trying again will not help; the exact cause is in the server's log. The
  * server words every `AiUnavailable` with these, and so does the line that says the rules answered instead.
  *
- * @example modelSentences.busy // "The model is busy right now. Try again in a minute."
+ * **Example** (Explaining a temporary model outage)
+ *
+ * ```ts
+ * import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+ *
+ * modelSentences.busy // => "The model is busy right now. Try again in a minute."
+ * ```
  */
 const englishTroubles = {
   NoKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
@@ -125,8 +131,13 @@ export declare namespace AiUnavailable {
 /**
  * The failure of a model call of this kind, worded by `modelSentences`.
  *
- * @example
- * aiUnavailable({ kind: "busy", retryable: true }).reason // "The model is busy right now. Try again in a minute."
+ * **Example** (The failure of a model call of this kind, worded by modelSentences)
+ *
+ * ```ts
+ * import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+ *
+ * aiUnavailable({ kind: "busy", retryable: true }).reason // => "The model is busy right now. Try again in a minute."
+ * ```
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
   AiUnavailable.make(input)

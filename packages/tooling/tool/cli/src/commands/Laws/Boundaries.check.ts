@@ -842,8 +842,16 @@ export const drizzleEntries: ReadonlyArray<string> = [
 /**
  * What of Drizzle a module specifier names: its package, or one of `drizzleEntries` (or a path under one).
  *
- * @example drizzleNamed("drizzle-orm/sqlite-core") // O.some("drizzle-orm")
- * @example drizzleNamed("better-auth/adapters/drizzle") // O.some("better-auth/adapters/drizzle")
+ * **Example** (Identifying the package behind a Drizzle subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { drizzleNamed } from "./Boundaries.check.ts"
+ *
+ * drizzleNamed("drizzle-orm/sqlite-core") // => O.some("drizzle-orm")
+ * drizzleNamed("better-auth/adapters/drizzle") // => O.some("better-auth/adapters/drizzle")
+ * ```
+ *
  * @category rules
  */
 export const drizzleNamed = (specifier: string): O.Option<string> =>

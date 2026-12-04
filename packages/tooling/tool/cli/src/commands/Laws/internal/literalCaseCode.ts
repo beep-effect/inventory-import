@@ -98,7 +98,13 @@ const escapes: Readonly<Record<string, string>> = { "\\": "\\\\", '"': '\\"', "\
  * Whether a word has PascalCase's shape: a capital, then letters and digits. A word `pascalWord` makes has it when it
  * has a letter; a member needs more (`isPascalCase`).
  *
- * @example isPascalWord("SignIn") // true
+ * **Example** (Whether a word has PascalCase's shape: a capital, then letters and digits)
+ *
+ * ```ts
+ * import { isPascalWord } from "./literalCaseCode.ts"
+ *
+ * isPascalWord("SignIn") // => true
+ * ```
  */
 export const isPascalWord = (word: string): boolean => pascal.test(word)
 
@@ -106,7 +112,13 @@ export const isPascalWord = (word: string): boolean => pascal.test(word)
  * A member as the law prints it: quoted, with a quote, a backslash, a tab and a line end written as escapes, so a
  * member that is only white space is seen.
  *
- * @example quoted("a\nb") // "\"a\\nb\""
+ * **Example** (Quoting a newline in generated source)
+ *
+ * ```ts
+ * import { quoted } from "./literalCaseCode.ts"
+ *
+ * quoted("a\nb") // => "\"a\\nb\""
+ * ```
  */
 export const quoted = (member: string): string =>
   `"${A.join(
@@ -117,8 +129,14 @@ export const quoted = (member: string): string =>
 /**
  * The PascalCase word for a member: each of its words cased as one, an acronym too.
  *
- * @example pascalWord("sign-in") // "SignIn"
- * @example pascalWord("HTTPError") // "HttpError"
+ * **Example** (The PascalCase word for a member: each of its words cased as one, an acronym too)
+ *
+ * ```ts
+ * import { pascalWord } from "./literalCaseCode.ts"
+ *
+ * pascalWord("sign-in") // => "SignIn"
+ * pascalWord("HTTPError") // => "HttpError"
+ * ```
  */
 export const pascalWord = (member: string): string =>
   A.join(
@@ -132,8 +150,14 @@ export const pascalWord = (member: string): string =>
  * Whether a member is PascalCase, or empty, which is never refused: a capital, then letters and digits, each word of
  * it cased as one, an acronym too: `Csv`, never `CSV`.
  *
- * @example isPascalCase("HttpError") // true
- * @example isPascalCase("HTTPError") // false
+ * **Example** (Recognizing a PascalCase error name)
+ *
+ * ```ts
+ * import { isPascalCase } from "./literalCaseCode.ts"
+ *
+ * isPascalCase("HttpError") // => true
+ * isPascalCase("HTTPError") // => false
+ * ```
  */
 export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)
@@ -297,7 +321,13 @@ const byLine: Order.Order<LiteralCasePlace> = Order.mapInput(Order.Number, (plac
  * Every member in `source` that is not PascalCase and carries no mark, and every mark with no why, or where and why it
  * was not read.
  *
- * @example readLiteralCase({ file: "src/a.ts", source: 'import * as S from "effect/Schema"\nS.Literal("sign-in")' }).found // [{ line: 2, member: "sign-in", word: "SignIn" }]
+ * **Example** (Finding a lowercase schema literal)
+ *
+ * ```ts
+ * import { readLiteralCase } from "./literalCaseCode.ts"
+ *
+ * readLiteralCase({ file: "src/a.ts", source: 'import * as S from "effect/Schema"\nS.Literal("sign-in")' }).found // => [{ line: 2, member: "sign-in", word: "SignIn" }]
+ * ```
  */
 export const readLiteralCase = (input: { readonly file: string; readonly source: string }): LiteralCaseRead => {
   const { file, source } = input

@@ -122,7 +122,14 @@ export const leftOut = (wasKept: boolean): RowPlace => LeftOut.make({ kind: "Lef
  * The place a row returns to when it is put back: kept when it had been kept, otherwise open; a row that is not left
  * out stays where it is.
  *
- * @example putBack(leftOut(true)).kind // "Kept"
+ * **Example** (Restoring the previous state of a kept row)
+ *
+ * ```ts
+ * import { leftOut } from "@inventory/review/Draft/values/RowPlace.value"
+ * import { putBack } from "@inventory/review/Draft/values/RowPlace.value"
+ *
+ * putBack(leftOut(true)).kind // => "Kept"
+ * ```
  */
 export const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
   Open: identity<RowPlace>,

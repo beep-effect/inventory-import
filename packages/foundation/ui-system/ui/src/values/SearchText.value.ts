@@ -46,7 +46,13 @@ export declare namespace SearchText {
 /**
  * Any value as search text: a value that is neither text nor a finite number is no text.
  *
- * @example searchTextOf(12) // "12"
+ * **Example** (Making a numeric cell searchable)
+ *
+ * ```ts
+ * import { searchTextOf } from "./SearchText.value.ts"
+ *
+ * searchTextOf(12) // => "12"
+ * ```
  */
 export const searchTextOf = (value: unknown): string =>
   Result.getOrThrowWith(S.decodeUnknownResult(SearchText)(value), identity)

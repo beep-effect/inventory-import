@@ -96,9 +96,17 @@ const decodeDay = S.decodeOption(IsoDate)
 /**
  * The ISO date for a year, month and day, or none when there is no such day or its year is before 1000.
  *
- * @example O.map(isoDate({ year: 2026, month: 3, day: 4 }), DateTime.formatIsoDateUtc) // O.some("2026-03-04")
- * @example isoDate({ year: 2026, month: 2, day: 30 }) // O.none()
- * @example isoDate({ year: 24, month: 3, day: 4 }) // O.none()
+ * **Example** (Rejecting impossible calendar dates)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+ *
+ * O.map(isoDate({ year: 2026, month: 3, day: 4 }), DateTime.formatIsoDateUtc) // => O.some("2026-03-04")
+ * isoDate({ year: 2026, month: 2, day: 30 }) // => O.none()
+ * isoDate({ year: 24, month: 3, day: 4 }) // => O.none()
+ * ```
  */
 export const isoDate = (input: {
   readonly year: number

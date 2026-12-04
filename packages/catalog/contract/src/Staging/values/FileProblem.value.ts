@@ -82,7 +82,14 @@ export declare namespace FileProblem {
  * "items", "invoices"); the sentences under it are the problem's own. The word belongs to the screen that asks for
  * the file, never to this file.
  *
- * @example fileProblemTitle("Empty", "invoices") // "This file has no invoices"
+ * **Example** (Naming the missing records in an empty file)
+ *
+ * ```ts
+ * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ *
+ * fileProblemTitle("Empty", "invoices") // => "This file has no invoices"
+ * ```
+ *
  * @example pipe("Empty", fileProblemTitle("items")) // "This file has no items"
  */
 export const fileProblemTitle: {

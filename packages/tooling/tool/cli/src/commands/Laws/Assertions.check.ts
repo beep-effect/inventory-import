@@ -374,7 +374,13 @@ const nameOf = (node: unknown): O.Option<string> =>
  * The lines where `source` reaches `cast` of effect/Function: a named import (under any alias), a re-export, or a
  * namespace import's `.cast`, `["cast"]` or `{ cast }`.
  *
- * @example castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // [1]
+ * **Example** (Finding a cast imported from Effect)
+ *
+ * ```ts
+ * import { castUses } from "./Assertions.check.ts"
+ *
+ * castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // => [1]
+ * ```
  */
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
@@ -548,7 +554,13 @@ const silences = (rules: ReadonlyArray<string>) =>
 /**
  * Whether `source` holds a type assertion: `x as T` with any type but `const`, or `<T>x`.
  *
- * @example holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // false
+ * **Example** (Whether source holds a type assertion: x as T with any type but const, or <T>x)
+ *
+ * ```ts
+ * import { holdsAssertion } from "./Assertions.check.ts"
+ *
+ * holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // => false
+ * ```
  */
 export const holdsAssertion = (input: { readonly file: string; readonly source: string }): boolean =>
   countAssertions(input) > 0
@@ -556,7 +568,13 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
 /**
  * How many type assertions `source` holds: `x as T` with any type but `const`, and `<T>x`.
  *
- * @example countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // 2
+ * **Example** (How many type assertions source holds: x as T with any type but const, and <T>x)
+ *
+ * ```ts
+ * import { countAssertions } from "./Assertions.check.ts"
+ *
+ * countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // => 2
+ * ```
  */
 export const countAssertions = (input: { readonly file: string; readonly source: string }): number => {
   const read = parsedAs(input)

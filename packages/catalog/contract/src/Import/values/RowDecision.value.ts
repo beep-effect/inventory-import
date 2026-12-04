@@ -139,7 +139,13 @@ export declare namespace RowDecisionFlags {
  * columns have everywhere on screen, whatever order they were typed in (Benjamin, 2026-11-29: "The item's field
  * order"). The one order a decision's typed values are stored, sent and said in.
  *
- * @example editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // [["name", "Steel Tube"], ["unitCost", "4.58"]]
+ * **Example** (Showing item edits in field order)
+ *
+ * ```ts
+ * import { editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ *
+ * editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // => [["name", "Steel Tube"], ["unitCost", "4.58"]]
+ * ```
  */
 export const editsInFieldOrder = (edits: {
   readonly [field: string]: string
@@ -292,7 +298,13 @@ export declare namespace RowDecision {
 /**
  * A decision from the parts that say something; the rest start empty.
  *
- * @example decisionOf({ accepted: ["uom"] }).place.kind // "Open"
+ * **Example** (A decision from the parts that say something; the rest start empty)
+ *
+ * ```ts
+ * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ *
+ * decisionOf({ accepted: ["uom"] }).place.kind // => "Open"
+ * ```
  */
 export const decisionOf = (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(parts)
@@ -303,7 +315,14 @@ export const nothingDecided: RowDecision = decisionOf({})
 /**
  * A decision as its stored flags: the inverse of `decisionFromFlags`.
  *
- * @example decisionToFlags(decisionOf({ accepted: ["uom"] })).accepted // ["uom"]
+ * **Example** (A decision as its stored flags: the inverse of decisionFromFlags)
+ *
+ * ```ts
+ * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ *
+ * decisionToFlags(decisionOf({ accepted: ["uom"] })).accepted // => ["uom"]
+ * ```
  */
 export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flagsOf(decision)
 
@@ -311,7 +330,13 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  * The decision the flags say, read as the wire's are (`partsOfFlags`): for the browser's code that builds a decision
  * in the wire's form, and for tests. A flag left out starts empty.
  *
- * @example decisionFromFlags({ out: true, Kept: true }).place // { kind: "LeftOut", wasKept: true }
+ * **Example** (Remembering that a row was kept before it was left out)
+ *
+ * ```ts
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ *
+ * decisionFromFlags({ out: true, Kept: true }).place // => { kind: "LeftOut", wasKept: true }
+ * ```
  */
 export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))

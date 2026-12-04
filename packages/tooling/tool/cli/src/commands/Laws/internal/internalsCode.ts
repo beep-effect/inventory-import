@@ -133,7 +133,13 @@ const internalAt = (within: string): O.Option<number> =>
 /**
  * Whether a path from a workspace's folder is under an `internal/` folder of its `src/`.
  *
- * @example isInternalPath("src/Review/internal/rows.ts") // true
+ * **Example** (Whether a path from a workspace's folder is under an internal/ folder of its src/)
+ *
+ * ```ts
+ * import { isInternalPath } from "./internalsCode.ts"
+ *
+ * isInternalPath("src/Review/internal/rows.ts") // => true
+ * ```
  */
 export const isInternalPath = (within: string): boolean => O.isSome(internalAt(within))
 
@@ -141,7 +147,14 @@ export const isInternalPath = (within: string): boolean => O.isSome(internalAt(w
  * What a pattern's `*` stands for in a text, when the pattern fits it. The `*` takes at least one character and may
  * take a `/`.
  *
- * @example captureOf({ pattern: "./*.value", text: "./Review/Row.value" }) // O.some("Review/Row")
+ * **Example** (What a pattern's  stands for in a text, when the pattern fits it)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { captureOf } from "./internalsCode.ts"
+ *
+ * captureOf({ pattern: "./*.value", text: "./Review/Row.value" }) // => O.some("Review/Row")
+ * ```
  */
 export const captureOf = (input: { readonly pattern: string; readonly text: string }): O.Option<string> =>
   O.flatMap(Str.indexOf("*")(input.pattern), (at) => {
@@ -157,7 +170,13 @@ export const captureOf = (input: { readonly pattern: string; readonly text: stri
 /**
  * The files a key's value names: the text itself, or every text under its conditions. `null` names none.
  *
- * @example targetsOf({ types: "./a.d.ts", default: "./a.js" }) // ["./a.d.ts", "./a.js"]
+ * **Example** (The files a key's value names: the text itself, or every text under its conditions)
+ *
+ * ```ts
+ * import { targetsOf } from "./internalsCode.ts"
+ *
+ * targetsOf({ types: "./a.d.ts", default: "./a.js" }) // => ["./a.d.ts", "./a.js"]
+ * ```
  */
 export const targetsOf = (value: unknown): ReadonlyArray<string> =>
   P.isString(value)
@@ -184,7 +203,14 @@ const bySpecificity: Order.Order<Fit> = Order.mapInput(
  * The files a subpath of a package opens, as Node resolves `exports`; none when no key fits it or the key that fits
  * is `null`.
  *
- * @example openedBy({ exports: { "./*.value": "./src/*.value.ts", "./internal/*": null }, subpath: "./internal/a.value" }) // O.none()
+ * **Example** (Keeping an explicitly blocked subpath private)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { openedBy } from "./internalsCode.ts"
+ *
+ * openedBy({ exports: { "./*.value": "./src/*.value.ts", "./internal/*": null }, subpath: "./internal/a.value" }) // => O.none()
+ * ```
  */
 export const openedBy = (input: {
   readonly exports: Readonly<Record<string, unknown>>
@@ -222,7 +248,13 @@ export interface Way {
  * Every way `exports` opens a file of the package (a path from its folder), each resolved as Node would, so a key
  * a `null` entry overrules is no way in.
  *
- * @example waysInto({ exports: { "./*.value": "./src/*.value.ts" }, within: "src/internal/a.value.ts" }) // [{ key: "./*.value", subpath: "./internal/a.value" }]
+ * **Example** (Finding wildcard exports that reach a source file)
+ *
+ * ```ts
+ * import { waysInto } from "./internalsCode.ts"
+ *
+ * waysInto({ exports: { "./*.value": "./src/*.value.ts" }, within: "src/internal/a.value.ts" }) // => [{ key: "./*.value", subpath: "./internal/a.value" }]
+ * ```
  */
 export const waysInto = (input: {
   readonly exports: Readonly<Record<string, unknown>>
@@ -253,7 +285,14 @@ export const waysInto = (input: {
  * What the name of a file under `internal/` is, when it is not one camelCase word: PascalCase, or a name with a kind
  * ending. An index file is the barrel rule's.
  *
- * @example nameFormOf("src/internal/People.atoms.ts") // O.some("a kind ending (.atoms)")
+ * **Example** (Naming the kind suffix of an atoms file)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nameFormOf } from "./internalsCode.ts"
+ *
+ * nameFormOf("src/internal/People.atoms.ts") // => O.some("a kind ending (.atoms)")
+ * ```
  */
 export const nameFormOf = (within: string): O.Option<string> => {
   const parts = Str.split(".")(baseOf(within))
@@ -449,7 +488,13 @@ const declared = (statement: Node): ReadonlyArray<{ readonly name: string; reado
  * values that expression is given and its members' stated types. A type that is inferred is not written, so it is
  * not here.
  *
- * @example readSignatures({ file: "a.ts", source: "export const f = (x: A): B => x" }) // [{ exported: "f", line: 1, names: ["A", "B"] }]
+ * **Example** (Reading the named types in a function signature)
+ *
+ * ```ts
+ * import { readSignatures } from "./internalsCode.ts"
+ *
+ * readSignatures({ file: "a.ts", source: "export const f = (x: A): B => x" }) // => [{ exported: "f", line: 1, names: ["A", "B"] }]
+ * ```
  */
 export const readSignatures = (input: { readonly file: string; readonly source: string }): ReadonlyArray<Signature> => {
   const { program } = parseSync(input.file, input.source)

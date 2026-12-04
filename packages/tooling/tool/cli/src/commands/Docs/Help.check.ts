@@ -43,8 +43,13 @@ export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
 /**
  * The findings of some trees: each gap, or, with none, that they are whole.
  *
- * @param trees - The CLIs' help.
- * @returns The findings.
+ * **Details**
+ *
+ * `trees` — The CLIs' help.
+ *
+ * Returns the findings.
+ *
+ *
  * @category rules
  */
 export const helpFindings = (trees: ReadonlyArray<HelpTree>): ReadonlyArray<HelpFinding> => {
@@ -85,8 +90,13 @@ const forwardedTree = Effect.fn("Help.forwardedTree")(function* (
 /**
  * The three CLIs, each with its entry and its help: `beep`'s from its root, then each forwarded CLI's.
  *
- * @param root - `beep`'s root command.
- * @returns The CLIs.
+ * **Details**
+ *
+ * `root` — `beep`'s root command.
+ *
+ * Returns the CLIs.
+ *
+ *
  * @category rules
  */
 export const helpTargets = Effect.fn("Help.targets")(function* (

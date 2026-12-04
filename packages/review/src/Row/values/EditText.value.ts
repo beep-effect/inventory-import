@@ -86,7 +86,14 @@ export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text)
  * Whether the box holds more than a spreadsheet cell can, once its outside spaces are removed: the form then says so
  * and keeps the text, and Save stays off.
  *
- * @example tooLong(readEdit("x".repeat(32768))) // true
+ * **Example** (Detecting an edit beyond the spreadsheet limit)
+ *
+ * ```ts
+ * import { readEdit } from "@inventory/review/Row/values/EditText.value"
+ * import { tooLong } from "@inventory/review/Row/values/EditText.value"
+ *
+ * tooLong(readEdit("x".repeat(32768))) // => true
+ * ```
  */
 export const tooLong = (edit: EditTextShape): boolean =>
   O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)

@@ -483,7 +483,14 @@ export const isDeclaration = declares
  * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two
  * edits overlap, which would be a bug of the repair that made them.
  *
- * @example editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // O.some("xb")
+ * **Example** (Replacing a bounded span of source text)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { editedText } from "./effectImportsCode.ts"
+ *
+ * editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // => O.some("xb")
+ * ```
  */
 export const editedText: {
   (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>

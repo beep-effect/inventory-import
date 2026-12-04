@@ -28,7 +28,14 @@ export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Str
 /**
  * Names in a sentence as choices: `a`, `a or b`, `a, b or c`.
  *
- * @example choicesSaid(["active", "done", "dropped"]) // "active, done or dropped"
+ * **Example** (Names in a sentence as choices: a, a or b, a, b or c)
+ *
+ * ```ts
+ * import { choicesSaid } from "./FrontmatterValue.schema.ts"
+ *
+ * choicesSaid(["active", "done", "dropped"]) // => "active, done or dropped"
+ * ```
+ *
  * @category rendering
  */
 export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>

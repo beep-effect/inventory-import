@@ -63,7 +63,16 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  *
  * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a `GovernsEntry`.
  *
- * @example S.decodeUnknownSync(GovernsLine)("src/a.ts#make").declaration // O.some("make")
+ * **Example** (A governs entry as written: a file, maybe with #declaration)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { GovernsLine } from "./Comments.schema.ts"
+ *
+ * S.decodeUnknownSync(GovernsLine)("src/a.ts#make").declaration // => O.some("make")
+ * ```
+ *
  * @category models
  */
 export const GovernsLine = S.String.pipe(
@@ -87,7 +96,13 @@ export declare namespace GovernsLine {
  * The lines of a text's frontmatter that its `governs:` list holds, each with its line from 1: the `- ` items under
  * a `governs:` line, up to the first line that is not one. A text with no frontmatter, or no such list, holds none.
  *
- * @example governsLines("---\ngoverns:\n  - src/a.ts\n---\n") // [{ line: 3, written: "src/a.ts" }]
+ * **Example** (Locating governed source paths in frontmatter)
+ *
+ * ```ts
+ * import { governsLines } from "./Comments.schema.ts"
+ *
+ * governsLines("---\ngoverns:\n  - src/a.ts\n---\n") // => [{ line: 3, written: "src/a.ts" }]
+ * ```
  */
 export const governsLines = (text: string): ReadonlyArray<{ readonly line: number; readonly written: string }> => {
   const lines = Str.split("\n")(text)

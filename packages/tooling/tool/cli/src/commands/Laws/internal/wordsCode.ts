@@ -306,7 +306,13 @@ export const wordsOf = (input: {
 /**
  * Every place in `source` that breaks the words rule, or where and why it was not read.
  *
- * @example readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * **Example** (Every place in source that breaks the words rule, or where and why it was not read)
+ *
+ * ```ts
+ * import { readWords } from "./wordsCode.ts"
+ *
+ * readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // => [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * ```
  */
 export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
   const { file, source } = input

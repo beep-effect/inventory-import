@@ -680,7 +680,13 @@ export const readStatements = <Form>(input: {
 /**
  * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
  *
- * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "Catch", inExample: false }]
+ * **Example** (Locating a catch clause in an atoms module)
+ *
+ * ```ts
+ * import { readTry } from "./tryCode.ts"
+ *
+ * readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // => [{ line: 1, form: "Catch", inExample: false }]
+ * ```
  */
 export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
   readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })

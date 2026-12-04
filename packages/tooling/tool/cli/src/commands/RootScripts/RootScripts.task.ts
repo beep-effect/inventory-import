@@ -32,8 +32,13 @@ const rewriteFile = Effect.fn("RootScripts.rewriteFile")(function* (input: {
 /**
  * The files' mentions of removed root scripts, each made the line that runs its command; written with `write`.
  *
- * @param input - The files, from the repository's root, and whether to write them.
- * @returns A finding for each file with a mention, or that none had one.
+ * **Details**
+ *
+ * `input` — The files, from the repository's root, and whether to write them.
+ *
+ * Returns a finding for each file with a mention, or that none had one.
+ *
+ *
  * @category rules
  */
 export const rewriteScripts = Effect.fn("RootScripts.rewrite")(function* (input: {

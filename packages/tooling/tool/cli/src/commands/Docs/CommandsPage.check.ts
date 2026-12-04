@@ -78,8 +78,13 @@ const manifestsOf = Effect.fn("CommandsPage.manifests")(function* (): Effect.fn.
  * The page against what is generated from the CLIs' help and the `package.json` lines, and each law's line against
  * the CLIs; with `write`, the page is written when it differs.
  *
- * @param input - The three CLIs with their help, and whether to write the page.
- * @returns The findings: each law whose line runs no command, then the page stale, written or current.
+ * **Details**
+ *
+ * `input` — The three CLIs with their help, and whether to write the page.
+ *
+ * Returns the findings: each law whose line runs no command, then the page stale, written or current.
+ *
+ *
  * @category rules
  */
 export const commandsPage = Effect.fn("CommandsPage.check")(function* (input: {

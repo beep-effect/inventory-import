@@ -92,7 +92,14 @@ declare namespace DefaultsRead {
 /**
  * The places a read found: none when the parser stopped, which the law says on its own.
  *
- * @example placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // []
+ * **Example** (Handling an invalid default declaration)
+ *
+ * ```ts
+ * import { placesIn } from "./defaultsCode.ts"
+ * import { readDefaults } from "./defaultsCode.ts"
+ *
+ * placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // => []
+ * ```
  */
 export const placesIn: (read: DefaultsRead) => ReadonlyArray<DefaultsPlace> = DefaultsRead.match({
   Read: ({ found }) => found,

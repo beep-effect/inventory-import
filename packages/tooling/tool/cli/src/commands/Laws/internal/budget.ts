@@ -64,9 +64,9 @@ export const maxChain = 4000
 export const maxFileSize = 1_000_000
 
 /**
- * Why a law did not read a file
+ * Why a law did not read a file.
  *
- * @category models
+ * @category schemas
  */
 export const Unread = S.TaggedUnion({
   Names: {},
@@ -94,7 +94,14 @@ export declare namespace Unread {
 /**
  * What a law says of a file it did not read, for each reason.
  *
- * @example unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
+ * **Example** (What a law says of a file it did not read, for each reason)
+ *
+ * ```ts
+ * import { Unread } from "./budget.ts"
+ * import { unreadSentence } from "./budget.ts"
+ *
+ * unreadSentence(Unread.cases.Large.make({})) // => "the file is longer than the 1000000 characters a law reads: split it"
+ * ```
  */
 export const unreadSentence: (unread: Unread) => string = Unread.match({
   Names: () =>
@@ -133,11 +140,7 @@ export const scanStopped = {
   )
 }
 
-/**
- * Where a law stopped reading a file, and why.
- *
- * @category models
- */
+/** Where a law stopped reading a file, and why. */
 export interface Stopped {
   readonly at: number
   readonly unread: Unread
@@ -163,16 +166,19 @@ export const LawRead = Data.taggedEnum<LawReadDefinition>()
 /**
  * The places a read found: none when the law stopped, which says so on its own.
  *
- * @example foundIn(LawRead.Read({ found: [3] })) // [3]
+ * **Example** (The places a read found: none when the law stopped, which says so on its own)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { foundIn } from "./budget.ts"
+ *
+ * foundIn(LawRead.Read({ found: [3] })) // => [3]
+ * ```
  */
 export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
   LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
 
-/**
- * What a law has spent on one file, where it was reading, and the steps and depths it may still take.
- *
- * @category models
- */
+/** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
 export interface Budget {
   /** The steps taken so far: never more than `limit`. */
   readonly steps: () => number
@@ -210,7 +216,14 @@ export interface Budget {
 /**
  * The budget of one file of `length` characters, for a law that may take `perCharacter` steps on each.
  *
- * @example budgetOf({ length: 100, perCharacter: refsStepsPerCharacter }).limit // 403200
+ * **Example** (Calculating the step limit from the input length)
+ *
+ * ```ts
+ * import { budgetOf } from "./budget.ts"
+ * import { refsStepsPerCharacter } from "./budget.ts"
+ *
+ * budgetOf({ length: 100, perCharacter: refsStepsPerCharacter }).limit // => 403200
+ * ```
  */
 export const budgetOf = (input: { readonly length: number; readonly perCharacter: number }): Budget => {
   const { length, perCharacter } = input
@@ -348,7 +361,13 @@ const beforeRegex = [
  * regular expressions are skipped, so a bracket in them neither opens nor closes; a closing bracket with none open is
  * passed over. A quote straight after a letter is a letter (JSX text: `Don't`).
  *
- * @example unreadable("f([x])") // undefined
+ * **Example** (Recognizing a readable nested call)
+ *
+ * ```ts
+ * import { unreadable } from "./budget.ts"
+ *
+ * unreadable("f([x])") // => undefined
+ * ```
  */
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length

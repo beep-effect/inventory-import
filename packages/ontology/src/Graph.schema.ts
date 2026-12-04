@@ -128,7 +128,13 @@ export declare namespace TextNode {
 /**
  * Text between two quotes as Turtle and N-Triples both write it: `\\`, `"`, newline, carriage return and tab escaped.
  *
- * @example quoted('a "b"') // 'a \\"b\\"'
+ * **Example** (Escaping quotation marks in graph text)
+ *
+ * ```ts
+ * import { quoted } from "./Graph.schema.ts"
+ *
+ * quoted('a "b"') // => 'a \\"b\\"'
+ * ```
  */
 export const quoted = (value: string): string =>
   pipe(

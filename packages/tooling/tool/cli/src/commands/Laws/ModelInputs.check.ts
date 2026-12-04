@@ -324,7 +324,13 @@ const expanded = (glob: string): ReadonlyArray<string> =>
  * Whether a path fits a glob as turbo reads one: `**` any folders (none included), `*` and `?` within a name, `{a,b}`
  * either.
  *
- * @example globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // true
+ * **Example** (Matching a view file at the root of a source tree)
+ *
+ * ```ts
+ * import { globFits } from "./ModelInputs.check.ts"
+ *
+ * globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // => true
+ * ```
  */
 export const globFits = (glob: string): ((path: string) => boolean) => {
   const expressions = A.map(expanded(glob), (one) => {

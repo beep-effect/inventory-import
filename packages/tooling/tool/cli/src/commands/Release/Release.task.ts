@@ -74,7 +74,15 @@ export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
  *
  * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
  *
- * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
+ * **Example** (A commit's full hash)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { CommitSha } from "./Release.task.ts"
+ *
+ * S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // => true
+ * ```
+ *
  * @category models
  */
 export const CommitSha = S.String.check(
@@ -129,7 +137,13 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  * The next version: a major or a minor release after the highest version anywhere; a patch after the highest on its
  * own branch.
  *
- * @example next({ kind: "minor", from: { major: 0, minor: 6, patch: 1 } }) // { major: 0, minor: 7, patch: 0 }
+ * **Example** (Starting a new minor version at patch zero)
+ *
+ * ```ts
+ * import { next } from "./Release.task.ts"
+ *
+ * next({ kind: "minor", from: { major: 0, minor: 6, patch: 1 } }) // => { major: 0, minor: 7, patch: 0 }
+ * ```
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {

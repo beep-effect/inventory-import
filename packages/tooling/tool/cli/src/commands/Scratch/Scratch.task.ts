@@ -86,8 +86,16 @@ export const largeAfterFiles = 200
  * Where an experiment may graduate to, as a path from the root: outside the scratchpad, inside the repository, and
  * with no space in it. Whether it is there is asked of the disk, not of the path.
  *
- * @example S.is(GraduationPath)("packages/x/src/Y.ts") // true
- * @example S.is(GraduationPath)("scratchpad/y") // false
+ * **Example** (Where an experiment may graduate to, from the root)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { GraduationPath } from "./Scratch.task.ts"
+ *
+ * S.is(GraduationPath)("packages/x/src/Y.ts") // => true
+ * S.is(GraduationPath)("scratchpad/y") // => false
+ * ```
+ *
  * @category models
  */
 export const GraduationPath = S.String.check(

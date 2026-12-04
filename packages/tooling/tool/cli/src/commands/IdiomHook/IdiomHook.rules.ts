@@ -43,9 +43,15 @@ export interface IdiomScanner<H = unknown> {
 /**
  * Parse a TypeScript source file once for every scanner, as a module, in TSX mode for a `.tsx` file.
  *
- * @param self - The file path; only its extension is read.
- * @param text - The file's full text.
- * @returns The `oxc-parser` result, errors included.
+ * **Details**
+ *
+ * `self` — The file path; only its extension is read.
+ *
+ * `text` — The file's full text.
+ *
+ * Returns the `oxc-parser` result, errors included.
+ *
+ *
  * @category parsing
  */
 export const parseIdiomSource: {
@@ -58,8 +64,13 @@ export const parseIdiomSource: {
 /**
  * What an edit wrote: the new string of an Edit, none for a Write.
  *
- * @param input - The decoded payload.
- * @returns The fragments a scanner limits itself to, or none to scan the whole file.
+ * **Details**
+ *
+ * `input` — The decoded payload.
+ *
+ * Returns the fragments a scanner limits itself to, or none to scan the whole file.
+ *
+ *
  * @category parsing
  */
 export const writtenFragments = (input: IdiomHookInput): O.Option<A.NonEmptyReadonlyArray<string>> =>

@@ -92,7 +92,13 @@ export type PropsTypesRead = LawRead<PropsTypesAt>
 /**
  * The name a component's props type must have.
  *
- * @example propsNameOf("PageHeader") // "PageHeaderProps"
+ * **Example** (The name a component's props type must have)
+ *
+ * ```ts
+ * import { propsNameOf } from "./propsTypesCode.ts"
+ *
+ * propsNameOf("PageHeader") // => "PageHeaderProps"
+ * ```
  */
 export const propsNameOf = (component: string): string => `${component}Props`
 

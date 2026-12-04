@@ -28,7 +28,14 @@ export const patchRunLimit = Duration.minutes(5)
  * What a copy's report comes to: the failed and passed tests, or nothing when a file ran no test (it did not load,
  * which is no result, not a mutant held).
  *
- * @example resultOf({ testResults: [] }) // O.some({ failed: 0, passed: 0 })
+ * **Example** (Reading the result of an empty test run)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { resultOf } from "./PatchMutants.rules.ts"
+ *
+ * resultOf({ testResults: [] }) // => O.some({ failed: 0, passed: 0 })
+ * ```
  */
 export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
   if (A.some(report.testResults, (file) => A.isReadonlyArrayEmpty(file.assertionResults))) return O.none()
@@ -44,7 +51,13 @@ export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
 /**
  * How many times `old` is in `text`, counted without overlaps, as Python's `str.count` counts.
  *
- * @example timesIn("a.a.a", ".") // 2
+ * **Example** (Counting literal separators in text)
+ *
+ * ```ts
+ * import { timesIn } from "./PatchMutants.rules.ts"
+ *
+ * timesIn("a.a.a", ".") // => 2
+ * ```
  */
 export const timesIn: { (old: string): (text: string) => number; (text: string, old: string): number } = dual(
   2,
@@ -54,7 +67,13 @@ export const timesIn: { (old: string): (text: string) => number; (text: string, 
 /**
  * `text` with every `old` replaced by `new`, taken literally (no `$` patterns).
  *
- * @example replacedIn("a-b", { old: "-", new: "$&" }) // "a$&b"
+ * **Example** (Keeping a replacement string literal)
+ *
+ * ```ts
+ * import { replacedIn } from "./PatchMutants.rules.ts"
+ *
+ * replacedIn("a-b", { old: "-", new: "$&" }) // => "a$&b"
+ * ```
  */
 export const replacedIn: {
   (change: { readonly old: string; readonly new: string }): (text: string) => string
@@ -70,7 +89,14 @@ const pythonResult = (result: O.Option<PatchRunResult>): string =>
 /**
  * The line a finding prints, on standard output, as the script printed it.
  *
- * @example patchMutantsLine(PatchMutantsFinding.cases.Summary.make({ held: 3, total: 3 })) // "mutants OK  3 of 3 held by the patch's test"
+ * **Example** (The line a finding prints, on standard output, as the script printed it)
+ *
+ * ```ts
+ * import { PatchMutantsFinding } from "./PatchMutants.schema.ts"
+ * import { patchMutantsLine } from "./PatchMutants.rules.ts"
+ *
+ * patchMutantsLine(PatchMutantsFinding.cases.Summary.make({ held: 3, total: 3 })) // => "mutants OK  3 of 3 held by the patch's test"
+ * ```
  */
 export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchMutantsFinding.match({
   Listed: (finding) => `${Str.padEnd(28)(finding.key)} ${finding.folder}  ${finding.why}`,
@@ -92,6 +118,12 @@ export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchM
 /**
  * Whether the unchanged copy passes, so its mutants can be judged: nothing failed and something passed.
  *
- * @example baselinePasses({ failed: 0, passed: 4 }) // true
+ * **Example** (Recognizing a passing mutation baseline)
+ *
+ * ```ts
+ * import { baselinePasses } from "./PatchMutants.rules.ts"
+ *
+ * baselinePasses({ failed: 0, passed: 4 }) // => true
+ * ```
  */
 export const baselinePasses = ({ failed, passed }: PatchRunResult): boolean => failed === 0 && passed > 0

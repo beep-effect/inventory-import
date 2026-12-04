@@ -24,7 +24,13 @@ const RowCount = S.Natural
  * The five counts of a result, each the rows that have its outcome: what `ImportResult` must say, and how its
  * generator says it.
  *
- * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
+ * **Example** (Counting the results of an empty import)
+ *
+ * ```ts
+ * import { resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+ *
+ * resultCounts([]) // => { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
+ * ```
  */
 export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
   created: A.countBy(rows, RowOutcome.isAnyOf(["Created"])),

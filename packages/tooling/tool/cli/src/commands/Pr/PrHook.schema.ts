@@ -7,13 +7,9 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A PreToolUse payload for a Bash call: its command and folder
- *
- * **Details**
- *
  * A `PreToolUse` payload for a Bash call, as far as the hook reads it: the command, and the folder it starts in.
  *
- * @category models
+ * @category schemas
  */
 export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -42,14 +38,10 @@ export declare namespace PrHookInput {
 }
 
 /**
- * A ref kept for Benjamin: main, a release branch or a tag
- *
- * **Details**
- *
  * A ref CLAUDE.md keeps for Benjamin: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
- * @category models
+ * @category schemas
  */
 export const KeptRef = S.TaggedUnion({
   Main: {},
@@ -88,7 +80,16 @@ export declare namespace KeptRef {
 /**
  * What a ref is, when it is one kept for Benjamin: a branch is read with or without `refs/heads/`.
  *
- * @example keptRef("release/1.2") // O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
+ * **Example** (Keeping a release branch during cleanup)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { KeptRef } from "./PrHook.schema.ts"
+ * import { keptRef } from "./PrHook.schema.ts"
+ *
+ * keptRef("release/1.2") // => O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
+ * ```
+ *
  * @category rules
  */
 export const keptRef = (name: string): O.Option<KeptRef> => {

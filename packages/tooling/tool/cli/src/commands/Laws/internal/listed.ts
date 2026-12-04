@@ -98,7 +98,13 @@ export interface ListedSpec {
 /**
  * How many of a file's places its law's exceptions allow: none for a file they do not name.
  *
- * @example exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // 2
+ * **Example** (Reading the allowed count for a file)
+ *
+ * ```ts
+ * import { exceptedIn } from "./listed.ts"
+ *
+ * exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // => 2
+ * ```
  */
 export const exceptedIn =
   (spec: Pick<ListedSpec, "exceptions">) =>

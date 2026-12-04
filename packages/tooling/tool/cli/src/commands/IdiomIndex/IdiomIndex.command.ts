@@ -60,8 +60,13 @@ const refuse = (message: string) => Console.error(message).pipe(Effect.andThen(C
  * The `--write` and `--check` flags of one generated idiom index's `index` subcommand. Callers pass the result
  * straight to `Command.make("index", …)`.
  *
- * @param options - The index folder `--write` regenerates, and the index and source the `--check` description names.
- * @returns The `write` and `check` flags.
+ * **Details**
+ *
+ * `options` — The index folder `--write` regenerates, and the index and source the `--check` description names.
+ *
+ * Returns the `write` and `check` flags.
+ *
+ *
  * @category cli-commands
  */
 export const idiomIndexFlags = (
@@ -107,8 +112,11 @@ const indexModeOf = (flags: { readonly write: boolean; readonly check: boolean }
  * rewrites the committed folder and prints each repaired file, and `--check` prints each drifted file and fails when
  * the folder differs from the generated files. Passing both flags fails before anything is generated.
  *
- * @param options - The index's names and its generate, diff and write programs.
- * @returns The handler for `Command.make("index", idiomIndexFlags(…), …)`.
+ * `options` — The index's names and its generate, diff and write programs.
+ *
+ * Returns the handler for `Command.make("index", idiomIndexFlags(…), …)`.
+ *
+ *
  * @category cli-commands
  */
 export const idiomIndexHandler = <E, R>(options: IdiomIndexCommandOptions<E, R>) => {

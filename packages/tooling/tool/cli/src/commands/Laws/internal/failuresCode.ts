@@ -99,7 +99,13 @@ export declare namespace BrowserCode {
 /**
  * True for a file whose code runs in the browser, by its folder.
  *
- * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
+ * **Example** (True for a file whose code runs in the browser, by its folder)
+ *
+ * ```ts
+ * import { isBrowserCode } from "./failuresCode.ts"
+ *
+ * isBrowserCode("packages/client/src/Api.atoms.ts") // => true
+ * ```
  */
 export const isBrowserCode = (file: string): boolean => S.is(BrowserCode)(file)
 
@@ -454,7 +460,13 @@ type ReportLevel = typeof ReportLevel.Type
  * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
  * Warn for a 409 and a 429, Info for the rest.
  *
- * @example levelFor(409) // "Warn"
+ * **Example** (Logging a conflict at warning level)
+ *
+ * ```ts
+ * import { levelFor } from "./failuresCode.ts"
+ *
+ * levelFor(409) // => "Warn"
+ * ```
  */
 export const levelFor = (status: number): ReportLevel => (status === 409 || status === 429 ? "Warn" : "Info")
 

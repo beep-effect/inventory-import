@@ -52,12 +52,17 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
 /**
  * A text with each mention of a removed root script made the line that runs its command.
  *
- * @param options.text - The text.
- * @param options.removed - The scripts that go.
- * @returns The text and how many mentions it had.
+ * **Details**
+ *
+ * `options.text` — The text.
+ *
+ * `options.removed` — The scripts that go.
+ *
+ * Returns the text and how many mentions it had.
+ *
+ *
  * @category rules
- * @example
- *   rewriteMentions({ text: "Run `bun run docs:check`.", removed }).text // "Run `bun run beep docs check`."
+ * @example   rewriteMentions({ text: "Run `bun run docs:check`.", removed }).text // "Run `bun run beep docs check`."
  */
 export const rewriteMentions = (options: {
   readonly text: string
@@ -99,13 +104,19 @@ const oneCutDecision =
  * now, or none. A name the `package.json` the command runs from still holds (`here`) is that package's own script,
  * so it passes.
  *
- * @param options.command - The command Claude Code is about to run.
- * @param options.removed - The scripts that went.
- * @param options.here - The names of the scripts of the `package.json` the command runs from.
- * @returns The refusal, with the command to run instead, or none.
+ * **Details**
+ *
+ * `options.command` — The command Claude Code is about to run.
+ *
+ * `options.removed` — The scripts that went.
+ *
+ * `options.here` — The names of the scripts of the `package.json` the command runs from.
+ *
+ * Returns the refusal, with the command to run instead, or none.
+ *
+ *
  * @category rules
- * @example
- *   redirectOf({ command: "bun run docs:check", removed, here: ["beep"] }) // O.some("… bun run beep docs check")
+ * @example   redirectOf({ command: "bun run docs:check", removed, here: ["beep"] }) // O.some("… bun run beep docs check")
  */
 export const redirectOf = (options: {
   readonly command: string

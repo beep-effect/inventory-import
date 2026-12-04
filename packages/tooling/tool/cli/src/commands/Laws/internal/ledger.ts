@@ -111,13 +111,9 @@ const FromPaths = S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ descript
 const LedgerLineKind = LiteralKit(["Plain", "Carried"])
 
 /**
- * A ledger line that is the file's number of places
- *
- * **Details**
- *
  * The line of a file listed as its number of places alone.
  *
- * @category models
+ * @category schemas
  */
 export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -133,14 +129,10 @@ export declare namespace Plain {
 }
 
 /**
- * A ledger line carried from files main lists, held with them to what main held them at
- *
- * **Details**
- *
  * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
  * does not see as one. `from` names those files, from the root, as main's ledger names them.
  *
- * @category models
+ * @category schemas
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -162,13 +154,9 @@ export declare namespace Carried {
 }
 
 /**
- * A carried ledger line as its part writes it
- *
- * **Details**
- *
  * A carried line as its part writes it: its places and where they came from, with no kind.
  *
- * @category models
+ * @category schemas
  */
 export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -184,14 +172,10 @@ export declare namespace CarriedWritten {
 }
 
 /**
- * A file's number of places, or its places with the files they came from
- *
- * **Details**
- *
  * One line of a ledger: written as the file's number alone, or as `{ "places": n, "from": [paths] }`, so every part
  * written before a line could be carried reads as it did; decoded into its kind.
  *
- * @category models
+ * @category schemas
  */
 export const LedgerLine = LedgerLineKind.mapMembers(() =>
   Tuple.make(
@@ -234,14 +218,10 @@ type LedgerLines = Readonly<Record<string, LedgerLine>>
 const placesOf = (line: LedgerLine): number => line.places
 
 /**
- * Which rules of its law a ledger was written for
- *
- * **Details**
- *
  * Which rules of its law a ledger was written for, as `ledgers/<law>.reads.json` holds it: each rule by the name the
  * law's code gives it, in the law's order, one at least.
  *
- * @category models
+ * @category schemas
  */
 export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -263,21 +243,24 @@ const LedgerReadsJson = S.fromJsonString(LedgerReads)
  * The file that says which rules the ledger `shard` (`ledgerShard`) was written for: one a law, at the root beside the
  * root's part.
  *
- * @example ledgerReadsFile("ledgers/block-files.json") // "ledgers/block-files.reads.json"
+ * **Example** (Locating a ledger’s read dependencies)
+ *
+ * ```ts
+ * import { ledgerReadsFile } from "./ledger.ts"
+ *
+ * ledgerReadsFile("ledgers/block-files.json") // => "ledgers/block-files.reads.json"
+ * ```
+ *
  * @category rules
  */
 export const ledgerReadsFile = (shard: string): string =>
   `${Str.slice(0, shard.length - ".json".length)(shard)}.reads.json`
 
 /**
- * Whether a ledger was written for the rules its law reads, may rise for a new one, or is refused
- *
- * **Details**
- *
  * How a ledger stands against the rules its law reads: written for them, rising once because a base was written for
  * fewer, or refused, each refusal one sentence.
  *
- * @category models
+ * @category schemas
  */
 export const ReadsStanding = S.TaggedUnion({
   Holds: {},
@@ -484,9 +467,9 @@ const carriedAgainst = (input: {
 }
 
 /**
- * How a listed file stands against its number: as it is, gained a place, lost one, or clean
+ * How a listed file stands against its number: as it is, gained a place, lost one, or clean.
  *
- * @category models
+ * @category schemas
  */
 export const Standing = S.TaggedUnion({
   Holds: {},
@@ -548,7 +531,15 @@ export declare namespace Standing {
 /**
  * How a file with `now` places stands against `ledger`; none when the ledger does not name it.
  *
- * @example standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+ * **Example** (Recognizing a finding count that increased)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { Standing } from "./ledger.ts"
+ * import { standingOf } from "./ledger.ts"
+ *
+ * standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+ * ```
  */
 export const standingOf: {
   (at: { readonly file: string; readonly now: number }): (ledger: Ledger) => O.Option<Standing>
@@ -568,7 +559,15 @@ export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.k
 /**
  * What a standing says, as the words after the file's name, for the list named `listName`; none when it holds.
  *
- * @example standingWords(Standing.cases.Clean.make({}), "dualListed") // O.some("is listed in dualListed but breaks the rule no more: take its line off")
+ * **Example** (Explaining an allowance that can be removed)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { Standing } from "./ledger.ts"
+ * import { standingWords } from "./ledger.ts"
+ *
+ * standingWords(Standing.cases.Clean.make({}), "dualListed") // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
+ * ```
  */
 export const standingWords: {
   (listName: string): (standing: Standing) => O.Option<string>
@@ -594,19 +593,21 @@ export const standingWords: {
  * ledgers/<law>.json"). Two lanes in different packages never write the same ledger file. A law names its ledger by
  * this path, the one every package's part has under its own folder.
  *
- * @example ledgerShard("waits") // "ledgers/waits.json"
+ * **Example** (Locating the workspace ledger for a law)
+ *
+ * ```ts
+ * import { ledgerShard } from "./ledger.ts"
+ *
+ * ledgerShard("waits") // => "ledgers/waits.json"
+ * ```
  */
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
 
 /**
- * A root ledger's path, ledgers/<law>.json, read for its law
- *
- * **Details**
- *
  * A root ledger's path, read for its law: `block-files` of `ledgers/block-files.json`; encoded, `ledgerShard` of the law.
  *
  * @example S.decodeOption(LedgerShard)("ledgers/block-files.json") // Some("block-files")
- * @category models
+ * @category schemas
  */
 export const LedgerShard = S.String.check(
   S.isPattern(/^ledgers\/.+\.json$/, { expected: "a path of the form ledgers/<law>.json" })
@@ -629,13 +630,9 @@ export declare namespace LedgerShard {
 }
 
 /**
- * A committed ledger part, taken apart
- *
- * **Details**
- *
  * One committed ledger part, taken apart: the package folder it is kept under (none at the root) and its file's name.
  *
- * @category models
+ * @category schemas
  */
 export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -664,15 +661,11 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
 }
 
 /**
- * A committed ledger part's path, taken apart
- *
- * **Details**
- *
  * A path in a committed tree that is a ledger part, at the root (`ledgers/<name>.json`) or under a folder
  * (`<folder>/ledgers/<name>.json`), decoded into that folder and name; encoded, the path as written.
  *
  * @example S.decodeOption(LedgerPart)("packages/review/ledgers/words.json") // Some({ folder: Some("packages/review"), name: "words.json" })
- * @category models
+ * @category schemas
  */
 export const LedgerPart = S.String.check(
   S.isPattern(/^(?:.+\/)?ledgers\/[^/]+\.json$/, { expected: "a path of the form [<folder>/]ledgers/<name>.json" })
@@ -712,7 +705,13 @@ export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<stri
  * The part of the ledger `shard` that lists `file`: the one in the deepest package whose folder holds the file, or
  * the root's.
  *
- * @example shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // "packages/x/ledgers/waits.json"
+ * **Example** (Routing a source file to its package ledger)
+ *
+ * ```ts
+ * import { shardFor } from "./ledger.ts"
+ *
+ * shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // => "packages/x/ledgers/waits.json"
+ * ```
  */
 export const shardFor =
   (at: { readonly shard: string; readonly packages: ReadonlyArray<string> }) =>
@@ -730,11 +729,7 @@ const isShardOf =
     (Str.endsWith(`/${at.shard}`)(file) &&
       A.contains(at.packages, Str.slice(0, file.length - at.shard.length - 1)(file)))
 
-/**
- * The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree.
- *
- * @category models
- */
+/** The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree. */
 export interface LedgerParts {
   readonly packages: ReadonlyArray<string>
   readonly parts: ReadonlyArray<{ readonly path: string; readonly text: string }>
@@ -1138,11 +1133,6 @@ const AtBase = S.TaggedUnion({
   })
 )
 type AtBase = typeof AtBase.Type
-/**
- * The result of looking up a ledger and rename information at the comparison base
- *
- * @category models
- */
 export type { AtBase }
 
 /** Identifies each comparison outcome. */

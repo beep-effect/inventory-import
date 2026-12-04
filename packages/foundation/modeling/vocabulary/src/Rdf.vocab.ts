@@ -127,7 +127,13 @@ const W3cVocab = {
  * A datatype or an annotation is added here by the slice that first writes it (`boolean` by the party slice, for its
  * flags); `owl:AllDisjointClasses` is not added, because a projection states disjointness as pairs.
  *
- * @example RdfVocab.xsd.terms // ["string", "dateTime", "boolean"]
+ * **Example** (Listing the XML Schema terms used by the reference)
+ *
+ * ```ts
+ * import { RdfVocab } from "@beep/vocabulary/Rdf"
+ *
+ * RdfVocab.xsd.terms // => ["string", "dateTime", "boolean"]
+ * ```
  */
 // literal-case: W3C and Dublin Core local names, written into the projected Turtle as written
 export const RdfVocab = {

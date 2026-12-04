@@ -202,7 +202,14 @@ export type ComponentNamesRead = LawRead<ComponentNamesAt>
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
  *
- * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
+ * **Example** (The kind and stem of a file the law reads, from its path: none for any other file)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { namedFileOf } from "./componentNamesCode.ts"
+ *
+ * namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // => O.some({ kind: "component", stem: "KeptNotices" })
+ * ```
  */
 export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption(NamedFilePath)(file)
 
@@ -380,7 +387,13 @@ export const namesFaultsOf = (input: {
  * Every component of a `.screen.tsx` or `.component.tsx` whose name breaks the rule, or where and why the file was not
  * read; a file of any other ending holds none.
  *
- * @example readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // [{ line: 1, component: "Row", fault: "Prefix" }]
+ * **Example** (Locating a component declaration in source)
+ *
+ * ```ts
+ * import { readComponentNames } from "./componentNamesCode.ts"
+ *
+ * readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // => [{ line: 1, component: "Row", fault: "Prefix" }]
+ * ```
  */
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
   const { file, source } = input

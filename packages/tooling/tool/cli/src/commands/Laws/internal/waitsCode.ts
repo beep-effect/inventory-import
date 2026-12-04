@@ -150,7 +150,13 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * Every place in `source` that waits in real time (in a test) or reads the wall clock (in source), or where and why it
  * was not read.
  *
- * @example readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // [{ line: 1, kind: "Sleep" }]
+ * **Example** (Locating an elapsed-time wait in a test)
+ *
+ * ```ts
+ * import { readWaits } from "./waitsCode.ts"
+ *
+ * readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // => [{ line: 1, kind: "Sleep" }]
+ * ```
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input

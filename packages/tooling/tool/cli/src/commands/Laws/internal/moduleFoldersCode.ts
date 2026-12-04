@@ -178,7 +178,15 @@ export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLay
  * one name, no slash, dot or space, never `values` or `internal`. The law reads no case rule. `create-package` checks
  * its module with it, so its values are generated in that form.
  *
- * @example S.is(ModuleName)("Notices") // true
+ * **Example** (A module's folder name, as laws module-folders reads one: Notices)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ModuleName } from "./moduleFoldersCode.ts"
+ *
+ * S.is(ModuleName)("Notices") // => true
+ * ```
+ *
  * @category models
  */
 export const ModuleName = S.String.check(
@@ -199,14 +207,26 @@ export declare namespace ModuleName {
 /**
  * Whether a name in `beep.modules` is a folder name of its own (`ModuleName`).
  *
- * @example isModuleName("Notices") // true
+ * **Example** (Validating a module folder name)
+ *
+ * ```ts
+ * import { isModuleName } from "./moduleFoldersCode.ts"
+ *
+ * isModuleName("Notices") // => true
+ * ```
  */
 export const isModuleName = S.is(ModuleName)
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.
  *
- * @example contextStem("stock-count") // "StockCount"
+ * **Example** (Turning a context slug into a type name)
+ *
+ * ```ts
+ * import { contextStem } from "./moduleFoldersCode.ts"
+ *
+ * contextStem("stock-count") // => "StockCount"
+ * ```
  */
 export const contextStem = (context: string): string =>
   A.join(
@@ -217,7 +237,13 @@ export const contextStem = (context: string): string =>
 /**
  * Whether a file is a test: its name ends `.test.ts` or `.test.tsx`, a test project's (`.fold.test.ts`) included.
  *
- * @example isModuleTest("packages/catalog/web/test/Notices/StoredNotices.test.ts") // true
+ * **Example** (Identifying a test inside a module folder)
+ *
+ * ```ts
+ * import { isModuleTest } from "./moduleFoldersCode.ts"
+ *
+ * isModuleTest("packages/catalog/web/test/Notices/StoredNotices.test.ts") // => true
+ * ```
  */
 export const isModuleTest = (file: string): boolean => /\.test\.tsx?$/.test(file)
 

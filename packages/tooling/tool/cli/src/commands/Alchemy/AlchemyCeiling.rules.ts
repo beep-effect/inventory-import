@@ -52,7 +52,14 @@ const nameIn = (node: O.Option<Node>): O.Option<string> =>
  * The package a specifier names and the subpath asked of its `exports`, when it is one of Alchemy's: `alchemy` and
  * every `@alchemy.run/*`.
  *
- * @example alchemyModule("@alchemy.run/domain/Story") // some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * **Example** (Separating an Alchemy package from its subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { alchemyModule } from "./AlchemyCeiling.rules.ts"
+ *
+ * alchemyModule("@alchemy.run/domain/Story") // => O.some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * ```
  */
 export const alchemyModule = (specifier: string): O.Option<{ readonly name: string; readonly subpath: string }> => {
   const parts = Str.split(specifier, "/")
@@ -94,7 +101,14 @@ const patternOrder = Order.mapInput(
  * the pattern with the longest prefix, its `*` replaced; none when no key opens it or the key closes it (`null`).
  * A target that names a `.js` file names its `.d.ts`.
  *
- * @example exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // some("lib/Story.d.ts")
+ * **Example** (Resolving a wildcard type export)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+ *
+ * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
+ * ```
  */
 export const exportTarget: {
   (subpath: string): (exports: unknown) => O.Option<string>

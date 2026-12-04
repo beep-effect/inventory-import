@@ -513,7 +513,13 @@ const rowNumber = (id: string): number => Number(Str.replace(/^row-(\d+).*$/, "$
 /**
  * What is kept by row, in the file's own order: row 9 before row 10.
  *
- * @example inFileOrder({ "row-10": "b", "row-9": "a" }) // [["row-9", "a"], ["row-10", "b"]]
+ * **Example** (What is kept by row, in the file's own order: row 9 before row 10)
+ *
+ * ```ts
+ * import { inFileOrder } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * inFileOrder({ "row-10": "b", "row-9": "a" }) // => [["row-9", "a"], ["row-10", "b"]]
+ * ```
  */
 export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): ReadonlyArray<readonly [string, Kept]> =>
   A.sort(
@@ -593,7 +599,13 @@ export const namedSentence = namedSentenceFor(englishWords)
 /**
  * The rows named, by number alone, in the file's order: "Row 12, row 31".
  *
- * @example rowsSentence(["row-31", "row-12"]) // "Row 12, row 31"
+ * **Example** (The rows named, by number alone, in the file's order: "Row 12, row 31")
+ *
+ * ```ts
+ * import { rowsSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * rowsSentence(["row-31", "row-12"]) // => "Row 12, row 31"
+ * ```
  *
  * @category formatting
  */

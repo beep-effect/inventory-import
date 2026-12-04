@@ -88,7 +88,14 @@ const replacedEach = ({
 /**
  * The SHA-256 an address of the registry names, when the text is one.
  *
- * @example addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // O.some("<64 hex>")
+ * **Example** (The SHA-256 an address of the registry names, when the text is one)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { addressSha256 } from "./AlchemyPin.rules.ts"
+ *
+ * addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // => O.some("<64 hex>")
+ * ```
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>
   O.map(S.decodeUnknownOption(RegistryAddress)(spec), (file) => file.sha256)
@@ -109,7 +116,13 @@ export const entriesOf: {
  * The siblings an install fetches: its dependencies, and its peers that are not optional, each named by the
  * registry's address.
  *
- * @example needs({ dependencies: { a: "^1" } }) // []
+ * **Example** (Ignoring dependencies outside the Alchemy package family)
+ *
+ * ```ts
+ * import { needs } from "./AlchemyPin.rules.ts"
+ *
+ * needs({ dependencies: { a: "^1" } }) // => []
+ * ```
  */
 export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string]> => {
   const optional = A.filterMap(entriesOf(manifest, "peerDependenciesMeta"), ([name, meta]) =>
@@ -125,7 +138,13 @@ export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string
 /**
  * The file a package is kept as: its name without the leading `@`, `/` as `-`, then the commit.
  *
- * @example pinnedFile("@alchemy.run/domain", "449ba5c") // "alchemy.run-domain-449ba5c.tgz"
+ * **Example** (Naming the archive for a pinned Alchemy commit)
+ *
+ * ```ts
+ * import { pinnedFile } from "./AlchemyPin.rules.ts"
+ *
+ * pinnedFile("@alchemy.run/domain", "449ba5c") // => "alchemy.run-domain-449ba5c.tgz"
+ * ```
  */
 export const pinnedFile: { (commit: string): (name: string) => string; (name: string, commit: string): string } = dual(
   2,
@@ -136,7 +155,13 @@ export const pinnedFile: { (commit: string): (name: string) => string; (name: st
  * A value as Python's `json.dumps` writes it (with `indent`, as `json.dumps(value, indent=2)`): what
  * `JSON.stringify` writes, with every code unit from U+007F up written as `\uXXXX` in lower case.
  *
- * @example pythonJson({ value: "é" }) // "\"\\u00e9\""
+ * **Example** (Escaping non-ASCII text for Python JSON)
+ *
+ * ```ts
+ * import { pythonJson } from "./AlchemyPin.rules.ts"
+ *
+ * pythonJson({ value: "é" }) // => "\"\\u00e9\""
+ * ```
  */
 export const pythonJson = ({ value, indent }: { readonly value: unknown; readonly indent?: number }): string =>
   A.join(
@@ -174,7 +199,13 @@ const pythonText = (text: string): string => {
  * A value as Python's `repr` writes the value `json.loads` made of it: a text quoted, nothing as `None`, a truth as
  * `True` or `False`, a number as itself; a list or map as JSON, which is near Python's and not equal to it.
  *
- * @example pythonRepr(undefined) // "None"
+ * **Example** (Rendering an absent value in Python)
+ *
+ * ```ts
+ * import { pythonRepr } from "./AlchemyPin.rules.ts"
+ *
+ * pythonRepr(undefined) // => "None"
+ * ```
  */
 export const pythonRepr = (value: unknown): string => {
   if (P.isString(value)) return pythonText(value)
@@ -365,7 +396,13 @@ export const lockWritten = ({
 /**
  * A number to one decimal as Python's `.1f` writes it: from the number's exact value, an exact half to the even digit.
  *
- * @example oneDecimal(0.25) // "0.2"
+ * **Example** (Rounding a tie to one decimal place)
+ *
+ * ```ts
+ * import { oneDecimal } from "./AlchemyPin.rules.ts"
+ *
+ * oneDecimal(0.25) // => "0.2"
+ * ```
  */
 export const oneDecimal = (value: number): string => {
   const exact = value.toFixed(70)
@@ -382,7 +419,13 @@ export const oneDecimal = (value: number): string => {
 /**
  * A size as the README writes it: megabytes from a million bytes, kilobytes below.
  *
- * @example size(40_412_345) // "40.4 MB"
+ * **Example** (A size as the README writes it: megabytes from a million bytes, kilobytes below)
+ *
+ * ```ts
+ * import { size } from "./AlchemyPin.rules.ts"
+ *
+ * size(40_412_345) // => "40.4 MB"
+ * ```
  */
 export const size = (count: number): string =>
   count >= 1e6 ? `${oneDecimal(count / 1e6)} MB` : `${oneDecimal(count / 1e3)} kB`
@@ -577,6 +620,12 @@ export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly na
 /**
  * What the check says when it finds something wrong, after each problem.
  *
- * @example inconsistent(2) // "The pin is not consistent: 2 thing(s) wrong."
+ * **Example** (What the check says when it finds something wrong, after each problem)
+ *
+ * ```ts
+ * import { inconsistent } from "./AlchemyPin.rules.ts"
+ *
+ * inconsistent(2) // => "The pin is not consistent: 2 thing(s) wrong."
+ * ```
  */
 export const inconsistent = (count: number): string => `The pin is not consistent: ${count} thing(s) wrong.`

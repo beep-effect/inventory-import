@@ -271,7 +271,13 @@ const touches: {
  * Whether a later change set the same part of the view (the order, one column's filter, one column's visibility):
  * then the earlier change no longer shows, and taking it back must not undo the later one.
  *
- * @example overtaken({ kind: "Sort", column: "name", direction: "Asc" }, [{ kind: "Sort", column: "sku", direction: "Asc" }]) // true
+ * **Example** (Recognizing a superseded sort)
+ *
+ * ```ts
+ * import { overtaken } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+ *
+ * overtaken({ kind: "Sort", column: "name", direction: "Asc" }, [{ kind: "Sort", column: "sku", direction: "Asc" }]) // => true
+ * ```
  */
 export const overtaken: {
   (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean

@@ -338,9 +338,14 @@ const aFigure: {
 /**
  * A version as precisely as a sentence states it: "4.1" stays two numbers, anything longer is the whole version.
  *
- * @example
- * asWritten("4.2.0")("4.1") // "4.2"
- * asWritten("4.2.0")("4.1.4") // "4.2.0"
+ * **Example** (Updating the version while preserving its written precision)
+ *
+ * ```ts
+ * import { asWritten } from "./VersionSync.task.ts"
+ *
+ * asWritten("4.2.0")("4.1") // => "4.2"
+ * asWritten("4.2.0")("4.1.4") // => "4.2.0"
+ * ```
  *
  * @category rules
  */

@@ -216,7 +216,13 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  * Every place in `source` that tells a union's cases by hand or leaves a union of structs open, or where and why it was
  * not read.
  *
- * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "Compare" }]
+ * **Example** (Finding a manual comparison of a union tag)
+ *
+ * ```ts
+ * import { readUnions } from "./unionsCode.ts"
+ *
+ * readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // => [{ line: 1, form: "Compare" }]
+ * ```
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input

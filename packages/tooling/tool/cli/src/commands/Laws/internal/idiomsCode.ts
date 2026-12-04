@@ -275,7 +275,13 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
 /**
  * Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file.
  *
- * @example isTest("packages/client/test/SayError.test.ts") // true
+ * **Example** (Identifying a package test file)
+ *
+ * ```ts
+ * import { isTest } from "./idiomsCode.ts"
+ *
+ * isTest("packages/client/test/SayError.test.ts") // => true
+ * ```
  */
 export const isTest = S.is(TestFile)
 
@@ -286,7 +292,13 @@ const isConfig = S.is(ConfigFile)
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
  * a vendored ui component, each of which may go without one.
  *
- * @example isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // true
+ * **Example** (Identifying a source module in a domain package)
+ *
+ * ```ts
+ * import { isSourceModule } from "./idiomsCode.ts"
+ *
+ * isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // => true
+ * ```
  */
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 

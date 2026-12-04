@@ -281,7 +281,13 @@ const runCeiling = 16
  * of 15% of the CPUs (at least one) is left to the host, a run uses at most the rest, about 1.5 GiB a worker past 4
  * GiB, and 16 CPUs; turbo starts about the square root of that, and each vitest run shares the rest.
  *
- * @example derivedWidths({ cpus: 12, memoryBytes: 48 * 1024 ** 3 }) // { turbo: 3, vitest: 3 }
+ * **Example** (Sizing workers from CPU and memory limits)
+ *
+ * ```ts
+ * import { derivedWidths } from "./HostBudget.schema.ts"
+ *
+ * derivedWidths({ cpus: 12, memoryBytes: 48 * 1024 ** 3 }) // => { turbo: 3, vitest: 3 }
+ * ```
  */
 export const derivedWidths = (host: { readonly cpus: number; readonly memoryBytes: number }) => {
   const reserve = Math.max(1, Math.ceil(0.15 * host.cpus))

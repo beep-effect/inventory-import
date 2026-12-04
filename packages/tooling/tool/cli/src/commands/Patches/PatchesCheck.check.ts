@@ -435,8 +435,13 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * looked up in the root's `turbo.json` by the name it is waited for under, without the `^` of "in the packages
  * this one depends on".
  *
- * @example
- * waits({ transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // true
+ * **Example** (Following test prerequisites through a transit task)
+ *
+ * ```ts
+ * import { waits } from "./PatchesCheck.check.ts"
+ *
+ * waits({ transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // => true
+ * ```
  *
  * @category rules
  */

@@ -39,7 +39,16 @@ const plain = (line: { readonly name: string; readonly value: string }): RunnerL
 /**
  * The candidates for the ledgers' base, in the order they are tried: passing pushes and, on main, the push's
  * `before`. A value left empty is no candidate.
- * @example baseCandidates({ branch: O.some("main"), passed: ["a1"], before: O.some("b2") }) // ["a1", "b2"]
+ *
+ * **Example** (Trying the successful push before its predecessor)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { baseCandidates } from "./Ci.rules.ts"
+ *
+ * baseCandidates({ branch: O.some("main"), passed: ["a1"], before: O.some("b2") }) // => ["a1", "b2"]
+ * ```
+ *
  * @category rules
  */
 export const baseCandidates = (input: {
@@ -225,7 +234,15 @@ export const pinOutput: {
  * The commit `git ls-remote` gives for exactly this ref: it lists every ref whose name ends as the one asked for, so
  * only the line whose name is the ref is read.
  *
- * @example refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // O.some("2222")
+ * **Example** (Matching a complete Git ref name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { refAt } from "./Ci.rules.ts"
+ *
+ * refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // => O.some("2222")
+ * ```
+ *
  * @category rules
  */
 export const refAt: {
@@ -488,7 +505,14 @@ export const nightlyTitle = "The nightly proofs failed"
 /**
  * A run's address on GitHub, as Actions' context builds it.
  *
- * @example runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // "https://github.com/o/r/actions/runs/7"
+ * **Example** (A run's address on GitHub, as Actions' context builds it)
+ *
+ * ```ts
+ * import { runAddress } from "./Ci.rules.ts"
+ *
+ * runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // => "https://github.com/o/r/actions/runs/7"
+ * ```
+ *
  * @category rules
  */
 export const runAddress = (run: {

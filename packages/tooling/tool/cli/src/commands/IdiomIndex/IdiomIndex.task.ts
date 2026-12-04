@@ -58,9 +58,13 @@ const committedMarkdown = Effect.fn("IdiomIndex.committedMarkdown")(function* (
  * differs is `changed`, and a committed Markdown file nothing generates is `extra`. A folder that does not exist
  * reports every generated file as missing.
  *
- * @param self - The index folder.
- * @param files - The files the generator produces.
- * @returns Every drift, sorted by file name; empty when the folder is current.
+ * `self` — The index folder.
+ *
+ * `files` — The files the generator produces.
+ *
+ * Returns every drift, sorted by file name; empty when the folder is current.
+ *
+ *
  * @category use-cases
  */
 export const diffIdiomIndexDirectory: {
@@ -113,9 +117,13 @@ export const diffIdiomIndexDirectory: {
  * Only missing and changed files are written; the folder is made first when it does not exist. Files other than
  * `.md` are left alone.
  *
- * @param self - The index folder.
- * @param files - The files to write.
- * @returns The drift that was repaired.
+ * `self` — The index folder.
+ *
+ * `files` — The files to write.
+ *
+ * Returns the drift that was repaired.
+ *
+ *
  * @category use-cases
  */
 export const writeIdiomIndexDirectory: {
@@ -170,10 +178,15 @@ export const writeIdiomIndexDirectory: {
  * A missing file, unreadable JSON and a schema mismatch all fail with the same message, followed by the cause, so
  * each caller names what it was reading.
  *
- * @param self - The installed package's folder, absolute.
- * @param schema - The manifest fields to decode.
- * @param message - The failure's sentence.
- * @returns The decoded manifest fields.
+ * `self` — The installed package's folder, absolute.
+ *
+ * `schema` — The manifest fields to decode.
+ *
+ * `message` — The failure's sentence.
+ *
+ * Returns the decoded manifest fields.
+ *
+ *
  * @category use-cases
  */
 export const readPackageManifest: {

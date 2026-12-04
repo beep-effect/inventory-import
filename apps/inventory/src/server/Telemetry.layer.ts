@@ -73,8 +73,13 @@ import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
  * The part of a path that says which part of the API was asked, without ids: "/api/v1/activity/batches/42/take-back"
  * is "/api/v1/activity", "/api/auth/sign-in/email" is "/api/auth".
  *
- * @example
- * routeOf("/api/v1/activity/batches") // "/api/v1/activity"
+ * **Example** (Grouping activity requests under one telemetry route)
+ *
+ * ```ts
+ * import { routeOf } from "./Telemetry.layer.ts"
+ *
+ * routeOf("/api/v1/activity/batches") // => "/api/v1/activity"
+ * ```
  */
 export const routeOf = (path: string): string => {
   const parts = Str.split(A.headNonEmpty(Str.split(path, "?")), "/")

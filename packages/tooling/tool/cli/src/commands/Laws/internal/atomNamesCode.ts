@@ -122,7 +122,13 @@ export type AtomNamesRead = LawRead<AtomNameAt>
 /**
  * Whether a file, by its name, is an atoms file: its ending is `atoms` (`X.atoms.ts`, `X.atoms.tsx`).
  *
- * @example isAtomsFile("packages/catalog/web/src/Notices/Notices.atoms.ts") // true
+ * **Example** (Recognizing an atoms module)
+ *
+ * ```ts
+ * import { isAtomsFile } from "./atomNamesCode.ts"
+ *
+ * isAtomsFile("packages/catalog/web/src/Notices/Notices.atoms.ts") // => true
+ * ```
  */
 export const isAtomsFile = (file: string): boolean => O.contains(endingOf(file), "atoms")
 
@@ -325,7 +331,14 @@ const typeDeclarations: ReadonlyArray<string> = [
 /**
  * The fault of one exported name made by `maker`, if it has one, with the name to write instead.
  *
- * @example faultOf({ name: "rowsAtom", maker: "Keyed" }) // O.some({ fault: "Keyed", instead: "rowsOf" })
+ * **Example** (Suggesting a name for a keyed atom)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { faultOf } from "./atomNamesCode.ts"
+ *
+ * faultOf({ name: "rowsAtom", maker: "Keyed" }) // => O.some({ fault: "Keyed", instead: "rowsOf" })
+ * ```
  */
 export const faultOf = (input: {
   readonly name: string

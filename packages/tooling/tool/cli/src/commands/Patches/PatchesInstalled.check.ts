@@ -113,8 +113,13 @@ export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Lin
 /**
  * The package a key of `patchedDependencies` names: what is before the `@` that starts its resolution.
  *
- * @example
- * packageOf("@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-734c27a.tgz") // "@alchemy.run/domain"
+ * **Example** (Extracting a package name from its vendored archive)
+ *
+ * ```ts
+ * import { packageOf } from "./PatchesInstalled.check.ts"
+ *
+ * packageOf("@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-734c27a.tgz") // => "@alchemy.run/domain"
+ * ```
  *
  * @category rules
  */

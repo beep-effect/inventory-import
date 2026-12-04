@@ -657,7 +657,14 @@ export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
 /**
  * Mutant keys as a flag writes them, comma-separated, each part trimmed and an empty one dropped.
  *
- * @example keysIn(" a, b,,") // ["a", "b"]
+ * **Example** (Splitting a comma-separated list and dropping empty keys)
+ *
+ * ```ts
+ * import { keysIn } from "./Mutants.schema.ts"
+ *
+ * keysIn(" a, b,,") // => ["a", "b"]
+ * ```
+ *
  * @category rules
  */
 export const keysIn = (text: string): ReadonlyArray<string> =>

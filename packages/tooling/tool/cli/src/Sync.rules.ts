@@ -306,9 +306,14 @@ export const lineAt =
 /**
  * Whether a path, or a package's name, fits a pattern: `*` is anything but a slash, `**` is anything.
  *
- * @example
- * fits("packages/foundation/*\/*")("packages/foundation/modeling/csv") // true
- * fits("@alchemy.run/**")("@alchemy.run/cloudflare") // true
+ * **Example** (Matching a package two folders below foundation)
+ *
+ * ```ts
+ * import { fits } from "./Sync.rules.ts"
+ *
+ * fits("packages/foundation/*\/*")("packages/foundation/modeling/csv") // => true
+ * fits("@alchemy.run/**")("@alchemy.run/cloudflare") // => true
+ * ```
  *
  * @category rules
  */
@@ -332,8 +337,16 @@ export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+
  * A value that is a path on this disk, and not an address (no `scheme:` before it) or a package's name: one that
  * starts `.` or `node_modules/`.
  *
- * @example S.is(LocalPath)("./src/a.ts") // true
- * @example S.is(LocalPath)("file:./a.tgz") // false
+ * **Example** (A value that is a path on this disk, not an address or a name)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { LocalPath } from "./Sync.rules.ts"
+ *
+ * S.is(LocalPath)("./src/a.ts") // => true
+ * S.is(LocalPath)("file:./a.tgz") // => false
+ * ```
+ *
  * @category models
  */
 export const LocalPath = S.String.check(

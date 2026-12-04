@@ -147,8 +147,13 @@ export const isReference = S.is(OpReference)
 /**
  * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
  *
- * @example
- * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // "Missing"
+ * **Example** (What op.env holds for one variable)
+ *
+ * ```ts
+ * import { referenceState } from "./InfraSetup.rules.ts"
+ *
+ * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // => "Missing"
+ * ```
  */
 export const referenceState = (input: { readonly text: string; readonly name: string }): ReferenceState => {
   const given = A.filter(linesOf(input.text), Str.startsWith(`${input.name}=`))
@@ -206,8 +211,13 @@ export const isOwnReference = (line: TakenLine): boolean =>
 /**
  * `op.env` with one variable's reference written: in place of its commented line when there is one, else at the end.
  *
- * @example
- * withReference({ text: "# A=op://<vault>/<item>/<field>\n", name: "A", reference: "op://v/i/password" }) // "A=op://v/i/password\n"
+ * **Example** (Activating a secret reference in an environment file)
+ *
+ * ```ts
+ * import { withReference } from "./InfraSetup.rules.ts"
+ *
+ * withReference({ text: "# A=op://<vault>/<item>/<field>\n", name: "A", reference: "op://v/i/password" }) // => "A=op://v/i/password\n"
+ * ```
  */
 export const withReference = (input: {
   readonly text: string
@@ -233,8 +243,13 @@ const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Eq
  * Whether a failed call's error lines are 1Password's own: `op` writes `[ERROR] <date> <time> <what>`, and a client
  * that never reached the app says "error initializing client". Read from op's error format, not seen in a test here.
  *
- * @example
- * onePasswordSaid("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // true
+ * **Example** (Recognizing an error emitted by the credential client)
+ *
+ * ```ts
+ * import { onePasswordSaid } from "./InfraSetup.rules.ts"
+ *
+ * onePasswordSaid("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // => true
+ * ```
  */
 export const onePasswordSaid = (stderr: string): boolean =>
   A.some(linesOf(stderr), (line) => Str.startsWith("[ERROR] ")(line) || Str.includes("error initializing client")(line))
@@ -248,9 +263,14 @@ export const reasonOf = (answer: { readonly stdout: string; readonly stderr: str
  * Whether op's lines say its client never reached the 1Password app, as in Benjamin's run ("error initializing
  * client: connecting to desktop app").
  *
- * @example
- * onePasswordUnreachable("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // true
- * onePasswordUnreachable('[ERROR] 2026/11/22 10:00:00 could not read secret "op://v/i/f": no item matched') // false
+ * **Example** (Recognizing a disconnected credential client)
+ *
+ * ```ts
+ * import { onePasswordUnreachable } from "./InfraSetup.rules.ts"
+ *
+ * onePasswordUnreachable("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // => true
+ * onePasswordUnreachable('[ERROR] 2026/11/22 10:00:00 could not read secret "op://v/i/f": no item matched') // => false
+ * ```
  */
 export const onePasswordUnreachable = (stderr: string): boolean =>
   A.some(
@@ -279,10 +299,15 @@ export const refusedWords = [
  * prompt dismissed or timed out), a reference refused, or none of these said. The advice follows from it, so a
  * locked app is never sent to look at references that are fine.
  *
- * @example
- * onePasswordFailure("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again") // "Held"
- * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // "Refused"
- * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // "Refused"
+ * **Example** (Classifying a dismissed authorization prompt)
+ *
+ * ```ts
+ * import { onePasswordFailure } from "./InfraSetup.rules.ts"
+ *
+ * onePasswordFailure("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again") // => "Held"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // => "Refused"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // => "Refused"
+ * ```
  */
 export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
   // A quoted name ends at its own kind of quote followed by what op writes after one. A double-quoted name ends at
@@ -341,8 +366,13 @@ export const failedInOnePassword: {
 /**
  * One argument as a POSIX shell reads it back: in single quotes, each single quote inside written `'\''`.
  *
- * @example
- * shellQuoted("printf 'a' x") // "'printf '\\''a'\\'' x'"
+ * **Example** (Quoting a shell argument containing apostrophes)
+ *
+ * ```ts
+ * import { shellQuoted } from "./InfraSetup.rules.ts"
+ *
+ * shellQuoted("printf 'a' x") // => "'printf '\\''a'\\'' x'"
+ * ```
  */
 export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'", "'\\''")(argument)}'`
 
@@ -350,8 +380,13 @@ export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'",
  * The numbers of the lines of a references file that are neither blank, nor a comment, nor `NAME=op://…`. Such a
  * line is where a value typed by mistake would sit, whatever its form (`export NAME=…`, `NAME = …`, another name).
  *
- * @example
- * strayLines("# a comment\nA=op://v/i/f\nexport B=hunter2\n") // [3]
+ * **Example** (Finding a literal environment assignment)
+ *
+ * ```ts
+ * import { strayLines } from "./InfraSetup.rules.ts"
+ *
+ * strayLines("# a comment\nA=op://v/i/f\nexport B=hunter2\n") // => [3]
+ * ```
  */
 export const strayLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(linesOf(text), (line, index) => {
@@ -363,8 +398,13 @@ export const strayLines = (text: string): ReadonlyArray<number> =>
 /**
  * The names a `.env` file sets, whatever it sets them to.
  *
- * @example
- * namesIn("# c\nA=1\nexport B = 2\n") // ["A", "B"]
+ * **Example** (The names a .env file sets, whatever it sets them to)
+ *
+ * ```ts
+ * import { namesIn } from "./InfraSetup.rules.ts"
+ *
+ * namesIn("# c\nA=1\nexport B = 2\n") // => ["A", "B"]
+ * ```
  */
 export const namesIn = (dotenv: string): ReadonlyArray<string> =>
   A.flatMap(linesOf(dotenv), (line) =>
@@ -379,8 +419,13 @@ export const namesIn = (dotenv: string): ReadonlyArray<string> =>
  * `env` setting in `bunfig.toml`: `.env`, the one for `NODE_ENV` (development when it is unset), and `.env.local`
  * except under test. Alchemy reads the root `.env` itself too. A variable set in the shell is kept over a file's.
  *
- * @example
- * envFilesFor("development") // [".env", ".env.development", ".env.local"]
+ * **Example** (Choosing environment files for development)
+ *
+ * ```ts
+ * import { envFilesFor } from "./InfraSetup.rules.ts"
+ *
+ * envFilesFor("development") // => [".env", ".env.development", ".env.local"]
+ * ```
  */
 export const envFilesFor = (mode: string): ReadonlyArray<string> => [
   ".env",

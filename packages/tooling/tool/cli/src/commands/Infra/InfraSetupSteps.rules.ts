@@ -80,8 +80,14 @@ const whoseAccount: (role: Role) => string = Role.match({
  * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
  * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
  *
- * @example
- * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // "Alchemy's record of what is deployed, in the previews' account"
+ * **Example** (Describing the preview deployment state store)
+ *
+ * ```ts
+ * import { Step } from "./InfraSetup.schema.ts"
+ * import { stepTitle } from "./InfraSetupSteps.rules.ts"
+ *
+ * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // => "Alchemy's record of what is deployed, in the previews' account"
+ * ```
  */
 export const stepTitle: (step: Step) => string = Step.match({
   PreviewPassword: () => "the previews' password, in 1Password",

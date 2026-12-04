@@ -139,7 +139,13 @@ export type AtomBuildsRead = LawRead<AtomBuildAt>
 /**
  * Whether a file, by its name, may build atoms: its ending is `atoms` or `runtime`.
  *
- * @example isBuildFile("packages/catalog/web/src/Notices/Notices.runtime.ts") // true
+ * **Example** (Whether a file, by its name, may build atoms: its ending is atoms or runtime)
+ *
+ * ```ts
+ * import { isBuildFile } from "./atomBuildsCode.ts"
+ *
+ * isBuildFile("packages/catalog/web/src/Notices/Notices.runtime.ts") // => true
+ * ```
  */
 export const isBuildFile = (file: string): boolean =>
   O.exists(endingOf(file), (ending) => ending === "atoms" || ending === "runtime")
@@ -198,7 +204,13 @@ export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "su
  * Whether a module specifier names a runtime file: its last part ends `.runtime`, or `.runtime` and a TypeScript
  * extension.
  *
- * @example isRuntimeSpecifier("@/Runtime/Api.runtime") // true
+ * **Example** (Recognizing a runtime import through an alias)
+ *
+ * ```ts
+ * import { isRuntimeSpecifier } from "./atomBuildsCode.ts"
+ *
+ * isRuntimeSpecifier("@/Runtime/Api.runtime") // => true
+ * ```
  */
 export const isRuntimeSpecifier = S.is(
   S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(
@@ -605,7 +617,13 @@ const treeOf = (input: { readonly file: string; readonly source: string }): Resu
 /**
  * Whether a file's source declares and exports `perKey`; a file the parser cannot read declares nothing.
  *
- * @example sourceDeclaresPerKey({ file: "a.atoms.ts", source: "export const perKey = 1" }) // true
+ * **Example** (Finding a per-key atom declaration)
+ *
+ * ```ts
+ * import { sourceDeclaresPerKey } from "./atomBuildsCode.ts"
+ *
+ * sourceDeclaresPerKey({ file: "a.atoms.ts", source: "export const perKey = 1" }) // => true
+ * ```
  */
 export const sourceDeclaresPerKey = (input: { readonly file: string; readonly source: string }): boolean =>
   Result.match(treeOf(input), { onFailure: () => false, onSuccess: declaresPerKey })

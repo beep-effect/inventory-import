@@ -38,6 +38,12 @@ export declare namespace SaidText {
 /**
  * Whether a caller's text says something; a blank one is read as absent.
  *
- * @example isSaid("  ") // false
+ * **Example** (Whether a caller's text says something; a blank one is read as absent)
+ *
+ * ```ts
+ * import { isSaid } from "@inventory/review/Region/values/SaidText.value"
+ *
+ * isSaid("  ") // => false
+ * ```
  */
 export const isSaid = S.is(SaidText)

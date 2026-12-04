@@ -160,7 +160,14 @@ const pointerLine = /^\s*decision:\s+([a-z0-9][a-z0-9-]*)\s*$/
 /**
  * The slug a line points at, when the line is a decision pointer and nothing else.
  *
- * @example pointedSlug(" decision: a-choice") // O.some("a-choice")
+ * **Example** (The slug a line points at, when the line is a decision pointer and nothing else)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { pointedSlug } from "./commentsCode.ts"
+ *
+ * pointedSlug(" decision: a-choice") // => O.some("a-choice")
+ * ```
  */
 export const pointedSlug = (text: string): O.Option<string> =>
   O.flatMap(Str.match(pointerLine)(text), (found) => A.get(found, 1))

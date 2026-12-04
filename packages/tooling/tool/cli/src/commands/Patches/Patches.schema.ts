@@ -359,7 +359,14 @@ export declare namespace PatchTarget {
 /**
  * A key of `patchedDependencies` as bun reads it: the package, `@`, and the resolution.
  *
- * @example patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // "effect@4.1.5"
+ * **Example** (A key of patchedDependencies as bun reads it: the package, @, and the resolution)
+ *
+ * ```ts
+ * import { patchKeyText } from "./Patches.schema.ts"
+ *
+ * patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // => "effect@4.1.5"
+ * ```
+ *
  * @category rules
  */
 export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.package}@${target.appliesTo}`

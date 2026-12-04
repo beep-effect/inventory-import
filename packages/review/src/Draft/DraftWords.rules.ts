@@ -261,7 +261,13 @@ export const valueText = dual<
 /**
  * The column a pick of `value` writes: the fix's own column, or the one its `why.targets` names for that value.
  *
- * @example columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // "discontinuedOn"
+ * **Example** (Choosing the alternative column for a cleared value)
+ *
+ * ```ts
+ * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // => "discontinuedOn"
+ * ```
  */
 export const columnFor = dual<
   (
@@ -297,7 +303,13 @@ const isPlainNumber = S.is(PlainNumber)
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
  * column takes its unit from another (`unitFrom`). Empty stays empty.
  *
- * @example shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // "120 EA"
+ * **Example** (Displaying stock with the row’s unit)
+ *
+ * ```ts
+ * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // => "120 EA"
+ * ```
  */
 export const shownWith = dual<
   (
@@ -406,8 +418,14 @@ export const inSentence = (label: string): string =>
  * column's name, so no article has to be guessed ("a item #", "a why" were wrong, and "an SKU" or "a SKU" depends on
  * how it is said). The outcome is named, as every button here names its outcome.
  *
- * @example askFor("Item #") // "Set item #"
- * @example askFor("SKU") // "Set SKU"
+ * **Example** (Turning an item column into an edit prompt)
+ *
+ * ```ts
+ * import { askFor } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * askFor("Item #") // => "Set item #"
+ * askFor("SKU") // => "Set SKU"
+ * ```
  */
 export const askFor = (label: string): string => `Set ${inSentence(ReviewText.comparison(label))}`
 
@@ -421,7 +439,13 @@ const labelValueMax = 120
  * A value as a step's label names it: whole when short, else its first 119 characters and an ellipsis, so a group
  * choice of a long value never makes a label saved progress cannot keep (Benjamin, 2026-12-01).
  *
- * @example labelValue("40 L") // "40 L"
+ * **Example** (Keeping a measurement and its unit together)
+ *
+ * ```ts
+ * import { labelValue } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * labelValue("40 L") // => "40 L"
+ * ```
  */
 export const labelValue = (value: string): string =>
   Str.length(value) > labelValueMax ? `${Str.takeLeft(value, labelValueMax - 1)}…` : value

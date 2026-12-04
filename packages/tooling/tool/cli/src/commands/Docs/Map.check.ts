@@ -140,9 +140,13 @@ const kindRows: ReadonlyArray<KindRow> = A.map(R.toEntries(kinds), ([ending, kin
  * laws and the files there are, and each law and standard against its reach; with `write`, the page is written when
  * it differs.
  *
- * @param input - The laws of `bun run beep laws`, each with its reach, and whether to write the page.
- * @returns The findings: each wrong guide, each law and standard with no reach, then the page stale, written or
- *   current.
+ * **Details**
+ *
+ * `input` — The laws of `bun run beep laws`, each with its reach, and whether to write the page.
+ *
+ * Returns the findings: each wrong guide, each law and standard with no reach, then the page stale, written or   current.
+ *
+ *
  * @category rules
  */
 export const docsMap = Effect.fn("Map.check")(function* (input: {

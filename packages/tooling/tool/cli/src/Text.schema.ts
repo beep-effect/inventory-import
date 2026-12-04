@@ -163,7 +163,14 @@ export const readLine = Effect.fn("Text.readLine")(function* (text: string): Eff
  * A text on one line: every run of white space, line breaks too, one space, and none at either end. The one home of
  * the rule: `CollapsedLine` decodes through it, and a law that quotes a place of source in pure code calls it.
  *
- * @example collapsedLine("  a\n  b ") // "a b"
+ * **Example** (Collapsing wrapped prose to a single line)
+ *
+ * ```ts
+ * import { collapsedLine } from "./Text.schema.ts"
+ *
+ * collapsedLine("  a\n  b ") // => "a b"
+ * ```
+ *
  * @category readers
  */
 export const collapsedLine = (text: string): string => Str.trim(Str.replace(/\s+/g, " ")(text))
@@ -447,8 +454,16 @@ export declare namespace ConfigFile {
  *
  * A path relative to a checkout that stays inside it: one that neither climbs out (`..`) nor is absolute (`/`).
  *
- * @example S.is(InsideCheckout)("src/a.ts") // true
- * @example S.is(InsideCheckout)("../other/a.ts") // false
+ * **Example** (A path relative to a checkout that stays inside it)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { InsideCheckout } from "./Text.schema.ts"
+ *
+ * S.is(InsideCheckout)("src/a.ts") // => true
+ * S.is(InsideCheckout)("../other/a.ts") // => false
+ * ```
+ *
  * @category models
  */
 export const InsideCheckout = S.String.check(
@@ -540,8 +555,14 @@ export declare namespace CoverPath {
  * Whether `file`, from the root, is covered by the path `written`: under it when it is a folder (its closing slash),
  * the same path when it is a file.
  *
- * @example isCoveredBy(".agents/")(".agents/skills/a.md") // true
- * @example isCoveredBy("a/b.ts")("a/b.ts.bak") // false
+ * **Example** (Recognizing a file beneath an included directory)
+ *
+ * ```ts
+ * import { isCoveredBy } from "./Text.schema.ts"
+ *
+ * isCoveredBy(".agents/")(".agents/skills/a.md") // => true
+ * isCoveredBy("a/b.ts")("a/b.ts.bak") // => false
+ * ```
  */
 export const isCoveredBy =
   (written: string) =>

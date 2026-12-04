@@ -113,9 +113,14 @@ const countedPaths = [
  * model. Reads, and every other write, never do. A test holds each path against the API's own document, so a
  * renamed endpoint fails there.
  *
- * @example
- * counted({ method: "POST", path: "/api/auth/sign-in/email" }) // true
- * counted({ method: "POST", path: "/api/v1/imports/imp_1/commit" }) // false
+ * **Example** (Counting sign-in attempts separately from imports)
+ *
+ * ```ts
+ * import { counted } from "./AddressLimit.service.ts"
+ *
+ * counted({ method: "POST", path: "/api/auth/sign-in/email" }) // => true
+ * counted({ method: "POST", path: "/api/v1/imports/imp_1/commit" }) // => false
+ * ```
  */
 export const counted = (request: { readonly method: string; readonly path: string }): boolean =>
   request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path))

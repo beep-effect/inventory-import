@@ -50,6 +50,14 @@ export declare namespace StagedCell {
  * What a cell shows the person: what Excel displays when that differs from its value, else its value. A CSV cell has
  * no display of its own, so it shows its text.
  *
- * @example shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // "2024-01-15"
+ * **Example** (Preferring the date displayed in a spreadsheet)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ *
+ * shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // => "2024-01-15"
+ * ```
  */
 export const shownText = StagedCell.shownText

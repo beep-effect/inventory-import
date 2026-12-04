@@ -19,8 +19,13 @@ import { diagnosticDirective } from "./ScratchTemplates.data.ts"
  * Alchemy brief) went when the prover came to read `.make` (its reversal, 2026-11-22). Each line is a refusal, with its
  * line number from 1.
  *
- * @example
- * diagnosticLines("export const count = 1\n") // []
+ * **Example** (Where a file turns an Effect diagnostic off)
+ *
+ * ```ts
+ * import { diagnosticLines } from "./ScratchDirectives.rules.ts"
+ *
+ * diagnosticLines("export const count = 1\n") // => []
+ * ```
  *
  * @category rules
  */
@@ -43,8 +48,13 @@ export const leakingComments = ["@effect-leakable-service", "@effect-expect-leak
  * The lines of a file that name one of the {@link leakingComments}, numbered from 1, in any mix of capitals and
  * wherever they stand: the checker looks for the first in the whole text of a declaration, a string included.
  *
- * @example
- * leakingLines("/** @effect-leakable-service *\/\nexport class Database {}\n") // [1]
+ * **Example** (Locating a service leak annotation)
+ *
+ * ```ts
+ * import { leakingLines } from "./ScratchDirectives.rules.ts"
+ *
+ * leakingLines("/** @effect-leakable-service *\/\nexport class Database {}\n") // => [1]
+ * ```
  *
  * @category rules
  */
@@ -67,8 +77,14 @@ const lineEnd = /\r\n|[\n\r\u2028\u2029]/
  * it. The path says whether the file is read as JSX. Nothing when the parser refuses the file: its comments past the
  * error are not known.
  *
- * @example
- * commentsOf("Try.ts")('const sample = "// no"\n// yes\n') // some([{ line: 2, text: "// yes" }])
+ * **Example** (Ignoring comment markers inside a string)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { commentsOf } from "./ScratchDirectives.rules.ts"
+ *
+ * commentsOf("Try.ts")('const sample = "// no"\n// yes\n') // => O.some([{ line: 2, text: "// yes" }])
+ * ```
  *
  * @category rules
  */
@@ -133,10 +149,15 @@ export const noCheck = "@ts-nocheck"
  * that holds it is left alone: the compiler does not read those (asked of tsrs 7.1.0-beta, 2026-11-22). In a file the
  * parser refuses, every line that names it is given.
  *
- * @example
- * uncheckedLines("Try.ts")("// @ts-nocheck\nexport const count = 1\n") // [1]
- * uncheckedLines("Try.ts")('export const sample = "// @ts-nocheck"\n') // []
- * uncheckedLines("Try.ts")("/* @ts-nocheck *\/\nexport const count = 1\n") // []
+ * **Example** (Locating a file-wide type-check suppression)
+ *
+ * ```ts
+ * import { uncheckedLines } from "./ScratchDirectives.rules.ts"
+ *
+ * uncheckedLines("Try.ts")("// @ts-nocheck\nexport const count = 1\n") // => [1]
+ * uncheckedLines("Try.ts")('export const sample = "// @ts-nocheck"\n') // => []
+ * uncheckedLines("Try.ts")("/* @ts-nocheck *\/\nexport const count = 1\n") // => []
+ * ```
  *
  * @category rules
  */
@@ -165,11 +186,16 @@ export const expectError = "@ts-expect-error"
  * 7.1.0-beta, 2026-11-22). The compiler honours only the exact capitals; the scratchpad refuses any, which costs
  * nothing. The path says whether the file is read as JSX.
  *
- * @example
- * ignoredLines("Try.ts")("const count = 1\n// @ts-ignore\ncount()\n") // [2]
- * ignoredLines("Try.ts")("/** Replaces @ts-ignore with the other. *\/\n") // []
- * ignoredLines("Try.ts")("/**\n * @ts-ignore is what this replaces.\n *\/\n") // []
- * ignoredLines("Try.ts")("/*\n * why\n * @ts-ignore *\/\ncount()\n") // [3]
+ * **Example** (Locating a single-line type-check suppression)
+ *
+ * ```ts
+ * import { ignoredLines } from "./ScratchDirectives.rules.ts"
+ *
+ * ignoredLines("Try.ts")("const count = 1\n// @ts-ignore\ncount()\n") // => [2]
+ * ignoredLines("Try.ts")("/** Replaces @ts-ignore with the other. *\/\n") // => []
+ * ignoredLines("Try.ts")("/**\n * @ts-ignore is what this replaces.\n *\/\n") // => []
+ * ignoredLines("Try.ts")("/*\n * why\n * @ts-ignore *\/\ncount()\n") // => [3]
+ * ```
  *
  * @category rules
  */

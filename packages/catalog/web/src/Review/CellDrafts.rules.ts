@@ -47,7 +47,13 @@ export const numberOrText = (text: string): number | string => {
  * The dimensions as the brief's JSON text, from the boxes as typed: each box a number when it holds one, and the
  * typed text otherwise, for the reader to say what is wrong with it.
  *
- * @example dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // '{"length":31.2,...,"unit":"cm"}'
+ * **Example** (Encoding edited dimensions for the spreadsheet)
+ *
+ * ```ts
+ * import { dimensionsCell } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // => '{"length":31.2,"width":41.4,"height":2,"unit":"cm"}'
+ * ```
  */
 export const dimensionsCell = (boxes: DimensionsDraft.Encoded): string =>
   stringify({
@@ -93,7 +99,13 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  * Whatever of a dimensions cell can be read: the whole cell when it is JSON, else each measurement found in a cell
  * that was cut off.
  *
- * @example dimensionsDraft('{"length":31.2,"width":41.4,"un') // { length: "31.2", width: "41.4", height: "", unit: "cm" }
+ * **Example** (Recovering measurements from a truncated cell)
+ *
+ * ```ts
+ * import { dimensionsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * dimensionsDraft('{"length":31.2,"width":41.4,"un') // => { length: "31.2", width: "41.4", height: "", unit: "cm" }
+ * ```
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>
   O.match(O.filter(parsed(text), isObject), {

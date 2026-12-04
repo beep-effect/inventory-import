@@ -34,8 +34,14 @@ const pathOf = (name: string): string =>
  * A file oxlint names, as a path from `root`: a `file://` address or an absolute path under the root loses the root,
  * and a path that is already from the root, or lies outside it, is kept.
  *
- * @example fromRoot("/repo")("file:///repo/packages/a%20b/x.ts") // "packages/a b/x.ts"
- * @example fromRoot("/repo")("packages/x.ts") // "packages/x.ts"
+ * **Example** (Decoding a file URL relative to the repository)
+ *
+ * ```ts
+ * import { fromRoot } from "./oxlintReport.ts"
+ *
+ * fromRoot("/repo")("file:///repo/packages/a%20b/x.ts") // => "packages/a b/x.ts"
+ * fromRoot("/repo")("packages/x.ts") // => "packages/x.ts"
+ * ```
  */
 export const fromRoot = (root: string): ((name: string) => string) =>
   flow(pathOf, (path) => (Str.startsWith(`${root}/`)(path) ? Str.slice(Str.length(root) + 1)(path) : path))

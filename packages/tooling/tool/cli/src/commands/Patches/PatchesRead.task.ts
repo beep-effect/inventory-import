@@ -164,8 +164,13 @@ const BunLockText = jsoncOf(BunLock)
  * Every resolution `bun.lock` holds for a package, from the lockfile's text: what follows `name@` in the first item
  * of a package's entry. A lockfile that does not read holds none.
  *
- * @example
- * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // ["4.1.5"]
+ * **Example** (Reading resolved versions from the Bun lockfile)
+ *
+ * ```ts
+ * import { resolutionsOf } from "./PatchesRead.task.ts"
+ *
+ * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // => ["4.1.5"]
+ * ```
  *
  * @category rules
  */

@@ -140,8 +140,13 @@ type BindingNode = BindingPattern | BindingRestElement | ParamPattern
  * Whether a path is a TypeScript source file the hint reads: `.ts`, `.tsx`,
  * `.mts` or `.cts`, and not a declaration, generated or test file.
  *
- * @param file - Repository-relative or absolute path.
- * @returns `true` when hints may be computed for the file.
+ * **Details**
+ *
+ * `file` — Repository-relative or absolute path.
+ *
+ * Returns `true` when hints may be computed for the file.
+ *
+ *
  * @category predicates
  */
 export const isSchemaIdiomHintPath = (file: string): boolean => S.is(HintablePath)(file)
@@ -495,8 +500,11 @@ const covers =
  * the text; a fragment that occurs twice or not at all scopes nothing.
  * Resolution still reads the whole file. Hints are sorted by line.
  *
- * @param input - The file path, its full text and the optional just-written fragments.
- * @returns The advisory hints, in line order.
+ * `input` — The file path, its full text and the optional just-written fragments.
+ *
+ * Returns the advisory hints, in line order.
+ *
+ *
  * @category use-cases
  */
 export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<SchemaIdiomHint> =>
@@ -514,9 +522,13 @@ export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<Sch
  * {@link schemaIdiomHints}: a parse with errors, or a file that does not import `effect/Schema` as a namespace, has no
  * hints.
  *
- * @param input - The file path, its full text and the optional just-written fragments.
- * @param parsed - The `oxc-parser` result for exactly that text.
- * @returns The advisory hints, in line order.
+ * `input` — The file path, its full text and the optional just-written fragments.
+ *
+ * `parsed` — The `oxc-parser` result for exactly that text.
+ *
+ * Returns the advisory hints, in line order.
+ *
+ *
  * @category use-cases
  */
 export const schemaIdiomHintsOfParse: {

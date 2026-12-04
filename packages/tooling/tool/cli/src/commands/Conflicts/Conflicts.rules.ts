@@ -28,8 +28,14 @@ const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)
  * of written-out Encoded types or a lock of a model; a root registry is the root's `package.json`, a `turbo.json`, the
  * root's `tsconfig.base.json` or the defaults law's baseline; anything else is source.
  *
- * @example kindOf("explorations/ideal-architecture/DECISIONS.md") // "Log"
- * @example kindOf("packages/catalog/domain/ledgers/waits.json") // "Generated"
+ * **Example** (The kind of a file a merge conflicted in)
+ *
+ * ```ts
+ * import { kindOf } from "./Conflicts.rules.ts"
+ *
+ * kindOf("explorations/ideal-architecture/DECISIONS.md") // => "Log"
+ * kindOf("packages/catalog/domain/ledgers/waits.json") // => "Generated"
+ * ```
  */
 export const kindOf = (file: string): ConflictKind => {
   const base = baseOf(file)

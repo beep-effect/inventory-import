@@ -196,7 +196,13 @@ const ProblemLabel = S.String.pipe(S.decode(SchemaTransformation.capitalize()))
  * fields in its own words (`{ action: "Action" }`), and a field it does not name is said from its key. It says the
  * problem only: the failure is said, and logged, once, by `sayError`. A form says each of its boxes with it.
  *
- * @example sayRequestIssue(["payload", "email"], { fields: {} }) // "Email was not accepted. Check it and try again."
+ * **Example** (Naming the rejected email field)
+ *
+ * ```ts
+ * import { sayRequestIssue } from "@inventory/client/SayError.rules"
+ *
+ * sayRequestIssue(["payload", "email"], { fields: {} }) // => "Email was not accepted. Check it and try again."
+ * ```
  */
 export const sayRequestIssue: {
   (options: FailureOptions): (path: ReadonlyArray<unknown>) => string
@@ -533,7 +539,15 @@ const worded =
  * travels as one value `sayError` says in the server error's words, since the action may not have gone through.
  * Every screen reads a cause through this, never through `Cause.squash`, which turns an interrupt into an error.
  *
- * @example failureOf(Cause.interrupt()) // O.none()
+ * **Example** (Keeping interruptions out of error messages)
+ *
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { failureOf } from "@inventory/client/SayError.rules"
+ *
+ * failureOf(Cause.interrupt()) // => O.none()
+ * ```
  */
 export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {
   if (Cause.hasInterruptsOnly(cause)) return O.none()

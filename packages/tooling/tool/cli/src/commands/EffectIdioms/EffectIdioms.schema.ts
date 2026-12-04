@@ -455,7 +455,15 @@ export declare namespace TableProblem {
 /**
  * The line a table problem is said in.
  *
- * @example tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+ * **Example** (The line a table problem is said in)
+ *
+ * ```ts
+ * import { TableProblem } from "./EffectIdioms.schema.ts"
+ * import { tableProblemSentence } from "./EffectIdioms.schema.ts"
+ *
+ * tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // => "stale: effect/Gone is not installed"
+ * ```
+ *
  * @category formatting
  */
 export const tableProblemSentence = TableProblem.match({

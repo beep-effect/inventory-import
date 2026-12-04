@@ -42,7 +42,13 @@ export type DimensionsShown = {
 /**
  * Dimensions in one line, length by width by height with the unit once.
  *
- * @example dimensionsText({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" }) // "78.8 × 56.9 × 2.6 cm"
+ * **Example** (Dimensions in one line, length by width by height with the unit once)
+ *
+ * ```ts
+ * import { dimensionsText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * dimensionsText({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" }) // => "78.8 × 56.9 × 2.6 cm"
+ * ```
  */
 export const dimensionsText = (dimensions: DimensionsShown): string =>
   `${dimensions.length} × ${dimensions.width} × ${dimensions.height} ${dimensions.unit}`
@@ -54,9 +60,16 @@ export type VendorShown = { readonly name: string; readonly preferred: boolean }
  * An item's vendors in one line: how many, and the preferred one's name. A file's cell that marks more than one
  * preferred names each, so the question about it reads true.
  *
+ * **Example** (An item's vendors in one line: how many, and the preferred one's name)
+ *
+ * ```ts
+ * import { vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * vendorsText([{ name: "Acme Industrial", preferred: false }]) // => "1 · none preferred"
+ * ```
+ *
  * @example vendorsText([{ name: "Acme Industrial", preferred: false }, { name: "Summit Polymers", preferred: true }])
  * // "2 · Summit Polymers preferred"
- * @example vendorsText([{ name: "Acme Industrial", preferred: false }]) // "1 · none preferred"
  * @example vendorsText([{ name: "Ridgeline Metals", preferred: true }, { name: "Acme Industrial", preferred: true }])
  * // "2 · Ridgeline Metals and Acme Industrial preferred"
  */
@@ -126,7 +139,13 @@ const DisplayVendors = S.NonEmptyArray(DisplayVendor)
  * A file's dimensions cell (JSON in one cell) as the Items table shows dimensions. A cell that is not three numbers
  * stays as the file has it.
  *
- * @example dimensionsCellText('{"length":97.4,"width":6.9,"height":4.4,"unit":"cm"}') // "97.4 × 6.9 × 4.4 cm"
+ * **Example** (Showing dimensions and their common unit)
+ *
+ * ```ts
+ * import { dimensionsCellText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * dimensionsCellText('{"length":97.4,"width":6.9,"height":4.4,"unit":"cm"}') // => "97.4 × 6.9 × 4.4 cm"
+ * ```
  */
 export const dimensionsCellText = (text: string): string =>
   O.match(S.decodeOption(S.fromJsonString(DisplayDimensions))(text), { onNone: () => text, onSome: dimensionsText })
@@ -135,9 +154,16 @@ export const dimensionsCellText = (text: string): string =>
  * A file's vendors cell (a JSON list in one cell) as the Items table shows vendors. A cell that was cut off says so,
  * with the vendors it names; any other cell that is not a list of named vendors stays as the file has it.
  *
+ * **Example** (Identifying a truncated vendor record)
+ *
+ * ```ts
+ * import { vendorsCellText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * vendorsCellText('[{"vendor_name":"Keystone Components","vendor_sku":"KE-61') // => "Cut off · Keystone Components"
+ * ```
+ *
  * @example vendorsCellText('[{"vendor_name":"Acme Industrial","unit_cost":3.35,"is_preferred":true}]')
  * // "1 · Acme Industrial preferred"
- * @example vendorsCellText('[{"vendor_name":"Keystone Components","vendor_sku":"KE-61') // "Cut off · Keystone Components"
  */
 export const vendorsCellText = (text: string): string =>
   O.match(
@@ -169,7 +195,13 @@ export const vendorsCellText = (text: string): string =>
 /**
  * A file's tags cell (values separated by |) with a comma between them.
  *
- * @example tagsCellText("fragile|oversize") // "fragile, oversize"
+ * **Example** (Displaying a pipe-separated tag list)
+ *
+ * ```ts
+ * import { tagsCellText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * tagsCellText("fragile|oversize") // => "fragile, oversize"
+ * ```
  */
 export const tagsCellText = (text: string): string =>
   pipe(Str.split(text, "|"), A.map(Str.trim), A.filter(Str.isNonEmpty), A.join(", "))

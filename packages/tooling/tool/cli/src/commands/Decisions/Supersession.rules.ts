@@ -48,7 +48,14 @@ import {
 /**
  * A decision file's identifier: its path without `.md`.
  *
- * @example idOf("decisions/2026-11-29-a.md") // "decisions/2026-11-29-a"
+ * **Example** (A decision file's identifier: its path without .md)
+ *
+ * ```ts
+ * import { idOf } from "./Supersession.rules.ts"
+ *
+ * idOf("decisions/2026-11-29-a.md") // => "decisions/2026-11-29-a"
+ * ```
+ *
  * @category rules
  */
 export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)

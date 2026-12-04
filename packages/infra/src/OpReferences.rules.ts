@@ -147,8 +147,13 @@ export declare namespace ReferenceValue {
  * The references `op.env` gives for the names asked for. A name with no line, a commented line, or a line that is
  * not a reference is left out; the last line of a name wins, as in any env file.
  *
- * @example
- * referencesIn({ text: "A=op://v/i/f\n# B=op://v/i/g\nC=hunter2", names: ["A", "B", "C"] }) // { A: "op://v/i/f" }
+ * **Example** (The references op.env gives for the names asked for)
+ *
+ * ```ts
+ * import { referencesIn } from "@beep/infra/OpReferences"
+ *
+ * referencesIn({ text: "A=op://v/i/f\n# B=op://v/i/g\nC=hunter2", names: ["A", "B", "C"] }) // => { A: "op://v/i/f" }
+ * ```
  */
 export const referencesIn = (input: {
   readonly text: string

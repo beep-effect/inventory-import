@@ -23,7 +23,13 @@ const encoder = new TextEncoder()
 /**
  * How many bytes of UTF-8 a text is, as D1 counts it.
  *
- * @example utf8Bytes("ø 3 mm, 5 €") // 14
+ * **Example** (How many bytes of UTF-8 a text is, as D1 counts it)
+ *
+ * ```ts
+ * import { utf8Bytes } from "./pieces.ts"
+ *
+ * utf8Bytes("ø 3 mm, 5 €") // => 14
+ * ```
  */
 export const utf8Bytes = (text: string): number => encoder.encode(text).length
 

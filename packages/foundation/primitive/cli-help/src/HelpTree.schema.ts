@@ -207,9 +207,15 @@ export declare namespace CommandExample {
 /**
  * The line a person types for a command: the tree's door, then the command's words after the root's name.
  *
- * @param tree - The command's tree.
- * @param command - The command.
- * @returns The line, such as `bun run beep check run`.
+ * **Details**
+ *
+ * `tree` — The command's tree.
+ *
+ * `command` — The command.
+ *
+ * Returns the line, such as `bun run beep check run`.
+ *
+ *
  * @category rules
  */
 export const commandLine = (options: { readonly tree: HelpTree; readonly command: CommandHelp }): string =>
@@ -274,8 +280,13 @@ export declare namespace HelpGap {
 /**
  * A gap as one sentence: the line, what it lacks, and the call that gives it.
  *
- * @param gap - The gap.
- * @returns The sentence.
+ * **Details**
+ *
+ * `gap` — The gap.
+ *
+ * Returns the sentence.
+ *
+ *
  * @category rules
  */
 export const gapSentence: (gap: HelpGap) => string = HelpGap.match({

@@ -16,8 +16,16 @@ import { SchemaWireType } from "./SchemaIdioms.schema.ts"
  * A path the hint reads: a TypeScript source file (`.ts`, `.tsx`, `.mts` or `.cts`), and not a declaration,
  * generated or test file. Repository-relative or absolute.
  *
- * @example S.is(HintablePath)("src/A.schema.ts") // true
- * @example S.is(HintablePath)("test/A.test.ts") // false
+ * **Example** (A TypeScript source file the schema idiom hint reads)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { HintablePath } from "./SchemaIdiomHints.schema.ts"
+ *
+ * S.is(HintablePath)("src/A.schema.ts") // => true
+ * S.is(HintablePath)("test/A.test.ts") // => false
+ * ```
+ *
  * @category models
  */
 export const HintablePath = S.String.check(
@@ -83,7 +91,14 @@ export declare namespace SchemaIdiomKind {
  * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
  * session is not shown again.
  *
- * @example schemaIdiomKindKey("ByteSize") // "byte-size"
+ * **Example** (Deriving the documentation key for a byte-size schema)
+ *
+ * ```ts
+ * import { schemaIdiomKindKey } from "./SchemaIdiomHints.schema.ts"
+ *
+ * schemaIdiomKindKey("ByteSize") // => "byte-size"
+ * ```
+ *
  * @category models
  */
 export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiomKind.match({

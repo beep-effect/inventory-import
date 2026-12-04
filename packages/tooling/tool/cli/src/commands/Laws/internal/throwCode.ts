@@ -81,7 +81,13 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
  * Every `throw` statement of `source` and every place it names the helper, in its code and in its doc comments'
  * examples, or where and why it was not read.
  *
- * @example readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // [{ line: 1, form: "Throw", inExample: false }]
+ * **Example** (Locating a thrown exception in source)
+ *
+ * ```ts
+ * import { readThrow } from "./throwCode.ts"
+ *
+ * readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // => [{ line: 1, form: "Throw", inExample: false }]
+ * ```
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
   readStatements({ ...input, find: { inTree, inScan } })

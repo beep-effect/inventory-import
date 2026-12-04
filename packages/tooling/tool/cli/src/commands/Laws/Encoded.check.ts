@@ -215,7 +215,14 @@ interface Written {
 /**
  * The drift test for one package: each file's written-out `Encoded` against its schema's, or none when there is none.
  *
- * @example driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]) // O.some("/**\n * Generated …")
+ * **Example** (Generating an import drift test for a public name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { driftTest } from "./Encoded.check.ts"
+ *
+ * O.exists(driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]), (text) => text.includes("M0.Sku.Encoded")) // => true
+ * ```
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
   const files = A.filter(

@@ -41,7 +41,13 @@ export const wholeNumber = new Intl.NumberFormat()
  * rows that cannot be imported as written, each under its own name and with the number the review shows for it.
  * They were once one number called "need a decision", which the review then showed as two.
  *
- * @example leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // "24 of 200 rows need a decision, 21 cannot be imported"
+ * **Example** (Summarizing unresolved and unimportable rows)
+ *
+ * ```ts
+ * import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // => "24 of 200 rows need a decision, 21 cannot be imported"
+ * ```
  */
 export const leftToDecide = (progress: {
   readonly decision: number
@@ -98,7 +104,13 @@ export const heldBackSentence = (input: {
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
  * hold a value in it.
  *
- * @example notImportedColumn({ label: "Internal Notes", filled: 20 }) // "“Internal Notes” is not imported (20 rows have a value)"
+ * **Example** (Explaining an unused column with values)
+ *
+ * ```ts
+ * import { notImportedColumn } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * notImportedColumn({ label: "Internal Notes", filled: 20 }) // => "“Internal Notes” is not imported (20 rows have a value)"
+ * ```
  */
 export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
   `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`

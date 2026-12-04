@@ -35,8 +35,13 @@ export const NO_SUMMARY = "(no summary shipped)"
  * Escape a value for one Markdown table cell: pipes are backslashed and
  * line breaks become spaces.
  *
- * @param text - Free text that may hold pipes or line breaks.
- * @returns Text safe to place between two `|` separators.
+ * **Details**
+ *
+ * `text` — Free text that may hold pipes or line breaks.
+ *
+ * Returns text safe to place between two `|` separators.
+ *
+ *
  * @category formatting
  */
 export const tableCell: (text: string) => string = flow(Str.replaceAll("|", "\\|"), Str.replace(/\s*\n\s*/g, " "))
@@ -44,8 +49,13 @@ export const tableCell: (text: string) => string = flow(Str.replaceAll("|", "\\|
 /**
  * The slice file a need renders into.
  *
- * @param need - The need whose slice file to name.
- * @returns The file name inside {@link EFFECT_MODULE_INDEX_DIRECTORY}.
+ * **Details**
+ *
+ * `need` — The need whose slice file to name.
+ *
+ * Returns the file name inside {@link EFFECT_MODULE_INDEX_DIRECTORY}.
+ *
+ *
  * @category formatting
  */
 export const needSliceFile = (need: EffectNeed): string => `${need}.md`
@@ -132,8 +142,13 @@ const readmeFile: {
  * Render the module index into one slice per need, in need order, then the
  * README, with no timestamps or paths.
  *
- * @param index - The classified module index.
- * @returns The twenty-two need slices, then `README.md`.
+ * **Details**
+ *
+ * `index` — The classified module index.
+ *
+ * Returns the twenty-two need slices, then `README.md`.
+ *
+ *
  * @category formatting
  */
 export const renderEffectModuleIndexFiles = (index: EffectModuleIndex): ReadonlyArray<IdiomIndexFile> => {

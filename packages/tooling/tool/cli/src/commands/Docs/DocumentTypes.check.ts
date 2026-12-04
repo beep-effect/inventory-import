@@ -499,7 +499,14 @@ export const readmeKeys: ReadonlyArray<{
  * The words a README names for a key: those in backticks between `` `<key>` ( `` and the bracket that closes them,
  * over as many lines as they take.
  *
- * @example wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // ["active", "done"]
+ * **Example** (Reading status values from a Markdown definition)
+ *
+ * ```ts
+ * import { wordsNamed } from "./DocumentTypes.check.ts"
+ *
+ * wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // => ["active", "done"]
+ * ```
+ *
  * @category rules
  */
 export const wordsNamed = (input: { readonly readme: string; readonly key: ReadmeKey }): ReadonlyArray<string> =>

@@ -130,7 +130,13 @@ const undecidedRivals: Rivals = {
  * Why a row is left out when another row with its key was kept (Benjamin, 2026-11-29: "Reason names the kept row").
  * The caller's own sentence (`ReviewRow.leftOut`) is said in its place where the caller gives one.
  *
- * @example leftOutForKept("4") // "Row 4 was kept, so this row is left out."
+ * **Example** (Explaining which kept row displaced this one)
+ *
+ * ```ts
+ * import { leftOutForKept } from "@inventory/review/Draft/Standing.rules"
+ *
+ * leftOutForKept("4") // => "Row 4 was kept, so this row is left out."
+ * ```
  */
 export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, so this row is left out.`
 

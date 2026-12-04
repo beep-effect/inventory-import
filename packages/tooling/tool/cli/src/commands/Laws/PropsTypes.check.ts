@@ -55,7 +55,13 @@ const standard = "docs/standards/building-screens.md"
 /**
  * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
  *
- * @example isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // true
+ * **Example** (Selecting a component for props analysis)
+ *
+ * ```ts
+ * import { isPropsTypesFile } from "./PropsTypes.check.ts"
+ *
+ * isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // => true
+ * ```
  */
 export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>

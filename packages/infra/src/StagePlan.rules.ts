@@ -283,7 +283,14 @@ export const localSettingNames = [
  * would read another database and another secret and refuse every call "NoSession". The primary clone keeps the
  * plain name, so the data its earlier starts kept is found again.
  *
- * @example localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // "inventory-model-dev-ada"
+ * **Example** (Naming a local model Worker for its stage)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { localWorkerName } from "@beep/infra/StagePlan"
+ *
+ * localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // => "inventory-model-dev-ada"
+ * ```
  */
 export const localWorkerName = (input: {
   readonly stage: string

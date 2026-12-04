@@ -88,7 +88,15 @@ export declare namespace ScriptsKind {
  *
  * A script file, by its ending: a program for an interpreter, or a type file written for one.
  *
- * @example S.is(ScriptFile)("tools/x.mjs") // true
+ * **Example** (A program for an interpreter, or a type file written for one)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ScriptFile } from "./scriptsCode.ts"
+ *
+ * S.is(ScriptFile)("tools/x.mjs") // => true
+ * ```
+ *
  * @category models
  */
 export const ScriptFile = S.String.check(
@@ -109,7 +117,14 @@ export const scriptsFolderName = "scripts"
 /**
  * What kind of script file a path from the root names, if any: its ending first, then a `scripts` folder on its way.
  *
- * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("ScriptsFolder")
+ * **Example** (Detecting a scripts directory from a config path)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptFileKind } from "./scriptsCode.ts"
+ *
+ * scriptFileKind("packages/x/scripts/tsconfig.json") // => O.some("ScriptsFolder")
+ * ```
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
   if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
@@ -185,7 +200,14 @@ const commandRuns = (command: string): O.Option<string> => {
  * What a `package.json` line runs through an interpreter, in words (`node`, `bun -e`, `bun on scripts/a.ts`), if
  * anything: the first of its commands that does.
  *
- * @example lineRuns("vite build && node scripts/check.mjs") // O.some("node")
+ * **Example** (Detecting a Node command after a build)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { lineRuns } from "./scriptsCode.ts"
+ *
+ * lineRuns("vite build && node scripts/check.mjs") // => O.some("node")
+ * ```
  */
 export const lineRuns = (line: string): O.Option<string> =>
   A.findFirst(Str.split(/&&|\|\||;|\|/)(line), (command) => commandRuns(command))
@@ -240,7 +262,14 @@ const scriptLineOf = (text: string) => {
  * Each line of a `package.json`'s scripts that runs a file or inline code through an interpreter, with the line of
  * the file it is on; none for a file that is not JSON (`O.none()`).
  *
- * @example scriptLines('{"scripts":{"a":"node -e 1"}}') // O.some([{ line: 1, name: "a", runs: "node" }])
+ * **Example** (Locating an inline Node script in a manifest)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptLines } from "./scriptsCode.ts"
+ *
+ * scriptLines('{"scripts":{"a":"node -e 1"}}') // => O.some([{ line: 1, name: "a", runs: "node" }])
+ * ```
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -256,7 +285,14 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
 /**
  * The names of a `package.json`'s scripts; none for a file that is not JSON (`O.none()`).
  *
- * @example scriptNames('{"scripts":{"check":"x"}}') // O.some(["check"])
+ * **Example** (Reading the script names from a manifest)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptNames } from "./scriptsCode.ts"
+ *
+ * scriptNames('{"scripts":{"check":"x"}}') // => O.some(["check"])
+ * ```
  */
 export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
@@ -275,7 +311,14 @@ export interface ExtraScript {
  * Each script of the root `package.json` whose name is not one of `KeptScript`'s, with the line it is on; none for a
  * file that is not JSON (`O.none()`).
  *
- * @example extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // O.some([{ line: 1, name: "docs:check" }])
+ * **Example** (Finding an extra script on the root package)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { extraRootScripts } from "./scriptsCode.ts"
+ *
+ * extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // => O.some([{ line: 1, name: "docs:check" }])
+ * ```
  */
 export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -388,7 +431,13 @@ const placesOfKey = (
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
  * both long and holds inline code is two places, each at the `run:` line.
  *
- * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "GitHubScript" }]
+ * **Example** (Detecting an inline script action in a workflow)
+ *
+ * ```ts
+ * import { workflowPlaces } from "./scriptsCode.ts"
+ *
+ * workflowPlaces("    - uses: actions/github-script@v7\n") // => [{ line: 1, kind: "GitHubScript" }]
+ * ```
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)

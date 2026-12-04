@@ -303,7 +303,13 @@ export const lawPackageDir = "packages/tooling/tool/cli"
  * The laws a package's `turbo.json` declares: each task its keys name for every package (`name`) that the root's keys
  * do not, so a task that only extends the root's (`test`) is not one. Both are given as the keys are written.
  *
- * @example lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // ["words:check"]
+ * **Example** (Selecting package laws absent from the root scripts)
+ *
+ * ```ts
+ * import { lawsOf } from "./Turbo.schema.ts"
+ *
+ * lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // => ["words:check"]
+ * ```
  *
  * @category rules
  */

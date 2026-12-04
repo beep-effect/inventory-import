@@ -76,8 +76,13 @@ interface KeyedHint {
 /**
  * The digest a shown hint is remembered by: the SHA-256, in lowercase hexadecimal, of the key's JSON text.
  *
- * @param key - `[session, file, ...key parts]`.
- * @returns The digest the state file stores.
+ * **Details**
+ *
+ * `key` — `[session, file, ...key parts]`.
+ *
+ * Returns the digest the state file stores.
+ *
+ *
  * @category use-cases
  */
 export const idiomHintDigest = Effect.fn("IdiomHook.idiomHintDigest")(function* (
@@ -255,10 +260,15 @@ const renderFresh: {
  * printed and its target is not written. Each scanner with new hints contributes one message, in scanner order,
  * joined by newlines. The output is encoded before the shown keys are recorded.
  *
- * @param self - The scanners to run, in message order.
- * @param stdin - The raw hook payload.
- * @param statePath - The file that remembers hints already shown, if any.
- * @returns The JSON line to print, or none.
+ * `self` — The scanners to run, in message order.
+ *
+ * `stdin` — The raw hook payload.
+ *
+ * `statePath` — The file that remembers hints already shown, if any.
+ *
+ * Returns the JSON line to print, or none.
+ *
+ *
  * @category use-cases
  */
 export const idiomHookOutput: {
@@ -350,9 +360,15 @@ export const idiomHookOutput: {
  * the scanners, then print the output line when there is one. An unset or empty state variable means no state file,
  * so every hint is shown. The program never fails.
  *
- * @param self - The scanners to run, in message order.
- * @param stateEnv - Environment variable naming the state file.
- * @returns A program that prints at most one line.
+ * **Details**
+ *
+ * `self` — The scanners to run, in message order.
+ *
+ * `stateEnv` — Environment variable naming the state file.
+ *
+ * Returns a program that prints at most one line.
+ *
+ *
  * @category use-cases
  */
 export const idiomHookMain: {

@@ -50,7 +50,13 @@ export const outcomeOf = ({ code, output }: { readonly code: number; readonly ou
 /**
  * The last 12 lines of what a failed install said: the part that names why.
  *
- * @example lastLines("a\nb") // "a\nb"
+ * **Example** (The last 12 lines of what a failed install said: the part that names why)
+ *
+ * ```ts
+ * import { lastLines } from "./ScratchTools.task.ts"
+ *
+ * lastLines("a\nb") // => "a\nb"
+ * ```
  */
 export const lastLines = (output: string): string => A.join(A.takeRight(Str.split("\n")(output), 12), "\n")
 

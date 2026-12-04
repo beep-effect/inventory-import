@@ -237,7 +237,15 @@ export interface NamedPackage {
  * The file, from the root, that `specifier` written in `importer` opens, as written (no extension is tried): a
  * relative one from the importer's folder, a package's name through its `exports`; none for any other.
  *
- * @example resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // O.some("packages/x/src/Draft.state.ts")
+ * **Example** (Resolving a relative import across source folders)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { resolveModule } from "./stateFilesCode.ts"
+ *
+ * resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // => O.some("packages/x/src/Draft.state.ts")
+ * ```
+ *
  * @category rules
  */
 export const resolveModule = (input: {
@@ -284,7 +292,14 @@ export const stateFileOf = (input: {
 /**
  * The name a web state file is read whole under: its stem and `State`, `DraftState` for `Draft.state.ts`.
  *
- * @example wholeNameOf("packages/x/src/Draft.state.ts") // "DraftState"
+ * **Example** (Naming the whole-module import for a state file)
+ *
+ * ```ts
+ * import { wholeNameOf } from "./stateFilesCode.ts"
+ *
+ * wholeNameOf("packages/x/src/Draft.state.ts") // => "DraftState"
+ * ```
+ *
  * @category rules
  */
 export const wholeNameOf = (stateFile: string): string =>
@@ -293,7 +308,14 @@ export const wholeNameOf = (stateFile: string): string =>
 /**
  * The names of the machine a web state file does not export, in the decision's order.
  *
- * @example missingNames(["State", "update", "Draft"]) // ["Message", "Intent", "initial"]
+ * **Example** (The names of the machine a web state file does not export, in the decision's order)
+ *
+ * ```ts
+ * import { missingNames } from "./stateFilesCode.ts"
+ *
+ * missingNames(["State", "update", "Draft"]) // => ["Message", "Intent", "initial"]
+ * ```
+ *
  * @category rules
  */
 export const missingNames = (exported: ReadonlyArray<string>): ReadonlyArray<string> =>

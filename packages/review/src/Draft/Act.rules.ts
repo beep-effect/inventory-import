@@ -489,7 +489,14 @@ export function act(input: ActInput): Outcome {
  * when they wrote more than one row. Every other press is one row's decision, a keep too, which writes the kept row
  * alone; undo and redo are neither.
  *
- * @example isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2) // true
+ * **Example** (Recognizing an action that affects several rows)
+ *
+ * ```ts
+ * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
+ *
+ * isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2) // => true
+ * ```
+ *
  * @example isGroupAct({ type: "Keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
  */
 export const isGroupAct: {

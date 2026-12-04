@@ -458,8 +458,14 @@ const ownCode = A.appendAll(
  * asks it (`option-identity:check`, decision of 2026-12-01, "an O.match identity is a fallback"), and
  * `test/Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
  *
- * @example defaultsReads("apps/inventory/src/web/a.tsx") // true
- * @example defaultsReads("packages/tooling/tool/cli/src/a.ts") // false
+ * **Example** (Whether the law reads a file, from the root: ownCode asked of one path)
+ *
+ * ```ts
+ * import { defaultsReads } from "./Defaults.check.ts"
+ *
+ * defaultsReads("apps/inventory/src/web/a.tsx") // => true
+ * defaultsReads("packages/tooling/tool/cli/src/a.ts") // => false
+ * ```
  */
 export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&

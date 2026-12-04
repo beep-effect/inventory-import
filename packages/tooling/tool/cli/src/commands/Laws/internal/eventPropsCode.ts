@@ -460,7 +460,13 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
 /**
  * Every prop named `on<X>` in `source` whose declared type is not a function, or where and why it was not read.
  *
- * @example readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
+ * **Example** (Finding an event prop whose value is not a function)
+ *
+ * ```ts
+ * import { readEventProps } from "./eventPropsCode.ts"
+ *
+ * readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // => [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
+ * ```
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input

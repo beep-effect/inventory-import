@@ -37,7 +37,13 @@ export declare namespace SavedDecisions {
  * A row's decision in a draft: a row the draft does not name has decided nothing. Said once here, so every reader of a
  * draft agrees what a missing row means.
  *
- * @example decisionOfRow({}, "row-7").place.kind // "open"
+ * **Example** (A row's decision in a draft: a row the draft does not name has decided nothing)
+ *
+ * ```ts
+ * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+ *
+ * decisionOfRow({}, "row-7").place.kind // => "Open"
+ * ```
  */
 export const decisionOfRow: {
   (rowId: string): (decisions: SavedDecisions) => RowDecision

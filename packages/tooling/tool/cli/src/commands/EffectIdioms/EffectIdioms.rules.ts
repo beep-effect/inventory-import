@@ -22,9 +22,13 @@ import { TableProblem } from "./EffectIdioms.schema.ts"
  * it, and doubled when both do. A needs or exclusion key that is not
  * installed is stale, and so is an overlay key the index does not list.
  *
- * @param installed - The extracted modules.
- * @param tables - The curated tables to check.
- * @returns One case per problem: unplaced, doubled, then stale entries.
+ * `installed` — The extracted modules.
+ *
+ * `tables` — The curated tables to check.
+ *
+ * Returns one case per problem: unplaced, doubled, then stale entries.
+ *
+ *
  * @category validation
  */
 export const effectModuleTableProblems: {

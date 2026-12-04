@@ -81,21 +81,41 @@ export declare namespace UnitCost {
 /**
  * A cost as its shortest digits: what the wire and the database hold.
  *
- * @example costDigits(BigDecimal.fromStringUnsafe("12.50")) // "12.5"
+ * **Example** (A cost as its shortest digits: what the wire and the database hold)
+ *
+ * ```ts
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * costDigits(BigDecimal.fromStringUnsafe("12.50")) // => "12.5"
+ * ```
  */
 export const costDigits = (cost: UnitCost): string => BigDecimal.format(cost)
 
 /**
  * A cost as ten-thousandths of a dollar, exact, for adding costs up without a float.
  *
- * @example decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // 125000n
+ * **Example** (A cost as ten-thousandths of a dollar, exact, for adding costs up without a float)
+ *
+ * ```ts
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // => 125000n
+ * ```
  */
 export const decimalUnits = (cost: UnitCost): bigint => BigDecimal.scale(cost, 4).value
 
 /**
  * Ten-thousandths of a dollar as dollars with at least two decimals ("48.6", exact) for a total on screen.
  *
- * @example unitsToDecimal(125000n) // "12.50"
+ * **Example** (Rendering stored units as a decimal cost)
+ *
+ * ```ts
+ * import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * unitsToDecimal(125000n) // => "12.50"
+ * ```
  */
 export const unitsToDecimal = (units: bigint): string => {
   const whole = units / 10000n

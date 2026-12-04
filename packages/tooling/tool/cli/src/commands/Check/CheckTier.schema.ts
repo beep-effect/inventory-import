@@ -45,7 +45,13 @@ export declare namespace CheckTier {
 /**
  * The package tasks each tier runs, in the order turbo is given them.
  *
- * @example tierTasks("ci") // ["check", "lint", "test", "build"]
+ * **Example** (The package tasks each tier runs, in the order turbo is given them)
+ *
+ * ```ts
+ * import { tierTasks } from "./CheckTier.schema.ts"
+ *
+ * tierTasks("ci") // => ["check", "lint", "test", "build"]
+ * ```
  */
 export const tierTasks = CheckTier.match({
   loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
@@ -70,7 +76,13 @@ export const tierTasks = CheckTier.match({
  * `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
  * `bun run beep check proofs --nightly` ran them.
  *
- * @example proofsTasks(false) // ["prove", "verify", "fold", "mutants:sample"]
+ * **Example** (Selecting the proof tasks for a short run)
+ *
+ * ```ts
+ * import { proofsTasks } from "./CheckTier.schema.ts"
+ *
+ * proofsTasks(false) // => ["prove", "verify", "fold", "mutants:sample"]
+ * ```
  */
 export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
   nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]

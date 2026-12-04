@@ -127,7 +127,13 @@ const byLine: Order.Order<number> = Order.Number
  * Every place in `source` that builds a value with its checks turned off outside a schema's decode, or where and why it
  * was not read.
  *
- * @example readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // [1]
+ * **Example** (Finding a constructor that disables checks)
+ *
+ * ```ts
+ * import { readUnchecked } from "./uncheckedCode.ts"
+ *
+ * readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // => [1]
+ * ```
  */
 export const readUnchecked = (input: { readonly file: string; readonly source: string }): UncheckedRead => {
   const { file, source } = input

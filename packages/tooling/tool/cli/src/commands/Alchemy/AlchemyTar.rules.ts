@@ -347,7 +347,13 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
  * The archive `tarfile` writes in the pax format from these members, with no pax header of the reader's own: each
  * member, two blocks of zeros, and zeros to a whole record of twenty blocks.
  *
- * @example tarArchive([]).length // 10240
+ * **Example** (Padding an empty tar archive)
+ *
+ * ```ts
+ * import { tarArchive } from "./AlchemyTar.rules.ts"
+ *
+ * tarArchive([]).length // => 10240
+ * ```
  */
 export const tarArchive = (members: ReadonlyArray<TarMember>): Uint8Array => {
   const body = joined(A.flatMap(members, memberBytes))

@@ -147,7 +147,14 @@ export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
 /**
  * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
  *
- * @example majorOf("17.0.21.1") // O.some(17)
+ * **Example** (Reading the major version from a Java version)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { majorOf } from "./Reason.service.ts"
+ *
+ * majorOf("17.0.21.1") // => O.some(17)
+ * ```
  */
 export const majorOf = (version: string): O.Option<number> =>
   pipe(
@@ -1032,7 +1039,14 @@ const causeSentence = (cause: unknown): string => {
 /**
  * A refusal of gate 9 as a sentence for whoever ran it: what was looked for, what was found, and what to do.
  *
- * @example refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })) // "Java 17 is not installed: …"
+ * **Example** (Explaining a missing Java runtime)
+ *
+ * ```ts
+ * import { JavaNotPinned } from "./Reason.service.ts"
+ * import { refusalSentence } from "./Reason.service.ts"
+ *
+ * refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })).includes("Install Java 17") // => true
+ * ```
  */
 export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JavaNotPinned: (refusal) =>

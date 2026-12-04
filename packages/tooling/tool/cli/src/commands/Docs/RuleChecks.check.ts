@@ -29,8 +29,13 @@ export const standardsFolder = "docs/standards"
  * Every numbered rule of the standards against its closing line, and each command a `Check:` names against the
  * root's scripts and `beep`'s help.
  *
- * @param options.tree - `beep`'s help, read from its root command.
- * @returns The findings.
+ * **Details**
+ *
+ * `options.tree` — `beep`'s help, read from its root command.
+ *
+ * Returns the findings.
+ *
+ *
  * @category rules
  */
 export const ruleChecks = Effect.fn("RuleChecks.check")(function* (options: {

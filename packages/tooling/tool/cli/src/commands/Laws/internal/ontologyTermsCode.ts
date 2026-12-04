@@ -421,7 +421,13 @@ const importing = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDecl
 /**
  * What `source` says of the vocabulary's marks.
  *
- * @example readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // "Read"
+ * **Example** (What source says of the vocabulary's marks)
+ *
+ * ```ts
+ * import { readOntologyTerms } from "./ontologyTermsCode.ts"
+ *
+ * readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // => "Read"
+ * ```
  */
 export const readOntologyTerms = (input: { readonly file: string; readonly source: string }): OntologyTermsRead => {
   const lineOf = linesOf(input.source)

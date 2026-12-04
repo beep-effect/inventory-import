@@ -47,7 +47,13 @@ const segment = (key: PropertyKey | { readonly key: PropertyKey }): PropertyKey 
 /**
  * A path as TanStack Form names a box: keys joined by a point, an array's index in brackets.
  *
- * @example boxPath(["vendors", 0, "name"]) // "vendors[0].name"
+ * **Example** (Addressing a field inside a repeated vendor)
+ *
+ * ```ts
+ * import { boxPath } from "@inventory/form/Form.rules"
+ *
+ * boxPath(["vendors", 0, "name"]) // => "vendors[0].name"
+ * ```
  */
 export const boxPath = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>): string =>
   A.reduce(path, "", (said, key) => {

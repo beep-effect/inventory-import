@@ -28,7 +28,13 @@ const directive =
  * The rules a directive names: what follows it up to its reason, which begins at the first `--`, with or without
  * spaces around it, as oxlint reads it (measured: `typescript/no-deprecated--legacy` turns the rule off).
  *
- * @example namedRules(" typescript/no-deprecated -- legacy") // ["typescript/no-deprecated"]
+ * **Example** (Separating a disabled lint rule from its reason)
+ *
+ * ```ts
+ * import { namedRules } from "./directives.ts"
+ *
+ * namedRules(" typescript/no-deprecated -- legacy") // => ["typescript/no-deprecated"]
+ * ```
  */
 export const namedRules = (rest: string): ReadonlyArray<string> =>
   A.filter(Str.split(/[\s,]+/)(`${Str.split("--")(rest)[0]}`), Str.isNonEmpty)
@@ -37,7 +43,13 @@ export const namedRules = (rest: string): ReadonlyArray<string> =>
  * Whether a directive that names `rules` turns off a rule `rule` matches, under any plugin's spelling: it names one, or
  * names none, which turns every rule off.
  *
- * @example silencedBy(/(?:^|\/)no-deprecated$/)(["typescript/no-deprecated"]) // true
+ * **Example** (Matching a disabled rule with its plugin prefix)
+ *
+ * ```ts
+ * import { silencedBy } from "./directives.ts"
+ *
+ * silencedBy(/(?:^|\/)no-deprecated$/)(["typescript/no-deprecated"]) // => true
+ * ```
  */
 export const silencedBy =
   (rule: RegExp) =>
@@ -58,7 +70,14 @@ export interface Silencing {
  * Each comment in `text` that turns off a rule `silences` says it does, given the rules the comment names (none when
  * it names no rule, which turns every rule off).
  *
- * @example silencings({ text: "// a comment with no directive", silences: A.isReadonlyArrayEmpty }) // []
+ * **Example** (Ignoring a comment with no lint directive)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { silencings } from "./directives.ts"
+ *
+ * silencings({ text: "// a comment with no directive", silences: A.isReadonlyArrayEmpty }) // => []
+ * ```
  */
 export const silencings = (input: {
   readonly text: string

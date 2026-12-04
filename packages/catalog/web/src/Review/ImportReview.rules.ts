@@ -332,7 +332,13 @@ const reasonShownFor: {
 /**
  * Show the first reason and the number of others in English.
  *
- * @example reasonShown("SKU is empty.", 3) // "SKU is empty. And 2 more."
+ * **Example** (Show the first reason and the number of others in English)
+ *
+ * ```ts
+ * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
+ *
+ * reasonShown("SKU is empty.", 3) // => "SKU is empty. And 2 more."
+ * ```
  *
  * @category formatting
  */
@@ -346,7 +352,14 @@ export const reasonShown: {
  * one rival. The button's words are the review's own for two rows with one SKU (`problemsOf`'s `ask`), which the
  * review no longer hands over once the row is left out.
  *
- * @example leftOutOffer("row-4").rivals // some(["row-4"])
+ * **Example** (Remembering the rival of a row that was left out)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { leftOutOffer } from "@inventory/catalog-web/Review/ImportReview.rules"
+ *
+ * leftOutOffer("row-4").rivals // => O.some(["row-4"])
+ * ```
  */
 const leftOutOfferFor =
   (words: WordsShape) =>

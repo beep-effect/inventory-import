@@ -84,8 +84,15 @@ const ReleaseTag = S.Trim.pipe(
 /**
  * A version from its text, with or without the tag's `v`.
  *
- * @example versionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
- * @example versionOf("0.7") // O.none()
+ * **Example** (A version from its text, with or without the tag's v)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { versionOf } from "./ReleaseVersion.rules.ts"
+ *
+ * versionOf("v0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
+ * versionOf("0.7") // => O.none()
+ * ```
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
@@ -98,8 +105,15 @@ const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that star
 /**
  * The version a release tag names: the tag starts with its `v`.
  *
- * @example tagVersionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
- * @example tagVersionOf("0.7.1") // O.none()
+ * **Example** (The version a release tag names: the tag starts with its v)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { tagVersionOf } from "./ReleaseVersion.rules.ts"
+ *
+ * tagVersionOf("v0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
+ * tagVersionOf("0.7.1") // => O.none()
+ * ```
  */
 export const tagVersionOf = (tag: string): O.Option<Version> => S.decodeOption(TagVersion)(tag)
 
@@ -131,8 +145,15 @@ const ReleaseBranch = S.String.pipe(
 /**
  * The major and minor a release branch is for, when the branch is one.
  *
- * @example releaseLineOf("release/0.7") // O.some({ major: 0, minor: 7 })
- * @example releaseLineOf("main") // O.none()
+ * **Example** (The major and minor a release branch is for, when the branch is one)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { releaseLineOf } from "./ReleaseVersion.rules.ts"
+ *
+ * releaseLineOf("release/0.7") // => O.some({ major: 0, minor: 7 })
+ * releaseLineOf("main") // => O.none()
+ * ```
  */
 export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decodeOption(ReleaseBranch)(branch)
 

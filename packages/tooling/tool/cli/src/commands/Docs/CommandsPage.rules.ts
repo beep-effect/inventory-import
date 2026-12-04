@@ -112,11 +112,19 @@ const partRuns = (options: {
  * for a part that runs a tool. A line that is a single `bun run --cwd <folder> <script>` runs what that script runs,
  * when it is one part.
  *
- * @param options.line - The line.
- * @param options.folder - Its package's folder from the root; empty for the root.
- * @param options.targets - The CLIs a line may run.
- * @param options.manifests - The scripts of the packages a line may hand on to.
- * @returns Each part's command, or none; no parts when the line runs no command of a CLI at all.
+ * **Details**
+ *
+ * `options.line` — The line.
+ *
+ * `options.folder` — Its package's folder from the root; empty for the root.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.manifests` — The scripts of the packages a line may hand on to.
+ *
+ * Returns each part's command, or none; no parts when the line runs no command of a CLI at all.
+ *
+ *
  * @category rules
  */
 export const lineRuns = (options: {
@@ -156,10 +164,17 @@ const byCommand: Order.Order<PageRow> = Order.mapInput(Str.Order, (row: PageRow)
 /**
  * A `package.json`'s section: each script, sorted by name, with what it does.
  *
- * @param options.source - The package and the section's words.
- * @param options.targets - The CLIs a line may run.
- * @param options.manifests - Every tabled package's scripts, this one's among them.
- * @returns The section.
+ * **Details**
+ *
+ * `options.source` — The package and the section's words.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.manifests` — Every tabled package's scripts, this one's among them.
+ *
+ * Returns the section.
+ *
+ *
  * @category rules
  */
 export const scriptsSection = (options: {
@@ -197,11 +212,19 @@ export const scriptsSection = (options: {
  * The laws of `bun run check`, each with what the command its line runs holds, and each law whose line runs no
  * command of a CLI.
  *
- * @param options.laws - Each law's name and its line in the tooling package's `package.json`.
- * @param options.folder - The tooling package's folder.
- * @param options.targets - The CLIs a line may run.
- * @param options.before - The section's words.
- * @returns The section, and the laws whose line was not read.
+ * **Details**
+ *
+ * `options.laws` — Each law's name and its line in the tooling package's `package.json`.
+ *
+ * `options.folder` — The tooling package's folder.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.before` — The section's words.
+ *
+ * Returns the section, and the laws whose line was not read.
+ *
+ *
  * @category rules
  */
 export const lawsSection = (options: {
@@ -260,8 +283,13 @@ const commandRow = (options: { readonly tree: HelpTree; readonly command: Comman
  * A CLI's sections: its root's commands, then, for each of them that holds commands, a section listing every command
  * under it, each in the order its `--help` lists them.
  *
- * @param tree - The CLI's help.
- * @returns The sections.
+ * **Details**
+ *
+ * `tree` — The CLI's help.
+ *
+ * Returns the sections.
+ *
+ *
  * @category rules
  */
 export const cliSections = (tree: HelpTree): ReadonlyArray<PageSection> =>
@@ -322,10 +350,17 @@ const renderSection = (section: PageSection): string =>
 /**
  * The page: its start, each section, then its end.
  *
- * @param options.start - The words before the first section.
- * @param options.sections - The sections, in order.
- * @param options.end - The words after the last.
- * @returns The page's text, ending in one line break.
+ * **Details**
+ *
+ * `options.start` — The words before the first section.
+ *
+ * `options.sections` — The sections, in order.
+ *
+ * `options.end` — The words after the last.
+ *
+ * Returns the page's text, ending in one line break.
+ *
+ *
  * @category rules
  */
 export const renderPage = (options: {
@@ -337,8 +372,13 @@ export const renderPage = (options: {
 /**
  * How many rows the page's tables hold.
  *
- * @param sections - The sections.
- * @returns The count.
+ * **Details**
+ *
+ * `sections` — The sections.
+ *
+ * Returns the count.
+ *
+ *
  * @category rules
  */
 export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
@@ -348,9 +388,15 @@ export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
  * The first line, counted from 1, where two texts differ; past the shorter one's last line when one is the start of
  * the other.
  *
- * @param committed - The page as committed.
- * @param generated - The page as generated.
- * @returns The line number.
+ * **Details**
+ *
+ * `committed` — The page as committed.
+ *
+ * `generated` — The page as generated.
+ *
+ * Returns the line number.
+ *
+ *
  * @category rules
  */
 export const firstDifferingLine: {

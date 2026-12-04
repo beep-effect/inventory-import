@@ -125,7 +125,13 @@ const byLine: Order.Order<Silencing> = Order.mapInput(Order.Number, (place: Sile
  * Each comment in a file that turns a check off, in the order of its lines: a linter's directive naming any rule or
  * none, `@ts-ignore` and `@ts-nocheck`.
  *
- * @example placesOf({ file: "a.ts", text: "export const a = 1\n" }) // []
+ * **Example** (Recognizing a module with no violations)
+ *
+ * ```ts
+ * import { placesOf } from "./Silenced.check.ts"
+ *
+ * placesOf({ file: "a.ts", text: "export const a = 1\n" }) // => []
+ * ```
  *
  * @category rules
  */
