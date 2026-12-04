@@ -18,7 +18,6 @@ import * as Str from "effect/String"
 
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -29,6 +28,7 @@ import { decisionsIn } from "@inventory/catalog-web/Draft/DraftNaming.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence, linesAsk } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { keptForm, waitingFromText } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+import { DraftDelta } from "@inventory/catalog-web/Draft/values/DraftDelta.value"
 import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
 import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
@@ -138,16 +138,13 @@ describe("a row that waited (the server decides whether it may be written)", () 
   it("goes with what it may be written over, and a press that never waited goes without; nothing is asked first", () => {
     const failed = play(at4({}), [decide("row-101", O.some(out)), DraftState.Message.cases.SaveFailed.make({ id: 1 })])
     expect(DraftState.update(failed.state, decide("row-102", O.some(kept))).intents).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 2,
-          delta: DecisionDelta.make({ set: { "row-101": out, "row-102": kept }, clear: [] }, { disableChecks: true }),
-          madeOn: { "row-101": 4, "row-102": 4 },
-          // What the server may hold of it from this tab: what it held when she began, and the leave-out sent before.
-          over: { "row-101": [O.none(), O.some(out)] }
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 2,
+        delta: DraftDelta.make({ set: { "row-101": out, "row-102": kept }, clear: [] }),
+        madeOn: { "row-101": 4, "row-102": 4 },
+        // What the server may hold of it from this tab: what it held when she began, and the leave-out sent before.
+        over: { "row-101": [O.none(), O.some(out)] }
+      })
     ])
   })
 

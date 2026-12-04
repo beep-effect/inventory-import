@@ -233,6 +233,9 @@ with that check; one a person would see is put to Benjamin.
 
 The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them,
 a package a pull request. Each package's note is in [history/](history/), named `<date>-step-5-<package>.md`.
+The [final PR](https://github.com/beep-effect/inventory-import/pull/1043) removes the remaining
+[catalog web ledger](history/2026-12-04-step-5-catalog-web.md). The root unchecked law still needs a hosted result
+for that revision.
 
 ## Step 6, defects
 

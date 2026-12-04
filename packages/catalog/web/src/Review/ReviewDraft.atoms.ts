@@ -256,6 +256,7 @@ const perform = (input: {
           if (!signedInAs({ registry, owner }))
             return happened(DraftState.Message.cases.SaveSignedOut.make({ id: sent }))
           yield* SaveRequest.makeEffect({ madeOn, over, ...delta }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue)),
             Effect.flatMap((payload) => callWrite((api) => api.imports.decide({ params: { id }, payload }))),
             onceEnded((exit) =>
               Exit.match(exit, {
@@ -443,6 +444,7 @@ const perform = (input: {
             madeOn,
             ...delta
           }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue)),
             Effect.flatMap((payload) => {
               // A small request can still finish after the person leaves the page.
               const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)

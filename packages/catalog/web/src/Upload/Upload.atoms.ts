@@ -252,7 +252,9 @@ const program: {
             )
           )
           const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
-          const uploadHead = yield* UploadHead.makeEffect(read)
+          const uploadHead = yield* UploadHead.makeEffect(read).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
           // begin can be retried like every other step.
           const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
@@ -284,7 +286,9 @@ const program: {
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
             )
           )
-          const payload = yield* UploadChunk.makeEffect({ seq: message.seq, rows: decoded })
+          const payload = yield* UploadChunk.makeEffect({ seq: message.seq, rows: decoded }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           chunks[message.seq] = decoded
           const { id, sizes } = yield* Deferred.await(begun)
           yield* client.imports

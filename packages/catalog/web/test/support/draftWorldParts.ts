@@ -18,7 +18,6 @@ import * as Str from "effect/String"
 
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
@@ -26,6 +25,7 @@ import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+import type { DraftDelta } from "@inventory/catalog-web/Draft/values/DraftDelta.value"
 import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -48,7 +48,7 @@ const isIn: {
   A.some(O.match(O.fromUndefinedOr(values), { onNone: A.empty, onSome: identity }), (other) => sameDecision(other, one))
 )
 
-export const rowsOf = (delta: DecisionDelta): RowChanges => ({
+export const rowsOf = (delta: DraftDelta): RowChanges => ({
   ...R.map(delta.set, (decision) => O.some(decision)),
   ...R.fromEntries(A.map(delta.clear, (row) => [row, O.none()] as const))
 })

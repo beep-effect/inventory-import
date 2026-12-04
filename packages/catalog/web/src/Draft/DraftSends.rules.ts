@@ -47,31 +47,25 @@ export const sending = (input: State): Stepped => {
     return Stepped.make({ state: draft, intents: [Intent.cases.Ask.make({})] })
   const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
   const id = draft.lastId + 1
-  return Stepped.make(
-    {
-      state: {
-        ...draft,
-        lastId: id,
-        flight: O.some(Flight.make({ id, rows })),
-        unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
-      },
-      intents: [
-        Intent.cases.Send.make(
-          {
-            id,
-            delta: deltaOf(changesOf(rows)),
-            madeOn: R.map(rows, oldestOf),
-            over: R.map(
-              R.filter(rows, (side) => !side.live),
-              overOf
-            )
-          },
-          { disableChecks: true }
-        )
-      ]
+  return Stepped.make({
+    state: {
+      ...draft,
+      lastId: id,
+      flight: O.some(Flight.make({ id, rows })),
+      unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
     },
-    { disableChecks: true }
-  )
+    intents: [
+      Intent.cases.Send.make({
+        id,
+        delta: deltaOf(changesOf(rows)),
+        madeOn: R.map(rows, oldestOf),
+        over: R.map(
+          R.filter(rows, (side) => !side.live),
+          overOf
+        )
+      })
+    ]
+  })
 }
 
 /**

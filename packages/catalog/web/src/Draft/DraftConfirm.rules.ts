@@ -119,29 +119,23 @@ export const confirming = (input: State): Stepped => {
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
-  return Stepped.make(
-    {
-      state: {
-        ...draft,
-        lastId: id,
-        flight: O.some(Flight.make({ id, rows: draft.unsent })),
-        unsent: {},
-        confirm: ConfirmPhase.Enum.Out,
-        seenWhileWaiting: O.none(),
-        confirmOn: revision
-      },
-      intents: [
-        Intent.cases.Confirm.make(
-          {
-            id,
-            revision,
-            madeOn: R.map(draft.unsent, oldestOf),
-            delta: deltaOf(changesOf(draft.unsent))
-          },
-          { disableChecks: true }
-        )
-      ]
+  return Stepped.make({
+    state: {
+      ...draft,
+      lastId: id,
+      flight: O.some(Flight.make({ id, rows: draft.unsent })),
+      unsent: {},
+      confirm: ConfirmPhase.Enum.Out,
+      seenWhileWaiting: O.none(),
+      confirmOn: revision
     },
-    { disableChecks: true }
-  )
+    intents: [
+      Intent.cases.Confirm.make({
+        id,
+        revision,
+        madeOn: R.map(draft.unsent, oldestOf),
+        delta: deltaOf(changesOf(draft.unsent))
+      })
+    ]
+  })
 }

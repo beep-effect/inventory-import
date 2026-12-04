@@ -17,7 +17,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -25,6 +24,7 @@ import { changesBetween, notSaved, over } from "@inventory/catalog-web/Draft/Dra
 import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
+import { DraftDelta } from "@inventory/catalog-web/Draft/values/DraftDelta.value"
 import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -36,7 +36,7 @@ import type { World } from "../support/draftWorld.ts"
 import { Choices, Command, accepted, kept, out, regionShows, simulatedRows } from "../support/draftWorld.ts"
 import { broken, dispatch, holds, opened, play, quiet, run } from "../support/draftWorldPlay.ts"
 
-const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
+const sentRows = (delta: DraftDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 
 /** One decision of a row that waits: made on `madeOn`, over what the server may hold of it (`seen`). */
 const waits: {
@@ -638,15 +638,12 @@ describe("rows that wait, kept in the browser", () => {
     )
     expect(shown(found.state)).toEqual({ "row-101": out, "row-102": kept })
     expect(A.filter(found.intents, DraftState.Intent.guards.Send)).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 1,
-          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
-          madeOn: { "row-101": 4 },
-          over: { "row-101": [O.none()] }
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 1,
+        delta: DraftDelta.make({ set: { "row-101": out }, clear: [] }),
+        madeOn: { "row-101": 4 },
+        over: { "row-101": [O.none()] }
+      })
     ])
   })
 
@@ -737,15 +734,12 @@ describe("a save that names what it was made on", () => {
       DraftState.Message.cases.Decided.make({ changes: { "row-101": O.some(out) } })
     )
     expect(first.intents).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 1,
-          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
-          madeOn: { "row-101": 5 },
-          over: {}
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 1,
+        delta: DraftDelta.make({ set: { "row-101": out }, clear: [] }),
+        madeOn: { "row-101": 5 },
+        over: {}
+      })
     ])
     // The save fails; a newer picture arrives (somebody matched a column): the row is sent again as made on 5.
     const failed = DraftState.update(
@@ -768,15 +762,12 @@ describe("a save that names what it was made on", () => {
       )
     )
     expect(A.filter(newer.intents, DraftState.Intent.guards.Send)).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 2,
-          delta: DecisionDelta.make({ set: { "row-101": out }, clear: [] }, { disableChecks: true }),
-          madeOn: { "row-101": 5 },
-          over: { "row-101": [O.none(), O.some(out)] }
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 2,
+        delta: DraftDelta.make({ set: { "row-101": out }, clear: [] }),
+        madeOn: { "row-101": 5 },
+        over: { "row-101": [O.none(), O.some(out)] }
+      })
     ])
   })
 
@@ -990,15 +981,12 @@ describe("what a save and a confirm name", () => {
       DraftState.Message.cases.Decided.make({ changes: { "row-102": O.some(kept) } })
     )
     expect(A.filter(both.intents, DraftState.Intent.guards.Send)).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 3,
-          delta: DecisionDelta.make({ set: { "row-101": out, "row-102": kept }, clear: [] }, { disableChecks: true }),
-          madeOn: { "row-101": 4, "row-102": 5 },
-          over: { "row-101": [O.none(), O.some(out)] }
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 3,
+        delta: DraftDelta.make({ set: { "row-101": out, "row-102": kept }, clear: [] }),
+        madeOn: { "row-101": 4, "row-102": 5 },
+        over: { "row-101": [O.none(), O.some(out)] }
+      })
     ])
   })
 
@@ -1037,18 +1025,12 @@ describe("what a save and a confirm name", () => {
       })
     )
     expect(A.filter(answered.intents, DraftState.Intent.guards.Send)).toEqual([
-      DraftState.Intent.cases.Send.make(
-        {
-          id: 2,
-          delta: DecisionDelta.make(
-            { set: { "row-101": decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] },
-            { disableChecks: true }
-          ),
-          madeOn: { "row-101": 4 },
-          over: {}
-        },
-        { disableChecks: true }
-      )
+      DraftState.Intent.cases.Send.make({
+        id: 2,
+        delta: DraftDelta.make({ set: { "row-101": decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] }),
+        madeOn: { "row-101": 4 },
+        over: {}
+      })
     ])
   })
 })
