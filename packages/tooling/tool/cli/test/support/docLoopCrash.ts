@@ -6,6 +6,7 @@
 
 import process from "node:process"
 
+import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -100,7 +101,7 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
 if (import.meta.main) {
   const [, , cwd, at] = process.argv
   if (cwd && (at === "BeforeCheckout" || at === "BeforeRename")) {
-    await Effect.runPromise(interruptDocLoop({ cwd, at }))
+    BunRuntime.runMain(interruptDocLoop({ cwd, at }))
   } else {
     process.exitCode = 2
   }
