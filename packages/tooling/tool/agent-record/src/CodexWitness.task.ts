@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -17,7 +16,7 @@ import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread }
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { CodexPage, codexThreadOf } from "./CodexCapture.schema.ts"
-import { latestSessionPage } from "./WitnessPages.task.ts"
+import { rebuildSessionPages } from "./WitnessPages.task.ts"
 
 /**
  * The parser version stamped on Codex Witness rows.
@@ -85,32 +84,27 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
       return O.map(page, ({ thread }) => ({ thread, segment: part.segment }))
     })
   )
-  const failures = MutableList.takeAll(unread)
-  if (!A.isReadonlyArrayNonEmpty(pages)) return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }
-  const { thread } = latestSessionPage(pages)
-  const row = WitnessSession.make({
-    session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
-    writer: first.writer,
-    repository: first.source.repository,
-    root: first.source.root,
-    file: `${thread.id}.codex-state.json`,
-    startedAt: thread.created_at_ms,
-    worktree: KnownText.make({ value: thread.cwd }),
-    branch: recorded(thread.git_branch),
-    evidence: [
-      ...A.map(pages, (page) => page.segment.sha256),
-      ...A.map(MutableList.takeAll(raw), (part) => part.segment.sha256)
-    ],
-    parsedBy: codexParserVersion,
-    settings: RunSettings.make({
-      modelAsked: recorded(thread.model),
-      modelAnswered: unknown,
-      effort: recorded(thread.reasoning_effort),
-      ultracode: unknown,
-      fastMode: unknown,
-      harnessVersion: recorded(O.some(thread.cli_version)),
-      route: unknown
+  return rebuildSessionPages(pages, first, MutableList.takeAll(unread), (thread, evidence) =>
+    WitnessSession.make({
+      session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
+      writer: first.writer,
+      repository: first.source.repository,
+      root: first.source.root,
+      file: `${thread.id}.codex-state.json`,
+      startedAt: thread.created_at_ms,
+      worktree: KnownText.make({ value: thread.cwd }),
+      branch: recorded(thread.git_branch),
+      evidence: [...evidence, ...A.map(MutableList.takeAll(raw), (part) => part.segment.sha256)],
+      parsedBy: codexParserVersion,
+      settings: RunSettings.make({
+        modelAsked: recorded(thread.model),
+        modelAnswered: unknown,
+        effort: recorded(thread.reasoning_effort),
+        ultracode: unknown,
+        fastMode: unknown,
+        harnessVersion: recorded(O.some(thread.cli_version)),
+        route: unknown
+      })
     })
-  })
-  return { day: DateTime.formatIsoDateUtc(thread.created_at_ms), rows: [row, ...failures] }
+  )
 }

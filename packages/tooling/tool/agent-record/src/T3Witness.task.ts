@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -16,7 +15,7 @@ import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread }
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { T3Page, t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
-import { latestSessionPage } from "./WitnessPages.task.ts"
+import { rebuildSessionPages } from "./WitnessPages.task.ts"
 
 /**
  * The parser version for captured T3 Code evidence.
@@ -68,29 +67,27 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
       return O.map(page, (value) => ({ thread: value.thread, segment: part.segment }))
     })
   )
-  const failures = MutableList.takeAll(unread)
-  if (!A.isReadonlyArrayNonEmpty(pages)) return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }
-  const { thread } = latestSessionPage(pages)
-  const row = WitnessSession.make({
-    session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
-    writer: first.writer,
-    repository: first.source.repository,
-    root: first.source.root,
-    file: t3ThreadFile(thread.thread_id),
-    startedAt: thread.created_at,
-    worktree: recorded(thread.worktree_path),
-    branch: recorded(thread.branch),
-    evidence: A.map(pages, (page) => page.segment.sha256),
-    parsedBy: t3ParserVersion,
-    settings: RunSettings.make({
-      modelAsked: unknown,
-      modelAnswered: unknown,
-      effort: unknown,
-      ultracode: unknown,
-      fastMode: unknown,
-      harnessVersion: unknown,
-      route: unknown
+  return rebuildSessionPages(pages, first, MutableList.takeAll(unread), (thread, evidence) =>
+    WitnessSession.make({
+      session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
+      writer: first.writer,
+      repository: first.source.repository,
+      root: first.source.root,
+      file: t3ThreadFile(thread.thread_id),
+      startedAt: thread.created_at,
+      worktree: recorded(thread.worktree_path),
+      branch: recorded(thread.branch),
+      evidence,
+      parsedBy: t3ParserVersion,
+      settings: RunSettings.make({
+        modelAsked: unknown,
+        modelAnswered: unknown,
+        effort: unknown,
+        ultracode: unknown,
+        fastMode: unknown,
+        harnessVersion: unknown,
+        route: unknown
+      })
     })
-  })
-  return { day: DateTime.formatIsoDateUtc(thread.created_at), rows: [row, ...failures] }
+  )
 }
