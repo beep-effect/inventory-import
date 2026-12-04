@@ -36,6 +36,7 @@ export const Group = LiteralKit([
   "ontology",
   "patches",
   "pr",
+  "purge",
   "quality",
   "release",
   "schema-idioms",
@@ -73,6 +74,7 @@ export declare namespace Group {
     | "ontology"
     | "patches"
     | "pr"
+    | "purge"
     | "quality"
     | "release"
     | "schema-idioms"
