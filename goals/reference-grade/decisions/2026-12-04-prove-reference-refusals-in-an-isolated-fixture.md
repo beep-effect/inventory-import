@@ -1,15 +1,16 @@
 ---
 type: Decision
 title: "Prove reference refusals in an isolated fixture"
+description: "Pair a live ruleset readback with both denials under the same rules in an isolated GitHub fixture."
 date: 2026-12-04
 state: answered
 chose: benjamin
 asked: dialog
 options:
-  - "Isolated fixture (Recommended)"
+  - "Isolated fixture"
   - "Live branch proof by Benjamin"
-recommended: "Isolated fixture (Recommended)"
-answer: "Isolated fixture (Recommended)"
+recommended: "Isolated fixture"
+answer: "Isolated fixture"
 ---
 
 GitHub showed that the live `reference` branch had active deletion and rewrite protection with no bypass.
