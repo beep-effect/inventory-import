@@ -67,7 +67,7 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
       }),
       headerRowNumber: table.headerRowNumber,
       columns: A.map(table.columns, (column) =>
-        StagedColumn.make({ index: column.index, letter: column.letter, label: column.label }, unchecked)
+        StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
       ),
       rows: A.map(table.rows, (row) => ({
         rowNumber: row.rowNumber,
@@ -185,14 +185,18 @@ export const stagingProblem = (input: {
 }
 
 const stagedTextFits = S.is(StagedCell.fields.text)
+const stagedHeadingFits = S.is(StagedColumn.fields.label)
 
 /**
- * Refuses a cell whose stored or displayed text exceeds the staged cell's length bound.
+ * Refuses headings and cells with text too long to store.
  *
  * @category getters
  */
-export const stagingCellProblem = (table: SpreadsheetTable): O.Option<FileProblem> =>
-  A.some(table.rows, (row) =>
+export const stagingTextProblem = (table: SpreadsheetTable): O.Option<FileProblem> => {
+  if (A.some(table.columns, (column) => !stagedHeadingFits(column.label))) {
+    return O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Headings" }))
+  }
+  return A.some(table.rows, (row) =>
     A.some(
       row.cells,
       (cell) => !stagedTextFits(cell.text) || O.exists(shownOf(cell), (shown) => !stagedTextFits(shown))
@@ -200,6 +204,7 @@ export const stagingCellProblem = (table: SpreadsheetTable): O.Option<FileProble
   )
     ? O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Cells" }))
     : O.none()
+}
 
 /**
  * The reader's Notes the person is shown on the Review step before they import: the warnings. A warning says the reader

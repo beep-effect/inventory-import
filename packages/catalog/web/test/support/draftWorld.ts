@@ -36,7 +36,8 @@ export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = LiteralKit(["row-101", "row-102", "row-103"]).pipe(
+export const simulatedRows = ["row-101", "row-102", "row-103"] as const
+const Row = LiteralKit(simulatedRows).pipe(
   $I.annotate("OracleRow", { description: "A row of the simulated import" })
 )
 /** True for one of the world's rows. */

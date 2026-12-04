@@ -52,7 +52,7 @@ export const sending = (input: State): Stepped => {
       state: {
         ...draft,
         lastId: id,
-        flight: O.some(Flight.make({ id, rows }, { disableChecks: true })),
+        flight: O.some(Flight.make({ id, rows })),
         unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
       },
       intents: [

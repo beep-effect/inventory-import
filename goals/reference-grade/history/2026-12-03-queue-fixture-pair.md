@@ -20,10 +20,14 @@ Fallow then treated the peer's literal file URL as an unresolved import. The fix
 directory and check for the other fixture's filename among its entries. The first fixture's Preview also reported a
 Worker startup CPU limit. The revised heads each start a new Preview and CI run.
 
+The first directory-based runs passed Fallow audit and Preview. They failed independently because the test runner
+requires a callback returning the Effect and because the fixture header named the goal. The current heads pass the
+callback and describe the test's purpose in the header.
+
 | Fixture | Pull request | Published head |
 | --- | --- | --- |
-| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `e9cebee28616dabf7cda089135fcea0fdba098a1` |
-| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `fb11669b7886506a4645ae2ffb19cd6c899cd9f4` |
+| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `32156b45eb3f1f3f6e1ecf82a70dabb3b6fe66f3` |
+| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `c1b5164e69a44a6e30eeff4674195583705f823f` |
 
 The local publication hook was skipped at Benjamin's instruction to conserve workstation compute. GitHub's checks
 run on both pull requests. Once those checks pass individually, the pair can enter the queue. A fixture that lands

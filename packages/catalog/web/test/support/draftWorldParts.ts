@@ -34,7 +34,7 @@ import type { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import type { RowChanges } from "@inventory/catalog-web/Draft/values/State.value"
 
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
-import { updateWorld } from "./draftWorld.ts"
+import { simulatedRows, updateWorld } from "./draftWorld.ts"
 
 /** A decision without its accept, as a match leaves it. */
 export const withoutAccept = (value: Value): Value => O.map(value, (decision) => ({ ...decision, accepted: [] }))
@@ -844,4 +844,4 @@ export const pickOnAll: {
   )
 )
 
-export const rows = ["row-101", "row-102", "row-103"] as const
+export const rows = simulatedRows

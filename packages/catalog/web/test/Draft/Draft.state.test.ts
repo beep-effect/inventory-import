@@ -33,7 +33,7 @@ import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
 import type { World } from "../support/draftWorld.ts"
-import { Choices, Command, accepted, kept, out, regionShows } from "../support/draftWorld.ts"
+import { Choices, Command, accepted, kept, out, regionShows, simulatedRows } from "../support/draftWorld.ts"
 import { broken, dispatch, holds, opened, play, quiet, run } from "../support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
@@ -87,8 +87,9 @@ const limit = runs * 120
 // That ordering is what is kept, pinned by name below ("orderings the properties met, pinned"), never the seed: a
 // seed replays a thousand runs to reach one ordering, and draws another once the world's commands change.
 /** Some rows of an import, each with one of three decisions: what a screen showed at one moment. */
+const shownRows = [...simulatedRows, "row-104"] as const
 const ShownDecisions = S.Array(
-  S.Tuple([S.Literals(["row-101", "row-102", "row-103", "row-104"]), S.Literals(["Out", "Kept", "Accepted"])])
+  S.Tuple([S.Literals(shownRows), S.Literals(["Out", "Kept", "Accepted"])])
 )
 type ShownDecisions = typeof ShownDecisions.Type
 const decisionsOf = (shown: ShownDecisions): SavedDecisions =>

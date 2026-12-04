@@ -1,8 +1,8 @@
 {
   "packages/catalog/web/src/Assistant/TableAssistant.component.tsx": 1,
   "packages/catalog/web/src/Draft/Draft.rules.ts": 3,
-  "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 9,
-  "packages/catalog/web/src/Draft/DraftSends.rules.ts": 7,
+  "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 8,
+  "packages/catalog/web/src/Draft/DraftSends.rules.ts": 6,
   "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": 3,
   "packages/catalog/web/src/Items/Items.atoms.ts": 3,
   "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": {

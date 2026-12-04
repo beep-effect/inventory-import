@@ -134,7 +134,7 @@ export const confirming = (input: State): Stepped => {
       state: {
         ...draft,
         lastId: id,
-        flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
+        flight: O.some(Flight.make({ id, rows: draft.unsent })),
         unsent: {},
         confirm: ConfirmPhase.Enum.Out,
         seenWhileWaiting: O.none(),

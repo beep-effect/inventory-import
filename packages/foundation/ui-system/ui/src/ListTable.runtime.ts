@@ -137,7 +137,7 @@ export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
           }
         ])
       ),
-      ...(input.addressId === undefined ? {} : { id: input.addressId }),
+      ...R.getSomes({ id: O.fromUndefinedOr(input.addressId) }),
       defaultPageSize: pageSizes[1],
       pageSizeOptions: pageSizes,
       enableGlobalFilter: true

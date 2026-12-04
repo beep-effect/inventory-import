@@ -166,7 +166,10 @@ describe("the reader worker", () => {
       const text = Str.repeat(32_767)("x")
       const csv = (description: string) => new File([`SKU,Item\nBRK-040,${description}\n`], "items.csv")
       const accepted = yield* readIn({ csv: "Built", file: csv(text) })
-      expect(A.map(accepted, (message) => message._tag)).toEqual(["Head", "Chunk", "Done"])
+      expect(accepted).toHaveLength(3)
+      expect(ReadMessage.$is("Head")(accepted[0])).toBe(true)
+      expect(ReadMessage.$is("Chunk")(accepted[1])).toBe(true)
+      expect(ReadMessage.$is("Done")(accepted[2])).toBe(true)
 
       const said = yield* readIn({ csv: "Built", file: csv(`${text}x`) })
       expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
@@ -174,6 +177,27 @@ describe("the reader worker", () => {
         fileName: "items.csv",
         problem: '"items.csv" has cells too long to store.',
         todo: "Shorten the longest descriptions and choose it again."
+      })
+    })
+  )
+
+  it.effect(
+    "tells the person to shorten an oversized heading without posting any rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const heading = Str.repeat(32_767)("x")
+      const csv = (label: string) => new File([`SKU,${label}\nBRK-040,Steel bracket\n`], "items.csv")
+      const accepted = yield* readIn({ csv: "Built", file: csv(heading) })
+      expect(accepted).toHaveLength(3)
+      expect(ReadMessage.$is("Head")(accepted[0])).toBe(true)
+      expect(ReadMessage.$is("Chunk")(accepted[1])).toBe(true)
+      expect(ReadMessage.$is("Done")(accepted[2])).toBe(true)
+
+      const said = yield* readIn({ csv: "Built", file: csv(`${heading}x`) })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has notes or headings too long to store.',
+        todo: "Shorten the column names and choose it again."
       })
     })
   )

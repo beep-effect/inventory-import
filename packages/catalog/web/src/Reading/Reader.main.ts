@@ -19,7 +19,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { stageTable, stagingCellProblem, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -91,7 +91,7 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
     columnCount: table.columns.length
   })
   if (O.isSome(problem)) return refuse(problem.value)
-  const tooLong = stagingCellProblem(table)
+  const tooLong = stagingTextProblem(table)
   if (O.isSome(tooLong)) return refuse(tooLong.value)
   const { rows, ...stagedHead } = stageTable({ table })
   // Keep the staging refusals above ahead of encoding, as for chunks below.
