@@ -36,6 +36,7 @@ import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
+import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
@@ -189,24 +190,31 @@ const outcomesCommand = Command.make(
   example({ does: "Resumes from each repository's saved outcome checkpoint" })
 )
 
-const linksCommand = Command.make(
-  "links",
-  {
-    repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
-    enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The local enrollment file"), Flag.optional),
-    data: Flag.String("data").pipe(Flag.withDescription("The local rebuilt record directory"), Flag.optional)
-  },
-  (args) =>
-    folders({ enrollment: args.enrollment, data: args.data, projects: O.none() }).pipe(
-      Effect.flatMap((where) =>
-        readEnrollment(where.enrollment).pipe(
-          Effect.flatMap((enrollment) =>
-            mergeLinks({ repository: args.repository, enrollment, file: where.enrollment, data: where.data })
-          )
-        )
-      ),
-      Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { discard: true, concurrency: 1 }))
-    )
+const mergeReportArgs = {
+  repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
+  enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The local enrollment file"), Flag.optional),
+  data: Flag.String("data").pipe(Flag.withDescription("The local rebuilt record directory"), Flag.optional)
+}
+
+const mergeReportInput = Effect.fn("agents.mergeReportInput")(function* (args: {
+  readonly repository: string
+  readonly enrollment: O.Option<string>
+  readonly data: O.Option<string>
+}): Effect.fn.Return<
+  Parameters<typeof mergeLinks>[0],
+  Config.ConfigError | EnrollmentUnreadable,
+  FileSystem.FileSystem | Path.Path
+> {
+  const where = yield* folders({ enrollment: args.enrollment, data: args.data, projects: O.none() })
+  const enrollment = yield* readEnrollment(where.enrollment)
+  return { repository: args.repository, enrollment, file: where.enrollment, data: where.data }
+})
+
+const linksCommand = Command.make("links", mergeReportArgs, (args) =>
+  mergeReportInput(args).pipe(
+    Effect.flatMap(mergeLinks),
+    Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { discard: true, concurrency: 1 }))
+  )
 ).pipe(
   Command.withDescription(
     "Print private session-to-merge coverage first, followed by each link with its evidence and confidence."
@@ -214,6 +222,18 @@ const linksCommand = Command.make(
   example({
     words: "octocat/example",
     does: "Reads an enrolled repository and local Witness tables to report coverage"
+  })
+)
+
+const ratesCommand = Command.make("rates", mergeReportArgs, (args) =>
+  mergeReportInput(args).pipe(Effect.flatMap(outcomeRates))
+).pipe(
+  Command.withDescription(
+    "Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort"
+  ),
+  example({
+    words: "octocat/example",
+    does: "Reports separate rates with judged and unknown counts from an enrolled repository and local Witness tables"
   })
 )
 
@@ -232,6 +252,7 @@ export const agentsCommand = Command.make("agents").pipe(
       scheduleCommand,
       outcomesCommand,
       linksCommand,
+      ratesCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
