@@ -13,11 +13,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Atom from "effect/reactivity/Atom"
 
 import { localStore } from "@beep/browser/Storage"
 
+import { canWriteProgress } from "../SavedProgress/ProgressWrites.browser.ts"
 import { refusal, storedJson } from "./Kept.browser.ts"
 
 /**
@@ -74,7 +76,12 @@ const browserStore = Layer.sync(KeyValueStore.KeyValueStore)(() => {
       O.match(storage, {
         onNone: () => Effect.fail(refusal({ method, key, cause: "the browser gives no storage" })),
         onSome: (storage) =>
-          Effect.try({ try: () => write(storage), catch: (cause) => refusal({ method, key, cause }) })
+          Effect.try({
+            try: () => {
+              if (!Str.startsWith("progress:v1:")(key) || canWriteProgress()) write(storage)
+            },
+            catch: (cause) => refusal({ method, key, cause })
+          })
       }).pipe(Effect.tapError(() => Effect.logWarning("The browser would not save review progress")))
   )
   return KeyValueStore.makeStringOnly({

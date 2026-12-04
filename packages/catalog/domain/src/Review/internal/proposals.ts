@@ -11,7 +11,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
@@ -55,13 +57,14 @@ import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
 const evidence = ProposalEvidence.cases
+const groups = ProposalGroup.cases
+const proposalReadings = ProposalReading.cases
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
-const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "suggestionId">): Proposal =>
+const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Proposal =>
   Proposal.make({
     ...parts,
-    by: "Rule",
-    suggestionId: O.none()
+    by: "Rule"
   })
 
 /**
@@ -212,11 +215,9 @@ const proposeStored: {
         kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
         to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
-        suggestionId: O.some(s.id),
-        lossless: false,
-        confidence: s.confidence,
+        reading: proposalReadings.Suggested.make({ suggestionId: s.id, confidence: s.confidence }),
         basis: s.basis,
-        group: `${field}:suggested:${row.id}`
+        group: groups.Suggested.make({ field, row: row.id })
       })
   )
 )
@@ -257,13 +258,12 @@ const proposeByRule: {
         field,
         kind: ruleKind(field),
         to,
-        lossless: true,
-        confidence: "High",
+        reading: proposalReadings.Form.make({}),
         basis,
         group:
           isDateField(field) || Field.is.tags(field) || Field.is.unitCost(field)
-            ? `${field}:form`
-            : `${field}:${to}:form`
+            ? groups.Form.make({ field })
+            : groups.ValueForm.make({ field, value: to })
       })
     )
   }
@@ -277,13 +277,12 @@ const proposeByRule: {
           field,
           kind: "Sku",
           to: upper,
-          lossless: false,
-          confidence: "Medium",
+          reading: proposalReadings.Likely.make({}),
           basis:
             also > 0
               ? evidence.CapitalSkuShared.make({ cell: trimmed, to: upper, rivals: also })
               : evidence.CapitalSku.make({ cell: trimmed, to: upper }),
-          group: "sku:capitals"
+          group: groups.CapitalSku.make({})
         })
       )
     }
@@ -299,8 +298,7 @@ const proposeByRule: {
           field,
           kind: "Category",
           to: near.value,
-          lossless: false,
-          confidence: "Medium",
+          reading: proposalReadings.Likely.make({}),
           basis: evidence.NearCategory.make({
             cell: trimmed,
             rows,
@@ -308,7 +306,7 @@ const proposeByRule: {
             count: categories.length,
             agreeing: ctx.countOf(field, near.value)
           }),
-          group: `category:${near.value}:near`
+          group: groups.NearCategory.make({ value: near.value })
         })
       )
     }
@@ -327,11 +325,11 @@ const proposeByRule: {
             field,
             kind: "Cost",
             to: digits,
-            lossless: false,
-            confidence: "Low",
             basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
-            alternatives: [asDecimal],
-            group: `unitCost:ask:${trimmed}`
+            reading: proposalReadings.Question.make({
+              alternatives: [asDecimal]
+            }),
+            group: groups.Ask.make({ field: "unitCost", text: trimmed })
           })
         )
       }
@@ -341,10 +339,9 @@ const proposeByRule: {
             field,
             kind: "Cost",
             to: digits,
-            lossless: false,
-            confidence: "Medium",
+            reading: proposalReadings.Likely.make({}),
             basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
-            group: "unitCost:thousands"
+            group: groups.Thousands.make({ field: "unitCost" })
           })
         )
       }
@@ -357,15 +354,14 @@ const proposeByRule: {
             field,
             kind: "Cost",
             to: asDecimal,
-            lossless: false,
-            confidence: "Medium",
+            reading: proposalReadings.Likely.make({}),
             basis: evidence.DecimalCommaCost.make({
               cell: trimmed,
               decimal: asDecimal,
               costs: ctx.pointCosts,
               filled: ctx.filledOf(field)
             }),
-            group: "unitCost:decimal-comma"
+            group: groups.DecimalComma.make({})
           })
         )
       }
@@ -380,10 +376,9 @@ const proposeByRule: {
         field,
         kind: "Number",
         to: digits,
-        lossless: false,
-        confidence: "Medium",
+        reading: proposalReadings.Likely.make({}),
         basis: evidence.ThousandsCount.make({ cell: trimmed, rows, clippedDigits: digits, field }),
-        group: `${field}:thousands`
+        group: groups.Thousands.make({ field })
       })
     )
   }
@@ -394,16 +389,16 @@ const proposeByRule: {
         field,
         kind: "Boolean",
         to: "true",
-        lossless: false,
-        confidence: "Low",
         basis: evidence.UnknownBoolean.make({
           cell: trimmed,
           rows,
           agreeing: ctx.countOf(field, "true"),
           falseCount: ctx.countOf(field, "false")
         }),
-        alternatives: ["false"],
-        group: `${field}:ask:${trimmed}`
+        reading: proposalReadings.Question.make({
+          alternatives: ["false"]
+        }),
+        group: groups.Ask.make({ field, text: trimmed })
       })
     )
   }
@@ -422,10 +417,9 @@ const proposeByRule: {
             field,
             kind: "Date",
             to: dayFirst,
-            lossless: false,
-            confidence: "Medium",
+            reading: proposalReadings.Likely.make({}),
             basis: evidence.DayFirst.make({ dates: byDay }),
-            group: `${field}:day-first`
+            group: groups.DayFirst.make({ field })
           })
         )
       }
@@ -435,10 +429,9 @@ const proposeByRule: {
             field,
             kind: "Date",
             to: monthFirst,
-            lossless: false,
-            confidence: "Medium",
+            reading: proposalReadings.Likely.make({}),
             basis: evidence.MonthFirst.make({ dates: byMonth }),
-            group: `${field}:month-first`
+            group: groups.MonthFirst.make({ field })
           })
         )
       }
@@ -447,15 +440,15 @@ const proposeByRule: {
           field,
           kind: "Date",
           to: monthFirst,
-          lossless: false,
-          confidence: "Low",
           basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
-          alternatives: [dayFirst],
-          labels: [
-            evidence.MonthFirstLabel.make({ date: monthFirst }),
-            evidence.DayFirstLabel.make({ date: dayFirst })
-          ],
-          group: `${field}:ask:${trimmed}`
+          reading: proposalReadings.Question.make({
+            alternatives: [dayFirst],
+            labels: [
+              evidence.MonthFirstLabel.make({ date: monthFirst }),
+              evidence.DayFirstLabel.make({ date: dayFirst })
+            ]
+          }),
+          group: groups.Ask.make({ field, text: trimmed })
         })
       )
     }
@@ -471,15 +464,15 @@ const proposeByRule: {
         field,
         kind: "Discontinued",
         to: "false",
-        lossless: false,
-        confidence: "Low",
         basis: Str.isEmpty(trimmed)
           ? evidence.DiscontinuedImplicit.make({ date })
           : evidence.DiscontinuedActive.make({ date }),
-        alternatives: [""],
-        labels: [evidence.NotActive.make({}), evidence.NoDiscontinuedDate.make({})],
-        targets: ["isActive", "discontinuedOn"],
-        group: `discontinued:ask:${row.id}`
+        reading: proposalReadings.Question.make({
+          alternatives: [""],
+          labels: [evidence.NotActive.make({}), evidence.NoDiscontinuedDate.make({})],
+          targets: ["isActive", "discontinuedOn"]
+        }),
+        group: groups.Discontinued.make({ row: row.id })
       })
     )
   }
@@ -501,15 +494,15 @@ const proposeByRule: {
             field,
             kind: "Vendors",
             to: head.to,
-            lossless: false,
-            confidence: "Low",
             basis: evidence.PreferredChoice.make({
               count: preferred.length,
               names: A.map(preferred, (vendor) => vendor.vendorName)
             }),
-            alternatives: A.map(A.drop(picks, 1), (pick) => pick.to),
-            labels: A.map(picks, (pick) => pick.label),
-            group: `vendors:preferred:${row.id}`
+            reading: proposalReadings.Question.make({
+              alternatives: A.map(A.drop(picks, 1), (pick) => pick.to),
+              labels: A.map(picks, (pick) => pick.label)
+            }),
+            group: groups.Preferred.make({ row: row.id })
           })
         )
         if (O.isSome(asked)) return asked

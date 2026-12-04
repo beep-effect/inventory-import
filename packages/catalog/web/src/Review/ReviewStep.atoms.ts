@@ -128,7 +128,7 @@ export const liveColumnsOf = perKey((id: ImportId) =>
 export const modelBackedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const view = AsyncResult.value(get(importViewOf(id)))
-    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => O.isSome(read.press))
+    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => !read.legacyReview)
   })
 )
 

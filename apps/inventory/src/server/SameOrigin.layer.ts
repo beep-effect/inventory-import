@@ -18,6 +18,8 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import * as Span from "@beep/observability/Span"
+
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 
@@ -47,7 +49,7 @@ export const requestSourceOf = ({
 
 /** Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`). */
 export const logRefused = (source: RequestSource) =>
-  Effect.logWarning("Refused a write from another site").pipe(Effect.annotateLogs(RequestSource.said(source)))
+  Effect.logWarning("Refused a write from another site").pipe(Span.logAnnotations(RequestSource.said(source)))
 
 /** The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read. */
 export const SameOriginLive = Layer.succeed(

@@ -226,7 +226,21 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               "http.request.method": request.method
             } as const
             yield* Span.note(asked)
-            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("Handle") })
+            const response = yield* Effect.tryPromise({
+              try: () => auth.handler(request),
+              catch: failedAt("Handle")
+            }).pipe(
+              Effect.catchTag("BetterAuthError", (failure) =>
+                auth.options.onAPIError?.throw === true
+                  ? Effect.as(
+                      Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+                        Effect.annotateLogs("error.type", "BetterAuthError")
+                      ),
+                      new Response(null, { status: 500, statusText: "Internal Server Error" })
+                    )
+                  : Effect.fail(failure)
+              )
+            )
             const answered = { "http.response.status_code": response.status } as const
             yield* Span.note(answered)
             // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
@@ -286,12 +300,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               )
             )
             // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
-            // a 503 with no body, which the sign-in form says in its own words, and logged with the cause.
+            // a 503 with no body, which the form explains. Log the driver tag, since its cause can carry request data.
             return yield* auth.handle(web).pipe(
               Effect.map(HttpServerResponse.fromWeb),
-              Effect.catchTag("BetterAuthError", (failed) =>
+              Effect.catchTag("BetterAuthError", () =>
                 Effect.as(
-                  Effect.logError("Better Auth could not answer an /api/auth request", failed.cause),
+                  Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+                    Effect.annotateLogs("error.type", "BetterAuthError")
+                  ),
                   HttpServerResponse.empty({ status: 503 })
                 )
               )

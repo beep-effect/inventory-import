@@ -221,8 +221,16 @@ export const openPage = (input: {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })
 const organizations = [
-  OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
-  OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })
+  OrganizationChoice.make({
+    memberId: O.none(),
+    id: OrganizationId.make("org_prairie"),
+    name: DisplayName.make("Prairie")
+  }),
+  OrganizationChoice.make({
+    memberId: O.none(),
+    id: OrganizationId.make("org_northline"),
+    name: DisplayName.make("Northline")
+  })
 ]
 /** A session answer as the server writes it, through the contract's own schema. */
 const sessionJson = (state: SessionState): string =>
@@ -254,14 +262,18 @@ export const organizationName = { Prairie: "prairie", Northline: "northline" } a
   string
 >
 
-/** The session's answer for a member: their account (used in session fixtures), and the organization they act in. */
-export const signedInAs = ({
+type FixtureMember = { readonly who: TestAccount; readonly organization: TestOrganization }
+
+/** The session's answer for a member using the fixture's default organization choices. */
+export const signedInAs = (member: FixtureMember): string =>
+  signedInWithMemberships({ ...member, memberships: organizations })
+
+/** The session's answer for a member with explicit organization choices. */
+export const signedInWithMemberships = ({
   who,
-  organization
-}: {
-  readonly who: TestAccount
-  readonly organization: TestOrganization
-}): string =>
+  organization,
+  memberships
+}: FixtureMember & { readonly memberships: ReadonlyArray<OrganizationChoice> }): string =>
   sessionJson(
     Ready.make({
       email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${accountName[who]}@example.com`)),
@@ -272,7 +284,7 @@ export const signedInAs = ({
         organizationId: OrganizationId.make(`org_${organizationName[organization]}`),
         organizationName: DisplayName.make(organizationName[organization])
       }),
-      organizations,
+      organizations: memberships,
       features
     })
   )

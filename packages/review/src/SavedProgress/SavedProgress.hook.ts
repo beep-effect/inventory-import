@@ -43,7 +43,7 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
     // save replaced since says nothing beside the file chosen after it.
     browserRuntime.runFork(
       saveFile(scope.value, file).pipe(
-        Effect.tapError((refused) => Effect.logWarning("The browser would not keep the chosen file", refused)),
+        Effect.tapError(() => Effect.logWarning("The browser would not keep the chosen file")),
         Effect.catch(() => Effect.sync(() => setKeeping(keepFailed(ticket))))
       )
     )

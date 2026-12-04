@@ -450,9 +450,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
           }
           return (isValid ?? true) && latest
         })
-        return checked.pipe(
-          Effect.catch((failure) => Effect.as(Effect.logDebug("Stepper validation failed", failure), false))
-        )
+        return checked.pipe(Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false)))
       })
     ),
     hasValidation: () => callbacks().onValidate !== undefined

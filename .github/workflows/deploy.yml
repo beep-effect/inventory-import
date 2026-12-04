@@ -73,6 +73,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bun run --silent beep ci mask-deploy-emails
       # What the change is, for this job (goals/change-classification), as in ci.yml: `run=false`, the last line, when the
       # pull request changes documents only or reaches nothing this job reads. Its work below is then skipped, the job
       # still passes, and the run's summary says why. A change that cannot be read runs it; a command that fails is red.
@@ -194,6 +195,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bun run --silent beep ci mask-deploy-emails
       # Staging never goes backwards, and no longer waits for main to stand still (Benjamin, 2026-12-03): the commit
       # deploys unless a newer commit of main has passed CI already, whose own run deploys it. So a CI run that is run
       # again for an older commit, or one that finishes after a newer commit's, deploys nothing, and a commit main has
@@ -300,6 +302,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bun run --silent beep ci mask-deploy-emails
       # Asked again after the approval, which may come days after the guard ran, and on every re-run of this job (a
       # re-run takes the guard's old answer): the commit is still the head of its release branch and still carries
       # the tag. A release that a later one on its line has replaced fails here, so approving an old run cannot put
