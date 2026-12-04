@@ -81,10 +81,11 @@ The numbers are proposed with the packet and are Benjamin's to change.
 
 - [ ] Every run of `bun run check`, `bun run check:changed` and the pre-push hook writes one record (start, end,
       widths, how many runs went beside it, CPU seconds, peak memory of its process tree) that
-      `bun run beep check history` prints, and [PLAN](PLAN.md) holds a baseline of ten runs of each, of four checks
-      at once and of two pushes at once, taken before step 2.
-- [ ] A push takes at most 15 minutes at the median of ten pushes of code changes, against 28 to 33 before, read
-      from the records.
+      `bun run beep check history` prints, and [PLAN](PLAN.md) holds a baseline taken in quiet hours before the
+      steps that change what a run costs: ten runs each of the two checks, three of each kind of push, four checks
+      at once and two pushes at once.
+- [ ] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
+      read from the records.
 - [ ] A push that changes only documents takes at most 5 minutes, measured against its baseline.
 - [ ] A warm `bun run check` (nothing changed since the last) and a `check:changed` of a one-file change each take
       at most half their baseline median.
@@ -122,6 +123,16 @@ Opened from his request of 2026-12-04, above. Answered the same day, each in the
 - [A check waits only when memory is short](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-may-a-check-wait-for-memory.md)
 - [The pre-push hook reads the shared cache and writes nothing](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md)
 - [Two cache exceptions are reopened: `promises:check`, and the process the ledger laws run in](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-which-uncached-laws-are-reopened.md)
+
+Answered on 2026-12-04 as the steps were designed:
+
+- [The baseline takes ten runs of each check and three of each push](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-runs-the-baseline-takes.md)
+- [The baseline runs in quiet hours, with other sessions' checks held](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-when-the-baseline-may-load-the-workstation.md)
+- [A check on CI records too, one line a job](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-check-on-ci-records-too.md)
+- [The hook never runs wider than the host's budget, alone or not](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hook-never-runs-wider-than-the-budget.md)
+- [A bare Vitest run takes the budget file's worker count, else four](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-workers-a-bare-vitest-starts.md)
+- [The packages' lint lines keep their threads until a lint task is measured](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-package-lint-lines-keep-their-threads.md)
+- [The hook's old unmarked leftovers are removed on request](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hooks-old-unmarked-leftovers.md)
 
 Open, his, and asked when their step is reached:
 
